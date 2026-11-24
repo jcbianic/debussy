@@ -20,6 +20,7 @@ another brick, an extension):
     sessions.trail("demo", limit=20)   # its trail, newest first: every act on it, who declared it, how it went (a refusal too)
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
     sessions.find(owner="ticket:12", role="lead")    # the sessions a brick above asks for, no more (no count, no capacity)
+    sessions.states(ids)       # what works and what waits among these sessions, by id (SessionState): their status, messages and trees, in one read
     sessions.capacity()        # the runs going, the cap, what waits, the pause, the budget and what it holds, why the pace holds
     sessions.ceilings()        # the cap on the runs and where it comes from, the budget (`set_ceilings`, the Director's: ADR 0049)
     sessions.ended(cursor)     # the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next one
@@ -101,6 +102,7 @@ from debussy.session.views import (
     Listing,
     RateWindowView,
     SessionLimits,
+    SessionState,
     SessionView,
     SetCeilings,
     Start,
@@ -188,6 +190,7 @@ __all__ = [
     "Rank",
     "RateWindowView",
     "SessionLimits",
+    "SessionState",
     "SessionView",
     "Sessions",
     "SetCeilings",

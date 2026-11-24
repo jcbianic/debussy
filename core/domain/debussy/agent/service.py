@@ -109,6 +109,8 @@ from debussy.agent.views import (
     Place,
     PostComparison,
     PostWork,
+    Reach,
+    Reached,
     Reworded,
     Rewording,
     RunsToSolve,
@@ -126,7 +128,7 @@ from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import FILE, Upstream
-from debussy.session import Attachment, Effort, Kit, LaunchTerms, Sessions, SessionView, Start, Tell, Told
+from debussy.session import Attachment, Effort, Kit, LaunchTerms, Sessions, SessionState, SessionView, Start, Tell, Told
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
@@ -961,17 +963,18 @@ class Assignments:
             if not held:
                 raise not_found("VERSION", f"pas de version {version} de l'agent {id!r}")
         with self._lock:
-            sessions = self._sessions.find(owners=[_own(a) for a in held], archived=None) if held else []
-            given = self._store.listed(owners=[d.parse_owner(_own(a)) for a in held], archived=None) if held else []
-            given = [g for g in given if g.entry.role != id and d.within(g.entry.born_at, first, last)]
-            trees = self._store.measured([g.entry.id for g in given if g.entry.id is not None])
+            sessions = self._store.session_costs([a.entry.id for a in held if a.entry.id is not None]) if held else []
+            given = self._store.given([d.parse_owner(_own(a)) for a in held]) if held else []
+            given = [g for g in given if g[1] != id and d.within(g[2], first, last)]
+            trees = self._store.measured([g[0] for g in given])
             runs = {_own(a): 0 for a in held if d.within(a.entry.born_at, first, last)}
-            for s in self._sessions.find(owners=list(runs), archived=None) if runs else []:
-                runs[s.owner] += s.runs
+            for owner, _, _, n in sessions:
+                if owner in runs:
+                    runs[owner] += n
         ended = {key(d.parse_owner(o.owner)): o.outcome for w in self._works(id) for o in w.owners}
-        chosen = [(s.started_at, s.cost_usd) for s in sessions if d.within(s.started_at, first, last)]
+        chosen = [(at, cost) for _, at, cost, _ in sessions if d.within(at, first, last)]
         own = round(sum(c for _, c in chosen), 4)
-        given_trees = d.delegated([(g.entry.role, trees.get(g.entry.id or 0, (0.0, []))[0]) for g in given], own)
+        given_trees = d.delegated([(role, trees.get(i, (0.0, []))[0]) for i, role, _ in given], own)
         return AgentCosts(
             agent=id,
             version=version,
@@ -1200,6 +1203,58 @@ class Assignments:
             assignments = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas) for a in mine]
             theirs = [s for a in mine for s in of.get(_own(a), [])]
             result[text] = Owned(assignments=assignments, sessions=sorted(theirs, key=lambda s: s.started_at, reverse=True))
+        return result
+
+    def session_ids(self, owners: Sequence[str], depth: int) -> dict[str, builtins.list[str]]:
+        """The ids of the sessions each of `owners` reaches, as `reach` does (given by hand, its assignments', its delegations'), newest
+        first, and nothing of them: one read, no `Sessions.states`, for a caller that goes on from the ids (the runs of many owners at once)."""
+        parsed = self._owners(dict.fromkeys(owners))
+        with self._lock:
+            links = self._store.below(list(parsed.items()), depth) if parsed else []
+        found: dict[str, builtins.list[str]] = {o: [] for o in parsed}
+        for root, sid in links:
+            found[root].append(sid)
+        return found
+
+    def reach(self, owners: Sequence[str], depth: int) -> dict[str, Reach]:
+        """What works for each of `owners`, from the ledger alone (`Reach`): the sessions given to it by hand, its assignments and the
+        delegations below them, down to `depth` levels (0 to `depth` - 1), their sessions as `Sessions.states` reads them, in a number of
+        reads that depends on neither the owners nor the levels. The current session of an owner's own assignment carries its
+        label (`labels`), the others their name: what a handler shows."""
+        parsed = self._owners(dict.fromkeys(owners))
+        with self._lock:
+            found, links = self._store.reach(list(parsed.items()), depth) if parsed else ([], [])
+        states = self._sessions.states({sid for _, _, sid in links})
+        held: dict[str, dict[int | None, list[SessionState]]] = {o: {} for o in parsed}
+        for root, aid, sid in links:
+            held[root].setdefault(aid, []).append(states[sid])
+        beneath: dict[str, list[d.Beneath]] = {o: [] for o in parsed}
+        for x in found:
+            beneath[x.root].append(x)  # grouped once: not a pass over `found` per owner
+        mine = {o: d.reached_order(x) for o, x in beneath.items()}
+        own = {a.key for x in mine.values() for a in x if a.depth == 0}
+        said = self.labels(sorted(own)) if own else {}  # one ask for every owner: only the sessions its own assignments hold
+        result: dict[str, Reach] = {}
+        for root, reaching in mine.items():
+            reached = []
+            for a in reaching:
+                sessions = held[root].get(a.id, [])
+                if a.depth == 0 and (current := d.held(sessions, a.role)) is not None and a.key in said:
+                    sessions = [replace(s, label=said[a.key]) if s is current else s for s in sessions]
+                reached.append(
+                    Reached(
+                        depth=a.depth,
+                        key=a.key,
+                        name=a.name,
+                        role=a.role,
+                        archived=bool(sessions) and all(s.archived for s in sessions),
+                        id=a.id,
+                        born_at=a.born_at,
+                        parent=a.parent,
+                        sessions=tuple(sessions),
+                    )
+                )
+            result[root] = Reach(direct=tuple(held[root].get(None, ())), assignments=tuple(reached))
         return result
 
     # --------------------------------------------------------------------------------------------------------------- internals

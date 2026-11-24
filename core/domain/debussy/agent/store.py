@@ -17,7 +17,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.agent.model import AssignmentEntry, Listed, Owner, ProposalEntry
+from debussy.agent.model import AssignmentEntry, Beneath, Listed, Owner, ProposalEntry
 from debussy.kernel.caller import Caller, CallerKind
 from debussy.kernel.sqlite import Ledger
 
@@ -143,8 +143,7 @@ SCHEMA_V12 = """
 # An agent's sessions, counted and summed, and what an agent owner is called. The owner is found by its primary key (`CAST(.. AS INTEGER)`
 # reads a numeric prefix, so the text equality keeps only the canonical references).
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
-_LISTED = f"""
-    SELECT a.*,
+_COLUMNS = f"""
       (SELECT COUNT(*) FROM sessions s WHERE {_OWN}) AS n_sessions,
       (SELECT COUNT(*) FROM sessions s WHERE {_OWN} AND s.archived_at IS NULL) AS n_live,
       (SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN}) AS cost,
@@ -152,6 +151,7 @@ _LISTED = f"""
     FROM assignments a
     LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND o.id = CAST(a.owner_ref AS INTEGER)
       AND CAST(o.id AS TEXT) = a.owner_ref"""
+_LISTED = f"SELECT a.*, {_COLUMNS}"
 _PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 # The tree of each assignment given (a JSON list of ids): its delegations at any depth (`d`), then their sessions and every sub-session
@@ -166,6 +166,19 @@ _TREE = """
         WHERE d.depth < 64),
       t(root, id, depth) AS (SELECT d.root, s.id, 0 FROM d CROSS JOIN sessions s ON s.owner_kind = 'assignment' AND s.owner_ref = d.ref
         UNION SELECT t.root, s.id, t.depth + 1 FROM t CROSS JOIN sessions s ON s.owner_kind = 'session' AND s.owner_ref = t.id WHERE t.depth < 64)"""
+
+
+# What an owner reaches (`reach`): its assignments (`d`, depth 0) and the delegations below them, down to a depth given, each row keeping
+# the owner it was reached from (`root`, as the caller wrote it) and its parent; `d` is materialized and each step reads through the
+# owner indexes, as `_TREE`. `p`: the owners, a JSON list of [root, kind, ref].
+_REACH = """
+    WITH RECURSIVE
+      p(root, kind, ref) AS (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?)),
+      d(root, id, ref, parent, depth) AS MATERIALIZED (
+        SELECT p.root, a.id, CAST(a.id AS TEXT), '', 0 FROM p CROSS JOIN assignments a ON a.owner_kind = p.kind AND a.owner_ref = p.ref
+        UNION SELECT d.root, c.id, CAST(c.id AS TEXT), 'assignment:' || d.ref, d.depth + 1 FROM d CROSS JOIN assignments c
+          ON c.owner_kind = 'assignment' AND c.owner_ref = d.ref
+        WHERE d.depth < ?)"""
 
 
 def _caller(kind: str, ref: str) -> Caller:
@@ -343,6 +356,31 @@ class AssignmentStore:
             for r in rows
         ]
 
+    def reach(self, owners: Sequence[tuple[str, Owner]], depth: int) -> tuple[list[Beneath], list[tuple[str, int | None, str]]]:
+        """What each owner (`root`, its owner) reaches down to `depth` levels (0 for its own assignments): its assignments, as
+        `Beneath`, and the sessions of those assignments and those given to the owner by hand, archived ones too, newest first, as
+        `(root, assignment id or None, session id)`. Two reads, whatever the number of owners and levels; no count, no cost."""
+        given = json.dumps([[root, o.kind, o.ref] for root, o in owners])
+        found = self._db.execute(
+            f"{_REACH} SELECT d.root, d.depth, d.parent, a.id, a.name, a.role, a.born_at FROM d JOIN assignments a ON a.id = d.id",
+            (given, depth - 1),
+        ).fetchall()
+        links = self._links(given, depth)
+        return [Beneath(*r) for r in found], [(r[0], r[1], r[2]) for r in links]
+
+    def below(self, owners: Sequence[tuple[str, Owner]], depth: int) -> list[tuple[str, str]]:
+        """The sessions each owner (`root`, its owner) reaches, as `(root, session id)`, newest first: `reach`'s second read alone."""
+        return [(r[0], r[2]) for r in self._links(json.dumps([[root, o.kind, o.ref] for root, o in owners]), depth)]
+
+    def _links(self, given: str, depth: int) -> list[sqlite3.Row]:
+        return self._db.execute(
+            f"{_REACH} SELECT d.root AS root, d.id AS aid, s.id AS sid, s.started_at AS at, s.rowid AS n FROM d CROSS JOIN sessions s"
+            " ON s.owner_kind = 'assignment' AND s.owner_ref = d.ref"
+            " UNION ALL SELECT p.root, NULL, s.id, s.started_at, s.rowid FROM p CROSS JOIN sessions s ON s.owner_kind = p.kind AND s.owner_ref = p.ref"
+            " ORDER BY at DESC, n DESC",
+            (given, depth - 1),
+        ).fetchall()
+
     def measured(self, ids: Sequence[int]) -> dict[int, tuple[float, list[tuple[str, str | None]]]]:
         """For each assignment, what its tree cost (its sessions, their sub-sessions, its delegations' at any depth) and its runs, as
         `(started_at, ended_at)`; an assignment without a session is left out. Two recursive queries, whatever their number."""
@@ -353,6 +391,28 @@ class AssignmentStore:
         for r in self._db.execute(runs, (tree,)):
             found[int(r[0])][1].append((r[1], r[2]))
         return found
+
+    def given(self, owners: Sequence[Owner]) -> list[tuple[int, str, str]]:
+        """The assignments these owners hold, newest first as `listed` orders them, as `(id, role, born_at)` and nothing else: what a
+        cost reads of the delegations given, with none of the session counts and names `listed` works out for each."""
+        rows = self._db.execute(
+            f"SELECT id, role, born_at FROM assignments WHERE (owner_kind, owner_ref) IN {_PAIRS} ORDER BY born_at DESC, id DESC",
+            (json.dumps([[o.kind, o.ref] for o in owners]),),
+        )
+        return [(int(r[0]), r[1], r[2]) for r in rows]
+
+    def session_costs(self, ids: Sequence[int]) -> list[tuple[str, str, float, int]]:
+        """What the sessions of these assignments cost, archived ones too, newest first as `Sessions.find` orders them: for each, its
+        owner (`assignment:<id>`), when it started, its own cost and how many runs it had. One read, by the owner index: the CROSS JOIN
+        keeps the list as the outer loop, as `_TREE`, or SQLite scans `sessions` by `owner_kind` alone."""
+        rows = self._db.execute(
+            "SELECT s.owner_kind || ':' || s.owner_ref, s.started_at, s.cost_usd,"
+            " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id)"
+            " FROM json_each(?) j CROSS JOIN sessions s ON s.owner_kind = 'assignment' AND s.owner_ref = CAST(j.value AS TEXT)"
+            " ORDER BY s.started_at DESC, s.rowid DESC",
+            (json.dumps(list(ids)),),
+        )
+        return [(r[0], r[1], float(r[2]), int(r[3])) for r in rows]
 
     def merge(self, source: str, into: str) -> tuple[list[int], int, int]:
         """What merging agent `source` into `into` rewrites, in the transaction the caller holds open: the role of the assignments of

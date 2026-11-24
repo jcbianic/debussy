@@ -93,11 +93,12 @@ class JournalStore:
             self._db.execute("DELETE FROM journal_purged WHERE owner_kind = ? AND owner_ref = ?", (kind, ref))
         return gone
 
-    def of_each(self, owners: Iterable[str], kinds: Iterable[str] | None = None) -> dict[str, list[Entry]]:
+    def of_each(self, owners: Iterable[str], kinds: Iterable[str] | None = None, actor: Caller | None = None) -> dict[str, list[Entry]]:
         owners = list(owners)
         found: dict[str, list[Entry]] = {o: [] for o in owners}
         (owned, args), (kind, more) = _owned(owners), _kinds(kinds)
-        for r in self._db.execute(f"SELECT * FROM journal WHERE {owned}{kind} ORDER BY id", [*args, *more]):
+        by, who = (" AND actor_kind = ? AND actor_ref = ?", [actor.kind, actor.ref]) if actor is not None else ("", [])
+        for r in self._db.execute(f"SELECT * FROM journal WHERE {owned}{kind}{by} ORDER BY id", [*args, *more, *who]):
             e = _entry(r)
             found[e.owner].append(e)
         return found

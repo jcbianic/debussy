@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
@@ -15,7 +16,7 @@ from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
 from debussy.kernel.views import View
-from debussy.session import Attachment, SessionView
+from debussy.session import Attachment, SessionState, SessionView
 
 
 class Birth(BaseModel):
@@ -206,6 +207,56 @@ class Owned(View):
         """The current session of its assignment in `role`, of `name`, each when given."""
         a = self.assignment(role, name=name)
         return a.current if a is not None else None
+
+
+@dataclass(frozen=True)
+class Reached:
+    """An assignment an owner reaches (`Assignments.reach`): at `depth` 0 its own, below it a delegation. `parent` is the key of the
+    assignment it was delegated by (empty at depth 0). Its sessions, archived ones too, from the newest to the oldest."""
+
+    depth: int
+    key: str
+    name: str
+    role: str
+    archived: bool
+    id: int
+    born_at: str
+    parent: str
+    sessions: tuple[SessionState, ...]
+
+    @property
+    def current(self) -> SessionState | None:
+        """The session it plays on: the one not archived first, else the newest (`model.held`)."""
+        return d.held(self.sessions, self.role)
+
+
+@dataclass(frozen=True)
+class Reach:
+    """What works for an owner: the sessions given to it by hand (`direct`) and its assignments, at depth 0, then the delegations
+    below them level by level (`model.reached_order`)."""
+
+    direct: tuple[SessionState, ...] = ()
+    assignments: tuple[Reached, ...] = ()
+
+    @property
+    def sessions(self) -> list[SessionState]:
+        """The sessions of its own assignments, newest first."""
+        return sorted((s for a in self.assignments if a.depth == 0 for s in a.sessions), key=lambda s: s.started_at, reverse=True)
+
+    def assignment(self, role: str = "", *, name: str = "") -> Reached | None:
+        """Its own assignment in `role`, of `name`, each when given: the one not archived first, then the newest."""
+        mine = (a for a in self.assignments if a.depth == 0 and role in ("", a.role) and name in ("", a.name))
+        found = sorted(mine, key=lambda a: a.archived)
+        return found[0] if found else None
+
+    def current(self, role: str = "", *, name: str = "") -> SessionState | None:
+        """The current session of its own assignment in `role`, of `name`, each when given."""
+        a = self.assignment(role, name=name)
+        return a.current if a is not None else None
+
+    def below(self) -> list[SessionState]:
+        """The sessions of the delegations below its assignments, in their order: in no session's tree."""
+        return [s for a in self.assignments if a.depth > 0 for s in a.sessions]
 
 
 class AssignmentListing(View):

@@ -98,6 +98,7 @@ from debussy.session.views import (
     RunModelView,
     RunView,
     SentView,
+    SessionState,
     SessionView,
     SetCeilings,
     SkillCalls,
@@ -523,6 +524,14 @@ class Sessions:
                 SessionView.of(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, archived=archived, limit=limit)
             ]
         return self._labelled(found)
+
+    def states(self, ids: Iterable[str]) -> dict[str, SessionState]:
+        """What works and what waits among these sessions, by id: status, messages waiting, trees, why the last run failed or was cut
+        (`SessionState`). One read of the ledger whatever their number, no label (it is the name) and no owner's name: what a brick
+        above reads often. An id that answers to no session is left out."""
+        with self._lock:
+            found = self._store.states(ids)
+        return {x.id: SessionState.of(x) for x in found}
 
     def by_model(self, owners: Sequence[str]) -> CostByModel:
         """What the sessions these owners hold (`<kind>:<ref>`) cost, with every session below them, split by model and by family:

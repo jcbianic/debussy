@@ -159,3 +159,16 @@ def test_a_ledger_at_97_migrates_to_98_and_gets_the_kind_index(tmp_path):
     migrated = Ledger(tmp_path / "l.sqlite", MIGRATIONS[:98], migrate=True)
     assert (migrated.version, migrated.migrated_from) == (98, 97)
     assert migrated.db.execute("SELECT name FROM sqlite_master WHERE name='journal_kind'").fetchone()
+
+
+def test_each_owners_lines_are_read_of_one_actor_alone(ledger):
+    lines = written(
+        ledger,
+        Entry("ticket:12", AT, DIRECTOR, "said", "a"),
+        Entry("ticket:12", AT, Caller("session", "s1"), "said", "b"),
+        Entry("ticket:13", AT, DIRECTOR, "said", "c"),
+        Entry("ticket:12", AT, DIRECTOR, "opened"),
+    )
+    j = Journal(ledger)
+    assert j.of_each(["ticket:12", "ticket:13"], actor=DIRECTOR) == {"ticket:12": [lines[0], lines[3]], "ticket:13": [lines[2]]}
+    assert j.of_each(["ticket:12"], ("said",), Caller("session", "s1")) == {"ticket:12": [lines[1]]}

@@ -12,12 +12,13 @@ import sqlite3
 from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import fields, replace
+from functools import cache
 from typing import TYPE_CHECKING, Any, cast
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.sqlite import Ledger
-from debussy.session.model import Event, Listed, Message, ModelUsage, Owner, Period, Run, SessionEntry, cut_by_quota
+from debussy.session.model import Event, Listed, Message, ModelUsage, Owner, Period, Run, SessionEntry, Working, cut_by_quota
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -345,12 +346,14 @@ def _row(obj: DataclassInstance) -> dict[str, Any]:
     return row
 
 
+@cache
+def _plan(cls: type[DataclassInstance]) -> tuple[tuple[str, str, type[Owner] | type[Caller] | None], ...]:
+    """What `_load` reads for each field of `cls`: its name, its column and, for a party, how it is built; worked out once per class."""
+    return tuple((f.name, _COLUMN.get(f.name, f.name), _PARTY.get(f.name)) for f in fields(cls))
+
+
 def _load[T: DataclassInstance](cls: type[T], r: sqlite3.Row) -> T:
-    kw: dict[str, Any] = {}
-    for f in fields(cls):
-        column = _COLUMN.get(f.name, f.name)
-        kw[f.name] = _PARTY[f.name](r[f"{column}_kind"], r[f"{column}_ref"]) if f.name in _PARTY else r[column]
-    return cls(**kw)
+    return cls(**{n: party(r[f"{c}_kind"], r[f"{c}_ref"]) if party else r[c] for n, c, party in _plan(cls)})
 
 
 def _insert(table: str, row: dict[str, Any], upsert: bool = False) -> tuple[str, list[Any]]:
@@ -502,6 +505,44 @@ class SessionStore:
                 tree_active=trees[r["id"]][0],
                 tree_pending=trees[r["id"]][1],
                 tree_cost=trees[r["id"]][2],
+            )
+            for r in rows
+        ]
+
+    def states(self, ids: Iterable[str]) -> list[Working]:
+        """The sessions of these ids as a brick above reads what works and what waits (`SessionState`): their status, the messages that
+        wait, why the last run failed or was cut, and the trees; no entry, no counts of runs, no names. One read of the sessions by their
+        key, only the columns it shows, the subqueries on their last run and their pending messages alone, then the trees."""
+        found = sorted({*ids})
+        if not found:
+            return []
+        rows = self._db.execute(
+            "SELECT s.id, s.name, s.owner_kind, s.owner_ref, s.role, s.status, s.started_at, s.ended_at, s.archived_at IS NOT NULL,"
+            " r.result, r.missing, r.status, r.rate_limits, r.ended_at,"
+            " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
+            " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending')"
+            " FROM sessions s LEFT JOIN runs r ON r.session_id = s.id AND r.n = (SELECT MAX(x.n) FROM runs x WHERE x.session_id = s.id)"
+            " WHERE s.id IN (SELECT value FROM json_each(?))",
+            (json.dumps(found),),
+        ).fetchall()
+        trees = self.trees([r[0] for r in rows])
+        return [
+            Working(
+                id=r[0],
+                name=r[1],
+                owner=party_key(Owner(r[2], r[3])),
+                role=r[4],
+                status=r[5],
+                started_at=r[6],
+                ended_at=r[7],
+                archived=bool(r[8]),
+                pending=r[14],
+                pending_since=r[15],
+                tree_active=trees[r[0]][0],
+                tree_pending=trees[r[0]][1],
+                tree_cost=trees[r[0]][2],
+                failure=r[9] if r[10] else "",
+                cut_at=(r[13] or "") if cut_by_quota(r[11] or "", r[12] or "", r[10] or "") else "",
             )
             for r in rows
         ]

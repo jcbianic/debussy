@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, field_validator
@@ -17,7 +18,7 @@ from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
 from debussy.kernel.views import View
 from debussy.session import model as d
-from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus
+from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus, Working
 
 
 class Kit(BaseModel):
@@ -289,6 +290,56 @@ class TrailLine(View):
 class StepView(View):
     kind: str
     text: str
+
+
+@dataclass(frozen=True)
+class SessionState:
+    """What a brick above reads of a session to know what works and what waits (`Sessions.states`): its status, its messages, its tree,
+    and why its last run failed or was cut. A dataclass, not a view: nothing crosses the gateway. `label` is its name until the owner
+    gives one."""
+
+    id: str
+    name: str
+    owner: str
+    role: str
+    status: SessionStatus
+    started_at: str
+    ended_at: str | None
+    archived: bool
+    pending: int
+    pending_since: str
+    tree_active: int
+    tree_pending: int
+    tree_cost_usd: float
+    failure: str
+    cut_at: str
+    label: str
+
+    @property
+    def live(self) -> bool:
+        """A run of it is going."""
+        return self.status in d.LIVE
+
+    @classmethod
+    def of(cls, x: Working) -> SessionState:
+        return cls(
+            id=x.id,
+            name=x.name,
+            owner=x.owner,
+            role=x.role,
+            status=x.status,
+            started_at=x.started_at,
+            ended_at=x.ended_at,
+            archived=x.archived,
+            pending=x.pending,
+            pending_since=x.pending_since,
+            tree_active=x.tree_active,
+            tree_pending=x.tree_pending,
+            tree_cost_usd=x.tree_cost,
+            failure=x.failure,
+            cut_at=x.cut_at,
+            label=x.name,
+        )
 
 
 class SessionView(View):

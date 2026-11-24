@@ -76,11 +76,11 @@ class Journal:
         """`owner`'s journal, in its order."""
         return self.of_each([owner])[owner]
 
-    def of_each(self, owners: Iterable[str], kinds: Iterable[str] | None = None) -> dict[str, list[Entry]]:
-        """The journals of these owners, each in its order, read at once; `kinds`: only the lines of these kinds (None: all). Each owner
-        named is there, an empty list when it has no line."""
+    def of_each(self, owners: Iterable[str], kinds: Iterable[str] | None = None, actor: Caller | None = None) -> dict[str, list[Entry]]:
+        """The journals of these owners, each in its order, read at once; `kinds`: only the lines of these kinds (None: all), `actor`:
+        only those it wrote (None: anyone's). Each owner named is there, an empty list when it has no line."""
         with self._lock:
-            return self._store.of_each(owners, kinds)
+            return self._store.of_each(owners, kinds, actor)
 
     def last(self, owners: Iterable[str], kinds: Iterable[str] | None = None) -> dict[str, Entry]:
         """The last line of one of these kinds (None: of any kind) in each of these owners' journals (an owner that has none is left out)."""

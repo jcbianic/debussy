@@ -25,7 +25,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from math import isqrt
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 from debussy.agent import conversation
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -180,6 +180,54 @@ def held[S: Played](sessions: Sequence[S], role: str) -> S | None:
     archived, else the newest archived), for a page that has already read them."""
     mine = [s for s in sessions if s.role == role]
     return next((s for s in mine if not s.archived), mine[0] if mine else None)
+
+
+class Placed(Protocol):
+    """An assignment reached below an owner: how deep, who it is, whose delegation it is (empty at depth 0), and when it was born."""
+
+    @property
+    def depth(self) -> int: ...
+    @property
+    def key(self) -> str: ...
+    @property
+    def parent(self) -> str: ...
+    @property
+    def born_at(self) -> str: ...
+    @property
+    def id(self) -> int: ...
+
+
+class Beneath(NamedTuple):
+    """An assignment reached below an owner (`root`, as the caller wrote it), as `Assignments.reach` reads it: only what it shows."""
+
+    root: str
+    depth: int
+    parent: str
+    id: int
+    name: str
+    role: str
+    born_at: str
+
+    @property
+    def key(self) -> str:
+        return f"assignment:{self.id}"
+
+
+def reached_order[P: Placed](found: Sequence[P]) -> list[P]:
+    """The assignments reached below one owner, level by level: the owner's own newest first, then each level in the order of its
+    parents, the siblings of a parent newest first (`born_at`, then `id`, both descending). Not the level's newest first: two parents
+    whose children were born in turn keep their children apart, as the page and the pass have always read them."""
+    by: dict[tuple[int, str], list[P]] = {}
+    for a in found:
+        by.setdefault((a.depth, a.parent), []).append(a)
+    ordered: list[P] = []
+    level = sorted(by.get((0, ""), []), key=lambda a: (a.born_at, a.id), reverse=True)
+    depth = 0
+    while level:
+        ordered += level
+        depth += 1
+        level = [c for a in level for c in sorted(by.get((depth, a.key), []), key=lambda c: (c.born_at, c.id), reverse=True)]
+    return ordered
 
 
 VERSIONED = (
