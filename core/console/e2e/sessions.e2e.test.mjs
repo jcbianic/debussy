@@ -2168,18 +2168,40 @@ test("a card's handler deposits a demo, the Director decides on it from the card
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `bandeau-${palette}-${style}.png`) });   // for a demo, not a check
   }
   await page.evaluate(() => { document.documentElement.dataset.palette = "orbite"; document.documentElement.dataset.style = "orbite"; });
-  assert.ok(await page.locator("[data-test=card-option-validation-fix]").isEnabled());   // « Corriger » asks for a note, but it is not disabled: it opens the field
-  assert.equal(await page.locator("[data-test=card-note-validation]").count(), 0);   // no note field before it is chosen
-  assert.equal(await page.locator("[data-test=card-decisions]").getAttribute("data-open"), "true");   // unfolded by default
+  const bandOpen = () => page.locator("[data-test=card-decisions]").getAttribute("data-open");
+  const field = page.locator("[data-test=card-note-validation]");
+  assert.ok(await page.locator("[data-test=card-option-validation-fix]").isEnabled());   // « Corriger » asks for a note, but it is not disabled
+  assert.equal(await bandOpen(), "true");   // unfolded by default
+  assert.ok(await field.isVisible(), "the note's field is there as soon as the band is drawn, unfolded");
+  await page.click("[data-test=card-decision-toggle]");   // folded: the field stays on the line
+  assert.equal(await bandOpen(), "false");
+  assert.ok(await field.isVisible(), "…and folded");
+  await page.click("[data-test=card-decision-toggle]");
+  assert.equal(await bandOpen(), "true");
   assert.equal(await page.locator("[data-test=card-option-validation-ok]").getAttribute("class").then((c) => /bg-primary/.test(c ?? "")), true);   // no note: « Validé » is the main button
   if (process.env.E2E_SHOTS) await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, "decision-1-no-note.png") });   // for a demo, not a check
-  await page.click("[data-test=card-option-validation-fix]");   // opens the note, which goes up with Envoyer
-  await page.locator("[data-test=card-note-validation]").waitFor();
-  assert.ok(await page.locator("[data-test=card-note-send-validation]").isDisabled());   // empty note: Envoyer waits
+  // « Corriger » on an empty field goes nowhere: it is said, the caret is in the field, the band is as it was, nothing is written.
+  await page.click("[data-test=card-option-validation-fix]");
+  await page.locator("[data-test=card-note-required-validation]", { hasText: "Note requise" }).waitFor();
+  assert.ok(await field.evaluate((el) => el === document.activeElement), "the focus is in the field");
+  assert.equal(await bandOpen(), "true");
+  assert.equal(await page.locator("[data-test=card-decisions]").count(), 1);
+  // A click in the field does not fold the band; the mentions' list opens above it and is not cut by the band.
+  await field.click();
+  assert.equal(await bandOpen(), "true");
+  await page.fill("[data-test=card-note-validation]", "@");
+  const list = page.locator("[data-test=mentions]");
+  await list.waitFor();
+  await page.waitForFunction(() => {   // the list is on top of the band at its centre (the page may still be settling under it for a moment)
+    const el = document.querySelector("[data-test=mentions]"); if (!el) return false;
+    const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return !!hit && el.contains(hit);
+  }, undefined, { timeout: 5000 });
   await page.fill("[data-test=card-note-validation]", "Trop petit.");
   await page.waitForFunction(() => /bg-primary/.test(document.querySelector("[data-test=card-option-validation-fix]")?.className ?? ""));   // « Corriger » is the main button
+  assert.equal(await page.locator("[data-test=card-note-required-validation]").count(), 0);
   if (process.env.E2E_SHOTS) { await page.mouse.move(0, 0); await page.waitForTimeout(500); await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, "decision-2-note.png") }); }   // for a demo, not a check
-  await page.click("[data-test=card-note-send-validation]");
+  await page.click("[data-test=card-option-validation-fix]");   // one click: the note goes with it
   await page.locator("[data-test=card-version-meta]", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
@@ -2189,8 +2211,12 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.match(early.stdout + early.stderr, /Validation/);
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // a new demo
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // awaited again, read on the next poll
-  await page.click("[data-test=card-option-validation-ok]");
+  await page.fill("[data-test=card-note-validation]", "Bien reçu.");
+  await page.click("[data-test=card-option-validation-ok]");   // « Validé » goes with the note written
   await page.locator("[data-test=journal] li", { hasText: "a décidé : Validation : Validé" }).waitFor();
+  const kept = (await (await gateway(`/cards/${id}`)).json()).decisions.at(-1);
+  assert.equal(kept.option, "ok");
+  assert.equal(kept.note, "Bien reçu.");
   assert.equal(debussy("card", "state", "--id", String(id), "--to", "delivered").status, 0);   // its handler moves it
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "delivered");
@@ -2510,6 +2536,7 @@ test("on a desktop board, « Trancher » opens a panel: Go chains to the next ca
   await foot.waitFor();
   const box = await foot.boundingBox();
   assert.ok(box && box.y >= 0 && box.y + box.height <= 900, "the decisions fit in the window");
+  assert.ok(await foot.locator("[data-test=card-note-framing], [data-test=card-note-validation]").first().isVisible(), "the note's field is in the foot as the panel opens");
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
   await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 autre à trancher)" }).waitFor();
   const sheet = page.locator(".card-decide");
@@ -2530,7 +2557,9 @@ test("on a desktop board, « Trancher » opens a panel: Go chains to the next ca
   await page.locator("[data-test=board-to-decide]").click();   // the header's pill opens it on the card that has waited longest
   await panel.waitFor();
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
-  await page.click("[data-test=card-option-validation-ok]");   // Go: the panel goes on to the next card by itself, and a toast tells the verdict
+  await page.fill("[data-test=card-note-validation]", "Pour la première.");
+  await page.click("[data-test=card-option-validation-ok]");   // Go, with the note written: the panel goes on to the next card by itself, and a toast tells the verdict
+  assert.equal((await (await gateway(`/cards/${first}`)).json()).decisions.at(-1).note, "Pour la première.");
   await page.waitForURL(`**/boards/livraison?decide=${second}`);
   await page.locator("[data-slot=title]", { hasText: `sur #${first}` }).waitFor();
   assert.equal(await page.locator("[data-test=card-decide-nothing]").count(), 0, "never « Déjà tranchée » on the way");
