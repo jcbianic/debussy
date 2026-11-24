@@ -18,8 +18,14 @@ def played(world, n=1):
     return world.assignments.agent("lead")
 
 
+def fiche(world, n=1):
+    """The fiche of `lead` as the steward is told it: its page and its latest assignments."""
+    detail = played(world, n)
+    return agent_fiche(detail, world.assignments.agent_assignments("lead", limit=SHOWN).assignments)
+
+
 def test_the_fiche_shows_the_file_whole_the_settings_the_versions_and_the_last_assignments(world):
-    page = agent_fiche(played(world, 2))
+    page = fiche(world, 2)
     assert "« Léa » (lead)" in page
     assert f"```toml\n{FILE.rstrip()}\n```" in page and "agents/lead.toml" in page
     assert "opus" in page and "high" in page and "Read, Bash" in page
@@ -29,21 +35,21 @@ def test_the_fiche_shows_the_file_whole_the_settings_the_versions_and_the_last_a
 
 
 def test_the_fiche_says_the_department_alone_else_no_attachment(world):
-    assert "rattachement : aucun" in agent_fiche(played(world)) and "rend compte" not in agent_fiche(played(world))
+    assert "rattachement : aucun" in fiche(world) and "rend compte" not in fiche(world)
     (world.folder.parent / "agents" / "lead.toml").write_text('department = "Tech"\n' + FILE)
-    page = agent_fiche(world.assignments.agent("lead"))
+    page = agent_fiche(world.assignments.agent("lead"), world.assignments.agent_assignments("lead").assignments)
     assert "- service Tech" in page and "rattachement" not in page
 
 
 def test_the_fiche_is_bounded_and_says_how_many_more_there_are(world):
-    page = agent_fiche(played(world, SHOWN + 3))
+    page = fiche(world, SHOWN + 3)
     assert f"lead-{SHOWN + 3}" in page and "lead-1 " not in page
     assert "et 3 autres" in page
 
 
 def test_an_agent_with_no_file_is_said_generic_and_one_with_nothing_open_says_so(world):
     world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1")))
-    page = agent_fiche(world.assignments.agent("lead"))
+    page = agent_fiche(world.assignments.agent("lead"), world.assignments.agent_assignments("lead").assignments)
     assert "pas de fichier" in page and "```toml" not in page
     assert "aucune proposition ouverte" in page and "aucun apprentissage en cours" in page
 

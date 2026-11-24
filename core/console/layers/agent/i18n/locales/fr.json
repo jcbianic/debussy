@@ -160,6 +160,10 @@
       "empty": "Aucune mission n'est résolue dans cette fenêtre.",
       "histogram": "Répartition des runs par mission résolue"
     },
+    "missions": {
+      "more": "Voir {n} de plus · {left} restantes",
+      "unreadable": "Impossible de lire les missions de cet agent."
+    },
     "delegations": {
       "given": "Données · {n}",
       "received": "Reçues · {n}",

@@ -434,14 +434,14 @@ class AgentVersion(View):
     cost_usd: float
 
     @classmethod
-    def of(cls, v: d.Version, declared: str) -> AgentVersion:
+    def of(cls, v: d.Numbered, declared: str) -> AgentVersion:
         """`declared`: the fingerprint of the agent as declared now, empty when nobody declares it or its file does not read."""
         return cls(
             number=v.number,
             fingerprint=v.fingerprint,
             since=v.since,
             declared=v.fingerprint == declared,
-            assignments=len(v.assignments),
+            assignments=v.assignments,
             cost_usd=v.cost_usd,
         )
 
@@ -666,19 +666,22 @@ class AgentCounts(View):
     """What the tabs of an agent's page count that the page does not carry, exact counts of the ledger: `comparisons`, the posts it holds
     whose work is compared (`AgentComparisons.posts` has that many), worked out without the comparison's cost; `given` and `received`."""
 
+    missions: int = 0  # its assignments, archived ones too: `Assignments.agent_assignments(among="own")` pages them
+    versions: int = 0
+    proposals: int = 0
+    reviews: int = 0  # the learnings that studied it, `AgentDetail.learnings`
     comparisons: int = 0
     given: int = 0  # the delegations its assignments own: `Assignments.agent_assignments(among="given")` pages them
     received: int = 0  # its assignments that are delegations (a part of its assignments): `among="received"`
 
 
 class AgentDetail(View):
-    """One agent: its identity as the instance declares it, its assignments (archived ones too) and its versions, newest
-    first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
+    """One agent: its identity as the instance declares it and its versions, newest first; its assignments are paged apart
+    (`Assignments.agent_assignments`), `counts` says how many each tab holds. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
     assignments."""
 
     agent: AgentView
     posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
-    assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []
     counts: AgentCounts = (
         AgentCounts()

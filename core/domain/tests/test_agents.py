@@ -281,7 +281,7 @@ def test_an_owner_a_brick_above_names_is_shown_by_that_name_asked_once_for_the_p
     ]
     assert len(asked) == 1 and sorted(asked[0]) == ["ticket:7", "ticket:9"]
     assert assignments.get("a").assignment.owner_name == "Le ticket sept"
-    assert assignments.agent("lead").assignments[0].owner_name in {"Le ticket sept", "ticket:9"}
+    assert assignments.agent_assignments("lead").assignments[0].owner_name in {"Le ticket sept", "ticket:9"}
     assert assignments.owned("ticket:7").assignments[0].owner_name == "ticket:7"  # `owned` is for the bricks above: it asks nothing
 
 
@@ -519,13 +519,19 @@ def test_an_agent_is_read_with_its_identity_its_assignments_and_its_versions_new
         "imagery/ravel.png",
     )
     assert (d.agent.assignments, d.agent.cost_usd) == (3, 0.25)
-    assert [(a.name, a.owner, a.owner_name, a.current.name, a.cost_usd, a.archived, a.version) for a in d.assignments] == [
+    assert [
+        (a.name, a.owner, a.owner_name, a.current.name, a.cost_usd, a.archived, a.version)
+        for a in world.assignments.agent_assignments("lead").assignments
+    ] == [
         ("lead-9", "ticket:9", "ticket:9", "lead-9", 0.0, False, 2),
         ("lead-8", "ticket:8", "ticket:8", "lead-8", 0.0, False, 1),
         ("lead-7", "ticket:7", "ticket:7", "lead-7", 0.25, False, 1),
     ]
     assert [(v.number, v.assignments, v.cost_usd, v.declared) for v in d.versions] == [(2, 1, 0.0, True), (1, 2, 0.25, False)]
-    assert d.versions[1].since == d.assignments[2].born_at and d.versions[0].since == d.assignments[0].born_at
+    assert (
+        d.versions[1].since == world.assignments.agent_assignments("lead").assignments[2].born_at
+        and d.versions[0].since == world.assignments.agent_assignments("lead").assignments[0].born_at
+    )
     assert d.versions[0].fingerprint != d.versions[1].fingerprint and len(d.versions[0].fingerprint) == 12
 
 
@@ -541,7 +547,7 @@ def test_a_version_is_not_made_by_its_persona_its_face_its_model_its_effort_nor_
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
     tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
     d = world.assignments.agent("lead")
-    assert [a.version for a in d.assignments] == [1, 1, 1]
+    assert [a.version for a in world.assignments.agent_assignments("lead").assignments] == [1, 1, 1]
     assert [(v.number, v.assignments, v.declared) for v in d.versions] == [(1, 3, True)]
 
 
@@ -560,7 +566,7 @@ def test_a_change_of_its_instructions_or_its_permissions_makes_a_version(world, 
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     declare(world, "lead", changed)
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
-    assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1]
+    assert [a.version for a in world.assignments.agent_assignments("lead").assignments] == [2, 1]
 
 
 def test_the_order_of_a_list_of_permissions_makes_no_version(world):
@@ -568,7 +574,7 @@ def test_the_order_of_a_list_of_permissions_makes_no_version(world):
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     declare(world, "lead", 'skills = ["pr", "tdd"]\n')
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
-    assert [a.version for a in world.assignments.agent("lead").assignments] == [1, 1]
+    assert [a.version for a in world.assignments.agent_assignments("lead").assignments] == [1, 1]
 
 
 def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
@@ -608,7 +614,7 @@ def test_an_assignment_born_before_its_agent_was_kept_is_read_from_its_words_for
     declare(world, "lead", 'instructions = "Tu mènes."\nskills = ["tdd"]\nallowed_tools = ["Read", "Bash"]\n')
     tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
     unkept(world, "lead-9", tmp_path)
-    assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1, 1]
+    assert [a.version for a in world.assignments.agent_assignments("lead").assignments] == [2, 1, 1]
 
 
 def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_version_of_its_own(world, tmp_path):
@@ -616,15 +622,17 @@ def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_versio
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     unkept(world, "lead-7", tmp_path)  # its instructions are read as it received them, after who it presents itself as
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
-    assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1]
+    assert [a.version for a in world.assignments.agent_assignments("lead").assignments] == [2, 1]
 
 
 def test_an_agent_of_more_assignments_than_a_query_may_name_is_read_whole(world):
     for n in range(1001):  # a handler's, one per owner: more owners than one expression of SQLite may name (1000)
         world.assignments.birth(f"lead-{n}", Birth(role="lead", owner=f"ticket:{n}"))
     tell(world, "lead-1000", "x")
-    d = world.assignments.agent("lead")
-    assert (len(d.assignments), d.assignments[0].current.name, d.assignments[1].current) == (1001, "lead-1000", None)
+    page = world.assignments.agent_assignments("lead", limit=2)
+    assert (page.total, [a.name for a in page.assignments], page.assignments[1].current) == (1001, ["lead-1000", "lead-999"], None)
+    assert page.assignments[0].current.name == "lead-1000"
+    assert world.assignments.agent("lead").counts.missions == 1001
 
 
 def test_an_agent_adopted_before_any_declaration_and_one_born_bare_are_one_version(world):
@@ -664,7 +672,9 @@ def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed
     tell(world, "scout-7", "x", Birth(role="scout", owner="ticket:7"))
     (world.folder.parent / "agents" / "scout.toml").unlink()
     d = world.assignments.agent("scout")
-    assert (d.agent.declared_by, d.agent.model, d.agent.assignments) == ([], "", 1) and [a.name for a in d.assignments] == ["scout-7"]
+    assert (d.agent.declared_by, d.agent.model, d.agent.assignments) == ([], "", 1) and [
+        a.name for a in world.assignments.agent_assignments("scout").assignments
+    ] == ["scout-7"]
     assert [(v.number, v.declared) for v in d.versions] == [(1, False)]  # nobody declares it now
     assert [(r.id, r.declared_by, r.assignments) for r in world.assignments.agents().agents] == [("scout", [], 1)]
 
@@ -674,7 +684,11 @@ def test_an_agent_nobody_declares_and_no_assignment_plays_is_not_found_and_a_mal
     assert kind_of(lambda: world.assignments.agent("Pas un id")) == (Kind.INVALID, "AGENT")
     declare(world, "lead", 'modele = "opus"\n')
     d = world.assignments.agent("lead")  # declared by a file that does not read: read, with why
-    assert (d.agent.declared_by, d.assignments, d.versions) == ([], [], []) and "clé inconnue" in d.agent.error
+    assert (d.agent.declared_by, world.assignments.agent_assignments("lead").assignments, d.versions) == (
+        [],
+        [],
+        [],
+    ) and "clé inconnue" in d.agent.error
 
 
 def test_the_instances_declaration_is_the_one_read(world):
@@ -945,8 +959,7 @@ def test_a_brief_makes_a_version(world):
     tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
     declare(world, "lead", 'instructions = "Tu mènes."\nbrief = "Commence par relire."\n')
     tell(world, "lead-2", "x", Birth(role="lead", owner="ticket:2"))
-    d = world.assignments.agent("lead")
-    assert [a.version for a in d.assignments] == [2, 1]
+    assert [a.version for a in world.assignments.agent_assignments("lead").assignments] == [2, 1]
 
 
 def test_an_agents_brief_opens_its_first_message_before_the_data_a_birth_brings(world):

@@ -308,7 +308,13 @@ class Upkeep:
         i = self._need()
         detail = self._agents.agent(agent)  # NOT_FOUND `UNKNOWN`
         steward = self._steward(i, caller)
-        told = "\n\n---\n\n".join((brief(i, self._folder), DISCUSSION.format(id=agent), agent_fiche(detail)))
+        told = "\n\n---\n\n".join(
+            (
+                brief(i, self._folder),
+                DISCUSSION.format(id=agent),
+                agent_fiche(detail, self._agents.agent_assignments(agent, "own", limit=10).assignments),
+            )
+        )
         born = Birth(
             role=steward.role,
             owner=steward.key,

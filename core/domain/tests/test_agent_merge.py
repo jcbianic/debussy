@@ -73,7 +73,7 @@ def test_costs_versions_and_delegations_of_src_appear_under_dst(world):
         world.assignments.costs(SRC, since="")
     assert e.value.code == "UNKNOWN"
     assert world.assignments.costs(DST, since="").sessions.count == before >= 1
-    assert world.assignments.agent(DST).assignments
+    assert world.assignments.agent_assignments(DST).assignments
 
 
 def test_a_talk_is_archived_and_an_open_assignment_with_no_thread_moves_as_it_is(world):

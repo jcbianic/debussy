@@ -801,7 +801,6 @@ class Boards:
         post's assignments. What the Agent brick shows of the organisation, and of each agent."""
         with self._lock:
             found = self._store.listed()
-        owned = self._agents.owned_by([f"board:{b.id}" for b in found]) if found else {}
         asked = {to[1]: b.id for b in found if (to := poste.addressee_of(b.definition)) is not None and to[0] == "steward"}
         held = []
         for b in found:
@@ -809,7 +808,7 @@ class Boards:
                 x = _read(b)
             except DomainError:
                 continue
-            live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
+            live = self._agents.list(owner=f"board:{b.id}", archived=False, named=False).assignments  # the reliefs at work, no more
             for n, (label, post) in enumerate(x.posts()):
                 shares, duty = post.shares(), _on_duty(b.id, x, label, live)
                 requests = asked.get(b.id, "") if x.steward is not None and n == 0 else ""  # the Board Steward's, the first post

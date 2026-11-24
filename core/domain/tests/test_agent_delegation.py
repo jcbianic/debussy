@@ -184,8 +184,7 @@ def test_agent_assignments_cuts_pages_and_numbers_versions_as_the_agent_does_wha
     for n, mark in enumerate(("un", "deux", "un"), 1):  # the agent changes then changes back: version 1, 2, 1
         (folder / "ravel.toml").write_text(f'instructions = "{mark}"\n')
         playing_n(line, "ravel", n)
-    page = line.assignments.agent("ravel")
-    expected = {a.name: a.version for a in page.assignments}
+    expected = {a.name: a.version for a in line.assignments.agent_assignments("ravel", "own", limit=0).assignments}
     first = line.assignments.agent_assignments("ravel", "own", limit=2)
     rest = line.assignments.agent_assignments("ravel", "own", limit=2, offset=2)
     assert (first.total, rest.total, [a.name for a in first.assignments], [a.name for a in rest.assignments]) == (

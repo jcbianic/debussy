@@ -222,7 +222,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
     then its assignments
     (archived ones too), each with the version of the agent it was born of, its versions, each with its assignments and their cost, and
     its delegations: those its assignments gave (delegated to), those it received (delegated by). Each list shows its 20 most
-    recent with its total, and says how to read the others (`agent assignments`); --json carries no delegation, only their counts.
+    recent with its total, and says how to read the others (`agent assignments`); --json carries no assignment nor delegation, only their counts.
     An agent nobody declares is read by its assignments, and said so."""
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --name <id>")
@@ -243,8 +243,9 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
         lines += [f"skill {skill.usage_line(u)}" for u in debussy.assignments.skill_usage(a.id) if u.installed or u.calls]
-        lines += [line(x, f"v{x.version}") for x in d.assignments[:SHOWN]]
-        lines += _more(len(d.assignments[:SHOWN]), a.assignments, "assignment(s)", a.id, "own")
+        own = debussy.assignments.agent_assignments(a.id, "own", limit=SHOWN)
+        lines += [line(x, f"v{x.version}") for x in own.assignments]
+        lines += _more(len(own.assignments), own.total, "assignment(s)", a.id, "own")
         given = debussy.assignments.agent_assignments(a.id, "given", limit=SHOWN)
         lines += [f"delegated to {named(x.role, x.role_name)}  " + line(x) for x in given.assignments]
         lines += _more(len(given.assignments), given.total, "delegated to", a.id, "given")
