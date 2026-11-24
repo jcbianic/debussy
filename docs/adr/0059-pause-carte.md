@@ -20,6 +20,7 @@ archivée ne se met pas en pause (`ARCHIVED`) ; archiver garde la pause, désarc
 (ni la passe, ni un verbe) et ne dit rien à son orchestrateur. *Amendé le 2026-11-24 (carte 161)* : Session retient. L'owner dit à chaque lancement qu'il est mis de côté (`LaunchTerms.paused`, que Card
 donne à Agent par `aside`) ; aucun run ne part : message direct gardé (`held`), message en file en attente, fin de sous-session sans
 réveil. Session ne connaît toujours aucune carte. Un run en cours finit, sa fin ne relance rien.
+Le mot vaut le long des délégations : une affectation dit `paused` quand la racine de sa chaîne d'owners est mise de côté.
 
 **D4. Ce qui s'écrit pendant la pause est gardé, puis dit une fois.** Un verbe d'écriture (décision, réponse, commentaire, revue,
 ligne de journal, demande, renommage, message du Directeur) est écrit au journal comme d'habitude, mais n'est
