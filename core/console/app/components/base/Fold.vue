@@ -11,9 +11,9 @@ useRailSection({ get icon() { return props.icon; }, get title() { return props.t
   <section ref="el" class="fold" :data-test="name" :data-open="open || undefined">
     <div class="fold__bar">
       <button type="button" class="fold__head" :aria-expanded="open" @click="open = !open">
-        <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" />
         <UIcon :name="icon" class="icon-s fold__icon" />
         <span class="fold__title">{{ title }}</span><span v-if="$slots.meta" class="fold__meta"><slot name="meta" /></span><b v-if="count !== undefined" class="num" :data-tone="tone" :title="countLabel ?? countTitle" :aria-label="countLabel">{{ count }}</b>
+        <UIcon name="i-lucide-chevron-down" class="icon-s fold__chevron" />
       </button>
       <slot name="actions" />
     </div>

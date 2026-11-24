@@ -241,3 +241,19 @@ test("a page with no move has neither the attribute nor inertia, and says nothin
   assert.equal(find(".page")!.hasAttribute("inert"), false);
   assert.equal(emitted.arrived, undefined);
 });
+
+test("the unfolded rail is a column of the page: no box, a rule on its left from the bar down, its head docked under the bar", () => {
+  const page = sheet("page.css");
+  const rail = rule(page, ".page__rail");
+  assert.doesNotMatch(rail, /box-shadow|backdrop-filter|border-radius/);
+  assert.match(rail, /border-left:\s*var\(--sk-stroke\) solid var\(--sk-line\)/);
+  assert.match(rail, /top:\s*var\(--sk-bar-h\)/);
+  assert.match(rail, /max-height:\s*calc\(100dvh - var\(--sk-bar-h\)\)/);
+  assert.match(rule(page, ".page[data-rail]"), /gap:\s*0/);
+  assert.match(rule(page, ".page[data-rail] .page__main"), /padding-right:\s*24px/);
+  assert.doesNotMatch(page, /margin-top:\s*14px/);
+  const head = rule(page, ".page__rail-head");
+  assert.match(head, /top:\s*0/, "stuck at the top of the rail, which itself is stuck to the bar");
+  assert.match(head, /height:\s*var\(--sk-head-h\)/);
+  assert.match(head, /background:\s*var\(--sk-docked\)/);
+});

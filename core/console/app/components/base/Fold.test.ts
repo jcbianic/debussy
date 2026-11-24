@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { defineComponent, h, type ComputedRef } from "vue";
 import { mount } from "../../../test/mount.ts";
@@ -87,4 +88,17 @@ test("a section declares its count to the rail, which a folded rail draws on its
   assert.equal(sections.value[0]!.count, 3);
   counted.unmount();
   await set({ middle: false });
+});
+
+test("the chevron comes after the title and the count, and turns by CSS: the head takes the grammar of the page's lines", async () => {
+  const { find } = await mount(Fold, { name: "test-chev", title: "Stats", icon: "i-lucide-chart-column", count: 3 });
+  const head = find(".fold__head")!;
+  const order = [...head.children].map((c) => c.className.toString() + c.tagName);
+  assert.ok(head.querySelector(".fold__chevron"), "a chevron");
+  assert.equal(head.querySelectorAll(".fold__chevron").length, 1, "one chevron, not two swapped");
+  assert.ok(head.lastElementChild!.classList.contains("fold__chevron"), order.join(" "));
+  const css = readFileSync(new URL("../../assets/css/components/base.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = css.match(/^\.fold__head\s*\{([^}]*)\}/m)?.[1] ?? "";
+  assert.doesNotMatch(rule, /--sk-font-label|--sk-label-tracking/);
+  assert.match(rule, /min-height:\s*40px/);
 });

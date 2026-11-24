@@ -5,7 +5,7 @@
 // page, the shell remembers it); under 1100 px a panel that slides in from the right, opened by the header's button and closed by its
 // cross, the scrim, Escape or a navigation. `wide`: the page needs the sidebar's width (the card's three columns): the sidebar is folded while it is shown, never remembered, the Director's unfold wins until the page changes. `railLabel` names the rail and titles it; `needs`, the width its content needs (a board's columns): with less room beside the rail's column, the rail folds into its gutter for this page, never remembered. The page has nothing to wire: the frame declares its
 // rail to the shell (useAsideClaim), the layout holds its behaviour (useAsideDrawer), AppPageRail draws it, and its sections (BaseFold)
-// declare themselves to it. The rail is there or not from the frame's creation. The header keeps under the shell's bar (52 px) and,
+// declare themselves to it. The rail is there or not from the frame's creation; unfolded it is a column of the page, no box: a rule on its left from the bar to the foot, its head on the header's line. The header keeps under the shell's bar (52 px) and,
 // once the page has scrolled past where it began, turns compact (`data-compact`: its title on one line, its meta away, its actions
 // kept, the look is the CSS's): a sentinel above it, watched by an observer, so that nothing listens to the scroll. Compact makes the
 // header, so the document, shorter: where the scroll the page has left, less the header's height, would bring the sentinel back into view,

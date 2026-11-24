@@ -22,7 +22,7 @@ export function useRailSection(section: RailSection) {
   onBeforeUnmount(() => { const i = sections.indexOf(section); if (i >= 0) sections.splice(i, 1); });
 }
 
-/** The rail's column and the gap beside it (page.css): what a page with a rail gives it of its width. */
+/** The rail's column, 320, plus the right margin of the main column beside it (page.css): what a page with a rail gives it of its width. */
 const RAIL_WIDTH = 320 + 24;
 
 /** Whether a page's content would have less room than it `needs` beside its rail's column, in a page `width` wide less its side `padding`:
