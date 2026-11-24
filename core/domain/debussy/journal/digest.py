@@ -1,12 +1,12 @@
 """digest: what a scope did over some UTC days, counted, pure. Given the lines of a window as a person reads them, the last line of each
 owner before it, and the waits the readers say, it says per day how many lines (by hour, weight, role), which owners moved, were judged,
-ended, and how long they were waited on; per owner its course and its waits; and the waits open now. No I/O: the clock is given."""
+ended, and how long they were waited on; per owner cited by a day or a wait its names and its waits; and the waits open now. No I/O: the clock is given."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 
-from debussy.journal.views import Digest, DigestDay, DigestOwner, Ended, Line, Move, Wait, Waiting
+from debussy.journal.views import Digest, DigestDay, DigestOwner, Ended, Line, Wait, Waiting
 from debussy.kernel import clock
 
 
@@ -19,7 +19,6 @@ def compute(lines: Sequence[Line], before: Mapping[str, Line], waits: Iterable[W
     held: dict[str, tuple[str, str]] = {o: (x.state, x.state_end) for o, x in before.items() if x.state}
     perday = {d: _Day() for d in days}
     named: dict[str, Line] = {}
-    courses: dict[str, list[Move]] = {}
     for x in lines:
         named.setdefault(x.owner, x)
         d = perday.get(x.at[:10])
@@ -28,7 +27,6 @@ def compute(lines: Sequence[Line], before: Mapping[str, Line], waits: Iterable[W
         d.count(x)
         if x.state and x.state != held.get(x.owner, ("", ""))[0]:
             d.moved.setdefault(x.owner)
-            courses.setdefault(x.owner, []).append(Move(state=x.state, label=x.state_label, at=x.at))
         if x.state and x.state_end and not held.get(x.owner, ("", ""))[1]:
             d.ended.setdefault(x.owner, (x.owner_name, x.state_end))
         if x.state:
@@ -38,9 +36,14 @@ def compute(lines: Sequence[Line], before: Mapping[str, Line], waits: Iterable[W
         if d is not None:
             d.waited.append(_seconds(w, now))
     seen = {w.owner: before[w.owner] for w in waits if w.owner not in named and w.owner in before}
+    waited_on: dict[str, list[Wait]] = {}
+    for w in waits:
+        waited_on.setdefault(w.owner, []).append(w)
+    cited = {o for d in perday.values() for o in (*d.moved, *d.green, *d.not_green, *d.ended)} | waited_on.keys()
     owners = [
-        DigestOwner(owner=o, owner_name=x.owner_name, parent=x.parent, course=courses.get(o, []), waits=[w for w in waits if w.owner == o])
+        DigestOwner(owner=o, owner_name=x.owner_name, parent=x.parent, waits=waited_on.get(o, []))
         for o, x in {**named, **seen}.items()
+        if o in cited
     ]
     opened = [
         Waiting(

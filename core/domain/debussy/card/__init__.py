@@ -14,7 +14,7 @@ another brick, an extension):
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all); ids=[3, 5]: only those numbers
     cards.search("#99", limit=8)                   # what a palette or a mention proposes: the cards of every board by number, title or brief (case and accents ignored), the exact number first, the archived last; the ledger alone
     cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, none cut)
-    cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
+    cards.on_board("self")                         # its cards in its columns, each with its activity (ADR 0023), who works and who waits (`turns`)
     cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
     cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions

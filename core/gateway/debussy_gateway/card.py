@@ -11,8 +11,8 @@ POST   /cards                                   {title?, brief?, board?, state?,
                                                  (422 for neither); the files are kept with the brief and told to its handler (422 FILES past the bounds)
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
-GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its moves: every other state, and
-                                                 why refused; `turns`: its capacity, who works and who waits for a place
+GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its activity;
+                                                 `turns`: its capacity, who works and who waits for a place
 GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a steward), or nothing
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal)

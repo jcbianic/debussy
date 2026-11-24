@@ -308,8 +308,9 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
         ("end", "Fin", 0, [("done", "done", False, [])]),
     ]
 
-    def offered(p):  # the moves a card is shown: those its board admits, and those it refuses
-        return [m.state for m in p.moves if not m.refused], [m.state for m in p.moves if m.refused]
+    def offered(p):  # the moves a card's page shows: those its board admits, and those it refuses (the board's tiles carry none)
+        moves = world.cards.get(str(p.card.id)).moves
+        return [m.state for m in moves if not m.refused], [m.state for m in moves if m.refused]
 
     assert offered(on.columns[0].states[0].cards[0]) == (["doing"], ["done"]) and offered(on.columns[0].states[1].cards[0]) == (
         ["todo", "done"],

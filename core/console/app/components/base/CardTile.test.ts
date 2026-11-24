@@ -19,7 +19,6 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   card: { id: 12, title: "Le tableau des sessions", brief_files: [], state: "framing", state_at: "2026-11-09T11:48:00Z", board: "self", board_name: "Soi", brief: "", requester: "director",
     requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity },
-  moves: [{ state: "build", label: "Construction", refused: "il faut une décision verte" }, { state: "closed", label: "Fermée", refused: "" }],
   awaited: [],
   waiting: [],
   outcome: "",

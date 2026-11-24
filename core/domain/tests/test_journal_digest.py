@@ -145,18 +145,15 @@ def test_an_owner_moved_when_a_line_of_the_day_has_another_state_than_its_previo
     put(ledger, "shelf:a", "2026-11-14T12:00:00Z")
     today = day(journal.digest("*", days=1), "2026-11-14")
     assert today.moved == ["ticket:2", "ticket:3"]
-    assert [(m.state, m.label, m.at) for m in next(o for o in journal.digest("*", days=1).owners if o.owner == "ticket:2").course] == [
-        ("build", "BUILD", "2026-11-14T10:00:00Z")
-    ]
 
 
-def test_an_owner_that_moves_back_and_forth_in_a_day_is_one_owner_and_its_course_says_each_step(ledger, journal):
+def test_an_owner_that_moves_back_and_forth_in_a_day_is_one_owner_listed_once(ledger, journal):
     put(ledger, "ticket:1", "2026-11-14T08:00:00Z", state="todo")
     put(ledger, "ticket:1", "2026-11-14T09:00:00Z", state="build")
     put(ledger, "ticket:1", "2026-11-14T10:00:00Z", state="todo")
     digest = journal.digest("*", days=1)
     assert day(digest, "2026-11-14").moved == ["ticket:1"]
-    assert [m.state for m in digest.owners[0].course] == ["todo", "build", "todo"]
+    assert [o.owner for o in digest.owners] == ["ticket:1"]
 
 
 def test_verdicts_name_the_owners_judged_green_or_not_each_once(ledger, journal):
@@ -225,10 +222,21 @@ def test_a_reader_with_no_waits_leaves_none(ledger, journal):
     put(ledger, "shelf:a", "2026-11-14T08:00:00Z")
     digest = journal.digest("shelf:a", days=1)
     assert (digest.waiting_now, day(digest, "2026-11-14").waits, day(digest, "2026-11-14").longest) == ([], 0, 0)
-    assert digest.owners[0].waits == []
+    assert digest.owners == []  # a line that moves, judges and ends nothing, and no wait, cites no owner
 
 
 def test_a_scope_no_reader_reads_is_refused(journal):
     with pytest.raises(DomainError) as e:
         journal.digest("nothing:1")
     assert e.value.code == "SCOPE"
+
+
+def test_the_owners_are_those_a_day_or_a_wait_cites_and_each_carries_its_waits(ledger, journal, tickets):
+    put(ledger, "ticket:1", "2026-11-14T08:00:00Z", state="todo")  # moved: cited
+    put(ledger, "ticket:2", "2026-11-14T08:00:00Z")  # a line only: not cited
+    put(ledger, "ticket:3", "2026-11-14T09:00:00Z")  # a line only, but waited on: cited
+    wait = Wait(owner="ticket:3", start="2026-11-14T09:30:00Z", end=NOW, open=False, what=["Go"])
+    tickets.said = [wait]
+    digest = journal.digest("*", days=1)
+    assert {o.owner: o.waits for o in digest.owners} == {"ticket:1": [], "ticket:3": [wait]}
+    assert "course" not in digest.owners[0].model_dump()

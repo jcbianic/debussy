@@ -177,7 +177,7 @@ class Journal:
 
     def digest(self, scope: str, *, days: int = 7) -> Digest:
         """What the scope did over the last `days` UTC days, today's included (1 to 31): per day, its lines by hour, weight and role, the
-        owners that moved, were judged, ended, and the waits that began; per owner, its course and its waits; the waits open now. Read
+        owners that moved, were judged, ended, and the waits that began; per owner a day or a wait cites, its names and its waits; the waits open now. Read
         from the lines of the window, one more line per owner from before it, and the `waits` of the readers that have them. A scope as
         for `page`; `DAYS` for another number of days."""
         low, high = DIGEST_DAYS

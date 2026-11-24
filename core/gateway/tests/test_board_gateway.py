@@ -112,10 +112,11 @@ def test_the_steward_is_told_through_its_board_as_the_director(client, world):
     assert client.get("/boards/b").json()["steward"]["name"] == "steward-b"
 
 
-def test_the_journal_is_read_with_the_board_and_the_director_writes_no_note_in_it(client, world):
+def test_the_journal_is_read_through_the_journal_and_the_director_writes_no_note_in_it(client, world):
     world.define("b", FLOW)
     client.post("/boards/b/steward", json={"text": "Où en est-on ?"})
-    journal = client.get("/boards/b").json()["journal"]
+    assert not {"journal", "sessions"} & client.get("/boards/b").json().keys()  # the console reads neither with the board
+    journal = client.get("/journal", params={"scope": "board:b"}).json()["lines"]
     assert [(x["kind"], x["text"]) for x in journal] == [("created", "Flux"), ("told", "Où en est-on ?")]
     assert client.post("/boards/b/journal", json={"text": "Vu."}).status_code == 404  # no such route: his lines are his acts' (ADR 0065)
 

@@ -5,7 +5,7 @@ import subprocess
 from dataclasses import replace
 
 from debussy import git
-from debussy.agent import Assignments, AssignmentTell, Birth, Library
+from debussy.agent import Assignments, AssignmentTell, Birth, Delegation, Library
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 
@@ -62,12 +62,9 @@ def test_one_agent_read_with_its_assignments_and_its_versions_and_its_face_serve
     (repository / "agents" / "lead.toml").write_text('[persona]\nname = "Ravel"\nface = "imagery/ravel.svg"\n')
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     d = client.get("/agents/lead").json()
-    assert (d["agent"]["name"], d["assignments"][0]["key"], d["assignments"][0]["version"], d["versions"][0]["assignments"]) == (
-        "Ravel",
-        "assignment:1",
-        1,
-        1,
-    )
+    mine = client.get("/agents/lead/assignments", params={"among": "own"}).json()
+    assert "assignments" not in d and (d["agent"]["name"], d["versions"][0]["assignments"], d["counts"]["missions"]) == ("Ravel", 1, 1)
+    assert (mine["total"], mine["assignments"][0]["key"], mine["assignments"][0]["version"]) == (1, "assignment:1", 1)
     assert client.get("/agents/lead/face").status_code == 404  # named, not there
     (repository / "imagery").mkdir()
     (repository / "imagery" / "ravel.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
@@ -102,18 +99,31 @@ def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agent
     assert client.post("/agents/lead/learn", json={}).status_code == 409  # nothing born of its version now
 
 
-def test_an_agents_page_carries_the_comparison_of_each_post_it_holds(world, client):
+def test_an_agents_page_counts_the_comparison_and_its_route_gives_it(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "satie.toml").write_text("")
     world.define("dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = ["satie"]\n[[states]]\nid = "todo"\n')
     world.cards.create(NewCard(title="Une carte", board="dev"))
-    [post] = client.get("/agents/satie").json()["comparisons"]
+    page = client.get("/agents/satie").json()
+    assert "comparisons" not in page and page["counts"] == {
+        "missions": 1,
+        "versions": 1,
+        "proposals": 0,
+        "reviews": 0,
+        "comparisons": 1,
+        "given": 0,
+        "received": 0,
+    }
+    [post] = client.get("/agents/satie/comparisons").json()["posts"]
     assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (
         "Handler des cartes « Travail »",
         "satie",
         1,
         0,
     )
+    assert client.get("/agents/ghost/comparisons").json() == {
+        "posts": []
+    }  # as `agent compare`: an agent that holds no post compares nothing
 
 
 def test_the_director_accepts_a_proposal_its_file_written_or_refuses_it(world, client):
@@ -473,3 +483,59 @@ def test_the_title_of_an_agent_is_written_by_put_and_a_bad_one_or_an_unknown_age
     assert ok.status_code == 200 and (ok.json()["title"], ok.json()["description"]) == ("Cheffe", "Elle mène.")
     assert client.put("/agents/ghost/title", json={"title": "x", "description": ""}).status_code == 404
     assert client.put("/agents/lead/title", json={"title": "", "description": "d" * 281}).status_code == 422
+
+
+def test_an_agents_delegations_are_counted_by_its_page_and_paged_by_its_route_newest_first_and_bounded(world, client):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("ravel", "satie"):
+        (folder / f"{id}.toml").write_text("")
+    boss = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
+    for n in range(5):
+        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
+    page = client.get("/agents/ravel").json()
+    assert "given" not in page and "received" not in page and page["counts"]["given"] == 5
+    first = client.get("/agents/ravel/assignments", params={"among": "given", "limit": 2}).json()
+    rest = client.get("/agents/ravel/assignments", params={"among": "given", "limit": 2, "offset": 4}).json()
+    assert (first["total"], [a["name"] for a in first["assignments"]], first["assignments"][0]["version"]) == (5, ["d-4", "d-3"], 0)
+    assert (rest["total"], [a["name"] for a in rest["assignments"]]) == (5, ["d-0"])
+    assert client.get("/agents/satie").json()["counts"]["received"] == 5
+    own = client.get("/agents/satie/assignments", params={"among": "received"}).json()
+    assert (own["total"], own["assignments"][0]["version"]) == (5, 1)
+    assert len(client.get("/agents/ravel/assignments").json()["assignments"]) == 1  # `own` by default: its one assignment
+    assert client.get("/agents/ravel/assignments", params={"limit": 201}).status_code == 422
+    assert client.get("/agents/ravel/assignments", params={"among": "all"}).status_code == 422
+    assert client.get("/agents/ghost/assignments").status_code == 404
+
+
+def test_what_a_page_of_an_agent_sends_does_not_grow_with_its_delegations(world, client):
+    """The rule of card 152: a read the console repeats stays under its bound, whatever the history."""
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("ravel", "satie"):
+        (folder / f"{id}.toml").write_text("")
+    boss = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
+    for n in range(60):
+        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
+    assert len(client.get("/agents/ravel/assignments", params={"among": "given"}).json()["assignments"]) == 50
+    assert client.get("/agents/ravel/assignments", params={"among": "given"}).json()["total"] == 60
+    assert "assignments" not in client.get("/agents/ravel").json()
+
+
+def test_what_the_page_of_an_agent_sends_stays_under_a_bound_as_its_missions_grow(world, client):
+    """The rule of card 152: GET /agents/{id} is light whatever the history, its missions being paged apart."""
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "ravel.toml").write_text("")
+    sizes = []
+    born = 0
+    for total in (5, 100):
+        for n in range(born, total):
+            world.assignments.tell(AssignmentTell(name=f"ravel-{n}", text="x" * 200, birth=Birth(role="ravel", owner=f"ticket:{n}")))
+        born = total
+        page = client.get("/agents/ravel")
+        sizes.append(len(page.content))
+        assert page.json()["counts"]["missions"] == total and "assignments" not in page.json()
+    assert sizes[1] < 8_000 and sizes[1] - sizes[0] < 200  # 95 missions more: no mission is carried, only their count moved
+    assert client.get("/agents/ravel/assignments").json()["total"] == 100
+    assert len(client.get("/agents/ravel/assignments").json()["assignments"]) == 50

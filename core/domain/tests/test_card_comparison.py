@@ -75,13 +75,15 @@ def test_the_work_of_each_handler_post_an_agent_holds_is_each_card_of_its_type_i
     assert (fixes.post, [(o.owner, o.outcome) for o in fixes.owners]) == ("Handler des cartes « Bogue »", [(f"card:{bug}", "")])
     assert [w.post for w in duo.cards.works("poulenc")] == ["Handler des cartes « Fonctionnalité »"]
     assert duo.cards.works("ravel") == []
+    assert [(w.post, w.owners) for w in duo.cards.works("poulenc", owners=False)] == [("Handler des cartes « Fonctionnalité »", [])]
 
 
 def test_an_agents_page_compares_it_with_those_who_share_its_posts(duo):
     first, second = new(duo, "feature"), new(duo, "feature")
     duo.cards.set_state(first, "done", card_handler(duo, first))
     duo.cards.set_state(second, "done", card_handler(duo, second))
-    feature, _ = duo.assignments.agent("satie").comparisons
+    assert duo.assignments.agent("satie").counts.comparisons == 2
+    feature, _ = duo.assignments.compared("satie").posts
     assert [(a.agent, a.share, a.assignments, a.finished, a.outcomes, a.interventions) for a in feature.agents] == [
         ("satie", 50, 1, 1, {"success": 1}, 0.0),
         ("poulenc", 50, 1, 1, {"success": 1}, 0.0),

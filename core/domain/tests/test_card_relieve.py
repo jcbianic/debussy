@@ -73,7 +73,7 @@ def test_the_director_relieves_the_handler_by_the_agent_s_file_as_it_is_now(reli
     told = relief.cards.relieve(c, "  une version plus claire ")
     new_ = relief.assignments.owned("card:1").assignments
     current = next(a for a in new_ if not a.archived)
-    versions = {a.key: a.version for a in relief.assignments.agent("card-handler").assignments}
+    versions = {a.key: a.version for a in relief.assignments.agent_assignments("card-handler").assignments}
     assert (current.name, current.key != old.key, versions[current.key], versions[old.key], told.outcome) == (
         "card-1",
         True,

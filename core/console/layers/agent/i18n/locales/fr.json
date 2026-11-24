@@ -128,6 +128,7 @@
       "sessionHint": "Une mission travaille dans une session Claude Code. Quand le contexte de la session atteint son seuil, la mission continue dans une session neuve et les précédentes sont archivées. Le lien ouvre la session en cours."
     },
     "comparison": {
+      "unreadable": "Impossible de lire la comparaison de cet agent.",
       "thisAgent": "cet agent",
       "finished": "dont {n} finie(s)",
       "over": "sur {n}"
@@ -159,11 +160,17 @@
       "empty": "Aucune mission n'est résolue dans cette fenêtre.",
       "histogram": "Répartition des runs par mission résolue"
     },
+    "missions": {
+      "more": "Voir {n} de plus · {left} restantes",
+      "unreadable": "Impossible de lire les missions de cet agent."
+    },
     "delegations": {
       "given": "Données · {n}",
       "received": "Reçues · {n}",
       "noneGiven": "Ses missions n'ont rien délégué.",
-      "noneReceived": "Aucun agent ne lui a délégué de travail."
+      "noneReceived": "Aucun agent ne lui a délégué de travail.",
+      "more": "Voir {n} de plus · {left} restantes",
+      "unreadable": "Impossible de lire les délégations de cet agent."
     },
     "documents": {
       "label": "Documents de l'agent",

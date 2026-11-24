@@ -108,7 +108,7 @@ def said(w):
 
 
 def told_lines(w):
-    return [(x.actor, x.kind) for x in w.boards.get("cibles").journal if x.kind == "told"]
+    return [(x.actor, x.kind) for x in w.journal.page("board:cibles").lines if x.kind == "told"]
 
 
 def test_the_pass_tells_the_board_steward_once_with_a_told_line_of_the_engine(world):

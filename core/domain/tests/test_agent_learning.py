@@ -156,7 +156,10 @@ def test_a_learning_proposes_the_file_of_the_agent_it_studies_shown_on_its_page_
     d = world.assignments.agent("lead")
     assert [x.id for x in d.proposals] == [p.id] and d.proposals[0].session is not None
     assert [(x.role, x.owner) for x in d.learnings] == [("hr", "agent:lead")]
-    assert [a.name for a in d.assignments] == ["lead-7"]  # a learning plays hr, not the agent it studies
+    assert [a.name for a in world.assignments.agent_assignments("lead").assignments] == [
+        "lead-7"
+    ]  # a learning plays hr, not the agent it studies
+    assert (d.counts.missions, d.counts.versions, d.counts.proposals, d.counts.reviews) == (1, 1, 1, 1)  # each tab says its count: exact
 
 
 def test_a_proposal_that_changes_only_its_persona_or_its_model_makes_no_version(world):
@@ -254,7 +257,10 @@ def test_an_accepted_proposal_writes_the_agents_file_and_its_next_assignment_is_
     assert '+instructions = "Tu mènes, et tu testes."' in decided.diff
     play(world, 8)
     d = world.assignments.agent("lead")
-    assert [(a.name, a.version) for a in d.assignments] == [("lead-8", 2), ("lead-7", 1)] and d.versions[0].declared
+    assert [(a.name, a.version) for a in world.assignments.agent_assignments("lead").assignments] == [
+        ("lead-8", 2),
+        ("lead-7", 1),
+    ] and d.versions[0].declared
 
 
 def test_a_refused_proposal_writes_nothing_and_a_decision_is_taken_once(world):

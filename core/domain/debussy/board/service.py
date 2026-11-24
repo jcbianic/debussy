@@ -801,7 +801,6 @@ class Boards:
         post's assignments. What the Agent brick shows of the organisation, and of each agent."""
         with self._lock:
             found = self._store.listed()
-        owned = self._agents.owned_by([f"board:{b.id}" for b in found]) if found else {}
         asked = {to[1]: b.id for b in found if (to := poste.addressee_of(b.definition)) is not None and to[0] == "steward"}
         held = []
         for b in found:
@@ -809,7 +808,7 @@ class Boards:
                 x = _read(b)
             except DomainError:
                 continue
-            live = [a for a in owned[f"board:{b.id}"].assignments if not a.archived]
+            live = self._agents.list(owner=f"board:{b.id}", archived=False, named=False).assignments  # the reliefs at work, no more
             for n, (label, post) in enumerate(x.posts()):
                 shares, duty = post.shares(), _on_duty(b.id, x, label, live)
                 requests = asked.get(b.id, "") if x.steward is not None and n == 0 else ""  # the Board Steward's, the first post
@@ -1111,28 +1110,21 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> BoardDetail:
-        """A board as the ledger keeps it, with its clone and the sessions of its assignments: cheap enough to poll, its file is `file`'s."""
+        """A board as the ledger keeps it, with its clone and its steward's conversations: cheap enough to poll; its file is `file`'s, its journal the module Journal's."""
         with self._lock:
             b = self._need(key)
             kept = [(id, self._clone_path(b.id, which), bool(self._store.clone(b.id, which))) for which, id in self._clone_ids(b)]
             groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
             applied = self._store.preset(b.id)
-            journal = self._journals.of(f"board:{b.id}")
         owned = self._agents.owned(f"board:{b.id}")
         talks = _conversations(owned.assignments, b.id)
-        theirs = {
-            a.key for a in owned.assignments if _talk(b.id, a)
-        }  # the Director's talks with a recruit are not the board's own sessions
-        names = self._actors(journal)
         return BoardDetail(
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),
             conversations=talks,
-            sessions=[s for s in owned.sessions if s.owner not in theirs],
-            journal=[BoardLineView.of(line, names) for line in journal],
         )
 
     def reader(self) -> Reader:

@@ -99,7 +99,7 @@ def test_a_relief_says_when_the_card_stands_still_and_in_which_state(world):
 def test_the_relief_writes_the_handover_and_the_reason_in_the_boards_journal(world):
     kept(world)
     world.cards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
-    assert [x.kind for x in world.boards.get("veille").journal if x.kind == "handover"] == ["handover"]
+    assert [x.kind for x in world.journal.page("board:veille").lines if x.kind == "handover"] == ["handover"]
 
 
 def test_a_stage_steward_is_relieved_by_its_post(world):

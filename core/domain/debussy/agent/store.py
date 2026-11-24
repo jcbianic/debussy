@@ -143,15 +143,24 @@ SCHEMA_V12 = """
 # An agent's sessions, counted and summed, and what an agent owner is called. The owner is found by its primary key (`CAST(.. AS INTEGER)`
 # reads a numeric prefix, so the text equality keeps only the canonical references).
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
-_COLUMNS = f"""
+
+
+def _listed(source: str) -> str:
+    """The query that reads an assignment with its sessions counted and summed and the name of its owner, over `source`: the table, or
+    a page of it already cut (`Store.listed`), so that the sessions are counted for the rows kept and not for all."""
+    return f"""
+    SELECT a.*,
       (SELECT COUNT(*) FROM sessions s WHERE {_OWN}) AS n_sessions,
       (SELECT COUNT(*) FROM sessions s WHERE {_OWN} AND s.archived_at IS NULL) AS n_live,
       (SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN}) AS cost,
       COALESCE(o.name, '') AS owner_name
-    FROM assignments a
+    FROM {source} a
     LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND o.id = CAST(a.owner_ref AS INTEGER)
       AND CAST(o.id AS TEXT) = a.owner_ref"""
-_LISTED = f"SELECT a.*, {_COLUMNS}"
+
+
+_LISTED = _listed("assignments")
+
 _PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 # The tree of each assignment given (a JSON list of ids): its delegations at any depth (`d`), then their sessions and every sub-session
@@ -301,17 +310,58 @@ class AssignmentStore:
         archived: bool | None = None,
         limit: int = 0,
         offset: int = 0,
+        delegation: bool = False,
+        given_by: str = "",
     ) -> list[Listed]:
-        sql, args = self._where(id=id, name=name, thread=thread, owner=owner, owners=owners, role=role, archived=archived)
-        sql = f"SELECT * FROM ({_LISTED}) x{sql} ORDER BY x.born_at DESC, x.id DESC"
-        if limit:
-            sql += " LIMIT ? OFFSET ?"
-            args += [limit, offset]
+        """`delegation`: only those owned by an assignment; `given_by`: only those owned by an assignment of this role."""
+        sql, args = self._where(
+            id=id,
+            name=name,
+            thread=thread,
+            owner=owner,
+            owners=owners,
+            role=role,
+            archived=archived,
+            delegation=delegation,
+            given_by=given_by,
+        )
+        if limit and archived is None:  # nothing computed is asked: cut the page on the table, then count the sessions of its rows
+            page = f"(SELECT * FROM assignments x{sql} ORDER BY x.born_at DESC, x.id DESC LIMIT ? OFFSET ?)"
+            sql, args = f"SELECT * FROM ({_listed(page)}) x ORDER BY x.born_at DESC, x.id DESC", [*args, limit, offset]
+        else:
+            sql = f"SELECT * FROM ({_LISTED}) x{sql} ORDER BY x.born_at DESC, x.id DESC"
+            if limit:
+                sql += " LIMIT ? OFFSET ?"
+                args += [limit, offset]
         return [_load(r) for r in self._db.execute(sql, args)]
 
-    def counted(self, *, owner: Owner | None = None, role: str = "", archived: bool | None = None) -> int:
-        sql, args = self._where(owner=owner, role=role, archived=archived)
-        return int(self._db.execute(f"SELECT COUNT(*) FROM ({_LISTED}) x{sql}", args).fetchone()[0])
+    def counted(
+        self, *, owner: Owner | None = None, role: str = "", archived: bool | None = None, delegation: bool = False, given_by: str = ""
+    ) -> int:
+        """How many match, exactly. Without `archived` (which reads the sessions) only the table is read, no row loaded."""
+        sql, args = self._where(owner=owner, role=role, archived=archived, delegation=delegation, given_by=given_by)
+        source = "assignments" if archived is None else f"({_LISTED})"
+        return int(self._db.execute(f"SELECT COUNT(*) FROM {source} x{sql}", args).fetchone()[0])
+
+    def born(self, role: str) -> list[tuple[str, str]]:
+        """The distinct `(agent, args)` an agent's assignments kept at their birth, in the order the first of each was born: what versions
+        are numbered from (`model.numbering`), read by SQL grouping with no session and no assignment loaded."""
+        rows = self._db.execute(
+            "SELECT agent, args FROM assignments WHERE role = ? GROUP BY agent, args ORDER BY MIN(born_at), MIN(id)", (role,)
+        )
+        return [(r["agent"], r["args"]) for r in rows]
+
+    def lineage(self, role: str) -> list[tuple[str, str, int, str, float]]:
+        """What an agent's assignments were born of, one row per distinct `(agent, args)` they kept at their birth, in the order the first of
+        each was born: `(agent, args, how many, when the first was born, what their own sessions cost)`. What its versions, its count of
+        assignments and their cost are read from: one grouping in SQL, no assignment nor session loaded."""
+        rows = self._db.execute(
+            "SELECT a.agent, a.args, COUNT(*) AS n, MIN(a.born_at) AS since,"
+            f" SUM((SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN})) AS cost"
+            " FROM assignments a WHERE a.role = ? GROUP BY a.agent, a.args ORDER BY MIN(a.born_at), MIN(a.id)",
+            (role,),
+        )
+        return [(r["agent"], r["args"], int(r["n"]), r["since"], float(r["cost"] or 0)) for r in rows]
 
     def cursor(self) -> int | None:
         """Where the pass read the runs that ended up to (`Sessions.ended`); None before its first pass."""
@@ -448,6 +498,8 @@ class AssignmentStore:
         owners: Sequence[Owner] = (),
         role: str = "",
         archived: bool | None = None,
+        delegation: bool = False,
+        given_by: str = "",
     ) -> tuple[str, list[Any]]:
         terms: list[str] = []
         args: list[Any] = []
@@ -469,6 +521,11 @@ class AssignmentStore:
         if role:
             terms.append("x.role = ?")
             args.append(role)
+        if delegation:
+            terms.append("x.owner_kind = 'assignment'")
+        if given_by:
+            terms.append("x.owner_kind = 'assignment' AND x.owner_ref IN (SELECT CAST(g.id AS TEXT) FROM assignments g WHERE g.role = ?)")
+            args.append(given_by)
         if archived is not None:
             terms.append(_ARCHIVED if archived else f"NOT {_ARCHIVED}")
         return (" WHERE " + " AND ".join(terms)) if terms else "", args

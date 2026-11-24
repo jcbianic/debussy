@@ -15,8 +15,6 @@ export type CardColumn = Schemas["CardColumn"];
 /** A card as its board places it: its moves (computed by the brick), what it is doing and what it awaits: decisions, and the lines
  * of its journal that wait for an answer the Director may write. */
 export type PlacedCard = Schemas["PlacedCard"];
-/** A move offered to a card: another state of the board, and why the board refuses it now (`refused`; empty: admitted). */
-export type PlacedMove = Schemas["MoveView"];
 /** What a card is doing now, as the brick computed it (ADR 0022): its activity (`word`), since when, late or not, its sessions at
  * work and what they cost, its deposits, its last progress. */
 export type PlacedActivity = Schemas["CardActivity"];

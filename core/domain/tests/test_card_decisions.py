@@ -460,7 +460,7 @@ def test_a_boards_cards_are_offered_the_moves_their_own_journal_opens(auto, tmp_
     decide(auto, b, "framing", "go")
     deposit(auto, a, "framing", tmp_path)
     placed = {p.card.title: p for p in auto.cards.on_board("auto").columns[0].states[0].cards}
-    assert placed["A"].moves[0].refused and placed["B"].moves[0].refused == ""
+    assert auto.cards.get(str(a)).moves[0].refused and auto.cards.get(str(b)).moves[0].refused == ""
     assert [x.label for x in placed["A"].awaited] == ["Verdict de cadrage"] and placed["B"].awaited == []  # seen on the board
     assert a != b
 

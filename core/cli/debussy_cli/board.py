@@ -325,7 +325,18 @@ def show(
                 "recruits:",
                 *(recruit_text(r) for r in recruits),
             ]
-        lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
+        scope = f"board:{d.board.id}"
+        page = wiring.debussy().journal.page(scope)
+        lines += [
+            "journal:",
+            *(
+                f"  {x.at}  {x.actor_name:<20} {x.kind:<8} {' '.join(x.text.split())}".rstrip()
+                + (f": {x.note}" if x.note else "")
+                + (f" ({x.about})" if x.about else "")
+                for x in page.lines
+                if x.owner == scope
+            ),
+        ]
         return "\n".join(lines)
 
     output(boards.get(_needed(id)), as_json, text)

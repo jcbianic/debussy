@@ -68,6 +68,6 @@ def test_a_description_with_quotes_and_lines_is_written_as_it_is_read(world):
 def test_it_is_journalled_and_a_board_that_is_not_there_is_not_found(world):
     world.define("b", FILE)
     world.boards.describe("b", Describe(name="Trois"))
-    assert "defined" in [line.kind for line in world.boards.get("b").journal]
+    assert "defined" in [line.kind for line in world.journal.page("board:b").lines]
     assert kind_of(lambda: world.boards.describe("z", Describe(name="x"))) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: world.boards.describe("b", Describe())) == (Kind.INVALID, "NOTHING")

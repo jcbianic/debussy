@@ -128,6 +128,7 @@
       "sessionHint": "A mission works in a Claude Code session. When the session's context reaches its threshold, the mission goes on in a new session and the earlier ones are archived. The link opens the current session."
     },
     "comparison": {
+      "unreadable": "This agent's comparison cannot be read.",
       "thisAgent": "this agent",
       "finished": "of which {n} finished",
       "over": "of {n}"
@@ -159,11 +160,17 @@
       "empty": "No mission is resolved in this window.",
       "histogram": "Distribution of the runs per resolved mission"
     },
+    "missions": {
+      "more": "Show {n} more · {left} left",
+      "unreadable": "Cannot read this agent's missions."
+    },
     "delegations": {
       "given": "Given · {n}",
       "received": "Received · {n}",
       "noneGiven": "Its missions delegated nothing.",
-      "noneReceived": "No agent delegated work to it."
+      "noneReceived": "No agent delegated work to it.",
+      "more": "Show {n} more · {left} left",
+      "unreadable": "Cannot read this agent's delegations."
     },
     "documents": {
       "label": "The agent's documents",

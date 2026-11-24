@@ -240,7 +240,7 @@ def test_incident_writes_a_line_with_its_cause_and_card_and_both_journals_print_
     p.write_text("lu\ndans un fichier\n")
     assert cli("board", "incident", "--id", "b", "--file", str(p), env=s).exit_code == 0
     shown = cli("board", "show", "--id", "b").output
-    assert "incident la CI tombe (cause env, card 12)" in shown
+    assert "incident la CI tombe: env (card:12)" in shown
     assert "incident lu dans un fichier" in shown
     assert "la CI tombe: env (card:12)" in cli("journal", "--scope", "board:b").output
     assert cli("board", "incident", "--id", "b", env=s).exit_code == 2  # nothing to say

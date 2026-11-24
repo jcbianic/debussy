@@ -211,6 +211,34 @@ def test_agent_delegate_asks_any_agent_declared_and_one_already_in_the_chain_is_
 # ---- an agent learns from its assignments (ADR 0042, D8)
 
 
+def test_agent_show_prints_the_twenty_latest_delegations_with_their_total_and_agent_assignments_pages_them(world, cli):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("ravel", "satie"):
+        (folder / f"{id}.toml").write_text("")
+    boss = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
+    inside = {"DEBUSSY_SESSION_ID": boss.session}
+    for n in range(25):
+        cli("agent", "delegate", "--to", "satie", "--name", f"d-{n:02}", "x", env=inside)
+    out = cli("agent", "show", "--name", "ravel").output.splitlines()
+    assert (
+        len([x for x in out if x.startswith("delegated to")]) == 20 and "d-24" in out[[x.startswith("delegated") for x in out].index(True)]
+    )
+    assert "  ... 5 more delegated to: debussy agent assignments --name ravel --among given --offset 20" in out
+    assert (
+        "  ... 5 more delegated by: debussy agent assignments --name satie --among received --offset 20"
+        in cli("agent", "show", "--name", "satie").output
+    )
+    page = cli("agent", "assignments", "--name", "ravel", "--among", "given", "--offset", "20").output.splitlines()
+    assert [x.split()[4] for x in page[:-1]] == [f"d-0{n}" for n in range(4, -1, -1)] and page[-1] == "25 of 25"
+    j = json.loads(cli("agent", "assignments", "--name", "ravel", "--among", "given", "--limit", "2", "--json").output)
+    assert (j["total"], len(j["assignments"])) == (25, 2)
+    assert json.loads(cli("agent", "show", "--name", "ravel", "--json").output)["counts"]["given"] == 25
+    assert cli("agent", "assignments", "--name", "ravel", "--among", "all").exit_code == 2
+    assert cli("agent", "assignments", "--name", "ghost").exit_code == 1
+    assert cli("agent", "assignments").exit_code == 2
+
+
 def learnt(world):
     """`lead` declared and played once, then a learning of it launched by the Director: the learning's session id."""
     folder = world.folder.parent / "agents"

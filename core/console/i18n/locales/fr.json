@@ -194,11 +194,6 @@
       "cancel": "Annuler",
       "reword": "Reformuler"
     },
-    "moves": {
-      "label": "Nouvel état",
-      "placeholder": "déplacer vers…",
-      "submit": "Changer"
-    },
     "viewer": {
       "previous": "Image précédente",
       "next": "Image suivante",

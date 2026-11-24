@@ -13,13 +13,18 @@ export type AgentView = AgentListing["agents"][number];   // a view nested in th
 export type AgentDetail = Schemas["AgentDetail"];
 export type AgentPost = Schemas["AgentPost"];
 export type AgentCosts = Schemas["AgentCosts"];
-export type AgentAssignment = AgentDetail["assignments"][number];
+export type AgentAssignment = Schemas["AgentAssignment"];
+export type AgentAssignments = Schemas["AgentAssignments"];
+export const MISSIONS_PAGE = 50;   // the missions read at once, « Voir plus » reads the next
+export const DELEGATIONS_PAGE = 50;   // the delegations of each list read at once, « Voir plus » reads the next
+export type Among = "given" | "received";   // the two lists of the Delegations tab
 export type AgentVersion = AgentDetail["versions"][number];
 export type AgentProposal = AgentDetail["proposals"][number];
 export type AgentTalk = { conversation?: string; new?: boolean; document?: string };   // who a message is for: a conversation by its name, or a new one
 export type Learning = Schemas["Learning"];
 export type LearningAmong = NonNullable<Learning["among"]>;
 export type PostComparison = Schemas["PostComparison"];
+export type AgentComparisons = Schemas["AgentComparisons"];
 export type ComparedAgent = Schemas["ComparedAgent"];
 
 /** The agents' page (the former Organisation page): with `agentPath`, the only place that knows its address. */

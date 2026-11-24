@@ -326,6 +326,34 @@ def versions(assignments: Sequence[Listed]) -> list[Version]:
     return found[::-1]
 
 
+def numbering(born: Sequence[tuple[str, str]]) -> dict[tuple[str, str], int]:
+    """The version number of each `(agent, args)` an assignment kept (`AssignmentEntry.agent`, `args`), from those given in the order the
+    first of each was born: the number `versions` gives, an agent changed back to what it was being that version again."""
+    numbers: dict[str, int] = {}
+    return {pair: numbers.setdefault(fingerprint(*pair), len(numbers) + 1) for pair in born}
+
+
+@dataclass(frozen=True)
+class Numbered:
+    """A version of an agent as `numbered` counts it: no assignment, only how many were born of it, when the first was and what they cost."""
+
+    number: int
+    fingerprint: str
+    since: str
+    assignments: int
+    cost_usd: float
+
+
+def numbered(lineage: Sequence[tuple[str, str, int, str, float]]) -> list[Numbered]:
+    """An agent's versions from what its assignments were born of (`Store.lineage`: `(agent, args, how many, first born, cost)` in the order
+    the first of each was born): the numbers and the grouping `versions` makes, with no assignment loaded; the newest version first."""
+    found: dict[str, list[Any]] = {}
+    for agent, args, n, since, cost in lineage:
+        kept = found.setdefault(fingerprint(agent, args), [since, 0, 0.0])
+        kept[0], kept[1], kept[2] = min(kept[0], since), kept[1] + n, kept[2] + cost
+    return [Numbered(i, f, v[0], v[1], v[2]) for i, (f, v) in enumerate(found.items(), 1)][::-1]
+
+
 def worked(runs: Sequence[tuple[str, str | None]], now: str) -> int:
     """The seconds during which at least one of these runs (`(started_at, ended_at)`, None while it goes, then up to `now`) was going:
     the duration of an assignment's work, the runs of its tree's sessions, which may overlap, counted once. Neither a wait for the

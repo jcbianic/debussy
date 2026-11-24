@@ -78,7 +78,7 @@ def test_a_card_and_a_board_name_their_assignments_in_list_get_and_the_agents_pa
     def seen():
         listed = {a.name: (a.owner, a.owner_name) for a in world.assignments.list().assignments}
         got = {n: world.assignments.get(n).assignment for n in listed}
-        page = {a.name: (a.owner, a.owner_name) for a in world.assignments.agent("lead").assignments}
+        page = {a.name: (a.owner, a.owner_name) for a in world.assignments.agent_assignments("lead").assignments}
         assert listed == {n: (a.owner, a.owner_name) for n, a in got.items()} == page
         return listed
 
