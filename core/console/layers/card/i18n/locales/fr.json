@@ -548,14 +548,19 @@
       "notDeposited": "Cette capture n'est pas encore déposée.",
       "curtain": "Rideau : de l'avant à l'après",
       "curtainAt": "Avant jusqu'à {n} %, après au-delà",
-      "validatedHere": "Validée à ce commit",
-      "validated": "validée",
-      "note": "Commenter cette config (dit au handler)",
-      "approved": "Validée (retirer)",
-      "approve": "Valider",
-      "validatedCount": "Validées {n} / {of}",
-      "feedback": "{n} retour en file | {n} retours en file",
-      "buffer": "Ajouter aux retours"
+      "replaced": "Remplacée par une appréciation plus récente",
+      "acts": "Apprécier cette config",
+      "conform": "Conforme",
+      "adjust": "À ajuster",
+      "conformHere": "Marquée conforme à ce commit",
+      "adjustHere": "Marquée à ajuster à ce commit",
+      "markConform": "conforme",
+      "markAdjust": "à ajuster",
+      "tally": "{ok} · {adjust} à ajuster · {none} sans avis",
+      "tallyOk": "{n} conforme | {n} conformes",
+      "note": "Un commentaire sur cette config (facultatif avec une appréciation)",
+      "feedback": "{n} commentaire en attente | {n} commentaires en attente",
+      "buffer": "Ajouter à la revue"
     },
     "dash": {
       "description": "Description",
@@ -814,7 +819,7 @@
       "newer": "v{n}, plus la dernière",
       "whole": "Sur l'ensemble",
       "box": "Boîte {box}",
-      "mark": {
+      "flag": {
         "pruned": "fichier élagué : non envoyé",
         "gone": "artefact disparu : non envoyé",
         "lost": "pièces jointes perdues au rechargement"
