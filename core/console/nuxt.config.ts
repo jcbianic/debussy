@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_PALETTE, DEFAULT_STYLE, PALETTES, STYLES } from "./app/utils/appearance";
-import { curtainArt, curtainHtml } from "./app/utils/curtain";
+import { curtainHtml } from "./app/utils/curtain";
 
 const core = process.env.CONSOLE_CORE_URL ?? "http://127.0.0.1:3151";
 
@@ -19,10 +19,10 @@ const cookieChoice = (name: string, ids: readonly { id: string }[], fallback: st
   `var ${name}=(document.cookie.match(/(?:^|; )debussy-${name}=([^;]*)/)||[])[1];` +
   `d.dataset.${name}=${JSON.stringify(ids.map((i) => i.id))}.indexOf(${name})<0?${JSON.stringify(fallback)}:${name};`;
 function writeCurtainTemplate() {
-  const art = curtainArt(readFileSync(here("app/assets/brand/clair-de-lune.100.txt"), "utf8"));
+  const scene = readFileSync(here("app/assets/brand/clair-de-lune.svg.txt"), "utf8");
   const script = `<script>(function(){var d=document.documentElement;${cookieChoice("palette", PALETTES, DEFAULT_PALETTE)}${cookieChoice("style", STYLES, DEFAULT_STYLE)}})()</script>`;
   mkdirSync(dirname(curtainTemplate), { recursive: true });
-  writeFileSync(curtainTemplate, script + curtainHtml(art, { status: "Debussy démarre…", slow: "C'est plus long que d'habitude…" }));
+  writeFileSync(curtainTemplate, script + curtainHtml(scene, { status: "Debussy démarre…", slow: "C'est plus long que d'habitude…" }));
 }
 
 export default defineNuxtConfig({

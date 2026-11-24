@@ -5,7 +5,7 @@ import Curtain from "./Curtain.vue";
 
 test("down: the drawing, the word and the status; no button, nothing to do but wait", async () => {
   const { find } = await mount(Curtain, { state: "down" });
-  assert.ok(find("[data-test=curtain] .curtain__scene[aria-hidden=true]"));
+  assert.ok(find("[data-test=curtain] .curtain__world[aria-hidden=true]"));
   assert.equal(find("[data-test=curtain] .curtain__status")!.textContent, "Debussy redémarre…");
   assert.equal(find("button"), null);
   assert.equal(find("[data-test=curtain-failed]"), null);
