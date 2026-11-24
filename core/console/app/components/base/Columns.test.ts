@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
-import type { PlacedActivity, CardColumn, PlacedCard, TileFolds } from "../../utils/tile.ts";
+import type { PlacedActivity, CardColumn, PlacedCard } from "../../utils/tile.ts";
 import { defineComponent, h } from "vue";
 import type { CardSplit, SplitGroup } from "../../utils/split.ts";
 import Columns from "./Columns.vue";
