@@ -2216,14 +2216,11 @@ class Cards:
         with self._lock:
             found = self._store.listed(board=board, archived=None)
             owners = [f"card:{c.id}" for c in found]
-        reached = self._agents.reach(owners, MAX_DELEGATION_DEPTH)
+        reached = self._agents.session_ids(owners, MAX_DELEGATION_DEPTH)  # the ids alone: stats reads the runs, not the sessions' states
         kept: builtins.list[tuple[CardEntry, str]] = []
         runs: builtins.list[tuple[str, float]] = []
         own: dict[int, float] = {}
-        roots = {
-            c.id: [s.id for s in (*reached[f"card:{c.id}"].direct, *(s for a in reached[f"card:{c.id}"].assignments for s in a.sessions))]
-            for c in found
-        }
+        roots = {c.id: reached[f"card:{c.id}"] for c in found}
         below = self._sessions.runs_of({r for ids in roots.values() for r in ids})
         for c in found:
             mine: dict[tuple[str, int], tuple[str, float]] = {}

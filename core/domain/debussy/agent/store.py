@@ -365,14 +365,21 @@ class AssignmentStore:
             f"{_REACH} SELECT d.root, d.depth, d.parent, a.id, a.name, a.role, a.born_at FROM d JOIN assignments a ON a.id = d.id",
             (given, depth - 1),
         ).fetchall()
-        links = self._db.execute(
+        links = self._links(given, depth)
+        return [Beneath(*r) for r in found], [(r[0], r[1], r[2]) for r in links]
+
+    def below(self, owners: Sequence[tuple[str, Owner]], depth: int) -> list[tuple[str, str]]:
+        """The sessions each owner (`root`, its owner) reaches, as `(root, session id)`, newest first: `reach`'s second read alone."""
+        return [(r[0], r[2]) for r in self._links(json.dumps([[root, o.kind, o.ref] for root, o in owners]), depth)]
+
+    def _links(self, given: str, depth: int) -> list[sqlite3.Row]:
+        return self._db.execute(
             f"{_REACH} SELECT d.root AS root, d.id AS aid, s.id AS sid, s.started_at AS at, s.rowid AS n FROM d CROSS JOIN sessions s"
             " ON s.owner_kind = 'assignment' AND s.owner_ref = d.ref"
             " UNION ALL SELECT p.root, NULL, s.id, s.started_at, s.rowid FROM p CROSS JOIN sessions s ON s.owner_kind = p.kind AND s.owner_ref = p.ref"
             " ORDER BY at DESC, n DESC",
             (given, depth - 1),
         ).fetchall()
-        return [Beneath(*r) for r in found], [(r[0], r[1], r[2]) for r in links]
 
     def measured(self, ids: Sequence[int]) -> dict[int, tuple[float, list[tuple[str, str | None]]]]:
         """For each assignment, what its tree cost (its sessions, their sub-sessions, its delegations' at any depth) and its runs, as

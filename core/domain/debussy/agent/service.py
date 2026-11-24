@@ -1205,6 +1205,17 @@ class Assignments:
             result[text] = Owned(assignments=assignments, sessions=sorted(theirs, key=lambda s: s.started_at, reverse=True))
         return result
 
+    def session_ids(self, owners: Sequence[str], depth: int) -> dict[str, builtins.list[str]]:
+        """The ids of the sessions each of `owners` reaches, as `reach` does (given by hand, its assignments', its delegations'), newest
+        first, and nothing of them: one read, no `Sessions.states`, for a caller that goes on from the ids (the runs of many owners at once)."""
+        parsed = self._owners(dict.fromkeys(owners))
+        with self._lock:
+            links = self._store.below(list(parsed.items()), depth) if parsed else []
+        found: dict[str, builtins.list[str]] = {o: [] for o in parsed}
+        for root, sid in links:
+            found[root].append(sid)
+        return found
+
     def reach(self, owners: Sequence[str], depth: int) -> dict[str, Reach]:
         """What works for each of `owners`, from the ledger alone (`Reach`): the sessions given to it by hand, its assignments and the
         delegations below them, down to `depth` levels (0 to `depth` - 1), their sessions as `Sessions.states` reads them, in a number of

@@ -97,3 +97,21 @@ def test_the_queries_of_reach_do_not_depend_on_the_number_of_delegations(world):
         owner = key(world, f"d{n}") if n % 2 else owner
     assert len(queries(world, lambda: world.assignments.reach(["ticket:7"], 8))) == few
     assert len(world.assignments.reach(["ticket:7"], 8)["ticket:7"].assignments) == 7
+
+
+def test_the_session_ids_below_owners_are_those_of_their_reach_read_without_their_states(world, monkeypatch):
+    first = born(world, "p1", "ticket:7", role="a").name
+    born(world, "c1", key(world, first), role="c")
+    world.sessions.tell(Tell(name="by-hand", text="x", owner="ticket:7", role="lead", start=Start(cwd="/w")), DIRECTOR)
+    born(world, "other", "ticket:8")
+    reach = world.assignments.reach(["ticket:7", "ticket:8", "ticket:9"], 8)
+    wanted = {o: {s.id for s in [*r.direct, *(s for a in r.assignments for s in a.sessions)]} for o, r in reach.items()}
+
+    def refused(ids):
+        raise AssertionError("the states are not read")
+
+    monkeypatch.setattr(world.sessions, "states", refused)
+    got = world.assignments.session_ids(["ticket:7", "ticket:8", "ticket:9"], 8)
+    assert {o: set(ids) for o, ids in got.items()} == wanted and got["ticket:9"] == [] and len(got["ticket:7"]) == 3
+    few = len(queries(world, lambda: world.assignments.session_ids(["ticket:7"], 8)))
+    assert len(queries(world, lambda: world.assignments.session_ids(["ticket:7", "ticket:8", "ticket:9"], 8))) == few

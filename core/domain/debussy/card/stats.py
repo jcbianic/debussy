@@ -9,7 +9,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from debussy.kernel.clock import seconds, shifted
+from debussy.kernel.clock import instant, seconds, shifted
 
 DAY, WEEK, MONTH = 86_400, 7 * 86_400, 30 * 86_400
 
@@ -47,9 +47,10 @@ def tally(cards: Sequence[Seen], runs: Sequence[tuple[str, float]], now: str) ->
     recent = [c for c in ended if seconds(c.ended, now) <= MONTH]
     delivered = [round(seconds(c.born, c.ended)) for c in recent if c.outcome == "success"]
     median = _median(delivered)
+    day, week = _costs(runs, now)
     return Tally(
-        cost_24h=_cost(runs, now, DAY),
-        cost_7d=_cost(runs, now, WEEK),
+        cost_24h=day,
+        cost_7d=week,
         cost=round(sum(cost for _, cost in runs), 6),
         budget_per_card=round(sum(c.cost for c in ended) / len(ended), 6) if ended else None,
         delivery_median=None if median is None else round(median),
@@ -82,8 +83,16 @@ def by_type(cards: Sequence[Seen], now: str) -> dict[str, Figures]:
     return out
 
 
-def _cost(runs: Sequence[tuple[str, float]], now: str, window: int) -> float:
-    return round(sum(cost for at, cost in runs if seconds(at, now) <= window), 6)
+def _costs(runs: Sequence[tuple[str, float]], now: str) -> tuple[float, float]:
+    """What the runs started within `DAY` and within `WEEK` before `now` cost, each run's age read once (there are many runs)."""
+    here, day, week = instant(now), [], []
+    for at, cost in runs:
+        age = (here - instant(at)).total_seconds()
+        if age <= DAY:
+            day.append(cost)
+        if age <= WEEK:
+            week.append(cost)
+    return round(sum(day), 6), round(sum(week), 6)
 
 
 def _median(xs: Sequence[float]) -> float | None:
