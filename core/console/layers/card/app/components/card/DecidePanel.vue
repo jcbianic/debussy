@@ -52,7 +52,7 @@ const entered = async () => {
   if (!arriving.value) return;
   arriving.value = false;
   if (!props.detail) return;
-  live.value = t("card.decide.arrived", { n: props.detail.card.id, title: props.detail.card.title });
+  live.value = t("card.arrived", { n: props.detail.card.id, title: props.detail.card.title });
   marked.value = true;
   clearTimeout(timer);
   timer = setTimeout(() => { marked.value = false; }, 1500);

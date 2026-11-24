@@ -23,6 +23,7 @@
     "artifact": "Artifact",
     "cancel": "Cancel",
     "noState": "no state",
+    "arrived": "Card #{n}: {title}",
     "railLabel": "Card",
     "awaiting": "Yours: {n} · next →",
     "demand": {
@@ -640,7 +641,6 @@
       "next": "Next card ({n} more to decide) | Next card ({n} more to decide)",
       "decided": "{verdict} on #{n}",
       "seeCard": "See the card",
-      "arrived": "Card #{n}: {title}",
       "nothingLeft": "Nothing left to decide on this board.",
       "reading": "Reading the card…",
       "about": "{board} · card {n}",

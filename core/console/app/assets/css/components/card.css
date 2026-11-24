@@ -832,7 +832,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-decide [data-move] { transition: translate var(--sk-move) var(--sk-move-ease), opacity var(--sk-move-fade) linear; }
 @starting-style { .card-decide [data-move] { translate: var(--sk-move-by) 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { @starting-style { .card-decide [data-move] { translate: none; } } }
-@media (prefers-reduced-motion: reduce) { .card-decide__n[data-arrived] { color: var(--sk-accent); } }
+@media (prefers-reduced-motion: reduce) { .card-decide__n[data-arrived], .card-head__n[data-arrived] { color: var(--sk-accent); } }
 /* Wide: the whole window, at once (no width transition: the markdown would be laid out again at every frame); the reading and the foot keep a readable line, centred. */
 .card-decide--wide { width: 100vw; }
 .card-decide--wide .card-decide__layout, .card-decide--wide .card-decide__foot-in { width: min(75ch, 100%); margin-inline: auto; }

@@ -12,16 +12,17 @@ const page = useCardPage(id);
 const { decideOpen, consequences, unfoldVerdict, metricsOpen, talking, talked, talk, pausing, relieving, briefOpen, data, error, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, forYou, newPieces, tidy, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts, contexts, box, dagLast, dagFresh, boxDrafts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
+const { live, marked, arrive } = useCardArrival();
 const now = useNow();
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
 </script>
 
 <template>
-  <AppPage v-if="data" head="line" wide :move="route.meta.cardMove ?? undefined" :rail-label="t('card.railLabel')">
+  <AppPage v-if="data" head="line" wide :move="route.meta.cardMove ?? undefined" :rail-label="t('card.railLabel')" @arrived="arrive(data.card)">
     <template #title><UIcon v-if="data.board_icon" :name="cardBoardIcon(data.board_icon)" class="page-head__lead" /><CardTitle :title="data.card.title" :provisional="data.title_provisional" :editable="!data.card.archived_at" :busy="renaming.busy.value" :failure="renaming.failure.value" @rename="rename" /></template>
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
-        <span>{{ t("card.page.number", { id: data.card.id }) }}</span>
+        <span class="card-head__n" :data-arrived="marked ? '' : undefined">{{ t("card.page.number", { id: data.card.id }) }}</span>
         <span v-if="data.type" class="card-head__type" data-test="card-type">{{ data.type.label }}</span>
         <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">{{ t("card.page.issue", { issue: data.card.issue }) }}</a>
         <span v-if="data.card.archived_at" data-test="card-archived">{{ t("card.page.archived") }}</span>
@@ -37,6 +38,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
         @pause="pausing.pause" @resume="pausing.resume"
       />
     </template>
+    <p class="sr-only" aria-live="polite" data-test="card-live">{{ live }}</p>
     <CardDashboard
       v-model:brief-open="briefOpen" v-model:decide-open="decideOpen" v-model:consequences="consequences" v-model:lecture="lecture" v-model:centre="centre" v-model:pair="pair" v-model:who="who" v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :now="now" :texts="texts" :shown="shown" :fresh="fresh" :lines="lines" :more="more"
       :for-you="forYou" :new-pieces="newPieces" :journal-digest="journal.digest.value" :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value"
