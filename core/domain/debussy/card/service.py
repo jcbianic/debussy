@@ -264,7 +264,9 @@ def _yours(on: CardsOnBoard) -> builtins.list[PlacedCard]:
 
 
 class Cards:
-    SHOWN = 500  # the newest cards not archived a board's page shows, each state sorted among them (card 84)
+    ENDED_SHOWN = (
+        10  # the cards of each end state a board's page draws, the first of the state's order; the cards in progress are all drawn
+    )
 
     def __init__(
         self,
@@ -1671,7 +1673,7 @@ class Cards:
         return mine if ids is None else [i for i in mine if i in set(ids)]
 
     def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "") -> CardsOnBoard:
-        """A board's cards not archived (the 500 newest, cut by number before the sort of each state, card 84; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
+        """A board's cards not archived (all those in progress, and the first `ENDED_SHOWN` of each end state in its order, which `total` counts; `only` names the cards wanted, those of the board among them, none cut), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
@@ -1681,24 +1683,26 @@ class Cards:
 
     def _reading(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "", live: bool = False) -> CardsOnBoard:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
-        activity is `done`), read among the same cards the board shows (its `SHOWN` newest) without placing the ended ones, which only grow."""
+        activity is `done`), read among the cards in progress without placing the ended ones, which only grow."""
+        named = only is not None  # the caller's own list is never cut: the agent's filter fills `only` below, which does not make it a list
         only = self._only(board, only, agent)
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity, halted = self._boards.capacity(board), self._boards.paused(board)
         ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
+        totals: dict[str, int] = {}
         with self._lock:
-            cut = 0 if only is not None else self.SHOWN
-            if live:  # the same cards as the board's, cut at its `SHOWN`th newest, the ended ones left out
-                floor = self._store.listed(board=board, query=query, limit=1, offset=cut - 1) if cut else []
-                found = [
-                    c for c in self._store.listed(board=board, query=query, ids=only, outside=ended) if not floor or c.id >= floor[0].id
-                ]
-            else:
-                found = self._store.listed(board=board, query=query, ids=only, limit=cut)
+            found = self._store.listed(board=board, query=query, ids=only, outside=ended)  # the cards in progress, all of them
+            if not live:
+                for state in ended:  # the first of each end state's order (all of them when the caller names the cards), and its count
+                    cut = 0 if named else self.ENDED_SHOWN
+                    found += self._store.listed(board=board, state=state, query=query, ids=only, limit=cut, by=cycles.cards.sort(state).by)
+                    totals[state] = self._store.counted(board=board, state=state, query=query, ids=only)
             total = self._store.counted(board=board, query=query, ids=only)
             open_cards = self._store.open_count(board, ended)
         placed, facts, turns, lines, _ = self._placed(board, cycles, found, capacity, halted)
-        splits, together, mothers = self._drawn_splits(board, cycles, found, placed, facts, capacity, halted)
+        splits, together, mothers = self._drawn_splits(
+            board, cycles, found, placed, facts, capacity, halted, ended if not live else [], query, only
+        )
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
             if cycles.cards.on_path(facts[c.id]) and c.id not in together and c.id not in mothers:
@@ -1721,10 +1725,12 @@ class Cards:
                         fold=states[s].fold,
                         cards=at.get(s, []),
                         grouped=grouped_at[s],
+                        end=states[s].end,
+                        total=totals[s] if s in totals else len(at.get(s, [])) + grouped_at[s],
                     )
                     for s in col.states
                 ],
-                count=sum(len(at.get(s, [])) + grouped_at[s] for s in col.states)
+                count=sum(totals[s] if s in totals else len(at.get(s, [])) + grouped_at[s] for s in col.states)
                 + sum(1 for m, s in mothers.items() if m in read and s in col.states),
                 groups=_groups(col.states, parents, together, mothers, placed),
             )
@@ -1748,6 +1754,9 @@ class Cards:
         facts: Mapping[int, Facts],
         capacity: int,
         halted: bool,
+        ended: Sequence[str] = (),
+        query: str = "",
+        only: Sequence[int] | None = None,
     ) -> tuple[builtins.list[CardSplit], dict[int, tuple[str, int]], dict[int, str]]:
         """The splits the board draws among `found` (`d.split_drawn`), counted on all their sub-cards, whatever was searched or capped, and
         the sub-cards grouped (`d.grouped`), every one of them, by number: where each stands (its state) and her parent card's number; and
@@ -1760,11 +1769,20 @@ class Cards:
         for c in members:
             by_parent.setdefault(c.parent, []).append(c)
         read = {c.id for c in found}
+        passing = set(read)  # the sub-cards that pass the search and the agent: those read, and the ones at an end the page cut
+        cut = [c.id for c in members if c.state in ended and c.id not in read]
+        if cut and query == "" and only is None:
+            passing.update(cut)
+        elif cut:
+            with self._lock:
+                passing.update(
+                    c.id for c in self._store.listed(board=board, query=query, ids=cut if only is None else set(cut) & set(only))
+                )
         shown = [
             p
             for p, ms in sorted(by_parent.items())
             if p in mothers
-            and d.split_drawn(mothers[p].archived_at is None and not cycles.cards.outcome(mothers[p].state), [m.id for m in ms], read)
+            and d.split_drawn(mothers[p].archived_at is None and not cycles.cards.outcome(mothers[p].state), [m.id for m in ms], passing)
         ]
         if not shown:
             return [], {}, {}
@@ -2260,7 +2278,7 @@ class Cards:
         return rows
 
     def waiting(self, board: str) -> WaitingCards:
-        """What waits on the board, every card not archived (the 500 newest): what waits for the Director first (`asks`, then `awaits`,
+        """What waits on the board, every card in progress, not archived: what waits for the Director first (`asks`, then `awaits`,
         the longest wait first, as `awaiting` lists them; none on a paused board, `paused` says so), then what the machine holds, a card
         whose activity is `queued` or `unstarted`, each with its reason: the board's queue (`capacity`, or `paused` when the board is),
         a full or paused state's line, a gate of Session on its handler, or a start the next pass gives it. Read by `on_board`

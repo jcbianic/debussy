@@ -2,7 +2,7 @@
 // The board in columns, as the brick gives them, for every page that draws a board's cards: each column carries its states, each state
 // its cards, each card what it is doing (its activity, ADR 0023), drawn by BaseCardTile. The Director moves no card: its handler
 // does (ADR 0065). The state a card is born in
-// offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. A card is
+// offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. An end state's head carries its `total`, its cards being only the first of its order. A card is
 // folded to a line when the page says so (`dense`, or one by one), or by default when its state says so (`fold`, the board's). The routes are the page's: `cardTo` names a card's page,
 // `sessionTo` a session's, by its id. The splits of the board (ADR 0069) are bands above the columns (BaseSplitBand), each from its first
 // to its last column, on the rows `splitRows` gives them; a band links her parent card's page, on the board named by `board`. In a column,
@@ -58,6 +58,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
       <div v-for="s in col.states" :key="s.state" class="columns__state" :data-test="`board-state-${s.state}`">
         <div v-if="col.states.length > 1 || s.label !== col.label" class="columns__state-head">
           <span>{{ s.label }}</span><small v-if="s.start">{{ $t('shell.columns.birth') }}</small>
+          <span v-if="s.end && s.total > 0" class="num columns__state-total" :data-test="`board-state-total-${s.state}`">{{ s.total }}</span>
           <slot v-if="col.states.length > 1" name="limit" :state="s.state" />
         </div>
         <slot v-if="s.start" name="start" />

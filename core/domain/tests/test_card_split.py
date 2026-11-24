@@ -522,3 +522,40 @@ def test_a_parent_card_that_ended_or_has_no_sub_card_is_never_woken(cut):
     cut.cards.set_state("4", "done")
     cut.cards.sweep()
     assert woke(cut) == [] and woke(cut, "card-4") == []
+
+
+def finish(w, ids):
+    for n in ids:
+        w.cards.set_state(str(n), "done")
+        w.clock()
+
+
+def test_a_sub_card_at_an_end_is_counted_and_grouped_never_but_among_the_ten_shown_once(drawn):
+    from debussy.card import Cards
+
+    finish(drawn, [2, 3])  # two of the three sub-cards end first (the oldest of the end state)
+    others = [drawn.cards.create(NewCard(title=f"X{i}", board="cut")).id for i in range(Cards.ENDED_SHOWN + 1)]
+    finish(drawn, others)  # 11 newer cards ended: the board cuts at ten, in the default order (the highest numbers first)
+    on = drawn.cards.on_board("cut")
+    done = next(s for c in on.columns for s in c.states if s.state == "done")
+    assert done.total == Cards.ENDED_SHOWN + 3 and [p.card.id for p in done.cards] == sorted(others, reverse=True)[: Cards.ENDED_SHOWN]
+    assert on.splits and on.splits[0].total == 3 and on.splits[0].done == 2  # the cut cards still count for the split
+    assert [p for p in placed(on) if p[0] in (2, 3)] == []  # past the ten: not drawn, in no group either
+    kept = drawn.cards.create(NewCard(title="Z", board="cut")).id
+    drawn.cards.set_state("1", "framing")
+    for n in (2, 3):
+        drawn.cards.set_state(str(n), "framing")  # back in progress, they are grouped as before
+    assert {p[0] for p in placed(drawn.cards.on_board("cut")) if p[0] in (2, 3)} == {2, 3} and kept
+
+
+def test_a_split_all_of_whose_sub_cards_ended_beyond_the_cut_is_still_drawn_while_its_mother_works(drawn):
+    from debussy.card import Cards
+
+    finish(drawn, [2, 3, 4])
+    others = [drawn.cards.create(NewCard(title=f"Y{i}", board="cut")).id for i in range(Cards.ENDED_SHOWN + 1)]
+    finish(drawn, others)
+    on = drawn.cards.on_board("cut")
+    assert not {2, 3, 4} & {p[0] for p in placed(on)}
+    assert [s.parent for s in on.splits] == [1]
+    assert [s.parent for s in drawn.cards.on_board("cut", query="Y1").splits] == []  # a search that finds none of them: no banner
+    assert [s.parent for s in drawn.cards.on_board("cut", query="Lien").splits] == [1]

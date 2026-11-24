@@ -251,16 +251,13 @@ def test_what_waits_and_what_awaits_the_director_place_the_live_cards_alone(worl
     assert len(placed) == 4
 
 
-def test_what_waits_is_among_the_newest_cards_the_board_shows_even_when_the_newest_have_ended(world, monkeypatch):
-    from debussy.card import Cards
-
-    monkeypatch.setattr(Cards, "SHOWN", 5)  # the page's 500, made small
+def test_what_waits_is_every_card_in_progress_even_when_many_newer_ones_have_ended(world):
     world.define("wait", WAIT)
     world.paused = True  # no handler starts: every live card waits its start
-    oldest = [new(world) for _ in range(2)]  # out of the page once 5 newer are there
-    kept = [new(world) for _ in range(2)]
-    for _ in range(3):
+    old = [new(world) for _ in range(3)]
+    for _ in range(12):
         world.cards.set_state(str(new(world)), "done")
-    shown = {p.card.id for col in world.cards.on_board("wait").columns for s in col.states for p in s.cards}
-    assert len(shown) == 5 and not shown & set(oldest) and set(kept) <= shown
-    assert {x.card for x in world.cards.waiting("wait").cards} == set(kept)
+    shown = {p.card.id for col in world.cards.on_board("wait").columns for s in col.states if s.state != "done" for p in s.cards}
+    assert shown == set(old)
+    assert {x.card for x in world.cards.waiting("wait").cards} == set(old)
+    assert {x.card for x in world.cards.awaiting("wait").cards} <= set(old)

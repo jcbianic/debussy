@@ -1005,6 +1005,10 @@ class CardsAtState(View):
     fold: bool = False  # its board shows its cards folded to a line by default
     cards: list[PlacedCard]  # the cards at it that are not grouped (`SplitGroup`)
     grouped: int = 0  # the sub-cards at it drawn in a group of their column, all the split's, whatever is searched or read
+    end: str = ""  # how a card finishes there ("success" or "failure"), empty if it is not an end state: its `cards` are then the first of its order
+    total: int = (
+        0  # the cards at it not archived under the same search and agent: an end state's `cards` may be fewer, the others' are all there
+    )
 
 
 class SplitGroup(View):
@@ -1021,7 +1025,7 @@ class CardColumn(View):
     id: str
     label: str
     states: list[CardsAtState]
-    count: int = 0  # the cards at its states, grouped or not
+    count: int = 0  # the cards at its states (the `total` of each), grouped or not, the parent cards standing here among them
     groups: list[SplitGroup] = []  # the splits drawn here, by parent card's number
 
 
