@@ -46,9 +46,9 @@ test("the frieze names its stages' status, its decisions' and its pieces' in Eng
     assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's course");
     assert.equal(text(find, "[data-test=card-stage-Frame]"), "Frame · gone through");
     assert.equal(text(find, "[data-test=card-stage-Build]"), "Build · in progress");
-    assert.equal(text(find, "[data-test=card-stage-Ship]"), "Ship · never reached");
+    assert.equal(text(find, "[data-test=card-stage-Ship]"), "Ship · never reached · to come");   // the result stage absorbs its decision
     assert.match(text(find, "[data-test=card-frieze-go]"), /Go\s*awaits your decision/);
-    assert.match(text(find, "[data-test=card-frieze-ship]"), /Ship it\s*to come/);
+    assert.equal(text(find, "[data-test=card-frieze-ship]"), "to come");
     assert.match(text(find, "[data-test=card-tab-demo]"), /awaits your view/);
     assert.match(text(find, "[data-test=card-course]"), /Diff\s*2.*Metrics.*Journal.*Timeline/);
   });

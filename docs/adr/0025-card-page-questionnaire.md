@@ -159,8 +159,11 @@ champ nouveau ni vue qui change de forme.
   est vrai, la règle même qui ouvre `{ decision = … }` ; (3) aucune demande (`Facts.demands`, requise ou souhaitée, pour n'importe quel
   état) ne la nomme. Après « Go » elle disparaît ; après « Réviser » elle reste ; après « Corriger » à la validation elle reste épargnée ;
   si ce qu'elle juge est redéposé après le Go, `green` tombe et elle revient.
-- **L'ordre de la frise est à la console**, pas au domaine : les pièces `answer` sous un titre juste avant leur décision, tout l'étage de
-  résultat avant sa décision, et un pied « Observabilité » (Échange, Journal, Chronologie, vues de toute carte).
+- **L'ordre de la frise est à la console**, pas au domaine : les pièces `answer` sous un titre « Interactif » juste avant leur décision,
+  donc en tête de l'étape qui précède ; les pièces libres de cette étape (le plan, l'architecture) se dessinent sous la décision, après
+  la pièce qu'elle juge ; l'étape de résultat et sa décision unique ne font qu'un seul bloc (la ligne d'étape porte l'état de la
+  décision, puis la pièce jugée, Diff, Métriques, les pièces de l'étape, le groupe à répondre ; avec plusieurs décisions, les losanges
+  la ferment) ; et un pied « Observabilité » (Échange, Journal, Chronologie, vues de toute carte).
 
 Écartés : un champ `group` (le mot désigne déjà la catégorie du board, et il redirait `role` + `result`) ; un drapeau « masqué » (la pièce
 épargnée sort de la forme, aucun lecteur n'a de filtre à ajouter) ; la règle dans Card (une seconde définition du vert, sans fraîcheur) ;

@@ -20,7 +20,7 @@ test("the frieze draws the course as a column: its stages, its decisions with th
   const { find, findAll } = await mount(Course, PROPS());
   assert.deepEqual(findAll("[data-test=card-course] [data-row]").map((li) => li.getAttribute("data-row")), [
     "stage:framing", "heading:interactive:framing", "piece:questions", "decision:framing", "piece:framing", "stage:build",
-    "stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr", "decision:validation",
+    "stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr",
     "heading:observability", "tool:echange", "tool:journal", "tool:timeline",
   ]);
   assert.ok(find("[data-test=card-course]"));
@@ -64,19 +64,21 @@ test("a stage line says its name, its status, and the state the card waits in wh
   const { find } = await mount(Course, PROPS());
   const text = (id: string) => find(`[data-test=card-stage-${id}]`)!.textContent!.replace(/\s+/g, " ").trim();
   assert.equal(text("framing"), "Cadrage · passée");
-  assert.equal(text("validation"), "À valider · en cours · Atterrissage");
+  assert.equal(text("validation"), "À valider · en cours · Atterrissage · attend ta décision");   // the decision is the stage's own line
 });
 
 test("a decision shows a diamond, tinted when it awaits the Director; taken, a tick and the option; to come, dotted", async () => {
   const { find } = await mount(Course, PROPS());
   const row = (id: string) => find(`[data-test=card-frieze-${id}]`)!;
   assert.equal(row("validation").getAttribute("data-status"), "awaited");
-  assert.match(row("validation").textContent!, /Validation.*attend ta décision/);
+  assert.match(row("validation").textContent!, /attend ta décision/);
+  assert.equal(row("validation").closest("[data-test=card-stage-validation]")!.getAttribute("data-verdict"), "awaited", "one line for the stage and its decision");
   assert.equal(row("framing").getAttribute("data-status"), "taken");
   assert.match(row("framing").textContent!, /Verdict de cadrage.*Go/);
   assert.ok(row("framing").querySelector("svg, .iconify, [data-test=card-frieze-tick]"), "a tick");
   const ahead = await mount(Course, PROPS({ course: COURSE.map((g) => ({ ...g, status: "never", decisions: g.decisions.map((x) => ({ ...x, status: "upcoming", option: "", option_label: "" })) })) }));
-  assert.equal(ahead.find("[data-test=card-frieze-validation]")!.hasAttribute("data-future"), true);
+  assert.equal(ahead.find("[data-test=card-stage-validation]")!.hasAttribute("data-future"), true);
+  assert.equal(ahead.find("[data-test=card-frieze-validation]")!.textContent, "à venir");
   assert.equal(ahead.find("[data-test=card-stage-build]")!.hasAttribute("data-future"), true);
   assert.equal(ahead.find("[data-row='piece:demo']")!.hasAttribute("data-future"), true);
 });

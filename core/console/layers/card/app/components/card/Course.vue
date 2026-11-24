@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A card's course as a frieze, in the left column, all unfolded: a line per stage (its name, its status, the state it waits in when it holds several), per decision (a diamond, tinted when it
 // awaits the Director, a tick and the option once taken) with its pieces under it, per piece (its name, its version and time, then what it is: awaiting the verdict, decided, expected, optional);
-// the pieces to answer sit under « Interactif » just before their decision; the result stage holds everything before its decision (the piece judged, the Diff, the Metrics, its pieces, the group to answer),
+// the pieces to answer sit under « Interactif » just before their decision; the result stage is one block with its decision (its line says the decision's state; under it the piece judged, the Diff, the Metrics, its pieces, the group to answer),
 // and the foot, « Observabilité », holds the Échange (with a link to the handler's session, a sibling of the line's button), the Journal and the Timeline. What is to come is dotted. A click asks for the
 // view of a line (its address `?vue=`); a piece new (`fresh`: its version was not shown yet) has a full mark, a piece read a hollow one; the head slot is « À toi » (`ForYou`); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
 import type { CardDetail } from "../../utils/cards";
@@ -43,9 +43,15 @@ const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CAR
     <ul role="tablist" aria-orientation="vertical" @keydown="onKey">
       <template v-for="r in rows" :key="r.key">
         <li v-if="r.kind === 'heading'" :id="`card-course-${r.section}`" class="card-course__title" role="presentation" :data-row="r.key" :data-future="r.future || undefined" :data-test="`card-course-${r.section}`">{{ tongue.label(SECTION[r.section]) }}</li>
-        <li v-else-if="r.kind === 'stage'" class="card-stage" role="presentation" :data-row="r.key" :data-status="r.status" :data-future="r.future || undefined" :data-test="`card-stage-${r.stage || 'off'}`">
+        <li v-else-if="r.kind === 'stage'" class="card-stage" role="presentation" :data-row="r.key" :data-status="r.status" :data-verdict="r.decision?.status" :data-future="r.future || undefined" :data-test="`card-stage-${r.stage || 'off'}`">
           <i aria-hidden="true" />
           <b>{{ r.label }}</b><span> · {{ tongue.label(STATUS[r.status]) }}</span><span v-if="r.waiting"> · {{ r.waiting }}</span>
+          <span v-if="r.decision"> · </span>
+          <small v-if="r.decision" :data-status="r.decision.status" :data-test="`card-frieze-${r.decision.decision}`">
+            <template v-if="r.decision.status === 'awaited'">{{ t("card.frieze.awaitsDecision") }}</template>
+            <template v-else-if="r.decision.status === 'taken'"><UIcon name="i-lucide-check" data-test="card-frieze-tick" />{{ r.decision.option }}</template>
+            <template v-else>{{ t("card.frieze.upcoming") }}</template>
+          </small>
         </li>
         <li v-else-if="r.kind === 'decision'" class="card-frieze-decision" role="presentation" :data-row="r.key" :data-status="r.status" :data-future="r.future || undefined" :data-test="`card-frieze-${r.decision}`">
           <i aria-hidden="true" />

@@ -27,6 +27,11 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-stage > span { min-width: 0; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .card-stage[data-status="visited"] > i { border-color: var(--sk-ok); background: var(--sk-ok); }
 .card-stage[data-status="current"] > i { border-color: var(--sk-accent); background: var(--sk-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 22%, transparent); }
+.card-stage small { display: inline-flex; align-items: center; gap: 3px; min-width: 0; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.card-stage small[data-status="taken"] { color: var(--sk-ok); }
+.card-stage small[data-status="awaited"] { color: var(--sk-human); font-weight: 600; }
+.card-stage[data-verdict] { flex-wrap: wrap; }
+.card-stage[data-verdict="awaited"] { margin: 2px 0; border: 1px solid color-mix(in oklab, var(--sk-human) 45%, transparent); border-radius: 10px; background: var(--sk-human-bg); }
 .card-stage[data-status="never"] b { color: var(--sk-ink2); font-weight: 600; }
 .card-frieze-decision > i { width: 11px; height: 11px; margin-inline: 6.5px; border-radius: 2px; transform: rotate(45deg); }
 .card-frieze-decision b { flex: none; font-size: 13px; font-weight: 600; }
