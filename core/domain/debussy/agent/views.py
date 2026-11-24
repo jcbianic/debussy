@@ -223,6 +223,7 @@ class Reached:
     born_at: str
     parent: str
     sessions: tuple[SessionState, ...]
+    thread: str = ""  # what its owner gave it to hold at its birth (`steward`, `stage:<state>`, `task:<n>`, `talk`)
 
     @property
     def current(self) -> SessionState | None:

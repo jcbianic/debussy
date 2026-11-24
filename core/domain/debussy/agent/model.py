@@ -207,6 +207,7 @@ class Beneath(NamedTuple):
     name: str
     role: str
     born_at: str
+    thread: str
 
     @property
     def key(self) -> str:

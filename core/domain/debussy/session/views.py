@@ -315,6 +315,8 @@ class SessionState:
     failure: str
     cut_at: str
     label: str
+    said: str = ""  # the last sentence of its last run, one line of 200 characters at most
+    awaits: bool = False  # it spoke last (`model.awaits`, as `SessionView.awaits`)
 
     @property
     def live(self) -> bool:
@@ -340,6 +342,8 @@ class SessionState:
             failure=x.failure,
             cut_at=x.cut_at,
             label=x.name,
+            said=x.said,
+            awaits=d.awaits(x.status, x.pending, x.said != ""),
         )
 
 

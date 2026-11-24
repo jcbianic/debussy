@@ -412,7 +412,7 @@ class AssignmentStore:
         `(root, assignment id or None, session id)`. Two reads, whatever the number of owners and levels; no count, no cost."""
         given = json.dumps([[root, o.kind, o.ref] for root, o in owners])
         found = self._db.execute(
-            f"{_REACH} SELECT d.root, d.depth, d.parent, a.id, a.name, a.role, a.born_at FROM d JOIN assignments a ON a.id = d.id",
+            f"{_REACH} SELECT d.root, d.depth, d.parent, a.id, a.name, a.role, a.born_at, a.thread FROM d JOIN assignments a ON a.id = d.id",
             (given, depth - 1),
         ).fetchall()
         links = self._links(given, depth)

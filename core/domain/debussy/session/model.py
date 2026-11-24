@@ -339,6 +339,7 @@ class Working(NamedTuple):
     tree_cost: float
     failure: str
     cut_at: str
+    said: str  # the last sentence of its last run, on one line (`kernel.text.clipped_title`); empty when that run failed for want of a tool
 
 
 @dataclass(frozen=True)
