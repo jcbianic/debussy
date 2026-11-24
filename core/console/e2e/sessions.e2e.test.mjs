@@ -1756,6 +1756,7 @@ test("a board's journal, a view of its page, is the frieze of what happened to i
   await showTab("Cartes");
   await page.locator("[data-test=board-columns]").waitFor();
   await openFold("Journal");
+  await page.locator("[data-test=page-rail] [data-test=journal] li").first().waitFor();   // read when the fold opens
   assert.equal(await page.locator("[data-test=page-rail] [data-test=journal] li").count(), narrowed);
   await showTab("Journal");
   await page.selectOption("[data-test=board-journal-state]", "");

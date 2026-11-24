@@ -42,7 +42,7 @@ const { t } = useI18n();
               <AgentBadge :agent="r.agent" :role="false" @talk="$emit('talk', $event)" />
               <span v-if="r.line" class="agent-title" :title="r.hint || undefined" data-test="agent-line">{{ r.line }}</span>
               <span v-if="r.noPlace" class="roster__flag" data-test="agent-no-place">{{ t("agent.roster.noPlace") }}</span>
-              <span v-if="r.sameName.length" class="roster__flag" data-test="agent-same-name">{{ t("agent.roster.sameName", { id: r.sameName.join(", ") }) }}</span>
+              <span v-if="r.sameName.length" class="roster__flag" data-test="agent-same-name">{{ t("agent.roster.sameName", { n: r.sameName.length }, r.sameName.length) }}</span>
             </td>
             <td v-for="(c, i) in r.cells" :key="roster.places[i]!.scope" :data-lit="roster.places[i]!.scope === roster.place || undefined">
               <template v-if="c && 'post' in c">{{ c.post }}</template>

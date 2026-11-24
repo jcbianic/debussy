@@ -4,7 +4,7 @@
 // keeps none): their names are, to say they were lost. An item marked pruned or gone stays in the buffer and is left out of the send.
 import { cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, cardKept, type CardComment, type CardDetail, type CardFeedbackItem } from "../utils/cards";
 
-const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number }>();
+const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number; read: boolean }>();
 
 const stored = (card: string): CardFeedbackItem[] => {
   try { return cardFeedbackRead(globalThis.sessionStorage?.getItem(cardFeedbackStore(card)) ?? null); } catch { return []; }
@@ -22,7 +22,7 @@ export function useCardFeedback(card: () => string, detail: () => Pick<CardDetai
   const api = useCardsApi();
   const sending = useAct();
   const acquire = (c: string) => {
-    const found = shared.get(c) ?? { items: ref(stored(c)), users: 0 };
+    const found = shared.get(c) ?? { items: ref<CardFeedbackItem[]>([]), users: 0, read: false };
     found.users += 1;
     shared.set(c, found);
     return found;
@@ -33,7 +33,10 @@ export function useCardFeedback(card: () => string, detail: () => Pick<CardDetai
   };
   let at = card();
   const buffer = shallowRef(acquire(at));
-  watch(card, (c) => { release(at); at = c; buffer.value = acquire(c); });
+  // The browser's storage is read once mounted, never in the setup: the server draws an empty buffer, and so must the first render of the client (hydration).
+  const load = () => { if (!buffer.value.read) { buffer.value.read = true; buffer.value.items.value = stored(at); } };
+  onMounted(load);
+  watch(card, (c) => { release(at); at = c; buffer.value = acquire(c); load(); });
   onBeforeUnmount(() => release(at));
   const items = computed(() => buffer.value.items.value);
   const commit = (next: CardFeedbackItem[]) => {

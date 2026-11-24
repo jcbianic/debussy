@@ -47,8 +47,8 @@ test("the roster says its columns, its flags and its folded entries in English, 
     assert.deepEqual([...find("[data-test=agents] thead")!.querySelectorAll("th")].map((h) => h.textContent!.trim()), ["Agent", "One", "Cumulative cost"]);
     assert.match(find("[data-test=agents-department]")!.textContent!, /No department[\s\S]*2 agents/);
     const [other, lead] = findAll("[data-test=agent-row]");
-    assert.match(lead!.textContent!, /Same name as b2[\s\S]*Team/);
-    assert.match(other!.textContent!, /On no place[\s\S]*Same name as lead/);
+    assert.match(lead!.textContent!, /Same name as another agent[\s\S]*Team/);
+    assert.match(other!.textContent!, /On no place[\s\S]*Same name as another agent/);
     assert.match(find("[data-test=agents-unreadable]")!.textContent!, /An agent file does not read[\s\S]*agents\/b2\.toml : line 9/);
     assert.match(find("[data-test=agents-registry]")!.textContent!, /1 registry entry[\s\S]*no agent file, no post · \$1\.00/);
   });

@@ -234,7 +234,7 @@
       "noDepartment": "Sans département",
       "agents": "{n} agent | {n} agents",
       "noPlace": "Sur aucun lieu",
-      "sameName": "Même nom que {id}",
+      "sameName": "Même nom qu'un autre agent | Même nom que {n} autres agents",
       "unreadable": "Un fichier d'agent ne se lit pas",
       "registry": "{n} entrée du registre | {n} entrées du registre",
       "registryHint": "sans fichier d'agent ni poste · {cost}",

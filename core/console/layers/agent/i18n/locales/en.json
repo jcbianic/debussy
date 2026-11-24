@@ -234,7 +234,7 @@
       "noDepartment": "No department",
       "agents": "{n} agent | {n} agents",
       "noPlace": "On no place",
-      "sameName": "Same name as {id}",
+      "sameName": "Same name as another agent | Same name as {n} other agents",
       "unreadable": "An agent file does not read",
       "registry": "{n} registry entry | {n} registry entries",
       "registryHint": "no agent file, no post · {cost}",
