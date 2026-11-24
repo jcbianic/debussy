@@ -211,3 +211,33 @@ test("the folded rail's gutter draws a section's count on its icon, and it is ne
   assert.match(rail, /:aria-label="s\.count \?/, "the count is said, not only drawn");
   assert.match(rule(sheet("page.css"), ".page__count"), /pointer-events:\s*none/);
 });
+
+test("a page that arrives from another card carries its move and is inert until it has arrived, then says so once", async () => {
+  document.documentElement.style.setProperty("--sk-move", "60ms");   // no CSS in a test: the token is the test's, long enough to be seen
+  try {
+    const { find, emitted } = await mount(Page, { move: "forward" }, slots);
+    assert.equal(find(".page")!.getAttribute("data-move"), "forward");
+    assert.equal(find(".page")!.hasAttribute("inert"), true);
+    assert.equal(emitted.arrived, undefined);
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(find(".page")!.hasAttribute("data-move"), false);
+    assert.equal(find(".page")!.hasAttribute("inert"), false);
+    assert.equal(emitted.arrived?.length, 1);
+  } finally { document.documentElement.style.removeProperty("--sk-move"); }
+});
+
+test("a page that arrives back carries it", async () => {
+  document.documentElement.style.setProperty("--sk-move", "60ms");
+  try {
+    const { find } = await mount(Page, { move: "back" }, slots);
+    assert.equal(find(".page")!.getAttribute("data-move"), "back");
+  } finally { document.documentElement.style.removeProperty("--sk-move"); }
+});
+
+test("a page with no move has neither the attribute nor inertia, and says nothing of an arrival", async () => {
+  const { find, emitted } = await mount(Page, {}, slots);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(find(".page")!.hasAttribute("data-move"), false);
+  assert.equal(find(".page")!.hasAttribute("inert"), false);
+  assert.equal(emitted.arrived, undefined);
+});

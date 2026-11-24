@@ -4,9 +4,9 @@
 // is taken on first, marked by the gavel and a badge, then the others in the board's order; markdown formatted, text as is, images (an image's version, a demo's captures) in a grid, a click on one opening them in a BaseViewer in its place, a video in its player, a prototype in its frame (its proposal stays the card page's), a link drawn as the card's page draws it, what it cannot draw as a link to the card's page; then the answers the Director gave to its questionnaire). The foot stays put: the card's own decisions (CardDecisions,
 // as its page draws them), a failure, « Carte suivante ». A card with no verdict to take (already taken, or its handler owes a deposit) says
 // so in the foot and offers none; once its verdict is taken, « Carte suivante » is its main button. The panel chains from card to card (useCardDecidePanel changes the card, this presenter says how): the new
-// card's title, description and body slide in from the right (only the entry moves, the exit is at once) while the foot stays inactive, so that
+// card's title, description and body slide in from the right (`data-move`, played by the CSS from the tokens `--sk-move*`; only the entry moves, the exit is at once) while the foot is `inert` (no sign: no grey, no cursor), so that
 // a second click cannot land on the card that is going; then the focus is on the title, a live region says « Carte #n : … » and the number is
-// marked a moment (coloured under reduced motion, which has no slide: the change is immediate). None of it on the first opening.
+// marked a moment (coloured under reduced motion, which has no slide, only a fade). None of it on the first opening.
 // « Agrandir » (before « Sa page ») widens the panel to the whole window, the reading and the foot in a centred column of about 75 characters: the choice
 // lasts the whole series (the panel stays mounted from card to card) and goes when it closes; Escape closes the viewer first, then narrows the panel, then closes it (the panel's own
 // handler on its content, no listener on the document). Under 768 px the panel is already the whole screen: the CSS hides the button.
@@ -37,26 +37,27 @@ const tab = computed(() => (tabs.value.some((t) => t.id === picked.value) ? pick
 watch(tab, () => { viewing.value = undefined; });
 
 // Another card: back to the first tab, and an arrival (the slide, then the focus, the announcement and the mark) unless it is the first opening.
-const arriving = ref(false);   // another card is here, its entry not over
-const moving = ref(false);     // its entry is going: the foot is inactive
+const arriving = ref(false);   // another card is here, its entry going: `data-move` is on what slides and the foot is inactive
 const marked = ref(false);
 const live = ref("");
 const title = ref<HTMLElement | null>(null);
-const reduced = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
-onMounted(() => { reduced.value = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false; });
-onBeforeUnmount(() => clearTimeout(timer));
+let entry: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => { clearTimeout(timer); clearTimeout(entry); });
 watch(() => props.detail?.card.id, (now, was) => {
   picked.value = "";
   viewing.value = undefined;
-  if (now && was && now !== was) arriving.value = true;
+  if (now && was && now !== was) {
+    arriving.value = true;
+    clearTimeout(entry);
+    entry = setTimeout(entered, moveMs());   // the CSS plays the slide; its length is the token's
+  }
 }, { flush: "pre" });
-const entering = () => { if (arriving.value) moving.value = true; };
 const entered = async () => {
   if (!arriving.value) return;
-  arriving.value = false; moving.value = false;
+  arriving.value = false;
   if (!props.detail) return;
-  live.value = t("card.decide.arrived", { n: props.detail.card.id, title: props.detail.card.title });
+  live.value = t("card.arrived", { n: props.detail.card.id, title: props.detail.card.title });
   marked.value = true;
   clearTimeout(timer);
   timer = setTimeout(() => { marked.value = false; }, 1500);
@@ -71,10 +72,10 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
               :content="{ onEscapeKeyDown: narrowFirst }"
               :ui="{ content: wide ? 'card-decide card-decide--wide' : 'card-decide', body: 'card-decide__body', footer: 'card-decide__foot' }">
     <template #title>
-      <span :key="detail?.card.id" ref="title" tabindex="-1" class="card-decide__title" data-test="card-decide-title">{{ detail?.card.title ?? t("card.decide.reading") }}</span>
+      <span :key="detail?.card.id" ref="title" tabindex="-1" class="card-decide__title" :data-move="arriving ? 'forward' : undefined" data-test="card-decide-title">{{ detail?.card.title ?? t("card.decide.reading") }}</span>
     </template>
     <template #description>
-      <span v-if="detail" :key="detail.card.id">
+      <span v-if="detail" :key="detail.card.id" class="card-decide__about" :data-move="arriving ? 'forward' : undefined">
         <i18n-t keypath="card.decide.about" tag="span">
           <template #board>{{ detail.board_name }}</template>
           <template #n><span :data-arrived="marked ? '' : undefined" class="card-decide__n">{{ detail.card.id }}</span></template>
@@ -90,9 +91,8 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
     </template>
     <template #body>
       <p class="sr-only" aria-live="polite" data-test="card-decide-live">{{ live }}</p>
-      <Transition name="card-decide-slide" :css="!reduced" @before-enter="entering" @after-enter="entered" @enter-cancelled="entered">
       <BaseEmpty v-if="!detail" key="reading" data-test="card-decide-reading">{{ t("card.decide.reading") }}</BaseEmpty>
-      <div v-else :key="detail.card.id" class="card-decide__layout">
+      <div v-else :key="detail.card.id" class="card-decide__layout" :data-move="arriving ? 'forward' : undefined">
         <BaseSegmented v-if="tabs.length > 1" :model-value="tab" :options="tabs" :label="t('card.decide.pieces')" data-test="card-decide-tabs" @update:model-value="picked = $event" />
         <div class="card-decide__read" data-test="card-decide-read">
           <section v-for="p in shown" :key="p.deposit.id" class="card-decide__piece" data-test="card-decide-piece">
@@ -133,15 +133,14 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
           </section>
         </div>
       </div>
-      </Transition>
     </template>
     <template #footer>
-      <div v-if="detail" class="card-decide__foot-in" data-test="card-decide-foot">
-        <CardDecisions v-if="detail.awaited.length" :decisions="detail.awaited" :groups="detail.groups" :busy="busy || moving" failure=""
+      <div v-if="detail" class="card-decide__foot-in" :inert="arriving || undefined" data-test="card-decide-foot">
+        <CardDecisions v-if="detail.awaited.length" :decisions="detail.awaited" :groups="detail.groups" :busy="busy" failure=""
                        :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" @decide="(c) => emit('decide', c)" />
         <BaseNotice v-else tone="info" icon="i-lucide-gavel" data-test="card-decide-nothing">{{ cardDecideNothing(detail, tongue) }}</BaseNotice>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="card-decide-failure">{{ failure }}</BaseNotice>
-        <UButton v-if="left > 0" :disabled="busy || moving" :color="detail.awaited.length ? 'neutral' : 'primary'" :variant="detail.awaited.length ? 'outline' : 'solid'" icon="i-lucide-chevrons-right"
+        <UButton v-if="left > 0" :disabled="busy" :color="detail.awaited.length ? 'neutral' : 'primary'" :variant="detail.awaited.length ? 'outline' : 'solid'" icon="i-lucide-chevrons-right"
                  :label="cardDecideNextText(left, tongue)" :autofocus="!detail.awaited.length" data-test="card-decide-next" @click="emit('skip')" />
       </div>
     </template>

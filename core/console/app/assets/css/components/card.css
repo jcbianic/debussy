@@ -150,6 +150,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .card-dash > .card-split[data-fill] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
   .card-split[data-fill] .card-course { position: static; max-height: none; min-height: 0; }
   .card-split[data-fill] .card-panel { min-height: 0; overflow-y: auto; }
+  .card-split[data-fill] .card-panel .journal { --sk-journal-top: 0px; }   /* the panel scrolls by itself, already under the header: a day's header sticks at its top edge, not 108px down it */
   .card-split[data-fill] .card-panel > header { flex: none; }
   .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
   .card-split[data-talk] .card-panel .chat__scroll { height: auto; min-height: 0; }
@@ -164,6 +165,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
     .card-dash[data-fill]:not([data-talk]) > .card-brief { max-height: none; overflow-y: visible; }
     .card-dash > .card-split[data-fill]:not([data-talk]) { flex: none; align-items: start; grid-template-rows: none; }
     .card-split[data-fill]:not([data-talk]) .card-panel { overflow-y: visible; }
+    .card-split[data-fill]:not([data-talk]) .card-panel .journal { --sk-journal-top: var(--sk-dock-compact); }   /* the page scrolls again: under the compact header */
   }
 }
 
@@ -906,11 +908,13 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-decide__quiet { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .card-decide__answers { display: flex; flex-direction: column; gap: 8px; }
 .card-decide__title:focus { outline: none; }   /* the focus lands here for a reader of the screen, after a card arrives: it is not a control */
-/* The next card slides in from the right (200 ms); the exit is at once, so that the two never stand one above the other. */
-.card-decide-slide-enter-active { transition: transform 200ms ease-out, opacity 200ms ease-out; }
-.card-decide-slide-enter-from { transform: translateX(24px); opacity: 0; }
-.card-decide-slide-leave-active { display: none; }
-@media (prefers-reduced-motion: reduce) { .card-decide__n[data-arrived] { color: var(--sk-accent); } }
+/* The next card slides in from the right: the entering elements carry `data-move` from their insertion and `@starting-style` gives the point they start from (tokens `--sk-move*`); the exit is at once, so that the two never stand one above the other.
+   Title and description are inline: `translate` needs a box. Under reduced motion the global rule keeps the opacity alone, and nothing is displaced. */
+.card-decide__title[data-move], .card-decide__about[data-move] { display: block; }
+.card-decide [data-move] { transition: translate var(--sk-move) var(--sk-move-ease), opacity var(--sk-move-fade) linear; }
+@starting-style { .card-decide [data-move] { translate: var(--sk-move-by) 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { @starting-style { .card-decide [data-move] { translate: none; } } }
+@media (prefers-reduced-motion: reduce) { .card-decide__n[data-arrived], .card-head__n[data-arrived] { color: var(--sk-accent); } }
 /* Wide: the whole window, at once (no width transition: the markdown would be laid out again at every frame); the reading and the foot keep a readable line, centred. */
 .card-decide--wide { width: 100vw; }
 .card-decide--wide .card-decide__layout, .card-decide--wide .card-decide__foot-in { width: min(75ch, 100%); margin-inline: auto; }
