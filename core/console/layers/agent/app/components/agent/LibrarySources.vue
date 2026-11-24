@@ -5,7 +5,7 @@
 import type { SkillSource } from "../../utils/agentSkills";
 import type { KindCounts } from "../../../../../app/utils/libraryKinds";
 
-// `units`: how the kinds other pages declare are counted (« 1 board »), which the page reads from the router.
+// `units`: how the kinds other pages declare are counted (« 2 palettes »), which the page reads from the router.
 const props = defineProps<{ sources: SkillSource[]; units?: KindCounts; reading?: boolean; busy?: boolean }>();
 defineEmits<{ unplug: [source: string] }>();
 const { t } = useI18n();

@@ -17,11 +17,11 @@ test("a source is trimmed, and said in a line with what it offers by kind, none 
 });
 
 test("a source writes each kind beyond skills by the message its page declares, and none a page does not declare: no raw word", () => {
-  const units = { board: (n: number) => `${n} board${n > 1 ? "s" : ""}`, palette: (n: number) => `${n} palette${n > 1 ? "s" : ""}` };
-  const line = sourceLine(source({ offers: { skill: 4, board: 1, palette: 2, lot: 3 } }), FR_TONGUE, units);
-  assert.equal(line, "acme/skills · @abc1234 · 1 board · 2 palettes");
+  const units = { ticket: (n: number) => `${n} ticket${n > 1 ? "s" : ""}`, palette: (n: number) => `${n} palette${n > 1 ? "s" : ""}` };
+  const line = sourceLine(source({ offers: { skill: 4, ticket: 1, palette: 2, lot: 3 } }), FR_TONGUE, units);
+  assert.equal(line, "acme/skills · @abc1234 · 1 ticket · 2 palettes");
   assert.doesNotMatch(line, /lot/);
-  assert.equal(sourceLine(source({ offers: { board: 1, lot: 3 } }), FR_TONGUE), "acme/skills · @abc1234");   // no page declares them
+  assert.equal(sourceLine(source({ offers: { ticket: 1, lot: 3 } }), FR_TONGUE), "acme/skills · @abc1234");   // no page declares them
 });
 
 test("the page's tabs are read from the URL, written into it, and counted", () => {
@@ -63,14 +63,14 @@ test("the kind of the catalogue is read from the URL, skills by default, and wri
 
 test("each kind a page declares is an option of the selector, after the three, counted from what the sources offer, its id the page's address", () => {
   const links: LibraryKindLink[] = [
-    { to: "/library/boards", label: "Boards", kinds: { board: (n: number) => `${n} board` } },
+    { to: "/library/tickets", label: "Tickets", kinds: { ticket: (n: number) => `${n} ticket` } },
     { to: "/library/palettes", label: "Palettes", kinds: { palette: (n: number) => `${n} palette` } },
   ];
-  const sources = [source({ offers: { board: 1 } }), source({ source: "acme/more", offers: { board: 2, palette: 1 } })];
+  const sources = [source({ offers: { ticket: 1 } }), source({ source: "acme/more", offers: { ticket: 2, palette: 1 } })];
   const options = libraryKinds([], [], [], links, sources, FR_TONGUE);
   assert.deepEqual(options, [
     { id: "skills", label: "Skills (0)" }, { id: "avatars", label: "Avatars (0)" }, { id: "agents", label: "Agents (0)" },
-    { id: "/library/boards", label: "Boards (3)" }, { id: "/library/palettes", label: "Palettes (1)" },
+    { id: "/library/tickets", label: "Tickets (3)" }, { id: "/library/palettes", label: "Palettes (1)" },
   ]);
   assert.equal(libraryKinds([], [], [], [{ to: "/library/x", label: "X", kinds: {} }], sources, FR_TONGUE).at(-1)!.label, "X (0)");
 });
