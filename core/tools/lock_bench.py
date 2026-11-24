@@ -25,6 +25,7 @@ import cProfile
 import json
 import os
 import pstats
+import socket
 import threading
 import time
 import urllib.error
@@ -97,6 +98,13 @@ def sql_share(entries: Sequence[tuple[str, float]], total: float) -> dict[str, f
 # ── http ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
+def free_port() -> int:
+    """A port nobody listens on."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
 def serve(port: int) -> None:
     """The gateway of the copy on `port`, with no lifespan: no sweep, no update check, no watch."""
     if not os.environ.get("DEBUSSY_RUNTIME"):
@@ -107,8 +115,11 @@ def serve(port: int) -> None:
 
     app = create_app(sweep_every=0, update_every=0, watch_every=0)
     srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, lifespan="off", log_level="warning"))
-    threading.Thread(target=srv.run, daemon=True).start()
+    th = threading.Thread(target=srv.run, daemon=True)
+    th.start()
     while not srv.started:
+        if not th.is_alive():
+            raise SystemExit(f"the gateway could not listen on port {port}")
         time.sleep(0.05)
 
 
@@ -164,6 +175,7 @@ def loop_slow(port: int, path: str, stop: threading.Event) -> threading.Thread:
 
 
 def http(a: argparse.Namespace) -> dict[str, Any]:
+    a.port = a.port or free_port()
     serve(a.port)
     get(a.port, "/health")
     get(a.port, a.slow)  # warm: the app's state is built once
@@ -297,7 +309,7 @@ def main() -> None:
     ap.add_argument("--slow", required=True, help="http: the slowest route; inproc, profile: `agent=<id>`")
     ap.add_argument("--reps", type=int, default=20)
     ap.add_argument("--head-start", type=float, default=0.3, help="seconds the slow read runs before the timing starts")
-    ap.add_argument("--port", type=int, default=3948)
+    ap.add_argument("--port", type=int, default=0, help="0: any free port")
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--out", help="write the result as JSON there")
     a = ap.parse_args()
