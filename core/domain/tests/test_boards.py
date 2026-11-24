@@ -100,7 +100,7 @@ def test_a_board_being_created_is_pending_until_the_pass_registers_its_file_and_
     assert [b.id for b in listed.boards if not b.model] == [id] and listed.pending == []
     d = world.boards.get(id)
     assert (d.board.requester, d.board.requester_name) == ("engine:sweep", "engine:sweep")
-    assert [x.name for x in d.sessions] == [f"steward-{id}"] and d.steward is not None and d.steward.name == f"steward-{id}"
+    assert d.steward is not None and d.steward.name == f"steward-{id}"
     assert world.boards.tell(id, "Et maintenant ?").name == f"steward-{id}"  # the conversation that wrote the file goes on
 
 
@@ -426,7 +426,7 @@ def test_the_first_message_to_the_steward_makes_it_born_an_agent_of_the_board_it
         "`debussy board show --id b`" in prompt and "debussy card" not in prompt and "board note" not in prompt
     )  # data and a pointer, no consigne (ADR 0017, A12)
     d = world.boards.get("b")
-    assert d.steward is not None and d.steward.name == "steward-b" and [x.name for x in d.sessions] == ["steward-b"]
+    assert d.steward is not None and d.steward.name == "steward-b"
 
 
 def test_a_message_to_a_closed_conversation_of_the_steward_erases_its_outcome_and_leaves_it_archived(world):
@@ -673,12 +673,12 @@ def test_the_steward_of_a_board_that_no_longer_reads_is_started_to_repair_it_and
 
 
 def journal(world, id):
-    return [(x.actor, x.actor_name, x.kind, x.text) for x in world.boards.get(id).journal]
+    return [(x.actor, x.actor_name, x.kind, x.text) for x in world.journal.page(f"board:{id}").lines]
 
 
 def test_a_boards_journal_begins_with_the_pass_that_registered_it(world):
     world.define("b", TWO)
-    [line] = world.boards.get("b").journal
+    [line] = world.journal.page("board:b").lines
     assert (line.actor, line.actor_name, line.kind, line.text, line.id > 0) == ("engine:sweep", "engine:sweep", "created", "Deux", True)
 
 
@@ -720,7 +720,7 @@ def test_a_note_is_a_line_in_the_words_of_who_writes_it_and_the_steward_is_shown
         (steward, "board-steward · steward · Deux", "note", "Deux cartes attendent la revue."),
         ("s9", "s9", "note", "D'ailleurs."),
     ]
-    assert [x.id for x in world.boards.get("b").journal] == sorted(x.id for x in world.boards.get("b").journal)
+    assert [x.id for x in world.journal.page("board:b").lines] == sorted(x.id for x in world.journal.page("board:b").lines)
 
 
 def test_a_card_type_asked_of_the_steward_is_a_short_line_of_the_journal_not_the_whole_prompt(world):
@@ -737,7 +737,7 @@ def test_an_empty_note_a_note_to_no_board_or_the_directors_is_refused_and_writes
     assert kind_of(lambda: world.boards.note("z", "x", s)) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: world.boards.note("b", "Vu.")) == (Kind.REFUSED, "NOT_AN_ACT")  # his lines are his acts' (ADR 0065)
     assert kind_of(lambda: world.boards.tell("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
-    assert [x.kind for x in world.boards.get("b").journal] == ["created"]
+    assert [x.kind for x in world.journal.page("board:b").lines] == ["created"]
 
 
 def test_the_stewards_opening_message_is_the_board_and_where_to_read_it_never_what_to_do(world):
@@ -1804,7 +1804,7 @@ def test_a_steward_past_its_threshold_is_relieved_its_handover_in_the_board_s_jo
     talks = world.boards.get("b").conversations
     assert [(a.name, a.role, a.archived) for a in talks] == [("steward-b", "messiaen", False), ("steward-b", "ravel", True)]
     assert world.boards.get("b").steward.id == second.session != first.session
-    handover = [x for x in world.boards.get("b").journal if x.kind == "handover"]
+    handover = [x for x in world.journal.page("board:b").lines if x.kind == "handover"]
     assert [(x.actor, x.text) for x in handover] == [(first.session, "steward-b : Deux cartes attendent le Directeur.")]
     prompt = world.agent.launches[-1][0].prompt
     assert "Deux cartes attendent le Directeur." in prompt and prompt.endswith("Et ensuite ?")
@@ -1819,7 +1819,7 @@ def test_below_its_threshold_the_steward_is_told_as_before(world):
     world.agent.finish(run)
     world.sessions.sweep()
     assert world.boards.tell("b", "Et ensuite ?").session == first.session
-    assert not [x for x in world.boards.get("b").journal if x.kind == "handover"]
+    assert not [x for x in world.journal.page("board:b").lines if x.kind == "handover"]
 
 
 def test_what_waited_on_a_full_steward_is_handed_to_its_relief_by_the_pass(world):
@@ -1834,7 +1834,7 @@ def test_what_waited_on_a_full_steward_is_handed_to_its_relief_by_the_pass(world
     d = world.boards.get("b")
     assert d.steward.id != first.session and [a.archived for a in d.conversations] == [False, True]
     assert world.agent.launches[-1][0].prompt.endswith("Et la carte 3 ?")
-    assert [x.text for x in d.journal if x.kind == "handover"] == ["steward-b : Fait."]
+    assert [x.text for x in world.journal.page("board:b").lines if x.kind == "handover"] == ["steward-b : Fait."]
 
 
 def test_the_stewards_opening_message_does_not_ask_it_to_title_its_conversation(world):
@@ -2081,8 +2081,6 @@ def test_an_incident_is_a_line_of_the_board_with_its_cause_and_card_read_as_flag
     line = world.boards.incident("b", NewIncident(text="  La CI est tombée.\n", cause="env", card="12"), s)
     assert (line.kind, line.text, line.cause, line.card) == ("incident", "La CI est tombée.", "env", "12")
     world.boards.incident("b", NewIncident(text="Sans détail."), s)
-    bare = world.boards.get("b").journal[-1]
-    assert (bare.kind, bare.cause, bare.card) == ("incident", "", "")
     page = world.journal.page("board:b")
     first, second = page.lines[-2:]
     assert (first.role, first.note, first.about, first.text) == ("flags", "env", "card:12", "La CI est tombée.")
@@ -2093,7 +2091,7 @@ def test_an_incident_is_a_line_of_the_board_with_its_cause_and_card_read_as_flag
 def test_an_incident_is_refused_for_the_director_a_blank_text_a_bad_cause_or_card_or_an_unknown_board(world):
     world.define("b", TWO)
     s = Caller("session", "s1")
-    n = len(world.boards.get("b").journal)
+    n = len(world.journal.page("board:b").lines)
     assert kind_of(lambda: world.boards.incident("b", NewIncident(text="x"))) == (Kind.REFUSED, "NOT_AN_ACT")
     assert kind_of(lambda: world.boards.incident("b", NewIncident(text=" \n"), s)) == (Kind.INVALID, "TEXT")
     for cause in ("deux mots", "Env", "-x", "a" * 41):
@@ -2101,4 +2099,4 @@ def test_an_incident_is_refused_for_the_director_a_blank_text_a_bad_cause_or_car
     for card in ("0", "-1", "abc", "1.5"):
         assert kind_of(lambda card=card: world.boards.incident("b", NewIncident(text="x", card=card), s)) == (Kind.INVALID, "CARD")
     assert kind_of(lambda: world.boards.incident("z", NewIncident(text="x"), s)) == (Kind.NOT_FOUND, "UNKNOWN")
-    assert len(world.boards.get("b").journal) == n
+    assert len(world.journal.page("board:b").lines) == n

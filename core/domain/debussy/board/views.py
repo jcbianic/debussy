@@ -566,17 +566,14 @@ class NewRecruit(BaseModel):
 
 
 class BoardDetail(View):
-    """A board, the text of its active definition, its clones, and the sessions of its assignments (newest first, archived ones too), its
-    steward's current session among them, and its journal, oldest first. Its file is no part of it
-    (`Boards.file`): the console polls it."""
+    """A board, the text of its active definition, its clones and its steward's conversations. Its file is no part of it
+    (`Boards.file`), nor its journal (the module Journal's): the console polls it."""
 
     board: BoardView
     definition: str
     clones: list[CloneView]  # one per repository, the default one first
     steward: SessionView | None = None  # the current session of its newest conversation not archived
     conversations: list[AssignmentView] = []  # its steward's conversations, archived ones too, newest first
-    sessions: list[SessionView] = []
-    journal: list[BoardLineView] = []
 
 
 class Unloaded(View):

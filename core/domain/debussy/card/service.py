@@ -2364,7 +2364,7 @@ class Cards:
         board, name = c.board if c else ref if kind == "board" else "", ""
         if board and named:
             try:
-                name = self._boards.get(board).board.name
+                name = self._boards.rules(board).name
             except DomainError:  # a board not registered (yet): its steward's session belongs to nothing shown
                 board = ""
         return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name), talk

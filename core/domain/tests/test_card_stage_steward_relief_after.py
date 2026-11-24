@@ -101,7 +101,7 @@ def test_a_steward_is_relieved_at_the_nth_card_that_entered_its_state(two):
     two.debussy.sweep()
     assert lives(two) == [False, True]  # the second: relieved (newest first)
     assert "La carte deux est posée." in two.agent.launches[-1][0].prompt
-    lines = [x.text for x in two.boards.get("tempo").journal if x.kind == "handover"]
+    lines = [x.text for x in two.journal.page("board:tempo").lines if x.kind == "handover"]
     assert lines == ["stage-tempo-landing : La carte deux est posée."]
 
 

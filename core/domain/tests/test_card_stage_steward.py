@@ -177,7 +177,7 @@ def test_a_stage_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next
     assert [(x.name, x.archived) for x in found if x.role == "promoter"] == [("stage-tempo-staging", False), ("stage-tempo-staging", True)]
     prompt = tempo.agent.launches[-1][0].prompt
     assert "La PR de promotion est ouverte." in prompt and f"carte {b}" in prompt
-    lines = [x.text for x in tempo.boards.get("tempo").journal if x.kind == "handover"]
+    lines = [x.text for x in tempo.journal.page("board:tempo").lines if x.kind == "handover"]
     assert lines == ["stage-tempo-staging : La PR de promotion est ouverte."]
 
 

@@ -627,7 +627,9 @@ def test_a_task_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next_
     assert [(a.name, a.archived) for a in found] == [("task-veille-1", False), ("task-veille-1", True)]
     prompt = watched.agent.launches[-1][0].prompt
     assert "La carte 1 est gardée." in prompt and f"La carte {second} " in prompt
-    assert [x.text for x in watched.boards.get("veille").journal if x.kind == "handover"] == ["task-veille-1 : La carte 1 est gardée."]
+    assert [x.text for x in watched.journal.page("board:veille").lines if x.kind == "handover"] == [
+        "task-veille-1 : La carte 1 est gardée."
+    ]
 
 
 def settle(w, *cards):
