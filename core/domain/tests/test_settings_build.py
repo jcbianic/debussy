@@ -497,3 +497,10 @@ def test_the_instance_says_which_vibe_folder_it_runs_under(tmp_path):
     )
     build.init_ledger(s)
     assert build.build(s).instance.about().vibe_dir == folder / ".vibe-instance"
+
+
+def test_the_pass_says_how_long_each_step_held_the_ledger(world):
+    swept = world.debussy.sweep()
+    steps = ("quota", "sessions", "assignments", "boards", "cards", "host", "queue", "jobs")
+    assert set(swept) == {*steps, "lock"}
+    assert set(swept["lock"]) == set(steps) and all(m.taken >= 0 for m in swept["lock"].values())

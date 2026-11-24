@@ -83,3 +83,9 @@ def test_the_pace_is_set_and_comes_back_in_the_quota_and_a_bad_one_is_422(client
     assert client.put("/account/pace", json={"mode": "sprint", "kind": "five_hour"}).status_code == 422
     assert client.put("/account/pace", json={"mode": "target", "kind": "month"}).status_code == 422
     assert client.get("/account/quota").json()["pacing"]["kind"] == "five_hour"  # a refused one writes nothing
+
+
+def test_showing_the_account_keeps_who_was_seen_on_a_ledger_in_a_file(file_world, gateway):
+    """A GET reads apart, and what it writes goes through a transaction: the account seen is kept, not refused as a write on a reader."""
+    r = gateway(file_world.debussy).get("/account")
+    assert r.status_code == 200 and r.json()["expected"]["seen"] == "jean.dupont@example.org"

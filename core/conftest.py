@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from pathlib import Path
 from types import FrameType
 from typing import Any, cast
@@ -121,19 +122,46 @@ def unlocked_use(frame: FrameType | None) -> str | None:
     return None if culprit is None or entry is None else f"{culprit}, entered by {entry}"
 
 
+CENSUS: list[str] = []  # what ran in a `reading()` scope that is a write: a `transaction()` opened, or a statement `query_only` refused
+
+
+def _where(frame: FrameType | None) -> str:
+    """The test that is running, and the production frames from `frame` out (the callers of what wrote)."""
+    calls = []
+    while frame is not None:
+        if str(frame.f_globals.get("__name__", "")).startswith("debussy"):
+            calls.append(f"{frame.f_code.co_qualname}")
+        frame = frame.f_back
+    return f"{os.environ.get('PYTEST_CURRENT_TEST', '?').split(' ')[0]} via {' < '.join(calls[:6])}"
+
+
+def _fixture_adopts(frame: FrameType | None) -> bool:
+    """Whether a transaction is `FixtureIds` inscribing a fixture's word: the suite's doing, which production's `Ids.known` never does."""
+    while frame is not None:
+        if frame.f_code.co_qualname == "FixtureIds.known":
+            return True
+        frame = frame.f_back
+    return False
+
+
 class Watched:
     """A ledger's connection, watched: production code that uses it without the ledger's lock is a breach (`unlocked_use`)."""
 
     def __init__(self, db: Any, lock: Any):
         self._db, self._lock = db, lock
 
-    def _check(self) -> None:
-        if not held(self._lock) and (use := unlocked_use(sys._getframe(2))):
+    def _check(self) -> None:  # a read apart is on its thread's own connection: the lock is none of its business
+        if not held(self._lock) and not self._lock._apart() and (use := unlocked_use(sys._getframe(2))):
             FAULTS.append(f"the ledger used without its lock: {use}")
 
     def execute(self, *args: Any) -> Any:
         self._check()
-        return self._db.execute(*args)
+        try:
+            return self._db.execute(*args)
+        except sqlite3.OperationalError as e:
+            if "readonly" in str(e):  # a write on a reader's connection, outside a transaction (`query_only`)
+                CENSUS.append(f"query_only: {args[0].split(None, 3)[:3]} in {_where(sys._getframe(1))}")
+            raise
 
     def executemany(self, *args: Any) -> Any:
         self._check()
@@ -222,10 +250,21 @@ def _watched_ledgers():
         opened(self, *args, **kwargs)
         self.db = cast(sqlite3.Connection, Watched(self.db, self.lock))  # its stand-in: what a store calls of it
 
+    transaction = Ledger.transaction
+
+    def counted(self: Ledger) -> AbstractContextManager[None]:
+        if self.lock._reading.get() and not _fixture_adopts(sys._getframe(1)):
+            CENSUS.append(f"transaction: {_where(sys._getframe(1))}")
+        return transaction(self)
+
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(Ledger, "__init__", watched)
+        patch.setattr(Ledger, "transaction", counted)
         patch.setattr(Ledger, "_migrate", _copied)
         yield
+    if (census := os.environ.get("DEBUSSY_TEST_CENSUS")) and CENSUS:  # appended by every worker
+        with open(census, "a") as out:
+            out.write("\n".join(dict.fromkeys(CENSUS)) + "\n")
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -257,7 +296,7 @@ def migrated_image() -> bytes:
         ledger = Ledger(":memory:", ())  # held while it is read: a ledger let go closes its connection
         ledger._migrations = MIGRATIONS
         REPLAYED(ledger, False)
-        MIGRATED.append(ledger.db.serialize())
+        MIGRATED.append(ledger._writer.serialize())
     return MIGRATED[0]
 
 
@@ -269,12 +308,12 @@ def _copied(self: Ledger, asked: bool) -> None:
         return REPLAYED(self, asked)
     self.migrated_from = 0
     if self.path == ":memory:":
-        self.db.deserialize(migrated_image())
+        self._writer.deserialize(migrated_image())
         return
     image = sqlite3.connect(":memory:")
     try:
         image.deserialize(migrated_image())
-        image.backup(self.db)  # written through the file's connection: another process opening the file reads it
+        image.backup(self._writer)  # written through the file's connection: another process opening the file reads it
     finally:
         image.close()
 
@@ -323,8 +362,8 @@ class World:
     what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others, `world.pulls_read` the addresses it was asked of; `world.fresh_asked` the issues' repositories and the pull requests' addresses it was asked anew, `fresh`). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
-    def __init__(self, cap=4, folder=None):
-        self.ledger = ledger = open_ledger(":memory:")  # a copy of the suite's ledger (`_copied`)
+    def __init__(self, cap=4, folder=None, ledger_at=None):
+        self.ledger = ledger = open_ledger(ledger_at or ":memory:")  # a copy of the suite's ledger (`_copied`)
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
@@ -488,6 +527,8 @@ class World:
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
             mark=ledger.mark,
+            metered=ledger.metered,
+            reading=ledger.reading,
             extensions=Extensions(),
         )
 
@@ -618,6 +659,8 @@ class World:
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
             mark=self.ledger.mark,
+            metered=self.ledger.metered,
+            reading=self.ledger.reading,
             extensions=extensions,
         )
         extensions.load(settings.instance, d)
@@ -741,6 +784,17 @@ def ask():
 
 @pytest.fixture
 def world(tmp_path):
-    w = World(folder=tmp_path / "boards")
+    """The World on `:memory:`; on a ledger in a file when `DEBUSSY_TEST_LEDGER=file`, where a GET reads apart (the suite runs both ways,
+    ADR 0095). `DEBUSSY_TEST_CENSUS=<file>` also lists there what a read apart did that a read does not (`CENSUS`)."""
+    at = tmp_path / "runtime" / "debussy.sqlite" if os.environ.get("DEBUSSY_TEST_LEDGER") == "file" else None
+    w = World(folder=tmp_path / "boards", ledger_at=at)
+    yield w
+    w.close()
+
+
+@pytest.fixture
+def file_world(tmp_path):
+    """The same World on a ledger in a file, where `reading()` reads apart (in `:memory:` it does nothing)."""
+    w = World(folder=tmp_path / "boards", ledger_at=tmp_path / "runtime" / "debussy.sqlite")
     yield w
     w.close()

@@ -1,5 +1,7 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
+import time
+
 from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Split, SubCard, Write
@@ -840,3 +842,30 @@ def test_a_board_draws_a_split_as_groups_in_its_columns_and_says_it_in_splits(cl
     assert [(g["here"], [c["card"]["id"] for c in g["cards"]]) for g in draft["groups"]] == [(1, [4])] and draft["states"][0]["cards"] == []
     narrowed = client.get("/cards/board/self", params={"query": "B"}).json()
     assert narrowed["splits"][0]["total"] == 2 and narrowed["columns"][0]["groups"] == []
+
+
+def test_counts_answer_while_the_ledger_is_held(file_world, gateway):
+    import threading
+
+    client = gateway(file_world.debussy)
+    held, release = threading.Event(), threading.Event()
+
+    def hold():
+        with file_world.ledger.lock:
+            held.set()
+            release.wait(5)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(5)
+    try:
+        counts = client.get("/cards/counts")
+        timing = dict(part.strip().split(";dur=") for part in counts.headers["server-timing"].split(","))
+        assert counts.status_code == 200 and float(timing["lock-wait"]) < 50
+        threading.Timer(0.3, release.set).start()
+        began = time.perf_counter()  # the witness: a take of the real lock waits for the release
+        file_world.ledger.mark()
+        assert time.perf_counter() - began > 0.1
+    finally:
+        release.set()
+        t.join()
