@@ -189,7 +189,10 @@ def whoami() -> None:
 
 def main() -> None:
     relay.handover(sys.argv[1:])
-    app()
+    from debussy_cli import timing  # local: the root stays lazy
+
+    with timing.command(sys.argv[1:]):
+        app()
 
 
 if __name__ == "__main__":

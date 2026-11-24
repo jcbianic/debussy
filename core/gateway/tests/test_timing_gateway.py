@@ -70,3 +70,18 @@ def test_a_route_that_raises_counts_an_error_and_goes_on_raising(world):
     with TestClient(app, raise_server_exceptions=False) as client:
         assert client.get("/boom").status_code == 500
     assert rows(world)["GET /boom"]["errors"] == 1
+
+
+STEPS = ["quota", "sessions", "assignments", "boards", "cards", "host", "queue", "jobs"]
+
+
+def test_every_step_of_the_pass_is_recorded_with_its_three_parts_and_where_sweep_is(world):
+    with TestClient(create_app(world.debussy, sweep_every=0.05, update_every=0, watch_every=0, timing_every=0)) as client:
+        client.get("/health")
+        time.sleep(0.5)
+    now = datetime.datetime.now(datetime.UTC)
+    found = timing.top(folder(world), start=now - datetime.timedelta(minutes=2), end=now + datetime.timedelta(minutes=1), by="step")["rows"]
+    assert sorted(r["name"] for r in found) == sorted(STEPS)
+    for row in found:
+        assert row["kind"] == "step" and row["where"] == "debussy/build.py::Debussy.sweep"
+        assert None not in (row["wait_share"], row["held_share"], row["outside_share"])

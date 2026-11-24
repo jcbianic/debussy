@@ -89,7 +89,9 @@ def create_app(
         while True:
             await asyncio.sleep(sweep_every)
             try:
-                await asyncio.to_thread(bricks().sweep)
+                swept = await asyncio.to_thread(bricks().sweep)
+                for n, t in cast(dict[str, timing.Took], swept["lock"]).items():  # each step's time, shares included (card 162)
+                    recorder.record("step", n, t.elapsed, t)
             except Exception:  # a pass that fails is logged, and the next one tries again
                 logging.getLogger("debussy.gateway").exception("the engine's pass failed")
 

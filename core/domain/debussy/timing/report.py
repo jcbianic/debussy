@@ -15,10 +15,11 @@ from pathlib import Path
 from typing import Any
 
 from debussy.timing import store
-from debussy.timing.record import BOUNDS
+from debussy.timing.record import BOUNDS, where_of
 from debussy.timing.store import EPOCH, day_of, file_of, history_of
 
 KINDS = ("route", "step", "command", "timing")
+SWEEP = "debussy/build.py::Debussy.sweep"  # the code of every step of the pass: one function runs them all
 SHARED = ("route", "step", "timing")  # a command's ledger opens inside it: it has no shares
 
 
@@ -81,6 +82,12 @@ def read_window(directory: Path, lo: float, hi: float, by: str | None = None) ->
     return Window(sums, lo, hi, resolution, truncated)
 
 
+def _command_where(commands: Mapping[str, Callable[..., object]], name: str) -> str | None:
+    """Where a command's code is, when the caller's table knows it; the table is asked by name, never listed."""
+    fn = commands.get(name)
+    return where_of(fn) if fn else None
+
+
 def top(
     directory: Path,
     *,
@@ -97,6 +104,8 @@ def top(
         where = loaded if isinstance(loaded, dict) else {}
     except OSError, ValueError:
         pass
+    where["step"] = dict.fromkeys((n for k, n in found.sums if k == "step"), SWEEP)
+    where["command"] = {n: w for k, n in found.sums if k == "command" if (w := _command_where(commands, n))}
     rows = [_row(kind, name, s, where.get(kind, {})) for (kind, name), s in found.sums.items()]
     rows.sort(key=lambda r: -float(r["total_s"]))
     return {
@@ -141,10 +150,11 @@ def compare(
     *,
     before: tuple[datetime.datetime, datetime.datetime],
     after: tuple[datetime.datetime, datetime.datetime],
+    by: str | None = None,
 ) -> dict[str, Any]:
-    """Two windows read alike and set side by side, a verdict per name by the rule in the document (schema 1)."""
-    first = read_window(directory, before[0].timestamp(), before[1].timestamp())
-    second = read_window(directory, after[0].timestamp(), after[1].timestamp())
+    """Two windows read alike and set side by side, a verdict per name by the rule in the document (schema 1). `by` keeps one kind."""
+    first = read_window(directory, before[0].timestamp(), before[1].timestamp(), by)
+    second = read_window(directory, after[0].timestamp(), after[1].timestamp(), by)
     rows: list[dict[str, Any]] = []
     for key in sorted(first.sums.keys() | second.sums.keys()):
         a, b = first.sums.get(key), second.sums.get(key)
