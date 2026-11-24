@@ -38,7 +38,7 @@ const groups = computed(() => {
         <span class="skills-row__meta">
           <BasePill :tone="a.state === 'pulled' ? 'ok' : 'neutral'">{{ a.state === "pulled" ? t("agent.libraryAvatars.pulled") : t("agent.libraryAvatars.offered") }}</BasePill>
           <BasePill v-if="a.update" tone="warn" outline data-test="library-avatar-update">{{ t("agent.libraryAvatars.moved") }}</BasePill>
-          <span>{{ a.source }}</span>
+          <span class="library-avatar__source" :title="a.source">{{ a.source }}</span>
         </span>
         <UButton v-if="a.state === 'offered'" size="xs" icon="i-lucide-download" :label="t('agent.libraryPage.pull')" :disabled="busy" data-test="library-avatar-pull" @click="$emit('pull', a.name)" />
       </li>

@@ -19,6 +19,7 @@ test("each avatar is shown by its image, the instance's when pulled and the sour
   assert.match(liszt!.textContent!, /liszt\.jpg[\s\S]*À tirer[\s\S]*acme\/s/);
   assert.ok(chopin!.querySelector("[data-test=library-avatar-update]"), "a changed image says so, the choice being in the updates");
   assert.equal(bach!.querySelector("[data-test=library-avatar-update]"), null);
+  assert.equal(bach!.querySelector(".library-avatar__source")!.getAttribute("title"), "acme/s", "the whole source is the tooltip of its line");
 });
 
 test("only an offered avatar is pulled, from here, by its name", async () => {

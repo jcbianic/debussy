@@ -123,6 +123,7 @@
 .avatar-change__one figcaption { color: var(--sk-ink2); font-size: 12px; }
 .avatar-change__acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .library-avatar .skills-row__meta { justify-content: center; }
+.library-avatar__source { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
 .library-avatar__image { width: 112px; height: 112px; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 1px solid var(--sk-line); }
 .library-persona__text { max-width: 100%; text-align: left; font-size: 12px; color: var(--sk-ink2); }
 .library-persona__text p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
