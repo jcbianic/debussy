@@ -1676,6 +1676,11 @@ def test_a_board_without_split_has_no_parent_type():
     assert d.cards.parent == "" and d.cards.parent_type(Facts(state="framing", type="work")) is None
 
 
+def test_without_a_key_no_type_is_a_parent_type_whatever_the_card_s_type():
+    d = split_board("")
+    assert d.cards.parent_type(Facts(state="framing", type="large")) is None
+
+
 def test_a_split_that_names_no_type_of_the_board_is_refused():
     why = refused(minimal(SPLIT_TYPES + '[split]\nparent = "huge"\n', states=SPLIT_STATES))
     assert "split.parent" in why and "work, large" in why

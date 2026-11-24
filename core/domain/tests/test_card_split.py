@@ -559,3 +559,108 @@ def test_a_split_all_of_whose_sub_cards_ended_beyond_the_cut_is_still_drawn_whil
     assert [s.parent for s in on.splits] == [1]
     assert [s.parent for s in drawn.cards.on_board("cut", query="Y1").splits] == []  # a search that finds none of them: no banner
     assert [s.parent for s in drawn.cards.on_board("cut", query="Lien").splits] == [1]
+
+
+# ---------------------------------------------------------------------------------------- [split] parent (ADR 0069, card 163)
+
+MOTHERS = """
+[board]
+name = "Mères"
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+
+[[types]]
+id = "large"
+label = "Large"
+handler = "card-handler"
+states = ["framing", "go", "delivered"]
+from = { delivered = ["go"] }
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "go"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "delivered"
+when = { children = "ended" }
+
+[[states]]
+id = "closed"
+end = "success"
+
+[split]
+parent = "large"
+"""
+
+
+@pytest.fixture
+def mothers(world):
+    world.define("cut", MOTHERS)
+    world.mother = world.cards.create(NewCard(title="Regrouper", board="cut")).id
+    return world
+
+
+def lines(w, card, kind):
+    return [x for x in w.journal.page(f"card:{card}").lines if x.kind == kind]
+
+
+def test_a_board_that_declares_a_parent_type_gives_it_to_the_card_it_splits(mothers):
+    mothers.cards.split("1", pieces("A", "B"))
+    assert mothers.cards.get("1").type.id == "large"
+    assert [x.text for x in lines(mothers, 1, "type")] == ["large"]
+    assert kinds(mothers, 1).index("type") < kinds(mothers, 1).index("split")
+
+
+def test_the_mother_s_handler_is_told_its_new_type_in_the_split_message(mothers):
+    before = len(bodies(mothers, "card-1"))
+    mothers.cards.split("1", pieces("A", "B"))
+    told = bodies(mothers, "card-1")[before:]
+    assert len(told) == 1 and "découpée en 2 sous-cartes" in told[0] and "« Large » (`large`)" in told[0]
+
+
+def test_a_split_that_fails_leaves_the_mother_s_type(mothers):
+    e = refusal(lambda: mothers.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B", type="inconnu")])))
+    assert e.kind == Kind.INVALID
+    assert mothers.cards.list().total == 1 and mothers.cards.get("1").type.id == "work"
+    assert "type" not in kinds(mothers, 1) and "split" not in kinds(mothers, 1)
+
+
+def test_a_parent_type_whose_path_misses_the_mother_s_state_refuses_the_split(world):
+    world.define(
+        "cut", MOTHERS.replace('states = ["framing", "go", "delivered"]\nfrom = { delivered = ["go"] }', 'states = ["go", "delivered"]')
+    )
+    world.cards.create(NewCard(title="Regrouper", board="cut"))
+    before = kinds(world, 1)
+    e = refusal(lambda: world.cards.split("1", pieces("A", "B")))
+    assert (e.kind, e.code) == (Kind.REFUSED, "PATH") and "ne se découpe pas à cet état" in e.why
+    assert kinds(world, 1) == before and world.cards.get("1").type.id == "work" and world.cards.list().total == 1
+
+
+def test_a_mother_already_of_the_parent_type_is_not_retyped(mothers):
+    mothers.cards.set_type("1", "large")
+    mothers.cards.split("1", pieces("A", "B"))
+    assert [x.text for x in lines(mothers, 1, "type")] == ["large"]  # the one of set_type
+    assert not any("désormais" in b and "découpée" in b for b in bodies(mothers, "card-1"))
+
+
+def test_a_board_without_split_cuts_as_before(cut):
+    cut.cards.split("1", pieces("A", "B"))
+    assert cut.cards.get("1").type.id == "work" and lines(cut, 1, "type") == []
+
+
+def test_a_retyped_mother_is_told_when_its_last_sub_card_ends_and_enters_delivered_without_demo_nor_pr(mothers):
+    mothers.cards.split("1", pieces("A", "B"))
+    mothers.cards.set_state("2", "closed")
+    assert woke(mothers) == []
+    mothers.cards.set_state("3", "closed")
+    assert len(woke(mothers)) == 1
+    mothers.cards.set_state("1", "go")
+    assert mothers.cards.set_state("1", "delivered").state == "delivered"

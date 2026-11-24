@@ -227,7 +227,7 @@ class Cycle:
     def parent_type(self, f: Facts) -> CardType | None:
         """The type a split gives the card with these facts: None without `[split] parent` or when the card is already of it; else that
         type if its path holds the card's state, or the refusal says why the card cannot be split here."""
-        t = self.type(self.parent)
+        t = self.type(self.parent) if self.parent else None  # type("") is the board's first type, not none
         if t is None or self.type_of(f) is t:
             return None
         if t.states and f.state not in t.states:
