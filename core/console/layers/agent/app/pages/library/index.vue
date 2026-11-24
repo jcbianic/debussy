@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Orchestrator: the page Library of the instance (ADR 0077, ADR 0088; it was the page Skills). Its tabs, kept in the URL: the catalogue (a kind
-// at a time, skills, avatars or agents, chosen by a selector kept in the URL, where the kinds other pages declare lead to them: every one of the sources and of the instance, its state; one a source
-// offers pulled from here), the sources (plugged in two steps: the repository, then the skills and avatars to pull; unplugged; each says what
+// at a time, skills, avatars or agents, chosen by a selector kept in the URL, where the kinds other pages declare lead to them: every one of
+// the sources and of the instance, its state; one a source offers pulled from here), the sources (plugged in two steps: the repository, then the skills and avatars to pull; unplugged; each says what
 // it offers by kind), and the updates of what was pulled (the skills applied one by one or all at once; the avatars shown beside the instance's, replaced or kept). « Vérifier » reads the sources again; « Écrire un skill » makes one in skills/ and opens its page. Read when shown, never
 // polled (the brick reads git): useLibrary alone reads and acts; the agent/ components only show.
 import type { AgentPreview, LibraryTab } from "../../utils/library";
@@ -71,7 +71,7 @@ useHead({ title: () => t("agent.libraryPage.title") });
     <BaseNotice v-if="skills.failure.value && !plugging && !writing && !screening" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
     <template v-if="skills.catalogue.value && skills.sources.value && skills.avatars.value && skills.templates.value">
       <template v-if="tab === 'catalogue'">
-        <BaseSegmented :model-value="kind" :options="kinds" :label="t('agent.libraryPage.kind')" data-test="library-kind" @update:model-value="showKind" />
+        <BaseSegmented :model-value="kind" :options="kinds" :label="t('agent.libraryPage.kind')" class="library-kinds" data-test="library-kind" @update:model-value="showKind" />
         <AgentSkillsCatalogue v-if="kind === 'skills'" :catalogue="catalogue" :sources="sources" :agents="skills.agents.value" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" @install="skills.install" @uninstall="skills.uninstall" @write="writing = true" />
         <AgentLibraryAvatars v-else-if="kind === 'avatars'" :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
         <AgentLibraryAgents v-else :templates="templates" :busy="skills.busy.value" @open="see" />
