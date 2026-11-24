@@ -174,3 +174,17 @@ def test_a_relief_is_refused_on_an_archived_card_and_on_one_at_an_end_state(reli
 def test_a_card_with_no_handler_cannot_be_relieved(relief):
     c = relief.cards.create(NewCard(title="Sans board")).id
     assert refused_with(lambda: relief.cards.relieve(str(c), "x")) == (Kind.NOT_FOUND, "NO_HANDLER")
+
+
+def test_a_relief_is_refused_while_a_delegation_seven_levels_below_the_handler_works(relief):
+    c = new(relief)
+    rest(relief)
+    owner = relief.assignments.owned("card:1").assignments[0].key
+    for level in range(7):
+        relief.assignments.tell(AssignmentTell(name=f"niveau-{level}", text="x", birth=Birth(role="reviewer", owner=owner)))
+        if level < 6:
+            relief.agent.finish(relief.sessions.get(f"niveau-{level}").runs[-1].id)
+            relief.sessions.sweep()
+        owner = relief.assignments.get(f"niveau-{level}").assignment.key
+    assert refused_with(lambda: relief.cards.relieve(c, "x")) == (Kind.REFUSED, "WORKING")
+    assert born(relief) == 1

@@ -226,6 +226,17 @@ class _Reach:
     owners: list[str]
     direct: list[SessionView]  # the sessions given to the card by hand
     assigned: list[tuple[int, AssignmentView, list[SessionView]]]  # each assignment, its depth and its sessions
+    own: _OwnWork  # what the card has through its own assignments (depth 0)
+
+
+class _OwnWork(Protocol):
+    """What a card has through its own assignments, as `Assignments.owned_by` reads it."""
+
+    sessions: list[SessionView]
+
+    def assignment(self, role: str = "", *, name: str = "") -> AssignmentView | None: ...
+
+    def current(self, role: str = "", *, name: str = "") -> SessionView | None: ...
 
 
 Awake = Callable[
@@ -491,11 +502,13 @@ class Cards:
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
         owners = [d.owner(c.id) for c in live]
-        owned = self._agents.owned_by(owners) if owners else {}
+        reached = self._agents.reach(owners, MAX_DELEGATION_DEPTH) if owners else {}
         card = {d.owner(c.id): c.id for c in live}
-        below = self._pass.delegations({o: owned[o] for o in owners})
-        links = [(card[o], a.role, _busy(a.current)) for o in owners for a in owned[o].assignments]
-        links += [(card[o], a.role, any(_busy(s) for s in mine)) for o in owners for _, a, mine in below[o]]
+        links = [
+            (card[o], a.role, _busy(a.current) if a.depth == 0 else any(_busy(s) for s in a.sessions))
+            for o in owners
+            for a in reached[o].assignments
+        ]
         return d.served(links)
 
     def named(self, owners: Sequence[str]) -> dict[str, str]:
@@ -605,8 +618,7 @@ class Cards:
         if old is None or o is None:
             where = "la carte n'a pas de handler" if old is None else f"le board {c.board} n'en donne plus à ses cartes ([handler])"
             raise not_found("NO_HANDLER", f"carte {c.id} : {where}")
-        owner = f"card:{c.id}"
-        below = [s for _, _, sessions in self._pass.delegations({owner: self._agents.owned(owner)})[owner] for s in sessions]
+        below = self._agents.reach([f"card:{c.id}"], MAX_DELEGATION_DEPTH)[f"card:{c.id}"].below()
         if old.working or any(
             s.live or s.status == "held" or s.tree_active or s.tree_pending for s in below
         ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
@@ -1275,16 +1287,16 @@ class Cards:
         with self._lock:
             c = self._need(key)
             journal, held = self._journal(c.id)
-            direct = self._sessions.find(owner=f"card:{c.id}", archived=None)  # given to it by hand, outside an agent
             pause = self._store.paused([c.id]).get(c.id)
             kept = self._store.watched(c.board).get(c.id, "") if c.board else ""
             told = self._store.told("watch", [c.id]).get(c.id)
             stage = self._handed(c, self._store.told("stage", [c.id]).get(c.id), self._store.off(c.board) if c.board else {})
             kids = self._store.sub_states([c.id]).get(c.id, [])
-        owned = self._agents.owned(f"card:{c.id}")
-        below = [s for _, _, mine in self._pass.delegations({f"card:{c.id}": owned})[f"card:{c.id}"] for s in mine]  # in no session's tree
-        sessions = sorted([*direct, *owned.sessions], key=lambda s: s.started_at, reverse=True)
-        handler = owned.current()  # the agent it owns, of the role its type named at its birth
+        reach = self._reach(c.id)
+        direct = reach.direct  # given to it by hand, outside an agent
+        below = [s for depth, _, mine in reach.assigned if depth for s in mine]  # in no session's tree
+        sessions = sorted([*direct, *reach.own.sessions], key=lambda s: s.started_at, reverse=True)
+        handler = reach.own.current()  # the agent it owns, of the role its type named at its birth
         facts, cycles = self._facts(c, journal, held, kids=kids), self._cycle_for(c.board) if c.board else None  # read once
         jobs = self._jobs({s.id: c.id for s in [*sessions, *below]}).get(c.id, [])  # the queue, read with the lock released
         agent_names = self._agents.agent_names({s.role for s in [*sessions, *below] if s.role})  # once, the lock released
@@ -1338,7 +1350,7 @@ class Cards:
             stage,
             cost,
             missed,
-            _agent_of(owned.assignment()),
+            _agent_of(reach.own.assignment()),
             agent_names,
         )
         return CardDetail(
@@ -1517,13 +1529,12 @@ class Cards:
         with self._lock:
             c = self._need(key)
         owner = f"card:{c.id}"
-        owned = self._agents.owned(owner)
-        handler = owned.current()
+        reach = self._agents.reach([owner], MAX_DELEGATION_DEPTH)[owner]
+        handler = reach.current()
         if handler is None:
             raise not_found("NO_HANDLER", f"carte {c.id} : la carte n'a pas de handler")
-        delegated = self._pass.delegations({owner: owned})[owner]
-        current = {a.key: a.current.id for a in [*owned.assignments, *(a for _, a, _ in delegated)] if a.current is not None}
-        under = {s.id: current[a.owner] for _, a, mine in delegated if a.owner in current for s in mine}
+        current = {a.key: a.current.id for a in reach.assignments if a.current is not None}
+        under = {s.id: current[a.parent] for a in reach.assignments if a.depth and a.parent in current for s in a.sessions}
         return self._sessions.tree(handler.id, under=under)
 
     def deposited(self, key: str, type: str) -> Deposited:
@@ -2579,19 +2590,22 @@ class Cards:
         owner = f"card:{card}"
         with self._lock:
             direct = self._sessions.find(owner=owner, archived=None)
-        first = self._agents.owned(owner)
+        reached = self._agents.reach([owner], MAX_DELEGATION_DEPTH)[owner].assignments  # the structure: depth, order
+        parents = [owner, *dict.fromkeys(r.key for r in reached)]  # whose assignments and sessions are read, in full, at once
+        owned = self._agents.owned_by(parents)
         spends = [d.Spend(None, "", s.tree_cost_usd) for s in direct]
-        sessions, owners = [*direct], [owner]
-        assigned = [(0, a, [s for s in first.sessions if s.owner == a.key]) for a in first.assignments]
-        spends += [d.Spend(0, a.role, sum(s.tree_cost_usd for s in first.sessions if s.owner == a.key)) for a in first.assignments]
-        sessions += first.sessions
-        owners += [a.key for a in first.assignments]
-        for depth, a, mine in self._pass.delegations({owner: first})[owner]:
-            spends.append(d.Spend(depth, a.role, sum(s.tree_cost_usd for s in mine)))
-            sessions += mine
-            owners.append(a.key)
-            assigned.append((depth, a, mine))
-        return _Reach(spends, sessions, owners, direct, assigned)
+        sessions, owners, assigned = [*direct], [owner], []
+        sessions += owned[owner].sessions
+        for r in reached:
+            above = owned[r.parent or owner]
+            view = next(a for a in above.assignments if a.key == r.key)
+            mine = [s for s in above.sessions if s.owner == r.key]
+            spends.append(d.Spend(r.depth, r.role, sum(s.tree_cost_usd for s in mine)))
+            if r.depth:
+                sessions += mine
+            owners.append(r.key)
+            assigned.append((r.depth, view, mine))
+        return _Reach(spends, sessions, owners, direct, assigned, owned[owner])
 
     def _intervened(self, card: int, journal: Sequence[Entry], handler: str = "") -> builtins.list[CardAgent]:
         """The agents that intervened on a card (`model.workers`): those that work for it (its handler's assignments, the delegations

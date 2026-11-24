@@ -66,3 +66,16 @@ def test_the_reads_of_the_board_and_of_the_line_do_not_depend_on_the_delegations
     many = (len(queries(world, lambda: world.cards.on_board("col"))), len(queries(world, lambda: line(world))))
     assert many == few
     assert world.assignments.reach([f"card:{cards[0]}"], 8)[f"card:{cards[0]}"].below()  # the delegations are there to be read
+
+
+ACTS = (lambda w, c: w.cards._reach(c), lambda w, c: w.cards.tree(str(c)))
+
+
+def test_the_reads_of_a_card_s_reach_and_tree_do_not_depend_on_the_depth_of_its_delegations(world):
+    shallow = world.cards.create(NewCard(title="Peu profonde", board="col")).id
+    deep = world.cards.create(NewCard(title="Profonde", board="col")).id
+    delegate(world, shallow, depth=1, n=0)
+    few = [len(queries(world, lambda: act(world, shallow))) for act in ACTS]
+    delegate(world, deep, depth=7, n=0)
+    many = [len(queries(world, lambda: act(world, deep))) for act in ACTS]
+    assert many == few
