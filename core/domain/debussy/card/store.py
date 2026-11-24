@@ -14,7 +14,7 @@ import sqlite3
 from collections.abc import Iterable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
-from typing import Any
+from typing import Any, Literal
 
 from debussy.card.model import CardEntry, fold
 from debussy.kernel.caller import Caller
@@ -332,13 +332,16 @@ class CardStore:
         ids: Iterable[int] | None = None,
         limit: int = 0,
         offset: int = 0,
+        by: Literal["newest", "entered"] = "newest",
     ) -> list[CardEntry]:
         """The cards, newest first; `archived` False (the default) or True keeps only the cards not archived or the archived ones, None
-        all of them; `outside`, the states to leave out; `ids`, only these numbers (None: any)."""
+        all of them; `outside`, the states to leave out; `ids`, only these numbers (None: any); `by` "entered", the last entry into
+        the state first, the cards with no date last, the highest number first among equals (`Sort.key`'s order, within one group)."""
         where, args = _where(board, state, query, archived, outside, ids)
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
         args += [limit or -1, offset] if page else []
-        return [_card(r) for r in self._db.execute(f"SELECT * FROM cards{where} ORDER BY id DESC{page}", args)]
+        order = "state_at = '', state_at DESC, id DESC" if by == "entered" else "id DESC"
+        return [_card(r) for r in self._db.execute(f"SELECT * FROM cards{where} ORDER BY {order}{page}", args)]
 
     def search(self, text: str, limit: int) -> list[CardEntry]:
         """The cards that match `text` (its number, its title, its brief), the archived ones too, in one query: the exact number first,

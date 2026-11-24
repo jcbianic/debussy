@@ -621,6 +621,18 @@ export function boardAgent(query: RouteQuery): string {
 /** What goes into the URL for that agent: nothing when there is none. */
 export const boardAgentQuery = (agent: string): Record<string, string> => (agent ? { agent } : {});
 
+/** The page of an end state's cards, with the board's search and agent (`?state=&q=&agent=`): the empty ones are left out, the search trimmed. */
+export const boardStatePath = (board: string, state: string, search = "", agent = ""): string => {
+  const q = new URLSearchParams({ state, ...(search.trim() ? { q: search.trim() } : {}), ...(agent ? { agent } : {}) });
+  return `${boardPath(board)}/cards?${q}`;
+};
+
+/** The board's own page under a search and an agent: the `?q=&agent=` they make (empty when there is none), to append to its path. */
+export const boardFilterQuery = (search = "", agent = ""): string => {
+  const q = new URLSearchParams({ ...boardSearchQuery(search.trim()), ...boardAgentQuery(agent) }).toString();
+  return q ? `?${q}` : "";
+};
+
 /** The filter after a click on an agent's number: that agent's, or none when it already was (a second click), or the other's, which replaces it. */
 export const boardAgentFilter = (current: string, clicked: string): string => (current === clicked ? "" : clicked);
 

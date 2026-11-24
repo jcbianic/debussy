@@ -177,6 +177,7 @@
     },
     "columns": {
       "birth": "birth",
+      "seeAll": "see all {n}",
       "strays": "Off their path",
       "straysText": "These cards are at a state their type does not go through (or that the board no longer declares), or their type is no longer declared: the board's steward puts them back, or change their type from their page.",
       "noState": "no state"

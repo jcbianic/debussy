@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardStats, BoardWaiting, BoardConversation, BoardRoutine, BoardState, BoardView, BoardWatch } from "./boards.ts";
-import { boardTabs, boardConversationTitle, boardWatchByCard, boardRecentConversations, boardDrawnConversations, boardStewardTally, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardAgent, boardAgentQuery, boardAgentFilter, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaitingText, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingFold, boardAwaitingLabel, boardWaitSince, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, boardTargetRows, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText } from "./boards.ts";
+import { boardTabs, boardConversationTitle, boardWatchByCard, boardRecentConversations, boardDrawnConversations, boardStewardTally, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardAgent, boardAgentQuery, boardAgentFilter, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaitingText, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingFold, boardAwaitingLabel, boardWaitSince, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, boardTargetRows, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText, boardStatePath, boardFilterQuery } from "./boards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -549,4 +549,15 @@ test("the conversations drawn: the archived ones only when asked, the order kept
   const all = [{ name: "a", archived: false }, { name: "b", archived: true }, { name: "c", archived: false }] as never[];
   assert.deepEqual(boardDrawnConversations(all, false).map((c) => c.name), ["a", "c"]);
   assert.deepEqual(boardDrawnConversations(all, true).map((c) => c.name), ["a", "b", "c"]);
+});
+
+test("the page of an end state keeps the state, the search and the agent, and leaves the empty ones out", () => {
+  assert.equal(boardStatePath("flux", "done"), "/boards/flux/cards?state=done");
+  assert.equal(boardStatePath("flux", "done", "  carte  ", "ab12cd"), "/boards/flux/cards?state=done&q=carte&agent=ab12cd");
+  assert.equal(boardStatePath("le flux", "done", "", "ab12cd"), "/boards/le%20flux/cards?state=done&agent=ab12cd");
+});
+
+test("the board's page under a filter: the search and the agent it had, none when there is none", () => {
+  assert.equal(boardFilterQuery(), "");
+  assert.equal(boardFilterQuery(" carte ", "ab12cd"), "?q=carte&agent=ab12cd");
 });

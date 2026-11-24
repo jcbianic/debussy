@@ -177,6 +177,7 @@
     },
     "columns": {
       "birth": "naissance",
+      "seeAll": "voir les {n}",
       "strays": "Hors de leur chemin",
       "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le Steward du board les replace, ou changez leur type depuis leur page.",
       "noState": "sans état"

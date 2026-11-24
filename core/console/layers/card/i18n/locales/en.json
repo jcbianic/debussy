@@ -191,6 +191,11 @@
       "reason": "Reason for the relief",
       "confirm": "Confirm the relief"
     },
+    "state": {
+      "meta": "{n} cards, in the state's order.",
+      "none": "No card in this state.",
+      "noGateway": "The gateway does not answer."
+    },
     "list": {
       "meta": "Every card, whatever its board.",
       "noGateway": "The gateway does not answer.",

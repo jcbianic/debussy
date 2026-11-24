@@ -228,7 +228,7 @@ def test_a_board_page_of_named_cards_has_no_cap(world):
     made = [card(world, f"C{i}", board="self").id for i in range(503)]
     on = world.cards.on_board("self", only=made)
     assert sum(col.count for col in on.columns) == 503 and on.total == 503
-    assert sum(col.count for col in world.cards.on_board("self").columns) == 500
+    assert sum(col.count for col in world.cards.on_board("self").columns) == 503  # all in progress: none is cut
 
 
 # ---- set_state

@@ -16,11 +16,11 @@ const placed = (id: number, at: string, moves: PlacedMove[], awaited: PlacedCard
 });
 const COLUMNS: CardColumn[] = [
   { id: "todo", label: "À faire", count: 1, groups: [], states: [
-    { state: "todo", label: "À faire", start: true, fold: false, grouped: 0, cards: [placed(1, "todo", [move("doing"), move("review", "pas depuis todo")])] },
+    { state: "todo", label: "À faire", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1, "todo", [move("doing"), move("review", "pas depuis todo")])] },
   ] },
   { id: "work", label: "Travail", count: 1, groups: [], states: [
-    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, cards: [placed(2, "doing", [move("todo"), move("review")])] },
-    { state: "review", label: "En revue", start: false, fold: false, grouped: 0, cards: [] },
+    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(2, "doing", [move("todo"), move("review")])] },
+    { state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [] },
   ] },
 ];
 /** The page names the links: a card's page on its board, and a session's page by its id. */
@@ -65,7 +65,7 @@ test("cards at a state the board does not declare are set apart, with their stat
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], states: [
-    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, cards: [placed(1, "review", [], [validation], { word: "awaits" }), placed(2, "review", [])] },
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1, "review", [], [validation], { word: "awaits" }), placed(2, "review", [])] },
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
   assert.deepEqual(findAll("[data-test=board-card-message]").map(text), ["attend : Validation"]);
@@ -129,7 +129,7 @@ test("the page draws what holds a state's cards back in the head of a column tha
 test("the verdict a tile offers is the page's to open: the columns relay it with the card's number", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, groups: [], states: [
-    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, cards: [placed(7, "review", [], [validation], { word: "awaits" })] },
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(7, "review", [], [validation], { word: "awaits" })] },
   ] }];
   const { find, emitted } = await mount(Columns, props({ columns }));
   (find("[data-test=board-decide]") as HTMLButtonElement).click();
@@ -286,7 +286,7 @@ test("the halos of a column follow the rows of the bands, not the parents' numbe
 });
 
 test("a card shows the agent its activity names, as the page gives it, and a click on it emits the agent", async () => {
-  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, cards: [
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
     placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], [], { handler: "id-2", handler_name: "card-2", handler_agent: "satie" }),
   ] }] }];
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
@@ -299,7 +299,7 @@ test("a card shows the agent its activity names, as the page gives it, and a cli
 });
 
 test("an agent at work is at work on the cards it runs on, and silent on the others", async () => {
-  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, cards: [
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
     placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], [], { handler: "id-2", handler_name: "card-2", handler_agent: "ravel" }),
   ] }] }];
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
@@ -310,7 +310,7 @@ test("an agent at work is at work on the cards it runs on, and silent on the oth
 });
 
 test("the agents at work on a card are faces after its handler, those off the team link to their session, and a deposit's pill leads to its tab", async () => {
-  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 1, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, cards: [
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 1, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
     placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 3, deposited: [{ id: "plan", label: "Plan", count: 2 }],
       at_work: [{ agent: "satie", agent_name: "satie", session: "s-satie" }, { agent: "zz", agent_name: "Zoé", session: "s-zz" }] }),
   ] }] }];
@@ -325,4 +325,42 @@ test("the agents at work on a card are faces after its handler, those off the te
   (faces[0] as HTMLButtonElement).click();
   assert.deepEqual(emitted.agent, [["satie"]]);
   assert.equal(find(".cardtile__deposit")!.getAttribute("href"), "/cards/1?vue=plan");
+});
+
+test("an end state's head carries its total, an in-progress state's does not, and a column of one end state counts its total", async () => {
+  const columns: CardColumn[] = [
+    { id: "work", label: "Travail", count: 1, groups: [], states: [
+      { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 1, cards: [placed(1, "doing", [])] },
+      { state: "done", label: "Livré", start: false, fold: false, grouped: 0, end: "success", total: 42, cards: [placed(2, "done", [])] },
+      { state: "dropped", label: "Abandonné", start: false, fold: false, grouped: 0, end: "failure", total: 0, cards: [] },
+    ] },
+    { id: "after", label: "Livraison", count: 42, groups: [], states: [
+      { state: "shipped", label: "Livraison", start: false, fold: false, grouped: 0, end: "success", total: 42, cards: [placed(3, "shipped", [])] },
+    ] },
+  ];
+  const { find } = await mount(Columns, props({ columns }));
+  assert.equal(text(find("[data-test=board-state-total-done]")), "42");
+  assert.equal(find("[data-test=board-state-total-doing]"), null);
+  assert.equal(find("[data-test=board-state-total-dropped]"), null);   // an empty end state has nothing to count
+  assert.equal(text(find("[data-test=board-column-after] header .num")), "42");
+});
+
+test("with stateTo, an end state's total is the link « voir les N » to its page, in the head of its column when it has one state; never on a state in progress", async () => {
+  const columns: CardColumn[] = [
+    { id: "work", label: "Travail", count: 1, groups: [], states: [
+      { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 1, cards: [placed(1, "doing", [])] },
+      { state: "done", label: "Livré", start: false, fold: false, grouped: 0, end: "success", total: 42, cards: [placed(2, "done", [])] },
+    ] },
+    { id: "after", label: "Livraison", count: 42, groups: [], states: [
+      { state: "shipped", label: "Livraison", start: false, fold: false, grouped: 0, end: "success", total: 42, cards: [placed(3, "shipped", [])] },
+    ] },
+  ];
+  const { find } = await mount(Columns, props({ columns, stateTo: (s: string) => `/boards/flux/cards?state=${s}` }));
+  const inState = find("[data-test=board-state-all-done]");
+  assert.equal(inState?.getAttribute("href"), "/boards/flux/cards?state=done");
+  assert.match(text(inState) ?? "", /42/);
+  assert.equal(find("[data-test=board-state-all-doing]"), null);
+  const inColumn = find("[data-test=board-column-after] header [data-test=board-state-all-shipped]");
+  assert.equal(inColumn?.getAttribute("href"), "/boards/flux/cards?state=shipped");
+  assert.equal(find("[data-test=board-column-after] header .num"), null);   // the link replaces the bare number
 });
