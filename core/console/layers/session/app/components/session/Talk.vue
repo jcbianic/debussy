@@ -5,7 +5,7 @@
 // `title`, the conversations and the session are read as names and ids. Presenter: the page reads the conversation.
 // Its words are the conversation with an agent's by default; a panel that speaks to someone else says so (`speech`, `placeholder`,
 // `start`, `fresh`, `bar`: the discussion about an agent, with the instance's steward); it may say a line of context (`context`: the rights of
-// the one spoken to), under the head. The head (SessionTalkHead) is the same as the board Steward's: who is spoken to (`persona`, led to `agentTo`,
+// the one spoken to), under the head. The head (SessionTalkHead) is the same as the Steward's: who is spoken to (`persona`, led to `agentTo`,
 // the address of the agent's page), its state, the conversation's title renamed in place (`retitle`, its error `retitleFailure`), its cost and its
 // session. The dialog's own `title` is hidden: it is the dialog's accessible name.
 import type { Persona } from "~/utils/persona";

@@ -6,7 +6,7 @@ import type { TalkHeadView } from "../../utils/talkHead.ts";
 import TalkHead from "./TalkHead.vue";
 
 const persona = { id: "r1", name: "Ravel", has_face: false };
-const live = (more: Partial<TalkHeadView> = {}): TalkHeadView => ({ kind: "live", title: "Les cartes bloquées", cost: 1.25, working: false, full: false, ...more });
+const live = (more: Partial<TalkHeadView> = {}): TalkHeadView => ({ kind: "live", title: "Les tâches bloquées", cost: 1.25, working: false, full: false, ...more });
 const props = (more = {}) => ({ head: live(), persona, agentTo: "/agents/r1", busy: false, retitleFailure: "", ...more });
 const slots = { mark: () => "♛", session: () => "SESSION" };
 
@@ -16,7 +16,7 @@ test("the head is, in order: the agent, its state, the title, the cost, the sess
   order.forEach((el, i) => i && assert.ok(order[i - 1]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING, `${i}`));
   assert.ok(find("[data-test=talk-head]")!.textContent!.includes("SESSION"));
   assert.ok(find("[data-test=talk-head-agent]")!.textContent!.includes("♛"));
-  assert.equal(find("h2 [data-test=title-text]")!.textContent, "Les cartes bloquées");
+  assert.equal(find("h2 [data-test=title-text]")!.textContent, "Les tâches bloquées");
   assert.equal(find("[data-test=talk-head-cost]")!.textContent, "$1.25");
 });
 

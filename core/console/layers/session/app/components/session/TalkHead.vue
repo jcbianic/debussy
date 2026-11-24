@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The head of a conversation's panel (the board's Steward, an agent's Talk): who is spoken to (face and name, which lead to the agent's page), whether
+// The head of a conversation's panel (a Steward's, an agent's Talk): who is spoken to (face and name, which lead to the agent's page), whether
 // they work, the conversation's title, renamed in place, and what marks it (« pleine », or its end), what it cost, a slot for the link to its session, and
 // the cross. A new conversation says so and has no pencil, no cost, no session. It names no agent: the page gives the address of the agent's page (`agentTo`).
 // Under 1100 px the name, the state word, the cost and the session slot give way to a menu ⋯ that holds them (the state stays on the face's ring).
