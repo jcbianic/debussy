@@ -145,6 +145,8 @@ async function atSession(name) {
 // The row of the session named `name`: by its link, whole. Never by a substring of the row, which a sub-session's « sous-session de demo » would match too.
 /** Wait until the page is hydrated: what the server drew answers clicks only from then on. */
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+// A card's Diff: the frieze draws it only in a result stage (a type with a decision), the address always opens it.
+const openDiff = async () => { const u = new URL(page.url()); u.searchParams.set("vue", "diff"); await page.goto(u.toString()); await hydrated(); };
 const row = (name) => page.locator("[data-test=session-row]").filter({ has: page.getByRole("link", { name, exact: true }) });
 // Choose a row: a click in its first cell's margin, away from its link and its fold.
 const choose = (r) => r.click({ position: { x: 4, y: 4 } });
@@ -1162,7 +1164,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   assert.equal(await page.locator("[data-test=journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Journal/);
-  await page.click("[data-test=card-tab-diff]");
+  await openDiff();
   await crumbs().locator("[aria-current=page]", { hasText: "Diff" }).waitFor();
   await page.click("[data-test=card-tab-journal]");   // back to the journal, where the next tests read the card
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();
@@ -1241,7 +1243,7 @@ test("the sessions a card owns are in its rail", EACH, async () => {
   });
   assert.equal(r.status, 201);
   // Its sessions are listed under the agents that intervened (#873), a session of no agent under the last entry, « Sans agent ».
-  await openFold("Agents");
+  await openFold("Conversations");
   await page.locator("[data-test=rail-agents] .rail-agent-row", { hasText: "Sans agent" }).locator("[data-test=sessions-toggle-]").click();
   await page.locator("[data-test=sessions-of-] a", { hasText: "orch-1" }).click();
   await page.waitForURL(/\/observability\/sessions\//);
@@ -1537,6 +1539,7 @@ test("on a wide screen the board's three columns share the whole width beside it
   });
   try {
     await page.setViewportSize({ width: 2400, height: 900 });
+    await openFold("Définition");   // the definition is a fold of the rail, folded by default
     await rules.waitFor();
     const open = await measure();
     assert.equal(open.widths.length, 3);
@@ -1551,6 +1554,7 @@ test("on a wide screen the board's three columns share the whole width beside it
     assert.ok(Math.abs(folded.end) < 1 && !folded.scrolls, JSON.stringify(folded));
     await page.setViewportSize({ width: 1440, height: 900 });   // a laptop, the sidebar and the rail unfolded: the three still fit
     await fold.click();
+    await openFold("Définition");
     await rules.waitFor();
     assert.equal((await measure()).scrolls, false);
   } finally {
@@ -2106,7 +2110,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   }
   await page.evaluate(() => { delete document.documentElement.dataset.style; });
   // Its Diff tab: the diff is its branch's alone, and this card has none (its handler's edits are no diff): nothing to review.
-  await page.click("[data-test=card-tab-diff]");
+  await openDiff();
   await page.locator("[data-test=card-changes]").getByText("Pas de branche : rien à relire.").waitFor();
   assert.equal(await page.locator("[data-test=card-change]").count(), 0);
   // Its Échange: the conversation with its handler, opened from the rail's Conversations fold (the frieze has no line for it), in the panel, and a message told from it appears in the thread.
@@ -2115,7 +2119,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=thread]").waitFor();
   {   // as on every view: the frieze is a column, the panel at its right
     const course = (await page.locator("[data-test=card-course]").boundingBox());
-    const diff = (await page.locator("[data-test=card-tab-diff]").boundingBox());
+    const diff = (await page.locator("[data-test=card-tab-journal]").boundingBox());
     const panel = (await page.locator("[data-test=card-panel]").boundingBox());
     assert.ok(diff.y > course.y, "the frieze runs down its column");
     assert.ok(panel.x >= course.x + course.width, "the panel is at the right of the frieze");
@@ -3804,7 +3808,7 @@ test("the page of an artifact is one line of header (the meta, the title kept fo
     assert.ok((await title.boundingBox()).width <= 1, "and is out of sight");
     assert.equal(await page.locator("[data-test=artifact-tools]").count(), 1);
     assert.equal(await page.locator("[data-test=artifact-older]").count(), 1);
-    const doc = await page.locator("[data-test=artifact-page] .md").boundingBox();
+    const doc = await page.locator("[data-test=artifact-page] .md").first().boundingBox();   // a text is a block per unit: the first one begins the document
     assert.ok(doc.y <= 180, `the document begins ${doc.y}px from the top`);
     await page.click("[data-test=artifact-latest]");
     await page.waitForURL(`**/cards/${id}/artifacts/notes/2`);
@@ -3861,9 +3865,9 @@ test("measure: at 1440×900 the document of a file tab begins at 260 px at most,
     await page.evaluate(() => scrollTo(0, 0));
     const tab = (await page.locator("[data-test=card-version-3] .card-file").first().boundingBox()).y;
     await page.goto(`${BASE}/boards/mesure/cards/${id}/artifacts/notes/3`);
-    await page.locator("[data-test=artifact-page] .md").waitFor();
+    await page.locator("[data-test=artifact-page] .md").first().waitFor();
     await page.evaluate(() => scrollTo(0, 0));
-    const full = (await page.locator("[data-test=artifact-page] .md").boundingBox()).y;
+    const full = (await page.locator("[data-test=artifact-page] .md").first().boundingBox()).y;
     if (process.env.E2E_MEASURE) console.log(`MEASURE ${JSON.stringify({ tab, page: full })}`);
     assert.ok(tab <= AFTER_TAB, `the document of the tab begins ${tab}px from the top, not ${AFTER_TAB} at most`);
     assert.ok(BEFORE.tab - tab >= AT_LEAST_LESS, `the tab gained ${BEFORE.tab - tab}px on ${BEFORE.tab}, not ${AT_LEAST_LESS} at least`);
@@ -4154,7 +4158,6 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une idée à demander");
   const dialog = page.locator("[role=dialog]");
-  await dialog.locator("[data-test=ask-toggle]").click();
   await dialog.locator("[data-test=ask-framing] .ask__lock").click();
   await dialog.locator("[data-test=ask-proto] .ask__pick").click();
   await shot("1-creation");
@@ -4901,7 +4904,7 @@ test("a board of two repositories: each clone is there once an agent makes it, a
   const [name, value] = cookie.split("=");   // the Director's session, so that the test does not depend on the door's tests before it
   await page.context().addCookies([{ name, value, url: BASE }]);
   await page.goto(`${BASE}/cards/${id}`);
-  await page.click("[data-test=card-tab-diff]");
+  await openDiff();
   await page.locator("[data-test=card-change]").first().waitFor();
   const shown = await page.locator("[data-test=card-change]").allInnerTexts();
   assert.equal(shown.length, 2);
