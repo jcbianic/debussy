@@ -75,7 +75,7 @@ def test_the_reads_of_a_card_s_reach_and_tree_do_not_depend_on_the_depth_of_its_
     shallow = world.cards.create(NewCard(title="Peu profonde", board="col")).id
     deep = world.cards.create(NewCard(title="Profonde", board="col")).id
     delegate(world, shallow, depth=1, n=0)
-    few = [len(queries(world, lambda: act(world, shallow))) for act in ACTS]
+    few = [len(queries(world, lambda a=act: a(world, shallow))) for act in ACTS]
     delegate(world, deep, depth=7, n=0)
-    many = [len(queries(world, lambda: act(world, deep))) for act in ACTS]
+    many = [len(queries(world, lambda a=act: a(world, deep))) for act in ACTS]
     assert many == few
