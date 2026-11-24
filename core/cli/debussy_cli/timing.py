@@ -1,0 +1,80 @@
+"""timing: the relevé in the CLI, `debussy timing`, for the agent that optimises (card 162). The only file of the CLI, with `app.py`, that
+imports `debussy.timing`.
+
+debussy timing top [--json] [--from T --to T | --since 1h]    where the time goes: a row per route, by total time"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import re
+from typing import Annotated
+
+import typer
+
+from debussy import timing
+from debussy.kernel.clock import instant
+from debussy.kernel.errors import invalid
+from debussy_cli import wiring
+from debussy_cli.common import Json, guarded
+
+app = typer.Typer(help="Where the time of the instance goes: the gateway's routes, read by the agent that optimises.", no_args_is_help=True)
+
+UNITS = {"m": 60, "h": 3600, "d": 86400}
+
+
+def since(text: str) -> datetime.timedelta:
+    """`30m`, `1h`, `2d`: a duration, or an invalid request."""
+    found = re.fullmatch(r"(\d+)([mhd])", text)
+    if not found:
+        raise invalid("SINCE", f"{text}: a duration is a number and a unit, `30m`, `1h` or `2d`")
+    return datetime.timedelta(seconds=int(found[1]) * UNITS[found[2]])
+
+
+def stamp(text: str, option: str) -> datetime.datetime:
+    try:
+        return instant(text)
+    except ValueError:
+        raise invalid("TIME", f"{option} {text}: not a time; write it as 2026-11-24T14:00:00Z") from None
+
+
+@app.command()
+@guarded
+def top(
+    as_json: Json = False,
+    start: Annotated[str | None, typer.Option("--from", help="Start of the window (ISO 8601, UTC without an offset).")] = None,
+    end: Annotated[str | None, typer.Option("--to", help="End of the window; default now.")] = None,
+    since_: Annotated[str | None, typer.Option("--since", help="The window is now minus this long, to now: `30m`, `1h`, `2d`.")] = None,
+) -> None:
+    """Where the time goes: the names that took the most, by total time, over a window (default `--since 1h`).
+
+    The window is `--from T --to T`, or `--since 1h`, which is `--from now-1h --to now`; a bound counts to the minute. Nothing needs
+    switching on: the gateway records every request it serves.
+
+    `--json` prints one document, schema 1:
+
+    - `schema` 1; `from`, `to` the window; `resolution` `minute`; `truncated` null; `versions` the Debussy versions (`version@commit`)
+      the window holds, and `mixed_versions` true when there are several: compare nothing across them.
+    - `rows`, one per name, the longest `total_s` first. `kind` is `route`, `step` or `command`, or `timing`, the relevé's own cost.
+      `name` is `METHOD /route/{template}` for a route, `(none)` for a request that matched no route.
+    - `calls`; `total_s` the sum of their durations; `mean_ms`; `p50_ms` and `p95_ms`, the upper bound of the histogram case they fall in
+      (14 cases whose upper bounds grow by a factor of about 2.03, from 1 ms
+      to 10 s; the last case also takes anything longer); `max_ms`, exact; `errors`, the requests that answered 500 or more or raised.
+    - `wait_share`, `held_share`, `outside_share`: the parts of `total_s` spent waiting for the ledger's lock, holding it, and outside it;
+      they add up to 1. `held` is SQL and Python run under the lock together. A GET reads apart (ADR 0095): its `held` is near zero by
+      construction and its SQL time falls in `outside`. `null` for a command.
+    - `statements_per_call` the SQL statements a call runs, `where` the file and function of the code (`debussy_gateway/card.py::show`),
+      `versions` those of the row, `slowest` the path and duration of the slowest call (`{"path", "ms"}`). `statements_per_call`, `where`
+      and `slowest` are `null` when not known (yet).
+
+    Without `--json`, the same as a table (`null` is `-`)."""
+    if since_ and (start or end):
+        raise invalid("WINDOW", "--since takes no --from or --to")
+    now = datetime.datetime.now(datetime.UTC)
+    if start or end:
+        lo = stamp(start, "--from") if start else now - since("1h")
+        hi = stamp(end, "--to") if end else now
+    else:
+        lo, hi = now - since(since_ or "1h"), now
+    report = timing.top(wiring.settings().runtime / "timings", start=lo, end=hi)
+    typer.echo(json.dumps(report, indent=2) if as_json else timing.render(report))
