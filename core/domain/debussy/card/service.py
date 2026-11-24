@@ -93,7 +93,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
@@ -111,6 +111,7 @@ from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, P
 from debussy.card.store import CardStore
 from debussy.card.views import (
     AgentAtWork,
+    AgentWork,
     Answer,
     Answered,
     Arm,
@@ -184,6 +185,8 @@ from debussy.card.views import (
     WaitingCards,
     WaitReason,
     WatchedCard,
+    WorkCard,
+    WorkSession,
     Write,
     Written,
 )
@@ -505,22 +508,79 @@ class Cards:
                 self._journals.write(Entry(d.owner(c.id), at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
 
-    def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
-        """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it handles (its
-        assignments of the card, archived ones too) or that it serves by a delegation, at any depth; each card once, and whether a
-        session of those assignments runs. One grouped read of the cards' assignments, then one per level of delegations."""
+    def _walk(self, board: str, *, with_board: bool = False) -> tuple[builtins.list[CardEntry], dict[str, Any]]:
+        """The one walk of the registry `served` and `agent_work` share: the board's cards neither archived nor at an end state, and what
+        their owners (plus the board's, if `with_board`) reach, at any depth, in one grouped read then one per level of delegations."""
         ends = [s.id for s in self._cycle_for(board).cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
-        owners = [d.owner(c.id) for c in live]
-        reached = self._agents.reach(owners, MAX_DELEGATION_DEPTH) if owners else {}
-        card = {d.owner(c.id): c.id for c in live}
+        owners = [*([f"board:{board}"] if with_board else []), *(d.owner(c.id) for c in live)]
+        return live, (self._agents.reach(owners, MAX_DELEGATION_DEPTH) if owners else {})
+
+    def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
+        """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it handles (its
+        assignments of the card, archived ones too) or that it serves by a delegation, at any depth; each card once, and whether a
+        session of those assignments runs. One walk of the registry, shared with `agent_work`."""
+        return self._served(*self._walk(board))
+
+    @staticmethod
+    def _served(live: Sequence[CardEntry], reached: Mapping[str, Any]) -> dict[str, tuple[builtins.list[int], bool]]:
         links = [
-            (card[o], a.role, _busy(a.current) if a.depth == 0 else any(_busy(s) for s in a.sessions))
-            for o in owners
-            for a in reached[o].assignments
+            (c.id, a.role, _busy(a.current) if a.depth == 0 else any(_busy(s) for s in a.sessions))
+            for c in live
+            for a in reached[d.owner(c.id)].assignments
         ]
         return d.served(links)
+
+    def agent_work(self, board: str, agent: str) -> AgentWork:
+        """What `agent` does on the board (card 171): the cards it serves (exactly `served`'s, in the order of the first line that cites
+        them), the sessions it holds there not archived (`model.work_lines`), and how many it holds off this board. A read of the ledger:
+        an agent with no work gets empty lists."""
+        board = checked_id(board)
+        live, reached = self._walk(board, with_board=True)
+        found = [(o, r.assignments) for o, r in reached.items()]
+        lines = d.work_lines(found, agent, _busy)
+        cycles = self._cycle_for(board)
+        with self._lock:
+            by_id = {c.id: c for c in live}
+            words = self._words(live, {board: cycles})
+        served = self._served(live, reached).get(agent, ([], False))[0]
+
+        def label(c: CardEntry) -> str:
+            return words.get((c.board, c.type), Words()).states.get(c.state, c.state)
+
+        cards: builtins.list[WorkCard] = []
+        for n in dict.fromkeys([*(x.card for x in lines if x.kind == "card"), *served]):
+            if n in served:
+                c = by_id[n]
+                cards.append(
+                    WorkCard(
+                        id=n,
+                        title=c.title,
+                        state=c.state,
+                        state_label=label(c),
+                        working=any(x.working for x in lines if x.card == n),
+                    )
+                )
+        sessions = [
+            WorkSession(
+                session=x.session,
+                kind=x.kind,
+                card=x.card,
+                what=by_id[x.card].title if x.kind == "card" and x.card in by_id else x.post,
+                state_label=label(by_id[x.card]) if x.card in by_id else "",
+                delegated=x.delegated,
+                working=x.working,
+                awaits=x.awaits,
+                since=x.since,
+                said=x.said,
+            )
+            for x in lines
+        ]
+        here = {a.key for _, assignments in found for a in assignments if a.role == agent}
+        mine = self._sessions.find(role=agent)
+        elsewhere = sum(1 for s in mine if s.owner.startswith("assignment:") and s.owner not in here)
+        return AgentWork(board=board, agent=agent, cards=cards, sessions=sessions, elsewhere=elsewhere)
 
     def named(self, owners: Sequence[str]) -> dict[str, str]:
         """The title of each card among these owners (`card:<n>`), read at once; any other owner, or a card there is none of, is left out.

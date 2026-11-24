@@ -98,6 +98,7 @@ from debussy.card.store import (
     SCHEMA_V21,
 )
 from debussy.card.views import (
+    AgentWork,
     Answer,
     Answered,
     Answers,
@@ -220,6 +221,7 @@ __all__ = [
     "SCHEMA_V19",
     "SCHEMA_V20",
     "SCHEMA_V21",
+    "AgentWork",
     "Answer",
     "Answered",
     "Answers",

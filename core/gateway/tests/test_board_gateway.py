@@ -491,3 +491,15 @@ def test_the_library_serves_the_boards_a_source_offers_its_screen_and_the_pull_o
     assert (
         done.status_code == 200 and is_issued(done.json()["board"]) and (world.folder / f"{done.json()['board']}.toml").read_text() == FLOW
     )
+
+
+def test_what_an_agent_does_on_a_board_is_read_and_an_unknown_board_is_not_found(client, world):
+    world.define("b", FLOW + 'handler = "card-handler"\n')
+    assert client.post("/cards", json={"title": "Une carte", "board": "b"}).status_code in (200, 201)
+    got = client.get("/boards/b/recruits/card-handler/work").json()
+    assert (got["board"], got["agent"], got["elsewhere"]) == ("b", "card-handler", 0)
+    assert [(c["title"], c["working"]) for c in got["cards"]] == [("Une carte", True)]
+    [line] = got["sessions"]
+    assert (line["kind"], line["what"], line["delegated"], line["working"]) == ("card", "Une carte", False, True)
+    assert client.get("/boards/b/recruits/nobody/work").json()["cards"] == []
+    assert client.get("/boards/absent/recruits/card-handler/work").status_code == 404
