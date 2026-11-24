@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from statistics import median
 from typing import Literal, cast
@@ -492,6 +492,52 @@ def facts(
         unresolved=open_,
         children=children,
     )
+
+
+def awaits(
+    lines: Sequence[Entry], held: Mapping[int, Artifact], type: str, judge: Callable[[Facts], Sequence[str]]
+) -> list[tuple[str, ...]]:
+    """After each line, what `judge` says of the card's facts as of that line, re-judged only at a `state`, `artifact` or `decision`
+    line, the others keeping the last answer. The journal is replayed once, the facts kept up to date line by line: the same answers
+    as `facts` on each prefix, without its cost growing with the square of the journal."""
+    found: list[tuple[str, ...]] = []
+    now: tuple[str, ...] = ()
+    state = ""
+    deposits, decisions, demands = fold(())
+    placed: list[Line] = []
+    seen: list[Entry] = []
+    at = 0  # the place of the last interactive deposit or answer so far
+    for e in lines:
+        seen.append(e)
+        state = e.text if e.kind == "state" else state
+        if e.id is not None:
+            d, c, m = fold((e,))
+            deposits.update(d)
+            decisions.update(c)
+            demands.update(m)
+            placed.append(Line(e.id, e.kind, answered(e)))
+            if e.kind in ("reply", PROTOTYPE_ANSWER) or (e.kind == "artifact" and (a := held.get(e.id)) and a.deposit.interactive):
+                at = max(at, e.id)
+        if e.kind in ("state", "artifact", "decision"):
+            open_: tuple[str, ...] = ()
+            if any((a := held.get(n)) is not None and a.deposit.interactive for n in deposits.values()):
+                open_ = _interactive(seen, held, deposits)[1]
+            now = tuple(
+                judge(
+                    Facts(
+                        state=state,
+                        type=type,
+                        deposits=dict(deposits),
+                        decisions=dict(decisions),
+                        demands=dict(demands),
+                        lines=tuple(placed),
+                        interactive_at=at,
+                        unresolved=open_,
+                    )
+                )
+            )
+        found.append(now)
+    return found
 
 
 def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits: Mapping[str, int]) -> tuple[int, tuple[str, ...]]:
