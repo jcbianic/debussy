@@ -70,6 +70,7 @@
       "summary": "En cours",
       "agents": "Conversations",
       "awaitsOne": "1 attend",
+      "awaitsYou": "t'attend",
       "newMessage": "nouveau",
       "cost": "Coût",
       "metrics": "Métriques",
@@ -102,6 +103,7 @@
       "where": "Où en est la carte",
       "step": "étape {at}/{of}",
       "targets": "Cibles",
+      "targetsOver": "{n} dépassée | {n} dépassées",
       "sessionsOf": "Sessions de {name}",
       "fold": "replier",
       "olderSessions": "+ {n} plus anciennes"

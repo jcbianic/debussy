@@ -225,7 +225,7 @@ const withHandler = (awaits: boolean): CardDetail => ({
     { id: "steward", name: "Bach", has_face: false, session: "s2", status: "done", interventions: 1, sessions: [] },
   ] as unknown as CardDetail["agents"],
 });
-const flag = (find: (s: string) => Element | null) => find("[data-test=card-rail-agents] .fold__head .rail-flag");
+const flag = (find: (s: string) => Element | null) => find("[data-test=card-rail-agents] .fold__head [data-test=fold-flag]");
 
 test("the conversations' head says what waits, even folded: « 1 attend » when the handler awaits the Director, else « nouveau » when it spoke unread, then the agents' count", async () => {
   const { find, set } = await mount(Rail, { detail: withHandler(true), busy: false, failure: "", unread: true });
@@ -267,4 +267,32 @@ test("the buffer's section opens again when a comment joins it, and its count is
   await set({ feedback: group(1) });
   assert.equal(fold().getAttribute("data-open"), "true");
   assert.equal(fold().querySelector(".fold__head b")!.getAttribute("data-tone"), "active");
+});
+
+test("the folds' icons are distinct two by two, so that the gutter tells them apart", async () => {
+  const d = { ...withHandler(false), targets: [{ measure: "cost", state: "", state_label: "", value: 3, target: 2, over: true, delta: 1 }] as unknown as CardDetail["targets"], demands: [{ missing: false }] as unknown as CardDetail["demands"] };
+  const { findAll } = await mount(Rail, { detail: { ...d, type: { artifacts: [{}] } as unknown as CardDetail["type"] }, busy: false, failure: "" });
+  const icons = findAll(".fold__icon").map((i) => i.getAttribute("data-icon"));
+  assert.ok(icons.length >= 7, icons.join(" "));
+  assert.equal(new Set(icons).size, icons.length, icons.join(" "));
+});
+
+test("« En cours » carries the flag « t'attend » when a decision awaits, and Conversations does not when the handler does not", async () => {
+  const { find } = await mount(Rail, { detail: fixture(), busy: false, failure: "" });
+  const f = find("[data-test=card-rail-summary] .fold__head [data-test=fold-flag]")!;
+  assert.equal(f.textContent, "t'attend");
+  assert.equal(f.getAttribute("data-kind"), "awaits");
+  assert.equal(find("[data-test=card-rail-agents] .fold__head [data-test=fold-flag]"), null);
+});
+
+test("« Cibles » is an alert with the number of targets over, said in full, and none when none is over", async () => {
+  const gap = (over: boolean) => ({ measure: "cost", state: "", state_label: "", value: 3, target: 2, over, delta: 1 });
+  const over = (n: number) => ({ ...withHandler(false), targets: Array.from({ length: n }, () => gap(true)) as unknown as CardDetail["targets"] });
+  const num = (find: (s: string) => Element | null) => find("[data-test=card-rail-targets] .fold__head .num")!;
+  const { find, set } = await mount(Rail, { detail: over(1), busy: false, failure: "" });
+  assert.deepEqual([num(find).getAttribute("data-tone"), num(find).getAttribute("aria-label")], ["warn", "1 dépassée"]);
+  await set({ detail: over(2) });
+  assert.equal(num(find).getAttribute("aria-label"), "2 dépassées");
+  await set({ detail: { ...withHandler(false), targets: [gap(false)] as unknown as CardDetail["targets"] } });
+  assert.equal(num(find).getAttribute("data-tone"), null);
 });

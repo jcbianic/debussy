@@ -68,14 +68,17 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page__count { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--sk-ink); color: var(--sk-surface); font: 600 10px/16px var(--sk-font-label); text-align: center; pointer-events: none; }
 .page__gutter { display: none; }
 @media (width > 1100px) {
-  .page[data-rail][data-folded] { grid-template-columns: minmax(0, 1fr) 42px; }
-  .page[data-folded] .page__rail { padding: 2px; overflow: hidden auto; scrollbar-width: none; }
+  .page[data-rail][data-folded] { grid-template-columns: minmax(0, 1fr) 48px; }
+  .page[data-folded] .page__rail { padding: 0; overflow: hidden auto; scrollbar-width: none; }
   .page[data-folded] .page__rail > :not(.page__rail-head, .page__gutter), .page[data-folded] .page__rail-head b { display: none; }
-  .page[data-folded] .page__rail-head { position: static; justify-content: center; margin: 0; padding: 0; border: 0; }
-  .page[data-folded] .page__gutter { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--sk-line); }
+  .page[data-folded] .page__rail-head { justify-content: center; margin: 0; padding: 0; }   /* the same head as the unfolded rail's: same height, same rule */
+  .page[data-folded] .page__gutter { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; }
   .page[data-folded] .page__gutter:empty { display: none; }
-  .page[data-folded] .page__gutter .page__close { color: var(--sk-ink2); }
+  .page[data-folded] .page__gutter .page__close { position: relative; width: 36px; height: 36px; border-radius: 10px; color: var(--sk-ink2); }
   .page[data-folded] .page__gutter .page__close:hover { color: var(--sk-ink); }
+  .page__dot { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--sk-accent); box-shadow: 0 0 0 2px var(--sk-docked); }
+  .page__dot[data-kind="awaits"] { background: var(--sk-human); }
+  .page__tally { position: absolute; top: 0; right: 0; min-width: 16px; padding: 0 4px; border-radius: var(--sk-round); background: var(--sk-warn); box-shadow: 0 0 0 2px var(--sk-docked); color: var(--sk-ink); font: 600 10px/16px var(--sk-font-mono); text-align: center; }
 }
 .page__scrim { position: fixed; inset: 0; z-index: 49; background: var(--sk-scrim); }
 @media (max-width: 1100px) {

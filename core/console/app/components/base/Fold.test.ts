@@ -102,3 +102,34 @@ test("the chevron comes after the title and the count, and turns by CSS: the hea
   assert.doesNotMatch(rule, /--sk-font-label|--sk-label-tracking/);
   assert.match(rule, /min-height:\s*40px/);
 });
+
+test("a section declares its flag and its alert count to the rail, but not a count that has no tone", async () => {
+  const flag = { kind: "awaits" as const, label: "1 attend" };
+  const alert = defineComponent({
+    setup() {
+      sections = provideRailSections();
+      return () => h("div", [
+        h(Fold, { name: "test-a", title: "Conversations", icon: "i-a", count: 2, flag }),
+        h(Fold, { name: "test-b", title: "Cibles", icon: "i-b", count: 1, tone: "warn", countLabel: "1 dépassée" }),
+        h(Fold, { name: "test-c", title: "Demandes", icon: "i-c", count: 4 }),
+        h(Fold, { name: "test-d", title: "Attente", icon: "i-d", count: 3, tone: "warn" }),
+      ]);
+    },
+  });
+  await mount(alert);
+  const [a, b, c, d] = sections.value;
+  assert.deepEqual(a!.flag, flag);
+  assert.equal(a!.alert, undefined, "an inventory count is not an alert");
+  assert.deepEqual(b!.alert, { count: 1, label: "1 dépassée" });
+  assert.equal(c!.alert, undefined);
+  assert.deepEqual(d!.alert, { count: 3, label: "3" }, "the label is the count when none is given");
+});
+
+test("a flag is drawn in the head, before the count", async () => {
+  const { find } = await mount(Fold, { name: "test-flag", title: "Conversations", icon: "i-lucide-message-circle", count: 2, flag: { kind: "new", label: "nouveau" } });
+  const f = find(".fold__head [data-test=fold-flag]")!;
+  assert.equal(f.textContent, "nouveau");
+  assert.equal(f.getAttribute("data-kind"), "new");
+  assert.ok(f.compareDocumentPosition(find(".fold__head .num")!) & 4, "before the count");
+  assert.equal((await mount(Fold, { name: "test-noflag", title: "X", icon: "i-x" })).find("[data-test=fold-flag]"), null);
+});

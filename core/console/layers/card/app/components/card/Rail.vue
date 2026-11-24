@@ -35,7 +35,8 @@ const card = computed(() => props.detail.card);
 const feedbackCount = computed(() => props.feedback.reduce((n, g) => n + g.rows.length, 0));
 const feedbackOpen = ref(true);   // the buffer's section, right under « where is it? »: opened again whenever a comment joins it
 watch(feedbackCount, (n, was) => { if (n > was) feedbackOpen.value = true; });
-const flag = computed(() => (props.detail.handler?.awaits ? "awaits" : props.unread ? "new" : ""));   // what waits, said in the head even folded: the handler awaits the Director, else it spoke unread
+const agentsFlag = computed(() => (props.detail.handler?.awaits ? { kind: "awaits" as const, label: t("card.rail.awaitsOne") } : props.unread ? { kind: "new" as const, label: t("card.rail.newMessage") } : undefined));   // what waits, said in the head even folded: the handler awaits the Director, else it spoke unread
+const summaryFlag = computed(() => (cardRailAction(props.detail, props.links, tongue.value)?.decide ? { kind: "awaits" as const, label: t("card.rail.awaitsYou") } : undefined));   // a decision awaits
 const targets = computed(() => cardRailTargets(props.detail.targets, tongue.value));
 const facts = computed(() => [
   ...(card.value.board ? [{ label: t("card.rail.factType"), value: props.detail.type?.label || card.value.type || t("card.rail.noType") }] : []),
@@ -49,19 +50,18 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
 </script>
 
 <template>
-  <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" @decide="emit('decide')" /></BaseFold>
+  <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge" :flag="summaryFlag"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" @decide="emit('decide')" /></BaseFold>
   <BaseFold v-if="card.board" v-model:open="feedbackOpen" name="card-rail-feedback" :title="t('card.feedback.title')" icon="i-lucide-message-square-text" :count="feedbackCount" :tone="feedbackCount ? 'active' : undefined">
     <CardFeedback :groups="feedback" :to="feedbackTo" :who="feedbackWho" :sending="feedbackSending" :failure="feedbackFailure" @send="(summary) => emit('sendFeedback', summary)" @discard="(i) => emit('discardFeedback', i)" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @open="(g, item) => emit('openFeedback', g, item)" />
   </BaseFold>
-  <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-message-circle" :count="detail.agents.length">
-    <template v-if="flag" #meta><span class="rail-flag" :data-kind="flag" data-test="rail-agents-flag">{{ flag === "awaits" ? t("card.rail.awaitsOne") : t("card.rail.newMessage") }}</span></template>
+  <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-message-circle" :count="detail.agents.length" :flag="agentsFlag">
     <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />
     <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
   </BaseFold>
   <BaseFold name="card-rail-cost" :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
-  <BaseFold v-if="detail.targets.length" name="card-rail-targets" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over"><CardRailTargets :targets="detail.targets" /></BaseFold>
+  <BaseFold v-if="detail.targets.length" name="card-rail-targets" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over" :tone="targets.over > 0 ? 'warn' : undefined" :count-label="targets.over > 0 ? t('card.rail.targetsOver', { n: targets.over }) : undefined"><CardRailTargets :targets="detail.targets" /></BaseFold>
   <BaseFold v-model:open="metricsOpen" name="card-rail-metrics" :title="t('card.rail.metrics')" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
-  <BaseFold name="card-rail-quality" :open="false" :title="t('card.rail.quality')" icon="i-lucide-gauge"><CardRailQuality :rows="detail.measure" /></BaseFold>
+  <BaseFold name="card-rail-quality" :open="false" :title="t('card.rail.quality')" icon="i-lucide-ruler"><CardRailQuality :rows="detail.measure" /></BaseFold>
   <BaseFold v-if="askable || detail.demands.length" name="card-rail-demands" :open="false" :title="t('card.rail.demands')" icon="i-lucide-hand-helping" :count="detail.demands.length">
     <ul v-if="detail.demands.length" class="card-demands" data-test="card-demands">
       <li v-for="(d, i) in detail.demands" :key="i" :data-missing="d.missing || undefined">{{ cardDemandText(d, tongue) }}</li>
