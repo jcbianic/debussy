@@ -388,11 +388,12 @@ class AssignmentStore:
 
     def session_costs(self, ids: Sequence[int]) -> list[tuple[str, str, float, int]]:
         """What the sessions of these assignments cost, archived ones too, newest first as `Sessions.find` orders them: for each, its
-        owner (`assignment:<id>`), when it started, its own cost and how many runs it had. One read, by the owner index."""
+        owner (`assignment:<id>`), when it started, its own cost and how many runs it had. One read, by the owner index: the CROSS JOIN
+        keeps the list as the outer loop, as `_TREE`, or SQLite scans `sessions` by `owner_kind` alone."""
         rows = self._db.execute(
             "SELECT s.owner_kind || ':' || s.owner_ref, s.started_at, s.cost_usd,"
             " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id)"
-            " FROM json_each(?) j JOIN sessions s ON s.owner_kind = 'assignment' AND s.owner_ref = CAST(j.value AS TEXT)"
+            " FROM json_each(?) j CROSS JOIN sessions s ON s.owner_kind = 'assignment' AND s.owner_ref = CAST(j.value AS TEXT)"
             " ORDER BY s.started_at DESC, s.rowid DESC",
             (json.dumps(list(ids)),),
         )
