@@ -11,7 +11,7 @@ import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; join?: { chat: Chat | null; session: { status: string; archived: boolean } | null; busy: boolean; failure: string }; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
@@ -34,8 +34,12 @@ const captureDrafts = defineModel<CardCaptureDrafts>("captureDrafts", { default:
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
+// The party whose conversation is joined from the star (its key; null: none), and the draft written to it: the page holds both.
+const joined = defineModel<string | null>("joined", { default: null });
+const joinMessage = defineModel<string>("joinMessage", { default: "" });
+const joinFiles = defineModel<File[]>("joinFiles", { default: () => [] });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; tidy: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
+const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; joinTell: []; tidy: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
 // The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const TALK_VIEWS = computed(() => [
@@ -57,7 +61,7 @@ const picked = computed({
 // The tree is the same reading, drawn as columns and arrows; its pair is the index among its pairs of the one chosen (the first when none is).
 const family = computed(() => (props.relations ? cardTree(props.relations) : null));
 // A node of the tree is an assignment, which may have had several sessions: a click opens the one of its latest run.
-const enterSession = (key: string) => emit("session", props.relations?.parties.find((p) => p.key === key)?.runs.at(-1)?.session ?? key);
+const enterSession = (key: string) => emit("session", cardPartySession(props.relations, key) ?? key);
 const treePair = computed({
   get: () => {
     if (!family.value || !pair.value) return 0;
@@ -93,6 +97,8 @@ const recentre = (key: string) => {
 // asked here: the centre, and the delegate chosen.
 const unfolded = ref<CardRingOpen | null>(null);
 const pill = ref<string | null>(null);
+/** Joining a party opens its conversation and chooses it, so that closing the panel gives back its exchange. */
+const joinParty = (key: string | null) => { joined.value = key; if (key && key !== centre.value) picked.value = key; };
 const unfold = (ring: CardRingOpen | null) => { unfolded.value = ring; pill.value = null; };
 const delegate = computed(() => (picked.value && picked.value !== DIRECTOR && picked.value !== centre.value && centreParty(picked.value) ? picked.value : null));
 watch(delegate, (d) => { if (unfolded.value && unfolded.value.who !== centre.value && unfolded.value.who !== d) unfold(null); });
@@ -173,17 +179,22 @@ watch(() => props.detail.card.id, () => { early.value = false; });
             <BaseEmpty v-if="!detail.handler" data-test="relations-none">{{ t("card.talk.noHandlerRelations") }}</BaseEmpty>
             <BaseEmpty v-else-if="!relations" data-test="relations-loading">{{ t("card.talk.readingRelations") }}</BaseEmpty>
             <div v-else class="card-rel-host">
-              <div class="card-rel" :data-open="picked !== null || unfolded !== null || undefined" data-test="relations-view">
+              <div class="card-rel" :data-open="picked !== null || unfolded !== null || joined !== null || undefined" data-test="relations-view">
               <p v-if="readingNote" class="card-rel__lecture" data-test="relations-lecture">{{ readingNote }}</p>
               <CardRelations
-                :relations="relationsAtTime!" :centre="centre" :selected="picked" :instruments="seen" :open="unfolded" :pill="pill" :at="at"
-                @select="(k) => (picked = k === centre ? null : k)" @recentre="recentre" @up="up" @unfold="unfold" @pill="(id) => (pill = id)" @artifact="(type) => emit('tab', type)"
+                :relations="relationsAtTime!" :centre="centre" :selected="picked" :joined="joined" :instruments="seen" :open="unfolded" :pill="pill" :at="at"
+                @select="(k) => (picked = k === centre ? null : k)" @recentre="recentre" @up="up" @unfold="unfold" @pill="(id) => (pill = id)" @join="joinParty" @artifact="(type) => emit('tab', type)"
               >
                 <template #frieze><CardRelationsReplay v-model:at="at" :relations="relations" :end="end" /></template>
               </CardRelations>
-              <CardRelationsInstruments v-if="unfolded && unfolded.kind !== 'artifacts' && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" :replay="at !== null" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
+              <CardRelationsJoin
+                v-if="joined && join" v-model:message="joinMessage" v-model:files="joinFiles" :name="centreParty(joined)?.name ?? ''" :session="cardPartySession(relations, joined) ?? ''" :chat="join.chat" :now="now"
+                :live="!!join.session && isOngoing(join.session.status)" :archived="join.session?.archived" :replay="at !== null" :busy="join.busy" :failure="join.failure" @close="joined = null" @tell="emit('joinTell')"
+              />
+              <CardRelationsInstruments v-else-if="unfolded && unfolded.kind !== 'artifacts' && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" :replay="at !== null" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
               <SessionLinkPanel v-else-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">
                 <template #actions>
+                  <UButton v-if="cardPartySession(relations, picked)" size="xs" color="neutral" variant="outline" icon="i-lucide-message-circle" :label="t('card.join.talkTo', { name: centreParty(picked!)?.name })" data-test="relations-join" @click="joinParty(picked)" />
                   <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-git-fork" :label="t('card.talk.inTree')" data-test="relations-in-tree" @click="talkView = 'tree'" />
                   <template v-if="delegate">
                     <b class="card-rel__usedtitle">{{ t("card.talk.used", { name: centreParty(delegate)?.name }) }}</b>
