@@ -2790,10 +2790,9 @@ test("cold start without the scripts: the curtain is drawn by the template alone
     assert.equal(await curtain.isVisible(), true);
     assert.equal(Number(await curtain.evaluate((el) => getComputedStyle(el).opacity)) > 0, true, "faded in");
     const motion = (selector) => bare.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName);
-    assert.notEqual(await motion(".curtain__moon"), "none");
-    assert.notEqual(await motion(".curtain__art--rise"), "none");
-    assert.equal(await bare.locator("[data-test=curtain] .curtain__art").count(), 23, "the whole drawing: six images, nine of the rise, eight of the sway");
-    assert.equal(await bare.locator("[data-test=curtain] .curtain__word").innerText(), "debussy");
+    assert.notEqual(await motion(".curtain__layer--moon"), "none");
+    assert.notEqual(await motion(".curtain__layer--frame"), "none");
+    assert.equal(await bare.locator("[data-test=curtain] .curtain__word use[href='#curtain-word']").count(), 1, "the word, drawn from the scene's defs");
     assert.equal(await bare.locator("[data-test=curtain] [role=status]").innerText(), "Debussy démarre…", "a start, not a restart");
   } finally {
     await context.close();
@@ -2804,15 +2803,16 @@ test("cold start without the scripts: the curtain is drawn by the template alone
     await still.page.goto(BASE);
     await still.page.locator("[data-test=curtain]").waitFor();
     await still.page.waitForTimeout(400);
-    for (const selector of [".curtain__moon", ".curtain__art--rise", ".curtain__art--sway"]) {
-      assert.equal(await still.page.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName), "none", selector);
-    }
+    const names = await still.page.locator(".curtain__layer").evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));
+    assert.ok(names.length > 0 && names.every((n) => n === "none"), `nothing moves: ${JSON.stringify(names)}`);
+    assert.equal(await still.page.locator(".curtain__layer--rest").first().evaluate((el) => getComputedStyle(el).visibility), "visible", "the reflection's first image shows");
   } finally {
     await still.context.close();
   }
 });
 
 test("cold start without the scripts: the curtain takes the palette and the style of the cookies, and the mode", EACH, async () => {
+  // The ground is the page's (`--sk-backdrop` on body, the same in the template and in the console); the ink is the word's stroke.
   const ground = async (target, setup = {}) => {
     const { context, page: p } = await visitor(setup);
     try {
@@ -2823,7 +2823,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
       return {
         palette: await p.evaluate(() => document.documentElement.dataset.palette), style: await p.evaluate(() => document.documentElement.dataset.style),
         dark: await p.evaluate(() => document.documentElement.classList.contains("dark")),
-        ground: await read(".curtain", "backgroundColor"), ink: await read(".curtain__word", "color"), moon: await read(".curtain__art--moon", "color"),
+        ground: await read("body", "backgroundColor"), ink: await read(".curtain__word", "stroke"),
       };
     } finally {
       await context.close();
@@ -2845,11 +2845,11 @@ test("cold start without the scripts: the curtain takes the palette and the styl
     await light.goto(BASE);
     await light.locator("[data-test=curtain]").waitFor();
     assert.equal(await light.evaluate(() => document.documentElement.classList.contains("dark")), false);
-    assert.notEqual(await light.locator(".curtain").evaluate((el) => getComputedStyle(el).backgroundColor), none.ground, "the light mode's ground");
+    assert.notEqual(await light.evaluate(() => getComputedStyle(document.body).backgroundColor), none.ground, "the light mode's ground");
   } finally {
     await context.close();
   }
-  // And the console itself, with the same cookies, has the curtain's ground: no jump when it takes over.
+  // And the console itself, with the same cookies, has the template's ground: no jump when it takes over.
   const { context: real, page: full } = await visitor({ cookies: [{ name: "debussy-palette", value: "estampe" }, { name: "debussy-style", value: "contraste" }] });
   try {
     await full.goto(BASE);
@@ -2857,6 +2857,32 @@ test("cold start without the scripts: the curtain takes the palette and the styl
     assert.equal(await full.evaluate(() => getComputedStyle(document.body).backgroundColor), chosen.ground);
   } finally {
     await real.close();
+  }
+});
+
+test("the curtain fills any window at a whole scale, the moon and its reflection in sight", EACH, async () => {
+  const formats = [[1440, 900, 3], [390, 844, 2], [844, 390, 2], [1920, 1080, 4], [3840, 2160, 8]];
+  for (const [vw, vh, k] of formats) {
+    const { context, page: p } = await visitor({ viewport: { width: vw, height: vh }, reducedMotion: "reduce" });
+    try {
+      await p.route("**/_nuxt/**/*.js", (route) => route.abort());
+      await p.goto(BASE);
+      await p.locator("[data-test=curtain]").waitFor();
+      const box = (selector) => p.locator(selector).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width }; });
+      const world = await box(".curtain__world"), at = `${vw}x${vh}`;
+      assert.ok(world.left <= 0 && world.top <= 0 && world.right >= vw && world.bottom >= vh, `${at}: the world covers the window ${JSON.stringify(world)}`);
+      assert.equal(world.width, 480 * k, `${at}: a whole scale`);
+      assert.ok(Number.isInteger(world.left) && Number.isInteger(world.top), `${at}: on whole pixels ${JSON.stringify(world)}`);
+      const moon = await box(".curtain__layer--moon");
+      assert.ok(moon.left >= 0 && moon.top >= 0 && moon.right <= vw && moon.bottom <= vh, `${at}: the moon is in sight ${JSON.stringify(moon)}`);
+      const rest = await box(".curtain__layer--rest");
+      assert.ok(rest.top < vh, `${at}: the reflection begins in sight ${JSON.stringify(rest)}`);
+      const cartouche = await box(".curtain__cartouche");
+      assert.ok(cartouche.left >= 0 && cartouche.top >= 0 && cartouche.right <= vw && cartouche.bottom <= vh, `${at}: the cartouche is in the window ${JSON.stringify(cartouche)}`);
+      assert.ok(cartouche.top >= moon.bottom, `${at}: the cartouche is under the moon`);
+    } finally {
+      await context.close();
+    }
   }
 });
 
