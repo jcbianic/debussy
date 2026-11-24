@@ -24,7 +24,6 @@ from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
 from debussy.kernel.text import clipped_title
-from debussy.session import SessionView
 from debussy.worksite import Worksites
 
 ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
@@ -133,23 +132,6 @@ class Pass:
             self._boards.capacity(board), self._boards.paused(board), cycles, live, reach, aside, {o: x.below() for o, x in reach.items()}
         )
         return turns, {c.id: c for c in live}
-
-    def delegations(self, owned: Mapping[str, Any]) -> dict[str, builtins.list[tuple[int, AssignmentView, builtins.list[SessionView]]]]:
-        """For each owner of `owned` (what it has through its assignments, as read), the delegations below those assignments, at any
-        depth (`MAX_DELEGATION_DEPTH`): each with its depth (1 for those its assignments gave) and its sessions. One read per level for
-        all the owners: an owner's sessions at depth 0 are `owned`'s, and a delegation is owned by an assignment, in no session's tree."""
-        found: dict[str, builtins.list[tuple[int, AssignmentView, builtins.list[SessionView]]]] = {o: [] for o in owned}
-        level = {o: [a.key for a in x.assignments] for o, x in owned.items()}
-        for depth in range(1, MAX_DELEGATION_DEPTH):
-            if not (keys := [k for ks in level.values() for k in ks]):
-                break
-            at = self._agents.owned_by(keys)
-            for o, ks in level.items():
-                below = [a for k in ks for a in at[k].assignments]
-                mine = [s for k in ks for s in at[k].sessions]
-                found[o] += [(depth, a, [s for s in mine if s.owner == a.key]) for a in below]
-                level[o] = [a.key for a in below]
-        return found
 
     @staticmethod
     def turns(

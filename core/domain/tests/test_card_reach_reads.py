@@ -79,3 +79,13 @@ def test_the_reads_of_a_card_s_reach_and_tree_do_not_depend_on_the_depth_of_its_
     delegate(world, deep, depth=7, n=0)
     many = [len(queries(world, lambda a=act: a(world, deep))) for act in ACTS]
     assert many == few
+
+
+def test_the_reads_of_the_board_s_stats_depend_on_neither_the_missions_nor_the_sessions(world):
+    cards = [world.cards.create(NewCard(title=f"Carte {n}", board="col")).id for n in range(3)]
+    few = len(queries(world, lambda: world.cards.stats("col")))
+    for card in cards:
+        delegate(world, card, depth=5, n=0)
+        delegate(world, card, depth=3, n=1)
+    many = len(queries(world, lambda: world.cards.stats("col")))
+    assert many == few
