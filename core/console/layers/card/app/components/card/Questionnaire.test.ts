@@ -65,18 +65,18 @@ test("from the recap, « Modifier » leads to the question, and a new choice lea
   assert.match(find("[data-test=card-recap-mobile]")!.textContent!, /La retirer/);
 });
 
-test("« Autre… » is an answer on its own: its text, no option; « Valider » moves on once there is a text", async () => {
+test("« Autre… » is an answer on its own: its text, no option; the footer's button, named for where it leads, moves on", async () => {
   const { find, emitted } = await mount(Questionnaire, props);
   await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-next]"));
   assert.equal((find("[data-test=card-send]") as HTMLButtonElement).disabled, true);   // « tri » has no answer
   assert.match(find("[data-test=card-recap-tri]")!.textContent!, /Sans réponse/);
   await click(find("[data-test=card-recap-tri] button"));   // « Modifier »
-  assert.equal(find("[data-test=card-answer-validate-tri]"), null);   // no « Autre… » yet
   await click(find("[data-test=card-answer-other-tri]"));
-  assert.equal((find("[data-test=card-answer-validate-tri]") as HTMLButtonElement).disabled, true);   // no text: no answer
+  assert.equal(find("[data-test=card-answer-validate-tri]"), null);   // one button only: the footer's
+  assert.equal(find("[data-test=card-next]")!.textContent, "Récapitulatif");   // reached from the recap: it leads back to it
   await type(find("[data-test=card-answer-note-tri]"), "Ni l'un ni l'autre.");
-  await click(find("[data-test=card-answer-validate-tri]"));
+  await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-progress]")!.textContent, "Récapitulatif");
   await click(find("[data-test=card-send]"));
   assert.deepEqual(((emitted.answer![0]![0] as { answers: unknown[] }).answers).at(-1), { artifact: 12, question: "tri", option: "", note: "Ni l'un ni l'autre." });
@@ -86,11 +86,9 @@ test("a text typed with no option chosen chooses « Autre… »; after an option
   const { find } = await mount(Questionnaire, props);
   await click(find("[data-test=card-next]"));
   await type(find("[data-test=card-answer-note-tri]"), "Autre chose");
-  assert.ok(find("[data-test=card-answer-validate-tri]"));
+  assert.equal(find("[data-test=card-answer-validate-tri]"), null);
   await click(find("[data-test=card-prev]"));
-  assert.equal(find("[data-test=card-answer-validate-mobile]"), null);   // « mobile » has its option « drop »: its text is a note
   await type(find("[data-test=card-answer-note-mobile]"), "Encore plus large.");
-  assert.equal(find("[data-test=card-answer-validate-mobile]"), null);
   await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-next]"));
   assert.match(find("[data-test=card-recap-mobile]")!.textContent!, /La retirer \(Encore plus large\.\)/);
