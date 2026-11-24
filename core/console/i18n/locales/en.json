@@ -194,11 +194,6 @@
       "cancel": "Cancel",
       "reword": "Reword"
     },
-    "moves": {
-      "label": "New state",
-      "placeholder": "move to…",
-      "submit": "Change"
-    },
     "viewer": {
       "previous": "Previous image",
       "next": "Next image",

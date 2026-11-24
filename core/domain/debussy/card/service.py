@@ -1903,7 +1903,6 @@ class Cards:
                     _agent_of(assignments[f"card:{c.id}"].assignment()),
                     agent_names,
                 ),
-                moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
                 waiting=_for_the_director(asked[c.id]),
                 outcome=cycles.cards.outcome(c.state),
