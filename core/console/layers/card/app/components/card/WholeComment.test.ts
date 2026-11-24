@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import WholeComment from "./WholeComment.vue";
 
-const sent = { text: "Plutôt bien.", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", validated: false, line: 0, anchor: "" };
+const sent = { id: 1, text: "Plutôt bien.", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", mark: null, line: 0, anchor: "" };
 const later = () => new Promise((r) => setTimeout(r, 0));
 const type = async (find: (s: string) => Element | null, text: string) => {
   const field = find("[data-test=whole-composer] textarea") as HTMLTextAreaElement;

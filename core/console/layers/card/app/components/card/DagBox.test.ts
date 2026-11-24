@@ -90,7 +90,7 @@ test("any box can be commented: the comment goes up alone, empty it cannot, and 
 });
 
 test("the thread lists the send and the comments of the box, or says there is none", async () => {
-  const said = { text: "Sans bruit.", validated: false, line: 0, anchor: "", at: "2026-11-20T09:30:00", actor: "director", actor_name: "Directeur" };
+  const said = { id: 1, text: "Sans bruit.", mark: null, line: 0, anchor: "", at: "2026-11-20T09:30:00", actor: "director", actor_name: "Directeur" };
   const { find } = await mount(DagBox, base("perimetre", { node: node("perimetre", { progress: "sent", comments: [said] }) }));
   assert.match(find("[data-test=card-dag-thread]")!.textContent!, /Vous · 09:12.*Boîte envoyée : 2 réponses.*Vous · 09:30.*Sans bruit\./s);
   const { find: none } = await mount(DagBox, base("canal"));

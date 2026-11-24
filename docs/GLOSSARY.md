@@ -797,9 +797,11 @@ declared by whoever deposits, never read: ADR 0063): two deposits at the same co
 a decision on the type closes it (a deposit that declares none is a version of its own). The brick pairs, in each version, the last shot of each (key, config, side) and
 says what is missing; the console compares the same key, config and side of two commits, or sweeps a curtain between a pair's two sides.
 A **feedback** (*retour*), a line of the journal of the core's kind `comment`, is made on one capture (so at its commit) and told to the
-handler; it is a text, a verdict (`validated`, the Director's alone, for the capture's key and config at that commit), or both,
-and the Director sends several at once, all or none, told in one message. It moves nothing. French: *captures*, *clé*, *config*,
-*côté*, *commentaire*, *retour*, *valider*.
+handler; it is a text, a **mark** (`mark`: `conform` or `adjust`, the Director's alone, for the capture's key and config at that
+commit; the last one given, in the order of the journal, holds, and a line written before as `validated` reads `conform`), or both,
+and the Director sends several at once, all or none, told in one message (a batch marks a capture once at most). It is no verdict: it moves
+nothing, and the handler is told what to adjust. French: *captures*, *clé*, *config*, *côté*, *commentaire*, *retour*, *conforme*,
+*à ajuster*; *valider* is the verdict's.
 _Avoid_: Screenshot set, proof, evidence
 
 **Review comment**:

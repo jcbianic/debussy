@@ -6,7 +6,7 @@ import ArtifactSource from "./ArtifactSource.vue";
 import { select, textIn, unselect } from "../../../../../test/selection.ts";
 
 const LINES = ["# Cadrage", "", "- un", "- deux"];
-const sent = { text: "Pourquoi deux ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", validated: false, line: 4, anchor: "- deux" };
+const sent = { id: 1, text: "Pourquoi deux ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", mark: null, line: 4, anchor: "- deux" };
 const of = (more = {}) => ({ form: "file", deposit: FRAMING.versions[1]!.deposits[0]!, lines: LINES, ...more });
 const rows = (findAll: (s: string) => Element[]) => findAll("[data-test=source-row]");
 const click = async (el: Element | null) => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)); };

@@ -77,8 +77,8 @@ export type CardAnswer = { artifact: number; question: string; option: string; n
 export type CardAnswers = Omit<Schemas["Answers"], "files"> & { files?: File[] };   // its files go as uploads (`useCardsApi`)
 
 export type CardProof = Schemas["ProofView"];
-/** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; end_line?: number; box?: string; files?: File[] };
+/** A piece of the Director's feedback on a capture (its line in the journal): a text, a mark (`conform` or `adjust`), or both. */
+export type CardComment = { artifact: number; text: string; mark?: "conform" | "adjust"; line?: number; end_line?: number; box?: string; files?: File[] };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -1022,7 +1022,8 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
   try {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
-    return list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))));
+    const kept = list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))));
+    return kept.map(({ validated, ...c }: CardFeedbackItem & { validated?: boolean }) => (validated && !c.mark ? { ...c, mark: "conform" as const } : c));
   } catch {
     return [];
   }

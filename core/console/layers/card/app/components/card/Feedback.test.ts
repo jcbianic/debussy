@@ -8,7 +8,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 const row = (index: number, item: object, marks: string[] = []) => ({ index, item: { artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", ...item }, marks, sendable: !marks.includes("gone") && !marks.includes("pruned") });
 const GROUPS = [
   { type: "framing", label: "Cadrage", version: 1, latest: 2, rows: [row(0, { line: 3, quote: "Le plan" }, ["newer"]), row(1, { text: "Boîte", box: "b1" })] },
-  { type: "demo", label: "Démo", version: 1, latest: 1, rows: [row(2, { artifact: 9, text: "Capture", validated: true }, ["pruned"])] },
+  { type: "demo", label: "Démo", version: 1, latest: 1, rows: [row(2, { artifact: 9, text: "Capture", mark: "conform" }, ["pruned"])] },
 ] as unknown as CardFeedbackGroup[];
 const click = async (el: Element) => { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await tick(); };
 

@@ -6,6 +6,7 @@ import pytest
 
 from conftest import card_branch, git
 from debussy.card import Answer, Ask, Comment, Decide, NewCard
+from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -761,7 +762,7 @@ def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_pat
         and "« Le bandeau déborde. »" in body
     )
     [c] = versions(shots)[-1].proofs[0].after.comments
-    assert (c.text, c.actor_name, c.validated) == ("Le bandeau déborde.", "director", False)
+    assert (c.text, c.actor_name, c.mark) == ("Le bandeau déborde.", "director", None)
     assert shots.cards.get("1").journal[-1].kind == "comment"
     assert shots.cards.comment("1", Comment(artifact=capture.id, text="ok"), HANDLER).told == ""
 
@@ -771,7 +772,7 @@ def test_a_comment_is_refused_with_why(shots, tmp_path):
     comment = lambda **kw: shots.cards.comment("1", Comment(**{"artifact": capture.id, "text": "ok", **kw}), DIRECTOR)  # noqa: E731
     assert kind_of(lambda: comment(artifact=999)) == (Kind.NOT_FOUND, "CAPTURE")
     assert kind_of(lambda: comment(text="x" * 301)) == (Kind.INVALID, "TEXT")
-    assert kind_of(lambda: comment(text="  ")) == (Kind.INVALID, "COMMENT")  # neither a text nor a verdict
+    assert kind_of(lambda: comment(text="  ")) == (Kind.INVALID, "COMMENT")  # neither a text nor a mark
     assert kind_of(lambda: shots.cards.comment("1", [], DIRECTOR)) == (Kind.INVALID, "COMMENT")
     shots.cards.archive("1", DIRECTOR, "fini")
     assert kind_of(lambda: comment()) == (Kind.REFUSED, "ARCHIVED")
@@ -793,65 +794,173 @@ def feedback_put(w, tmp_path):
     ]
 
 
-def test_a_batch_of_verdicts_and_comments_is_written_whole_and_told_once(shots, tmp_path):
+def test_a_batch_of_marks_and_comments_is_written_whole_and_told_once(shots, tmp_path):
     a, b, c = feedback_put(shots, tmp_path)
     shots.sessions.get("card-1")  # the handler exists: the deposit woke it
     sent = len(shots.sessions.get("card-1").messages)
     out = shots.cards.comment(
         "1",
-        [Comment(artifact=a, validated=True), Comment(artifact=b, text="Trop bas."), Comment(artifact=c, text="Vu", validated=True)],
+        [Comment(artifact=a, mark="conform"), Comment(artifact=b, text="Trop bas."), Comment(artifact=c, text="Vu", mark="conform")],
         DIRECTOR,
     )
     assert out.count == 3 and out.told == "queued"
     messages = shots.sessions.get("card-1").messages
     assert len(messages) == sent + 1  # one message for the batch
     body = messages[-1].body
-    assert "home · device=mobile,theme=dark" in body and ": validée" in body and "« Trop bas. »" in body and "validée, « Vu »" in body
+    assert "home · device=mobile,theme=dark (aaaaaaa) : conforme\n" in body and "« Trop bas. »" in body and "conforme, « Vu »" in body
+    assert "À ajuster" not in body  # no adjust, no closing line
     assert [x.kind for x in shots.cards.get("1").journal[-3:]] == ["comment"] * 3
     proofs = {(p.key, p.config): p for p in versions(shots)[-1].proofs}
-    assert [p.validated for p in proofs.values()] == [True, False, True]
-    assert versions(shots)[-1].validated == 2
+    assert [p.mark for p in proofs.values()] == ["conform", None, "conform"]
+    assert (versions(shots)[-1].conform, versions(shots)[-1].adjust) == (2, 0)
+
+
+def test_an_adjust_tells_what_was_expected_and_ends_the_message_once_with_what_the_handler_must_know(shots, tmp_path):
+    [a, b] = [
+        c.id
+        for c in put(
+            shots,
+            tmp_path,
+            shot("a.png", expect="Le bandeau tient.", config="device=mobile,theme=dark") + shot("b.png", key="empty", description="Vide"),
+            ["a.png", "b.png"],
+            commit="aaaaaaa",
+        )
+    ]
+    shots.cards.comment("1", [Comment(artifact=a, mark="adjust"), Comment(artifact=b, mark="adjust", text="Rien à voir.")], DIRECTOR)
+    lines = shots.sessions.get("card-1").messages[-1].body.split("\n")
+    assert "- home · device=mobile,theme=dark (aaaaaaa) : à ajuster — attendu : « Le bandeau tient. »" in lines
+    [empty] = [x for x in lines if x.startswith("- empty")]  # no expect: no « attendu »
+    assert empty.endswith("(aaaaaaa) : à ajuster, « Rien à voir. »") and "attendu" not in empty
+    ending = (
+        "À ajuster : ces écrans ne tiennent pas l'attendu ou la note. Redéposer au nouveau commit ouvre une nouvelle version ; "
+        "un dépôt partiel y laisse manquer les écrans conformes. Ce n'est pas un verdict : la carte ne bouge pas."
+    )
+    assert lines[-1] == ending and lines.count(ending) == 1
+
+
+def test_a_mark_with_a_text_and_an_expect_says_both(shots, tmp_path):
+    [a] = [c.id for c in put(shots, tmp_path, shot("a.png", expect="Ça tient."), commit="aaaaaaa")]
+    shots.cards.comment("1", Comment(artifact=a, mark="adjust", text="Trop haut"), DIRECTOR)
+    assert "(aaaaaaa) : à ajuster — attendu : « Ça tient. », « Trop haut »" in shots.sessions.get("card-1").messages[-1].body
+
+
+def test_a_mark_is_written_as_mark_and_a_bare_text_writes_none(shots, tmp_path):
+    a, b, _ = feedback_put(shots, tmp_path)
+    shots.cards.comment("1", [Comment(artifact=a, mark="adjust"), Comment(artifact=b, text="Un mot")], DIRECTOR)
+    first, second = [e for e in shots.journal.of("card:1") if e.kind == "comment"][-2:]
+    assert (first.data["mark"], "validated" not in first.data) == ("adjust", True)
+    assert "mark" not in second.data and "validated" not in second.data  # none: the key is absent, never ""
+
+
+def test_a_line_written_before_marks_reads_conform_and_is_not_rewritten(shots, tmp_path):
+    [a, *_] = feedback_put(shots, tmp_path)
+    old = Entry("card:1", "2026-11-08T11:00:00Z", DIRECTOR, "comment", "", data={"artifact": str(a), "validated": "1"}, state="build")
+    with shots.ledger.lock, shots.ledger.transaction():
+        written = shots.journal.write(old)
+    [p] = [p for p in versions(shots)[-1].proofs if (p.key, p.config) == ("home", "device=mobile,theme=dark")]
+    assert p.mark == "conform" and versions(shots)[-1].conform == 1
+    assert [c.mark for c in p.after.comments] == ["conform"]
+    assert written.data == {"artifact": str(a), "validated": "1"}  # read as conform, written as it was
+
+
+def test_two_marks_of_one_config_in_a_batch_are_refused_and_write_nothing(shots, tmp_path):
+    a, b, _ = feedback_put(shots, tmp_path)
+    before = shots.journal.page("card:1").model_dump()
+    twice = [Comment(artifact=a, mark="conform"), Comment(artifact=a, mark="adjust")]
+    assert kind_of(lambda: shots.cards.comment("1", twice, DIRECTOR)) == (Kind.INVALID, "COMMENT")
+    assert shots.journal.page("card:1").model_dump() == before
+    assert shots.cards.comment("1", [Comment(artifact=a, mark="conform"), Comment(artifact=b, mark="conform")], DIRECTOR).count == 2
+
+
+def test_the_old_key_is_refused_with_a_word_that_points_to_mark(shots):
+    with pytest.raises(ValueError, match="mark"):
+        Comment.model_validate({"artifact": 1, "validated": True})
+    with pytest.raises(ValueError, match="mark"):
+        Comment.model_validate({"artifact": 1, "text": "x", "validated": False})
+
+
+def test_the_last_mark_counts_in_the_order_of_the_journal_and_a_text_changes_nothing(shots, tmp_path):
+    [a, *_] = feedback_put(shots, tmp_path)
+    mark = lambda m: shots.cards.comment("1", Comment(artifact=a, mark=m), DIRECTOR)  # noqa: E731
+    state = lambda: next(p.mark for p in versions(shots)[-1].proofs)  # noqa: E731
+    mark("conform")
+    assert state() == "conform"
+    mark("adjust")
+    assert (state(), versions(shots)[-1].conform, versions(shots)[-1].adjust) == ("adjust", 0, 1)
+    shots.cards.comment("1", Comment(artifact=a, text="Encore un mot"), DIRECTOR)
+    assert state() == "adjust"
+    mark("conform")
+    assert state() == "conform"
+
+
+def test_the_last_mark_wins_across_the_two_sides_whichever_came_last(shots, tmp_path):
+    before, after = put(shots, tmp_path, shot("v.png", side="before", ref="v5") + shot("a.png"), ["v.png", "a.png"])
+    shots.cards.comment("1", Comment(artifact=after.id, mark="conform"), DIRECTOR)
+    shots.cards.comment("1", Comment(artifact=before.id, mark="adjust"), DIRECTOR)
+    [p] = versions(shots)[-1].proofs
+    assert p.mark == "adjust"
+    shots.cards.comment("1", Comment(artifact=after.id, mark="conform"), DIRECTOR)
+    [p] = versions(shots)[-1].proofs
+    assert p.mark == "conform"
 
 
 def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
     before = shots.journal.page("card:1").model_dump()
-    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, validated=True), Comment(artifact=999, text="x")], DIRECTOR)) == (
+    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, mark="conform"), Comment(artifact=999, text="x")], DIRECTOR)) == (
         Kind.NOT_FOUND,
         "CAPTURE",
     )
-    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, validated=True), Comment(artifact=b)], DIRECTOR)) == (
+    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, mark="conform"), Comment(artifact=b)], DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT",
     )
     assert shots.journal.page("card:1").model_dump() == before
 
 
-def test_a_verdict_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots, tmp_path):
+def test_a_mark_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
     before = shots.journal.page("card:1").model_dump()
-    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, validated=True)], HANDLER)) == (
-        Kind.REFUSED,
-        "NOT_YOURS",
-    )
+    refusal = kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, mark="adjust")], HANDLER))
+    assert refusal == (Kind.REFUSED, "NOT_YOURS")
     assert shots.journal.page("card:1").model_dump() == before
     assert shots.cards.comment("1", Comment(artifact=a, text="Un mot"), HANDLER).count == 1  # a text stays open to it
 
 
-def test_a_verdict_holds_for_the_commit_of_its_capture_alone(shots, tmp_path):
+def test_the_messages_of_a_refused_comment_say_appreciation_never_verdict_or_validate(shots, tmp_path):
+    a, *_ = feedback_put(shots, tmp_path)
+    seen = []
+    for batch, who in (([Comment(artifact=a)], DIRECTOR), ([Comment(artifact=a, mark="conform")], HANDLER)):
+        with pytest.raises(DomainError) as e:
+            shots.cards.comment("1", batch, who)
+        seen.append(e.value.why.lower())
+    assert all("appréciation" in w for w in seen)
+    assert not any(w in " ".join(seen) for w in ("verdict", "valid"))
+
+
+def test_a_mark_holds_for_the_commit_of_its_capture_alone(shots, tmp_path):
     [a, *_] = feedback_put(shots, tmp_path)
-    shots.cards.comment("1", Comment(artifact=a, validated=True), DIRECTOR)
+    shots.cards.comment("1", Comment(artifact=a, mark="conform"), DIRECTOR)
     put(shots, tmp_path, shot("a.png", config="device=mobile,theme=dark"), commit="bbbbbbb")
     first, second = versions(shots)
-    assert (first.validated, second.validated) == (1, 0)
-    assert [p.validated for p in second.proofs] == [False]
+    assert (first.conform, second.conform, second.adjust) == (1, 0, 0)
+    assert [p.mark for p in second.proofs] == [None]
 
 
-def test_the_last_verdict_counts_whichever_side_it_was_given_on(shots, tmp_path):
+def test_a_mark_moves_neither_the_card_nor_the_decision_of_its_version(shots, tmp_path):
+    [a, *_] = feedback_put(shots, tmp_path)
+    before = shots.cards.get("1")
+    shots.cards.comment("1", Comment(artifact=a, mark="adjust"), DIRECTOR)
+    after = shots.cards.get("1")
+    assert after.card.state == before.card.state
+    assert versions(shots)[-1].decision is None
+
+
+def test_the_last_mark_counts_whichever_side_it_was_given_on(shots, tmp_path):
     before, _ = put(shots, tmp_path, shot("v.png", side="before", ref="v5") + shot("a.png"), ["v.png", "a.png"])
-    shots.cards.comment("1", Comment(artifact=before.id, validated=True), DIRECTOR)
+    shots.cards.comment("1", Comment(artifact=before.id, mark="conform"), DIRECTOR)
     [p] = versions(shots)[-1].proofs
-    assert p.validated and versions(shots)[-1].validated == 1
+    assert p.mark == "conform" and versions(shots)[-1].conform == 1
 
 
 # ---- questionnaires: the count of a type's questions, and the closing word of a batch of answers

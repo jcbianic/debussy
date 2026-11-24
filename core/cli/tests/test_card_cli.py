@@ -265,7 +265,7 @@ def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  -"
     r = cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--line", "0", "Bonne piste.")  # a link, as a whole
     assert r.exit_code == 0 and url in r.output
-    assert cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--validate").exit_code == 2  # a verdict is a capture's
+    assert cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--mark", "conform").exit_code == 2  # a mark is a capture's
     world.on_pulls[url] = Pull("merged", "Le tableau, enfin")
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  merged  Le tableau, enfin"
     assert json.loads(cli("card", "links", "--id", "1", "--json").output)["links"] == [
@@ -640,18 +640,24 @@ def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cl
     assert r.exit_code == 0 and r.output.strip() == "commented home (abc1234) : « Le bandeau déborde. »  told to the handler (queued)"
     assert cli("card", "comment", "--id", "1", "--artifact", "99", "x").exit_code == 1  # no such capture
     assert cli("card", "comment", "--id", "1", "--artifact", str(a)).exit_code == 2  # nothing to say
-    r = cli("card", "comment", "--id", "1", "--artifact", str(a), "--validate")  # the console's caller is the Director
-    assert r.exit_code == 0 and ": validée" in r.output
+    r = cli("card", "comment", "--id", "1", "--artifact", str(a), "--mark", "conform")  # the console's caller is the Director
+    assert r.exit_code == 0 and ": conforme" in r.output
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--mark", "foo").exit_code == 2  # no such mark
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--validate").exit_code == 2  # gone, no alias
+    assert "--validate" not in cli("card", "comment", "--help").output and "--mark" in cli("card", "comment", "--help").output
     batch = tmp_path / "batch.json"
-    batch.write_text(f'[{{"artifact": {a}, "validated": true}}, {{"artifact": {a}, "text": "Encore"}}]')
+    batch.write_text(f'[{{"artifact": {a}, "mark": "adjust"}}, {{"artifact": {a}, "text": "Encore"}}]')
     r = cli("card", "comment", "--id", "1", "--batch", str(batch))
     assert r.exit_code == 0 and r.output.startswith("commented 2:")
     batch.write_text(f'[{{"artifact": {a}}}]')
-    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2  # neither a text nor a verdict
+    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2  # neither a text nor a mark
+    batch.write_text(f'[{{"artifact": {a}, "validated": true}}]')
+    r = cli("card", "comment", "--id", "1", "--batch", str(batch))
+    assert r.exit_code == 2 and "mark" in r.output  # the old key points to its replacement
     batch.write_text("nope")
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2
     shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["groups"][-1]["types"][0]["versions"][0]
-    assert shown["validated"] == 1 and shown["proofs"][0]["validated"]
+    assert (shown["conform"], shown["adjust"]) == (0, 1) and shown["proofs"][0]["mark"] == "adjust"
 
 
 def test_a_line_of_a_file_is_commented(world, tmp_path, cli):
