@@ -1,4 +1,4 @@
-// The job the panel is open on, kept in the address (`?job=N`, as `?decide=N` is for a card's verdict): it survives a reload, and choosing
+// The job the panel is open on, kept in the address (`?job=N`): it survives a reload, and choosing
 // it again or closing takes it out. The job is the list's own when it is there (the list is read every few seconds); a job older than the
 // list (the last 20 that ended) is read once by its number and never polled: it cannot change.
 import type { QueueJob } from "../utils/queue.ts";

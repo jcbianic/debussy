@@ -2337,7 +2337,7 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   assert.equal(await tile.getAttribute("data-activity"), "awaits");
   assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /attend : Validation/);
   await tile.locator("[data-test=board-decide]").click();
-  await page.waitForURL(`**/boards/livraison?decide=${id}`);   // « Trancher » opens the verdict where the card is: a panel on the board
+  await page.waitForURL(`**/cards/${id}`);   // « Trancher » opens the card, where its verdict is taken
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
@@ -2511,7 +2511,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   assert.deepEqual(awaiting(), []);
 });
 
-test("on a desktop board, « Trancher » opens a panel: Go chains to the next card, then nothing is left to decide", EACH, async () => {
+test("on a board, « Trancher » and the header's pill open the card's page, where the verdict is taken", EACH, async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
@@ -2525,65 +2525,17 @@ test("on a desktop board, « Trancher » opens a panel: Go chains to the next ca
     assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);
     return id;
   };
-  const first = await open("Panneau, la première");
-  const second = await open("Panneau, la seconde");
-  await page.setViewportSize({ width: 1400, height: 900 });
+  const first = await open("Trancher, la première");
+  await open("Trancher, la seconde");
   await page.goto(`${BASE}/boards/livraison`);
-  await boardCard("Panneau, la première").locator("[data-test=board-decide]").click();
-  const panel = page.locator("[data-test=card-decisions]");
-  await panel.waitFor();
-  const foot = page.locator("[data-test=card-decide-foot] [data-test=card-decisions]");   // the verdict is fixed in the foot, inside the window
-  await foot.waitFor();
-  const box = await foot.boundingBox();
-  assert.ok(box && box.y >= 0 && box.y + box.height <= 900, "the decisions fit in the window");
-  assert.ok(await foot.locator("[data-test=card-note-framing], [data-test=card-note-validation]").first().isVisible(), "the note's field is in the foot as the panel opens");
-  const panelBox = () => page.evaluate(() => {
-    const r = (q) => document.querySelector(q).getBoundingClientRect();
-    const field = document.querySelector("[data-test=card-decide-foot] [data-test=card-note-validation]").closest(".composer__card").getBoundingClientRect();
-    return { band: r("[data-test=card-decide-foot] [data-test=card-decisions]").width, head: r("[data-test=card-decide-foot] .card-decision__head"), field, ok: r("[data-test=card-decide-foot] [data-test=card-option-validation-ok]") };
-  });
-  // The panel is 80 rem wide at most (1280 px at 1400): the band is wide there, one row; the same rule makes it three rows once the window is narrow.
-  const wide = await panelBox();
-  assert.ok(wide.band > 1000, `the panel's band is wide at 1400 px (${wide.band}px)`);
-  assert.ok(wide.field.left >= wide.head.right - 1 && wide.ok.left >= wide.field.right - 1, "panel, wide: [title][field][options] on one row");
-  await page.setViewportSize({ width: 420, height: 900 });
-  await page.waitForFunction(() => document.querySelector("[data-test=card-decide-foot] [data-test=card-decisions]").getBoundingClientRect().width < 520);
-  const narrow = await panelBox();
-  assert.ok(narrow.field.top >= narrow.head.bottom - 1, "panel, narrow: the field is under the title");
-  assert.ok(narrow.ok.top >= narrow.field.bottom - 1, "panel, narrow: the options are under the field");
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await page.waitForURL(`**/boards/livraison?decide=${first}`);
-  await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 autre à trancher)" }).waitFor();
-  const sheet = page.locator(".card-decide");
-  const width = async () => (await sheet.boundingBox())?.width ?? 0;
-  await page.click("[data-test=card-decide-widen]");   // « Agrandir »: the panel is the whole window (the real slideover honours onEscapeKeyDown, which the stub cannot prove)
-  await page.waitForFunction(() => document.querySelector(".card-decide")?.getBoundingClientRect().width === window.innerWidth);
-  assert.equal(await width(), 1400);
-  const at = await page.locator("[data-test=card-decide-widen]").boundingBox();   // the pointer rests on the button: its tooltip is a layer above the panel and would take the Escape
-  await page.mouse.move(at.x + 3, at.y + 3); await page.mouse.move(at.x + 8, at.y + 8);
-  await page.locator("[role=tooltip]").first().waitFor();
-  await page.keyboard.press("Escape");   // a first Escape narrows it, the panel stays (and the series with it)
-  await page.waitForFunction(() => (document.querySelector(".card-decide")?.getBoundingClientRect().width ?? 0) < window.innerWidth);
-  assert.ok(await width() < 1400);
-  assert.ok(page.url().includes(`decide=${first}`));
-  await page.keyboard.press("Escape");   // a second one closes the panel
-  await panel.waitFor({ state: "detached" });
+  await boardCard("Trancher, la seconde").locator("[data-test=board-decide]").click();   // the tile leads to its own card
+  await page.waitForURL(/\/cards\/\d+$/);
   assert.ok(!page.url().includes("decide="));
-  await page.locator("[data-test=board-to-decide]").click();   // the header's pill opens it on the card that has waited longest
-  await panel.waitFor();
-  await page.waitForURL(`**/boards/livraison?decide=${first}`);
-  await page.fill("[data-test=card-note-validation]", "Pour la première.");
-  await page.click("[data-test=card-option-validation-ok]");   // Go, with the note written: the panel goes on to the next card by itself, and a toast tells the verdict
-  await page.waitForURL(`**/boards/livraison?decide=${second}`);
-  assert.equal((await (await gateway(`/cards/${first}`)).json()).decisions.at(-1).note, "Pour la première.");
-  await page.locator("[data-slot=title]", { hasText: `sur #${first}` }).waitFor();
-  assert.equal(await page.locator("[data-test=card-decide-nothing]").count(), 0, "never « Déjà tranchée » on the way");
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
-  await page.click("[data-test=card-option-validation-ok]");   // the last one: nothing is left
-  await page.locator("[data-slot=title]", { hasText: "Plus rien à trancher sur ce board." }).waitFor();   // said in a toast (its title: the live region repeats the text, and the page holds both for a moment)
-  await panel.waitFor({ state: "detached" });
-  assert.deepEqual(awaiting().filter((a) => a.word === "awaits"), []);
-  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${BASE}/boards/livraison`);
+  await page.locator("[data-test=board-to-decide]").click();   // the pill leads to the card that has waited longest
+  await page.waitForURL(`**/cards/${first}`);
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();
 });
 
 // ---- captures (ADR 0033): a manifest and its images, consulted key by key, side by side or stacked, zoomed, commented

@@ -6,7 +6,7 @@ import ToDecide from "./ToDecide.vue";
 const first = { id: 8, board: "flux", title: "Carte 8" };
 const tally = (awaits: number, asks: number, failed = 0) => ({ board: "flux", total: awaits + asks + failed, asks, awaits, failed, verdict: awaits ? 8 : 0 });
 
-test("the header says how many cards wait for the Director, of which how many for a verdict and how many for an answer, and opens the panel on the one that has waited longest", async () => {
+test("the header says how many cards wait for the Director, of which how many for a verdict and how many for an answer, and leads to the one that has waited longest", async () => {
   const { find, emitted } = await mount(ToDecide, { tally: tally(2, 1), first });
   const pill = find("[data-test=board-to-decide]")!;
   assert.equal(pill.getAttribute("href"), null);

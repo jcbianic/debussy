@@ -658,28 +658,6 @@
       "send": "Envoyer",
       "ignore": "Ignorer"
     },
-    "decide": {
-      "answers": "Réponses",
-      "aimed": "Objet du verdict",
-      "widen": "Agrandir",
-      "narrow": "Réduire",
-      "handlerOwes": "Rien à trancher : son handler doit {what}",
-      "taken": "Déjà tranchée : {verdict}, {time}",
-      "none": "Rien à trancher sur cette carte.",
-      "next": "Carte suivante ({n} autre à trancher) | Carte suivante ({n} autres à trancher)",
-      "decided": "{verdict} sur #{n}",
-      "seeCard": "Voir la carte",
-      "freeze": "Geler",
-      "freezeHint": "Geler la carte et passer à la suivante",
-      "nothingLeft": "Plus rien à trancher sur ce board.",
-      "reading": "La carte se lit…",
-      "about": "{board} · n° {n}",
-      "page": "Sa page",
-      "pieces": "Pièces de la carte",
-      "fileReading": "Le fichier se lit…",
-      "seeDeposit": "Voir ce dépôt sur la page de la carte",
-      "theirAnswers": "Ses réponses"
-    },
     "relations": {
       "state": {
         "running": "actif",

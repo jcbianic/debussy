@@ -7,7 +7,7 @@
 // Steward first (its crowned face, name and state, a post's board having none; `s`), then three faces with their state and « +N » that opens the whole team
 // (`e`), where an agent is recruited; every click on an agent (the faces of a tile too) goes through `openAgent`, every click on a post through `openPost`; a tile's pills lead where `cardTabPath` says. In the head of each watched state of the columns its watch mark
 // (its stage steward's face and state; a state with no stage steward shows none); a click on a steward, a mark, a row of the Veille or a stalled card's keeper opens its panel (BoardStewardsPanel), where one
-// converses with its session. What waits for a verdict is taken in a panel the layout holds (the Card layer's): a tile's « Trancher » and the header's pill put `?decide=N` in the address, and the page reads its cards again when it changes. In the rail, which folds to give its width back to the columns,
+// converses with its session. What waits for a verdict is taken on the card's page: a tile's « Trancher » and the header's pill lead there. In the rail, which folds to give its width back to the columns,
 // its Veille (the guard, the states watched, the routines it opens cards by: when, what holds them), where its
 // definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states), folded: read and drawn once opened, or in its tab. « Supprimer » (a board of its own, never a post's), in its
 // actions beside « Configurer » and as a command of the palette, asks for the board's name before it deletes it with its cards. A board whose definition no longer reads is still opened: why, in place of its cards,
@@ -64,10 +64,8 @@ const attachmentTo = (l: JournalLine, f: JournalAttachment) => cardFileUrl(Numbe
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
 const cardTo = (card: { board: string; id: number }) => cardPath(card);
 const sessionTo = (key: string) => sessionPath({ id: key });
-// A verdict is taken in the Card layer's panel, which the layout holds and `?decide=N` opens: the page only puts it in the address, and reads its
-// cards again when it changes (a verdict moved some).
-const decide = (card: number) => navigateTo({ query: { ...route.query, decide: String(card) } });
-watch(() => route.query.decide, () => { void b.refresh(); });
+// A verdict is taken on the card's page: « Trancher » and the header's pill lead there.
+const decide = (card: number) => navigateTo(cardPath({ id: card }));
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, b.refresh);
 const narrow = useAside().narrow;

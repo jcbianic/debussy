@@ -1,10 +1,10 @@
-// What the card layer's utils write for a DAG, a verdict panel and a prototype's proposal, in the reader's language: French is the
+// What the card layer's utils write for a DAG, and a prototype's proposal, in the reader's language: French is the
 // reference (dag.test.ts, cards.test.ts), English is here. Each plural is tried at 0, 1 and 2, in both.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { cardDagComments, cardDagCount, cardDagLevelLine, cardDagStatus, cardDagSub, cardDagThread, cardDagTrack, cardDagWaits, CARD_DAG_STATES, type CardDagNode } from "./dag.ts";
-import { cardDecideNextText, cardDecideNothing, cardDecideTabs, cardPrototypeProposal } from "./cards.ts";
+import { cardPrototypeProposal } from "./cards.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -52,17 +52,9 @@ test("the DAG's counts agree at 0, 1 and 2, in French and in English", () => {
   assert.deepEqual(said(fr, "card.dag.count.done"), ["0 traitée", "1 traitée", "2 traitées"]);
   assert.deepEqual(said(en, "card.dag.becameReady", { boxes: "A" }), ["A are now ready.", "A is now ready.", "A are now ready."]);
   assert.deepEqual(said(fr, "card.dag.becameReady", { boxes: "A" }), ["A devient prête.", "A devient prête.", "A deviennent prêtes."]);
-  assert.deepEqual(said(en, "card.decide.next"), ["Next card (0 more to decide)", "Next card (1 more to decide)", "Next card (2 more to decide)"]);
-  assert.deepEqual([0, 1, 2].map((n) => cardDecideNextText(n, fr)), ["Carte suivante (0 autre à trancher)", "Carte suivante (1 autre à trancher)", "Carte suivante (2 autres à trancher)"]);
 });
 
-test("the verdict panel's words and a prototype's proposal are said in English, and in French", () => {
-  const card = (waits_for: string, waits_on: string, ...decisions: unknown[]) => ({ activity: { waits_for, waits_on }, decisions }) as never;
-  assert.equal(cardDecideNothing(card("", ""), en), "Nothing to decide on this card.");
-  assert.equal(cardDecideNothing(card("handler", "redo the framing"), en), "Nothing to decide: its handler must redo the framing");
-  assert.equal(cardDecideNothing(card("", "", { text: "Verdict : Go", at: "2026-11-19T12:50:31Z" }), en), "Already decided: Go, 12:50");
-  assert.deepEqual(cardDecideTabs([], [1], en), [{ id: "answers", label: "Answers" }]);
-  assert.deepEqual(cardDecideTabs([], [1], fr), [{ id: "answers", label: "Réponses" }]);
+test("a prototype's proposal is said in English, and in French", () => {
   assert.equal(cardPrototypeProposal({ type: "note", text: "Too dense" }, [], en), "The prototype proposes to write this note in the journal: “Too dense”");
   assert.equal(cardPrototypeProposal({ type: "choice", artifact: 9, question: "sort", option: "c", note: "Clearer" }, [], en), "The prototype proposes: answer “c” to “sort”, with the note “Clearer”");
   assert.equal(cardPrototypeProposal({ type: "choice", artifact: 9, question: "tri", option: "c" }, [], fr), "Le prototype propose : réponse « c » à « tri »");
