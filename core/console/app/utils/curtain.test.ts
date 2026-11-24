@@ -93,3 +93,13 @@ test("only the layers that move are promoted to a layer of their own", () => {
   assert.match(promoted, /--shoot/);
   assert.ok(!/--frame|--twinkle|--back|--mid|--front/.test(promoted));
 });
+
+test("the slow line grows the cartouche by a line, 8 s after the delay, and the failed state swaps the cartouches", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../assets/css/components/curtain.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.curtain__slow\s*{[^}]*animation:[^;}]*curtain-grow[^;}]*calc\(var\(--sk-curtain-lag\) \+ 8s\)/);
+  assert.match(css, /@keyframes curtain-grow\s*{[^}]*max-height:\s*0/);
+  assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain \.curtain__cartouche\s*{[^}]*display:\s*none/);
+  assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain__world\s*{[^}]*opacity:\s*0\.45/);
+  assert.match(css, /\.curtain,\s*\.curtain-failed\s*{[^}]*--sk-px/);
+});

@@ -19,3 +19,23 @@ test("failed: it says so, and offers to try again", async () => {
   (find("[data-test=curtain-retry]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.retry, [[]]);
 });
+
+test("failed: the cartouche is drawn by Vue, with the word, the alert and the button", async () => {
+  const { find } = await mount(Curtain, { state: "failed" });
+  const failed = find("[data-test=curtain-failed]")!;
+  assert.ok(failed.classList.contains("curtain__cartouche"));
+  assert.ok(failed.querySelector('use[href="#curtain-word"]'));
+  assert.ok(failed.querySelector("[role=alert]"));
+  assert.ok(failed.querySelector("[data-test=curtain-retry]"));
+});
+
+test("failed: the button has the focus, on mount and when the wait turns into a failure", async () => {
+  const first = await mount(Curtain, { state: "failed" });
+  assert.ok(document.activeElement === first.find("[data-test=curtain-retry]"), "focus on Réessayer at mount");
+  first.unmount();
+  const later = await mount(Curtain, { state: "down" });
+  assert.notEqual(document.activeElement?.getAttribute("data-test"), "curtain-retry");
+  await later.set({ state: "failed" });
+  assert.ok(document.activeElement === later.find("[data-test=curtain-retry]"), "focus on Réessayer after the failure");
+  later.unmount();
+});

@@ -3,7 +3,7 @@
    at a whole scale and cropped around the moon, never stretched. This file holds what the scene does not: the scale, the colour of each
    role, the cartouche, the states. The cold-start template (no JS) draws the same.
    Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: tokens only. */
-.curtain {
+.curtain, .curtain-failed {
   --sk-curtain-lag: 300ms;
   /* The roles: light is a print on paper; the night is lighter than the ink in the dark, which takes the ground (no black: it is no token). */
   --sk-curtain-night: var(--sk-ground);
@@ -20,11 +20,13 @@
   /* stylelint-disable-next-line declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
   --sk-sw: max(round(up, 100vw, 480px), round(up, calc(100vh * 480 / 432), 480px), 960px);
   --sk-px: calc(var(--sk-sw) / 480);
+}
+.curtain {
   position: fixed; inset: 0; z-index: 1000; overflow: hidden; overflow: clip;
   background: var(--sk-curtain-night); color: var(--sk-curtain-status); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   animation: curtain-in 200ms linear var(--sk-curtain-lag) backwards;
 }
-html.dark .curtain {
+html.dark .curtain, html.dark .curtain-failed {
   --sk-curtain-night: color-mix(in sRGB, var(--sk-ink3) 12%, var(--sk-ground));
   --sk-curtain-haze: color-mix(in sRGB, var(--sk-ink3) 38%, var(--sk-ground));
   --sk-curtain-ink: var(--sk-ground);
@@ -34,7 +36,7 @@ html.dark .curtain {
   --sk-curtain-star: var(--sk-ink);
   --sk-curtain-sea: var(--sk-ink2);
 }
-@supports not (width: round(up, 1px, 1px)) { .curtain { --sk-px: 3px; } }
+@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed { --sk-px: 3px; } }
 .curtain-leave-active { transition: opacity 200ms ease; }
 .curtain-leave-to { opacity: 0; }
 
@@ -110,14 +112,18 @@ html.dark .curtain {
 }
 .curtain__word { width: calc(34 * var(--sk-px)); height: calc(8 * var(--sk-px)); margin-bottom: calc(3 * var(--sk-px)); shape-rendering: crispEdges; fill: none; stroke: var(--sk-curtain-word); stroke-width: 1; }
 .curtain__status { margin: 0; font-size: 13px; color: var(--sk-curtain-status); }
-.curtain__slow { margin: calc(2 * var(--sk-px)) 0 0; font-size: 12px; color: var(--sk-curtain-status); animation: curtain-in 400ms linear calc(var(--sk-curtain-lag) + 8s) backwards; }
+.curtain__slow { margin: calc(2 * var(--sk-px)) 0 0; overflow: hidden; font-size: 12px; color: var(--sk-curtain-status); animation: curtain-grow 400ms linear calc(var(--sk-curtain-lag) + 8s) backwards; }
 @keyframes curtain-in { from { opacity: 0; } }
+/* The slow line adds a line to the cartouche 8 s in: its height from 0, then it fades in; no room is kept for it before. */
+@keyframes curtain-grow { 0% { max-height: 0; margin-top: 0; opacity: 0; } 40% { max-height: 4em; margin-top: calc(2 * var(--sk-px)); opacity: 0; } 100% { max-height: 4em; opacity: 1; } }
 @media (max-height: 520px) { .curtain__cartouche { bottom: 4vh; padding: calc(3 * var(--sk-px)) calc(8 * var(--sk-px)); } }
 
-/* Failed: nothing answered for 3 minutes; the drawing stops, and the Director may try again. */
+/* Failed: nothing answered for 3 minutes; the scene stops and dims, and a cartouche drawn by Vue (Curtain.vue) takes the place of the waiting one. */
 .curtain-host[data-state="failed"] .curtain * { animation-play-state: paused; }
-.curtain-host[data-state="failed"] .curtain__status, .curtain-host[data-state="failed"] .curtain__slow { visibility: hidden; }
-.curtain-failed { position: fixed; inset: auto 0 10vh; z-index: 1001; display: grid; justify-items: center; gap: 10px; text-align: center; color: var(--sk-ink); font-family: var(--sk-font-ui); }
+.curtain-host[data-state="failed"] .curtain__world { opacity: 0.45; }
+.curtain-host[data-state="failed"] .curtain .curtain__cartouche { display: none; }
+.curtain__cartouche.curtain-failed { position: fixed; z-index: 1001; gap: calc(3 * var(--sk-px)); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
+.curtain-failed .curtain__word { margin-bottom: 0; }
 .curtain-failed p { margin: 0; font-size: 14px; }
 
 /* Reduced motion: the curtain comes and goes with a clean cut. */
