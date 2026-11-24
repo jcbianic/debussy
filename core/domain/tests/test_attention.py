@@ -7,7 +7,7 @@ import pytest
 
 from debussy import instance
 from debussy.account import Closed
-from debussy.agent import AvatarView, Unfilled
+from debussy.agent import AvatarView, Miscast, Unfilled
 from debussy.instance.attention import Attention, attention
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
@@ -342,6 +342,31 @@ def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
     )[-1:]
     assert (a.kind, a.tone, a.count) == ("unfilled", "info", 1)
     assert [(u.agent, u.posts) for u in a.unfilled] == [("hr", ["Poste (B)"])]
+
+
+def test_a_cast_that_is_wrong_waits_with_the_personas_in_cause_and_never_for_a_clean_one():
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+
+    def waits(miscast):
+        return attention(
+            instance=i,
+            updatable=False,
+            problem="",
+            changed=[],
+            sessions=[],
+            cycle=Phase(),
+            paused=False,
+            budget_held=False,
+            budget_recomputed=False,
+            queue_held="",
+            update=None,
+            miscast=miscast,
+        )
+
+    assert [a.kind for a in waits(Miscast())] == ["no_session"]
+    [*_, a] = waits(Miscast(orphans=["farrenc"], unknown=["ghost"], doubles=["farrenc"], unreadable="cast.toml : mal écrit"))
+    assert (a.kind, a.tone, a.act, a.names, a.why) == ("miscast", "info", "", ["farrenc", "ghost"], "cast.toml : mal écrit")
+    assert [x.kind for x in waits(Miscast(unknown=["g"]))] == ["no_session", "miscast"]  # after the others: the last of the list
 
 
 def ledger_alert(ledger, reads):

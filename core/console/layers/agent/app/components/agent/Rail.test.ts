@@ -15,6 +15,7 @@ const agent = (o: Partial<AgentView>): AgentView =>
 test("its persona shows its face, its name and its personality; its permissions, who declares it, its model, its skills and its tools", async () => {
   const { find } = await mount(Rail, { agent: agent({}), face: "/api/agents/lead/face", posts: [] });
   assert.equal(find("[data-test=agent-face]")!.getAttribute("src"), "/api/agents/lead/face");
+  assert.equal(find("[data-test=agent-initial]"), null);
   assert.match(find("[data-test=agent-persona]")!.textContent!, /Ravel[\s\S]*Précis, sobre\./);
   const facts = find("[data-test=agent-permissions]")!.textContent!;
   assert.match(facts, /le core \+ l'instance[\s\S]*opus[\s\S]*high[\s\S]*tdd, pr[\s\S]*tous[\s\S]*WebFetch/);
@@ -28,6 +29,7 @@ test("a skill the instance does not hold is marked in the permissions' facts", a
 test("an agent without a persona or a face says so, and its tools when it restricts them", async () => {
   const { find } = await mount(Rail, { agent: agent({ name: "", shown: "lead", face: "", personality: "", declared_by: [], allowed_tools: ["Read"], disallowed_tools: [] }), face: null, posts: [] });
   assert.equal(find("[data-test=agent-face]"), null);
+  assert.equal(find("[data-test=agent-initial]")!.textContent, "L");  // no persona of the day: its initial, as the badge draws it
   assert.match(find("[data-test=agent-persona]")!.textContent!, /Aucun persona/);
   assert.match(find("[data-test=agent-permissions]")!.textContent!, /personne[\s\S]*Read[\s\S]*aucun/);
 });

@@ -593,8 +593,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "department": None,
         "brief": None,
         "owns": None,
-        "persona": {"name": "Ravel", "face": None, "personality": None, "title": None, "description": None},
-    }
+    }  # no persona, no title: who plays it is read from the files of the day at each launch (ADR 0096)
 
 
 def unkept(world, name, tmp_path):

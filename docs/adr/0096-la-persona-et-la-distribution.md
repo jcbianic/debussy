@@ -1,0 +1,71 @@
+# ADR 0096 — La persona et la distribution : qui joue un agent est un choix de l'instance, hors du fichier de l'agent
+
+**Statut** : proposé (2026-11-24), carte 167 de l'instance medicis. Le Go du Directeur porte sur le cadrage ; ce ticket (T2) livre la lecture.
+L'écriture (T3), la migration (T4) et la sorte de la Bibliothèque (T5) complètent cet ADR dans leurs propres pull requests.
+
+## Le contexte
+
+Le nom, le visage et la personnalité d'un agent sont écrits dans son fichier, `[persona]`. Changer qui joue un rôle oblige donc à
+réécrire l'agent ; pour un agent tiré d'une source (ADR 0088), c'est modifier un fichier qu'une mise à jour remplacera. Le Directeur
+l'a refusé trois fois : tirer une persona sans tirer l'agent, associer comme il l'entend, et ne jamais voir son association défaite par
+une mise à jour.
+
+## Les décisions
+
+**D1. La règle : aucun choix de l'instance n'est écrit dans un fichier tiré. Elle ne couvre que la distribution.** Qui joue quel agent
+est un choix de l'instance : il vit dans un fichier à elle. Le titre, les skills, l'apprentissage changent le rôle lui-même : ils restent
+dans le fichier de l'agent, comme un écart volontaire. Sortir tout le rôle du fichier obligerait à recopier le format de l'agent dans
+l'instance. *Prix* : un agent tiré dont on a changé le rôle aura un écart à trancher à sa mise à jour.
+
+**D2. `personas/<mot>.toml`.** Une persona est un fichier de l'instance dont l'identité est son mot, le nom du fichier
+(`[a-z][a-z0-9-]{0,31}`), jamais un id émis (ADR 0076, amendé). Clés : `name` (requis, une ligne, 60 caractères au plus), `face` (le
+chemin relatif d'une image du dépôt), `personality` (un texte). Toute autre clé est refusée (`BAD_PERSONA`, en disant où).
+
+**D3. `cast.toml`, la distribution.** À la racine de l'instance, à côté de `library.toml`. Une ligne par agent, `<id d'agent> = "<mot>"`,
+des clés de premier niveau et rien d'autre : le fichier est la distribution. Absent, il vaut une distribution vide ; qui ne se lit pas ne
+distribue personne et le dit. Je m'écarte ici de l'exemple de l'avis 3 de l'architecte (une table `[cast]`) par frugalité.
+
+**D4. Une persona tient un seul agent à la fois** (décision 1 de la PO). Le nom sert à reconnaître un agent : deux agents du même nom
+tromperaient le Directeur. *Prix* : pour réutiliser une persona il faut la dupliquer. Le doublon sera refusé à l'écriture (T3) ; écrit
+à la main, il est signalé sans rien bloquer : les deux agents ont la persona et se lancent.
+
+**D5. La persona du jour** (décision 2 de la PO). L'affichage et chaque lancement prennent la persona que `cast.toml` associe ce jour-là,
+même pour une affectation reprise. Versions, coûts et apprentissages restent attachés à l'id de l'agent. *Prix* : une conversation
+reprise change de nom en cours de route, et le passé s'affiche sous le nouveau nom. Une seule règle de résolution, `Personas.of` :
+1. une ligne pour l'agent et un fichier de persona qui se lit : cette persona ;
+2. une ligne dont le mot n'a pas de fichier, ou dont le fichier ne se lit pas : aucune persona. On ne retombe pas sur l'ancien bloc,
+   car la ligne exprime un choix ; c'est signalé ;
+3. pas de ligne : l'ancien bloc `[persona]` de l'agent, s'il a `name`, `face` ou `personality` ; sinon aucune ;
+4. une ligne dont l'id n'a pas de fichier d'agent (orpheline) est ignorée et signalée ;
+5. deux lignes sur le même mot : les deux agents l'ont, c'est signalé.
+
+**D6. L'agent porte `title` et `description`.** Au premier niveau de `agents/<id>.toml` (60 et 280 caractères au plus), hors version et
+hors kit, comme l'était `[persona].title`. Écrits au premier niveau et dans `[persona]`, c'est `BAD_AGENT`. L'écriture du Directeur
+(`set_title`) va au premier niveau, sauf dans un fichier dont `[persona]` en porte déjà un : il se modifie là, pour ne rien doubler avant la
+migration.
+
+**D7. Le nom affiché**, dans cet ordre : le nom de la persona du jour, sinon `title`, sinon le mot du modèle (la provenance, ADR 0088),
+sinon « agent sans nom ». La règle qui départage deux agents de même nom ne change pas. Le visage est celui de la persona du jour : sans
+persona, la console dessine l'initiale. La consigne (« Tu t'appelles X. » et la personnalité) vient de la persona du jour seule.
+
+**D8. L'ancien bloc `[persona]` est lu une version de plus**, seulement là où `cast.toml` n'a pas de ligne. Le refuser, avec un message
+qui cite la commande de migration, est pour la version suivante, hors de cette carte.
+
+**D9. Ce que l'affectation garde.** `Agent.kept()` ne garde plus la persona ; `from_kept` jette la clé des lignes anciennes, qui
+deviennent de l'histoire. L'empreinte ne bouge pas : `VERSIONED` n'a jamais compté la persona, et ni `title` ni `description` n'y
+entrent.
+
+**D10. Ce que l'attention de l'instance dit.** Une sorte `miscast`, ton `info`, sans acte : les personas en cause (jamais un id) et, pour un
+fichier illisible, la raison.
+
+## La compatibilité
+
+Un Debussy ancien refuse `title` et `description` au premier niveau d'un agent : on migre après la mise à jour de Debussy, jamais avant,
+et le dépôt des modèles attend le tag qui contient ce ticket.
+
+## Ce qui est écarté
+
+- **La persona dans `library.toml`** : « l'association est un choix de l'instance, pas une provenance ».
+- **La persona dans `debussy.toml`** : c'est la configuration ; un fichier par sujet, écrit par un seul module.
+- **`persona = "<mot>"` dans l'agent** : c'est écrire un choix de l'instance dans le fichier tiré, ce que D1 refuse (avis 2).
+- **Une table `[cast]`** : rien d'autre n'a à vivre dans ce fichier (D3).

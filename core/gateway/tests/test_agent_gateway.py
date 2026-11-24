@@ -554,3 +554,34 @@ def test_what_the_page_of_an_agent_sends_stays_under_a_bound_as_its_missions_gro
     assert sizes[1] < 8_000 and sizes[1] - sizes[0] < 200  # 95 missions more: no mission is carried, only their count moved
     assert client.get("/agents/ravel/assignments").json()["total"] == 100
     assert len(client.get("/agents/ravel/assignments").json()["assignments"]) == 50
+
+
+def test_the_face_and_the_persona_served_are_those_of_the_persona_of_the_day(world, client):
+    repository = world.folder.parent
+    (repository / "agents").mkdir(exist_ok=True)
+    (repository / "agents" / "lead.toml").write_text('title = "Cheffe"\n')
+    (repository / "personas").mkdir()
+    (repository / "personas" / "farrenc.toml").write_text('name = "Farrenc"\nface = "imagery/f.svg"\n')
+    (repository / "imagery").mkdir()
+    (repository / "imagery" / "f.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    (repository / "cast.toml").write_text('lead = "farrenc"\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    agent = client.get("/agents/lead").json()["agent"]
+    assert (agent["persona"], agent["name"], agent["shown"], agent["face"], agent["title"]) == (
+        "farrenc",
+        "Farrenc",
+        "Farrenc",
+        "imagery/f.svg",
+        "Cheffe",
+    )
+    assert client.get("/agents/lead/face").status_code == 200
+    assert client.get("/assignments/assignment:1/persona").json() == {
+        "id": "lead",
+        "name": "Farrenc",
+        "has_face": True,
+        "title": "Cheffe",
+        "description": "",
+    }
+    (repository / "cast.toml").write_text("")  # dissociated: no persona, no face
+    assert client.get("/agents/lead/face").status_code == 404
+    assert client.get("/assignments/assignment:1/persona").json()["has_face"] is False

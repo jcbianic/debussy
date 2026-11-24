@@ -352,7 +352,7 @@ imitated by hand (ADR 0076). Cards keep their integer, sessions their uuid, voca
 _Avoid_: Slug, key (a **party**'s key is another thing), handle, uuid
 
 **Name** (*nom*):
-What a board or an agent is called for the Director to read: a board's `name`, an agent's `[persona] name`. The only thing renamed, shown
+What a board or an agent is called for the Director to read: a board's `name`, an agent's name (its **persona**'s, else its `title`, else the word of its template: ADR 0096). The only thing renamed, shown
 beside the id in every list, deduced from by nothing; two boards may bear the same. The CLI never resolves one to an id. A session's or an
 assignment's name is a different thing: a label, and the address of an assignment, composed but never read back (ADR 0076). French: *nom*.
 _Avoid_: Id, label (a word of the schema's, ADR 0076, D3), title (a card's)
@@ -360,14 +360,23 @@ _Avoid_: Id, label (a word of the schema's, ADR 0076, D3), title (a card's)
 ### Agents
 
 **Agent**:
-An identity the instance declares, one file each in its repository: a name, a short title (one line, optional: what the Agents page shows under the name, labelled « rôle » in the console), a description (optional, same status as the title: outside the kit, the prompt and the fingerprint, ADR 0091 D5), a face (an image of the repository) and a personality,
+An identity the instance declares, one file each in its repository: a short title (one line, optional: what the Agents page shows under the name, labelled « rôle » in the console), a description (optional, same status as the title: outside the kit, the prompt and the fingerprint, ADR 0091 D5),
 its instructions, its permissions (its skills, the tools it has, the tools it never has), its model and effort, its
 **department** (a label: no agent reports to another, ADR 0071). The core declares none: the instance writes them, copying the **templates** the core
 offers. The file is the whole of the agent: no board completes it, and it knows no template, no post and no board; a **post** names
 it, and what is particular to a post is that post's **brief** (ADR 0067). A post whose agent has no file is served by the **generic agent**. An agent plays **assignments**; it keeps no memory from
 one to another, and learns only when the Director asks it to read its assignments and to propose a new version of itself (ADR 0042).
+Its name, face and personality are not in its file: a **persona** plays it, which the **distribution** says (ADR 0096).
 French: *agent*.
-_Avoid_: Role (the former word, ADR 0067), persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
+_Avoid_: Role (the former word, ADR 0067), identity, worker, bot, subagent (Claude Code's)
+
+**Persona**:
+Who plays an **agent**: a name, a face (an **avatar**) and a personality, in one file of the instance, `personas/<word>.toml`, whose identity is its word, never an emitted id (ADR 0096, ADR 0076). One agent at a time. An agent plays no persona of its own file any more: the persona of the day is the one the **distribution** gives it, at each display and each launch, whatever its assignments were born under. An agent with none is shown by its title, its template's word, or « agent sans nom », and speaks without « Tu t'appelles » nor personality. French: *persona*.
+_Avoid_: Role, character, identity, profile
+
+**Distribution** (*distribution*):
+`cast.toml`, at the root of the instance: one line `<agent id> = "<word>"` per agent, saying which **persona** plays it. The instance's choice, never written in a pulled file. A line whose agent is gone (orphan), whose word has no file, or a persona two agents hold is signalled in the instance's attention and stops nothing. French: *distribution*.
+_Avoid_: Casting, binding, assignment (an agent's work, ADR 0042)
 
 **Library**:
 The instance's: everything it owes to the outside, written in `library.toml` (committed; `skills.toml` is read one more version, then migrated).
@@ -393,13 +402,13 @@ French: *sorte*.
 _Avoid_: Type (a card's, an artifact's), category
 
 **Avatar**:
-An image the instance keeps as `avatars/<word>.<ext>`: one file, no metadata, no folder around it, which an agent's `persona.face` cites
+An image the instance keeps as `avatars/<word>.<ext>`: one file, no metadata, no folder around it, which a **persona**'s `face` cites
 as it is. A raster image only (an `.svg` from outside is refused: it can carry script), 2 MiB at most. A source offers it at the same path;
 pulling it writes the file and an `[[avatar]]` line. Never overwritten (`EXISTS`). When the source moves, the Director sees both images
 side by side in the Library's Updates tab (the attention only points to it) and **replaces** (writes the new image, moves the line's version) or **keeps** (leaves the file,
 moves the version, so the signal ends): keeping is not ignoring a version, it records the last upstream version he saw (ADR 0088).
 French: *avatar*.
-_Avoid_: Picture, portrait, face (the agent's `persona.face` is the key that cites it), skin (the console's, not an avatar)
+_Avoid_: Picture, portrait, face (a persona's `face` is the key that cites it), skin (the console's, not an avatar)
 
 **Agent template**:
 A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the

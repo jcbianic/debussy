@@ -153,7 +153,7 @@ class Templates:
         _, text, agent, path = self._load(word, source)
         if made := self._from(source, path):
             raise self._exists(made)
-        face = agent.persona.face or ""
+        face = (agent.persona.face if agent.persona is not None else "") or ""
         missing = bool(face) and not self._has(face)
         name = face.removeprefix("avatars/")
         return AgentPreview(

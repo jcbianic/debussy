@@ -73,9 +73,10 @@ from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.documents import Documents
 from debussy.agent.folder import Folder
-from debussy.agent.identity import AGENTS, FORMER, Agent
+from debussy.agent.identity import AGENTS, FORMER, Agent, Persona
 from debussy.agent.library import Library
 from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
+from debussy.agent.personas import Personas
 from debussy.agent.store import AssignmentStore
 from debussy.agent.templates import Templates
 from debussy.agent.views import (
@@ -106,6 +107,7 @@ from debussy.agent.views import (
     Delegation,
     DepartmentView,
     Learning,
+    Miscast,
     NewAgent,
     Owned,
     Place,
@@ -190,7 +192,11 @@ class Assignments:
         self._places = places
         self._busy = threading.local()  # whether this thread is working out labels (`labels`)
         self._threads = {**(threads or {}), **d.OWN_THREADS}  # what each kind of thread says: the owners' and Agent's own
-        self._worked: tuple[_Stamp, _Personas] = ((), _Personas())  # the personas worked out, and the stamp of the files they come from
+        self._worked: tuple[_Stamp, _Stamp, _Personas] = (
+            (),
+            (),
+            _Personas(),
+        )  # the personas worked out, and the stamps of the files they come from
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._isolated = (
@@ -206,6 +212,9 @@ class Assignments:
             home,
             upstream=upstream,
         )  # the avatars pulled from the libraries (ADR 0088)
+        self.personas = Personas(
+            agents.parent if agents is not None else None
+        )  # who plays each agent: `cast.toml` and `personas/` (ADR 0096)
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
@@ -457,12 +466,11 @@ class Assignments:
                 f"aucune affectation de {id!r} à relire"
                 + (" n'est née de sa version d'aujourd'hui : relisez les dernières, ou toutes" if held else ""),
             )
-        agent = mine or Agent(id)
-        brief = learning.brief(id, agent.persona.name or id, self._file(id), chosen, req.among, req.last)
+        brief = learning.brief(id, self._persona_name(id), self._file(id), chosen, req.among, req.last)
         birth = Birth(
             role=learning.HR,
             owner=learning.owner(id),
-            title=f"Apprendre : {agent.persona.name or id}",
+            title=f"Apprendre : {self._persona_name(id)}",
             cwd=str(self._agents.parent) if self._agents is not None else "",
             brief=brief,
         )
@@ -586,8 +594,7 @@ class Assignments:
         if held is not None:
             return self.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         name = free(prefix, place, talks)
-        agent = mine or Agent(id)
-        born = opening_title(said) or clipped_title(f"Conversation avec {agent.persona.name or id}")
+        born = opening_title(said) or clipped_title(f"Conversation avec {self._persona_name(id)}")
         birth = (
             at.model_copy(update={"role": id, "thread": thread})
             if at is not None
@@ -1082,7 +1089,7 @@ class Assignments:
         owner where the chain of owners stops: a delegation is put aside with the work it serves."""
         e = a.entry
         reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
-        kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads) if e.agent else None
+        kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads, self._played(e.role)) if e.agent else None
         expects = Agent.from_kept(e.agent).expects(self._denied, reads) if e.agent else ()
         return LaunchTerms(
             at=self._at(a, current),
@@ -1114,10 +1121,11 @@ class Assignments:
     def face(self, id: str) -> Path:
         """The image the agent's persona names (`face`), in the instance's repository: NOT_FOUND when it names none or there is no such
         file, INVALID when it names no image, or a file outside the repository (through a link). Its file and that image alone are read."""
-        mine, error = self._declarations(d.checked_agent(id))
-        face = (mine or Agent(id)).persona.face
+        _, error = self._declarations(d.checked_agent(id))
+        persona = self._personas().persona.get(id)
+        face = persona.face if persona is not None else None
         if not face or self._agents is None:
-            raise not_found("NO_FACE", error or f"l'agent {id!r} n'a pas de visage : face, dans son [persona]")
+            raise not_found("NO_FACE", error or f"l'agent {id!r} n'a pas de visage : la persona qui le joue n'en nomme pas (face)")
         repository = self._agents.parent.resolve()
         path = (repository / face).resolve()
         if not identity.an_image(face) or not path.is_relative_to(repository):
@@ -1405,7 +1413,6 @@ class Assignments:
         agents = []
         for id in [*holders, *(r for r in played if r not in holders)]:
             mine = done.get(id, [])
-            instance, _ = self._declarations(id)
             h = holders.get(id)
             versions = [
                 ComparedVersion(number=n, **asdict(d.tally([x for x in mine if x.version == n])))
@@ -1414,7 +1421,7 @@ class Assignments:
             agents.append(
                 ComparedAgent(
                     agent=id,
-                    name=(instance or Agent(id)).persona.name or "",
+                    name=self._personas().persona_names.get(id, ""),
                     weight=h.weight if h else 0,
                     share=h.share if h else 0,
                     versions=versions,
@@ -1441,13 +1448,18 @@ class Assignments:
     def _organisation(self, played: set[str]) -> _Organisation:
         """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
         ids, keepers = sorted({*self._files(), *played}), self._keepers()
-        return _Organisation({id: self._declarations(id, keepers) for id in ids}, self.agent_names(ids))
+        return _Organisation({id: self._declarations(id, keepers) for id in ids}, self.agent_names(ids), self._personas())
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
         its files, and again only when `agents/` or one of its files changed (a `stat`, nothing opened); the lock is not held."""
         shown = self._personas().names
         return {id: shown[id] if id in shown else self._unfiled(id) for id in set(ids)}
+
+    def miscast(self) -> Miscast:
+        """What is wrong in the instance's cast (`cast.toml`, `personas/`), for the instance's attention: worked out with the names, a
+        `stat` each while no file changed. Nothing in it stops a launch."""
+        return self._personas().miscast
 
     def _persona_name(self, id: str) -> str:
         """What a person reads of the agent `id` (`agent_names`)."""
@@ -1458,14 +1470,18 @@ class Assignments:
         return identity.UNNAMED if is_issued(id) and self.templates.adopted(id) else id
 
     def _personas(self) -> _Personas:
-        """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_stamp`)."""
+        """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_stamp`, and
+        `Personas.stamp` for the cast and the personas)."""
         if self._agents is None:
             return _Personas()
-        stamp, worked = self._worked
-        if stamp and self._stamp([n for n, _ in stamp[2:]]) == stamp:
+        stamp, cast_stamp, worked = self._worked
+        if stamp and self._stamp([n for n, _ in stamp[2:]]) == stamp and self.personas.stamp() == cast_stamp:
             return worked
         files = self._files()
-        stamp = self._stamp(files)  # taken before the files are read: a change during the read is seen at the next call
+        stamp, cast_stamp = (
+            self._stamp(files),
+            self.personas.stamp(),
+        )  # taken before the files are read: a change during the read is seen at the next call
         agents: dict[str, Agent] = {}
         origins = self.templates.origins()  # the `template` line, else the file a source pulled it from: read once
         for id in files:
@@ -1473,14 +1489,19 @@ class Assignments:
                 agents[id] = self._read(id) or Agent(id)
             except DomainError, tomllib.TOMLDecodeError:
                 agents[id] = Agent(id)
-        shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, origins).items()}
+        day = self.personas.of(agents)  # the persona of the day of each agent: the only rule
+        shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, day, origins).items()}
         worked = _Personas(
             shown,
-            frozenset(id for id, a in agents.items() if a.persona.face),
-            {id: a.persona.title for id, a in agents.items() if a.persona.title},
-            {id: a.persona.description for id, a in agents.items() if a.persona.description},
+            frozenset(id for id, p in day.items() if p is not None and p.face),
+            {id: a.title for id, a in agents.items() if a.title},
+            {id: a.description for id, a in agents.items() if a.description},
+            {id: p for id, p in day.items() if p is not None},
+            {id: p.name for id, p in day.items() if p is not None and p.name},
+            {id: p.word for id, p in day.items() if p is not None and p.word},
+            self.personas.miscast(agents),
         )
-        self._worked = (stamp, worked)
+        self._worked = (stamp, cast_stamp, worked)
         return worked
 
     def _stamp(self, files: Sequence[str]) -> _Stamp:
@@ -1566,19 +1587,24 @@ class Assignments:
         (`_translation`)."""
         if role is None or birth is None:
             return None
-        return self._translation(role, birth.cwd, self._reads if birth.read_only else None)
+        return self._translation(role, birth.cwd, self._reads if birth.read_only else None, self._played(role.id))
 
-    def _translation(self, role: Agent, cwd: str, reads: Sequence[str] | None = None) -> Kit:
+    def _played(self, id: str) -> Persona | None:
+        """Who plays the agent `id` today (`Personas.of`): the files of now, never what an assignment kept (ADR 0096)."""
+        return self._personas().persona.get(id)
+
+    def _translation(self, role: Agent, cwd: str, reads: Sequence[str] | None = None, persona: Persona | None = None) -> Kit:
         """The kit of `role`, in the words of no harness: its own skills alone when the brick isolates its sessions (ADR 0066: its `skills`
         are then the folders of those installed, not a list of names), what its definition says otherwise. Files are read, and written
-        when what they say changed: never with the lock held. `reads`: given, the agent is read-only (`Agent.kit`)."""
+        when what they say changed: never with the lock held. `reads`: given, the agent is read-only (`Agent.kit`); `persona`: who plays it
+        now."""
         if not self._isolated:
-            return role.kit(self._denied, reads)
+            return role.kit(self._denied, reads, persona)
         where = cwd or (str(self._agents.parent) if self._agents is not None else "")
         isolation = self.skills.isolation(role, where)
         return (
             replace(role, skills=None)
-            .kit(self._denied, reads)
+            .kit(self._denied, reads, persona)
             .model_copy(update={"isolated": True, "folders": isolation.folders, "context_file": isolation.context})
         )
 
@@ -1706,8 +1732,9 @@ class Assignments:
 class _Organisation:
     """The agents known, each as the instance declares it,"""
 
-    def __init__(self, declared: dict[str, tuple[Agent | None, str]], names: Mapping[str, str]):
+    def __init__(self, declared: dict[str, tuple[Agent | None, str]], names: Mapping[str, str], personas: _Personas | None = None):
         self.declared = declared
+        self.personas = personas or _Personas()
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
         self.department = {id: a.department or "" for id, a in agents.items()}
         self.names = dict(names)  # what a person reads of each, `Assignments.agent_names`
@@ -1715,7 +1742,9 @@ class _Organisation:
     def view(self, id: str, assignments: int, cost_usd: float, missing: Sequence[str] = ()) -> AgentView:
         """The agent `id` as declared, with how many assignments play it and what they cost."""
         mine, error = self.declared[id]
-        return AgentView.of(id, mine, error, assignments, cost_usd, self.names[id], missing)
+        return AgentView.of(
+            id, mine, error, assignments, cost_usd, self.names[id], missing, self.personas.persona.get(id), self.personas.cast.get(id, "")
+        )
 
 
 _GOING = ("starting", "running")
@@ -1735,8 +1764,12 @@ class _Personas:
 
     names: dict[str, str] = field(default_factory=dict)
     faced: frozenset[str] = frozenset()
-    titles: dict[str, str] = field(default_factory=dict)  # the role of those that write one (`persona.title`)
+    titles: dict[str, str] = field(default_factory=dict)  # the role of those that write one (`title`)
     descriptions: dict[str, str] = field(default_factory=dict)
+    persona: dict[str, Persona] = field(default_factory=dict)  # the persona of the day of each agent that has one (`Personas.of`)
+    persona_names: dict[str, str] = field(default_factory=dict)  # its name, for those whose persona has one
+    cast: dict[str, str] = field(default_factory=dict)  # the word `cast.toml` gives each agent it has a line for
+    miscast: Miscast = field(default_factory=Miscast)
 
 
 def _stat(path: Path) -> tuple[int, int] | None:

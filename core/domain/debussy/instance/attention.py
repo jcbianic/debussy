@@ -25,6 +25,9 @@
         unfilled        info   agents hold posts with no file: a template to pull —
         template_changed info  avatars the instance pulled changed in their library    library (the tab Updates shows
                                (one line: their `count` and `names`)            them side by side, replace or keep)
+        miscast         info   the cast (`cast.toml`) is wrong: a line of an agent    —
+                               gone, a persona with no file, one two agents hold, a
+                               file that does not read (the personas in `names`, the reading error in `why`; ADR 0096)
 
 An empty list: nothing waits. An attention carries facts, not sentences: the console words it in the reader's language from the `kind`
 and the facts (`why` is the one text, written by another module, shown as it comes: a reading error, the cycle's `why`, the reason
@@ -38,7 +41,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from debussy.account import Closed
-from debussy.agent import AvatarView, Unfilled
+from debussy.agent import AvatarView, Miscast, Unfilled
 from debussy.kernel.instance import Instance, Ports
 from debussy.kernel.views import View
 
@@ -84,6 +87,7 @@ class Attention(View):
         "no_session",
         "unfilled",
         "template_changed",
+        "miscast",
     ]
     tone: Literal["bad", "warn", "info"]
     act: Act = ""
@@ -101,7 +105,9 @@ class Attention(View):
     updatable: bool = False  # behind: the console may update it
     changes: list[Change] = Field(default_factory=list)  # changed: the fields that differ
     unfilled: list[Unfilled] = Field(default_factory=list)  # unfilled: the agents, with their posts
-    names: list[str] = Field(default_factory=list)  # template_changed: the avatars' file names
+    names: list[str] = Field(
+        default_factory=list
+    )  # template_changed: the avatars' file names; miscast: the personas in cause (words, never an id); miscast: the personas in cause
     window: str = ""  # quota: the window that reopens last (five_hour, seven_day…)
     until: str = ""  # quota: when it does; "" no end is known
     ledger: int = 0  # ledger_mismatch: the ledger's version, and the version this code reads
@@ -176,6 +182,7 @@ def attention(
     update: UpdateCheck | None,
     unfilled: Sequence[Unfilled] = (),
     avatars: Sequence[AvatarView] = (),
+    miscast: Miscast | None = None,
     ledger: int = 0,
     reads: int = 0,
     pace_held: str = "",
@@ -227,4 +234,7 @@ def attention(
         out.append(Attention(kind="unfilled", tone="info", count=len(unfilled), unfilled=list(unfilled)))
     if moved := [a.name for a in avatars]:
         out.append(Attention(kind="template_changed", tone="info", act="library", count=len(moved), names=moved))
+    if miscast is not None and not miscast.empty:
+        words = sorted({*miscast.orphans, *miscast.unknown, *miscast.doubles})
+        out.append(Attention(kind="miscast", tone="info", names=words, why=miscast.unreadable))
     return out

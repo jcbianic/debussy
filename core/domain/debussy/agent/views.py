@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validat
 
 from debussy.agent import model as d
 from debussy.agent import rewording
-from debussy.agent.identity import Agent
+from debussy.agent.identity import Agent, Persona
 from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
@@ -295,12 +295,15 @@ class AgentView(View):
 
     id: str
     declared_by: list[str]  # `instance` when its file declares it, none otherwise
-    name: str = ""  # its persona's
+    name: str = ""  # the name of its persona of the day
+    persona: str = ""  # the word of the persona `cast.toml` gives it, '' when it has no line (the former block has no word)
     shown: str = ""  # what a person reads of it: its name, else its template's word, never its id (`Assignments.agent_names`)
-    face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
+    face: str = (
+        ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`), its persona's of the day
+    )
     personality: str = ""
-    title: str = ""  # its persona's short line, "" when it writes none: nothing is made up
-    description: str = ""  # its persona's few lines, "" when it writes none
+    title: str = ""  # its short line, "" when it writes none: nothing is made up
+    description: str = ""  # its few lines, "" when it writes none
     instructions: str = ""
     brief: str = ""  # what its session is told first, before the data of its birth
     model: str = ""
@@ -327,18 +330,22 @@ class AgentView(View):
         cost_usd: float,
         shown: str = "",
         skills_missing: Sequence[str] = (),
+        persona: Persona | None = None,
+        cast: str = "",
     ) -> AgentView:
-        """The role `id` as the instance declares it (None: not declared there)."""
+        """The role `id` as the instance declares it (None: not declared there), played by `persona` (the day's, `cast` its word)."""
         r = instance or Agent(id)
+        p = persona or Persona()
         return cls(
             id=id,
             declared_by=["instance"] if instance is not None else [],
-            name=r.persona.name or "",
+            name=p.name,
+            persona=cast,
             shown=shown,
-            face=r.persona.face or "",
-            personality=r.persona.personality or "",
-            title=r.persona.title or "",
-            description=r.persona.description or "",
+            face=p.face or "",
+            personality=p.personality or "",
+            title=r.title or "",
+            description=r.description or "",
             instructions=(r.instructions or "").strip(),
             brief=(r.brief or "").strip(),
             model=r.model or "",
@@ -800,6 +807,21 @@ class Unfilled(View):
 
     agent: str
     posts: list[str]
+
+
+class Miscast(View):
+    """What is wrong in the instance's cast (`cast.toml`, ADR 0096), in the words of the personas, never an id: `orphans`, the personas whose
+    line names an agent that is gone; `unknown`, the words of a line that have no file; `doubles`, the personas two agents hold; `unreadable`,
+    why a file does not read (`cast.toml` or a persona's), empty when all read."""
+
+    orphans: list[str] = []
+    unknown: list[str] = []
+    doubles: list[str] = []
+    unreadable: str = ""
+
+    @property
+    def empty(self) -> bool:
+        return not (self.orphans or self.unknown or self.doubles or self.unreadable)
 
 
 class SkillSource(View):

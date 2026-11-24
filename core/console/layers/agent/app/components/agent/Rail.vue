@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // An agent's rail: who it presents itself as (its face, its name, its short title, its personality), what it may do (who declares it, its model and
 // effort, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
-// of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when it names none; an image that does not load is not drawn.
+// of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when its persona of the day names none (or it does not load): its initial is drawn then, as the badge does.
 import type { AgentPost, AgentView } from "../../utils/assignments";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 
@@ -30,6 +30,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
   <BaseFold name="agent-rail-persona" :title="$t('agent.rail.persona')" icon="i-lucide-user-round">
     <div class="agent-persona" data-test="agent-persona">
       <img v-if="face && !broken" class="agent-face" :src="face" :alt="$t('agent.rail.faceOf', { name: agent.shown })" data-test="agent-face" @error="broken = true">
+      <span v-else class="agent-face agent-face-initial" aria-hidden="true" data-test="agent-initial">{{ agent.shown.charAt(0).toUpperCase() }}</span>
       <template v-if="agent.name || agent.personality">
         <b v-if="agent.name">{{ agent.shown }}</b>
         <p v-if="agent.personality">{{ agent.personality }}</p>

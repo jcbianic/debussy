@@ -1,6 +1,6 @@
 # ADR 0067 — L'agent simplifié : une identité, rien d'autre ; le poste porte son brief
 
-**Statut** : proposé (2026-11-17) ; amendé par l'ADR 0071 (D1 : `reports_to` n'est plus une clé du fichier) ; amendé par l'ADR 0091 (D1 : le persona accepte `title`), carte 24 de l'instance medicis, volet A, en attente de la confirmation du Directeur. Les mots du
+**Statut** : proposé (2026-11-17) ; amendé par l'ADR 0071 (D1 : `reports_to` n'est plus une clé du fichier) ; amendé par l'ADR 0091 (D1 : le persona accepte `title`) ; amendé par l'ADR 0096 (le format de l'agent perd `[persona]` et gagne `title` et `description` au premier niveau), carte 24 de l'instance medicis, volet A, en attente de la confirmation du Directeur. Les mots du
 Directeur : « l'agent effectif ne sait pas ce qu'est un template » ; « fonction et poste semblent redondants » ; « "guide de board"
 disparaît comme notion : le texte propre au board est le brief du poste, et il n'entre en jeu qu'à l'affectation ». Amende l'ADR 0032
 (les couches, D2 ; le complément de board, D1 ; la fonction, D3 ; la traduction par template, D6 bis) et l'ADR 0042 (la fonction de
@@ -75,3 +75,9 @@ Le même mouvement vaut pour `docs/examples/*.toml` et le board `meta` du core.
 - **Un « guide de board » que l'agent lit** : une notion de plus ; le texte est le brief du poste, donné à l'affectation.
 - **Garder `function` en information** : un mot sans effet qu'un fichier et un board pourraient contredire.
 - **Garder `template = "<id>@<n>"` en note** : une trace d'un lien que l'agent n'a plus à connaître.
+
+## Amendement (ADR 0096, carte 167, 2026-11-24)
+
+Le format de l'agent perd `[persona]` et gagne `title` et `description` au premier niveau (hors version, hors kit). Le nom, le visage et la
+personnalité sont ceux d'une persona (`personas/<mot>.toml`) que `cast.toml` associe à l'agent. L'ancien bloc `[persona]` est lu encore une
+version, là où `cast.toml` n'a pas de ligne.

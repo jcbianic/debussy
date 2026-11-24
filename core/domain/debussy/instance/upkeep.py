@@ -60,6 +60,7 @@ from debussy.agent import (
     Attachment,
     AvatarView,
     Birth,
+    Miscast,
     Unfilled,
     agent_fiche,
 )
@@ -217,6 +218,10 @@ class Upkeep:
     def avatars(self) -> list[AvatarView]:
         """The avatars pulled whose image changed in their library (what the attention says, one line each)."""
         return self._agents.avatars.updates()
+
+    def miscast(self) -> Miscast:
+        """What is wrong in the instance's cast (what the attention says, one line)."""
+        return self._agents.miscast()
 
     def state(self) -> UpkeepState:
         st = UpkeepState(
