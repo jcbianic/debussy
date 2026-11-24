@@ -2,6 +2,9 @@
 
 import json
 
+import typer
+import typer.main
+from typer.core import TyperGroup
 from typer.testing import CliRunner
 
 from debussy.kernel.caller import DIRECTOR
@@ -161,3 +164,30 @@ def test_a_session_may_not_pull_from_a_source(world, monkeypatch, remote, spawn)
     r = run.invoke(debussy.app, ["instance", "agents", "pull", "--template", "ravel", "--source", "acme/templates", "--yes"])
     assert r.exit_code == 3
     assert not list((world.folder.parent / "agents").glob("*.toml"))
+
+
+def test_commands_walks_a_group_that_serves_its_commands_by_get_command(monkeypatch):
+    from debussy_cli import app as root_module
+    from debussy_cli.instance_agents import commands
+
+    one = typer.Typer(add_completion=False)
+
+    @one.command("show")
+    def show(id: str = typer.Option("", "--id")): ...
+
+    leaf = typer.main.get_command(one)  # a command alone: typer builds it as itself
+
+    class Serving(TyperGroup):
+        def list_commands(self, ctx):
+            return ["show"]
+
+        def get_command(self, ctx, name):
+            return leaf
+
+    toy = Serving(name="toy")
+    assert not toy.commands  # nothing in `.commands`
+    root = TyperGroup(name="root")
+    root.add_command(toy)
+    monkeypatch.setattr(root_module, "app", object())
+    monkeypatch.setattr("debussy_cli.instance_agents.get_command", lambda _app: root)
+    assert commands() == {"toy": [], "toy show": ["--id"]}

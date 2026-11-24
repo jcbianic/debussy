@@ -11,15 +11,17 @@ import functools
 import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import pydantic
 import typer
 from pydantic import BaseModel
 
-from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found
+
+if TYPE_CHECKING:
+    from debussy.build import Debussy
 
 EXIT = {Kind.NOT_FOUND: 1, Kind.INVALID: 2, Kind.REFUSED: 3}
 

@@ -18,61 +18,157 @@
     debussy director …    the Director's login, which the console's door asks: password (director.py, ADR 0027)
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
+The root is lazy (LazyGroup): TABLE names each command, its module and its short help, in the order `debussy -h` lists them, and a
+command's module is imported only when it is asked for. Importing this module loads no noun and no brick (test_cli_root.py); a new command is a line of TABLE.
+
 Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state).
 For an instance, the command first goes to the Debussy it runs on this machine: a dev instance's checkout, or the version it pins (relay.py)."""
 
 from __future__ import annotations
 
+import copy
+import importlib
 import sys
+from typing import Any, NamedTuple
 
 import typer
+from typer import _click
+from typer.core import TyperCommand, TyperGroup
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy_cli import (
-    account,
-    agent,
-    board,
-    card,
-    checkout,
-    director,
-    host,
-    instance,
-    journal,
-    library,
-    relay,
-    run,
-    session,
-    skill,
-    start,
-    wiring,
-)
+from debussy_cli import relay, wiring
 from debussy_cli.common import declared, guarded
+
+
+class Entry(NamedTuple):
+    """One command of the root: where to import it from, its short help, and whether it is a noun (a Typer) or a verb (a function)."""
+
+    module: str
+    attr: str
+    help: str
+    noun: bool
+
+
+def _verb(module: str, attr: str, help: str) -> Entry:
+    return Entry(module, attr, help, False)
+
+
+def _noun(module: str, attr: str, help: str) -> Entry:
+    return Entry(module, attr, help, True)
+
+
+# name -> entry, in the order `debussy -h` lists them, except `whoami` (below, in this file), listed after the verbs and before the nouns.
+# The help of an entry is the first paragraph of its command's help, line breaks kept (rich draws them), which the root's help draws, kept equal by test_every_entry_of_the_table_loads_under_its_name.
+TABLE: dict[str, Entry] = {
+    "start": _verb(
+        "start",
+        "start",
+        "Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C or `debussy stop`.",
+    ),
+    "stop": _verb(
+        "start",
+        "stop",
+        "Stop the `debussy start` that is up, as Ctrl-C would: the gateway and the console with it. Nothing up is not an error.",
+    ),
+    "init": _verb("instance", "init", "Create an instance: its debussy.toml and a pyproject.toml that pins this Debussy."),
+    "test": _verb(
+        "checkout",
+        "run_tests",
+        "Run the steps to pass before pushing, in this repository's tree: the board's (`[[test]]`), else Debussy's own. A light step runs\nhere, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's\nfast track: the checks under a minute, the full suite left for later; it measures nothing. For a long suite (a tool call has a time\nlimit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`.",
+    ),
+    "update": _noun(
+        "checkout",
+        "update_app",
+        "Debussy's updates: check (the versions published above the running one), apply (this checkout brought up to date).",
+    ),
+    "session": _noun("session", "app", "Sessions: tell one (it starts, resumes or queues as needed), read, list, stop, archive."),
+    "assignment": _noun("agent", "app", "Assignments: a role held for an owner, played by sessions. List them, read one."),
+    "agent": _noun("agent", "agents", "Agents: who the instance declares, one file each in its `agents/`. List them, read one."),
+    "skills": _noun("skill", "skills", "The instance's skills: pulled from its libraries, or its own in skills/."),
+    "library": _noun("library", "app", "What the instance pulls from repositories: its sources."),
+    "board": _noun(
+        "board",
+        "app",
+        "Boards: ask for one, check a definition, read, list, edit, set its look, tell its steward, note its journal, its clone, its issue groups, its capacity, its routines.",
+    ),
+    "card": _noun(
+        "card",
+        "app",
+        "Cards: create one or arm one from an issue, read, list, change its state, archive, unarchive, deposit an artifact (a file or a link), take a decision, answer a question, write to its journal, tell or relaunch its handler, say where it is.",
+    ),
+    "host": _noun("host", "app", "The machine Debussy runs on: its measures now, and their history."),
+    "journal": _noun("journal", "app", "The lines at a scope: a card's, a board's, the instance's."),
+    "run": _noun(
+        "run",
+        "app",
+        "The line of long commands: queue one with `debussy run -- <command>`, see what waits and what ran. Heavy commands (the full suite, e2e, builds) go through the line, not bare; past two minutes of a tool call, `--detach`, then `debussy run wait --id N` and `debussy run output --id N`. A guard against forgetting, not a boundary: nothing stops a command from running outside it.",
+    ),
+    "instance": _noun("instance", "app", "The instance Debussy runs for: its definition (debussy.toml) and the versions."),
+    "account": _noun("account", "app", "The Claude Code account the sessions run under: see it, log in, log out, expect one."),
+    "director": _noun("director", "app", "The Director's login: the name and the password the console's door asks."),
+}
+
+
+def load(name: str) -> _click.Command:
+    """The real command of a table entry, built as `add_typer` builds it: a child of a throwaway root with no completion (`get_command` of
+    a module's Typer alone would add `--install-completion`, and would reduce a Typer holding one command to that command)."""
+    entry = TABLE[name]
+    thing = getattr(importlib.import_module(f"debussy_cli.{entry.module}"), entry.attr)
+    root = typer.Typer(add_completion=False)
+    root.callback()(lambda: None)  # a root with a callback stays a group, whatever it holds
+    if entry.noun:
+        root.add_typer(thing, name=name)
+    else:
+        root.command(name)(thing)
+    group = typer.main.get_command(root)
+    assert isinstance(group, TyperGroup)
+    return group.commands[name]
+
+
+class LazyGroup(TyperGroup):
+    """The root group: it lists the table's commands and imports one only when it is asked for, so that `import debussy_cli.app` loads no
+    noun. `get_command` gives the real command, cached; the commands registered here (`whoami`) are served as any group's."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._loaded: dict[str, _click.Command] = {}
+
+    def list_commands(self, ctx: _click.Context) -> list[str]:
+        own = super().list_commands(ctx)
+        verbs = [n for n, e in TABLE.items() if not e.noun]
+        nouns = [n for n, e in TABLE.items() if e.noun]
+        return [*verbs, *own, *nouns]
+
+    def get_command(self, ctx: _click.Context, cmd_name: str) -> _click.Command | None:
+        if cmd_name not in TABLE:
+            return super().get_command(ctx, cmd_name)
+        if cmd_name not in self._loaded:
+            self._loaded[cmd_name] = load(cmd_name)
+        return self._loaded[cmd_name]
+
+    def format_help(self, ctx: _click.Context, formatter: _click.HelpFormatter) -> None:
+        """The root's help is drawn from the table, which holds each command's name and short help: no module is imported for it
+        (`-h`, and `no_args_is_help`, which comes here too). The group drawn is a copy of this one whose commands are stubs."""
+        shown = copy.copy(self)
+        shown.__class__ = TyperGroup  # type: ignore[assignment]
+        shown.commands = {n: TyperCommand(n, help=TABLE[n].help) if n in TABLE else self.commands[n] for n in self.list_commands(ctx)}
+        TyperGroup.format_help(shown, ctx, formatter)
+
 
 app = typer.Typer(
     name="debussy",
+    cls=LazyGroup,
     help="debussy: start, stop, update, test; a noun per brick (session, board, card, host, run); the instance; the account; the Director.",
     no_args_is_help=True,
     add_completion=False,
     context_settings={"help_option_names": ["-h", "--help"]},
 )
-app.command()(start.start)
-app.command()(start.stop)
-app.command("init")(instance.init)
-app.add_typer(checkout.update_app, name="update")
-app.command("test")(checkout.run_tests)
-app.add_typer(session.app, name="session")
-app.add_typer(agent.app, name="assignment")
-app.add_typer(agent.agents, name="agent")
-app.add_typer(skill.skills, name="skills")
-app.add_typer(library.app, name="library")
-app.add_typer(board.app, name="board")
-app.add_typer(card.app, name="card")
-app.add_typer(host.app, name="host")
-app.add_typer(journal.app, name="journal")
-app.add_typer(run.app, name="run")
-app.add_typer(instance.app, name="instance")
-app.add_typer(account.app, name="account")
-app.add_typer(director.app, name="director")
+
+
+@app.callback()
+def root() -> None:
+    """No behaviour of its own: a callback keeps the root a group, since `whoami` is the one command registered here and Typer would
+    reduce a Typer holding one command to that command."""
 
 
 @app.command()

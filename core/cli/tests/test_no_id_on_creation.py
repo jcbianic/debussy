@@ -3,20 +3,23 @@ the gateway takes has an `id` field."""
 
 import typer
 import typer.main
+from typer.core import TyperGroup
 
 from debussy_cli import app as debussy
 
 CREATING = ("create", "pull")
 
 
-def creators_with_an_id(command, path: tuple[str, ...] = ()) -> tuple[list[str], list[str]]:
+def creators_with_an_id(command, path: tuple[str, ...] = (), ctx: typer.Context | None = None) -> tuple[list[str], list[str]]:
     """The creating verbs found under `command` (their paths) and those among them that declare `--id`."""
     found: list[str] = []
     wrong: list[str] = []
-    if hasattr(command, "commands"):  # typer builds its own click: a group is read by what it holds
-        for name, sub in command.commands.items():
-            f, w = creators_with_an_id(sub, (*path, name))
-            found, wrong = found + f, wrong + w
+    ctx = ctx or typer.Context(command)
+    if isinstance(command, TyperGroup):  # a group is read by what it serves: list_commands and get_command, not `.commands`
+        for name in command.list_commands(ctx):
+            if (sub := command.get_command(ctx, name)) is not None:
+                f, w = creators_with_an_id(sub, (*path, name), typer.Context(sub, info_name=name, parent=ctx))
+                found, wrong = found + f, wrong + w
     elif path and path[-1] in CREATING:
         found.append(" ".join(path))
         if any("--id" in p.opts or "--id" in p.secondary_opts for p in command.params):
@@ -43,6 +46,30 @@ def test_the_guard_fails_when_a_creating_verb_takes_an_id():
     root.add_typer(board, name="board")
     root.command("noop")(lambda: None)
     assert creators_with_an_id(typer.main.get_command(root)) == (["board create"], ["board create"])
+
+
+def _leaf(option: str):
+    """A command alone, which typer builds as itself, with one option."""
+    one = typer.Typer(add_completion=False)
+
+    @one.command("create")
+    def create(id: str = typer.Option("", option)): ...
+
+    return typer.main.get_command(one)
+
+
+def test_the_guard_walks_a_group_that_serves_its_commands_by_get_command():
+    class Serving(TyperGroup):
+        def list_commands(self, ctx):
+            return ["create"]
+
+        def get_command(self, ctx, name):
+            return _leaf("--id")
+
+    assert not Serving(name="board").commands  # nothing in `.commands`
+    root = TyperGroup(name="root")
+    root.add_command(Serving(name="board"))
+    assert creators_with_an_id(root) == (["board create"], ["board create"])
 
 
 def test_no_body_of_a_creation_the_gateway_takes_has_an_id(contract):
