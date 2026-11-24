@@ -25,7 +25,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from math import isqrt
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 from debussy.agent import conversation
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -195,6 +195,22 @@ class Placed(Protocol):
     def born_at(self) -> str: ...
     @property
     def id(self) -> int: ...
+
+
+class Beneath(NamedTuple):
+    """An assignment reached below an owner (`root`, as the caller wrote it), as `Assignments.reach` reads it: only what it shows."""
+
+    root: str
+    depth: int
+    parent: str
+    id: int
+    name: str
+    role: str
+    born_at: str
+
+    @property
+    def key(self) -> str:
+        return f"assignment:{self.id}"
 
 
 def reached_order[P: Placed](found: Sequence[P]) -> list[P]:

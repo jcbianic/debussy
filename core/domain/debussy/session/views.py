@@ -18,7 +18,7 @@ from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
 from debussy.kernel.views import View
 from debussy.session import model as d
-from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus
+from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus, Working
 
 
 class Kit(BaseModel):
@@ -321,17 +321,16 @@ class SessionState:
         return self.status in d.LIVE
 
     @classmethod
-    def of(cls, x: Listed) -> SessionState:
-        s = x.entry
+    def of(cls, x: Working) -> SessionState:
         return cls(
-            id=s.id,
-            name=s.name,
-            owner=key(s.owner),
-            role=s.role,
-            status=s.status,
-            started_at=s.started_at,
-            ended_at=s.ended_at,
-            archived=s.archived,
+            id=x.id,
+            name=x.name,
+            owner=x.owner,
+            role=x.role,
+            status=x.status,
+            started_at=x.started_at,
+            ended_at=x.ended_at,
+            archived=x.archived,
             pending=x.pending,
             pending_since=x.pending_since,
             tree_active=x.tree_active,
@@ -339,7 +338,7 @@ class SessionState:
             tree_cost_usd=x.tree_cost,
             failure=x.failure,
             cut_at=x.cut_at,
-            label=s.name,
+            label=x.name,
         )
 
 

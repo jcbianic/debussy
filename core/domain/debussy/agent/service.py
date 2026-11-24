@@ -1217,7 +1217,10 @@ class Assignments:
         held: dict[str, dict[int | None, list[SessionState]]] = {o: {} for o in parsed}
         for root, aid, sid in links:
             held[root].setdefault(aid, []).append(states[sid])
-        mine = {o: d.reached_order([_Reaching(o, level, parent, a) for r, level, parent, a in found if r == o]) for o in parsed}
+        beneath: dict[str, list[d.Beneath]] = {o: [] for o in parsed}
+        for x in found:
+            beneath[x.root].append(x)  # grouped once: not a pass over `found` per owner
+        mine = {o: d.reached_order(x) for o, x in beneath.items()}
         own = {a.key for x in mine.values() for a in x if a.depth == 0}
         said = self.labels(sorted(own)) if own else {}  # one ask for every owner: only the sessions its own assignments hold
         result: dict[str, Reach] = {}
@@ -1225,15 +1228,15 @@ class Assignments:
             reached = []
             for a in reaching:
                 sessions = held[root].get(a.id, [])
-                if a.depth == 0 and (current := d.held(sessions, a.listed.entry.role)) is not None and a.key in said:
+                if a.depth == 0 and (current := d.held(sessions, a.role)) is not None and a.key in said:
                     sessions = [replace(s, label=said[a.key]) if s is current else s for s in sessions]
                 reached.append(
                     Reached(
                         depth=a.depth,
                         key=a.key,
-                        name=a.listed.entry.name,
-                        role=a.listed.entry.role,
-                        archived=a.listed.sessions > 0 and a.listed.live == 0,
+                        name=a.name,
+                        role=a.role,
+                        archived=bool(sessions) and all(s.archived for s in sessions),
                         id=a.id,
                         born_at=a.born_at,
                         parent=a.parent,
@@ -1651,28 +1654,6 @@ class _Organisation:
 
 
 _GOING = ("starting", "running")
-
-
-@dataclass(frozen=True)
-class _Reaching:
-    """An assignment reached below an owner, as `model.reached_order` reads it."""
-
-    root: str
-    depth: int
-    parent: str
-    listed: Listed
-
-    @property
-    def key(self) -> str:
-        return _own(self.listed)
-
-    @property
-    def id(self) -> int:
-        return self.listed.entry.id or 0
-
-    @property
-    def born_at(self) -> str:
-        return self.listed.entry.born_at
 
 
 def _own(a: Listed) -> str:

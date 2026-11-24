@@ -531,7 +531,7 @@ class Sessions:
         above reads often. An id that answers to no session is left out."""
         with self._lock:
             found = self._store.states(ids)
-        return {x.entry.id: SessionState.of(x) for x in found}
+        return {x.id: SessionState.of(x) for x in found}
 
     def by_model(self, owners: Sequence[str]) -> CostByModel:
         """What the sessions these owners hold (`<kind>:<ref>`) cost, with every session below them, split by model and by family:

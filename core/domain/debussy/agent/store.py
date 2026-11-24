@@ -17,7 +17,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.agent.model import AssignmentEntry, Listed, Owner, ProposalEntry
+from debussy.agent.model import AssignmentEntry, Beneath, Listed, Owner, ProposalEntry
 from debussy.kernel.caller import Caller, CallerKind
 from debussy.kernel.sqlite import Ledger
 
@@ -356,15 +356,14 @@ class AssignmentStore:
             for r in rows
         ]
 
-    def reach(
-        self, owners: Sequence[tuple[str, Owner]], depth: int
-    ) -> tuple[list[tuple[str, int, str, Listed]], list[tuple[str, int | None, str]]]:
+    def reach(self, owners: Sequence[tuple[str, Owner]], depth: int) -> tuple[list[Beneath], list[tuple[str, int | None, str]]]:
         """What each owner (`root`, its owner) reaches down to `depth` levels (0 for its own assignments): its assignments, as
-        `(root, depth, parent, listed)`, and the sessions of those assignments and those given to the owner by hand, archived ones
-        too, newest first, as `(root, assignment id or None, session id)`. Two reads, whatever the number of owners and levels."""
+        `Beneath`, and the sessions of those assignments and those given to the owner by hand, archived ones too, newest first, as
+        `(root, assignment id or None, session id)`. Two reads, whatever the number of owners and levels; no count, no cost."""
         given = json.dumps([[root, o.kind, o.ref] for root, o in owners])
         found = self._db.execute(
-            f"{_REACH} SELECT d.root, d.depth, d.parent, a.*, {_COLUMNS} JOIN d ON d.id = a.id", (given, depth - 1)
+            f"{_REACH} SELECT d.root, d.depth, d.parent, a.id, a.name, a.role, a.born_at FROM d JOIN assignments a ON a.id = d.id",
+            (given, depth - 1),
         ).fetchall()
         links = self._db.execute(
             f"{_REACH} SELECT d.root AS root, d.id AS aid, s.id AS sid, s.started_at AS at, s.rowid AS n FROM d CROSS JOIN sessions s"
@@ -373,7 +372,7 @@ class AssignmentStore:
             " ORDER BY at DESC, n DESC",
             (given, depth - 1),
         ).fetchall()
-        return [(r["root"], r["depth"], r["parent"], _load(r)) for r in found], [(r["root"], r["aid"], r["sid"]) for r in links]
+        return [Beneath(*r) for r in found], [(r[0], r[1], r[2]) for r in links]
 
     def measured(self, ids: Sequence[int]) -> dict[int, tuple[float, list[tuple[str, str | None]]]]:
         """For each assignment, what its tree cost (its sessions, their sub-sessions, its delegations' at any depth) and its runs, as

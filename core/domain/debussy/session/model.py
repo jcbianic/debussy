@@ -15,7 +15,7 @@ import mimetypes
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Literal, get_args
+from typing import TYPE_CHECKING, Literal, NamedTuple, get_args
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import seconds
@@ -319,6 +319,26 @@ class SessionEntry:
     @property
     def launch_args(self) -> tuple[str, ...]:
         return tuple(json.loads(self.args)) if self.args else ()
+
+
+class Working(NamedTuple):
+    """What `SessionStore.states` reads of a session, the narrow shape a brick above needs (`SessionState`): no entry, no counts."""
+
+    id: str
+    name: str
+    owner: str  # its owner as `kernel.caller.key` says it
+    role: str
+    status: SessionStatus
+    started_at: str
+    ended_at: str | None
+    archived: bool
+    pending: int
+    pending_since: str
+    tree_active: int
+    tree_pending: int
+    tree_cost: float
+    failure: str
+    cut_at: str
 
 
 @dataclass(frozen=True)
