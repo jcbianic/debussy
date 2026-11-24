@@ -239,6 +239,7 @@
     },
     "palettes": {
       "kind": "Palettes",
+      "count": "{n} palette | {n} palettes",
       "parent": "Bibliothèque",
       "back": "Retour à la Bibliothèque",
       "reading": "Lecture des palettes…",

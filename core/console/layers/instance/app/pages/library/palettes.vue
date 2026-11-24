@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Orchestrator: the palettes the Library offers (ADR 0093, D3), a kind of the page Library that this layer declares (`library` in its meta: the
-// Library's selector links to it, naming no brick). A palette offered is seen on its screen of trust (written nowhere), then pulled at the version
+// Library's selector offers it, counted, naming no brick). A palette offered is seen on its screen of trust (written nowhere), then pulled at the version
 // shown; a pulled one is chosen in the appearance. Read when shown, never polled: useInstancePalettes alone reads and acts.
 import type { PaletteOffer } from "../../utils/palettes";
 
-definePageMeta({ crumbs: [{ label: tk("instance.palettes.parent"), to: "/library" }, { label: tk("instance.palettes.kind") }], library: { label: tk("instance.palettes.kind"), order: 110 } });
+definePageMeta({ crumbs: [{ label: tk("instance.palettes.parent"), to: "/library" }, { label: tk("instance.palettes.kind") }], library: { label: tk("instance.palettes.kind"), order: 110, kinds: { palette: tk("instance.palettes.count") } } });
 const { t } = useI18n();
 const lib = useInstancePalettes();
 const screen = ref<PaletteOffer | null>(null);

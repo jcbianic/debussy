@@ -335,7 +335,7 @@
       "kindAvatars": "Avatars ({n})",
       "kindAgents": "Agents ({n})",
       "kind": "Quelle sorte",
-      "moreKinds": "Autres sortes"
+      "kindOther": "{label} ({n})"
     },
     "library": {
       "skills": "{n} skill | {n} skills",

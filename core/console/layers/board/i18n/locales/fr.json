@@ -764,6 +764,7 @@
     },
     "library": {
       "kind": "Boards",
+      "count": "{n} board | {n} boards",
       "parent": "Bibliothèque",
       "back": "Retour à la Bibliothèque",
       "reading": "Lecture des boards…",

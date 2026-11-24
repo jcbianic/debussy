@@ -5727,6 +5727,36 @@ test("the page Library, reached from the sidebar: a skill written in skills/, op
   assert.equal(existsSync(join(instance, "skills", "relecture")), false);
 });
 
+test("Library selector: each kind at the same rank, with its count; Boards reached by the keyboard; a source says its boards in words", EACH, async () => {
+  // A source plugged by hand, as `plug` leaves it: its line in library.toml, its copy in the runtime (a repository at a commit), offering a board.
+  const copy = join(tmp, "runtime", "library", "sources", "acme--templates");
+  mkdirSync(join(copy, "boards"), { recursive: true });
+  writeFileSync(join(copy, "boards/tailles.toml"), '[board]\nname = "Tailles"\n');
+  execFileSync("git", ["init", "-q", copy]);
+  execFileSync("git", ["add", "."], { cwd: copy });
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: copy });
+  writeFileSync(join(instance, "library.toml"), '[[source]]\nsource = "acme/templates"\n');
+  try {
+    await page.goto(`${BASE}/library`);
+    await hydrated();
+    const kinds = page.locator("[data-test=library-kind] button");
+    const boards = kinds.filter({ hasText: /^Boards \(1\)$/ });
+    await boards.waitFor();
+    assert.deepEqual((await kinds.allInnerTexts()).slice(0, 4), ["Skills (0)", "Avatars (0)", "Agents (0)", "Boards (1)"]);   // in one row, the three first
+    assert.equal(await page.locator("[data-test=library-kind-links]").count(), 0);   // the row « Autres sortes » is gone
+    await kinds.filter({ hasText: /^Agents/ }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await boards.evaluate((b) => b === document.activeElement), true, "Tab reaches Boards");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/library\/boards$/);
+    await page.goto(`${BASE}/library?tab=sources`);
+    assert.match(await page.locator("[data-test=library-source]").innerText(), /acme\/templates · @\w+ · 1 board\b/);
+  } finally {
+    rmSync(join(instance, "library.toml"), { force: true });
+    rmSync(copy, { recursive: true, force: true });
+  }
+});
+
 // Every test before has run its pages: none left an error in the browser's console (the stop below closes them).
 test("reword a draft: frozen then proposed beside the original, accepted (Ctrl/Cmd+Z puts it back), or rejected; nothing is sent, and the session is the Observabilité's", EACH, async () => {
   await page.locator(`#rail nav a[data-test=nav-board-${SELF}]`).click();

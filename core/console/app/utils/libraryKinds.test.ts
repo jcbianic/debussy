@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { libraryKindLinks } from "./libraryKinds.ts";
+import { libraryKindLinks, type LibraryKindMeta } from "./libraryKinds.ts";
 import { tongueOf } from "../../test/i18n.ts";
 
 test("the kinds the pages declare are links of the selector, in their order, and a page that declares none is not one", () => {
@@ -11,4 +11,18 @@ test("the kinds the pages declare are links of the selector, in their order, and
   ];
   assert.deepEqual(libraryKindLinks(routes, tongueOf("fr")).map((l) => [l.to, l.label]), [["/library/boards", "Boards"], ["/library/palettes", "Boards"]]);
   assert.deepEqual(libraryKindLinks([], tongueOf("fr")), []);
+});
+
+test("a page says which kinds of the sources it counts, each by its message, in the reader's language; one that says none counts nothing", () => {
+  const routes: { path: string; meta: { library: LibraryKindMeta } }[] = [
+    { path: "/library/boards", meta: { library: { label: "board.library.kind" as const, kinds: { board: "board.library.count" as const } } } },
+    { path: "/library/palettes", meta: { library: { label: "instance.palettes.kind" as const, order: 1, kinds: { palette: "instance.palettes.count" as const } } } },
+    { path: "/library/other", meta: { library: { label: "board.library.kind" as const, order: 2 } } },
+  ];
+  const [boards, palettes, other] = libraryKindLinks(routes, tongueOf("fr"));
+  assert.deepEqual([1, 2].map((n) => boards!.kinds.board!(n)), ["1 board", "2 boards"]);
+  assert.deepEqual([1, 2].map((n) => palettes!.kinds.palette!(n)), ["1 palette", "2 palettes"]);
+  assert.deepEqual(Object.keys(other!.kinds), []);
+  const [, en] = libraryKindLinks(routes, tongueOf("en"));
+  assert.equal(en!.kinds.palette!(2), "2 palettes");
 });

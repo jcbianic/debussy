@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Orchestrator: the page Library of the instance (ADR 0077, ADR 0088; it was the page Skills). Its tabs, kept in the URL: the catalogue (a kind
-// at a time, skills, avatars or agents, chosen by a selector kept in the URL: every one of the sources and of the instance, its state; one a source
+// at a time, skills, avatars or agents, chosen by a selector kept in the URL, where the kinds other pages declare lead to them: every one of the sources and of the instance, its state; one a source
 // offers pulled from here), the sources (plugged in two steps: the repository, then the skills and avatars to pull; unplugged; each says what
 // it offers by kind), and the updates of what was pulled (the skills applied one by one or all at once; the avatars shown beside the instance's, replaced or kept). « Vérifier » reads the sources again; « Écrire un skill » makes one in skills/ and opens its page. Read when shown, never
 // polled (the brick reads git): useLibrary alone reads and acts; the agent/ components only show.
-import type { AgentPreview, LibraryKind, LibraryTab } from "../../utils/library";
+import type { AgentPreview, LibraryTab } from "../../utils/library";
 
 const { t } = useI18n();
 const tongue = useTongue();
@@ -14,7 +14,8 @@ const router = useRouter();
 const tab = computed(() => libraryTab(route.query));
 const showTab = (t: LibraryTab) => router.replace({ query: libraryTabQuery(t) });
 const kind = computed(() => libraryKind(route.query));
-const showKind = (k: LibraryKind) => router.replace({ query: libraryKindQuery(k) });
+// A kind of this page is kept in the address; a kind another page declares (its id, that page's address) leads to it.
+const showKind = (k: string) => (k.startsWith("/") ? navigateTo(k) : router.replace({ query: libraryKindQuery(libraryKind({ kind: k })) }));
 const skills = useLibrary();
 const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
@@ -28,8 +29,11 @@ const screening = ref(false);
 const see = async (word: string, source: string) => { const shown = await skills.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };
 const pullAgent = async () => { if (screen.value && await skills.pullAgent(screen.value.word, screen.value.source, screen.value.version)) screening.value = false; };
 const pullFace = async (name: string) => { if (screen.value && await skills.pullAvatars([name])) screen.value = (await skills.preview(screen.value.word, screen.value.source)) ?? screen.value; };
-// The kinds that other layers bring (a page under /library/ that declares one): links beside the selector, the shell reading them from the router.
+// The kinds that other layers bring (a page under /library/ that declares one): options of the selector after this page's, counted from what the
+// sources offer, the shell reading them from the router; the sources say them by the messages those pages declare.
 const kindLinks = useLibraryKinds();
+const kinds = computed(() => libraryKinds(catalogue.value, avatars.value, templates.value, kindLinks.value, sources.value, tongue.value));
+const units = computed(() => Object.assign({}, ...kindLinks.value.map((k) => k.kinds)));
 const tabs = computed(() => libraryTabs(catalogue.value, sources.value, avatars.value, tongue.value));
 
 const plugging = ref(false);
@@ -67,15 +71,12 @@ useHead({ title: () => t("agent.libraryPage.title") });
     <BaseNotice v-if="skills.failure.value && !plugging && !writing && !screening" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
     <template v-if="skills.catalogue.value && skills.sources.value && skills.avatars.value && skills.templates.value">
       <template v-if="tab === 'catalogue'">
-        <BaseSegmented :model-value="kind" :options="libraryKinds(catalogue, avatars, templates, tongue)" :label="t('agent.libraryPage.kind')" data-test="library-kind" @update:model-value="showKind" />
-        <nav v-if="kindLinks.length" class="skills-row__meta" :aria-label="t('agent.libraryPage.moreKinds')" data-test="library-kind-links">
-          <NuxtLink v-for="k in kindLinks" :key="k.to" :to="k.to" data-test="library-kind-link">{{ k.label }}</NuxtLink>
-        </nav>
+        <BaseSegmented :model-value="kind" :options="kinds" :label="t('agent.libraryPage.kind')" data-test="library-kind" @update:model-value="showKind" />
         <AgentSkillsCatalogue v-if="kind === 'skills'" :catalogue="catalogue" :sources="sources" :agents="skills.agents.value" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" @install="skills.install" @uninstall="skills.uninstall" @write="writing = true" />
         <AgentLibraryAvatars v-else-if="kind === 'avatars'" :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
         <AgentLibraryAgents v-else :templates="templates" :busy="skills.busy.value" @open="see" />
       </template>
-      <AgentLibrarySources v-else-if="tab === 'sources'" :sources="sourceRows" :reading="skills.reading.value" :busy="skills.busy.value" @unplug="skills.unplug" />
+      <AgentLibrarySources v-else-if="tab === 'sources'" :sources="sourceRows" :units="units" :reading="skills.reading.value" :busy="skills.busy.value" @unplug="skills.unplug" />
       <AgentLibraryUpdates v-else :skills="skillUpdates(catalogue)" :avatars="avatarUpdates(avatars)" :agents="skills.agents.value" :busy="skills.busy.value" @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" />
     </template>
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
