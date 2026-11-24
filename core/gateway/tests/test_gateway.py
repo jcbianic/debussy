@@ -1,5 +1,8 @@
+import os
 import re
 import time
+
+import pytest
 
 from debussy.board import BoardLimits
 from debussy.kernel.instance import Instance, debussy_version
@@ -423,7 +426,8 @@ def test_every_response_says_its_lock_time(client):
     r = client.get("/cards/counts")
     timing = dict(part.strip().split(";dur=") for part in r.headers["server-timing"].split(","))
     assert set(timing) == {"lock-wait", "lock-hold", "total"}
-    assert float(timing["lock-hold"]) > 0
+    if os.environ.get("DEBUSSY_TEST_LEDGER") != "file":  # on a file a GET reads apart and takes no lock
+        assert float(timing["lock-hold"]) > 0
 
 
 def test_the_pass_writes_one_line_per_pass(gateway, caplog):
@@ -438,3 +442,79 @@ def test_the_pass_writes_one_line_per_pass(gateway, caplog):
     line = next(r.getMessage() for r in caplog.records if r.name == "debussy.ledger")
     assert re.match(r"pass held=\d+ waited=\d+ longest=\d+ taken=\d+ \| quota \d+/\d+/\d+/\d+ \| sessions ", line)
     assert "| jobs " in line
+
+
+def _held_ledger(world):
+    """A thread that holds the ledger's lock until the returned `release` is set: what a pass, or a slow write, does."""
+    import threading
+
+    held, release = threading.Event(), threading.Event()
+
+    def hold():
+        with world.ledger.lock:
+            held.set()
+            release.wait(10)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(5)
+    return release, t
+
+
+def _waited(response) -> float:
+    return float(dict(p.strip().split(";dur=") for p in response.headers["server-timing"].split(","))["lock-wait"])
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/cards/awaiting",
+        "/boards",
+        "/agents",
+        "/sessions",
+        "/journal?scope=*",
+        "/host",
+        "/queue/jobs",
+        "/instance/upkeep",
+        "/extra/hello",
+    ],
+)
+def test_every_get_but_changes_reads_apart(file_world, tmp_path, path):
+    """With the ledger's lock held, a GET of every router (and of a mounted extension) answers without waiting for it."""
+    from types import SimpleNamespace
+
+    from fastapi import APIRouter
+    from fastapi.testclient import TestClient
+
+    from debussy.kernel.instance import read as read_instance
+    from debussy.kernel.settings import Settings
+    from debussy_gateway.app import create_app
+
+    def extra_edge() -> SimpleNamespace:
+        def router(bricks):
+            r = APIRouter()
+
+            @r.get("/extra/hello")
+            def hello() -> dict[str, int]:
+                return {"cards": len(bricks().cards.counts().boards)}
+
+            return r
+
+        return SimpleNamespace(router=router, LIMITS={})
+
+    folder = tmp_path / "demo"
+    folder.mkdir()
+    (folder / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n[extensions.extra]\n')
+    settings = Settings(home=None, runtime=tmp_path / "state", instance=read_instance(folder))
+    debussy = file_world.debussy_for(settings)
+    debussy.extensions.load(settings.instance, debussy, found=lambda: {"extra": lambda: lambda _: None})
+    app = create_app(debussy, sweep_every=0, update_every=0, watch_every=0, found=lambda: {"extra": extra_edge})
+    release, t = _held_ledger(file_world)
+    try:
+        with TestClient(app) as client:
+            response = client.get(path)
+        assert response.status_code == 200, response.text
+        assert _waited(response) < 50
+    finally:
+        release.set()
+        t.join()

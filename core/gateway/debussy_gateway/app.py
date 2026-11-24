@@ -44,7 +44,6 @@ from debussy.kernel.sqlite import LockTime
 from debussy_gateway import account, agent, board, card, changes, director, extension, host, instance, journal, limits, queue, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
-READ_APART = {("GET", "/cards/counts")}  # the requests that read on a connection of their own, waiting for no lock (T3: every GET)
 ROUTERS = (
     instance.router,
     session.router,
@@ -121,13 +120,15 @@ def create_app(
 
     @app.middleware("http")
     async def timed(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        """Says in `Server-Timing` what the request took of the ledger's lock (ms). `/changes` is a stream: left alone."""
+        """Says in `Server-Timing` what the request took of the ledger's lock (ms), and has a GET read apart. `/changes` is a stream: left alone."""
         if request.url.path == "/changes":
             return await call_next(request)
         began = time.perf_counter()
         with contextlib.ExitStack() as scope:
             took = scope.enter_context(bricks().metered())
-            if (request.method, request.url.path) in READ_APART:
+            if (
+                request.method == "GET"
+            ):  # every GET reads on a connection of its own, waiting for no lock (ADR 0095); `/changes` returned above
                 scope.enter_context(bricks().reading())
             response = await call_next(request)
         total = time.perf_counter() - began

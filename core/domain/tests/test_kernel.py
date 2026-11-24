@@ -489,3 +489,25 @@ def test_the_mark_is_the_writer_s_inside_and_outside_reading(tmp_path):
             ledger.db.execute("INSERT INTO t VALUES (1)")
         after = ledger.mark()
     assert after != before and ledger.mark() == after
+
+
+def test_the_version_is_read_apart_while_the_lock_is_held(tmp_path):
+    import threading
+
+    ledger = _scratch(tmp_path)
+    held, release = threading.Event(), threading.Event()
+
+    def hold():
+        with ledger.lock:
+            held.set()
+            release.wait(5)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(5)
+    try:
+        with ledger.reading():
+            assert ledger.version == ledger.latest  # would wait for the release, then fail the test's 5 s bound
+    finally:
+        release.set()
+        t.join()

@@ -8,19 +8,22 @@ ledger is) cannot migrate it under the Debussy that runs, which would then read 
 the new one, copy, drop the old, rename), and is kept only if no row then points nowhere (`PRAGMA foreign_key_check`). WAL mode and
 a busy timeout let several processes share the file (the gateway, the CLI); with `synchronous=NORMAL`, as SQLite advises in WAL, a commit
 writes the log without waiting on the disk: the file is never corrupted, and only the last commits before a power cut (not a crash
-of the process) may be lost; one connection is shared by the threads of a process and
-by every brick wired on it, so they serialise their use on `ledger.lock` (one transaction at a time on the connection). `:memory:` is
-a private database, for a test.
+of the process) may be lost. `:memory:` is a private database, for a test.
 
-The lock guards the connection, nothing else: it is held to read the ledger or to run a transaction on it, and released for what
-is slow and outside it (a process launched or killed, a file, a stream, `git`, the network), done before the transaction that
-decides on it or after the one that committed it. It is re-entrant, so a brick may call a brick below it while holding it; a
-verb of a brick below that launches, kills or reads outside the ledger is then called with it released, or it could not let go.
+Two kinds of connection (ADR 0095). The writer is one connection, shared by the threads of a process and by every brick wired on it,
+so they serialise their use of it on `ledger.lock`: one transaction at a time. The lock guards that connection, nothing else: it is
+held to read the ledger or to run a transaction on it, and released for what is slow and outside it (a process launched or killed, a
+file, a stream, `git`, the network), done before the transaction that decides on it or after the one that committed it. It is
+re-entrant, so a brick may call a brick below it while holding it; a verb of a brick below that launches, kills or reads outside the
+ledger is then called with it released, or it could not let go.
 
-A scope `reading()` reads apart: the threads in it read on a connection of their own, `query_only`, one per thread, and wait for no
-lock (`with ledger.lock` takes nothing there); a `transaction()` opened inside it takes the real lock and runs on the writer's
-connection. A read is then an autocommit statement: it sees what was committed when it ran, not one snapshot per request. In `:memory:`,
-a private database with no possible reader, the scope does nothing.
+The readers are one connection per thread, opened where a `reading()` scope asks for it, which the gateway opens for every GET but
+`/changes`: `query_only`, the writer's pragmas, its SQL functions (`function`), and a refusal of a file whose schema is not the code's.
+The threads in the scope wait for no lock (`with ledger.lock` takes nothing there, `version` is read there too); a `transaction()` opened
+inside it takes the real lock and runs on the writer's connection, so a write in a GET goes through one, and one outside it fails
+(`attempt to write a readonly database`). A read is an autocommit statement: it sees what was committed when it ran, not one snapshot
+per request. `metered()` counts what a scope took of the lock (`LockTime`), and by threads that copied its context. In `:memory:`, a
+private database with no possible reader, the scope does nothing.
 
     ledger = Ledger("runtime/debussy.sqlite", MIGRATIONS)
     with ledger.lock, ledger.transaction(): ledger.db.execute(...)      # kept, or nothing is"""
@@ -236,7 +239,10 @@ class Ledger:
 
     @property
     def version(self) -> int:
-        """The schema version of the file: how many migrations it has had."""
+        """The schema version of the file: how many migrations it has had. Read apart in a `reading()` scope (the file's own, whoever
+        reads it), else on the writer's connection under the lock."""
+        if self.lock._apart():
+            return int(self._reader().execute("PRAGMA user_version").fetchone()[0])
         with self.lock.real():
             return int(self._writer.execute("PRAGMA user_version").fetchone()[0])
 

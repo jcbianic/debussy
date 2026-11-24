@@ -87,6 +87,7 @@ class QuotaStore:
 
 class AccountStore:
     def __init__(self, ledger: Ledger):
+        self._ledger = ledger
         self._db = ledger.db
 
     def expected(self) -> Expected:
@@ -99,11 +100,14 @@ class AccountStore:
         )
 
     def saw(self, email: str, at: str) -> None:
-        self._db.execute(
-            "INSERT INTO account (id, seen, seen_at) VALUES (1, ?, ?) "
-            "ON CONFLICT (id) DO UPDATE SET seen = excluded.seen, seen_at = excluded.seen_at",
-            (email, at),
-        )
+        """Who Claude Code was seen logged in to, kept in a transaction of its own: `show` is a GET, which reads apart, and a write
+        outside a transaction is refused there (ADR 0095)."""
+        with self._ledger.transaction():
+            self._db.execute(
+                "INSERT INTO account (id, seen, seen_at) VALUES (1, ?, ?) "
+                "ON CONFLICT (id) DO UPDATE SET seen = excluded.seen, seen_at = excluded.seen_at",
+                (email, at),
+            )
 
     def pacing(self) -> Pacing:
         r = self._db.execute("SELECT mode, kind, set_at FROM quota_pace WHERE id = 1").fetchone()

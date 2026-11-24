@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from pathlib import Path
 from types import FrameType
 from typing import Any, cast
@@ -121,6 +122,28 @@ def unlocked_use(frame: FrameType | None) -> str | None:
     return None if culprit is None or entry is None else f"{culprit}, entered by {entry}"
 
 
+CENSUS: list[str] = []  # what ran in a `reading()` scope that is a write: a `transaction()` opened, or a statement `query_only` refused
+
+
+def _where(frame: FrameType | None) -> str:
+    """The test that is running, and the production frames from `frame` out (the callers of what wrote)."""
+    calls = []
+    while frame is not None:
+        if str(frame.f_globals.get("__name__", "")).startswith("debussy"):
+            calls.append(f"{frame.f_code.co_qualname}")
+        frame = frame.f_back
+    return f"{os.environ.get('PYTEST_CURRENT_TEST', '?').split(' ')[0]} via {' < '.join(calls[:6])}"
+
+
+def _fixture_adopts(frame: FrameType | None) -> bool:
+    """Whether a transaction is `FixtureIds` inscribing a fixture's word: the suite's doing, which production's `Ids.known` never does."""
+    while frame is not None:
+        if frame.f_code.co_qualname == "FixtureIds.known":
+            return True
+        frame = frame.f_back
+    return False
+
+
 class Watched:
     """A ledger's connection, watched: production code that uses it without the ledger's lock is a breach (`unlocked_use`)."""
 
@@ -133,7 +156,12 @@ class Watched:
 
     def execute(self, *args: Any) -> Any:
         self._check()
-        return self._db.execute(*args)
+        try:
+            return self._db.execute(*args)
+        except sqlite3.OperationalError as e:
+            if "readonly" in str(e):  # a write on a reader's connection, outside a transaction (`query_only`)
+                CENSUS.append(f"query_only: {args[0].split(None, 3)[:3]} in {_where(sys._getframe(1))}")
+            raise
 
     def executemany(self, *args: Any) -> Any:
         self._check()
@@ -222,10 +250,21 @@ def _watched_ledgers():
         opened(self, *args, **kwargs)
         self.db = cast(sqlite3.Connection, Watched(self.db, self.lock))  # its stand-in: what a store calls of it
 
+    transaction = Ledger.transaction
+
+    def counted(self: Ledger) -> AbstractContextManager[None]:
+        if self.lock._reading.get() and not _fixture_adopts(sys._getframe(1)):
+            CENSUS.append(f"transaction: {_where(sys._getframe(1))}")
+        return transaction(self)
+
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(Ledger, "__init__", watched)
+        patch.setattr(Ledger, "transaction", counted)
         patch.setattr(Ledger, "_migrate", _copied)
         yield
+    if (census := os.environ.get("DEBUSSY_TEST_CENSUS")) and CENSUS:  # appended by every worker
+        with open(census, "a") as out:
+            out.write("\n".join(dict.fromkeys(CENSUS)) + "\n")
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -745,7 +784,10 @@ def ask():
 
 @pytest.fixture
 def world(tmp_path):
-    w = World(folder=tmp_path / "boards")
+    """The World on `:memory:`; on a ledger in a file when `DEBUSSY_TEST_LEDGER=file`, where a GET reads apart (the suite runs both ways,
+    ADR 0095). `DEBUSSY_TEST_CENSUS=<file>` also lists there what a read apart did that a read does not (`CENSUS`)."""
+    at = tmp_path / "runtime" / "debussy.sqlite" if os.environ.get("DEBUSSY_TEST_LEDGER") == "file" else None
+    w = World(folder=tmp_path / "boards", ledger_at=at)
     yield w
     w.close()
 

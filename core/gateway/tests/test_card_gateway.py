@@ -1,5 +1,7 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
+import time
+
 from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Split, SubCard, Write
@@ -861,8 +863,9 @@ def test_counts_answer_while_the_ledger_is_held(file_world, gateway):
         timing = dict(part.strip().split(";dur=") for part in counts.headers["server-timing"].split(","))
         assert counts.status_code == 200 and float(timing["lock-wait"]) < 50
         threading.Timer(0.3, release.set).start()
-        waited = client.get("/cards/awaiting")  # the witness: it waits for the release
-        assert float(dict(p.strip().split(";dur=") for p in waited.headers["server-timing"].split(","))["lock-wait"]) > 100
+        began = time.perf_counter()  # the witness: a take of the real lock waits for the release
+        file_world.ledger.mark()
+        assert time.perf_counter() - began > 0.1
     finally:
         release.set()
         t.join()
