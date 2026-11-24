@@ -301,17 +301,42 @@ class AssignmentStore:
         archived: bool | None = None,
         limit: int = 0,
         offset: int = 0,
+        delegation: bool = False,
+        given_by: str = "",
     ) -> list[Listed]:
-        sql, args = self._where(id=id, name=name, thread=thread, owner=owner, owners=owners, role=role, archived=archived)
+        """`delegation`: only those owned by an assignment; `given_by`: only those owned by an assignment of this role."""
+        sql, args = self._where(
+            id=id,
+            name=name,
+            thread=thread,
+            owner=owner,
+            owners=owners,
+            role=role,
+            archived=archived,
+            delegation=delegation,
+            given_by=given_by,
+        )
         sql = f"SELECT * FROM ({_LISTED}) x{sql} ORDER BY x.born_at DESC, x.id DESC"
         if limit:
             sql += " LIMIT ? OFFSET ?"
             args += [limit, offset]
         return [_load(r) for r in self._db.execute(sql, args)]
 
-    def counted(self, *, owner: Owner | None = None, role: str = "", archived: bool | None = None) -> int:
-        sql, args = self._where(owner=owner, role=role, archived=archived)
-        return int(self._db.execute(f"SELECT COUNT(*) FROM ({_LISTED}) x{sql}", args).fetchone()[0])
+    def counted(
+        self, *, owner: Owner | None = None, role: str = "", archived: bool | None = None, delegation: bool = False, given_by: str = ""
+    ) -> int:
+        """How many match, exactly. Without `archived` (which reads the sessions) only the table is read, no row loaded."""
+        sql, args = self._where(owner=owner, role=role, archived=archived, delegation=delegation, given_by=given_by)
+        source = "assignments" if archived is None else f"({_LISTED})"
+        return int(self._db.execute(f"SELECT COUNT(*) FROM {source} x{sql}", args).fetchone()[0])
+
+    def born(self, role: str) -> list[tuple[str, str]]:
+        """The distinct `(agent, args)` an agent's assignments kept at their birth, in the order the first of each was born: what versions
+        are numbered from (`model.numbering`), read by SQL grouping with no session and no assignment loaded."""
+        rows = self._db.execute(
+            "SELECT agent, args FROM assignments WHERE role = ? GROUP BY agent, args ORDER BY MIN(born_at), MIN(id)", (role,)
+        )
+        return [(r["agent"], r["args"]) for r in rows]
 
     def cursor(self) -> int | None:
         """Where the pass read the runs that ended up to (`Sessions.ended`); None before its first pass."""
@@ -448,6 +473,8 @@ class AssignmentStore:
         owners: Sequence[Owner] = (),
         role: str = "",
         archived: bool | None = None,
+        delegation: bool = False,
+        given_by: str = "",
     ) -> tuple[str, list[Any]]:
         terms: list[str] = []
         args: list[Any] = []
@@ -469,6 +496,11 @@ class AssignmentStore:
         if role:
             terms.append("x.role = ?")
             args.append(role)
+        if delegation:
+            terms.append("x.owner_kind = 'assignment'")
+        if given_by:
+            terms.append("x.owner_kind = 'assignment' AND x.owner_ref IN (SELECT CAST(g.id AS TEXT) FROM assignments g WHERE g.role = ?)")
+            args.append(given_by)
         if archived is not None:
             terms.append(_ARCHIVED if archived else f"NOT {_ARCHIVED}")
         return (" WHERE " + " AND ".join(terms)) if terms else "", args

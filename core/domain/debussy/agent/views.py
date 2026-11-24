@@ -415,6 +415,13 @@ class AgentAssignment(AssignmentView):
     version: int  # its `AgentVersion.number`
 
 
+class AgentAssignments(View):
+    """A page of an agent's assignments (`Assignments.agent_assignments`), newest first, and `total`, how many there are in all."""
+
+    assignments: list[AgentAssignment]
+    total: int
+
+
 class AgentVersion(View):
     """A version of an agent (ADR 0042, D2): its instructions and its permissions when an assignment was born (`model.fingerprint`), with
     how many assignments were born of it and what they cost, always shown together (D9)."""
@@ -656,10 +663,12 @@ class AgentComparisons(View):
 
 
 class AgentCounts(View):
-    """What the tabs of an agent's page count that the page does not carry: `comparisons`, the posts it holds whose work is compared
-    (`AgentComparisons.posts` has that many), worked out without the comparison's cost."""
+    """What the tabs of an agent's page count that the page does not carry, exact counts of the ledger: `comparisons`, the posts it holds
+    whose work is compared (`AgentComparisons.posts` has that many), worked out without the comparison's cost; `given` and `received`."""
 
     comparisons: int = 0
+    given: int = 0  # the delegations its assignments own: `Assignments.agent_assignments(among="given")` pages them
+    received: int = 0  # its assignments that are delegations (a part of its assignments): `among="received"`
 
 
 class AgentDetail(View):
@@ -671,8 +680,6 @@ class AgentDetail(View):
     posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     assignments: list[AgentAssignment] = []
     versions: list[AgentVersion] = []
-    given: list[AssignmentView] = []  # the delegations its assignments own, whatever their agent, newest first (ADR 0042, D2)
-    received: list[AssignmentView] = []  # its assignments that are delegations: their owner is an assignment
     counts: AgentCounts = (
         AgentCounts()
     )  # what its tabs count that this page does not carry; the comparison itself is `Assignments.compared`

@@ -82,6 +82,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from debussy.agent import (
+    AgentAssignments,
     AgentComparisons,
     AgentCosts,
     AgentDetail,
@@ -193,6 +194,12 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/agents/{id}", response_model=AgentDetail)
     def get_agent(id: str) -> AgentDetail:
         return bricks().assignments.agent(id)
+
+    @r.get("/agents/{id}/assignments", response_model=AgentAssignments)
+    def agent_assignments(
+        id: str, among: str = "own", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)
+    ) -> AgentAssignments:
+        return bricks().assignments.agent_assignments(id, among, limit, offset)
 
     @r.get("/agents/{id}/comparisons", response_model=AgentComparisons)
     def agent_comparisons(id: str) -> AgentComparisons:

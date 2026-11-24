@@ -326,6 +326,13 @@ def versions(assignments: Sequence[Listed]) -> list[Version]:
     return found[::-1]
 
 
+def numbering(born: Sequence[tuple[str, str]]) -> dict[tuple[str, str], int]:
+    """The version number of each `(agent, args)` an assignment kept (`AssignmentEntry.agent`, `args`), from those given in the order the
+    first of each was born: the number `versions` gives, an agent changed back to what it was being that version again."""
+    numbers: dict[str, int] = {}
+    return {pair: numbers.setdefault(fingerprint(*pair), len(numbers) + 1) for pair in born}
+
+
 def worked(runs: Sequence[tuple[str, str | None]], now: str) -> int:
     """The seconds during which at least one of these runs (`(started_at, ended_at)`, None while it goes, then up to `now`) was going:
     the duration of an assignment's work, the runs of its tree's sessions, which may overlap, counted once. Neither a wait for the

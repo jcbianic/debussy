@@ -164,7 +164,9 @@
       "given": "Données · {n}",
       "received": "Reçues · {n}",
       "noneGiven": "Ses missions n'ont rien délégué.",
-      "noneReceived": "Aucun agent ne lui a délégué de travail."
+      "noneReceived": "Aucun agent ne lui a délégué de travail.",
+      "more": "Voir {n} de plus · {left} restantes",
+      "unreadable": "Impossible de lire les délégations de cet agent."
     },
     "documents": {
       "label": "Documents de l'agent",

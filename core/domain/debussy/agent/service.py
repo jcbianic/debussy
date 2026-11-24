@@ -63,7 +63,7 @@ import tomllib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from debussy.agent import identity, learning, rewording
 from debussy.agent import model as d
@@ -80,6 +80,7 @@ from debussy.agent.store import AssignmentStore
 from debussy.agent.templates import Templates
 from debussy.agent.views import (
     AgentAssignment,
+    AgentAssignments,
     AgentComparisons,
     AgentCosts,
     AgentCounts,
@@ -875,9 +876,9 @@ class Assignments:
         with self._lock:
             held = self._store.listed(role=id, archived=None)
             sessions = self._sessions.find(role=id, archived=None) if held else []  # by its role: its owners may be thousands
-            given = self._store.listed(owners=[d.Owner("assignment", str(a.entry.id)) for a in held]) if held else []
-            theirs = self._sessions.find(owners=[_own(a) for a in given], archived=None) if given else []
-            asked = [a.entry.requester.ref for a in (*held, *given) if a.entry.requester.kind == "session"]
+            asked = [a.entry.requester.ref for a in held if a.entry.requester.kind == "session"]
+            given = self._store.counted(given_by=id)
+            received = self._store.counted(role=id, delegation=True)
             names = self._sessions.names(asked) if asked else {}
             played = set(self._store.roles())
         known = self._organisation({*played, id})
@@ -885,7 +886,7 @@ class Assignments:
         posts = [p for p in self._held() if p.agent == id]
         self._known(id, known, held, posts)
         of: dict[str, list[SessionView]] = {}
-        for s in (*sessions, *theirs):
+        for s in sessions:
             of.setdefault(s.owner, []).append(s)
         versions = d.versions(held)
         number = {a.entry.id: v.number for v in versions for a in v.assignments}
@@ -895,7 +896,7 @@ class Assignments:
             proposed = self._store.proposals(id)
         mine_ = [a for a in held if a.entry.owner.kind == "director" and a.entry.thread == "talk"]
         elsewhere = [a for a in held if a.entry.owner.kind not in ("director", "assignment") and a.entry.thread == "talk"]
-        personas = self.agent_names({a.entry.role for a in (*held, *given)})
+        personas = self.agent_names({id})
         shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id), personas) for a in (*mine_, *elsewhere)}
         talks = [shown[a.entry.id] for a in mine_]  # « Converser » is the ADR 0050's: the Director's, at the instance
         every = [shown[a.entry.id] for a in held if a.entry.id in shown]  # the page lists them all, newest first, each at its owner
@@ -914,9 +915,7 @@ class Assignments:
                 owners,
             ),
             versions=[AgentVersion.of(v, now) for v in versions],
-            given=[self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas) for a in given],
-            received=[self._shown(a, names, d.held(of.get(_own(a), []), id), personas) for a in held if a.entry.owner.kind == "assignment"],
-            counts=AgentCounts(comparisons=len(self._works(id, owners=False))),
+            counts=AgentCounts(comparisons=len(self._works(id, owners=False)), given=given, received=received),
             learnings=learnings,
             conversations=every,
             places=places,
@@ -926,6 +925,43 @@ class Assignments:
             file=self._file(id),
             proposals=[*self._proposals(id, proposed, {x.id: x for x in learnings})],
         )
+
+    def agent_assignments(self, id: str, among: str = "own", limit: int = 50, offset: int = 0) -> AgentAssignments:
+        """A page of the assignments of the agent `id`, newest first, with `total`, how many there are: `among` says which, `own` the ones
+        that play it, `given` the delegations those own (whatever their agent, their `version` 0: it is another agent's), `received` its own
+        that are delegations. Each with its current session and the version of the agent it was born of, numbered as `agent` numbers them
+        (`model.numbering`, from a grouping in SQL, no assignment loaded for it). INVALID `AMONG`, `PAGE`; NOT_FOUND for an agent nobody
+        declares, plays or gives a post. Files are read with the lock released."""
+        d.checked_agent(id)
+        if among not in ("own", "given", "received"):
+            raise invalid("AMONG", f"quelles affectations ? own, given ou received, pas {among!r}")
+        if limit < 0 or offset < 0:
+            raise invalid("PAGE", f"page invalide : limit et offset comptent des assignments, pas {limit}, {offset}")
+        where: dict[str, Any] = {"given_by": id} if among == "given" else {"role": id, "delegation": among == "received"}
+        with self._lock:
+            probe = self._store.listed(role=id, archived=None, limit=1)
+            played = set(self._store.roles())
+        known = self._organisation({*played, id})
+        self._known(id, known, probe, [p for p in self._held() if p.agent == id])
+        with self._lock:
+            found = self._store.listed(archived=None, limit=limit, offset=offset, **where)
+            total = self._store.counted(archived=None, **where)
+            number = d.numbering(self._store.born(id)) if among != "given" and found else {}
+            sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
+            asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
+            names = self._sessions.names(asked) if asked else {}
+        of: dict[str, list[SessionView]] = {}
+        for s in sessions:
+            of.setdefault(s.owner, []).append(s)
+        personas = self.agent_names({a.entry.role for a in found})
+        views = [
+            AgentAssignment(
+                **dict(self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas)),
+                version=number[(a.entry.agent, a.entry.args)] if number else 0,
+            )
+            for a in found
+        ]
+        return AgentAssignments(assignments=self._named(views), total=total)
 
     def _discussions(self, id: str, names: Mapping[str, str]) -> list[AssignmentView]:
         """The threads about the agent `id` with a steward above (those born with the thread `about:<id>`, owned by an assignment), newest first."""

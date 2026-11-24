@@ -5,7 +5,7 @@ import subprocess
 from dataclasses import replace
 
 from debussy import git
-from debussy.agent import Assignments, AssignmentTell, Birth, Library
+from debussy.agent import Assignments, AssignmentTell, Birth, Delegation, Library
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 
@@ -108,7 +108,7 @@ def test_an_agents_page_counts_the_comparison_and_its_route_gives_it(world, clie
     world.define("dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = ["satie"]\n[[states]]\nid = "todo"\n')
     world.cards.create(NewCard(title="Une carte", board="dev"))
     page = client.get("/agents/satie").json()
-    assert "comparisons" not in page and page["counts"] == {"comparisons": 1}
+    assert "comparisons" not in page and page["counts"] == {"comparisons": 1, "given": 0, "received": 0}
     [post] = client.get("/agents/satie/comparisons").json()["posts"]
     assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (
         "Handler des cartes « Travail »",
@@ -478,3 +478,40 @@ def test_the_title_of_an_agent_is_written_by_put_and_a_bad_one_or_an_unknown_age
     assert ok.status_code == 200 and (ok.json()["title"], ok.json()["description"]) == ("Cheffe", "Elle mène.")
     assert client.put("/agents/ghost/title", json={"title": "x", "description": ""}).status_code == 404
     assert client.put("/agents/lead/title", json={"title": "", "description": "d" * 281}).status_code == 422
+
+
+def test_an_agents_delegations_are_counted_by_its_page_and_paged_by_its_route_newest_first_and_bounded(world, client):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("ravel", "satie"):
+        (folder / f"{id}.toml").write_text("")
+    boss = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
+    for n in range(5):
+        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
+    page = client.get("/agents/ravel").json()
+    assert "given" not in page and "received" not in page and page["counts"]["given"] == 5
+    first = client.get("/agents/ravel/assignments", params={"among": "given", "limit": 2}).json()
+    rest = client.get("/agents/ravel/assignments", params={"among": "given", "limit": 2, "offset": 4}).json()
+    assert (first["total"], [a["name"] for a in first["assignments"]], first["assignments"][0]["version"]) == (5, ["d-4", "d-3"], 0)
+    assert (rest["total"], [a["name"] for a in rest["assignments"]]) == (5, ["d-0"])
+    assert client.get("/agents/satie").json()["counts"]["received"] == 5
+    own = client.get("/agents/satie/assignments", params={"among": "received"}).json()
+    assert (own["total"], own["assignments"][0]["version"]) == (5, 1)
+    assert len(client.get("/agents/ravel/assignments").json()["assignments"]) == 1  # `own` by default: its one assignment
+    assert client.get("/agents/ravel/assignments", params={"limit": 201}).status_code == 422
+    assert client.get("/agents/ravel/assignments", params={"among": "all"}).status_code == 422
+    assert client.get("/agents/ghost/assignments").status_code == 404
+
+
+def test_what_a_page_of_an_agent_sends_does_not_grow_with_its_delegations(world, client):
+    """The rule of card 152: a read the console repeats stays under its bound, whatever the history."""
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("ravel", "satie"):
+        (folder / f"{id}.toml").write_text("")
+    boss = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7")))
+    for n in range(60):
+        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="x"), Caller("session", boss.session))
+    assert len(client.get("/agents/ravel/assignments", params={"among": "given"}).json()["assignments"]) == 50
+    assert client.get("/agents/ravel/assignments", params={"among": "given"}).json()["total"] == 60
+    assert len(client.get("/agents/ravel").json()["assignments"]) == 1

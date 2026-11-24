@@ -12,6 +12,9 @@
     debussy agent show --name ID [--json]
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions,
         its learnings and what they proposed
+    debussy agent assignments --name ID [--among own|given|received] [--limit N] [--offset N] [--json]
+        a page of an agent's assignments (own), of the delegations they gave (given) or of its own that are delegations (received),
+        newest first, each with the version of the agent it was born of (0 for given: another agent's); the total
     debussy agent delegate --to ID [--brief B] [--name N] [--title T] [--cwd D] [--json] TEXT…
         from a session of an assignment: ask any agent declared for a piece of work, a delegation its
         assignment owns; refused (3) for an unknown agent or one already in the chain of owners. Prints `<outcome> <name> run <n>`
@@ -51,6 +54,7 @@ from typing import Annotated, Literal
 import typer
 
 from debussy.agent import (
+    AgentAssignments,
     AgentComparisons,
     AgentCosts,
     AgentCreated,
@@ -217,10 +221,13 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
     and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
     then its assignments
     (archived ones too), each with the version of the agent it was born of, its versions, each with its assignments and their cost, and
-    its delegations: those its assignments gave (delegated to), those it received (delegated by).
+    its delegations: those its assignments gave (delegated to), those it received (delegated by). Each list shows its 20 most
+    recent with its total, and says how to read the others (`agent assignments`); --json carries no delegation, only their counts.
     An agent nobody declares is read by its assignments, and said so."""
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --name <id>")
+
+    debussy = wiring.debussy()
 
     def text(d: AgentDetail) -> str:
         a = d.agent
@@ -235,10 +242,15 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
-        lines += [f"skill {skill.usage_line(u)}" for u in wiring.debussy().assignments.skill_usage(a.id) if u.installed or u.calls]
-        lines += [line(x, f"v{x.version}") for x in d.assignments]
-        lines += [f"delegated to {named(x.role, x.role_name)}  " + line(x) for x in d.given]
-        lines += [f"delegated by {x.owner_name}  " + line(x) for x in d.received]
+        lines += [f"skill {skill.usage_line(u)}" for u in debussy.assignments.skill_usage(a.id) if u.installed or u.calls]
+        lines += [line(x, f"v{x.version}") for x in d.assignments[:SHOWN]]
+        lines += _more(len(d.assignments[:SHOWN]), a.assignments, "assignment(s)", a.id, "own")
+        given = debussy.assignments.agent_assignments(a.id, "given", limit=SHOWN)
+        lines += [f"delegated to {named(x.role, x.role_name)}  " + line(x) for x in given.assignments]
+        lines += _more(len(given.assignments), given.total, "delegated to", a.id, "given")
+        received = debussy.assignments.agent_assignments(a.id, "received", limit=SHOWN)
+        lines += [f"delegated by {x.owner_name}  " + line(x) for x in received.assignments]
+        lines += _more(len(received.assignments), received.total, "delegated by", a.id, "received")
         lines += [
             f"version {v.number}" + ("  declared" if v.declared else "") + f"  {v.assignments} assignment(s)  ${v.cost_usd:.2f}"
             f"  since {v.since}  {v.fingerprint}"
@@ -248,7 +260,46 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
         lines += [proposal(p) for p in d.proposals]
         return "\n".join(lines)
 
-    output(wiring.debussy().assignments.agent(name.strip()), as_json, text)
+    output(debussy.assignments.agent(name.strip()), as_json, text)
+
+
+SHOWN = 20  # the assignments of each list `agent show` prints: the most recent, `agent assignments` pages the others
+
+
+def _more(shown: int, total: int, what: str, id: str, among: str) -> list[str]:
+    """The line that says how many of a list are not shown and how to read them; none when all are."""
+    return (
+        [f"  ... {total - shown} more {what}: debussy agent assignments --name {id} --among {among} --offset {shown}"]
+        if total > shown
+        else []
+    )
+
+
+@agents.command("assignments")
+@guarded
+def assignments_agent(
+    name: AgentId = "",
+    among: Annotated[
+        str,
+        typer.Option(help="Which: own (those that play it), given (the delegations they gave), received (its own that are delegations)."),
+    ] = "own",
+    limit: Annotated[int, typer.Option(min=0, max=200, help="How many (0: all).")] = 50,
+    offset: Annotated[int, typer.Option(min=0, help="How many to skip, from the newest.")] = 0,
+    as_json: Json = False,
+) -> None:
+    """A page of an agent's assignments, newest first, each with its current session, its cost and the version of the agent it was born
+    of (0 among the delegations it gave: that is another agent's); then how many there are in all."""
+    if not name.strip():
+        raise invalid("AGENT", "donnez un agent : --name <id>")
+
+    def text(p: AgentAssignments) -> str:
+        lines = [
+            (f"delegated to {named(x.role, x.role_name)}  " if among == "given" else f"v{x.version}  " if among != "own" else "") + line(x)
+            for x in p.assignments
+        ]
+        return "\n".join([*lines, f"{offset + len(p.assignments)} of {p.total}" if p.total else "none"])
+
+    output(wiring.debussy().assignments.agent_assignments(name.strip(), among, limit, offset), as_json, text)
 
 
 @agents.command()

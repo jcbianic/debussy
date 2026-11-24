@@ -62,6 +62,9 @@
 /* AgentDelegations: the delegations an agent's assignments gave, then those it received, a table each under its heading. */
 .agent-delegations { display: flex; flex-direction: column; gap: 8px; }
 .agent-delegations + .agent-delegations { margin-top: 20px; }
+.agent-more { align-self: flex-start; padding: 6px 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: transparent; color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.agent-more:hover:not(:disabled) { color: var(--sk-ink); border-color: var(--sk-ink2); }
+.agent-more:disabled { opacity: 0.5; cursor: default; }
 .agent-delegations-head { margin: 0; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
 
 /* AgentCosts: the figures of what a session costs, then its distribution and its evolution, a section each. */
