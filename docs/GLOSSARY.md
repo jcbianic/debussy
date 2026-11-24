@@ -410,6 +410,13 @@ moves the version, so the signal ends): keeping is not ignoring a version, it re
 French: *avatar*.
 _Avoid_: Picture, portrait, face (a persona's `face` is the key that cites it), skin (the console's, not an avatar)
 
+**Collection**:
+A sub-folder of a source's `avatars/` (`avatars/<collection>/<word>.png`, one level, no more): the avatars that go together, which the
+catalogue shows grouped and the Director pulls in one gesture, skipping what the instance has already. It exists in the source only: the
+instance stays flat (`avatars/<word>.png`) and the collection reads in the `path` of the avatar's `[[avatar]]` line. Two paths for one word
+in a source are refused (`AMBIGUOUS`). French: *collection*.
+_Avoid_: Theme (the palette's and the style's, in the console), set, pack, album (a collection is one folder of avatars, nothing more)
+
 **Agent template**:
 A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the
 agent it makes (`hr`, `instance-steward`, `instance`, `board-steward`, `card-handler`, `stage-steward`,

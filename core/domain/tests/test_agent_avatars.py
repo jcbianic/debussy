@@ -185,3 +185,110 @@ def test_the_upstream_image_of_an_offered_avatar_is_read_before_it_is_pulled(ins
     a.skills.add("acme/templates", DIRECTOR)
     assert a.avatars.upstream("bach.png") == PNG and not (instance.folder.parent / "avatars").exists()
     assert refusal(lambda: a.avatars.upstream("ghost.png")) == (Kind.NOT_FOUND, "NO_AVATAR")
+
+
+def ranged(remote: Path, **collections: dict[str, bytes]) -> None:
+    """Put avatars in sub-folders of the source's `avatars/`: `ranged(remote, musiciens={"bach.png": PNG})`."""
+    for collection, files in collections.items():
+        (remote / "avatars" / collection).mkdir(parents=True, exist_ok=True)
+        for name, data in files.items():
+            (remote / "avatars" / collection / name).write_bytes(data)
+    commit(remote)
+
+
+def test_a_source_offers_its_avatars_grouped_by_collection_one_level_deep(instance, remote):
+    (remote / "avatars" / "bach.png").unlink()
+    ranged(remote, musiciens={"bach.png": PNG, "chopin.png": PNG}, peintres={"monet.png": PNG})
+    (remote / "avatars" / "peintres" / "deep").mkdir()
+    (remote / "avatars" / "peintres" / "deep" / "too-far.png").write_bytes(PNG)
+    commit(remote)
+    a = instance.assignments
+    assert a.skills.add("acme/templates", DIRECTOR).offers["avatar"] == 4
+    assert [(v.collection, v.name) for v in a.avatars.list()] == [
+        ("", "liszt.jpg"),
+        ("musiciens", "bach.png"),
+        ("musiciens", "chopin.png"),
+        ("peintres", "monet.png"),
+    ]
+    assert [v.name for v in a.avatars.list("musiciens")] == ["bach.png", "chopin.png"]
+    assert [v.name for v in a.avatars.list("")] == ["liszt.jpg"]
+
+
+def test_pulling_a_collection_writes_what_the_instance_lacks_flat_and_skips_what_it_has(instance, remote):
+    (remote / "avatars" / "bach.png").unlink()
+    ranged(remote, musiciens={"bach.png": PNG, "chopin.png": PNG, "ravel.png": PNG})
+    a = instance.assignments
+    a.skills.add("acme/templates", DIRECTOR)
+    here = instance.folder.parent / "avatars"
+    here.mkdir()
+    (here / "chopin.png").write_bytes(b"mine")
+    assert a.avatars.pull([], DIRECTOR, collection="musiciens") == ["bach.png", "ravel.png"]
+    assert sorted(p.name for p in here.iterdir()) == ["bach.png", "chopin.png", "ravel.png"]  # flat
+    assert (here / "chopin.png").read_bytes() == b"mine"  # never written over
+    assert [(x["name"], x["path"]) for x in lockfile(instance)["avatar"]] == [
+        ("bach.png", "avatars/musiciens/bach.png"),
+        ("ravel.png", "avatars/musiciens/ravel.png"),
+    ]
+    assert [(v.name, v.collection, v.state) for v in a.avatars.list("musiciens")] == [
+        ("bach.png", "musiciens", "pulled"),
+        ("chopin.png", "musiciens", "offered"),
+        ("ravel.png", "musiciens", "pulled"),
+    ]
+    assert (here / "chopin.png").read_bytes() == b"mine"
+
+
+def test_pulling_a_collection_already_there_writes_nothing_and_an_unknown_one_is_refused(instance, remote):
+    (remote / "avatars" / "bach.png").unlink()
+    ranged(remote, musiciens={"bach.png": PNG})
+    a = instance.assignments
+    a.skills.add("acme/templates", DIRECTOR)
+    here = instance.folder.parent / "avatars"
+    here.mkdir()
+    (here / "bach.png").write_bytes(b"mine")
+    assert a.avatars.pull([], DIRECTOR, collection="musiciens") == []
+    assert not (instance.folder.parent / "library.toml").read_text().count("[[avatar]]")
+    assert refusal(lambda: a.avatars.pull([], DIRECTOR, collection="robots")) == (Kind.NOT_FOUND, "NO_COLLECTION")
+    assert refusal(lambda: a.avatars.pull([], SESSION, collection="musiciens")) == (Kind.REFUSED, "DIRECTOR")
+
+
+def test_a_word_offered_at_two_paths_is_ambiguous_and_nothing_is_written(instance, remote):
+    ranged(remote, musiciens={"bach.png": PNG, "ravel.png": PNG}, peintres={"bach.png": PNG2})
+    a = instance.assignments
+    a.skills.add("acme/templates", DIRECTOR)
+    with pytest.raises(DomainError) as e:
+        a.avatars.pull([], DIRECTOR, collection="musiciens")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "AMBIGUOUS")
+    assert "avatars/musiciens/bach.png" in e.value.why and "avatars/peintres/bach.png" in e.value.why
+    assert refusal(lambda: a.avatars.pull(["bach.png"], DIRECTOR)) == (Kind.REFUSED, "AMBIGUOUS")
+    assert not (instance.folder.parent / "avatars").exists()
+    assert not (instance.folder.parent / "library.toml").read_text().count("[[avatar]]")
+
+
+def test_an_avatar_of_a_collection_is_pulled_by_its_name_and_updated_at_its_own_path(instance, remote):
+    (remote / "avatars" / "bach.png").unlink()
+    ranged(remote, musiciens={"bach.png": PNG})
+    a = instance.assignments
+    a.skills.add("acme/templates", DIRECTOR)
+    assert a.avatars.upstream("bach.png") == PNG  # read before it is pulled
+    assert a.avatars.pull(["bach.png"], DIRECTOR) == ["bach.png"]
+    assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
+    ranged(remote, musiciens={"bach.png": PNG2})
+    a.skills.update("", DIRECTOR)
+    assert [v.update != "" for v in a.avatars.list() if v.state == "pulled"] == [True]
+    a.avatars.replace("bach.png", DIRECTOR)
+    assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG2
+
+
+def test_an_avatar_pulled_before_it_was_ranged_keeps_its_image_and_loses_its_signal(instance, remote):
+    a = instance.assignments
+    a.skills.add("acme/templates", DIRECTOR)
+    a.avatars.pull(["bach.png"], DIRECTOR)  # the line cites avatars/bach.png
+    (remote / "avatars" / "bach.png").rename(remote / "avatars" / "moved.png")
+    ranged(remote, musiciens={"bach.png": PNG2})
+    a.skills.update("", DIRECTOR)
+    assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
+    assert [(v.name, v.collection, v.update) for v in a.avatars.list("")] == [
+        ("bach.png", "", ""),
+        ("liszt.jpg", "", ""),
+        ("moved.png", "", ""),
+    ]

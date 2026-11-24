@@ -1,6 +1,6 @@
 # ADR 0088 — Les templates venus d'un dépôt : la bibliothèque de l'instance, l'amont, l'avatar et l'agent tirés
 
-**Statut** : proposé (2026-11-21), amendé par l'ADR 0093, carte 102 de l'instance medicis, cadrage validé par le Directeur, en attente de sa confirmation pour les
+**Statut** : proposé (2026-11-21), amendé par l'ADR 0093 et, pour D1, le 2026-11-24 (carte 165), carte 102 de l'instance medicis, cadrage validé par le Directeur, en attente de sa confirmation pour les
 onze décisions ci-dessous (D9 à D11 et le remplacement de D6 viennent de la correction du Directeur après validation, le 2026-11-22). **Étend** l'ADR 0077 (tirer, épingler, faire sien : aux avatars et aux agents d'un dépôt, plus seulement aux
 skills). **Amende** l'ADR 0067, D4 (un agent tiré d'un dépôt ne porte pas de ligne `template`, sa provenance est sa ligne du lockfile) et
 l'ADR 0076 (la provenance d'un agent tiré d'un dépôt n'est plus un mot dans son fichier). Amendé (D12, 2026-11-24, carte 167) : le tirage d'un
@@ -19,6 +19,16 @@ qu'on applique. Cet ADR le généralise sans le refaire, et écrit les points qu
 est tiré au même chemin dans l'instance, ce qui est déjà la convention (`avatars/bach.png`), et le `persona.face` d'un agent le cite tel
 quel. Même forme pour les autres : `agents/<mot>.toml`, plus tard `boards/<mot>.toml`. Un dossier qui ne contient qu'un fichier serait une
 note de trop.
+
+> **Amendement du 2026-11-24 (carte 165).** Dans le dépôt, un avatar est `avatars/<mot>.<ext>` **ou** `avatars/<collection>/<mot>.<ext>`,
+> **un seul niveau** de sous-dossier : la **collection** (« theme » reste écarté, il est pris par la palette et le style de la console). C'est
+> une convention de dossiers, comme le catalogue de D3 : ni manifeste ni métadonnées. Seule la sorte `avatar` la connaît ; `Upstream`, `Line` et
+> le lockfile ne changent pas. Côté instance, rien ne bouge : l'avatar tiré reste à `avatars/<mot>.<ext>`, et la collection ne se lit que
+> dans le `path` de sa ligne `[[avatar]]`. Tirer une collection ajoute les avatars qui manquent à l'instance, saute ceux qu'elle a (jamais
+> d'écrasement) et suit D2 pour le reste, tout ou rien. Deux chemins pour le même mot dans la source (deux collections, ou une collection et la
+> racine) sont refusés `AMBIGUOUS` en nommant les deux, rien n'est écrit : l'instance est à plat. **Perte assumée** : un avatar tiré avant que
+> la source ne le range dans une collection a une ligne qui cite `avatars/<mot>.<ext>`, chemin qui n'existe plus dans la source ; l'image
+> reste et rien ne casse, mais son signal de mise à jour ne vient plus. Pour des portraits qui changent rarement, c'est acceptable.
 
 **D2. Des images matricielles seulement, 2 Mio au plus.** Un `.svg` venu de l'extérieur est refusé : il peut porter du script et
 s'exécuterait dans la console, le risque que le cadrage a déjà écarté pour le CSS. Le plafond de 2 Mio couvre les portraits actuels
