@@ -61,7 +61,9 @@ def test_bare_there_is_nothing_to_keep(world):
         "budget_held": False,
         "budget_recomputed": False,
         "pace_held": "",
+        "closed": None,
         "queue_held": "",
+        "quota_queued": 0,
         "ledger": len(MIGRATIONS),
         "reads": len(MIGRATIONS),
         "attention": [],  # bare, nothing waits

@@ -278,8 +278,13 @@ class Sessions:
             live = self._store.live_runs()
         settled = sum(self._settle(r) for r in live)
         delivered, paused = 0, self._paused()
-        with self._lock:
+        with self._lock, self._store.transaction():
+            cut = {s.id: s for s in self._store.cut()}  # those the quota cut, recorded before the status existed too
+            for s in cut.values():
+                if s.status != "held":
+                    self._refresh(s.id)
             waiting = self._store.waiting()
+            waiting += [s for s in cut.values() if s.id not in {w.id for w in waiting}]
             budget = self._budget() if waiting else None  # the runs are summed once for the pass: none of its launches adds a cost
         pace = self._pace() if waiting else ""  # asked once, the lock released, and only for a message that waits
         if rank is not None and len(waiting) > 1:
@@ -290,8 +295,12 @@ class Sessions:
                 if not isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go):
                     continue
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
+            if s.id in cut and r is not None and r.paused:
+                continue  # its owner is put aside: the resumption, not the quota, brings it back (ADR 0094, D5)
             with self._acting():
                 go = isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go)
+                if go and s.id in cut:
+                    go = self._rearm(s)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
                     if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
                         continue
@@ -302,6 +311,17 @@ class Sessions:
             if launching is not None and self._launch(launching):
                 delivered += 1
         return Swept(settled=settled, delivered=delivered)
+
+    def _rearm(self, s: SessionEntry) -> bool:
+        """Inside a transaction: the note of a resumption told to `s`, whose latest run the quota cut, so that it waits no more and
+        the pass launches it (what waited for it is read with the note, in one run). False, nothing written, when it is no longer so."""
+        runs = self._store.runs(s.id)
+        if not runs or any(r.live for r in runs) or not d.run_cut_by_quota(runs[-1]):
+            return False
+        at = self._clock()
+        self._store.add_message(Message(s.id, at, d.QUOTA_NOTE, by=engine("sweep")))
+        self._act("tell", engine("sweep"), s.id, detail="reprise après le quota", at=at)
+        return True
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
@@ -372,6 +392,8 @@ class Sessions:
             if after is None:
                 return Ended(cursor=self._store.last_line())
             found = self._store.settled(after)
+            cursor = found[-1][0] if found else after
+            found = [x for x in found if not d.run_cut_by_quota(x[1])]  # a run the quota cut is a wait, not an end (ADR 0094, D4)
             named = self._store.names(s.owner.ref for _, _, s in found if s.owner.kind == "session")
         names = self._read(named)
         runs = [
@@ -387,7 +409,7 @@ class Sessions:
             )
             for _, r, s in found
         ]
-        return Ended(cursor=found[-1][0] if found else after, runs=runs)
+        return Ended(cursor=cursor, runs=runs)
 
     def trail(self, key: str, limit: int = 50) -> builtins.list[TrailLine]:
         """The acts on a session, newest first, `limit` of them (0: all): who declared each, which verb, on which run, how it went,
@@ -937,8 +959,10 @@ class Sessions:
             detail = f"cumul en baisse : {ev.summary.cost} lu, {s.cost_base_usd} avant" if lower else ""
             if lacking:  # the messages stay delivered: waiting again, they would launch a run that fails at every pass
                 detail = d.missing_why(lacking)
-            self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail=detail)
-            self._tell_owner(ended)
+            cut = d.run_cut_by_quota(ended)
+            self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail="coupé par le quota : retenu" if cut else detail)
+            if not cut:  # a run the quota cut tells its owner nothing: the session is held and the pass resumes it (ADR 0094, D4)
+                self._tell_owner(ended)
         if lacking and ev.alive:  # written first, as `stop` does: a pass in another process now reads the run as ended
             self._runner.kill(_ref(ended, s))
         return 1

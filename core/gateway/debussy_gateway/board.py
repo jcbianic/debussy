@@ -50,6 +50,13 @@ PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?,
                                      ledger), on one of the board's repositories (its id; none: the default one; 422 for one it does not have)
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 
+GET    /library/boards               the boards the plugged libraries offer (`BoardOffer`: `update` set when the file moved in its source, a pill);
+                                     a read of the copies, the console reads it when it shows it, never polled
+GET    /library/boards/{word}/preview?source=   the screen of trust (`BoardPreview`: the file whole, its states and types, each post's answer,
+                                     the `[[test]]` steps and routines as written); written nowhere; 404 NO_SOURCE | NO_BOARD, 422 DEFINITION
+POST   /library/boards/{word}/pull   {source, version}  pulls exactly what the preview of that `version` showed, at an emitted id (201 not used: 200);
+                                     409 MOVED, MISSING_AGENT or EXISTS
+
 A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422
 for a state it does not declare; 409 UNREADABLE while its definition no longer reads)."""
 
@@ -65,6 +72,8 @@ from debussy.board import (
     BoardCreated,
     BoardDetail,
     BoardListing,
+    BoardOffer,
+    BoardPreview,
     BoardView,
     CapacityView,
     CardTypeText,
@@ -113,6 +122,11 @@ class Named(BaseModel):
 
 class Switch(BaseModel):
     on: bool
+
+
+class BoardPull(BaseModel):
+    source: str
+    version: str = ""
 
 
 class Relieve(BaseModel):
@@ -258,5 +272,23 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.delete("/{id}/groups/{group}", response_model=IssueGroups)
     def remove_issue_group(id: str, group: str) -> IssueGroups:
         return bricks().boards.ungroup(id, group, DIRECTOR)
+
+    return r
+
+
+def library_router(bricks: Callable[[], Debussy]) -> APIRouter:
+    r = APIRouter(prefix="/library/boards", tags=["library"])
+
+    @r.get("", response_model=list[BoardOffer])
+    def offered_boards() -> list[BoardOffer]:
+        return bricks().boards.offered()
+
+    @r.get("/{word}/preview", response_model=BoardPreview)
+    def preview_board(word: str, source: str) -> BoardPreview:
+        return bricks().boards.preview(word, source)
+
+    @r.post("/{word}/pull", response_model=BoardOffer)
+    def pull_board(word: str, body: BoardPull) -> BoardOffer:
+        return bricks().boards.pull(word, DIRECTOR, body.source, body.version)
 
     return r

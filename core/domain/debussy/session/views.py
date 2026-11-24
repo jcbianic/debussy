@@ -82,13 +82,15 @@ class LaunchTerms(BaseModel):
     at the end of its last run) starts instead on a new session of the same owner, role, name and options, told `instructions` first,
     then where its predecessor stopped, then what waited for it; the old one is archived. Never during a run: a run going ends as it
     is, and the next one is the new session's. With `hold`, past `at` what waits is held instead, no run and no new session: the brick
-    above relieves it (`Sessions.hand_over`). `expects`: the tools the run must have when it starts, as Claude Code's `init` lists them;
+    above relieves it (`Sessions.hand_over`). `paused`: the owner is put aside (a work the Director paused, ADR 0059): the pass does not re-arm
+    a session of it that the quota cut, a field apart from `hold`, which means waiting for a relief (ADR 0094, D5). `expects`: the tools the run must have when it starts, as Claude Code's `init` lists them;
     one missing, the run fails naming it and stops (empty: none expected). `kit`: what every run of the owner's sessions is given to run
     on, worked out again by the owner at each launch; None, the session's own as its starter gave it."""
 
     at: float = Field(gt=0, le=1)
     instructions: str = ""
     hold: bool = False
+    paused: bool = False
     expects: tuple[str, ...] = ()
     kit: Kit | None = None
 
@@ -320,6 +322,7 @@ class SessionView(View):
     archived_reason: str = ""
     context: ContextView | None = None  # how full its context was at the end of its last run that said so; None before
     failure: str = ""  # why the engine stopped its last run, a tool missing at launch (its result); "" when it did not
+    cut_at: str = ""  # when the quota cut its last run (the session is `held` for it, ADR 0094); "" when it did not
 
     @property
     def live(self) -> bool:
@@ -360,6 +363,7 @@ class SessionView(View):
             archived_reason=s.archived_reason,
             context=ContextView.of(s.context) if s.context.used else None,
             failure=x.failure,
+            cut_at=x.cut_at,
         )
 
 

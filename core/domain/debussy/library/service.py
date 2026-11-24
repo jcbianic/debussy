@@ -1,13 +1,16 @@
-"""upstream: what an instance pulls from a repository, and keeps there (ADR 0077, ADR 0088). It hides Git, the copies kept in the runtime,
+"""library.service: what an instance pulls from a repository, and keeps there (ADR 0077, ADR 0088). It hides Git, the copies kept in the runtime,
 the lockfile and the versions; it does not know what an item is: the library hands it the rule a name follows and, when a source is
 plugged, the check of what the source holds. Only the Director writes: the rule is held here, once.
 
-    Upstream(file, home, kind=, check=, only=, fetch=, refresh=)    over the lockfile (None: no instance), the runtime folder that keeps
-                                    the copies (`sources/`) and the downloads (`pulled/`), the `kind` of the lines it writes and the
-                                    rule `check` gives a name; `only` is what is said to whoever is not the Director
+    Upstream(file, home, fetch=, refresh=)    over the lockfile (None: no instance) and the runtime folder `library/` that keeps the copies (`sources/`)
+                                    and the downloads (`pulled/`): one for the instance, shared by every kind
+    .declare(kind, check=, only=, offered=, looks_for=)   the upstream of one kind: the `kind` of the lines it writes, the rule
+                                    `check` gives a name and what is said (`only`) to whoever is not the Director; `offered(root)`
+                                    the items a source's folder holds of that kind and `looks_for` how a refusal names them; it has the verbs below
+    .offers(ref)                    what a source's copy offers, `{kind: n}` for each kind declared with `offered` (0 when none)
     .director(caller)               REFUSED (DIRECTOR) unless the Director
     .writable()                     REFUSED (NO_INSTANCE) when there is no lockfile to write; its path otherwise
-    .refs(); .lines(); .save(refs, lines)    the sources plugged, in order, and the lines pulled; the lockfile written again
+    .refs(); .lines(); .edit(change)    the sources plugged, in order, and the lines pulled; the one write of the lockfile, under a lock
     .plug(source, caller, fit)      a source plugged: copied, held to its default branch and to its folder, then `fit(root)` (None, or why
                                     the source is no use); written only then
     .unplug(ref, caller, busy)      a source unplugged, its copy and its lines with it (the made-own stay), but not while `busy` names lines
@@ -23,17 +26,21 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
+import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sized
 from pathlib import Path
 
 from debussy import git
-from debussy.agent import lockfile
-from debussy.agent.lockfile import Line, Source, is_folder, parse_source, slug
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.library import model as lockfile
+from debussy.library.model import Line, Source, is_folder, parse_source, slug
 
 SHORT = 7  # a version as shown
+Change = Callable[[list[str], list[Line]], tuple[list[str], list[Line]]]  # the sources and lines now -> the sources and lines to keep
 
 
 def _within(copy: Path, folder: str) -> Path | None:
@@ -44,20 +51,75 @@ def _within(copy: Path, folder: str) -> Path | None:
 
 
 class Upstream:
+    """The lockfile, the copies and the downloads of the instance, shared by every kind."""
+
     def __init__(
         self,
         file: Path | None,
         home: Path,
         *,
-        kind: str,
-        check: Callable[[str], str],
-        only: str,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
     ):
-        self._file, self._kind, self._check, self._only = file, kind, check, only
-        self._fetch, self._refresh = fetch or git.clone, refresh or git.update
-        self._kept, self._pulled = home / "sources", home / "pulled"
+        self.file, self.home = file, home
+        self._migrate()
+        self.fetch, self.refresh = fetch or git.clone, refresh or git.update
+        self._offered: dict[str, tuple[Callable[[Path], Sized], str]] = {}  # by kind, in the order declared
+
+    def _migrate(self) -> None:
+        """The copies and downloads kept under `runtime/skills/` before the library moved to `runtime/library/`: each folder is renamed
+        there, atomically, when the target is absent. Whoever loses a race ignores the failure; nothing is deleted."""
+        old = self.home.parent / "skills"
+        for name in ("sources", "pulled"):
+            if (old / name).is_dir() and not (self.home / name).exists():
+                self.home.mkdir(parents=True, exist_ok=True)
+                with contextlib.suppress(OSError):
+                    os.rename(old / name, self.home / name)
+
+    def declare(
+        self,
+        kind: str,
+        *,
+        check: Callable[[str], str],
+        only: str,
+        offered: Callable[[Path], Sized] | None = None,
+        looks_for: str = "",
+    ) -> Declared:
+        if offered is not None:
+            self._offered[kind] = (offered, looks_for or kind)
+        return Declared(self, kind, check, only)
+
+    def offers(self, ref: str) -> dict[str, int]:
+        """What the copy of `ref` offers, by kind declared with `offered`; empty when it holds no folder to read."""
+        root = self._root(ref)
+        return {k: len(found(root)) if root is not None else 0 for k, (found, _) in self._offered.items()}
+
+    def _root(self, ref: str) -> Path | None:
+        """The folder of a source's copy that the source is limited to; None for a folder of this machine, a copy not made yet, a folder
+        the repository no longer holds."""
+        if is_folder(ref):
+            return None
+        return _within(self._copy(ref), parse_source(ref).folder)
+
+    def _copy(self, ref: str) -> Path:
+        return self.home / "sources" / slug(parse_source(ref))
+
+    def _unfit(self, source: Source, root: Path) -> DomainError | None:
+        """EMPTY_SOURCE when no kind declared finds anything in `root`; None otherwise (or when no kind says what it offers)."""
+        if not self._offered or any(len(found(root)) for found, _ in self._offered.values()):
+            return None
+        looks = ", ".join(f"ni {what}" for _, what in self._offered.values())
+        return invalid("EMPTY_SOURCE", f"{source.ref} ne contient {looks} : une bibliothèque vide est refusée")
+
+
+class Declared:
+    """What the upstream does for one kind: its lines in the lockfile and its rule for a name."""
+
+    def __init__(self, up: Upstream, kind: str, check: Callable[[str], str], only: str):
+        self._up, self._file, self._kind, self._check, self._only = up, up.file, kind, check, only
+        self._fetch, self._refresh = up.fetch, up.refresh
+        self._home = up.home
+        self._pulled = up.home / "pulled"
 
     # ------------------------------------------------------------------------------------------------------------------ the lockfile
 
@@ -84,21 +146,33 @@ class Upstream:
     def lines(self) -> list[Line]:
         return self._read()[1]
 
-    def save(self, refs: list[str], lines: list[Line]) -> None:
+    def edit(self, change: Change) -> None:
+        """The one write of the lockfile. Under a lock of the runtime (`library.lock`, never in the instance's repository), the file is
+        read again, `change` is applied to the sources and lines of this kind it holds now, and the result goes to a temporary file
+        renamed over it: two writers, in two processes, lose nothing. What is slow (a clone, a download) is done before, outside; the
+        other kinds' lines and the tables no kind names stay as they are."""
         file = self.writable()
-        before = next((h.read_text() for h in (file, file.with_name(lockfile.LEGACY)) if h.is_file()), "")
-        file.write_text(lockfile.write(refs, lines, self._kind, lockfile.others(before, self._kind)))  # the other kinds' lines stay
-        file.with_name(lockfile.LEGACY).unlink(missing_ok=True)  # migrated
+        self._home.mkdir(parents=True, exist_ok=True)
+        with (self._home / "library.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            before = next((h.read_text() for h in (file, file.with_name(lockfile.LEGACY)) if h.is_file()), "")
+            refs, lines = self._read()
+            refs, lines = change(refs, lines)
+            text = lockfile.write(refs, lines, self._kind, lockfile.others(before, self._kind), lockfile.foreign(before))  # the rest stays
+            tmp = file.with_name(file.name + ".tmp")
+            tmp.write_text(text)
+            os.replace(tmp, file)
+            file.with_name(lockfile.LEGACY).unlink(missing_ok=True)  # migrated
 
     # ------------------------------------------------------------------------------------------------------------------ the sources
 
-    def plug(self, source: Source, caller: Caller, fit: Callable[[Path], DomainError | None]) -> None:
+    def plug(self, source: Source, caller: Caller, fit: Callable[[Path], DomainError | None] = lambda root: None) -> None:
         """`source` plugged in. Refused to a session, without an instance and for a source plugged already; INVALID for a branch other
         than the repository's default (BRANCH: its copy follows that one alone) and a folder the repository does not hold
-        (NO_SUCH_FOLDER), or for what `fit` says of the folder; NOT_FOUND for a repository that does not answer."""
+        (NO_SUCH_FOLDER), EMPTY_SOURCE for a folder no kind finds anything in, or for what `fit` says of it; NOT_FOUND for a repository that does not answer."""
         self.director(caller)
         self.writable()
-        refs, lines = self._read()
+        refs = self._read()[0]
         if source.ref in refs:
             raise refused("EXISTS", f"{source.ref} est déjà branchée : « Vérifier » la relit")
         here = self.copy(source.ref)
@@ -108,7 +182,13 @@ class Upstream:
         if problem is not None:
             shutil.rmtree(here, ignore_errors=True)
             raise problem
-        self.save([*refs, source.ref], lines)
+
+        def add(now: list[str], lines: list[Line]) -> tuple[list[str], list[Line]]:
+            if source.ref in now:
+                raise refused("EXISTS", f"{source.ref} est déjà branchée : « Vérifier » la relit")
+            return [*now, source.ref], lines
+
+        self.edit(add)
 
     def unplug(self, ref: str, caller: Caller, busy: Callable[[list[Line]], list[str]]) -> None:
         """`ref` unplugged: its lines go with it (not the made-own), and its copy. NOT_FOUND (NO_SOURCE) when it is not plugged; REFUSED
@@ -122,7 +202,7 @@ class Upstream:
             raise refused("IN_USE", f"{', '.join(used)} de {ref} sont installés sur des agents : désinstallez-les d'abord")
         if not is_folder(ref):
             shutil.rmtree(self.copy(ref), ignore_errors=True)
-        self.save([r for r in refs if r != ref], [p for p in lines if p.source != ref or p.own])
+        self.edit(lambda now, cur: ([r for r in now if r != ref], [p for p in cur if p.source != ref or p.own]))
 
     def refresh(self, ref: str, caller: Caller) -> None:
         """The copies read again from their repositories (`ref`, or each source when it is empty); one not made yet is made."""
@@ -150,19 +230,18 @@ class Upstream:
         root = _within(here, source.folder)
         if root is None:
             return invalid("NO_SUCH_FOLDER", f"{source.folder} n'est pas un dossier de {source.where}")
-        return fit(root)
+        return self._up._unfit(source, root) or fit(root)
 
     # ------------------------------------------------------------------------------------------------------------------ the copies
 
     def copy(self, ref: str) -> Path:
-        return self._kept / slug(parse_source(ref))
+        return self._up._copy(ref)
 
     def root(self, ref: str) -> Path | None:
-        """The folder of a source's copy that the source is limited to; None for a folder of this machine, a copy not made yet, a folder
-        the repository no longer holds."""
-        if is_folder(ref):
-            return None
-        return _within(self.copy(ref), parse_source(ref).folder)
+        return self._up._root(ref)
+
+    def offers(self, ref: str) -> dict[str, int]:
+        return self._up.offers(ref)
 
     def head(self, ref: str) -> str | None:
         return git.revision(self.copy(ref))

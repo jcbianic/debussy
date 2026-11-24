@@ -186,6 +186,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V19,  # 96. run_skills: the skills a run called, kept once its stream was read after its end (card 113)
     queue.SCHEMA_V12,  # 97. jobs_owner: the jobs of a card's sessions read by an index, for its timeline (card 108)
     journal.SCHEMA_V3,  # 98. journal_kind: the lines of some kinds read by an index, a page filtered by kind (ADR 0070, D3; card 116)
+    agent.SCHEMA_V12,  # 99. assignments.outcome: how a conversation was closed, done or dropped (ADR 0092, card 125)
 )
 
 

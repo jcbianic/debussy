@@ -12,12 +12,13 @@ the console, the gateway and the CLI. Each verb takes the harness (`claude`, the
     expect(email, caller)   the account the instance expects Claude Code to be logged in to ("" none): a warning when it differs
     quota()                 the quota as Debussy last read it (`model.Quota`), and the expected account against the one last seen:
                             the ledger alone, the console may read it again and again
-    holds()                 what the pace holds back ("" nothing): the ledger alone, never the probe
+    holds()                 what the quota (closed: ADR 0094) or the pace holds back ("" nothing): the ledger alone, never the probe
     probe(force=False)      a person looks: a stale quota is read again by the probe, at most once per STALE_S (`force`: now)
     set_pace(mode, kind, caller)  the pace asked of the quota (`Quota.pacing`): the Director's
     history(period)         the quota over the period (24h, 7d, 30d), as the pass kept it (`model.QuotaHistory`)
     sample()                the engine's pass: Claude Code asked who is logged in, at most once per STALE_S and only when an account
-                            is expected; the probe when the pace follows the target, the reading is stale and a message waits; the newest reading kept, one per slot of 5 minutes
+                            is expected; the probe when the pace follows the target, the reading is stale and a message waits, or when the
+                            quota is closed with no end known and the reading is stale; the newest reading kept, one per slot of 5 minutes
 
 `expect`, `quota`, `probe`, `history` and `sample` are Claude Code's alone (ADR 0020 D9, D12): Mistral's quota and expected account are out
 of scope. The login under way lives in this object, in the process that started it (the gateway for the console, the command for a
@@ -49,6 +50,7 @@ from debussy.account.model import (
     look_due,
     pacing_holds,
     probe_due,
+    quota_holds,
 )
 from debussy.account.provider import Prompt, Provider, Setup, Status
 from debussy.account.quota import Quotas
@@ -179,7 +181,8 @@ class Accounts:
 
     def holds(self) -> str:
         """What the pace holds back, the reason ("" nothing): the ledger alone, never the probe, for the pass asks it every 2 s."""
-        return self.quota().pacing.held
+        q = self.quota()
+        return quota_holds(q) or q.pacing.held
 
     def set_pace(self, mode: str, kind: str, caller: Caller = DIRECTOR) -> Quota:
         """The pace asked of the quota: `mode` (burn, target) on the window `kind` (five_hour, seven_day): the quota as it now is."""
@@ -210,6 +213,8 @@ class Accounts:
         q = self.quota()
         if q.pacing.mode == "target" and probe_due(q, self._clock()) and self._sessions.capacity().waiting:
             self._quotas.probe()  # the pace judges a fresh reading: read it again, once per STALE_S, only for a message that waits
+        elif q.closed is not None and not q.closed.until and probe_due(q, self._clock()):
+            self._quotas.probe()  # closed with no end known: the only way out is to read it again, once per STALE_S (ADR 0094)
         return self._quotas.sample()
 
     # ------------------------------------------------------------------------------------------------------------------ internals

@@ -16,6 +16,7 @@
 @import "./theme/palettes/estampe.css";
 @import "./theme/palettes/contraste.css";
 @import "./theme/palettes/clavier.css";
+@import "./theme/palettes/library.css";
 @import "./theme/styles/strip.css";
 @import "./theme/styles/partition.css";
 @import "./theme/styles/orbite.css";

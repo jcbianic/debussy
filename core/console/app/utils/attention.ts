@@ -2,7 +2,7 @@
 // writes the sentences, once, for the Home and the Instance page. `why` is the one text that is not ours (another module wrote it): shown
 // as it comes. Without Vue or Nuxt.
 import type { Schemas } from "./gateway.gen";
-import type { Tongue } from "./format.ts";
+import { hour, lasting, localZone, type Tongue } from "./format.ts";
 
 export type Attention = Schemas["Attention"];
 export type AttentionChange = Schemas["Change"];
@@ -20,8 +20,16 @@ export function changeSaid(c: AttentionChange, { t }: Tongue): string {
   return t("shell.attention.change", { field: c.field, running: running || "—", defined: moved || "—" });
 }
 
+/** When the closed quota starts again, in the reader's zone and as a span from now (« 16:00 », « dans 1 h 35 »): null when no end is known or it is past. */
+export function quotaReopening(until: string, now: number, zone: string, tongue: Tongue): { at: string; in: string } | null {
+  const left = (Date.parse(until) - now) / 1000;
+  if (!(left > 0)) return null;
+  const { t } = tongue;
+  return { at: hour(until, zone), in: t("shell.attention.quota.in", { span: lasting(left, tongue) }) };
+}
+
 /** The title and the detail of an attention ("" when it has none), from its kind and its facts. */
-export function attentionWords(a: Attention, tongue: Tongue): { title: string; detail: string } {
+export function attentionWords(a: Attention, tongue: Tongue, zone: string = localZone(), now: number = Date.now()): { title: string; detail: string } {
   const { t } = tongue;
   switch (a.kind) {
     case "ledger_mismatch": {
@@ -43,6 +51,16 @@ export function attentionWords(a: Attention, tongue: Tongue): { title: string; d
       title: a.status === "failed" ? t("shell.attention.session_failed.failed", { name: a.session_name }) : t("shell.attention.session_failed.lost", { name: a.session_name }),
       detail: a.session_title,
     };
+    case "quota": {
+      const window = a.window === "five_hour" ? t("shell.attention.quota.fiveHour") : t("shell.attention.quota.sevenDay");
+      const again = quotaReopening(a.until, now, zone, tongue);
+      return {
+        title: a.count ? t("shell.attention.quota.titleQueued", { window, n: a.count }) : t("shell.attention.quota.title", { window }),
+        detail: !a.until ? t("shell.attention.quota.unknown")
+          : again ? t("shell.attention.quota.reopens", { at: again.at, in: again.in })
+          : t("shell.attention.quota.until", { at: hour(a.until, zone) }),
+      };
+    }
     case "paused": return { title: t("shell.attention.paused.title"), detail: t("shell.attention.paused.detail") };
     case "budget": return { title: t("shell.attention.budget.title"), detail: t("shell.attention.budget.detail") };
     case "pace": return { title: t("shell.attention.pace.title"), detail: a.why };

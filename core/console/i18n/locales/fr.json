@@ -254,7 +254,11 @@
         "queuedFull": "Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° {turn}).",
         "queuedBoard": "Le board est plein : son handler part dès qu'une place se libère (n° {turn}).",
         "unstarted": "Son type lui donne un handler ; il n'a pas démarré.",
-        "handed": "Son stage steward l'a en charge :"
+        "handed": "Son stage steward l'a en charge :",
+        "quotaCut": "Le quota est atteint : son handler reprend à {at}, ou dès qu'on le relance",
+        "quotaCutUnknown": "Le quota est atteint : son handler reprend dès qu'il repart, ou dès qu'on le relance",
+        "quotaCutTurn": "(n° {turn})",
+        "quotaCutAt": "arrêtée par le quota à {at}"
       },
       "wait": {
         "handler": "Son handler doit {on}",
@@ -278,7 +282,8 @@
       "moreTitle": "Aussi à l'œuvre : {names}",
       "depositOpen": "Ouvrir {label}, {n} fichier | Ouvrir {label}, {n} fichiers",
       "depositNone": "{label} : aucun dépôt",
-      "outsideTeam": "Ouvrir la session de {name} (hors équipe)"
+      "outsideTeam": "Ouvrir la session de {name} (hors équipe)",
+      "seeQuota": "voir le quota"
     },
     "home": {
       "title": "Accueil",
@@ -322,7 +327,10 @@
       "quotaOk": "quota tenu",
       "quotaWarn": "quota à surveiller",
       "quotaBad": "quota atteint",
-      "queueFree": "file libre"
+      "queueFree": "file libre",
+      "relaunch": "Relancer maintenant",
+      "relaunching": "Lecture du quota…",
+      "seeQuota": "Voir le quota"
     },
     "keys": {
       "page": "Page {page}"
@@ -503,6 +511,17 @@
       "budget": {
         "title": "Budget atteint : rien de nouveau ne démarre",
         "detail": "dépensé = runs terminés ; relevez ou levez le budget dans le rail des Sessions"
+      },
+      "quota": {
+        "title": "Quota atteint ({window}) : rien ne démarre",
+        "fiveHour": "5 heures",
+        "sevenDay": "7 jours",
+        "until": "repart à {at}",
+        "unknown": "l'heure de reprise n'est pas connue : Debussy relit le quota",
+        "titleQueued": "Quota atteint ({window}) : {n} carte en file | Quota atteint ({window}) : {n} cartes en file",
+        "reopens": "Rien ne démarre ; tout repart seul à {at} ({in}).",
+        "in": "dans {span}",
+        "refused": "Relancé à {at} : le quota est toujours fermé, rien n'est reparti."
       },
       "pace": {
         "title": "Rythme dépassé : rien de nouveau ne démarre"

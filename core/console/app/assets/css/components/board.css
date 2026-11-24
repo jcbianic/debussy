@@ -122,7 +122,7 @@
 
 /* BoardStewardPill: a board's steward in its page's header, the first of its actions: the crown, « Steward », its status. It is what the
    Director talks to, so it stands out from the buttons beside it by its accent. */
-.steward-pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 5px; border: 1px solid var(--sk-accent); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.steward-pill { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 5px; border: 1px solid var(--sk-accent); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .steward-pill:hover, .steward-pill:focus-visible { background: var(--sk-sunk); }
 .steward-pill__crown { color: var(--sk-warn); }
 .steward-pill__face { position: relative; display: inline-flex; flex: none; }
@@ -135,7 +135,9 @@
 .steward-pill[data-presence="working"] .steward-pill__state::before, .board-recruit[data-presence="working"] .board-recruit__state::before { border-color: var(--sk-accent); background: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 28%, transparent); }
 .steward-pill[data-presence="working"] .persona__face, .board-recruit[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
 .steward-pill__none { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
-.steward-pill__waiting { color: var(--sk-accent); font-size: 12px; font-weight: 600; }
+.talk-count { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
+.talk-count[data-kind="yours"]:not([data-zero]) { padding: 1px 7px 1px 5px; border-radius: var(--sk-round); background: var(--sk-human); color: var(--sk-human-on); }
+.steward-pill__badge { display: none; position: absolute; bottom: -3px; left: 22px; min-width: 16px; padding: 0 4px; border-radius: var(--sk-round); background: var(--sk-human); box-shadow: 0 0 0 2px var(--sk-docked); color: var(--sk-human-on); font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; }
 
 /* BoardSteward: the conversation with a steward, in a panel wide enough for two columns: the conversations at the left (BoardTalks), the chat
    at the right, which fills the height. Under the width of the page's rail the list folds above the chat. */
@@ -154,10 +156,15 @@
 
 /* BoardTalks: the conversations, a row each: its title, its name in small, its status, what marks it. */
 .board-talks { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.board-talks__tally { display: inline-flex; align-items: center; gap: 8px; }
 .board-talks__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .board-talks__archived { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); }
 .board-talks__list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .board-talks__row { display: flex; align-items: flex-start; gap: 4px; border: 1px solid transparent; border-radius: var(--sk-radius); }
+.board-talks__close { display: flex; flex: none; align-items: center; gap: 2px; padding: 4px 4px 0 0; }
+.board-talks__close button { color: var(--sk-ink2); }
+.board-talks__close button:hover:not(:disabled), .board-talks__close button:focus-visible { color: var(--sk-ink); }
+.board-talks__close button:disabled { opacity: .35; cursor: not-allowed; }   /* the conversation works: its closing waits */
 .board-talks__row:hover { background: var(--sk-sunk); }
 .board-talks__row[aria-current] { border-color: var(--sk-accent); background: var(--sk-raised); }
 .board-talks__row[data-archived] { opacity: .65; }
@@ -165,8 +172,8 @@
 .board-talks__title { overflow: hidden; font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .board-talks__pick small { overflow: hidden; color: var(--sk-ink2); font: 11px var(--sk-font-mono); text-overflow: ellipsis; white-space: nowrap; }
 .board-talks__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--sk-ink2); }
-.board-talks__full, .board-talks__tag { padding: 0 6px; border: 1px solid var(--sk-warn); border-radius: var(--sk-round); color: var(--sk-warn); font-size: 11px; }
-.board-talks__tag { border-color: var(--sk-line2); color: var(--sk-ink2); }
+.board-talks__full { padding: 0 6px; border: 1px solid var(--sk-warn); border-radius: var(--sk-round); color: var(--sk-warn); font-size: 11px; }
+.board-talks__tag { display: inline-flex; align-items: center; color: var(--sk-ink2); }
 
 /* BoardJournal: what happened to the board, oldest first, each line signed; a note to write below. */
 
@@ -252,12 +259,14 @@
 .recruit-avatar__tip small { color: var(--sk-ink2); font-size: 11.5px; }
 .recruit-avatar:hover .recruit-avatar__tip, .recruit-avatar:focus-visible .recruit-avatar__tip { display: flex; }
 .page[data-compact] .steward-pill { padding: 4px; }
-.page[data-compact] .steward-pill__text, .page[data-compact] .recruit-pills > .recruit-avatar { display: none; }
+.page[data-compact] .steward-pill__text, .page[data-compact] .steward-pill > .talk-count, .page[data-compact] .recruit-pills > .recruit-avatar { display: none; }
+.page[data-compact] .steward-pill__badge { display: block; }
 .page[data-compact] .recruit-more__rest { display: none; }
 .page[data-compact] .recruit-more__all { display: inline; }
 @media (max-width: 900px) {
   .steward-pill { padding: 4px; }
-  .steward-pill__text, .recruit-pills > .recruit-avatar { display: none; }
+  .steward-pill__text, .steward-pill > .talk-count, .recruit-pills > .recruit-avatar { display: none; }
+  .steward-pill__badge { display: block; }
   .recruit-more__rest { display: none; }
   .recruit-more__all { display: inline; }
 }

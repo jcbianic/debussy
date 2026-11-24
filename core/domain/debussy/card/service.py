@@ -95,7 +95,7 @@ from functools import partial
 from pathlib import Path
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, versions
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
 from debussy.card import journal as j
@@ -505,6 +505,15 @@ class Cards:
             found = self._store.cards(numbers.values()) if numbers else {}
         return {o: found[n].title for o, n in numbers.items() if n in found}
 
+    def aside(self, owner: str) -> bool:
+        """Whether `owner` (`card:<n>`) is a card the Director put aside (ADR 0059); any other owner is not. What Agent says of an
+        assignment's launch, so that Session does not resume a session of a card put aside after a quota cut (ADR 0094, D5)."""
+        kind, _, ref = owner.partition(":")
+        if kind != "card" or not ref.isdigit():
+            return False
+        with self._lock:
+            return int(ref) in self._store.paused([int(ref)])
+
     def held(self, board: str) -> int:
         """How many cards the board has, archived ones too: what goes with it when it is deleted."""
         with self._lock:
@@ -886,20 +895,24 @@ class Cards:
         return self._worksite.changes(d.branch(c.id), clones)
 
     def links(self, key: str) -> CardLinks:
-        """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for each address, what
-        GitHub says now of it, read on demand with the lock released (`pulls`): a link it cannot say anything of (not a pull
-        request, no `gh`) comes with no state. The state is not kept: it would go stale."""
+        """Every link deposited on the card, with its source read from its address (a pull request by the module Git's rule, the
+        others by the module Artefact's) and, for each pull request's address, what GitHub says now of it, read on demand with the
+        lock released (`pull`): no other address leaves Debussy, and a pull request GitHub cannot say (no `gh`) comes with no state.
+        Neither is kept: the source is read at each look, the state would go stale."""
         with self._lock:
             c = self._need(key)
             held = self._held(c.id)
         deposits = [(n, a.deposit) for n, a in held.items() if a.deposit.url]
-        read: dict[str, Pull | None] = {}  # each address asked once
+        read: dict[str, Pull | None] = {}  # each pull request asked once
         links = []
         for n, x in deposits:
-            if x.url not in read:
-                read[x.url] = self._worksite.pull(x.url)
-            p = read[x.url]
-            links.append(LinkState(id=n, pull=is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
+            kind = "pull" if is_pull(x.url) else link_kind(x.url)
+            p = None
+            if kind == "pull":
+                if x.url not in read:
+                    read[x.url] = self._worksite.pull(x.url)
+                p = read[x.url]
+            links.append(LinkState(id=n, kind=kind, state=p.state if p else "", title=p.title if p else ""))
         return CardLinks(links=links)
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
@@ -2138,6 +2151,22 @@ class Cards:
             by_board.setdefault(a.card.board, []).append(a)
         return AwaitingCards(cards=cards, boards={b: _tally(b, mine) for b, mine in by_board.items()})
 
+    def quota_queued(self) -> int:
+        """How many cards not archived wait in line for the quota (ADR 0094): their handler's last run was cut by it and the card is not
+        put aside (a card aside reads `paused`, not `queued`). A board paused or gone counts none. Cheap, from the ledger alone."""
+        with self._lock:
+            boards = self._store.boards()
+        n = 0
+        for b in boards:
+            try:
+                if self._boards.paused(b):
+                    continue
+                on = self._reading(b, live=True)
+            except DomainError:
+                continue
+            n += sum(1 for p in _every_placed(on) if p.activity.quota_cut_at and p.activity.word == "queued")
+        return n
+
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
         the runs of the sessions they own and of their sub-sessions, read as the clock says now. From the ledger alone: no file, no
@@ -2846,6 +2875,7 @@ class Cards:
             paused_since=pause[0] if pause else "",
             paused_reason=pause[1] if pause else "",
             failure=handler.failure if handler is not None and doing.word == "failed" else "",
+            quota_cut_at=handler.cut_at if handler is not None else "",
             missed=list(missed),  # type: ignore[arg-type]
             jobs=[
                 CardJob(

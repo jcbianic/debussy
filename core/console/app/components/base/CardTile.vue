@@ -13,16 +13,18 @@ import type { PlacedCard, TileAgent, TileFaces, TileWatch } from "../../utils/ti
 import type { CardSplit } from "../../utils/split";
 
 const props = withDefaults(defineProps<{
-  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null; faces?: TileFaces; depositTo?: (type: string) => string;
-}>(), { stray: false, labelled: false, meta: undefined, watch: null, faces: () => ({ handler: null, others: [], more: [] }), depositTo: undefined });
+  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null; faces?: TileFaces; depositTo?: (type: string) => string; quotaTurn?: number;
+}>(), { stray: false, labelled: false, meta: undefined, watch: null, quotaTurn: 0, faces: () => ({ handler: null, others: [], more: [] }), depositTo: undefined });
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string]; agent: [id: string] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const { t } = useI18n();
 const tongue = useTongue();
 const look = computed(() => tileActivity(a.value.word, tongue.value, props.placed.outcome));
-const label = computed(() => tileBand(a.value, props.state, tongue.value));
-const message = computed(() => tileMessage(props.placed, props.now, tongue.value));
+const { zone } = useFormat();
+const quotaReset = inject(QUOTA_RESET, ref(""));   // when the closed quota starts again, which the layout provides (a tile cut by it says when its handler resumes)
+const label = computed(() => tileBand(a.value, props.state, tongue.value, props.quotaTurn));
+const message = computed(() => tileMessage(props.placed, props.now, tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn }));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
 const miss = computed(() => tileMiss(a.value, tongue.value));
 const job = computed(() => a.value.jobs[0] ?? null);
@@ -82,6 +84,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
       <p v-if="message" class="cardtile__message" :data-kind="message.kind" data-test="board-card-message">
         {{ message.text }}
         <NuxtLink v-if="a.word === 'failed' && a.handler" :to="cardHandlerTo" class="cardtile__link">{{ t('shell.tile.see', { name: a.handler_name }) }}</NuxtLink>
+        <NuxtLink v-if="a.word === 'queued' && a.quota_cut_at" to="/observability/quota" class="cardtile__link" data-test="board-card-quota">{{ t('shell.tile.seeQuota') }}</NuxtLink>
         <button v-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__link" :title="t('shell.tile.handedTitle')" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.handedOpen') }}</button>
         <small v-if="message.when">{{ message.when }}</small>
       </p>

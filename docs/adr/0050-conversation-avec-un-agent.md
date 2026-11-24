@@ -4,6 +4,7 @@
 Directeur ouvre une conversation qui agit (le cas typique : l'agent AIR qui crée ou change un agent). Étend l'ADR 0039 (les
 conversations du master) à tout agent ; l'ADR 0042 règle l'affectation, dont elle est un cas.
 **Amendé par l'ADR 0076 (2026-11-19)** : une conversation avec un agent se retrouve par le fil de son affectation (`talk`), pas en relisant son nom `talk-<id>`.
+**Amendé par l'ADR 0092 (2026-11-23)** : D1, une colonne et sa migration (`assignments.outcome`, l'issue d'une conversation) là où D1 disait « ni table ni migration » ; « réveillée même archivée » est inchangé.
 
 ## Les décisions
 

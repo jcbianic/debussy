@@ -4,7 +4,8 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Destination } from "~/utils/keys";
 import type { Tone } from "~/utils/tone";
-import { ago, dayTime, shortTime, type Tongue } from "../../../../app/utils/format.ts";
+import { quotaReopening } from "../../../../app/utils/attention.ts";
+import { ago, dayTime, hour, shortTime, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** The Claude Code account the sessions run under; `login`: a login under way, waiting for its code. */
@@ -77,6 +78,9 @@ export function accountFacts(a: Account, { t }: Tongue): Fact[] {
   ];
   return facts.filter((f) => f.value !== "");
 }
+
+/** What the last « Relancer maintenant » found (ADR 0094): when, whether the quota answered (`ok`: the cards restart) or was still closed, and how many cards waited when it was asked. */
+export interface AccountTried { at: string; ok: boolean; n: number }
 
 /** The account's quota as Debussy last read it (GET /account/quota): the newest reading, a run's or the probe's, and how fresh. */
 export type AccountQuota = Schemas["Quota"];
@@ -180,3 +184,24 @@ export function quotaHistoryStatus(h: AccountQuotaHistory, zone: string, tongue:
   const step = h.step < 3600 ? t("account.everyMin", { n: h.step / 60 }) : t("account.everyHour");
   return t("account.historyStatus", { step, since: dayTime(h.since, zone, tongue) });
 }
+
+/** What the popover says of a closed quota (ADR 0094): « Quota atteint (7 jours) : rien ne démarre », the cards in line and when everything resumes by itself. */
+export function quotaHold(q: AccountQuota, queued: number, now: number, zone: string, tongue: Tongue): { title: string; detail: string; at: string } {
+  const { t } = tongue;
+  const window = q.closed?.kind === "five_hour" ? t("shell.attention.quota.fiveHour") : t("shell.attention.quota.sevenDay");
+  const again = q.closed ? quotaReopening(q.closed.until, now, zone, tongue) : null;
+  const line = again ? t("account.hold.reopens", { at: again.at, in: again.in }) : t("account.hold.unknown");
+  return {
+    title: t("account.hold.title", { window }),
+    detail: queued > 0 ? `${t("account.hold.queued", { n: queued })} ${line}` : line,
+    at: again?.at ?? "",
+  };
+}
+
+/** The result of a relaunch that found the quota open: « Le quota répond : tout est reparti », and how many cards resumed. */
+export function quotaResumed(queued: number, { t }: Tongue): { title: string; detail: string } {
+  return { title: t("account.hold.resumed"), detail: queued > 0 ? t("account.hold.resumedCards", { n: queued }) : "" };
+}
+
+/** When the probe last tried, « 14:26 », in the reader's zone. */
+export const quotaTriedAt = (at: string, zone: string): string => hour(at, zone);

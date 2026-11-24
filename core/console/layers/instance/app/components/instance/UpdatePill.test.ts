@@ -12,7 +12,7 @@ const dev: About = {
 const behind: UpdateCheck = {
   by: "commit", channel: "stable", running: "4853a38", latest: "b2", behind: ["a1", "b2"], up_to_date: false, source: "origin/v5", checked_at: "2026-11-09T11:57:00Z",
 };
-const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], names: [], ledger: 75, reads: 74 };
+const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], names: [], window: "", until: "", ledger: 75, reads: 74 };
 const props = (o: Record<string, unknown> = {}) => ({
   about: dev, update: behind, upkeep: { ledger: 74, reads: 74, attention: [] }, now: NOW, checking: false, checkError: "", applying: false, applyError: "", ...o,
 });

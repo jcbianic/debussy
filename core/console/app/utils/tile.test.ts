@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "./tile.ts";
-import { columnsNeed, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileFaces, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
+import { columnsNeed, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileFaces, tileSince, tileSpan, tileTime, tileWait, quotaTurns } from "./tile.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", brief_files: [], board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
@@ -199,4 +199,20 @@ test("a handler with no session at work is quiet, in the reader's words", () => 
   const en = faces({ handler_agent: "ravel", active: 0 }, working, { working: EN_TONGUE.t("board.presence.working"), quiet: EN_TONGUE.t("board.presence.quiet") });
   assert.deepEqual([fr.handler?.presence, fr.handler?.state, en.handler?.state], ["quiet", "silencieux", "quiet"]);
   assert.equal(faces({ handler_agent: "nobody", active: 1 }).handler, null);   // a handler off the team is not drawn
+});
+
+test("a card queued for the quota says why and when its handler resumes, its place in the order of the cuts, and when it was cut", () => {
+  const cut = (id: number, at: string, word = "queued") => ({ card: { id }, activity: { ...QUIET, word, quota_cut_at: at } }) as unknown as PlacedCard;
+  const one = cut(7, "2026-11-09T14:12:00Z");
+  const m = tileMessage(one, NOW, tongueOf("fr"), { reset: "2026-11-09T16:00:00Z", zone: "UTC", turn: 2 })!;
+  assert.deepEqual([m.kind, m.text, m.when], ["quiet", "Le quota est atteint : son handler reprend à 16:00, ou dès qu'on le relance (n° 2)", "arrêtée par le quota à 14:12"]);
+  assert.match(tileMessage(one, NOW, tongueOf("fr"), { reset: "", zone: "UTC", turn: 0 })!.text, /reprend dès qu'il repart, ou dès qu'on le relance$/);
+  assert.equal(tileBand(one.activity, "", tongueOf("fr"), 2), "En file · n° 2");
+  assert.equal(tileMessage(cut(8, "2026-11-09T14:12:00Z", "paused"), NOW, tongueOf("fr"))!.text, "Mise de côté par le Directeur : rien ne démarre pour elle.");
+});
+
+test("the quota's order counts the cards it cut, the first cut first, and leaves out those that resumed", () => {
+  const cut = (id: number, at: string, word = "queued") => ({ card: { id }, activity: { ...QUIET, word, quota_cut_at: at } }) as unknown as PlacedCard;
+  const turns = quotaTurns([cut(3, "2026-11-09T14:19:00Z"), cut(1, "2026-11-09T14:12:00Z"), cut(2, "2026-11-09T14:13:00Z"), cut(5, "2026-11-09T14:00:00Z", "running"), cut(6, "")]);
+  assert.deepEqual([...turns], [[1, 1], [2, 2], [3, 3]]);
 });

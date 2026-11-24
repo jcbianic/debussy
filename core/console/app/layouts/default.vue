@@ -30,7 +30,7 @@ const tongue = useTongue();
 const here = computed(() => navPath(route.path, trail.value));   // where the sidebar reads the page: a card is in its board
 const crumbs = computed(() => shapeCrumbs(trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value, tongue.value), tongue.value));
 
-const { palette: colours, palettes, style, styles } = useAppearance();   // not `palette`: that is the commands' (⌘K)
+const { palette: colours, palettes, style, styles, loadPalettes } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
 const { language, languages } = useLanguage();
 const drawer = useNavDrawer();
@@ -44,17 +44,19 @@ provideOwners({ card: cardOwner, board: boardOwner });   // how a mission shows 
 const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { capacity, error: capacityError } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
 const ceilings = useSessionCeilings();
-const { quota, reload: reloadQuota, pace } = useAccountQuota({ look: true });
+const steward = useInstanceSteward();   // the header's steward pill: the subjects (the page Instance's read, shared) and the persona on duty
+const quotaQueued = computed(() => steward.upkeep.value?.attention.find((a) => a.kind === "quota")?.count ?? 0);   // the cards in line for a closed quota, which the instance says
+const { quota, reload: reloadQuota, pace, relaunch, measuring: relaunching, tried, refusedAt, dismiss } = useAccountQuota({ look: true, queued: quotaQueued });
+provide(QUOTA_RESET, computed(() => quota.value?.closed?.until ?? ""));   // the cards cut by the quota say when their handler resumes
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });   // read when the quota's popover opens
 const leave = () => logout().then(() => reloadQuota());   // the header's card: the account's quota, read again by the probe when it is stale
 // The header's pill, on every page: which Debussy runs and whether it lags (the gateway checks on its own), its check and its update;
 // and whom the console runs for: the brand, the tab's title and its favicon are the instance's (Debussy's when it runs bare).
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
-const steward = useInstanceSteward();   // the header's steward pill: the subjects (the page Instance's read, shared) and the persona on duty
 const awaiting = useCardsAwaiting(onHome);   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
 const { boards } = useBoardList();
-provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
+provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
@@ -98,7 +100,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
         <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AppRailLink :item="navWithKeys([extensionsNav], bound)[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" v-model:language="language" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" v-model:language="language" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPalettes" />
       </template>
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
@@ -108,7 +110,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
         <template #tools>
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
-          <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" @pace="pace" />
+          <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" :queued="quotaQueued" :relaunching="relaunching" :tried="tried" @open="readAccount()" @logout="leave" @pace="pace" @relaunch="relaunch(quotaQueued)" @settled="dismiss()" />
           <InstanceStewardPill v-model="steward.draft.value" v-model:files="steward.files.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
                               :failure="steward.startFailure.value" :now="now" @start="steward.start" />
           <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :now="now" :checking="checking" :check-error="failure" :applying="applying"

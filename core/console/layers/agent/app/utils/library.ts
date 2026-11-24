@@ -13,9 +13,10 @@ export const toSourceRequest = (text: string): string => text.trim();
 
 /** A source in a line: where it is read from, the version its copy is at, and what it offers beyond skills (their figures are beside it),
  * none at zero (« 2 avatars · 1 agent »); or what is wrong with it. */
-export function sourceLine(s: Pick<SkillSource, "source" | "commit" | "avatars" | "agents" | "problem">, { t }: Tongue): string {
+export function sourceLine(s: Pick<SkillSource, "source" | "commit" | "offers" | "problem">, { t }: Tongue): string {
   if (s.problem) return `${s.source} · ${s.problem}`;
-  const offers = [s.avatars && t("agent.library.avatars", { n: s.avatars }), s.agents && t("agent.library.agents", { n: s.agents })].filter(Boolean);
+  const beyond = Object.entries(s.offers).filter(([kind, n]) => kind !== "skill" && n > 0);
+  const offers = beyond.map(([kind, n]) => (kind === "avatar" ? t("agent.library.avatars", { n }) : kind === "agent" ? t("agent.library.agents", { n }) : `${n} ${kind}`));
   return [`${s.source} · @${s.commit}`, ...offers].join(" · ");
 }
 

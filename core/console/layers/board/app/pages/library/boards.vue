@@ -1,0 +1,28 @@
+<script setup lang="ts">
+// Orchestrator: the boards the Library offers (ADR 0093, D5), a kind of the page Library that this layer declares (`library` in its meta: the
+// Library's selector links to it, naming no brick). A board offered is seen on its screen of trust (written nowhere), then pulled at the version
+// shown; once pulled it joins the instance when this reloads. Read when shown, never polled: useBoardLibrary alone reads and acts.
+import type { BoardPreview } from "../../utils/boardLibrary";
+
+definePageMeta({ crumbs: [{ label: tk("board.library.parent"), to: "/library" }, { label: tk("board.library.kind") }], library: { label: tk("board.library.kind"), order: 100 } });
+const { t } = useI18n();
+const lib = useBoardLibrary();
+const screen = ref<BoardPreview | null>(null);
+const screening = ref(false);
+const see = async (word: string, source: string) => { const shown = await lib.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };
+const pull = async () => { if (screen.value && await lib.pull(screen.value.word, screen.value.source, screen.value.version)) screening.value = false; };
+useHead({ title: () => t("board.library.kind") });
+</script>
+
+<template>
+  <AppPage>
+    <template #title>{{ t("board.library.kind") }}</template>
+    <template #actions>
+      <UButton to="/library" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('board.library.back')" data-test="library-back" />
+    </template>
+    <BaseNotice v-if="lib.failure.value && !screening" tone="bad" icon="i-lucide-circle-alert" data-test="library-boards-error">{{ lib.failure.value }}</BaseNotice>
+    <BoardLibraryBoards v-if="lib.offers.value" :offers="lib.offers.value" :busy="lib.busy.value" @open="see" />
+    <BaseEmpty v-else>{{ t("board.library.reading") }}</BaseEmpty>
+    <BoardScreen v-model:open="screening" :screen="screen" :busy="lib.busy.value" :error="screening ? lib.failure.value : ''" @pull="pull" />
+  </AppPage>
+</template>

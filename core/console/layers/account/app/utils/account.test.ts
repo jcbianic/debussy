@@ -50,7 +50,7 @@ test("a level, a window's or the quota's, is the tone of its name", () => {
 
 test("who read it and when, and when a window starts again", () => {
   const reading = { seen_at: "2026-11-09T09:48:00Z", windows: [], source: "run" as const, session_name: "alpha" };
-  const q = { level: "ok" as const, fresh: true, probed_at: null, problem: "", expected: NONE, pacing: { mode: "burn", kind: "seven_day", set_at: null, held: "" } };
+  const q = { level: "ok" as const, fresh: true, probed_at: null, problem: "", closed: null, expected: NONE, pacing: { mode: "burn", kind: "seven_day", set_at: null, held: "" } };
   assert.equal(quotaSeen({ ...q, reading }, NOW, FR_TONGUE), "lu il y a 12 min par la session alpha");
   assert.equal(quotaSeen({ ...q, reading: { ...reading, source: "probe" }, fresh: false }, NOW, FR_TONGUE), "lu il y a 12 min par la sonde (périmé)");
   assert.match(quotaSeen({ ...q, reading: null, fresh: false }, NOW, FR_TONGUE), /^jamais lu/);
@@ -96,7 +96,7 @@ test("a window is said against its target, and nothing without one", () => {
 
 test("the pace is said: the reason it holds, within the target, nothing in burn; the window followed with its target", () => {
   const pacing = (over: object) => ({ mode: "target", kind: "seven_day", set_at: null, held: "", ...over });
-  const q = (over: object) => ({ level: "ok" as const, fresh: true, probed_at: null, problem: "", expected: NONE, reading: { seen_at: "2026-11-09T09:48:00Z", windows: [win({ target: 0.5 })], source: "run" as const, session_name: "" }, pacing: pacing(over) });
+  const q = (over: object) => ({ level: "ok" as const, fresh: true, probed_at: null, problem: "", closed: null, expected: NONE, reading: { seen_at: "2026-11-09T09:48:00Z", windows: [win({ target: 0.5 })], source: "run" as const, session_name: "" }, pacing: pacing(over) });
   assert.equal(pacingState(q({ mode: "burn" }), FR_TONGUE), "");
   assert.equal(pacingState(q({}), FR_TONGUE), "dans la cible : rien n'est retenu");
   assert.equal(pacingState(q({ held: "rythme dépassé" }), FR_TONGUE), "rythme dépassé");

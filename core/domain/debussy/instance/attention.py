@@ -8,6 +8,9 @@
         unreadable      bad    debussy.toml does not read                      start (a session of the instance, to fix it)
         not_restarted   bad    the last restart or update failed               —
         session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
+        quota           bad    the quota is closed: a window Claude Code refused    —
+                               has not started again (`window`, `until`: "" no end known, `count`: the cards
+                               waiting in line for it); replaces `pace`
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         budget          warn   the sessions' budget is reached: nothing starts  —
         pace            warn   the quota's pace holds what would start (`why`)    —
@@ -34,6 +37,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field
 
+from debussy.account import Closed
 from debussy.agent import AvatarView, Unfilled
 from debussy.kernel.instance import Instance, Ports
 from debussy.kernel.views import View
@@ -68,6 +72,7 @@ class Attention(View):
         "unreadable",
         "not_restarted",
         "session_failed",
+        "quota",
         "paused",
         "budget",
         "pace",
@@ -88,7 +93,7 @@ class Attention(View):
     status: Literal["", "failed", "lost"] = ""  # session_failed: how it ended
     why: str = ""  # a text another module wrote, shown as it comes: unreadable (the reading error), not_restarted (the cycle's), queue_held
     cycle: Literal["", "update", "restart"] = ""  # not_restarted: which cycle failed
-    count: int = 0  # behind: how many commits or versions; unfilled: how many agents; template_changed: how many avatars
+    count: int = 0  # quota: how many cards wait in line for it; behind: how many commits or versions; unfilled: how many agents; template_changed: how many avatars
     by: Literal["", "commit", "tag"] = ""  # behind: counted in commits (a dev instance) or in tags
     latest: str = ""  # behind: the newest
     running: str = ""  # behind: the version that runs
@@ -97,6 +102,8 @@ class Attention(View):
     changes: list[Change] = Field(default_factory=list)  # changed: the fields that differ
     unfilled: list[Unfilled] = Field(default_factory=list)  # unfilled: the agents, with their posts
     names: list[str] = Field(default_factory=list)  # template_changed: the avatars' file names
+    window: str = ""  # quota: the window that reopens last (five_hour, seven_day…)
+    until: str = ""  # quota: when it does; "" no end is known
     ledger: int = 0  # ledger_mismatch: the ledger's version, and the version this code reads
     reads: int = 0
 
@@ -172,6 +179,8 @@ def attention(
     ledger: int = 0,
     reads: int = 0,
     pace_held: str = "",
+    closed: Closed | None = None,
+    queued: int = 0,
 ) -> list[Attention]:
     if instance is None:
         return []
@@ -194,11 +203,13 @@ def attention(
                 status="failed" if broken.status == "failed" else "lost",
             )
         )
+    if closed is not None:  # the quota's reason is what `pace_held` then says: one line, not two
+        out.append(Attention(kind="quota", tone="bad", window=closed.kind, until=closed.until, count=queued))
     if paused:
         out.append(Attention(kind="paused", tone="warn"))
     if budget_held:
         out.append(Attention(kind="budget", tone="warn"))
-    if pace_held:
+    if pace_held and closed is None:
         out.append(Attention(kind="pace", tone="warn", why=pace_held))
     if budget_recomputed:
         out.append(Attention(kind="budget_recomputed", tone="warn"))

@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, cast
 from debussy.kernel.caller import Caller
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.sqlite import Ledger
-from debussy.session.model import Event, Listed, Message, ModelUsage, Owner, Period, Run, SessionEntry
+from debussy.session.model import Event, Listed, Message, ModelUsage, Owner, Period, Run, SessionEntry, cut_by_quota
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -278,6 +278,9 @@ _LISTED = (
     " (SELECT COUNT(*) FROM sessions c WHERE c.owner_kind = 'session' AND c.owner_ref = s.id AND c.archived_at IS NULL) AS n_sub_sessions,"
     " (SELECT r.result FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_result,"
     " (SELECT r.missing FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_missing,"
+    " (SELECT r.status FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_status,"
+    " (SELECT r.rate_limits FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_rate_limits,"
+    " (SELECT r.ended_at FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_ended_at,"
     " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name" + _FROM
 )
 # The orders a list can take: a column, read so that descending is the natural way (the newest, the dearest, what needs an eye first).
@@ -493,6 +496,9 @@ class SessionStore:
                 owner_name=r["owner_name"],
                 requester_name=r["requester_name"],
                 failure=r["last_result"] if r["last_missing"] else "",
+                cut_at=(r["last_ended_at"] or "")
+                if cut_by_quota(r["last_status"] or "", r["last_rate_limits"] or "", r["last_missing"] or "")
+                else "",
                 tree_active=trees[r["id"]][0],
                 tree_pending=trees[r["id"]][1],
                 tree_cost=trees[r["id"]][2],
@@ -702,6 +708,16 @@ class SessionStore:
 
     def count_pending(self) -> int:
         return int(self._db.execute("SELECT COUNT(*) FROM messages WHERE state='pending'").fetchone()[0])
+
+    def cut(self) -> list[SessionEntry]:
+        """The sessions not archived whose latest run the quota cut (`model.cut_by_quota`: failed, a refused window among its last
+        reading of the rate limits), whatever their status says, oldest first: those recorded before the status existed included."""
+        sql = (
+            "SELECT s.* FROM sessions s WHERE s.archived_at IS NULL AND EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id"
+            " AND r.n=(SELECT MAX(n) FROM runs WHERE session_id=s.id) AND r.status='failed' AND r.missing=''"
+            " AND r.rate_limits LIKE '%\"rejected\"%') ORDER BY s.started_at, s.id"
+        )
+        return [_load(SessionEntry, r) for r in self._db.execute(sql)]
 
     def waiting(self) -> list[SessionEntry]:
         """The sessions to wake, archived or not: a pending message and no live run (a held start has no run at all), oldest first."""

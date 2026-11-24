@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from debussy import instance
+from debussy.account import Closed
 from debussy.agent import AvatarView, Unfilled
 from debussy.instance.attention import Attention, attention
 from debussy.kernel.caller import DIRECTOR
@@ -417,3 +418,39 @@ def test_avatars_changed_in_their_library_wait_one_line_with_their_count_and_nam
     assert [a.kind for a in waits[-2:]] == ["unfilled", "template_changed"]
     one = waits[-1]
     assert (one.tone, one.count, one.names, one.act) == ("info", 2, ["bach.png", "liszt.jpg"], "library")
+
+
+def test_a_closed_quota_waits_for_the_director_as_a_bad_line_and_the_pace_line_goes(world, demo, tmp_path):
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    world.at = "2026-11-05T15:00:00Z"
+    run = world.sessions.tell(Tell(name="a", text="x", start=Start(cwd="/w", model="sonnet"))).run
+    world.agent.rate_limits(run, RateWindowView(kind="seven_day", used=1.0, resets_at="2026-11-09T15:00:00Z", status="rejected"))
+    world.sessions.sweep()
+    world.accounts.set_pace("target", "seven_day")
+    assert "pace" not in kinds(k) and "quota" in kinds(k)
+    [a] = [a for a in k.state().attention if a.kind == "quota"]
+    assert (a.tone, a.act, a.window, a.until) == ("bad", "", "seven_day", "2026-11-09T15:00:00Z")
+    world.at = "2026-11-09T15:00:01Z"  # the window started again
+    assert "quota" not in kinds(k)
+
+
+def test_the_quota_line_comes_after_the_session_failures_and_before_the_budget():
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    out = attention(
+        instance=i,
+        updatable=False,
+        problem="",
+        changed=[],
+        sessions=[],
+        cycle=Phase(),
+        paused=True,
+        budget_held=True,
+        budget_recomputed=False,
+        pace_held="quota atteint (7 j) : repart à 15:00 UTC",
+        queue_held="",
+        update=None,
+        closed=Closed(kind="seven_day", until="2026-11-09T15:00:00Z"),
+    )
+    assert [a.kind for a in out][:3] == ["quota", "paused", "budget"]
+    assert "pace" not in [a.kind for a in out]

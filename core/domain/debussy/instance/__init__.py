@@ -15,6 +15,9 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # old id archived, the runtime's folders renamed, `rekey.md` written (`Upkeep.rekey`)
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)
+    keeper.palettes(); keeper.preview_palette(word, source); keeper.pull_palette(word, source, version)
+                                              # the kind `palette` of the library (ADR 0093, D3): the palettes pulled and offered, a screen written
+                                              # nowhere, and the file copied under `palettes/<word>.toml`; the Director's alone
     keeper.icon()                             # the file of the instance's icon
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
@@ -31,7 +34,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # `entries(folder)` counts what it holds,
                                               # `inside_checkout(folder, settings)` says where `create` refuses
 
-Behind it: scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
+Behind it: palette.py (a palette's grammar, pure), palettes.py (its files and its pull), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), service.py (`Keeper`)."""
 
@@ -40,9 +43,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from debussy.account import Closed
 from debussy.agent import Assignments
 from debussy.board import Boards
 from debussy.ids import Ids
+from debussy.instance.palette import PaletteView
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
@@ -53,6 +58,7 @@ from debussy.instance.upkeep import FUNCTIONS, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
+from debussy.library import Upstream
 from debussy.runtime import Runtime, upstream
 from debussy.session import Sessions
 
@@ -65,11 +71,14 @@ def wire(
     *,
     boards: Boards | None = None,
     ids: Ids | None = None,
+    upstream: Upstream | None = None,
     queue_held: Callable[[], str] = lambda: "",
+    closed: Callable[[], Closed | None] = lambda: None,
+    quota_queued: Callable[[], int] = lambda: 0,
     extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
 ) -> Keeper:
     """The instance's module on the settings (its definition), the instance's sessions and assignments, and the runtime that runs it
-    here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `boards`: the boards, which `reload` syncs (the instance's page
+    here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `closed`: the quota's, closed or not, which `build.py` reads from Account for it; `quota_queued`: how many cards wait in line for it, which `build.py` reads from Card for it; `boards`: the boards, which `reload` syncs (the instance's page
     says it); `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired.
     It keeps nothing in the ledger (ADR 0064: its mode on this machine went to the runtime)."""
     upkeep = Upkeep(
@@ -82,6 +91,8 @@ def wire(
         ids=ids,
         paused=settings.paused,
         queue_held=queue_held,
+        closed=closed,
+        quota_queued=quota_queued,
     )
     return Keeper(
         settings.instance,
@@ -91,6 +102,7 @@ def wire(
         claude_dir=settings.claude_dir,
         vibe_dir=settings.vibe_dir,
         extensions=extensions,
+        upstream=upstream,
     )
 
 
@@ -119,6 +131,7 @@ __all__ = [
     "ConsoleCommand",
     "Created",
     "Keeper",
+    "PaletteView",
     "Reloaded",
     "Shortcuts",
     "UpkeepState",

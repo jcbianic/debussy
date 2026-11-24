@@ -46,6 +46,8 @@ ROUTERS = (
     session.router,
     agent.router,
     board.router,
+    board.library_router,
+    instance.palettes_router,
     card.router,
     journal.router,
     host.router,

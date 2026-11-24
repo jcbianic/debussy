@@ -490,12 +490,13 @@ class RecapView(View):
 
 
 class LinkState(View):
-    """What GitHub says now of the link deposited at line `id` of a card's journal (`Cards.links`): `state` open, merged or closed, `title`
-    its title, both empty when it cannot be said (not a pull request, no `gh`); `pull` whether the link is a pull request of GitHub, said
-    by the board's rule, `gh` or not."""
+    """The link deposited at line `id` of a card's journal, read now (`Cards.links`): `kind` its source, read from its address alone and
+    never kept (`pull` a pull request of GitHub, `gh` or not; `notion`, `claude`; `link` anything else); for a pull request, what GitHub
+    says of it, `state` open, merged or closed and `title` its title, both empty when it cannot be said (no `gh`) and for every other
+    source."""
 
     id: int
-    pull: bool = False
+    kind: str = "link"
     state: str = ""
     title: str = ""
 
@@ -565,6 +566,9 @@ class CardActivity(View):
     paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
     paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
     failure: str = ""  # word `failed`: why the engine stopped its handler's run, a tool missing at launch; empty for any other failure
+    quota_cut_at: str = (
+        ""  # its handler's last run was cut by the quota at this stamp: it waits for it, read `queued` (ADR 0094); empty: it was not
+    )
     missed: list[
         Literal["cost", "lead", "stay"]
     ] = []  # the figures the pass judged over their target (ADR 0078), read from what it kept, never recomputed

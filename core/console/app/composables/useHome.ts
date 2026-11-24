@@ -29,7 +29,10 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   }, tongue.value));
   /** The board to go back to when nothing waits: the last one opened, else the first the list gives; none when there is no board. */
   const resume = computed(() => reads.boards.value.find((b) => b.id === last.value) ?? reads.boards.value[0] ?? null);
-  return { cards, attention, items, groups, total, calm, health, resume };
+  const relaunch = () => reads.relaunch?.();
+  const relaunching = computed(() => reads.relaunching?.value ?? false);
+  const refusedAt = computed(() => reads.refusedAt?.value ?? "");
+  return { cards, attention, items, groups, total, calm, health, resume, relaunch, relaunching, refusedAt };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */

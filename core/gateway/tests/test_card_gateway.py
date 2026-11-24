@@ -341,7 +341,7 @@ def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console
     url = "https://github.com/acme/produit/pull/12"
     a = world.cards.deposit("1", "pr", url=url, title="Le tableau")
     world.on_pulls[url] = Pull("open", "Le tableau")
-    assert client.get("/cards/1/links").json() == {"links": [{"id": a.id, "pull": True, "state": "open", "title": "Le tableau"}]}
+    assert client.get("/cards/1/links").json() == {"links": [{"id": a.id, "kind": "pull", "state": "open", "title": "Le tableau"}]}
     assert client.get("/cards/1").json()["artifacts"][-1]["url"] == url and "state" not in client.get("/cards/1").json()["artifacts"][-1]
     assert client.get(f"/cards/1/artifacts/{a.id}").status_code == 404  # a link is no file
     assert client.get("/cards/9/links").status_code == 404

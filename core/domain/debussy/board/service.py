@@ -84,7 +84,8 @@ from debussy.agent import (
 )
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
-from debussy.board.files import FOLDER, SUFFIX, BoardFiles
+from debussy.board import preview as screens
+from debussy.board.files import FOLDER, LIMIT, SUFFIX, BoardFiles, declared, offers
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.rules import Rules, cycles
 from debussy.board.store import BoardStore
@@ -94,6 +95,8 @@ from debussy.board.views import (
     BoardDetail,
     BoardLineView,
     BoardListing,
+    BoardOffer,
+    BoardPreview,
     BoardView,
     CapacityView,
     CardTypeText,
@@ -136,6 +139,8 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
+from debussy.library import SHORT, Declared, Upstream
+from debussy.library import Line as Pulled
 
 
 @lru_cache(maxsize=64)
@@ -190,6 +195,7 @@ class Boards:
         served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
+        upstream: Upstream | None = None,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
@@ -197,12 +203,13 @@ class Boards:
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own).
+        (default: it has none); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
         The files of the folder at the form of an emitted id are seeded into a registry that holds no board yet (ADR 0076, D7)."""
         self._held, self._purge, self._served = held, purge, served
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
+        self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._lock = ledger.lock
         self._ids = ids or Ids(ledger)
         if files is not None:
@@ -238,6 +245,99 @@ class Boards:
             migration=x.migration,
             former=list(x.former),
         )
+
+    # ------------------------------------------------------------------------------------------------------------------ the library
+
+    def offered(self) -> builtins.list[BoardOffer]:
+        """Every board the plugged libraries offer in `boards/`, pulled or not (a read of the copies, never polled)."""
+        lib = self._library()
+        found = []
+        for ref in lib.refs():
+            root = lib.root(ref)
+            for word, file in (offers(root) if root is not None else {}).items():
+                made = self._pulled(lib, ref, file.relative_to(lib.copy(ref)).as_posix())
+                found.append(
+                    BoardOffer(
+                        word=word,
+                        source=ref,
+                        state="pulled" if made else "to_pull",
+                        board=made.name if made else "",
+                        update=lib.moved(made) if made else "",
+                    )
+                )
+        return found
+
+    def preview(self, word: str, source: str) -> BoardPreview:
+        """The screen of trust of the board `word` of `source`, at the version its copy holds, written nowhere. NOT_FOUND (NO_SOURCE,
+        NO_BOARD); INVALID (DEFINITION) for a file the grammar refuses, the agents not checked."""
+        return self._load(word, source)[3]
+
+    def pull(self, word: str, caller: Caller, source: str, version: str = "") -> BoardOffer:
+        """The board `word` of `source` written as `boards/<id>.toml` at an id emitted now, byte for byte, and its line `[[board]]` kept
+        (the whole commit). Refused to a session (DIRECTOR), when the source holds another version than `version` (MOVED), for a post
+        that names an agent the instance lacks (MISSING_AGENT: nothing is pulled in cascade) and for a board already pulled (EXISTS)."""
+        lib = self._library()
+        lib.director(caller)
+        lib.writable()
+        commit, path, text, shown = self._load(word, source)
+        if version and not commit.startswith(version):
+            raise refused(
+                "MOVED",
+                f"{source} est passée de {version} à {commit[:SHORT]} depuis l'écran : ce qui a été montré n'est plus ce que la source tient, rien n'est tiré",
+            )
+        if missing := screens.missing(shown):
+            names = ", ".join(sorted({p.agent for p in missing}))
+            raise refused(
+                "MISSING_AGENT", f"{word} cite des agents que l'instance ne déclare pas ({names}) : tirez-les d'abord, rien n'est tiré"
+            )
+        if made := self._pulled(lib, source, path):
+            raise refused("EXISTS", f"le board {made.name} ({FOLDER}/{made.name}{SUFFIX}) vient déjà de ce fichier : le fichier fait foi")
+        files = self._folder()
+        id = self._ids.emit("board", avoid=set(files.ids()))
+        files.write(id, text)
+        lib.edit(lambda refs, lines: (refs, [*lines, Pulled(id, source, path, commit)]))
+        return BoardOffer(word=word, source=source, state="pulled", board=id)
+
+    def _library(self) -> Declared:
+        if self._lib is None:
+            raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque d'où tirer un board")
+        return self._lib
+
+    def _pulled(self, lib: Declared, source: str, path: str) -> Pulled | None:
+        return next((p for p in lib.lines() if p.source == source and p.path == path), None)
+
+    def _load(self, word: str, source: str) -> tuple[str, str, str, BoardPreview]:
+        """(version, path, text, screen) of the board `word` of `source` at the version its copy holds."""
+        lib = self._library()
+        refs = lib.refs()
+        if source not in refs:
+            raise not_found("NO_SOURCE", f"{source!r} n'est pas branchée ; les bibliothèques : {', '.join(refs) or 'aucune'}")
+        root = lib.root(source)
+        found = offers(root) if root is not None else {}
+        if word not in found:
+            raise not_found("NO_BOARD", f"{source} n'offre pas de board {word!r} ; elle offre : {', '.join(found) or 'aucun'}")
+        path = found[word].relative_to(lib.copy(source)).as_posix()
+        version, data = lib.blob(source, path, LIMIT)
+        try:
+            text = data.decode()
+        except UnicodeDecodeError:
+            raise invalid("DEFINITION", f"{source} : {path} n'est pas du texte UTF-8") from None
+        x = grammar.parse(text)  # the agents are answered apart, in the screen
+        return version, path, text, screens.screen(word, source, version[:SHORT], text, x, lambda agent: self._answer(agent))
+
+    def _answer(self, agent: str) -> tuple[str, str]:
+        """What the instance answers for an agent a post takes: (the answer, the source that offers it when it is to pull)."""
+        templates = self._agents.templates
+        try:
+            referred = templates.resolve(agent)
+        except DomainError:
+            referred = None
+        if referred is not None:
+            if referred != agent or templates.adopted(agent):
+                return "instance", ""
+            return "générique", ""
+        offered = next((t.source for t in templates.list() if t.source and t.id == agent and t.state == "to_pull"), "")
+        return ("à tirer", offered) if offered else ("inconnu", "")
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it."""

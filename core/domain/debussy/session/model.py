@@ -338,6 +338,7 @@ class Listed:
     tree_pending: int = 0  # the sessions below it with a message waiting, archived ones too
     tree_cost: float = 0.0  # what its whole tree cost, itself included
     failure: str = ""  # the result of its last run when the engine failed it for a tool missing at launch; "" otherwise
+    cut_at: str = ""  # when the quota cut its last run; "" when it did not
 
 
 @dataclass(frozen=True)
@@ -461,13 +462,37 @@ def archive(entry: SessionEntry, at: str, reason: str = "") -> SessionEntry:
     return entry if entry.archived else replace(entry, archived_at=at, archived_reason=reason)
 
 
+def cut_by_quota(status: str, rate_limits: str, missing: str = "") -> bool:
+    """Whether a run was cut by the account's quota (ADR 0094, D4): it failed and the last reading of the rate limits it kept has a
+    window Claude Code refused (`rejected`). A run the engine failed for a missing tool, or any failure with no refused window, is a
+    failure. The fact is already on the run: no status of its own."""
+    if status != "failed" or missing or not rate_limits:
+        return False
+    try:
+        return any(w.get("status") == "rejected" for w in json.loads(rate_limits))
+    except ValueError, AttributeError:
+        return False
+
+
+def run_cut_by_quota(r: Run) -> bool:
+    """`cut_by_quota` of a run."""
+    return cut_by_quota(r.status, r.rate_limits, r.missing)
+
+
+QUOTA_NOTE = "Ton run a été interrompu par le quota, reprends."  # what the pass tells a session it re-arms when the quota reopens
+
+
 def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
     """(status, ended_at, cost) of a session from its runs: the status and the end are the latest run's; the cost is the sum.
-    No run yet: `held`, no end, no cost."""
+    A latest run cut by the quota (`cut_by_quota`) is `held`, not failed, and has no end: it waits for the quota. No run yet: `held`,
+    no end, no cost."""
     if not runs:
         return "held", None, 0.0
     last = max(runs, key=lambda r: r.n)
-    return last.status, last.ended_at if last.status in ENDED else None, round(sum(r.cost_usd or 0.0 for r in runs), 6)
+    cost = round(sum(r.cost_usd or 0.0 for r in runs), 6)
+    if run_cut_by_quota(last):
+        return "held", None, cost
+    return last.status, last.ended_at if last.status in ENDED else None, cost
 
 
 @dataclass(frozen=True)

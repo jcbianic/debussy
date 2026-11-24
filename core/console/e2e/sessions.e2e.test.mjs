@@ -1368,6 +1368,7 @@ test("a pull request deposited on a card is seen on it with its state read from 
   const row = page.locator("[data-test=card-panel] .card-linkrow");
   assert.match(await row.locator(".card-linkrow__title").innerText(), /Le tableau des cartes \(PR\)/);
   await row.locator("[data-test=card-link-state]", { hasText: "Ouverte" }).waitFor();   // read when the page opened
+  assert.equal(await row.locator(".card-linkrow__source").innerText(), "PR GitHub");   // its source, read by the domain with its state
   const open = row.locator("[data-test=card-link-open]");
   assert.deepEqual([await open.getAttribute("href"), await open.getAttribute("target")], [url, "_blank"]);
   writeFileSync(join(tmp, "runtime", "pr-state"), "MERGED");   // GitHub moved on: the page says so only when asked
@@ -1678,10 +1679,10 @@ test("a board's steward has several conversations: a new one is begun, each is r
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   assert.equal(await panel.locator("[data-test=chat]").getByText("Un autre sujet.").count(), 0);
   await pick(`steward-${fluxId}.2`).click();
-  await row(`steward-${fluxId}.2`).locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
+  await row(`steward-${fluxId}.2`).locator("[data-test=board-talk-done]").click();   // closed: it leaves the list, the other one is shown
   await row(`steward-${fluxId}.2`).waitFor({ state: "detached" });
   await panel.locator("[data-test=board-talk-archived]").check();
-  await row(`steward-${fluxId}.2`).locator(".board-talks__tag", { hasText: "archivée" }).waitFor();
+  await row(`steward-${fluxId}.2`).locator(".board-talks__tag", { hasText: "faite" }).waitFor();
   // the panel is wide, in two columns: the list at the left of the chat
   const [list, chat] = await Promise.all([panel.locator("[data-test=board-talks]").boundingBox(), panel.locator("[data-test=chat]").boundingBox()]);
   assert.ok(chat.x >= list.x + list.width);

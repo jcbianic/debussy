@@ -21,7 +21,9 @@ no version).
     .adopted(stem)                whether the file `stem` is an agent: an id the registry emitted; the others are refused
     .refusal(stem)                why a file is no agent: nothing emitted its id
     .diff(word)                   the file of the agent from the template against it, line by line
-    .resolve(ref)                 the agent a reference names: an id the registry emitted, else the agent from that template, else the word itself; else INVALID
+    .resolve(ref)                 the agent a reference names: an id the registry emitted, else the agent from that template (or pulled from a source's
+                                  `agents/<ref>.toml`: the word is the file's name), else the word itself; else INVALID
+    .words()                      the words the agents pulled from a source answer to
     .cited()                      the commands the instance's files cite (`Citation`), each with `wrong` against `<runtime>/cli-commands.json`
                                   (`know(known)`, `remember(runtime, known)`: what the CLI writes; absent, unverified: `relancez debussy start`)
     .unfilled(posts)              the references of `posts` that no agent fills and that name a template
@@ -39,13 +41,12 @@ from pathlib import Path
 from debussy.agent import learning
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wrong
-from debussy.agent.lockfile import FILE, Line
 from debussy.agent.model import KIND, checked_role
-from debussy.agent.upstream import SHORT, Upstream
 from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView, Unfilled
 from debussy.ids import Ids, is_issued
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.library import FILE, SHORT, Declared, Line, Upstream
 
 PACKAGE = Path(__file__).parent / "templates"
 FOLDER = "agents"  # in a source: `agents/<word>.toml`
@@ -66,6 +67,17 @@ def offers(root: Path) -> dict[str, Path]:
     return {f.stem: f for f in sorted(here.glob("*.toml")) if f.is_file() and KIND.fullmatch(f.stem)} if here.is_dir() else {}
 
 
+def declared(up: Upstream) -> Declared:
+    """The kind `agent` declared on `up`: what a source offers of it is counted there, whoever asks."""
+    return up.declare(
+        "agent",
+        check=checked_role,
+        only="seul le Directeur tire un template d'agent (ADR 0032, D6 bis)",
+        offered=offers,
+        looks_for="agent (agents/)",
+    )
+
+
 class Templates:
     def __init__(
         self,
@@ -77,6 +89,7 @@ class Templates:
         runtime: Path | None = None,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
+        upstream: Upstream | None = None,
         skills: Callable[[], set[str]] = set,
         faces: Callable[[], set[str]] = set,
     ):
@@ -84,15 +97,10 @@ class Templates:
         self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
         self._skills, self._faces = skills, faces
-        self._up = Upstream(
-            agents.parent / FILE if agents is not None else None,
-            self._runtime / "skills",
-            kind="agent",
-            check=checked_role,
-            only="seul le Directeur tire un template d'agent (ADR 0032, D6 bis)",
-            fetch=fetch,
-            refresh=refresh,
+        shared = upstream or Upstream(
+            agents.parent / FILE if agents is not None else None, self._runtime / "library", fetch=fetch, refresh=refresh
         )
+        self._up = declared(shared)
         self._adopted: set[str] = set()  # the ids known emitted: the registry never forgets one, so they are asked once
 
     def issue(self) -> str:
@@ -252,10 +260,9 @@ class Templates:
             raise self._exists(made)
         assert self._agents is not None
         agent = self.issue()
-        refs, lines = self._up.refs(), self._up.lines()
         self._agents.mkdir(parents=True, exist_ok=True)
         (self._agents / f"{agent}.toml").write_text(text)
-        self._up.save(refs, [*lines, Line(agent, source, path, version)])
+        self._up.edit(lambda refs, lines: (refs, [*lines, Line(agent, source, path, version)]))
         return TemplateView(id=word, state="pulled", agent=agent, source=source)
 
     def _load(self, word: str, source: str) -> tuple[str, str, Agent, str]:
@@ -326,6 +333,10 @@ class Templates:
             return False
         return (self._agents.parent / face).is_file()
 
+    def words(self) -> builtins.list[str]:
+        """The words the agents pulled from a source answer to."""
+        return sorted({w for w in self._origins().values() if w})
+
     def _ids_of_templates(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))
 
@@ -348,15 +359,16 @@ class Templates:
         return TemplateView(id=id, state="pulled" if made else "to_pull", agent=made[0] if made else "")
 
     def _origins(self) -> dict[str, str | None]:
-        """Each agent file of the instance and the template it comes from: its `template` line; None for one that comes
-        from none (or that does not read)."""
+        """Each agent file of the instance and the template it comes from: its `template` line, else, for an agent pulled from a
+        source, the word of the file it was pulled from (`agents/<word>.toml`); None for one that comes from none (or that does not read)."""
+        pulled = {p.name: Path(p.path).stem for p in self._up.lines() if not p.own}
         found = {}
         for stem in self._read():
             try:
                 word = self._folder.read(stem, _origin)
             except DomainError, tomllib.TOMLDecodeError:
                 word = None
-            found[stem] = word
+            found[stem] = word or pulled.get(stem)
         return found
 
     def _makers(self, word: str, origins: Mapping[str, str | None] | None = None) -> builtins.list[str]:
