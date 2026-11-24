@@ -1,0 +1,163 @@
+"""`journal.awaits` replays a card's journal once; it must give, line by line, the facts `journal.facts` gives on each prefix (card 151).
+The reference is the former algorithm, written here; the cards are made through `Cards`, interactive deposits and answers included."""
+
+import pytest
+
+from debussy.card import Answer, Decide, NewCard, Write
+from debussy.card import journal as j
+from debussy.cycle import Facts
+from debussy.kernel.caller import DIRECTOR, Caller
+
+BOARD = """
+[board]
+name = "Auto"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "questions"
+label = "Questions"
+form = "questionnaire"
+
+[[types.artifacts]]
+id = "plan"
+label = "Le DAG"
+form = "dag"
+interactive = "always"
+
+[[types.artifacts]]
+id = "maquette"
+label = "La maquette"
+form = "prototype"
+interactive = "optional"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[types.journal]]
+id = "prototype-answer"
+label = "Retour sur le prototype"
+by = "director"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+when = { decision = "framing" }
+"""
+
+QUESTIONS = """
+[[questions]]
+id = "mobile"
+text = "Garder la colonne ?"
+context = "Ce qui est demandé."
+options = [{ id = "keep", label = "La garder" }, { id = "drop", label = "La retirer" }]
+
+[[questions]]
+id = "why"
+text = "Pourquoi la retirer ?"
+context = "Ce qui est demandé."
+options = [{ id = "x", label = "X" }, { id = "y", label = "Y" }]
+after = { question = "mobile", option = "drop" }
+"""
+DAG = (
+    "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
+    "[[nodes.questions]]\nid = 'q1'\ntext = 'Quelle cible ?'\ncontext = 'Ce qui est demandé.'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n"
+    "[[nodes]]\nid = 'b'\nlabel = 'Données'\nneeds = ['a']\ncontext = 'À préciser.'\n"
+)
+HANDLER = Caller("session", "id-0001")
+
+
+@pytest.fixture
+def card(world):
+    world.define("self", BOARD)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    return world
+
+
+def put(w, type, tmp_path, body="x", **kw):
+    ext = "html" if type == "maquette" else "toml" if type in ("questions", "plan") else "md"
+    f = tmp_path / f"{type}-{len(list(tmp_path.iterdir()))}.{ext}"
+    f.write_text(body)
+    return w.cards.deposit("1", type, f, HANDLER, **kw)
+
+
+def same(w):
+    """The old algorithm (facts on each prefix, judged at a state, artifact or decision line) against `awaits`: the facts it judges, and
+    what each line is left with."""
+    journal, held = w.journal.of("card:1"), w.cards._artifacts.of("card:1")
+    cycles = w.boards.cycles("self").cards
+    old, judged, now, state = [], [], (), ""
+    for i, e in enumerate(journal):
+        state = e.text if e.kind == "state" else state
+        if e.kind in ("state", "artifact", "decision"):
+            judged.append(f := j.facts(state, journal[: i + 1], held, "work"))
+            now = tuple(x.label for x in cycles.awaited(f))
+        old.append(now)
+    seen = []
+
+    def judge(f: Facts) -> tuple[str, ...]:
+        seen.append(f)
+        return tuple(x.label for x in cycles.awaited(f))
+
+    new = j.awaits(journal, held, "work", judge)
+    assert seen == judged
+    assert new == old
+    return new
+
+
+def test_a_questionnaire_answered_in_part_then_whole_with_a_conditional_question(card, tmp_path):
+    put(card, "framing", tmp_path)
+    q = put(card, "questions", tmp_path, QUESTIONS)
+    same(card)
+    card.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
+    same(card)
+    card.cards.answer("1", Answer(artifact=q.id, question="why", option="x"), DIRECTOR)
+    put(card, "framing", tmp_path)
+    same(card)
+
+
+def test_a_dag_with_a_box_undone_then_done(card, tmp_path):
+    put(card, "framing", tmp_path)
+    p = put(card, "plan", tmp_path, DAG)
+    same(card)
+    card.cards.answer("1", [Answer(artifact=p.id, question="q1", option="x")], DIRECTOR)
+    put(card, "framing", tmp_path)
+    same(card)
+
+
+def test_a_prototype_followed_by_its_answer(card, tmp_path):
+    put(card, "framing", tmp_path)
+    put(card, "maquette", tmp_path, "<title>x</title>", interactive=True)
+    card.cards.write("1", Write(kind="prototype-answer", text="B."), DIRECTOR)
+    put(card, "framing", tmp_path)
+    same(card)
+
+
+def test_an_answer_line_with_no_interactive_deposit_held_still_makes_the_framing_stale(card, tmp_path):
+    put(card, "framing", tmp_path)
+    card.cards.write("1", Write(kind="prototype-answer", text="Rien à voir."), DIRECTOR)
+    put(card, "framing", tmp_path)
+    same(card)
+
+
+def test_a_decision_followed_by_its_pieces_deposited_again(card, tmp_path):
+    put(card, "framing", tmp_path)
+    card.cards.decide("1", Decide(decision="framing", option="go"))
+    put(card, "framing", tmp_path)
+    same(card)
+
+
+def test_a_card_with_no_board_awaits_nothing_at_any_line(world):
+    world.cards.create(NewCard(title="Libre"))
+    assert not [r for p in world.cards.timeline("1").phases for r in p.rows if r.kind == "wait"]

@@ -1421,7 +1421,9 @@ class Cards:
             recent = [
                 c for c in self._store.listed(board=board, archived=None) if (c.state_at or c.created_at) >= shifted(now, -2 * st.MONTH)
             ]
-            read = [(c, *self._journal(c.id)) for c in recent]
+            owners = [d.owner(c.id) for c in recent]
+            journals, deposits = self._journals.of_each(owners), self._artifacts.of_each(owners)  # every card's at once, not one by one
+            read = [(c, journals[d.owner(c.id)], deposits[d.owner(c.id)]) for c in recent]
         phases = [
             [st.Span(p.state, p.start, p.end, p.split.net, p.split.wait) for p in self._phases(c, journal, held, cycles, now)]
             for c, journal, held in read
@@ -2936,16 +2938,10 @@ class Cards:
     ) -> builtins.list[tuple[str, ...]]:
         """After each line of the journal, the decisions (the Director's, all of them) that its board then says the card awaits (none on no
         board): what the timeline's Director's waits are made of."""
-        found: list[tuple[str, ...]] = []
-        now: tuple[str, ...] = ()
-        state = ""
-        for i, e in enumerate(journal):
-            state = e.text if e.kind == "state" else state
-            if cycles is not None and e.kind in ("state", "artifact", "decision"):
-                awaited = cycles.cards.awaited(j.facts(state, journal[: i + 1], held, c.type))
-                now = tuple(x.label for x in awaited)
-            found.append(now)
-        return found
+        if cycles is None:
+            return [()] * len(journal)
+        awaited = cycles.cards.awaited
+        return j.awaits(journal, held, c.type, lambda f: tuple(x.label for x in awaited(f)))
 
     def _facts(
         self,
@@ -3119,7 +3115,10 @@ class _Reader:
         c = self._cards
         with c._lock:
             cards = c._store.cards(map(d.number, entries))
-            held = {p: a for held in c._artifacts.of_each({e.owner for e in entries}).values() for p, a in held.items()}
+            # only an `artifact` line reads its row: the deposits of the cards that have none among these lines are not read
+            held = {
+                p: a for held in c._artifacts.of_each({e.owner for e in entries if e.kind == "artifact"}).values() for p, a in held.items()
+            }
         return j.lines(entries, cards, c._names(e.actor for e in entries), c._words(cards.values()), held)
 
     def waits(self, owners: Iterable[str] | Every, since: str, until: str) -> builtins.list[Wait]:

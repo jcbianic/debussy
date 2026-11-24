@@ -6,7 +6,7 @@ an answer, which demand it may be given, which type it may take."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 from debussy.artifact import ArtifactType
@@ -67,6 +67,8 @@ class Cycle:
     states: tuple[State, ...]
     start: str
     types: tuple[CardType, ...] = ()
+    # `_candidates` per (type, state): a pure function of the definition, worked out once and not per card.
+    _candidate_cache: dict[tuple[str, str], tuple[Decision, ...]] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def state(self, id: str) -> State | None:
         return next((s for s in self.states if s.id == id), None)
@@ -304,14 +306,22 @@ class Cycle:
     def _asked(self, t: CardType, f: Facts) -> list[Decision]:
         """The decisions of its type asked by a condition of a state the card may come to (by `from`) and none taken since the last
         deposit of their pieces, in the order its type declares them."""
-        asked = {
-            c.decision
-            for s in self.states
-            if s.id != f.state and self.on_path(t, s.id) and not self._whence(t, f.state, s)
-            for c in s.when
-            if isinstance(c, Decided)
-        }
-        return [x for x in t.decisions if x.id in asked and not self._taken(t, x.id, f)]
+        return [x for x in self._candidates(t, f.state) if not self._taken(t, x.id, f)]
+
+    def _candidates(self, t: CardType, state: str) -> tuple[Decision, ...]:
+        """The decisions of `t` asked by a condition of a state a card at `state` may come to, in its type's order: a function of
+        (type, state) alone, kept."""
+        key = (t.id, state)
+        if (kept := self._candidate_cache.get(key)) is None:
+            asked = {
+                c.decision
+                for s in self.states
+                if s.id != state and self.on_path(t, s.id) and not self._whence(t, state, s)
+                for c in s.when
+                if isinstance(c, Decided)
+            }
+            kept = self._candidate_cache[key] = tuple(x for x in t.decisions if x.id in asked)
+        return kept
 
     def awaited(self, f: Facts) -> tuple[Decision, ...]:
         """The decisions a card awaits: those of `_verdicts` that are the Director's, in the order its type declares them."""

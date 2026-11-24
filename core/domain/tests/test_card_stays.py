@@ -278,3 +278,22 @@ def test_a_card_archived_in_an_end_state_counts_its_closed_entries(world):
     world.at = at(10, 12)
     world.cards.archive(str(n), reason="fini")
     assert stays(world)["build"].entries == 1
+
+
+def test_the_stays_read_every_card_s_journal_at_once(world):
+    world.define("stays", BOARD)
+
+    def reads(cards: int) -> int:
+        for i in range(cards):
+            n = born(world, at(10, 10 + i), "work")
+            move(world, n, "build", at(10, 12 + i))
+        sent: list[str] = []
+        world.ledger.db.set_trace_callback(sent.append)
+        try:
+            stays(world)
+        finally:
+            world.ledger.db.set_trace_callback(None)
+        return len(sent)
+
+    one = reads(1)
+    assert reads(3) == one  # four cards in all: the count does not grow with them
