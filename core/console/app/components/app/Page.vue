@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // The frame of every page, the grammar the bricks share: the page fills slots, the shell does the rest. `title`, `meta`, `description` and `actions` make
 // the header (the description is out of sight in the compact one, like the meta; `tools`, optional, is a second level under the first, which the compact one drops too); the default slot, the content, across the column's whole width. `rail`, when given: a rail on the right that starts at the
-// very top; its button folds it into a gutter that keeps that button and an icon per section, and unfolds it (the fold holds for every
+// very top; its button folds it into a gutter that keeps that button and an icon per section (each opens its section alone in a popover, the rail staying folded), and unfolds it (the fold holds for every
 // page, the shell remembers it); under 1100 px a panel that slides in from the right, opened by the header's button and closed by its
 // cross, the scrim, Escape or a navigation. `wide`: the page needs the sidebar's width (the card's three columns): the sidebar is folded while it is shown, never remembered, the Director's unfold wins until the page changes. `railLabel` names the rail and titles it; `needs`, the width its content needs (a board's columns): with less room beside the rail's column, the rail folds into its gutter for this page, never remembered. The page has nothing to wire: the frame declares its
 // rail to the shell (useAsideClaim), the layout holds its behaviour (useAsideDrawer), AppPageRail draws it, and its sections (BaseFold)
-// declare themselves to it. The rail is there or not from the frame's creation. The header keeps under the shell's bar (52 px) and,
+// declare themselves to it. The rail is there or not from the frame's creation; unfolded it is a column of the page, no box: a rule on its left from the bar to the foot, its head on the header's line. The header keeps under the shell's bar (52 px) and,
 // once the page has scrolled past where it began, turns compact (`data-compact`: its title on one line, its meta away, its actions
 // kept, the look is the CSS's): a sentinel above it, watched by an observer, so that nothing listens to the scroll. Compact makes the
 // header, so the document, shorter: where the scroll the page has left, less the header's height, would bring the sentinel back into view,
@@ -14,13 +14,19 @@
 // rule and `.page-dock` apply as they are, no sentinel and no observer; `data-head="line"` carries the differences alone (page.css): its meta in
 // view beside the title, its actions never scrolled aside (the page degrades them itself, by a container query on the header), the header
 // against the bar with no margin above it.
-const props = defineProps<{ railLabel?: string; head?: "line"; needs?: number; wide?: boolean }>();
+// `move`: the page arrives from another page of the same kind (a card from a card), read once at the creation like the rail: its header and
+// content enter by the side it says (`data-move` on the root, which page.css moves; the rail only fades in), the page is `inert` while it moves
+// (no sign: a click never lands on what is leaving) and, once `--sk-move` has run (`moveMs`), it says `arrived`.
+const props = defineProps<{ railLabel?: string; head?: "line"; needs?: number; wide?: boolean; move?: "forward" | "back" }>();
+const emit = defineEmits<{ arrived: [] }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
 const slots = useSlots();
 const aside = slots.rail ? useAsideClaim() : null;
 if (props.wide) useSidebarClaim();   // `wide`: the page's room is taken from the sidebar, folded while it is shown, never remembered
 const root = ref<HTMLElement>();
+const moving = ref(props.move);
+let mover: ReturnType<typeof setTimeout> | undefined;
 let fitter: ResizeObserver | undefined;
 let tight = false;   // the last fit: the fold for room follows a change of room, not every resize
 // `needs`: the width the page's content needs (a board's columns): when the rail's column would leave it less, the rail folds into its gutter
@@ -48,6 +54,7 @@ const measure = () => {
 };
 watch(compact, () => nextTick(measure));
 onMounted(() => {
+  if (moving.value) mover = setTimeout(() => { moving.value = undefined; emit("arrived"); }, moveMs());
   if (aside && props.needs && typeof ResizeObserver !== "undefined" && root.value) { fitter = new ResizeObserver(fit); fitter.observe(root.value); }
   if (header.value?.$el && typeof ResizeObserver !== "undefined") {
     sizer = new ResizeObserver(measure);
@@ -63,11 +70,11 @@ onMounted(() => {
   }, { rootMargin: `-${BAR}px 0px 0px 0px` });
   watcher.observe(sentinel.value);
 });
-onBeforeUnmount(() => { watcher?.disconnect(); sizer?.disconnect(); fitter?.disconnect(); });
+onBeforeUnmount(() => { clearTimeout(mover); watcher?.disconnect(); sizer?.disconnect(); fitter?.disconnect(); });
 </script>
 
 <template>
-  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-compact="compact || undefined" :data-head="head" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
+  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div v-if="!line" ref="sentinel" class="page__sentinel" aria-hidden="true" />

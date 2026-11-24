@@ -810,7 +810,7 @@ entered on the deposit of what it judges and runs to the end, holding the decisi
 stage per state. The module Cycle builds that shape from the definition alone (pure, `cycle/course.py`); the card fills it: for each
 state the visits, the time spent there and whether the card is there, was there, or never went (a stage is as much as its states say,
 and its time is the sum of theirs); each decision awaited, taken (its option, green or not) or to come, with the stage its green option
-opens; each type of artifact placed by its role (judged, to answer before, required for an entry, demandable, free). A state the card
+opens; each type of artifact placed by its role (judged, to answer before (a form the Director answers, or one that may suspend the verdict; one with no deposit leaves the course once its decision is green, unless a demand names it: ADR 0025, D4 ter), required for an entry, demandable, free). A state the card
 went to that the board no longer declares comes in a last stage of its own. Not a **gate**, a word kept for a session's control: say
 *decision*. French: *parcours*, *étape*, *décision*.
 _Avoid_: Steps, timeline, history, gate
@@ -829,7 +829,7 @@ its board's order: the timeline follows the card through time, visit after visit
 _Avoid_: Log, history, activity
 
 **Relations of a card**:
-Who worked on a card, with whom, and what they said to each other: its **parties**, their runs and states, and the **exchanges** between them, word for word. A read of Card on the registry alone (no file, no process): the card's journal and the messages its parties' sessions received, and those they sent outside the card, never their traces. `debussy card relations`; `GET /cards/{id}/relations`. French: *relations d'une carte*.
+Who worked on a card, with whom, and what they said to each other: its **parties**, their runs and states, and the **exchanges** between them, word for word. A read of Card on the registry alone (no file, no process): the card's journal and the messages its parties' sessions received, and those they sent outside the card, never their traces. `debussy card relations`; `GET /cards/{id}/relations`. The console draws it in the *Star* view of a card's talk tab (French: *Étoile*). French: *relations d'une carte*.
 
 **Party**:
 One who takes part in a card's relations: the Director, an agent under one parent (its **missions**, the assignments of the card, and their sessions; the handler at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An agent under one parent makes one party, whatever its number of missions and sessions**; the parent of a handler is the card, and the same agent under two parents makes two parties, which name each other (`also`). Its key is its oldest mission's (`assignment:<id>`), and any mission's key or name designates it. The sessions given to the card by hand, and the sub-sessions of a ledger of before card 131, are none: they stay under « Sans agent », their cost going to their party's. A party is shown by its key and its name in every view (ADR 0089). French: *partie*.

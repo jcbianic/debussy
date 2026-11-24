@@ -3,9 +3,15 @@
 // headings start at h3, under the page's (`under`: how many levels below h1 they start, 2 by default). `outlined` makes it a document of
 // sections: its headings carry their id, an internal link (`[voir](#section)`) is a link, and the section the address names (`#md-…`) is
 // brought up once the text is there (the router scrolls before it is, and the focus follows the scroll so that Tab goes on from the section).
+// An optional slot, `unit`, draws the text unit by unit instead (each block, each list item and sub-item: `markdownUnits`), given the lines
+// of the source it takes, `{ from, to }` (from 1), the unit and `under`: a page that comments the text draws its row there, around a
+// BaseMarkdownBlock in an element `.md` of its own (the root is then `.md-units`: what the page inserts between the units is not markdown).
+// Without it the text is drawn as one document.
 const props = withDefaults(defineProps<{ text: string; under?: number; outlined?: boolean }>(), { under: 2, outlined: false });
 const route = useRoute();
+const slots = useSlots();
 const blocks = computed(() => parseMarkdown(props.text));
+const units = computed(() => (slots.unit ? markdownUnits(blocks.value) : []));
 provide("mdOutlined", toRef(props, "outlined"));
 let settling: ResizeObserver | undefined;
 function reach() {
@@ -28,27 +34,10 @@ watch([() => route.hash, blocks], reach, { flush: "post" });
 </script>
 
 <template>
-  <div class="md">
-    <template v-for="(b, i) in blocks" :key="i">
-      <component :is="`h${Math.min(6, b.level + under)}`" v-if="b.kind === 'heading'" :id="outlined ? b.id : undefined" :tabindex="outlined ? -1 : undefined"><BaseMarkdownInline :nodes="b.inline" /></component>
-      <p v-else-if="b.kind === 'paragraph'"><BaseMarkdownInline :nodes="b.inline" /></p>
-      <pre v-else-if="b.kind === 'code'" :data-lang="b.lang || undefined"><code>{{ b.text }}</code></pre>
-      <blockquote v-else-if="b.kind === 'quote'"><BaseMarkdownInline :nodes="b.inline" /></blockquote>
-      <component :is="b.ordered ? 'ol' : 'ul'" v-else-if="b.kind === 'list'" :start="b.start === 1 ? undefined : b.start">
-        <li v-for="(item, j) in b.items" :key="j">
-          <BaseMarkdownInline :nodes="item.inline" />
-          <component :is="item.sub.ordered ? 'ol' : 'ul'" v-if="item.sub" :start="item.sub.start === 1 ? undefined : item.sub.start">
-            <li v-for="(sub, k) in item.sub.items" :key="k"><BaseMarkdownInline :nodes="sub.inline" /></li>
-          </component>
-        </li>
-      </component>
-      <div v-else-if="b.kind === 'table'" class="md__table">
-        <table>
-          <thead><tr><th v-for="(c, j) in b.head" :key="j"><BaseMarkdownInline :nodes="c" /></th></tr></thead>
-          <tbody><tr v-for="(row, j) in b.rows" :key="j"><td v-for="(c, k) in row" :key="k"><BaseMarkdownInline :nodes="c" /></td></tr></tbody>
-        </table>
-      </div>
-      <hr v-else>
+  <div :class="slots.unit ? 'md-units' : 'md'">
+    <template v-if="slots.unit">
+      <template v-for="u in units" :key="u.from"><slot name="unit" :from="u.from" :to="u.to" :unit="u" :under="under" /></template>
     </template>
+    <BaseMarkdownBlock v-for="(b, i) in blocks" v-else :key="i" :block="b" :under="under" />
   </div>
 </template>

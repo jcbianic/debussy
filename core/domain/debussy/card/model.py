@@ -131,6 +131,7 @@ DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, 
 # A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.
 REVIEW_MAX = 100  # comments of one review
 MAX_SUB_CARDS = 20  # a card is cut into 2 to this many sub-cards, one level (ADR 0069, amended 2026-11-23)
+COMMENT_MAX = 100  # comments of one batch of feedback on artifacts
 
 
 def fold(text: str) -> str:

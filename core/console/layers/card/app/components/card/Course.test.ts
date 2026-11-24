@@ -19,30 +19,66 @@ const PROPS = (more = {}) => ({ detail: detail({ course: COURSE, groups: [{ labe
 test("the frieze draws the course as a column: its stages, its decisions with their pieces under them, the result stage with Diff and Metrics, the Journal and the Timeline at the foot", async () => {
   const { find, findAll } = await mount(Course, PROPS());
   assert.deepEqual(findAll("[data-test=card-course] [data-row]").map((li) => li.getAttribute("data-row")), [
-    "stage:framing", "decision:framing", "piece:framing", "piece:questions", "stage:build",
-    "stage:validation", "piece:demo", "tool:diff", "tool:metrics", "decision:validation", "piece:pr",
-    "tool:journal", "tool:timeline",
+    "stage:framing", "heading:interactive:framing", "piece:questions", "decision:framing", "piece:framing", "stage:build",
+    "stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr",
+    "heading:observability", "tool:echange", "tool:journal", "tool:timeline",
   ]);
   assert.ok(find("[data-test=card-course]"));
+  assert.equal(find("[data-test=card-course-interactive]")!.textContent, "Interactif");
+  assert.equal(find("[data-test=card-course-observability]")!.textContent, "Observabilité");
+});
+
+test("the Échange line links to the handler's session as a sibling of its button, never inside it; without a handler it says so, with no link", async () => {
+  const handler = { id: "s1", name: "card-42", label: "", archived: false, status: "running" } as unknown as CardDetail["handler"];
+  const withHandler = await mount(Course, PROPS({ handler }));
+  const row = withHandler.find("[data-row='tool:echange']")!;
+  const link = row.querySelector("[data-test=card-course-session]")!;
+  assert.ok(link, "a link to the session");
+  assert.equal(link.closest("button"), null, "never inside the button");
+  assert.equal(link.parentElement, row, "the button's sibling");
+  assert.equal(row.querySelector("button")!.id, "card-tab-echange");
+  const none = await mount(Course, PROPS());
+  assert.equal(none.find("[data-row='tool:echange'] [data-test=card-course-session]"), null);
+  assert.equal(none.find("[data-test=card-course-no-session]")!.textContent, "Pas de handler");
+});
+
+test("a piece's accessible name says its state in words, and the lines of a group point to its title", async () => {
+  const { find } = await mount(Course, PROPS({ demands: [{ type: "pr", missing: true, required: false }] }));
+  assert.equal(find("#card-tab-demo")!.getAttribute("aria-label"), "La démo, attend ton avis");
+  assert.equal(find("#card-tab-framing")!.getAttribute("aria-label"), "Le cadrage, tranchée");
+  assert.match(find("#card-tab-pr")!.getAttribute("aria-label")!, /^La PR, déposée, /);
+  assert.equal(find("#card-tab-questions")!.getAttribute("aria-describedby"), "card-course-interactive");
+  assert.equal(find("#card-tab-journal")!.getAttribute("aria-describedby"), "card-course-observability");
+  assert.equal(find("#card-tab-demo")!.getAttribute("aria-describedby"), null);
+  assert.ok(find("#card-course-interactive") && find("#card-course-observability"));
+});
+
+test("an empty group has no title: no piece to answer, no « Interactif »", async () => {
+  const noAnswer = COURSE.map((g) => ({ ...g, decisions: g.decisions.map((x) => ({ ...x, pieces: x.pieces.filter((p) => p.role !== "answer") })) })) as unknown as CardDetail["course"];
+  const { find } = await mount(Course, PROPS({ course: noAnswer }));
+  assert.equal(find("[data-test=card-course-interactive]"), null);
+  assert.ok(find("[data-test=card-course-observability]"));
 });
 
 test("a stage line says its name, its status, and the state the card waits in when it holds several", async () => {
   const { find } = await mount(Course, PROPS());
   const text = (id: string) => find(`[data-test=card-stage-${id}]`)!.textContent!.replace(/\s+/g, " ").trim();
   assert.equal(text("framing"), "Cadrage · passée");
-  assert.equal(text("validation"), "À valider · en cours · Atterrissage");
+  assert.equal(text("validation"), "À valider · en cours · Atterrissage · attend ta décision");   // the decision is the stage's own line
 });
 
 test("a decision shows a diamond, tinted when it awaits the Director; taken, a tick and the option; to come, dotted", async () => {
   const { find } = await mount(Course, PROPS());
   const row = (id: string) => find(`[data-test=card-frieze-${id}]`)!;
   assert.equal(row("validation").getAttribute("data-status"), "awaited");
-  assert.match(row("validation").textContent!, /Validation.*attend ta décision/);
+  assert.match(row("validation").textContent!, /attend ta décision/);
+  assert.equal(row("validation").closest("[data-test=card-stage-validation]")!.getAttribute("data-verdict"), "awaited", "one line for the stage and its decision");
   assert.equal(row("framing").getAttribute("data-status"), "taken");
   assert.match(row("framing").textContent!, /Verdict de cadrage.*Go/);
   assert.ok(row("framing").querySelector("svg, .iconify, [data-test=card-frieze-tick]"), "a tick");
   const ahead = await mount(Course, PROPS({ course: COURSE.map((g) => ({ ...g, status: "never", decisions: g.decisions.map((x) => ({ ...x, status: "upcoming", option: "", option_label: "" })) })) }));
-  assert.equal(ahead.find("[data-test=card-frieze-validation]")!.hasAttribute("data-future"), true);
+  assert.equal(ahead.find("[data-test=card-stage-validation]")!.hasAttribute("data-future"), true);
+  assert.equal(ahead.find("[data-test=card-frieze-validation]")!.textContent, "à venir");
   assert.equal(ahead.find("[data-test=card-stage-build]")!.hasAttribute("data-future"), true);
   assert.equal(ahead.find("[data-row='piece:demo']")!.hasAttribute("data-future"), true);
 });
@@ -94,11 +130,17 @@ test("↑ and ↓ move the focus along the lines of the list itself, without ope
   tabs().find((b) => b.id === "card-tab-demo")!.dispatchEvent(down);
   assert.equal(document.activeElement?.id, "card-tab-diff");
   assert.equal(down.defaultPrevented, true);
+  (find("#card-tab-timeline") as HTMLElement).focus();
+  find("#card-tab-timeline")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+  assert.equal(document.activeElement, find("#card-tab-journal"));
+  (find("#card-tab-diff") as HTMLElement).focus();
   assert.equal(reached, false, "not a key of the page");
   find("[data-test=card-tab-diff]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
   assert.equal(document.activeElement?.id, "card-tab-demo");
-  const none = await mount(Course, { ...PROPS(), active: "echange" });
-  assert.equal((none.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).length, 1, "the first line, when none is open");
+  const none = await mount(Course, { ...PROPS(), active: "nope" });
+  assert.deepEqual((none.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-questions"], "the first line, when none is open");
+  const talk = await mount(Course, { ...PROPS(), active: "echange" });
+  assert.deepEqual((talk.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-echange"], "the Échange is a line of the frieze");
 });
 
 test("a piece new has a full mark, a piece read a hollow one; a piece not deposited has neither", async () => {

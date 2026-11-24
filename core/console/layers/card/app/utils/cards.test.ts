@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkSource, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -399,29 +399,32 @@ test("every form has a page of its own but a link, which only points elsewhere",
 });
 
 test("drafts are read back whole or not at all: what is not sound is left out", () => {
-  const ok = { answers: { 7: { mobile: { option: "keep", other: false, note: "" }, bad: { option: 1 } } }, captures: { "board|mobile": { artifact: 4, validated: true, text: "" }, nope: { artifact: "4" } } };
-  assert.deepEqual(cardDraftsRead(JSON.stringify(ok)), { answers: { 7: { mobile: ok.answers[7].mobile } }, captures: { "board|mobile": ok.captures["board|mobile"] }, boxes: {} });
-  for (const raw of [null, "not json", "[]", "3", JSON.stringify({ answers: 1, captures: [] })]) assert.deepEqual(cardDraftsRead(raw), { answers: {}, captures: {}, boxes: {} });
+  const ok = { answers: { 7: { mobile: { option: "keep", other: false, note: "" }, bad: { option: 1 } } } };
+  assert.deepEqual(cardDraftsRead(JSON.stringify(ok)), { answers: { 7: { mobile: ok.answers[7].mobile } }, boxes: {} });
+  for (const raw of [null, "not json", "[]", "3", JSON.stringify({ answers: 1, boxes: [] })]) assert.deepEqual(cardDraftsRead(raw), { answers: {}, boxes: {} });
 });
 
 test("author message cites type, version and name", () => {
   assert.equal(cardAuthorMessage({ id: 77 }, "framing", 2, "cadrage.md", FR_TONGUE), "À propos de ton artefact « cadrage.md » (framing, version 2, carte 77) : ");
 });
 
-test("a line comment key tells line from line, and artifact from artifact", () => {
-  assert.notEqual(cardLineKey({ artifact: 5, line: 12 }), cardLineKey({ artifact: 5, line: 13 }));
-  assert.notEqual(cardLineKey({ artifact: 5, line: 12 }), cardLineKey({ artifact: 6, line: 12 }));
-  assert.equal(cardLineKey({ artifact: 5, line: 12 }), "5:12");
-  assert.notEqual(cardLineStore("42", 5), cardLineStore("42", 6));
-  assert.notEqual(cardLineStore("42", 5), cardLineStore("43", 5));
-});
-
-test("a line queue is read back whole or not at all, and only a file has a margin", () => {
-  assert.deepEqual(cardLineQueue(JSON.stringify([{ artifact: 5, line: 12, text: "Pourquoi ?" }, { artifact: 5, line: 0, text: "entier" }, { line: 3, text: "sans artefact" }, 7])), [{ artifact: 5, line: 12, text: "Pourquoi ?" }]);
-  assert.deepEqual(cardLineQueue("pas du json"), []);
-  assert.deepEqual(cardLineQueue(null), []);
+test("only a file has a margin", () => {
   assert.ok(cardLineCommentable("file"));
   for (const form of ["captures", "prototype", "questionnaire", "link"]) assert.ok(!cardLineCommentable(form), form);
+});
+
+test("a link, a prototype, an image and a video take a comment on the whole; a questionnaire, a text, captures and a dag do not", () => {
+  for (const form of ["link", "prototype"]) assert.ok(cardWholeCommentable(form), form);
+  assert.ok(cardWholeCommentable("file", { name: "ecran.png" }));
+  assert.ok(cardWholeCommentable("file", { name: "demo.mp4" }));
+  assert.ok(!cardWholeCommentable("file", { name: "notes.md" }));
+  assert.ok(!cardWholeCommentable("file"));
+  for (const form of ["questionnaire", "captures", "dag"]) assert.ok(!cardWholeCommentable(form, { name: "a.png" }), form);
+});
+
+test("a video's playing time reads m:ss, h:mm:ss from an hour, and nothing before the first second", () => {
+  assert.deepEqual([cardVideoAt(83), cardVideoAt(83.9), cardVideoAt(5), cardVideoAt(3600), cardVideoAt(3725)], ["1:23", "1:23", "0:05", "1:00:00", "1:02:05"]);
+  assert.deepEqual([cardVideoAt(0), cardVideoAt(0.4), cardVideoAt(Number.NaN), cardVideoAt(-3)], ["", "", "", ""]);
 });
 
 // ---- the rail
@@ -858,14 +861,53 @@ const COURSE = [
 ] as unknown as CardDetail["course"];
 const SHELVES = [FRAMING, QUESTIONS, DEMO, PR];
 const frieze = (more = {}) => cardCourseRows({ course: COURSE, groups: [{ label: "", types: SHELVES }], ...more });
-const named = (rows: CardCourseRow[]) => rows.map((r) => `${r.kind}:${r.kind === "stage" ? r.stage : r.kind === "decision" ? r.decision : r.tab}`);
+const named = (rows: CardCourseRow[]) => rows.map((r) => `${r.kind}:${r.kind === "stage" ? r.stage : r.kind === "decision" ? r.decision : r.kind === "heading" ? r.section : r.tab}`);
 
-test("the frieze draws the course in order: a decision before the stage it opens, the result stage with its piece judged, the Diff, the Metrics, its decision, then its PR; the Journal and the Timeline at the foot", () => {
+test("the frieze draws the course in order: the pieces to answer under « Interactif » just before their decision, the others after it; the result stage is one block with its decision; « Observabilité » at the foot", () => {
   assert.deepEqual(named(frieze()), [
-    "stage:framing", "decision:framing", "piece:framing", "piece:questions", "stage:build",
-    "stage:validation", "piece:demo", "tool:diff", "tool:metrics", "decision:validation", "piece:pr",
-    "tool:journal", "tool:timeline",
+    "stage:framing", "heading:interactive", "piece:questions", "decision:framing", "piece:framing", "stage:build",
+    "stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr",
+    "heading:observability", "tool:echange", "tool:journal", "tool:timeline",
   ]);
+  assert.deepEqual(frieze().filter((r) => r.kind === "piece" || r.kind === "tool").map((r) => [r.tab, r.section]).filter(([, s]) => s), [["questions", "interactive"], ["echange", "observability"], ["journal", "observability"], ["timeline", "observability"]]);
+});
+
+test("no title for an empty group; the pieces to answer keep the board's order, the prototype before the questions; in the result stage the group to answer comes after the stage's pieces and before the diamond, and no piece is after a diamond", () => {
+  const noAnswer = COURSE.map((g) => ({ ...g, decisions: g.decisions.map((x) => ({ ...x, pieces: x.pieces.filter((p) => p.role !== "answer") })) }));
+  assert.ok(!named(frieze({ course: noAnswer } as never)).includes("heading:interactive"));
+  const proto = { ...PR, type: "prototype", label: "Le prototype", count: 0, versions: [] };
+  const both = COURSE.map((g) => ({ ...g, decisions: g.decisions.map((x) => (x.decision === "framing" ? { ...x, pieces: [{ type: "framing", role: "judged" }, { type: "prototype", role: "answer" }, { type: "questions", role: "answer" }] } : x)) }));
+  const rows = named(frieze({ course: both, groups: [{ label: "", types: [...SHELVES, proto] }] } as never));
+  assert.deepEqual(rows.slice(1, 5), ["heading:interactive", "piece:prototype", "piece:questions", "decision:framing"]);
+  const validation = COURSE.map((g) => (g.result ? { ...g, decisions: [{ ...awaits, pieces: [{ type: "demo", role: "judged" }, { type: "prototype", role: "answer" }] }] } : g));
+  const tail = named(frieze({ course: validation, groups: [{ label: "", types: [...SHELVES, proto] }] } as never));
+  assert.deepEqual(tail.slice(tail.indexOf("stage:validation")), ["stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr", "heading:interactive", "piece:prototype", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
+  assert.ok(!tail.slice(tail.indexOf("stage:validation")).some((r) => r.startsWith("decision:")), "the decision is the stage's own line");
+  const two = COURSE.map((g) => (g.result ? { ...g, decisions: [awaits, { ...awaits, decision: "landing", label: "Atterrissage", pieces: [] }] } : g));
+  const many = named(frieze({ course: two } as never));
+  assert.deepEqual(many.slice(many.indexOf("stage:validation"), -4), ["stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr", "decision:validation", "decision:landing"], "with several decisions, the diamonds close the stage");
+  const merged = frieze().find((r) => r.kind === "stage" && r.stage === "validation") as Extract<CardCourseRow, { kind: "stage" }>;
+  assert.deepEqual(merged.decision, { decision: "validation", label: "Validation", status: "awaited", option: "" });
+  assert.equal((frieze().find((r) => r.kind === "stage" && r.stage === "build") as Extract<CardCourseRow, { kind: "stage" }>).decision, null, "an ordinary stage keeps its diamond before it");
+});
+
+test("the free pieces of the stage before a decision (the plan, the architecture) are drawn under that decision, after the piece it judges; the group to answer opens the stage", () => {
+  const plan = { ...PR, type: "plan", label: "Le plan" }, archi = { ...PR, type: "archi", label: "L'architecture" };
+  const course = COURSE.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }, { type: "archi", role: "free" }] } : g));
+  const rows = named(frieze({ course, groups: [{ label: "", types: [...SHELVES, plan, archi] }] } as never));
+  assert.deepEqual(rows.slice(0, 8), ["stage:framing", "heading:interactive", "piece:questions", "decision:framing", "piece:framing", "piece:plan", "piece:archi", "stage:build"]);
+  assert.equal(new Set(rows).size, rows.length, "none twice");
+  const toResult = COURSE.filter((g) => g.stage !== "build").map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }] } : g));
+  assert.deepEqual(named(frieze({ course: toResult, groups: [{ label: "", types: [...SHELVES, plan] }] } as never)).slice(0, 3), ["stage:framing", "piece:plan", "stage:validation"], "before a result stage, they stay in their stage");
+});
+
+test("a type with no decision (large, quick) and a card on no board draw each piece once, none lost, with the foot", () => {
+  const flat = [{ stage: "framing", label: "Cadrage", status: "current", seconds: 0, result: false, decisions: [], pieces: [{ type: "framing", role: "entry" }, { type: "questions", role: "free" }], steps: [step("framing", "current")] }];
+  const rows = named(frieze({ course: flat } as never));
+  assert.deepEqual(rows.slice(0, 3), ["stage:framing", "piece:framing", "piece:questions"]);
+  assert.equal(new Set(rows).size, rows.length, "no duplicate line");
+  assert.ok(!rows.includes("heading:interactive"));
+  assert.deepEqual(named(frieze({ course: [] })), ["piece:framing", "piece:questions", "piece:demo", "piece:pr", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
 });
 
 test("each line of the frieze says what the data says: a piece awaits, is decided, or is expected / optional while not deposited; what is to come is dotted", () => {
@@ -883,9 +925,9 @@ test("each line of the frieze says what the data says: a piece awaits, is decide
   assert.equal((optional.find((r) => r.kind === "piece") as Extract<CardCourseRow, { kind: "piece" }>).state, "optional");
   const decision = (id: string) => rows.find((r) => r.kind === "decision" && r.decision === id) as Extract<CardCourseRow, { kind: "decision" }>;
   assert.deepEqual([decision("framing").status, decision("framing").option], ["taken", "Go"]);
-  assert.equal(decision("validation").status, "awaited");
+  assert.equal((rows.find((r) => r.kind === "stage" && r.stage === "validation") as Extract<CardCourseRow, { kind: "stage" }>).decision?.status, "awaited");
   const ahead = frieze({ course: [{ ...COURSE[0]!, status: "current" }, { ...COURSE[1]!, status: "never", decisions: [{ ...taken, status: "upcoming", option: "", option_label: "" }] }, { ...COURSE[2]!, status: "never", decisions: [{ ...awaits, status: "upcoming" }] }] } as never);
-  assert.deepEqual(ahead.filter((r) => r.future).map((r) => r.key), ["decision:framing", "piece:framing", "piece:questions", "stage:build", "stage:validation", "piece:demo", "decision:validation", "piece:pr"]);
+  assert.deepEqual(ahead.filter((r) => r.future).map((r) => r.key), ["heading:interactive:framing", "piece:questions", "decision:framing", "piece:framing", "stage:build", "stage:validation", "piece:demo", "piece:pr"]);
 });
 
 test("a stage names the state the card waits in when it holds several and the card is not at the first; none otherwise", () => {
@@ -919,22 +961,25 @@ test("a decision that opens the stage the card is already in says where the way 
   assert.equal(cardConsequences([OK], FR_TONGUE, "", unknown.validation)[0]!.text, "Note facultative.", "nothing invented");
 });
 
-test("a type deposited that the course does not place is still a line, before the foot; a card with no course has the deposited types, then the Journal and the Timeline", () => {
+test("a type deposited that the course does not place is still a line, before the foot; a card with no course has the deposited types, then the foot", () => {
   const other = { ...PR, type: "notes", label: "Les notes" };
-  assert.deepEqual(named(frieze({ groups: [{ label: "", types: [...SHELVES, other] }] })).slice(-4), ["piece:pr", "piece:notes", "tool:journal", "tool:timeline"]);
-  assert.deepEqual(named(frieze({ course: [], groups: [{ label: "", types: [FRAMING, { ...other, count: 0, versions: [] }] }] })), ["piece:framing", "tool:journal", "tool:timeline"]);   // nothing deposited, nothing to open
+  assert.deepEqual(named(frieze({ groups: [{ label: "", types: [...SHELVES, other] }] })).slice(-6), ["piece:pr", "piece:notes", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
+  assert.deepEqual(named(frieze({ course: [], groups: [{ label: "", types: [FRAMING, { ...other, count: 0, versions: [] }] }] })), ["piece:framing", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);   // nothing deposited, nothing to open
 });
 
-test("`[` and `]` go to the previous and the next line of the frieze that opens a view, in the order of the course; at its ends they stay, from a view it does not hold they enter it", () => {
+test("`[` and `]` go to the previous and the next line of the frieze that opens a view, in the order of the frieze, the Échange among them; at its ends they stay, from a view it does not hold they enter it", () => {
   const rows = frieze();
   const tabs = rows.flatMap((r) => (r.kind === "piece" || r.kind === "tool" ? [r.tab] : []));
-  assert.deepEqual(tabs.slice(0, 3), ["framing", "questions", "demo"]);
-  assert.equal(cardCourseStep(rows, "framing", 1), "questions");
-  assert.equal(cardCourseStep(rows, "demo", -1), "questions");
-  assert.equal(cardCourseStep(rows, "framing", -1), null);
+  assert.deepEqual(tabs, ["questions", "framing", "demo", "diff", "metrics", "pr", "echange", "journal", "timeline"]);
+  assert.equal(cardCourseStep(rows, "questions", 1), "framing");
+  assert.equal(cardCourseStep(rows, "demo", -1), "framing");
+  assert.equal(cardCourseStep(rows, "questions", -1), null);
+  assert.equal(cardCourseStep(rows, "pr", 1), "echange", "the Échange is in the frieze");
+  assert.equal(cardCourseStep(rows, "echange", 1), "journal");
+  assert.equal(cardCourseStep(rows, "echange", -1), "pr");
   assert.equal(cardCourseStep(rows, "timeline", 1), null);
-  assert.equal(cardCourseStep(rows, "echange", 1), "framing");
-  assert.equal(cardCourseStep(rows, "echange", -1), "timeline");
+  assert.equal(cardCourseStep(rows, "nope", 1), "questions");
+  assert.equal(cardCourseStep(rows, "nope", -1), "timeline");
 });
 
 test("`[` and `]` are commands of the page, given only with an act", () => {
@@ -1018,4 +1063,80 @@ test("the next entry of « À toi » is the next one not dealt with after the on
   assert.equal(cardForYouNext([e("a"), e("b")], "elsewhere"), "a");
   assert.equal(cardForYouNext([e("a", true)], "a"), null);
   assert.equal(cardForYouNext([], "a"), null);
+});
+
+const fbShelf = (type: string, versions: { n: number; deposits: { id: number; pruned?: boolean }[] }[]) => ({ type, label: type.toUpperCase(), versions }) as unknown as CardShelf;
+const fbItem = (artifact: number, extra: object = {}) => ({ artifact, type: "framing", version: 1, text: "x", ...extra });
+
+test("the feedback buffer is read back whole, none if it is not a list", () => {
+  assert.deepEqual(cardFeedbackRead(null), []);
+  assert.deepEqual(cardFeedbackRead("{"), []);
+  assert.deepEqual(cardFeedbackRead('{"a":1}'), []);
+  assert.deepEqual(cardFeedbackRead(JSON.stringify([fbItem(1, { line: 2 }), { artifact: 1 }, fbItem(2, { line: 0 })])).map((c) => c.artifact), [1]);
+  assert.equal(cardFeedbackStore("42"), "debussy:card:42:feedback");
+});
+
+test("the feedback is grouped by artifact version in the card's order, each item in the order it was made, what is gone last", () => {
+  const groups = [{ types: [fbShelf("framing", [{ n: 1, deposits: [{ id: 1 }] }]), fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
+  const made = [fbItem(5, { type: "demo", text: "a" }), fbItem(1, { text: "b" }), fbItem(9, { text: "c" }), fbItem(5, { type: "demo", text: "d" }), fbItem(6, { type: "demo", text: "e" })];
+  const out = cardFeedbackGroups(made, groups);
+  assert.deepEqual(out.map((g) => [g.type, g.version, g.rows.map((r) => r.item.text)]), [["framing", 1, ["b"]], ["demo", 1, ["a", "d"]], ["demo", 2, ["e"]], ["framing", 1, ["c"]]]);
+  assert.equal(out[1]!.label, "DEMO");
+  assert.deepEqual(out[1]!.rows.map((r) => r.index), [0, 3]);
+});
+
+test("an item is marked newer, pruned, gone or lost; the last two but pruned and gone are sent", () => {
+  const groups = [{ types: [fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }, { id: 4, pruned: true }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
+  const rows = cardFeedbackGroups([fbItem(5, { type: "demo" }), fbItem(4, { type: "demo" }), fbItem(6, { type: "demo" }), fbItem(9), fbItem(6, { type: "demo", attached: ["a.png"] })], groups).flatMap((g) => g.rows);
+  const by = (i: number) => rows.find((r) => r.index === i)!;
+  assert.deepEqual([by(0).marks, by(0).sendable], [["newer"], true]);
+  assert.deepEqual([by(1).marks, by(1).sendable], [["pruned", "newer"], false]);
+  assert.deepEqual([by(2).marks, by(2).sendable], [[], true]);
+  assert.deepEqual([by(3).marks, by(3).sendable], [["gone"], false]);
+  assert.deepEqual([by(4).marks, by(4).sendable], [["lost"], true]);
+});
+
+test("the send is addressed to the handler, else the author of the artifact, else nobody", () => {
+  assert.equal(cardFeedbackTo({ label: "Vivaldi" }, "Bach"), "Vivaldi");
+  assert.equal(cardFeedbackTo(null, "Bach"), "Bach");
+  assert.equal(cardFeedbackTo(undefined, ""), "");
+});
+
+test("an item of the buffer leads to its version's page, its file and its line", () => {
+  assert.equal(cardFeedbackPath({ id: 3 }, { type: "framing", version: 2 }, { artifact: 7, line: 4 }), "/cards/3/artifacts/framing/2?f=7#L4");
+  assert.equal(cardFeedbackPath({ id: 3 }, { type: "demo", version: 1 }, { artifact: 8 }), "/cards/3/artifacts/demo/1?f=8");
+});
+
+const TEXT = ["# Titre", "", "Un para", "graphe.", "", "- a", "  - b", "- c", "", "```", "x", "```"];
+
+test("a text's units: a line each in Source, a block or an item each in Formatted, on the lines the brick counts", () => {
+  assert.deepEqual(cardTextUnits(["a", "", "b"], false), [{ from: 1, to: 1 }, { from: 2, to: 2 }, { from: 3, to: 3 }]);
+  assert.deepEqual(cardTextUnits(TEXT, true), [{ from: 1, to: 1 }, { from: 3, to: 4 }, { from: 6, to: 6 }, { from: 7, to: 7 }, { from: 8, to: 8 }, { from: 10, to: 12 }]);
+});
+
+test("a line belongs to the first unit that ends at or after it, the last one past the end", () => {
+  const units = cardTextUnits(TEXT, true);
+  assert.deepEqual([1, 2, 4, 5, 9, 12, 40].map((n) => cardUnitAt(units, n)), [0, 1, 1, 2, 5, 5, 5]);
+  assert.equal(cardUnitAt([], 3), -1);
+});
+
+test("a range goes from the first line of a unit to the last of another, in order", () => {
+  assert.deepEqual(cardUnitRange({ from: 6, to: 6 }, { from: 3, to: 4 }), { line: 3, end_line: 6 });
+});
+
+test("− and + move the end of a range by a unit, the first unit staying", () => {
+  const units = cardTextUnits(TEXT, true);
+  assert.deepEqual(cardUnitStep(units, { line: 3, end_line: 4 }, 1), { line: 3, end_line: 6 });
+  assert.deepEqual(cardUnitStep(units, { line: 3, end_line: 6 }, -1), { line: 3, end_line: 4 });
+  const one = { line: 3, end_line: 4 };
+  assert.equal(cardUnitStep(units, one, -1), one);
+  const last = { line: 10, end_line: 12 };
+  assert.equal(cardUnitStep(units, last, 1), last);
+});
+
+test("a note sits under the unit that holds its last line", () => {
+  const units = cardTextUnits(TEXT, true);
+  const notes = [{ line: 1, end_line: 4, id: "a" }, { line: 6, id: "b" }, { line: 2, end_line: 2, id: "c" }];
+  const by = cardNotesByUnit(units, notes);
+  assert.deepEqual([...by].map(([from, n]) => [from, n.map((x) => x.id)]), [[3, ["a", "c"]], [6, ["b"]]]);
 });

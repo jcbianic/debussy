@@ -236,6 +236,40 @@
 .sess-title__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: min(560px, 100%); }
 .sess-title__input { flex: 1; min-width: 200px; }
 .sess-title__failure { color: var(--sk-bad); font-size: 13px; }
+.sess-title[data-compact] { flex: 1; min-width: 0; margin: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sess-title[data-compact] > :is(.sess-title__text, .sess-title__form) { max-width: 100%; }
+.sess-title__text--edit { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The title shrinks to its ellipsis and the pencil stays beside it, on one line; a failure goes under both. */
+.sess-title[data-compact]:has(.sess-title__text--edit) { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; align-items: center; column-gap: 4px; }
+.sess-title[data-compact] .sess-title__text--edit { min-width: 0; }
+.sess-title[data-compact] .sess-title__failure { flex-basis: 100%; grid-column: 1 / -1; }
+
+/* SessionTalkHead: the one head of a conversation's panel: who is spoken to and whether they work, the title, what marks it, its cost, its session, the cross. */
+.talk-head { display: flex; align-items: center; gap: 8px 12px; padding: 12px 16px; border-bottom: var(--sk-stroke) solid var(--sk-line2); }
+.talk-head__who { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--sk-ink); font-weight: 600; text-decoration: none; }
+a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underline; }
+.talk-head__face { position: relative; display: inline-flex; }
+.talk-head__crown { position: absolute; right: -6px; bottom: -4px; color: var(--sk-accent); }
+.talk-head__state { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--sk-ink2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.talk-head__state::before { content: ""; flex: none; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--sk-ink2); border-radius: 50%; }
+.talk-head[data-working] .talk-head__state { color: var(--sk-ink); }
+.talk-head[data-working] .talk-head__state::before { border-color: var(--sk-accent); background: var(--sk-accent); }
+.talk-head[data-working] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
+.talk-head__title { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; }
+.talk-head__fresh { color: var(--sk-ink2); }
+.talk-head__tag { flex: none; padding: 0 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 11px; }
+.talk-head__cost { flex: none; color: var(--sk-ink2); font-size: 13px; }
+/* The dot beats three times when a run begins, then stays lit: no loop (the console rests when nothing changes). */
+@keyframes talk-head-beat { 50% { box-shadow: 0 0 0 4px color-mix(in sRGB, var(--sk-accent) 30%, transparent); } }
+@media (prefers-reduced-motion: no-preference) { .talk-head[data-working] .talk-head__state::before { animation: talk-head-beat 1.2s ease-in-out 3; } }
+/* Narrow: the name, the state word, the cost and the session leave for the menu ⋯, the title is cut, the state stays on the face's ring. */
+.talk-head__more { display: none; }
+@media (max-width: 1100px) {
+  .talk-head { flex-wrap: nowrap; }
+  .talk-head__name, .talk-head__state, .talk-head__cost, .talk-head__session { display: none; }
+  .talk-head__more { display: inline-flex; }
+  .talk-head__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 /* A message's files (SessionFiles). */
 .chat__files { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat__media { display: block; max-width: 100%; max-height: 280px; border-radius: var(--sk-radius); }
@@ -250,8 +284,9 @@
 .sess-ceilings__budget .select { flex: 0 0 auto; width: 9ch; }
 
 /* SessionTalk: the Director's conversation with an agent, in a panel wide enough for it, which the chat fills to its height. */
-.talk { max-width: min(46rem, 100vw); }
-.talk__body { display: flex; flex-direction: column; overflow: hidden; }
+.talk { display: flex; flex-flow: column; max-width: min(46rem, 100vw); }
+.talk__body { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 16px; overflow: hidden; }
+.talk .runnav__bar { border: 0; background: none; box-shadow: none; }
 .talk__body .chat { flex: 1; height: auto; min-height: 0; }
 .talk__start { display: flex; flex-direction: column; gap: 14px; }
 .talk__context { margin: 0 0 12px; font-size: 12px; color: var(--sk-ink2); }

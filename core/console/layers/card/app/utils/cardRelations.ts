@@ -466,3 +466,7 @@ export function cardGlideStep(cur: Record<string, number>, target: Record<string
   }));
   return { next, busy };
 }
+
+/** The session a party's conversation is held in: the one of its latest run. null for the Director, a party nobody knows and one with no run yet. */
+export const cardPartySession = (r: CardRelationsRead | null | undefined, key: string | null): string | null =>
+  key && key !== DIRECTOR ? r?.parties.find((p) => p.key === key)?.runs.at(-1)?.session ?? null : null;

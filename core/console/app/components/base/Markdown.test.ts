@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { h } from "vue";
 import { mount } from "../../../test/mount.ts";
 import { nuxt, reset } from "../../../test/nuxt.ts";
 import Markdown from "./Markdown.vue";
+import MarkdownBlock from "./MarkdownBlock.vue";
+import type { MdUnit } from "../../utils/markdown.ts";
 
 test("a text is drawn as its elements: headings under the page's, lists, code, tables", async () => {
   const { find, findAll } = await mount(Markdown, { text: "# Titre\n\n1. **un**\n2. `deux`\n\n```\na < b\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |" });
@@ -71,4 +74,18 @@ test("headings go under the level asked for: `under` shifts them, to h6 at most"
   const { findAll } = await mount(Markdown, { text: "# Un\n\n## Deux\n\n##### Cinq", under: 3 });
   assert.deepEqual(findAll("h4, h5, h6").map((h) => h.tagName), ["H4", "H5", "H6"]);
   assert.equal(findAll("h3").length, 0);
+});
+
+test("the slot unit draws the text unit by unit, given the lines of each block and each item, and without it the text is one document", async () => {
+  const source = "# T\n\npara\nsuite\n\n- a\n  - b\n- c\n\n```\nx\n```";
+  const plain = await mount(Markdown, { text: source });
+  const { findAll } = await mount(Markdown, { text: source }, {
+    unit: (p: { from: number; to: number; unit: MdUnit; under: number }) => h("div", { class: "u" }, [`${p.from}-${p.to}`, h(MarkdownBlock, { block: p.unit.block, under: p.under, unit: p.unit })]),
+  } as never);
+  assert.deepEqual(findAll(".u").map((e) => e.firstChild?.textContent), ["1-1", "3-4", "6-6", "7-7", "8-8", "10-12"]);
+  assert.deepEqual(findAll(".u > :is(h3, p, ul, pre)").map((e) => e.tagName), ["H3", "P", "UL", "UL", "UL", "PRE"]);
+  assert.equal(findAll(".u ul[data-depth='1']").length, 1);   // the sub-item one level in
+  assert.equal(findAll(".u ul[data-end]").length, 1);   // the last item closes the list
+  assert.equal(plain.find(".u"), null);
+  assert.equal(plain.findAll("li").length, 3);
 });

@@ -204,3 +204,55 @@ test("the next wide page claims the sidebar before the previous one leaves: the 
   third.unmount();
   await settle();
 });
+
+test("the folded rail's gutter draws a section's alert count on its icon, said in its label", () => {
+  const rail = readFileSync(new URL("./PageRail.vue", import.meta.url), "utf8");
+  assert.match(rail, /v-else-if="s\.alert"[^>]*class="page__tally"/);
+  assert.match(rail, /:aria-label="railName\(s\)"/, "the count is said, not only drawn");
+});
+
+test("a page that arrives from another card carries its move and is inert until it has arrived, then says so once", async () => {
+  document.documentElement.style.setProperty("--sk-move", "60ms");   // no CSS in a test: the token is the test's, long enough to be seen
+  try {
+    const { find, emitted } = await mount(Page, { move: "forward" }, slots);
+    assert.equal(find(".page")!.getAttribute("data-move"), "forward");
+    assert.equal(find(".page")!.hasAttribute("inert"), true);
+    assert.equal(emitted.arrived, undefined);
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(find(".page")!.hasAttribute("data-move"), false);
+    assert.equal(find(".page")!.hasAttribute("inert"), false);
+    assert.equal(emitted.arrived?.length, 1);
+  } finally { document.documentElement.style.removeProperty("--sk-move"); }
+});
+
+test("a page that arrives back carries it", async () => {
+  document.documentElement.style.setProperty("--sk-move", "60ms");
+  try {
+    const { find } = await mount(Page, { move: "back" }, slots);
+    assert.equal(find(".page")!.getAttribute("data-move"), "back");
+  } finally { document.documentElement.style.removeProperty("--sk-move"); }
+});
+
+test("a page with no move has neither the attribute nor inertia, and says nothing of an arrival", async () => {
+  const { find, emitted } = await mount(Page, {}, slots);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(find(".page")!.hasAttribute("data-move"), false);
+  assert.equal(find(".page")!.hasAttribute("inert"), false);
+  assert.equal(emitted.arrived, undefined);
+});
+
+test("the unfolded rail is a column of the page: no box, a rule on its left from the bar down, its head docked under the bar", () => {
+  const page = sheet("page.css");
+  const rail = rule(page, ".page__rail");
+  assert.doesNotMatch(rail, /box-shadow|backdrop-filter|border-radius/);
+  assert.match(rail, /border-left:\s*var\(--sk-stroke\) solid var\(--sk-line\)/);
+  assert.match(rail, /top:\s*var\(--sk-bar-h\)/);
+  assert.match(rail, /max-height:\s*calc\(100dvh - var\(--sk-bar-h\)\)/);
+  assert.match(rule(page, ".page[data-rail]"), /gap:\s*0/);
+  assert.match(rule(page, ".page[data-rail] .page__main"), /padding-right:\s*24px/);
+  assert.doesNotMatch(page, /margin-top:\s*14px/);
+  const head = rule(page, ".page__rail-head");
+  assert.match(head, /top:\s*0/, "stuck at the top of the rail, which itself is stuck to the bar");
+  assert.match(head, /height:\s*var\(--sk-head-h\)/);
+  assert.match(head, /background:\s*var\(--sk-docked\)/);
+});

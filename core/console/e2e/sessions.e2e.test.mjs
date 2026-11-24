@@ -719,7 +719,7 @@ test("the sidebar folds and remembers it", EACH, async () => {
   await page.getByRole("button", { name: "Déplier la barre" }).click();
 });
 
-test("above 1100 px the rail folds into a gutter: its button, and an icon per section that unfolds it on that section; every page remembers it", EACH, async () => {
+test("above 1100 px the rail folds into a gutter: its button, and an icon per section that opens it alone in a popover; every page remembers it", EACH, async () => {
   const rail = page.locator("[data-test=page-rail]");
   const fold = page.locator("[data-test=aside-fold]");
   const gutter = page.locator("[data-test=rail-gutter] button");
@@ -757,10 +757,17 @@ test("above 1100 px the rail folds into a gutter: its button, and an icon per se
         await rail.locator(".fold__title").evaluateAll((ss) => ss.map((s) => s.textContent)));
       assert.ok((await gutter.count()) >= 3);
       assert.deepEqual(await clear(), CLEAR, `${w} px, folded`);
-      await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Métriques" }).click();   // ...is reached from its icon: unfolded, open, focused
-      await page.locator("[data-test=metrics]").waitFor();
-      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Métriques");
-      await fold.click();
+      const main = await page.evaluate(() => JSON.stringify(document.querySelector(".page__main").getBoundingClientRect()));
+      await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Métriques" }).click();   // ...is opened from its icon, alone in the popover: open, focused, the rail still folded
+      await page.locator("[data-test=rail-peek] [data-test=metrics]").waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Métriques");   // the popover's head
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "page-rail-peek-title");
+      assert.equal(await fold.getAttribute("aria-expanded"), "false");
+      assert.equal(await page.evaluate(() => JSON.stringify(document.querySelector(".page__main").getBoundingClientRect())), main);   // the page does not move
+      await page.keyboard.press("Escape");
+      await page.locator("[data-test=rail-peek]").waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Métriques");   // the focus is back on the icon
+      assert.equal(await fold.getAttribute("aria-expanded"), "false");   // still folded: only its button unfolds it
       await page.goto(`${BASE}/observability/sessions`);   // another page with a rail: folded too, with its own sections, and after a reload
       await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Capacité" }).waitFor();
       await page.reload();
@@ -1564,14 +1571,16 @@ test("a card is put on the board in its first state, and moved by the CLI to a s
   assert.equal((await page.locator("[data-test=board-open-count]").innerText()).trim(), "1");   // the badge: the cards not at an end
 });
 
-test("a board's header docks at the height of its rail, in the same panel", EACH, async () => {
-  const docks = await page.evaluate(() => {
-    const top = (sel) => getComputedStyle(document.querySelector(sel)).top;
-    const look = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.borderTopWidth, c.borderTopLeftRadius]; };
-    return { head: top(".page-head"), rail: top(".page__rail"), looks: [look(".page-head"), look(".page__rail")] };
+test("a board's header floats at the dock under the bar; its rail is a column of the page, docked at the bar with no box", EACH, async () => {
+  const looks = await page.evaluate(() => {
+    const css = (sel) => getComputedStyle(document.querySelector(sel));
+    const bar = css(".page__rail").position && getComputedStyle(document.documentElement).getPropertyValue("--sk-bar-h").trim();
+    const rail = css(".page__rail");
+    return { bar, head: css(".page-head").top, rail: rail.top, box: [rail.borderTopWidth, rail.borderTopLeftRadius, rail.boxShadow] };
   });
-  assert.equal(docks.head, docks.rail);
-  assert.deepEqual(docks.looks[0], docks.looks[1]);
+  assert.equal(looks.rail, looks.bar, "the rail is docked at the bar, as a column of the page");   // ADR of card 137: no longer docked with the header's panel
+  assert.notEqual(looks.head, looks.rail, "the header keeps its own dock, under the bar");
+  assert.deepEqual(looks.box, ["0px", "0px", "none"], "the rail has no box");
 });
 
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", EACH, async () => {
@@ -1646,10 +1655,27 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   await pill.click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();   // what was said, in the panel
+  // one conversation: its list is folded, its rows hidden, the button counts them; « Nouvelle » stays one click away
+  assert.equal(await panel.locator("[data-test=board-talk-row]").count(), 0);
+  assert.match(await panel.locator("[data-test=board-talks-toggle]").innerText(), /Conversations \(1\)/);
+  assert.equal(await panel.locator("[data-test=board-talks-toggle]").getAttribute("aria-expanded"), "false");
+  await panel.locator("[data-test=board-talk-new]").waitFor();
   await panel.locator("[data-test=board-talk]").fill("Et la revue ?");
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   await panel.locator("[data-test=board-steward-page]").waitFor();
+  // the head: the dialog is named, the agent's name leads to its page, the state says whether this conversation works
+  await page.getByRole("dialog", { name: /^Conversation avec le Steward de / }).waitFor();
+  assert.match(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), /^\/agents\//);
+  assert.match(await panel.locator("[data-test=talk-head-state]").innerText(), /^(au travail|silencieux)$/);
+  // a 900 px window: the head holds on one line, the menu ⋯ holds what left it; then the size is put back
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 900, height: size.height });
+  try {
+    await panel.locator("[data-test=talk-head-more]").waitFor();
+    const [who, close] = await Promise.all([panel.locator("[data-test=talk-head-agent]").boundingBox(), panel.locator("[data-test=talk-head-close]").boundingBox()]);
+    assert.ok(Math.abs(who.y + who.height / 2 - (close.y + close.height / 2)) < 8);
+  } finally { await page.setViewportSize(size); }
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   await page.locator("h1.page-title").click();   // the focus out of any field
@@ -1772,6 +1798,81 @@ test("a message told to a board's steward is a line in the journal of its board,
   await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();
 });
 
+test("a journal sticks under the header's real bottom, in a short window: a day's header while it scrolls, and the day a click on the rhythm brings, whole", EACH, async () => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  for (let i = 0; i < 15; i++) {   // enough lines for the page to scroll past where the day's header sticks
+    const told = await gateway(`/boards/${fluxId}/steward`, { method: "POST", headers: json, body: JSON.stringify({ text: `Une ligne pour allonger le journal, la ${i + 1}e.` }) });
+    assert.ok(told.ok, `tell: ${told.status}`);
+  }
+  const settle = () => page.waitForFunction(() => new Promise((done) => {   // the scroll has stopped, and the header with it
+    let last = [-1, -1], still = 0;
+    const tick = () => {
+      const now = [scrollY, document.querySelector(".page-head")?.getBoundingClientRect().bottom ?? 0];
+      still = now[0] === last[0] && now[1] === last[1] ? still + 1 : 0;
+      last = now;
+      still >= 8 ? done(true) : requestAnimationFrame(tick);
+    };
+    tick();
+  }), null, { timeout: 10_000 });
+  const headBottom = () => page.locator(".page-head").evaluate((el) => el.getBoundingClientRect().bottom);
+  for (const [where, open] of [
+    ["[data-test=journal]", async () => { await page.goto(`${BASE}/boards/${fluxId}`); await showTab("Journal"); await page.waitForURL(new RegExp(`/boards/${fluxId}\\?view=journal$`)); }],
+    ["[data-test=instance-journal]", async () => { await page.goto(`${BASE}/instance`); }],
+  ]) {
+    await open();
+    // the header grows past its minimum, as when its pills wrap: its foot is below the compact dock (108px), where the old calage sat
+    await page.addStyleTag({ content: ".page-head { min-height: 170px !important; }" });
+    const journal = page.locator(where);
+    const day = journal.locator("[data-test=journal-day]").first();
+    await day.locator("[data-test=journal-episode]").first().waitFor();
+    // scrolling: the first day's header, stuck, is not under the header
+    const dayTop = await day.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    await page.evaluate((y) => scrollTo(0, y), dayTop + 40);
+    await settle();
+    const stuck = await day.locator(".journal__dayhead").boundingBox();
+    assert.ok(await headBottom() > 108 + 4, `${where}: the header (${await headBottom()}) is not taller than the compact dock: this proves nothing`);
+    assert.ok(stuck.y >= (await headBottom()) - 1, `${where}: the day's header (${stuck.y}) is under the page header (${await headBottom()})`);
+    // a click on the rhythm, from the top of the page where the header is whole
+    await page.evaluate(() => scrollTo(0, 0));
+    await settle();
+    const rhythm = page.locator("[data-test=journal-rhythm-day]:not([disabled])").first();   // beside the frieze, in its page
+    await rhythm.waitFor();
+    const target = journal.locator(`[data-test=journal-day][data-day="${await rhythm.getAttribute("data-day")}"]`);
+    await rhythm.click();
+    await settle();
+    const [head, first] = [await target.locator(".journal__dayhead").boundingBox(), await target.locator("[data-test=journal-episode]").first().boundingBox()];
+    const bottom = await headBottom();
+    assert.ok(head.y >= bottom - 1, `${where}: the day's header (${head.y}) is under the page header (${bottom}) after the jump`);
+    assert.ok(first.y >= bottom - 1 && first.y + first.height <= page.viewportSize().height, `${where}: the first line (${first.y}, ${first.height}) is not whole in the window under ${bottom}`);
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("a card's journal, which scrolls in its panel, starts under the page header: a day's header never covers the first line", EACH, async () => {
+  // 1280x720 fills the window (min-height 700): the panel scrolls by itself, below the header, and a day's header must not be pushed down into the lines
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${BASE}/boards/${SELF}/cards/1`);
+  const day = page.locator("[data-test=journal-day]").first();
+  await day.locator("[data-test=journal-episode]").first().waitFor();
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  const geo = () => page.evaluate(() => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
+    const panel = document.querySelector("[data-test=journal]").closest(".card-panel");
+    const day = document.querySelector("[data-test=journal-day]");
+    return { head: box(document.querySelector(".page-head")), panel: box(panel), dayhead: box(day.querySelector(".journal__dayhead")), first: box(day.querySelector("[data-test=journal-episode]")), scrolls: panel.scrollHeight > panel.clientHeight };
+  });
+  const g = await geo();
+  assert.ok(g.panel.top >= g.head.bottom - 1, `the panel (${g.panel.top}) is under the page header (${g.head.bottom})`);
+  assert.ok(g.dayhead.bottom <= g.first.top + 1, `the day's header (${g.dayhead.top}-${g.dayhead.bottom}) covers the first line (${g.first.top}): it is stuck ${g.dayhead.top - g.panel.top}px down its panel`);
+  if (g.scrolls) {   // the panel scrolled: the day's header sticks at its top edge, not below it
+    await page.locator("[data-test=journal]").evaluate((el) => { const p = el.closest(".card-panel"); p.scrollTop = p.scrollHeight; });
+    await page.waitForTimeout(300);
+    const s = await geo();
+    assert.ok(s.dayhead.top - s.panel.top < 8, `a day's header sticks ${s.dayhead.top - s.panel.top}px below the panel's top edge`);
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("a board with two card types: a card is put on it of the type chosen, and framing changes its type from its page", EACH, async () => {
   writeFileSync(join(instance, "boards", "deux.toml"), '[board]\nname = "Deux types"\n[[states]]\nid = "todo"\nlabel = "À faire"\n'
     + '[[states]]\nid = "conception"\nlabel = "Conception"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n'
@@ -1783,7 +1884,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await hydrated();
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte à concevoir");
-  await page.selectOption("[data-test=board-new-card-type]", "conception");
+  await page.click("[data-test=board-new-card-type] button:has-text('Avec conception')");
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-state-todo] [data-test=board-card] a", { hasText: "Une carte à concevoir" }).click();
   await openFold("Réglages");
@@ -2205,6 +2306,107 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
+test("above 1100 px an icon of the folded rail opens its section alone, on a card and on a board: the rail never unfolds, the page does not move", EACH, async () => {
+  const fold = page.locator("[data-test=aside-fold]");
+  const gutter = page.locator("[data-test=rail-gutter]");
+  const peek = page.locator("[data-test=rail-peek]");
+  const icons = gutter.locator("button");
+  const names = () => icons.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
+  const mainBox = () => page.evaluate(() => JSON.stringify(document.querySelector(".page__main").getBoundingClientRect()));
+  const folded = async () => { await fold.waitFor(); if ((await fold.getAttribute("aria-expanded")) === "true") await fold.click(); await gutter.waitFor(); };
+  const stillFolded = async (why) => assert.equal(await fold.getAttribute("aria-expanded"), "false", why);
+  const distinct = async (what) => {
+    const drawn = await icons.evaluateAll((bs) => bs.map((b) => b.querySelector("[class*='i-lucide']")?.className ?? ""));
+    assert.ok(drawn.every(Boolean) && new Set(drawn).size === drawn.length, `${what}: the icons are distinct, two by two: ${drawn.join(", ")}`);
+  };
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte au rail replié", board: "livraison" }) });
+  const { id } = await r.json();
+  const demo = join(tmp, "demo-peek.png");
+  writeFileSync(demo, PIXEL);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // a decision awaits the Director
+  await page.setViewportSize({ width: 1440, height: 900 });
+  try {
+    await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+    await folded();
+    await distinct("card");
+    // 1. The dot is on the icon, and its name says it in full.
+    const running = icons.filter({ has: page.locator("[data-kind=awaits]") });
+    await running.waitFor();
+    assert.equal(await running.getAttribute("aria-label"), "En cours · t'attend");
+    // 2. A click opens the section alone; the page does not move; the rail stays folded.
+    const main = await mainBox();
+    const settings = (await names()).findIndex((n) => n.startsWith("Réglages"));
+    assert.ok(settings >= 0, (await names()).join(", "));
+    await icons.nth(settings).click();
+    await peek.waitFor();
+    assert.equal(await mainBox(), main, "the page does not move");
+    await stillFolded("opened alone");
+    // 3. A line written to the journal from the popover goes, as from the unfolded rail.
+    await peek.locator("[data-test=card-line]").fill("Ligne écrite du popover.");
+    await peek.locator("button[type=submit]").first().click();
+    await page.locator("[data-test=card-tab-journal]").click();   // the main column: the popover closes with the navigation
+    await peek.waitFor({ state: "hidden" });
+    await page.locator("[data-test=journal] li", { hasText: "Ligne écrite du popover." }).waitFor();
+    await stillFolded("after a gesture in the popover");
+    // 4. Escape closes it and gives the focus back to the icon.
+    await icons.nth(0).click();
+    await peek.waitFor();
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "rail-137-card-popover.png") });   // for a demo, not a check
+    await page.keyboard.press("Escape");
+    await peek.waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), (await names())[0]);
+    await stillFolded("after Escape");
+    // 5. A reload: still folded.
+    await page.reload();
+    await gutter.waitFor();
+    await stillFolded("after a reload");
+    // 6. The same icon opens, then closes; another replaces; a click in the main column closes.
+    await icons.nth(0).click();
+    await peek.waitFor();
+    await icons.nth(0).click();
+    await peek.waitFor({ state: "hidden" });
+    await icons.nth(0).click();
+    await peek.waitFor();
+    const first = await peek.locator("#page-rail-peek-title").innerText();
+    await icons.nth(1).click();
+    await page.waitForFunction((t) => document.querySelector("#page-rail-peek-title")?.textContent !== t, first);
+    await page.mouse.click(300, 600);
+    await peek.waitFor({ state: "hidden" });
+    // 7. Never unfolded.
+    await stillFolded("the whole course");
+    if (process.env.E2E_SHOTS) {   // folded, popover, unfolded: light and dark, for a demo, not a check
+      for (const mode of ["light", "dark"]) {
+        await page.evaluate((m) => { document.documentElement.classList.toggle("dark", m === "dark"); document.documentElement.classList.toggle("light", m === "light"); }, mode);
+        await page.screenshot({ path: join(process.env.E2E_SHOTS, `rail-137-card-folded-${mode}.png`) });
+        await icons.nth(0).click();
+        await peek.waitFor();
+        await page.screenshot({ path: join(process.env.E2E_SHOTS, `rail-137-card-popover-${mode}.png`) });
+        await page.keyboard.press("Escape");
+        await fold.click();
+        await page.locator("[data-test=page-rail] .fold__title").first().waitFor();
+        await page.screenshot({ path: join(process.env.E2E_SHOTS, `rail-137-card-unfolded-${mode}.png`) });
+        await fold.click();
+      }
+    }
+    // The board, folded: « En attente » in the popover, Escape, still folded.
+    await page.goto(`${BASE}/boards/livraison`);
+    await folded();
+    await distinct("board");
+    const waiting = (await names()).findIndex((n) => n.startsWith("En attente"));
+    assert.ok(waiting >= 0, `an icon for « En attente »: ${(await names()).join(", ")}`);
+    await icons.nth(waiting).click();
+    await peek.waitFor();
+    await page.keyboard.press("Escape");
+    await peek.waitFor({ state: "hidden" });
+    await stillFolded("on the board");
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.goto(`${BASE}/boards/livraison`);
+    await fold.waitFor();
+    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();   // the fold is remembered from a test to the next
+  }
+});
+
 test("a board's journal opens on the glance: a verdict given meanwhile moves the boxes and ends the wait, with no reload", EACH, async () => {
   const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte au coup d'œil", board: "livraison" }) });
   const { id } = await r.json();
@@ -2413,7 +2615,7 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
     await page.waitForSelector("[data-test=card-captures][data-full]");
     assert.deepEqual(await captures.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), await page.evaluate(() => [innerWidth, innerHeight]));   // the window's
     assert.ok(await page.evaluate(() => document.activeElement?.matches("[data-test=card-captures]")), "the frame has the focus: the arrows reach it");
-    assert.match(await page.locator("[data-test=card-feedback-send]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // the queue stays in sight
+    assert.match(await page.locator("[data-test=card-captures] [data-test=review-finish]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // « Terminer la revue » stays in sight
     const box = await frame.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + 40);
     assert.equal(await frame.evaluate((el) => el.style.getPropertyValue("--sk-sweep")), "50%");
@@ -4423,16 +4625,24 @@ test("« Converser » on an agent's badge of the Agents page opens its conversat
   await row("air").locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
-  await panel.getByText("Conversation avec AIR").waitFor();   // its title, once the agent is read
+  await page.getByRole("dialog", { name: "Conversation avec AIR" }).waitFor();   // the dialog's hidden title, once the agent is read
   assert.match(page.url(), /\/agents$/);   // on the spot: no navigation
+  assert.equal(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), "/agents/air");   // the name leads to the agent's page
   await panel.locator("[data-test=talk]").fill("Bonjour depuis le tableau");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis le tableau").first().waitFor({ timeout: 20000 });
+  await panel.locator("[data-test=talk-page]").waitFor();   // its session is one click away
+  await panel.locator("[data-test=title-text]").click();   // renamed on the spot
+  await panel.locator("[data-test=title-input]").fill("Mon titre à moi");
+  await panel.locator("[data-test=title-input]").press("Enter");
+  await panel.locator("[data-test=talk-head]").getByText("Mon titre à moi").waitFor();
   await demo("agents-conversation-ouverte");
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   // an agent whose file says nothing of it converses too
   await row("instance-steward").locator("[data-test=talk-button]").click();
+  await panel.locator("[data-test=talk-head-fresh]").waitFor();   // « Nouvelle conversation » before the first message: no pencil, no session
+  assert.equal(await panel.locator("[data-test=talk-page]").count(), 0);
   await panel.locator("[data-test=talk]").fill("Y es-tu ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Y es-tu ?").first().waitFor({ timeout: 20000 });
@@ -4966,6 +5176,14 @@ test("a video deposited on a card is played in the console, in its versions and 
   const full = page.locator("video[data-test=artifact-video]");
   await full.waitFor();
   await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
+  await page.locator("[data-test=whole-open]").click();   // a comment on the whole of the video: it waits in the card's buffer
+  await page.locator("[data-test=whole-composer] textarea").fill("Le passage du milieu est confus.");
+  await page.locator("[data-test=whole-composer] [data-test=review-form-add]").click();
+  const buffered = page.locator("[data-test=card-buffered]");
+  await buffered.first().waitFor();
+  assert.equal(await buffered.count(), 1);
+  assert.match(await buffered.first().textContent(), /Sur l'ensemble/);
+  assert.match(await buffered.first().textContent(), /Le passage du milieu est confus\./);
   await shot("apres-page");
 });
 
@@ -5058,14 +5276,14 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-a][data-state=ready]").waitFor();
   assert.equal(await page.locator("[data-test=card-dag-box-b]").getAttribute("data-state"), "dashed");
   assert.match(await page.locator("[data-test=card-dag-head]").innerText(), /1 prête.*1 à préciser/s);
-  // B is dashed: it is read and commented, and the comment, which sends nothing, is in its thread and on its box.
+  // B is dashed: it is read and commented, and the comment sends nothing: it goes to the card's feedback buffer, in the rail.
   await page.click("[data-test=card-dag-box-b]");
   await page.locator("[data-test=card-dag-waits]", { hasText: "L'agent y mettra ses questions" }).waitFor();
   await page.fill("[data-test=card-dag-comment] textarea", "Pensez au rythme.");
   await page.click("[data-test=card-dag-comment-send]");
-  await page.locator("[data-test=card-dag-thread]", { hasText: "Pensez au rythme." }).waitFor();
+  await page.locator("[data-test=card-buffered]", { hasText: "Pensez au rythme." }).waitFor();
+  assert.equal(await page.locator("[data-test=card-dag-comment] textarea").inputValue(), "");
   await page.keyboard.press("Escape");
-  await page.locator("[data-test=card-dag-graph] [data-test=card-dag-comments-b]").waitFor();
   assert.equal(await page.locator("[data-test=card-dag-box-b]").getAttribute("data-state"), "dashed");
   // Into A: the DAG shrinks to its trail; Échap goes back, and into A again.
   await page.click("[data-test=card-dag-box-a]");
@@ -5095,6 +5313,107 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-b][data-state=ready]").waitFor();
   await page.locator("[data-test=card-dag-box-a]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.locator("[data-test=card-dag-tracks]", { hasText: "Prise en compte (v3)" }).waitFor();
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("the card's feedback buffer: comments on two boxes wait, show in the folded rail and survive a page change, and one send is one request and one line each", EACH, async () => {
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un tampon à vider", board: "plan" }) })).json();
+  const path = join(tmp, "tampon.toml");
+  writeFileSync(path, dagFile("Données"));
+  const done = debussy("card", "artifact", "--id", String(id), "--type", "plan", "--file", path);
+  assert.equal(done.status, 0, done.stderr);
+  const posts = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/cards\/\d+\/comments$/.test(r.url())) posts.push(r.url()); });
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/plan/cards/${id}?vue=plan`);
+  await hydrated();
+  await page.locator("[data-test=card-buffer-none]").waitFor();   // the empty buffer explains the gesture
+  for (const [box, text] of [["b", "Pensez au rythme."], ["a", "Précisez le périmètre."]]) {
+    await page.click(`[data-test=card-dag-box-${box}]`);
+    await page.fill("[data-test=card-dag-comment] textarea", text);
+    await page.click("[data-test=card-dag-comment-send]");
+    await page.locator("[data-test=card-buffered]", { hasText: text }).waitFor();
+    await page.keyboard.press("Escape");
+  }
+  assert.equal(await page.locator("[data-test=card-buffered]").count(), 2);
+  assert.equal(posts.length, 0, "nothing is sent by itself");
+  await page.click("[data-test=aside-fold]");   // the rail folds: the gutter keeps the count
+  assert.equal((await page.locator("[data-test=rail-gutter-count]").allInnerTexts()).includes("2"), true);
+  await page.click("[data-test=aside-fold]");
+  await page.goto(`${BASE}/boards/plan/cards/${id}/artifacts/plan/1`);   // another page of the same card: the buffer is there
+  await hydrated();
+  await page.locator("[data-test=card-buffered]", { hasText: "Pensez au rythme." }).waitFor();
+  assert.equal(await page.locator("[data-test=card-buffered]").count(), 2);
+  await page.click("[data-test=card-buffer] [data-test=review-finish]");   // « Terminer la revue (n) », then « Envoyer la revue » in its popover
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.locator("[data-test=card-buffer-none]").waitFor();
+  assert.equal(posts.length, 1, "one send, one request");
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  assert.equal((journal.stdout.match(/comment/g) ?? []).length >= 2, true, journal.stdout);
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+const NOTES_BOARD = `[board]
+name = "Notes"
+[[types]]
+id = "work"
+handler = "card-handler"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[states]]
+id = "framing"
+`;
+
+test("a framing is commented in the Formatted view, blocks and a range, in one send; a block and the Source view point at the same line, whatever the line breaks", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un cadrage à commenter", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  // \u2028 and \x0c are line breaks for the brick (splitlines) and not for a `\n` split: the block after them must stay on its line
+  writeFileSync(path, "# Cadrage\n\nUn para\u2028graphe\n\n- un\n- deux\n\nFin\x0csuite\n\nDernier\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  const posts = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/cards\/\d+\/comments$/.test(r.url())) posts.push(r.url()); });
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  const row = (from) => page.locator(`[data-view=formatted] [data-test=source-row][data-from="${from}"]`);
+  const add = (from) => row(from).locator("[data-test=source-add]");
+  const comment = async (text) => {
+    await page.fill("[data-test=source-composer] textarea", text);
+    await page.click("[data-test=review-form-add]");
+  };
+  await row(1).hover();
+  await add(1).click();
+  await comment("Le titre.");
+  await row(3).hover();
+  await add(3).click();
+  await comment("Ce paragraphe.");
+  await row(6).hover();
+  await add(6).click();
+  await row(7).hover();
+  await add(7).click({ modifiers: ["Shift"] });
+  await comment("Cette liste.");
+  assert.equal(await page.locator("[data-test=card-buffered]").count(), 3);
+  assert.equal(posts.length, 0, "nothing is sent by itself");
+  await page.click("[data-test=card-buffer] [data-test=review-finish]");   // « Terminer la revue (n) », then « Envoyer la revue » in its popover
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.locator("[data-test=card-buffer-none]").waitFor();
+  assert.equal(posts.length, 1, "one send, one request");
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  assert.match(journal.stdout, /:6-7 : Cette liste\./);
+  assert.match(journal.stdout, /:3-4 : Ce paragraphe\./);   // the block takes lines 3 and 4 of the brick: the \u2028 breaks it
+  assert.equal((journal.stdout.match(/ : (Le titre|Ce paragraphe|Cette liste)\./g) ?? []).length, 3, journal.stdout);
+  // the Source view shows the same notes, and the block « Fin… » (after the exotic breaks) sits on the line the brick counts
+  await page.click("[data-test=artifact-page] >> text=Source");
+  await page.locator("[data-view=source] [data-test=source-row]").first().waitFor();
+  assert.equal(await page.locator("[data-test=source-note-sent]", { hasText: "Cette liste." }).count(), 1);
+  assert.equal(await page.locator("[data-view=source] [data-test=source-row]").count(), 12);
+  assert.match(await page.locator("#L9").innerText(), /Fin/);
+  assert.match(await page.locator("#L10").innerText(), /suite/);
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 

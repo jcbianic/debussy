@@ -70,11 +70,13 @@ const decide = (card: number) => navigateTo({ query: { ...route.query, decide: S
 watch(() => route.query.decide, () => { void b.refresh(); });
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, b.refresh);
+const narrow = useAside().narrow;
 const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(); };
 // Its team (the agents that hold its posts): its steward's pill and the faces that follow it in the header, all of them in the team behind « +N »; each one whose
 // file lets the Director converse with it opens the same panel, SessionTalk, the agent's page draws too. The steward's own panel is above.
 const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true, () => data.value?.board.name ?? "");
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
+const recruitedFace = computed(() => boardFaceOf(recruited.recruits.value, recruited.agent.value) ?? null);   // who the recruit's panel speaks to
 const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.value, head.value) : undefined));   // the same persona as the team's popover
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
 const moreAwait = computed(() => pills.value.more.some((r) => r.awaits));   // a conversation waits for the Director behind « +N »
@@ -200,16 +202,17 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseFold>
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value || talk.retitling.failure.value"
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" />
     <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:message="veille.message.value" v-model:files="veille.files.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :run="veille.run.value" :chat="veille.chat.value" :draft="!!veille.message.value.trim()" :now="now"
                        :busy="routining.busy.value || veille.switching.busy.value || veille.relieving.busy.value" :failure="routining.failure.value || veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value" :saying="veille.saying.busy.value" :say-failure="veille.saying.failure.value"
                        @choose="veille.choose" @tell="veille.say" @ask="askChange" @run="runRoutine" @switch="switchOne" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
     <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
-                 :selected="recruited.selected.value" :fresh="recruited.fresh.value" :chat="recruited.chat.value" :now="now" :busy="recruited.telling.busy.value" :failure="recruited.telling.failure.value"
+                 :persona="recruitedFace" :agent-to="recruited.agent.value ? agentPath(recruited.agent.value) : ''" :retitle-failure="recruited.retitling.failure.value"
+                 :selected="recruited.selected.value" :fresh="recruited.fresh.value" :chat="recruited.chat.value" :now="now" :busy="recruited.telling.busy.value || recruited.retitling.busy.value" :failure="recruited.telling.failure.value"
                  :speech="$t('board.page.talkSpeech')" :start="$t('board.page.talkStart')"
-                 @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" />
+                 @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" @retitle="recruited.retitle" />
   </AppPage>
   <AppPage v-else>
     <template v-if="shown && !error" #title><BaseMark :icon="boardIcon(shown)" :tint="shown.color" size="l" data-test="board-mark" />{{ shown.name }}</template>

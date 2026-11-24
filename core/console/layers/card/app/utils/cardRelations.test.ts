@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardDeposits, cardArtifactRows, cardArtifactsSummary } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardDeposits, cardArtifactRows, cardArtifactsSummary, cardPartySession } from "./cardRelations.ts";
 import type { CardInstrumentRow, CardRingKind } from "./cardRelations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -604,4 +604,15 @@ test("the off-handler contacts of the centre and of what is under it, in time or
 
 test("with no contact beyond the handler the list is empty", () => {
   assert.deepEqual(cardOffHandler(card(3), "assignment:1"), []);
+});
+
+test("the session of a party's conversation is the one of its latest run; none for the Director, a stranger or a party with no run", () => {
+  const r = relationsFixture.card(2);
+  assert.equal(cardPartySession(r, "assignment:1"), "s1");
+  assert.equal(cardPartySession(r, "director"), null);
+  assert.equal(cardPartySession(r, "assignment:9"), null);
+  assert.equal(cardPartySession(r, null), null);
+  assert.equal(cardPartySession(null, "assignment:1"), null);
+  r.parties.find((p) => p.key === "assignment:2")!.runs = [];
+  assert.equal(cardPartySession(r, "assignment:2"), null);
 });

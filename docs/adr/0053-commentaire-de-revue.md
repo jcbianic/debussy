@@ -1,6 +1,6 @@
 # ADR 0053 — Le commentaire de revue : un commentaire porte aussi sur une ligne du diff, envoyé en lot
 
-**Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Amendé le 2026-11-19 (carte 68 : la plage de lignes, D2, D4, D5 et les surfaces). Vient de la carte 42 (« Evolution Affichage Diff ») : le
+**Statut** : proposé (2026-11-11), en attente de la confirmation du Directeur. Amendé le 2026-11-19 (carte 68 : la plage de lignes, D2, D4, D5 et les surfaces). Amendé (carte 126) : D2 — la plage vaut aussi pour le texte d'un fichier déposé (`Comment.end_line`). Vient de la carte 42 (« Evolution Affichage Diff ») : le
 Directeur lit le diff de la branche d'une carte et veut le commenter, ligne par ligne, avant d'envoyer le tout d'un coup. Cette décision
 pose le verbe et la forme de sa trace ; la saisie et la file sont la console, tranche suivante de la carte.
 
@@ -11,7 +11,7 @@ pose le verbe et la forme de sa trace ; la saisie et la file sont la console, tr
 repli sur les traces des sessions est retiré : toute ligne montrée est numérotée, tout commentaire a une adresse. Ce que `Sessions.trace`
 dit des modifications d'une session reste à Session.
 
-**D2. Un commentaire porte sur une capture ou sur une ligne du diff** (ADR 0033, D5, étendu). Le genre `comment` du core, qui ne déplace
+**D2. Un commentaire porte sur une capture ou sur une ligne du diff** *(Carte 126 : `Comment.end_line` étend la plage au texte d'un artefact `file` : `line ≥ 1`, `end_line ≥ line`, pas au-delà de la fin du fichier, jamais avec une boîte, un verdict ou `line` 0. L'ancre reste le texte de la première ligne. Le journal écrit `end_line` seulement pour une plage, et la ligne se lit `nom:10-14 : commentaire`, le texte seul dans `data.comment` ; les lignes plus anciennes se lisent comme avant. Le message à l'agent dit « lignes 10-14 ». Un lot est de `COMMENT_MAX` = 100 éléments au plus, comme `REVIEW_MAX`. La vue Formatée pose son geste sur les blocs du markdown, comptés sur les `lines` de la brique.)* (ADR 0033, D5, étendu). Le genre `comment` du core, qui ne déplace
 rien, garde sa forme pour une capture (`artifact`) ; pour une ligne du diff il porte `path`, `line`, `side`, `anchor`, `commit` et
 `comment` (le texte seul ; le texte de la ligne de journal, lui, se lit `chemin:ligne : commentaire`). `side` dit de quel côté la ligne se
 compte : `new` (ajoutée ou gardée), `old` (supprimée). Une ligne ou une plage de lignes consécutives d'un seul côté, pas un fichier

@@ -58,6 +58,9 @@ whose grammar is this module's:
                                         # in a delivered state is the latest delivery); e.g. sort = { activity = ["asks", "awaits", "running", "idle"] }
     steward = "promoter"                # optional: its Stage Steward's post, an agent the board owns, told each card that enters (ADR 0040)
     steward_after = "7d"                # optional, with steward: told a card only once it has stayed that long (1m to 7d), not on entry
+    steward_relieve_after = 5           # optional, with steward: its steward is relieved once that many cards (an integer from 1) entered
+                                        # the state since its birth, when it is at rest, as at its context threshold, whichever comes first;
+                                        # its relief starts again from zero (default: none, only the threshold relieves it; ADR 0042, D5)
 
     [[columns]]                         # optional: how the console groups the states (default: a column per state);
     id = "work"                         # when given, every state is in exactly one column
@@ -252,6 +255,7 @@ from debussy.board.model import (
     LEAD_MAX,
     NAME_AN_AGENT,
     POOL_MAX,
+    RELIEVE_AFTER,
     REPOSITORY,
     ROLE,
     ROUTINE_QUOTAS,
@@ -918,6 +922,7 @@ class _Reader:
                 "fold",
                 STEWARD,
                 STEWARD_AFTER,
+                RELIEVE_AFTER,
                 FORMER_MASTER,
                 FORMER_MASTER_AFTER,
                 "demandable",
@@ -941,6 +946,17 @@ class _Reader:
         after = self.minutes(s[delay], f"{at}.{delay}") if delay in s else 0
         if after and not steward:
             raise self.bad(f"{at}.{delay}", "un délai n'a de sens qu'avec un stage steward : ajoutez steward = \"<agent>\"")
+        relieve = s.get(RELIEVE_AFTER, 0)
+        if RELIEVE_AFTER in s:
+            if not steward:
+                raise self.bad(
+                    f"{at}.{RELIEVE_AFTER}", "une relève au compte n'a de sens qu'avec un stage steward : ajoutez steward = \"<agent>\""
+                )
+            if not isinstance(relieve, int) or isinstance(relieve, bool) or relieve < 1:
+                raise self.bad(
+                    f"{at}.{RELIEVE_AFTER}",
+                    f"le nombre de cartes après lequel son stage steward est relevé, un entier d'au moins 1, pas {relieve!r}",
+                )
         sort = self.sort(s["sort"], f"{at}.sort", id) if "sort" in s else Sort()
         return State(
             id,
@@ -953,6 +969,7 @@ class _Reader:
             after,
             demandable,
             sort,
+            relieve,
         )
 
     def sort(self, value: Any, at: str, state_id: str) -> Sort:

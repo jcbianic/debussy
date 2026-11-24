@@ -1,4 +1,4 @@
-import { afterEach, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { AWAITED, detail, QUESTIONS_DONE } from "../../../test/fixtures.ts";
@@ -117,39 +117,34 @@ test("the card is read before it is drawn", async () => {
 });
 
 const other = (n: number) => detail({ card: { ...awaiting.card, id: n, title: `Carte ${n}` }, awaited: awaiting.awaited });
-const win = window as unknown as Record<string, unknown>;
-const original = win.matchMedia;
-afterEach(() => { win.matchMedia = original; });   // one process runs every file: the stub leaves nothing behind
 const later = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 const foot = (find: (s: string) => Element | null) => [find("[data-test=card-option-framing-ok]"), find("[data-test=card-decide-next]")] as (HTMLButtonElement | null)[];
 
-test("the first opening is not an arrival: no focus move, no announcement, no mark", async () => {
-  const { find } = await mount(DecidePanel, { ...base, left: 1 });
+test("the first opening is not an arrival: nothing moves, the foot is active, no focus move, no announcement, no mark", async () => {
+  const { find, findAll } = await mount(DecidePanel, { ...base, left: 1 });
   await later();
+  assert.equal(findAll("[data-move]").length, 0);
+  assert.equal(find("[data-test=card-decide-foot]")!.hasAttribute("inert"), false);
   assert.equal(text(find("[data-test=card-decide-live]")), "");
   assert.equal(find("[data-arrived]"), null);
   assert.notEqual(document.activeElement, find("[data-test=card-decide-title]"));
   assert.deepEqual(foot(find).map((b) => b?.disabled), [false, false]);
 });
 
-test("another card slides in: the foot is inactive while it does, then the focus is on the title, the card is announced and its number marked", async () => {
-  win.matchMedia = (q: string) => ({ matches: false, media: q });
-  const { find, set } = await mount(DecidePanel, { ...base, left: 1 });
+test("another card slides in: the title, the description and the body move and the foot is inert, its buttons not greyed; then the focus is on the title, the card is announced and its number marked", async () => {
+  const { find, findAll, set } = await mount(DecidePanel, { ...base, left: 1 });
   await set({ detail: other(2) });
-  assert.deepEqual(foot(find).map((b) => b?.disabled), [true, true]);   // entering
-  await later();
+  assert.equal(findAll("[data-move=forward]").length >= 3, true);
+  assert.equal(find("[data-test=card-decide-title]")!.getAttribute("data-move"), "forward");
+  assert.equal(find("[data-test=card-decide-read]")!.closest("[data-move]")!.getAttribute("data-move"), "forward");
+  assert.equal(find("[data-test=card-decide-foot]")!.hasAttribute("inert"), true);
   assert.deepEqual(foot(find).map((b) => b?.disabled), [false, false]);
+  await later();
+  assert.equal(findAll("[data-move]").length, 0);
+  assert.equal(find("[data-test=card-decide-foot]")!.hasAttribute("inert"), false);
   assert.equal(document.activeElement, find("[data-test=card-decide-title]"));
   assert.equal(text(find("[data-test=card-decide-live]")), "Carte #2 : Carte 2");
   assert.equal(find("[data-description] [data-arrived]") !== null, true);
-});
-
-test("with reduced motion, the new card is drawn and the foot active at once, with no transition to wait for", async () => {
-  win.matchMedia = (q: string) => ({ matches: q === "(prefers-reduced-motion: reduce)", media: q });
-  const { find, set } = await mount(DecidePanel, { ...base, left: 1 });
-  await set({ detail: other(2) });
-  assert.equal(text(find("[data-test=card-decide-title]")), "Carte 2");
-  assert.deepEqual(foot(find).map((b) => b?.disabled), [false, false]);
 });
 
 test("a verdict on the framing of a card with a plan and an architecture: three tabs, the framing first and open, the only one marked as the verdict's subject", async () => {

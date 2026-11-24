@@ -1,0 +1,65 @@
+// A card's feedback buffer: everything the Director comments on its artifacts (a line of a file, a capture, a box of a dag) waits here until one send
+// puts it all in one batch (`POST /cards/{id}/comments`, all or none, the handler told once). It is kept in `sessionStorage` per card, and shared by every
+// mount on the same card (the card's tab and an artifact's page), so that going between them loses nothing; the files of an item are not kept (a browser
+// keeps none): their names are, to say they were lost. An item marked pruned or gone stays in the buffer and is left out of the send.
+import { cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, cardKept, type CardComment, type CardDetail, type CardFeedbackItem } from "../utils/cards";
+
+const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number }>();
+
+const stored = (card: string): CardFeedbackItem[] => {
+  try { return cardFeedbackRead(globalThis.sessionStorage?.getItem(cardFeedbackStore(card)) ?? null); } catch { return []; }
+};
+const keep = (card: string, items: CardFeedbackItem[]) => {
+  try {
+    if (items.length) globalThis.sessionStorage?.setItem(cardFeedbackStore(card), cardKept(items));
+    else globalThis.sessionStorage?.removeItem(cardFeedbackStore(card));
+  } catch { /* a browser that keeps nothing: the buffer lives as long as the page */ }
+};
+/** What goes to the gateway: the comment alone, without where it was made nor what it quotes. */
+const toComment = ({ artifact, text, validated, line, end_line, box, files }: CardFeedbackItem): CardComment => ({ artifact, text, ...(validated !== undefined ? { validated } : {}), ...(line !== undefined ? { line } : {}), ...(end_line !== undefined && end_line > (line ?? 0) ? { end_line } : {}), ...(box !== undefined ? { box } : {}), ...(files?.length ? { files } : {}) });
+
+export function useCardFeedback(card: () => string, detail: () => Pick<CardDetail, "groups" | "handler"> | null | undefined, refresh: () => Promise<unknown>) {
+  const api = useCardsApi();
+  const sending = useAct();
+  const acquire = (c: string) => {
+    const found = shared.get(c) ?? { items: ref(stored(c)), users: 0 };
+    found.users += 1;
+    shared.set(c, found);
+    return found;
+  };
+  const release = (c: string) => {
+    const found = shared.get(c);
+    if (found && --found.users <= 0) shared.delete(c);
+  };
+  let at = card();
+  const buffer = shallowRef(acquire(at));
+  watch(card, (c) => { release(at); at = c; buffer.value = acquire(c); });
+  onBeforeUnmount(() => release(at));
+  const items = computed(() => buffer.value.items.value);
+  const commit = (next: CardFeedbackItem[]) => {
+    buffer.value.items.value = next.map((i) => (i.files?.length ? { ...i, attached: i.files.map((f) => f.name) } : i));
+    keep(at, buffer.value.items.value);
+  };
+  const add = (item: CardFeedbackItem) => commit([...items.value, item]);
+  const amend = (i: number, text: string, files?: File[]) => commit(items.value.map((c, j) => (j === i ? { ...c, text, ...(files ? { files, attached: files.map((f) => f.name) } : {}) } : c)));
+  const discard = (i: number) => commit(items.value.filter((_, j) => j !== i));
+  const rows = computed(() => cardFeedbackGroups(items.value, detail()?.groups ?? []));
+  const sendable = computed(() => rows.value.flatMap((g) => g.rows).filter((r) => r.sendable).sort((a, b) => a.index - b.index));
+  /** The sendable items in one request, the review's summary first if one is written (a comment on the first item's artifact as a whole); sent,
+   *  they leave the buffer and the card is read again, else the whole buffer is kept and `sendFailure` says why. */
+  const send = async (summary = "") => {
+    if (!sendable.value.length) return false;
+    const sent = new Set(sendable.value.map((r) => r.index));
+    const said = summary.trim() ? [{ artifact: sendable.value[0]!.item.artifact, text: summary.trim() }] : [];
+    const done = await sending.run(async () => { await api.comment(at, [...said, ...sendable.value.map((r) => toComment(r.item))]); });
+    if (done) { commit(items.value.filter((_, j) => !sent.has(j))); await refresh(); }
+    return done;
+  };
+  /** Whom the send names: the card's handler, else the session that made the artifact of the first item sent. */
+  const to = computed(() => {
+    const first = sendable.value[0]?.item.artifact;
+    const deposit = detail()?.groups.flatMap((g) => g.types).flatMap((s) => s.versions).flatMap((v) => v.deposits).find((d) => d.id === first);
+    return cardFeedbackTo(detail()?.handler, deposit?.actor_kind === "session" ? deposit.actor_name : "");
+  });
+  return { items, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
+}

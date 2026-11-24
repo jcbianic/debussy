@@ -86,8 +86,8 @@ test("a line written from the rail takes its files with it, and its draft is emp
   await unmount();
 });
 
-test("the files of a verdict, a reply, a send and a comment go as uploads in base64, and none are sent when there are none", async () => {
-  for (const route of ["decisions", "journal", "answers", "comments"]) gateway.on(`POST /api/cards/1/${route}`, {});
+test("the files of a verdict, a reply, and a send go as uploads in base64, and none are sent when there are none", async () => {
+  for (const route of ["decisions", "journal", "answers"]) gateway.on(`POST /api/cards/1/${route}`, {});
   gateway.on("GET /api/cards/1", {});
   const { result, unmount } = await mountComposable(() => useCard(ref("1")));
   const photo = new File([new Uint8Array([0x89, 0x50])], "photo.png", { type: "image/png" });
@@ -99,8 +99,6 @@ test("the files of a verdict, a reply, a send and a comment go as uploads in bas
   const answers = [{ artifact: 12, question: "tri", option: "a", note: "" }];
   assert.equal(await result.answer({ answers, files: [photo] }), true);
   assert.deepEqual(gateway.to("POST /api/cards/1/answers").at(-1)!.body, { answers, files: [upload] });
-  assert.equal(await result.comment([{ artifact: 40, box: "canal", text: "Voir.", files: [photo] }, { artifact: 40, box: "canal", text: "Sans." }]), true);
-  assert.deepEqual(gateway.to("POST /api/cards/1/comments").at(-1)!.body, [{ artifact: 40, box: "canal", text: "Voir.", files: [upload] }, { artifact: 40, box: "canal", text: "Sans." }]);
   await settle();
   await unmount();
 });

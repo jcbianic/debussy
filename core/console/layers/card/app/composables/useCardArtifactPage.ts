@@ -1,12 +1,13 @@
 // A version's page of an artifact type: the card (read again and again, as its own page reads it), the type's shelf, the version asked
 // for (`n`), the file of it that is shown (`?f=`, else the first), the text of that file when it is text, and its trail (`crumbs`, which the page gives the header). The page
 // orchestrates through here; `ArtifactPage` draws. It shares the card's drafts and the proposal of its prototype with the card's tab (the same
-// storage, per card), and acts as the tab does: answer a questionnaire, comment captures, send what a prototype proposed, unfold the wider contexts of its questions (`contexts`, and `c` through `useCommands`), the viewer in full screen (`full`, and `f`), and talk to the author of the version when it is a session (`talk`, in a panel `talking` opens).
+// storage, per card), and acts as the tab does: answer a questionnaire, comment into the card's feedback buffer (lines, captures, boxes), send what a prototype proposed, unfold the wider contexts of its questions (`contexts`, and `c` through `useCommands`), the viewer in full screen (`full`, and `f`), and talk to the author of the version when it is a session (`talk`, in a panel `talking` opens).
 export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<number>) {
   const route = useRoute();
   const tongue = useTongue();
   const card = useCard(id);
   const { data } = card;
+  const feedback = useCardFeedback(() => id.value, () => data.value, card.refresh);
   const drafts = useCardDrafts(() => id.value);
   const inbox = useCardPrototypeInbox(() => id.value);
   const proposal = computed(() => (inbox.proposal.value && data.value ? cardPrototypeProposal(inbox.proposal.value, data.value.groups, tongue.value) : ""));
@@ -34,7 +35,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const outline = computed(() => (!source.value && deposit.value && !deposit.value.pruned && cardArtifactIsMarkdown(deposit.value) ? markdownOutline(texts.value[deposit.value.id] ?? "") : []));
   /** The file of the version is read line by line, to be commented, when it is a text of a file's form (a capture, a prototype, a questionnaire, a link have no line). */
   const margin = computed(() => !!deposit.value && !deposit.value.pruned && cardArtifactIsText(deposit.value) && cardLineCommentable(shelf.value?.form ?? ""));
-  const review = useCardLineReview(() => id.value, () => deposit.value?.id ?? 0, () => margin.value, card.refresh);
+  const sourced = useCardSource(() => id.value, () => deposit.value?.id ?? 0, () => margin.value);
   const crumbs = computed(() => (data.value ? cardArtifactCrumbs(data.value.card, data.value.board_name, type.value, shelf.value?.label ?? type.value, n.value, tongue.value) : undefined));
   /** Where « Retour » leads: the card, on the tab of the type (the same place the command `up` leads to). */
   const back = computed(() => parentPath(crumbs.value ?? []) ?? undefined);
@@ -59,5 +60,5 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   /** The session that made the version, when one did: a Director's or the engine's deposit has nobody to talk to. */
   const author = computed(() => (deposit.value?.actor_kind === "session" ? deposit.value.actor : ""));
   const talk = useCardArtifactTalk(() => author.value, () => talking.value, () => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name, tongue.value) : ""));
-  return { full, source, outline, review, talking, talk, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, commenting: card.commenting, comment: card.comment, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
+  return { full, source, outline, lines: sourced.lines, feedback, talking, talk, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
 }

@@ -1,63 +1,165 @@
 <script setup lang="ts">
-// The source of a file of text deposited on a card, numbered as the brick numbers it (nothing is counted here): its rows, and, on a file's
-// form, a margin on the left: the « + » of a row (in the gutter, at hover) opens a field under it; the comment is emitted (`comment`), the
-// queue is the handler's. Under a row: the comments already sent on that line (the deposit's own, an artifact is immutable: they all
-// belong to this version), then those queued. A comment on the artifact as a whole (`line` 0) is not a line's and is not drawn here; one whose line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ».
-// A capture has no margin (its comments are made on it as a whole); a diff deposited is tinted by what its lines begin with.
-import type { CardArtifact, CardLineComment } from "../../utils/cards";
+// The text of a file deposited on a card, numbered as the brick numbers it (nothing is counted here), drawn as a code review draws a file: a head
+// with its name, then a table of « units », each carrying the lines it takes in the source: a line in the Source view, a block or a list item of
+// the markdown in the Formatted view (`formatted`, drawn by BaseMarkdown from `lines.join("\n")`, the same lines the brick counts, never from
+// another text, each unit around a BaseMarkdownBlock). Both views draw their units with the same row (CardTextUnit: its gutter says the unit's
+// lines, `3` or `3–4`) and the same gestures, a code review's: hovering a unit shows a blue « + » on its number; a click on it opens the comment
+// field in line, under it. A click on a number marks that unit, shift-click on a second number or « + » marks the range from it, a drag from a
+// number or a « + » marks the units it passes over (pressing on the text starts nothing, so selecting and copying stay as they are); the marked
+// units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
+// « + » is always shown. Every listener is on the table: none on `window`. The comment is emitted (`comment`, `{ line, end_line }`), the buffer
+// is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
+// buffer, « En attente », edited and deleted in place: `amend`, `discard`, by their place in the buffer): both views show the same threads. One
+// whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
+// (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
+import type { CardArtifact, CardFeedbackItem, CardUnit } from "../../utils/cards";
+import type { Voice } from "~/utils/persona";
+/** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
+type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files">;
+type Range = { line: number; end_line: number };
 const { t } = useI18n();
-const { shortTime } = useFormat();
 
-const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments">; lines: readonly string[]; queued?: readonly CardLineComment[]; diff?: boolean }>();
-const emit = defineEmits<{ comment: [c: CardLineComment] }>();
+const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; who?: Voice; diff?: boolean; formatted?: boolean }>();
+const emit = defineEmits<{ comment: [c: SourceComment]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
 const margin = computed(() => cardLineCommentable(props.form));
-const open = ref<number | null>(null);   // the line whose field is open
-const draft = ref("");
-const attached = ref<File[]>([]);   // what goes with the comment being written
-const mine = computed(() => (props.queued ?? []).filter((c) => c.artifact === props.deposit.id));
+const units = computed(() => cardTextUnits(props.lines, !!props.formatted));
+const director = computed<Voice>(() => props.who ?? directorVoice(null));
+const start = ref<CardUnit | null>(null);   // the last unit marked alone: where a shift-click or a drag starts
+const range = ref<Range | null>(null);   // the lines marked, tinted
+const composing = ref(false);   // the field is open under the unit of the range's last line
+const dragging = ref(false);
+let before: { range: Range | null; composing: boolean } | null = null;   // what was there when the drag began, put back if it is cancelled
+let opens = false;   // the drag began on a « + »: a range it marks opens the field
+let travelled = false;   // the drag left its first unit: it marks a range
+let suppress = false;   // the click that follows a drag over several units is the drag's, not a new mark
+const mine = computed(() => (props.queued ?? []).map((c, index) => ({ ...c, index })).filter((c) => c.artifact === props.deposit.id));
 const kind = (text: string) => (!props.diff ? undefined : text.startsWith("@@") ? "hunk" : text.startsWith("+") ? "add" : text.startsWith("-") ? "del" : undefined);
-const rows = computed(() => props.lines.map((text, i) => {
-  const line = i + 1;
-  return { line, text, kind: kind(text), sent: props.deposit.comments.filter((c) => c.line === line && c.anchor === text), queued: mine.value.filter((c) => c.line === line) };
+const endOf = (c: { line: number; end_line?: number | null }) => c.end_line || c.line;
+const whole = (c: { line: number; end_line?: number | null }) => c.line >= 1 && endOf(c) >= c.line && endOf(c) <= props.lines.length;
+/** The sent comments whose first line is still as it was; the others (another text under that number, or none) close the file. */
+const live = computed(() => props.deposit.comments.filter((c) => c.line > 0 && props.lines[c.line - 1] === c.anchor && whole(c)));
+const old = computed(() => props.deposit.comments.filter((c) => c.line > 0 && !live.value.includes(c)));
+const queuedHere = computed(() => mine.value.filter((c) => (c.line ?? 0) > 0 && whole({ line: c.line!, end_line: c.end_line })).map((c) => ({ ...c, line: c.line! })));
+const sentAt = computed(() => cardNotesByUnit(units.value, live.value));
+const queuedAt = computed(() => cardNotesByUnit(units.value, queuedHere.value));
+const lost = computed(() => mine.value.filter((c) => (c.line ?? 0) > 0 && !whole({ line: c.line!, end_line: c.end_line })));
+const noted = computed(() => [...live.value, ...queuedHere.value].filter((c) => endOf(c) > c.line));
+/** The unit the field is open under, by its first line: the one that holds the range's last line. */
+const composerAt = computed(() => (range.value && composing.value ? units.value[cardUnitAt(units.value, range.value.end_line)]?.from ?? null : null));
+const inRange = (u: CardUnit) => !!range.value && u.from <= range.value.end_line && u.to >= range.value.line;
+const covered = (u: CardUnit) => noted.value.some((c) => u.from <= endOf(c) && u.to >= c.line);
+const step = computed(() => ({
+  shrink: !!range.value && cardUnitStep(units.value, range.value, -1) !== range.value,
+  grow: !!range.value && cardUnitStep(units.value, range.value, 1) !== range.value,
 }));
-/** The sent comments whose line is no longer there as it was (another text under that number, or none): they close the file. */
-const old = computed(() => props.deposit.comments.filter((c) => c.line > 0 && props.lines[c.line - 1] !== c.anchor));
-function ask(line: number) { open.value = open.value === line ? null : line; draft.value = ""; attached.value = []; }
-function add(line: number) {
-  const text = draft.value.trim();
-  if (!text) return;
-  emit("comment", { artifact: props.deposit.id, line, text, ...(attached.value.length ? { files: attached.value } : {}) });
-  open.value = null;
-  draft.value = "";
-  attached.value = [];
+const unitOf = (el: Element | null): CardUnit | null => {
+  const at = el?.closest("[data-from]");
+  return at ? { from: Number(at.getAttribute("data-from")), to: Number(at.getAttribute("data-to")) } : null;
+};
+const alone = (u: CardUnit) => !!range.value && range.value.line === u.from && range.value.end_line === u.to;
+function close() { range.value = null; start.value = null; composing.value = false; }
+/** A click on a number: that unit marked (again: unmarked); with shift, the range from the last one marked alone. The field, if open, follows. */
+function mark(u: CardUnit, e: MouseEvent) {
+  if (e.shiftKey && start.value) { range.value = cardUnitRange(start.value, u); return; }
+  if (alone(u) && !composing.value) { close(); return; }
+  start.value = u;
+  range.value = { line: u.from, end_line: u.to };
 }
-watch(() => props.deposit.id, () => { open.value = null; draft.value = ""; attached.value = []; });
+/** A click on a « + »: the field opens on the units marked if it is one of them, else on that unit alone; with shift, on the range from the last one marked alone. */
+function ask(u: CardUnit, e: MouseEvent) {
+  if (e.shiftKey && start.value) range.value = cardUnitRange(start.value, u);
+  else if (!inRange(u)) { start.value = u; range.value = { line: u.from, end_line: u.to }; }
+  composing.value = true;
+}
+/** A press on a number or a « + » (main button, no shift): a drag may begin there. */
+function down(u: CardUnit, e: PointerEvent, plus: boolean) {
+  suppress = false;
+  if (e.button !== 0 || e.shiftKey) return;
+  e.preventDefault();
+  before = { range: range.value, composing: composing.value };
+  opens = plus;
+  travelled = false;
+  dragging.value = true;
+  start.value = u;
+}
+/** The pointer over a unit while a drag is on its way: once it left the first unit, the range goes to it. */
+function over(e: Event) {
+  if (!dragging.value || !start.value) return;
+  const u = unitOf(e.target as Element | null);
+  if (!u || (!travelled && u.from === start.value.from)) return;
+  travelled = true;
+  range.value = cardUnitRange(start.value, u);
+}
+/** The button up: a drag over several units marks them (and opens the field, from a « + »), and the click that may follow is the drag's;
+ *  on one unit, the click that comes next decides. */
+function up() {
+  if (!dragging.value) return;
+  dragging.value = false;
+  if (travelled) { composing.value = opens || composing.value; suppress = true; }
+  before = null;
+}
+const clicked = (then: () => void) => { if (suppress) { suppress = false; return; } then(); };
+/** The pointer out of the table, or the press cancelled: what was marked before is put back. */
+function leave() {
+  if (!dragging.value) return;
+  dragging.value = false;
+  range.value = before?.range ?? null;
+  composing.value = before?.composing ?? false;
+  before = null;
+}
+function add(text: string, files: File[]) {
+  const r = range.value;
+  if (!r) return;
+  emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(files.length ? { files } : {}) });
+  close();
+}
+const rows = computed(() => units.value.map((u) => ({ u, text: props.lines[u.from - 1] ?? "" })));
+const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], queued: queuedAt.value.get(from) ?? [], open: composerAt.value === from && !dragging.value });
+const shown = (from: number) => here(from).sent.length > 0 || here(from).queued.length > 0 || here(from).open;
+/** What is inserted under a unit: its threads, and the field when the range ends there. */
+const notes = (from: number) => ({ name: props.deposit.name, who: director.value, sent: here(from).sent, queued: here(from).queued, range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
+const move = (by: 1 | -1) => { if (range.value) range.value = cardUnitStep(units.value, range.value, by); };
+/** The gutter fits the longest number it says (`3–4` in the Formatted view), the same for every row. */
+const digits = computed(() => Math.max(3, ...units.value.map((u) => cardSpanText({ line: u.from, end_line: u.to }).length)));
+/** The address names a line (`#L12`, from the buffer): the unit that holds it is brought up, in either view. */
+onMounted(() => {
+  const hash = globalThis.location?.hash ?? "";
+  if (!/^#L\d+$/.test(hash)) return;
+  const u = units.value[cardUnitAt(units.value, Number(hash.slice(2)))];
+  if (u) document.getElementById(`L${u.from}`)?.scrollIntoView?.({ block: "center" });
+});
+watch(() => props.deposit.id, () => { close(); dragging.value = false; before = null; });
 </script>
 
 <template>
-  <section class="source mono" data-test="source" :aria-label="t('card.source.label', { name: deposit.name })">
-    <template v-for="x in rows" :key="x.line">
-      <div class="source__row" :data-kind="x.kind" :data-margin="margin || undefined" :data-open="open === x.line || undefined" data-test="source-row">
-        <span v-if="margin" class="source__gut">
-          <button type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.line })" :title="t('card.diff.comment')" data-test="source-add" @click="ask(x.line)">+</button>
-        </span>
-        <i class="source__n">{{ x.line }}</i><code>{{ x.text || " " }}</code>
-      </div>
-      <div v-if="x.sent.length || x.queued.length || open === x.line" class="card-notes" data-test="source-notes">
-        <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="source-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}</small>{{ c.text }}</p>
-        <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="source-note-queued"><small>{{ t("card.diff.queued") }}</small>{{ c.text }}<small v-if="c.files?.length" data-test="source-note-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></p>
-        <form v-if="open === x.line" class="card-composer" data-test="source-composer" @submit.prevent="add(x.line)">
-          <BaseComposer v-model="draft" v-model:files="attached" surface="file-line" mode="form" :aria-label="t('card.diff.yourComment', { path: deposit.name, line: x.line })" :placeholder="t('card.diff.placeholder')" autofocus @keydown.esc="ask(x.line)" @submit="add(x.line)" />
-          <div class="card-composer__row">
-            <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="source-queue">{{ t("card.diff.enqueue") }}</button>
-            <button type="button" @click="ask(x.line)">{{ t("card.cancel") }}</button>
-            <small>{{ t("card.diff.hint") }}</small>
-          </div>
-        </form>
-      </div>
-    </template>
-    <div v-if="old.length" class="card-notes" data-test="source-old">
-      <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="source-note-old"><small>{{ t("card.diff.oldLine", { line: c.line, anchor: c.anchor }) }}</small>{{ c.text }}</p>
+  <section class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="{ '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+    <header class="source__head">
+      <UIcon name="i-lucide-file-text" class="icon-s" />
+      <b class="source__name mono">{{ deposit.name }}</b>
+      <span v-if="mine.length" class="card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</span>
+      <small v-if="margin" class="source__hint" data-test="source-hint">{{ t("card.source.hint") }}</small>
+    </header>
+    <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
+      <template #unit="x">
+        <CardTextUnit :unit="x" :margin="margin" :marked="inRange(x)" :noted="covered(x)" @press="(e, plus) => down(x, e, plus)" @mark="(e) => clicked(() => mark(x, e))" @ask="(e) => clicked(() => ask(x, e))">
+          <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
+          <template v-if="shown(x.from)" #notes>
+            <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
+          </template>
+        </CardTextUnit>
+      </template>
+    </BaseMarkdown>
+    <div v-else class="source__table source__table--lines" role="table">
+      <CardTextUnit v-for="x in rows" :key="x.u.from" :unit="x.u" :margin="margin" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="kind(x.text)" @press="(e, plus) => down(x.u, e, plus)" @mark="(e) => clicked(() => mark(x.u, e))" @ask="(e) => clicked(() => ask(x.u, e))">
+        <code>{{ x.text || " " }}</code>
+        <template v-if="shown(x.u.from)" #notes>
+          <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
+        </template>
+      </CardTextUnit>
+    </div>
+    <div v-if="old.length || lost.length" class="card-notes" data-test="source-old">
+      <p v-for="(c, j) in old" :key="`o${j}`" class="card-thread card-thread__span" data-test="source-note-old">{{ t("card.diff.oldLine", { line: c.line, anchor: c.anchor }) }} — {{ c.text }}</p>
+      <p v-for="c in lost" :key="`l${c.index}`" class="card-thread card-thread__span" data-test="source-note-lost">{{ t("card.review.pending") }} — {{ c.text }}</p>
     </div>
   </section>
 </template>

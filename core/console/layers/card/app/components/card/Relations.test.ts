@@ -450,6 +450,45 @@ test("nothing says off-handler when no exchange has a contact beyond the handler
   assert.equal(find("[data-lateral]"), null);
 });
 
+test("Shift+click or Shift+Enter on a bubble asks to join its conversation, with no choice and no centre; the Director has none", async () => {
+  const r = card(3);
+  r.parties.slice(2, 4).forEach((p, i) => { p.runs = [{ session: `s${i + 2}`, n: 1, status: "done", started_at: T(5), ended_at: T(9) }] as never; });
+  const { find, emitted } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null });
+  nodes(find, "assignment:2")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+  key(nodes(find, "assignment:3"), "Enter", { shiftKey: true });
+  key(nodes(find, "assignment:4"), "Enter", { shiftKey: true });   // no run: nothing
+  nodes(find, "director")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+  key(nodes(find, "director"), "Enter", { shiftKey: true });
+  assert.deepEqual(emitted.join!.map((a) => a[0]), ["assignment:2", "assignment:3"]);
+  assert.equal(emitted.select, undefined);
+  assert.equal(emitted.recentre, undefined);
+});
+
+test("the bubble of the joined party is marked; Escape closes the conversation before anything else; the focus goes back to its bubble", async () => {
+  const r = card(3);
+  const { find, findAll, emitted, set } = await mount(Relations, { relations: r, centre: "assignment:1", selected: "assignment:2", joined: "assignment:2" });
+  assert.deepEqual(findAll("[data-joined]").map((e) => e.getAttribute("data-key")), ["assignment:2"]);
+  key(nodes(find, "assignment:2"), "Escape");
+  assert.deepEqual(emitted.join!.map((a) => a[0]), [null]);
+  assert.equal(emitted.select, undefined);
+  (document.activeElement as HTMLElement | null)?.blur();
+  await set({ joined: null });
+  await new Promise((done) => setTimeout(done, 0));
+  assert.equal(document.activeElement, nodes(find, "assignment:2"));
+});
+
+test("Shift+mousedown on a bubble is refused so that no selection extends; a plain one is not", async () => {
+  const { find } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
+  const down = (shiftKey: boolean) => { const e = new MouseEvent("mousedown", { bubbles: true, cancelable: true, shiftKey }); nodes(find, "assignment:2")!.dispatchEvent(e); return e.defaultPrevented; };
+  assert.equal(down(true), true);
+  assert.equal(down(false), false);
+});
+
+test("the line of keys names the shift gesture", async () => {
+  const { find } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
+  assert.match(find(".card-rel__keys")!.textContent!.replace(/\s+/g, " "), /remonter · ⇧ clic \/ ⇧ Entrée sa conversation$/);
+});
+
 
 test("a pale guide circle lies under everything, centred on the centre, out of reach of the mouse, the keyboard and a screen reader", async () => {
   const { find, set, emitted } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });

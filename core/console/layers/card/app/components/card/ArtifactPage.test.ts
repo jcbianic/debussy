@@ -88,7 +88,7 @@ test("a questionnaire is read as in the tab, from the drafts it is given, and it
 test("captures are read with their queue of feedback, as of the version asked for", async () => {
   const { find } = await mount(ArtifactPage, of(CAPTURES, CAPTURES.versions.at(-1)!.n));
   assert.ok(find("[data-test=card-captures]") !== null);
-  assert.ok(find("[data-test=card-feedback-send]") !== null);
+  assert.ok(find("[data-test=review-finish]") !== null);
 });
 
 test("a prototype is played in its frame, says it is read again on return, and puts its proposal to the Director", async () => {
@@ -139,4 +139,37 @@ test("the images of a version and the captures are drawn in a viewer whose full 
     await Promise.resolve();
     assert.deepEqual(emitted["update:full"], [[false]]);
   }
+});
+
+test("« Commenter l'ensemble » is on an image, a video and a prototype, and on no text, questionnaire nor capture", async () => {
+  const proto = { ...QUESTIONS, type: "proto", label: "Le prototype", form: "prototype" };
+  const video = { ...DEMO, versions: [{ ...DEMO.versions[0]!, deposits: [{ ...DEMO.versions[0]!.deposits[0]!, id: 20, name: "parcours.webm" }] }] };
+  const open = async (props: Record<string, unknown>) => (await mount(ArtifactPage, props)).find("[data-test=whole-open]") !== null;
+  assert.deepEqual([await open(of(DEMO, 1)), await open(of(video, 1)), await open(of(proto, 1))], [true, true, true]);
+  assert.deepEqual([await open(of(FRAMING, 2, { texts: { 5: "# x" } })), await open(of(QUESTIONS, 1)), await open(of(CAPTURES, 1))], [false, false, false]);
+});
+
+test("a comment on the whole is buffered for the shown file, with the place it was made on", async () => {
+  const { find, emitted } = await mount(ArtifactPage, of(DEMO, 1));
+  (find("[data-test=whole-open]") as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  const field = find("[data-test=whole-composer] textarea") as HTMLTextAreaElement;
+  field.value = "Beau.";
+  field.dispatchEvent(new Event("input"));
+  await new Promise((r) => setTimeout(r, 0));
+  find("[data-test=whole-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted.buffer, [[{ artifact: DEMO.versions[0]!.deposits[0]!.id, text: "Beau.", type: DEMO.type, version: 1 }]]);
+});
+
+test("a video's field starts with its playing time", async () => {
+  const video = { ...DEMO, versions: [{ ...DEMO.versions[0]!, deposits: [{ ...DEMO.versions[0]!.deposits[0]!, id: 20, name: "parcours.webm" }] }] };
+  const { find } = await mount(ArtifactPage, of(video, 1));
+  const player = find("video[data-test=artifact-video]") as HTMLVideoElement;
+  Object.defineProperty(player, "currentTime", { value: 83 });
+  player.dispatchEvent(new Event("timeupdate"));
+  await new Promise((r) => setTimeout(r, 0));
+  (find("[data-test=whole-open]") as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal((find("[data-test=whole-composer] textarea") as HTMLTextAreaElement).value, "à 1:23 : ");
 });

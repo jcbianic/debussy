@@ -132,9 +132,9 @@ test("what is drafted takes the print of its question once, and keeps it when an
 });
 
 test("the drafts of a box are read back, and a store from before them reads without a fault", () => {
-  const raw = JSON.stringify({ answers: {}, captures: {}, boxes: { "dag:b": entry, "dag:bad": { drafts: 3 } } });
+  const raw = JSON.stringify({ answers: {}, boxes: { "dag:b": entry, "dag:bad": { drafts: 3 } } });
   assert.deepEqual(cardDraftsRead(raw).boxes, { "dag:b": entry });
-  assert.deepEqual(cardDraftsRead(JSON.stringify({ answers: {}, captures: {} })).boxes, {});
+  assert.deepEqual(cardDraftsRead(JSON.stringify({ answers: {} })).boxes, {});
   assert.deepEqual(cardDraftsRead(null).boxes, {});
 });
 
@@ -153,7 +153,7 @@ test("a box's bar has a mark per question, by the draft when there is one and by
   assert.equal(cardDagDrafted(draft), 1);
 });
 
-const said = (text: string, at: string) => ({ text, validated: false, line: 0, anchor: "", at, actor: "director", actor_name: "Directeur" });
+const said = (text: string, at: string) => ({ text, validated: false, line: 0, end_line: 0, anchor: "", at, actor: "director", actor_name: "Directeur" });
 
 test("the thread of a box tells its send, then the Director's comments, in time order", () => {
   const sent = node("b", "done", 1, ["a"], { progress: "sent", questions: [q("b1", true, "2026-11-20T09:12:00"), q("b2", true, "2026-11-20T09:12:00")], comments: [said("Plus tard.", "2026-11-20T09:30:00"), said("Avant.", "2026-11-20T09:05:00")] });

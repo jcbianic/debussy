@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // A card's course as a frieze, in the left column, all unfolded: a line per stage (its name, its status, the state it waits in when it holds several), per decision (a diamond, tinted when it
 // awaits the Director, a tick and the option once taken) with its pieces under it, per piece (its name, its version and time, then what it is: awaiting the verdict, decided, expected, optional);
-// the result stage holds the piece judged, the Diff, the Metrics, its decision, then the rest, and the Journal and the Timeline close the column. What is to come is dotted. A click asks for the
+// the pieces to answer sit under « Interactif » just before their decision; the result stage is one block with its decision (its line says the decision's state; under it the piece judged, the Diff, the Metrics, its pieces, the group to answer),
+// and the foot, « Observabilité », holds the Échange (with a link to the handler's session, a sibling of the line's button), the Journal and the Timeline. What is to come is dotted. A click asks for the
 // view of a line (its address `?vue=`); a piece new (`fresh`: its version was not shown yet) has a full mark, a piece read a hollow one; the head slot is « À toi » (`ForYou`); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
 import type { CardDetail } from "../../utils/cards";
 
-const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal">; active: string; diff?: number | null; fresh?: readonly string[] }>(), { diff: null, fresh: () => [] });
+const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal" | "handler">; active: string; diff?: number | null; fresh?: readonly string[] }>(), { diff: null, fresh: () => [] });
 const emit = defineEmits<{ select: [tab: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -24,10 +25,13 @@ function onKey(e: KeyboardEvent) {
   to?.focus();
 }
 const STATUS = { current: tk("card.course.current"), visited: tk("card.course.visited"), never: tk("card.course.never") };
+const SECTION = { interactive: tk("card.course.interactive"), observability: tk("card.course.observability") };
+/** What a piece's button is called: its name, then its state in words (never the mark's colour alone), then the Director's demand on it. */
+const pieceName = (r: { tab: string; label: string; state: keyof typeof PIECE }) => [r.label, tongue.value.label(PIECE[r.state]), cardDemandMark(props.detail.demands, r.tab, tongue.value)].filter(Boolean).join(", ");
 const PIECE = { awaits: tk("card.frieze.awaits"), decided: tk("card.frieze.decided"), expected: tk("card.frieze.expected"), optional: tk("card.frieze.optional"), deposited: tk("card.frieze.deposited") };
 const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
   [CARD_DIFF_TAB]: { icon: "i-lucide-git-compare", label: tk("card.tabs.diff") }, [CARD_METRICS_TAB]: { icon: "i-lucide-chart-no-axes-column", label: tk("card.tabs.metrics") },
-  [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
+  [CARD_TALK_TAB]: { icon: "i-lucide-messages-square", label: tk("card.tabs.talk") }, [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
 };
 /** What a tool says at its right: the files of the Diff, the lines of the Journal, the metrics measured. */
 const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure.length : null);
@@ -38,10 +42,16 @@ const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CAR
     <div v-if="$slots.head" class="card-course__head"><slot name="head" /></div>
     <ul role="tablist" aria-orientation="vertical" @keydown="onKey">
       <template v-for="r in rows" :key="r.key">
-        <li v-if="r.kind === 'tool' && r.foot && rows[rows.indexOf(r) - 1]?.kind !== 'tool'" class="card-course__rule" role="presentation" aria-hidden="true" />
-        <li v-if="r.kind === 'stage'" class="card-stage" role="presentation" :data-row="r.key" :data-status="r.status" :data-future="r.future || undefined" :data-test="`card-stage-${r.stage || 'off'}`">
+        <li v-if="r.kind === 'heading'" :id="`card-course-${r.section}`" class="card-course__title" role="presentation" :data-row="r.key" :data-future="r.future || undefined" :data-test="`card-course-${r.section}`">{{ tongue.label(SECTION[r.section]) }}</li>
+        <li v-else-if="r.kind === 'stage'" class="card-stage" role="presentation" :data-row="r.key" :data-status="r.status" :data-verdict="r.decision?.status" :data-future="r.future || undefined" :data-test="`card-stage-${r.stage || 'off'}`">
           <i aria-hidden="true" />
           <b>{{ r.label }}</b><span> · {{ tongue.label(STATUS[r.status]) }}</span><span v-if="r.waiting"> · {{ r.waiting }}</span>
+          <span v-if="r.decision"> · </span>
+          <small v-if="r.decision" :data-status="r.decision.status" :data-test="`card-frieze-${r.decision.decision}`">
+            <template v-if="r.decision.status === 'awaited'">{{ t("card.frieze.awaitsDecision") }}</template>
+            <template v-else-if="r.decision.status === 'taken'"><UIcon name="i-lucide-check" data-test="card-frieze-tick" />{{ r.decision.option }}</template>
+            <template v-else>{{ t("card.frieze.upcoming") }}</template>
+          </small>
         </li>
         <li v-else-if="r.kind === 'decision'" class="card-frieze-decision" role="presentation" :data-row="r.key" :data-status="r.status" :data-future="r.future || undefined" :data-test="`card-frieze-${r.decision}`">
           <i aria-hidden="true" />
@@ -50,9 +60,9 @@ const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CAR
           <small v-else-if="r.status === 'taken'"><UIcon name="i-lucide-check" data-test="card-frieze-tick" />{{ r.option }}</small>
           <small v-else>{{ t("card.frieze.upcoming") }}</small>
         </li>
-        <li v-else role="presentation" :data-row="r.key" :data-future="r.future || undefined">
+        <li v-else role="presentation" :data-row="r.key" :data-future="r.future || undefined" :class="{ 'card-course__talk': r.kind === 'tool' && r.tab === CARD_TALK_TAB }">
           <button
-            :id="`card-tab-${r.tab}`" type="button" role="tab" class="card-line" :class="{ 'card-line--foot': r.kind === 'tool' && r.foot }" :aria-selected="active === r.tab" :tabindex="tabbable === r.tab ? 0 : -1" :data-test="`card-tab-${r.tab}`" @click="emit('select', r.tab)"
+            :id="`card-tab-${r.tab}`" type="button" role="tab" class="card-line" :class="{ 'card-line--foot': r.kind === 'tool' && r.foot }" :aria-selected="active === r.tab" :aria-label="r.kind === 'piece' ? pieceName(r) : undefined" :aria-describedby="r.section ? `card-course-${r.section}` : undefined" :tabindex="tabbable === r.tab ? 0 : -1" :data-test="`card-tab-${r.tab}`" @click="emit('select', r.tab)"
           >
             <template v-if="r.kind === 'tool'">
               <UIcon :name="TOOLS[r.tab]!.icon" /><span class="card-line__name">{{ tongue.label(TOOLS[r.tab]!.label) }}</span>
@@ -68,6 +78,10 @@ const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CAR
               <span v-if="r.state !== 'deposited'" class="card-line__tag" :data-state="r.state">{{ tongue.label(PIECE[r.state]) }}</span>
             </template>
           </button>
+          <template v-if="r.kind === 'tool' && r.tab === CARD_TALK_TAB">
+            <SessionLink v-if="detail.handler" :session="detail.handler" class="card-course__session" data-test="card-course-session" />
+            <small v-else class="card-course__session" data-test="card-course-no-session">{{ t("card.course.noSession") }}</small>
+          </template>
         </li>
       </template>
     </ul>

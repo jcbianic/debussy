@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { defineComponent, h, type ComputedRef } from "vue";
 import { mount } from "../../../test/mount.ts";
@@ -48,7 +49,7 @@ let sections: ComputedRef<RailSection[]>;
 const Rail = defineComponent({
   props: { middle: Boolean },
   setup(p) {
-    sections = provideRailSections();
+    sections = provideRailSections().sections;
     return () => h("div", [
       h(Fold, { name: "test-env", title: "Environnement", icon: "i-env" }),
       p.middle ? h(Fold, { name: "test-ctx", title: "Contexte", icon: "i-ctx" }) : null,
@@ -77,4 +78,59 @@ test("the rail opens a section through what it declared, and reaches its element
   await new Promise((r) => setTimeout(r));
   assert.equal(findAll(".fold__head")[1]!.getAttribute("aria-expanded"), "true");
   assert.equal(metrics.el.value, findAll(".fold")[1]);
+});
+
+test("a section declares its count to the rail, which a folded rail draws on its icon", async () => {
+  const { set } = await mount(Rail);
+  const metrics = sections.value[1]!;
+  assert.equal(metrics.alert, undefined);
+  const counted = await mount(defineComponent({ setup() { sections = provideRailSections().sections; return () => h(Fold, { name: "test-feedback", title: "Tampon", icon: "i-fb", count: 3, tone: "active" }); } }));
+  await new Promise((r) => setTimeout(r));
+  assert.equal(sections.value[0]!.alert?.count, 3);
+  counted.unmount();
+  await set({ middle: false });
+});
+
+test("the chevron comes after the title and the count, and turns by CSS: the head takes the grammar of the page's lines", async () => {
+  const { find } = await mount(Fold, { name: "test-chev", title: "Stats", icon: "i-lucide-chart-column", count: 3 });
+  const head = find(".fold__head")!;
+  const order = [...head.children].map((c) => c.className.toString() + c.tagName);
+  assert.ok(head.querySelector(".fold__chevron"), "a chevron");
+  assert.equal(head.querySelectorAll(".fold__chevron").length, 1, "one chevron, not two swapped");
+  assert.ok(head.lastElementChild!.classList.contains("fold__chevron"), order.join(" "));
+  const css = readFileSync(new URL("../../assets/css/components/base.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = css.match(/^\.fold__head\s*\{([^}]*)\}/m)?.[1] ?? "";
+  assert.doesNotMatch(rule, /--sk-font-label|--sk-label-tracking/);
+  assert.match(rule, /min-height:\s*40px/);
+});
+
+test("a section declares its flag and its alert count to the rail, but not a count that has no tone", async () => {
+  const flag = { kind: "awaits" as const, label: "1 attend" };
+  const alert = defineComponent({
+    setup() {
+      sections = provideRailSections().sections;
+      return () => h("div", [
+        h(Fold, { name: "test-a", title: "Conversations", icon: "i-a", count: 2, flag }),
+        h(Fold, { name: "test-b", title: "Cibles", icon: "i-b", count: 1, tone: "warn", countLabel: "1 dépassée" }),
+        h(Fold, { name: "test-c", title: "Demandes", icon: "i-c", count: 4 }),
+        h(Fold, { name: "test-d", title: "Attente", icon: "i-d", count: 3, tone: "warn" }),
+      ]);
+    },
+  });
+  await mount(alert);
+  const [a, b, c, d] = sections.value;
+  assert.deepEqual(a!.flag, flag);
+  assert.equal(a!.alert, undefined, "an inventory count is not an alert");
+  assert.deepEqual(b!.alert, { count: 1, label: "1 dépassée" });
+  assert.equal(c!.alert, undefined);
+  assert.deepEqual(d!.alert, { count: 3, label: "3" }, "the label is the count when none is given");
+});
+
+test("a flag is drawn in the head, before the count", async () => {
+  const { find } = await mount(Fold, { name: "test-flag", title: "Conversations", icon: "i-lucide-message-circle", count: 2, flag: { kind: "new", label: "nouveau" } });
+  const f = find(".fold__head [data-test=fold-flag]")!;
+  assert.equal(f.textContent, "nouveau");
+  assert.equal(f.getAttribute("data-kind"), "new");
+  assert.ok(f.compareDocumentPosition(find(".fold__head .num")!) & 4, "before the count");
+  assert.equal((await mount(Fold, { name: "test-noflag", title: "X", icon: "i-x" })).find("[data-test=fold-flag]"), null);
 });

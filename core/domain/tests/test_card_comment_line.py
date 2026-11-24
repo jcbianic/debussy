@@ -5,6 +5,7 @@ import pytest
 
 from debussy.card import Comment, NewCard
 from debussy.card import journal as j
+from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -34,6 +35,11 @@ form = "link"
 id = "questions"
 label = "Questions"
 form = "questionnaire"
+
+[[types.artifacts]]
+id = "plan"
+label = "Le DAG"
+form = "dag"
 
 [[types.artifacts]]
 id = "screens"
@@ -79,8 +85,41 @@ def test_a_line_comment_is_written_with_its_anchor(card):
     assert card.cards.get("1").journal[-1].kind == "comment"
 
 
-def test_a_comment_without_a_line_still_means_the_artifact_as_a_whole(card):
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, text="ok"), DIRECTOR)) == (Kind.NOT_FOUND, "CAPTURE")
+def test_a_comment_without_a_line_means_the_artifact_as_a_whole(card):
+    sent = len(card.sessions.get("card-1").messages)
+    out = card.cards.comment("1", Comment(artifact=card.notes, text="Dans l'ensemble, oui."), DIRECTOR)
+    assert (out.count, out.told) == (1, "queued")
+    e = card.cards.get("1").journal[-1]
+    assert e.kind == "comment" and e.text.endswith(" : Dans l'ensemble, oui.") and e.text != "Dans l'ensemble, oui."
+    [c] = card.cards.get("1").artifacts[0].comments
+    assert (c.line, c.text) == (0, "Dans l'ensemble, oui.")
+    body = card.sessions.get("card-1").messages[-1].body
+    assert len(card.sessions.get("card-1").messages) == sent + 1 and "Dans l'ensemble, oui." in body
+
+
+def test_an_image_a_prototype_a_link_and_a_dag_take_a_whole_comment_and_a_questionnaire_does_not(card, tmp_path):
+    page, dag, questions = tmp_path / "a.html", tmp_path / "dag.toml", tmp_path / "q.toml"
+    page.write_text("<!doctype html><title>x</title>")
+    dag.write_text("[[nodes]]\nid = 'b'\nlabel = 'B'\nneeds = []\n")
+    questions.write_text(
+        '[[questions]]\nid = "a"\ntext = "Quoi ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "x", label = "X" }, { id = "y", label = "Y" }]\n'
+    )
+    proto = card.cards.deposit("1", "maquette", page, HANDLER).id
+    link = card.cards.deposit("1", "pr", None, HANDLER, url="https://github.com/acme/p/pull/1").id
+    plan = card.cards.deposit("1", "plan", dag, HANDLER).id
+    quiz = card.cards.deposit("1", "questions", questions, HANDLER).id
+    for n in (proto, plan, link):
+        assert card.cards.comment("1", Comment(artifact=n, text="Ensemble."), DIRECTOR).count == 1
+    assert "https://github.com/acme/p/pull/1" in card.sessions.get("card-1").messages[-1].body
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=quiz, text="x"), DIRECTOR)) == (Kind.INVALID, "COMMENT_FORM")
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=999, text="x"), DIRECTOR)) == (Kind.NOT_FOUND, "CAPTURE")
+
+
+def test_a_verdict_belongs_to_a_capture_alone(card):
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, validated=True, text="ok"), DIRECTOR)) == (
+        Kind.INVALID,
+        "COMMENT",
+    )
 
 
 def test_a_line_past_the_file_is_refused(card):
@@ -151,6 +190,91 @@ def test_a_batch_is_all_or_nothing_and_the_handler_is_told_once(card):
     bad = [Comment(artifact=card.notes, line=1, text="c"), Comment(artifact=card.notes, line=9, text="d")]
     assert kind_of(lambda: card.cards.comment("1", bad, DIRECTOR)) == (Kind.INVALID, "COMMENT_LINE")
     assert card.journal.page("card:1").model_dump() == before
+
+
+def test_a_mixed_batch_of_a_line_a_capture_and_a_box_tells_the_handler_once(card, tmp_path):
+    plan, png, dag = tmp_path / "plan.toml", tmp_path / "a.png", tmp_path / "dag.toml"
+    plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nconfig = 'device=mobile'\n")
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    dag.write_text("[[nodes]]\nid = 'b'\nlabel = 'B'\nneeds = []\n")
+    [shot] = card.cards.deposit_set("1", "screens", [plan, png], HANDLER)
+    place = card.cards.deposit("1", "plan", dag, HANDLER).id
+    sent = len(card.sessions.get("card-1").messages)
+    batch = [
+        Comment(artifact=card.notes, line=2, text="Pourquoi ?"),
+        Comment(artifact=shot.id, validated=True, text="Bien."),
+        Comment(artifact=place, box="b", text="Pense au cache."),
+    ]
+    out = card.cards.comment("1", batch, DIRECTOR)
+    assert (out.count, out.told) == (3, "queued")
+    assert len(card.sessions.get("card-1").messages) == sent + 1
+    assert [e.kind for e in card.cards.get("1").journal if e.kind == "comment"] == ["comment"] * 3
+
+
+def test_a_range_is_written_with_its_end_its_anchor_and_the_diffs_form(card):
+    card.sessions.get("card-1")
+    sent = len(card.sessions.get("card-1").messages)
+    out = card.cards.comment(
+        "1",
+        [Comment(artifact=card.notes, line=1, end_line=2, text="Ensemble ?"), Comment(artifact=card.notes, line=4, text="Seule")],
+        DIRECTOR,
+    )
+    assert out.count == 2 and "lignes 1-2" in out.text and "ligne 4 " in out.text
+    messages = card.sessions.get("card-1").messages
+    assert len(messages) == sent + 1 and "lignes 1-2" in messages[-1].body
+    lines = [e for e in card.cards.get("1").journal if e.kind == "comment"]
+    assert lines[0].text.endswith(":1-2 : Ensemble ?") and lines[1].text.endswith(":4 : Seule")
+    first, second = card.cards.get("1").artifacts[0].comments
+    assert (first.line, first.end_line, first.anchor, first.text) == (1, 2, "premier", "Ensemble ?")
+    assert (second.line, second.end_line, second.text) == (4, 4, "Seule")
+
+
+def test_a_range_ending_on_the_last_line_is_allowed_and_past_it_refused(card):
+    assert card.cards.comment("1", Comment(artifact=card.notes, line=3, end_line=4, text="x"), DIRECTOR).count == 1
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, line=3, end_line=5, text="x"), DIRECTOR)) == (
+        Kind.INVALID,
+        "COMMENT_LINE",
+    )
+
+
+def test_a_range_needs_a_line_and_an_end_that_does_not_precede_it(card, tmp_path):
+    dag = tmp_path / "dag.toml"
+    dag.write_text("[[nodes]]\nid = 'b'\nlabel = 'B'\nneeds = []\n")
+    place = card.cards.deposit("1", "plan", dag, HANDLER).id
+    for bad in (
+        Comment(artifact=card.notes, line=3, end_line=2, text="x"),
+        Comment(artifact=card.notes, line=0, end_line=2, text="x"),
+        Comment(artifact=card.notes, end_line=2, validated=True, text="x"),
+        Comment(artifact=place, box="b", end_line=1, text="x"),
+    ):
+        assert kind_of(lambda bad=bad: card.cards.comment("1", bad, DIRECTOR))[0] == Kind.INVALID
+
+
+def test_a_batch_over_the_limit_is_refused(card):
+    batch = [Comment(artifact=card.notes, line=1, text="x")] * 101
+    assert kind_of(lambda: card.cards.comment("1", batch, DIRECTOR)) == (Kind.INVALID, "COMMENT")
+
+
+def test_a_line_written_before_ranges_reads_as_it_did(card):
+    old = Entry(
+        "card:1",
+        "2026-11-08T11:00:00Z",
+        DIRECTOR,
+        "comment",
+        "Vieux",
+        data={"artifact": str(card.notes), "line": "2", "anchor": "second"},
+        state="framing",
+    )
+    with card.ledger.lock, card.ledger.transaction():
+        card.journal.write(old)
+    c = card.cards.get("1").artifacts[0].comments[0]
+    assert (c.text, c.line, c.end_line, c.anchor) == ("Vieux", 2, 2, "second")
+
+
+@pytest.mark.parametrize("text", ["a\u2028b\nc", "a\x0cb\nc", "a\x85b\nc", "a\rb\nc", "a\r\nb\nc"])
+def test_source_lines_splits_on_the_exotic_breaks_as_the_console_must(text):
+    assert j.source_lines(text) == text.splitlines()
+    assert len(j.source_lines(text)) == 3
 
 
 def test_the_handler_is_not_told_of_its_own_line_comment(card):

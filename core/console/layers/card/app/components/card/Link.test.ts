@@ -49,3 +49,17 @@ test("only a pull request carries a state: no pill for any other source, not eve
     assert.equal(await pill(kind, "open"), null, `${kind}: a state is a pull request's alone`);
   }
 });
+
+test("a link offers « Commenter l'ensemble » when it is commentable, and buffers the comment with its address's line", async () => {
+  assert.equal((await mount(Link, { link: link() })).find("[data-test=whole-open]"), null);
+  const { find, emitted } = await mount(Link, { link: link(), commentable: true, version: 2 });
+  (find("[data-test=whole-open]") as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  const field = find("[data-test=whole-composer] textarea") as HTMLTextAreaElement;
+  field.value = "À fusionner.";
+  field.dispatchEvent(new Event("input"));
+  await new Promise((r) => setTimeout(r, 0));
+  find("[data-test=whole-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted.buffer, [[{ artifact: 7, text: "À fusionner.", type: "pr", version: 2 }]]);
+});

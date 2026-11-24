@@ -263,6 +263,9 @@ def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
     assert r.exit_code == 0 and r.output.strip() == f"deposited {base + 2} pr « Le tableau »"
     assert f"artifact {base + 2}  La PR: Le tableau  {url}  by card-handler · T" in cli("card", "show", "--id", "1").output
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  -"
+    r = cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--line", "0", "Bonne piste.")  # a link, as a whole
+    assert r.exit_code == 0 and url in r.output
+    assert cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--validate").exit_code == 2  # a verdict is a capture's
     world.on_pulls[url] = Pull("merged", "Le tableau, enfin")
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  merged  Le tableau, enfin"
     assert json.loads(cli("card", "links", "--id", "1", "--json").output)["links"] == [
@@ -663,6 +666,12 @@ def test_a_line_of_a_file_is_commented(world, tmp_path, cli):
     batch = tmp_path / "batch.json"
     batch.write_text(f'[{{"artifact": {n}, "line": 1, "text": "a"}}, {{"artifact": {n}, "line": 2, "text": "b"}}]')
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
+    r = cli("card", "comment", "--id", "1", "--artifact", n, "--line", "1", "--end-line", "2", "Tout", "ça")
+    assert r.exit_code == 0 and "lignes 1-2" in r.output
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "2", "--end-line", "1", "x").exit_code == 2  # before the start
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "1", "--end-line", "3", "x").exit_code == 2  # past the file
+    batch.write_text(f'[{{"artifact": {n}, "line": 1, "end_line": 2, "text": "a"}}]')
+    assert "lignes 1-2" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
 
 
 def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):

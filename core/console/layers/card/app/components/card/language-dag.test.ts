@@ -31,7 +31,7 @@ test("a box opened says its trail, its rail and its thread in English", async ()
     assert.match(text(find, "[data-test=card-dag-waits]"), /^Blocked\. Send “Données” first\./);
     assert.match(text(find, "[data-test=card-dag-side]"), /ThreadNo exchange on this box\./);
     assert.equal(text(find, "[data-test=card-dag-comment-label]"), "Comment without sending the box");
-    assert.equal(text(find, "[data-test=card-dag-comment-send]"), "Send the comment");
+    assert.equal(text(find, "[data-test=card-dag-comment-send]"), "Add to feedback");
   });
 });
 

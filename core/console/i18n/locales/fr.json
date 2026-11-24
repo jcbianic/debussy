@@ -10,6 +10,7 @@
       "askOptional": "Demander, facultatif",
       "makeRequired": "Rendre obligatoire",
       "requiredFor": "{kind} : obligatoire",
+      "lockBefore": "facultatif ; le cadenas l'exige avant « {step} »",
       "requiredTitle": "Obligatoire"
     },
     "time": {
@@ -111,7 +112,8 @@
       "closePanel": "Fermer le panneau",
       "foldPanel": "Replier le panneau",
       "unfoldPanel": "Déplier le panneau",
-      "sections": "Sections : {label}"
+      "sections": "Sections : {label}",
+      "closePeek": "Fermer"
     },
     "palette": {
       "title": "Commandes",

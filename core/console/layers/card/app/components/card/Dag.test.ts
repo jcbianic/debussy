@@ -69,7 +69,7 @@ test("a refusal keeps the box open with its reason", async () => {
   assert.ok(find("[data-test=card-dag-box]"));
 });
 
-test("a comment on a box goes up with its box and the dag's deposit, and a box with comments says how many", async () => {
+test("a comment on a box goes up to the buffer with its box, its place and the dag's deposit, and a box with comments says how many", async () => {
   const said = { text: "Sans bruit.", validated: false, line: 0, anchor: "", at: "2026-11-20T09:30:00", actor: "director", actor_name: "Directeur" };
   const nodes = DAG_NODES.map((n) => (n.id === "canal" ? { ...n, comments: [said] } : n));
   const { find, emitted } = await mount(Dag, props({ nodes, box: "canal" }));
@@ -78,7 +78,7 @@ test("a comment on a box goes up with its box and the dag's deposit, and a box w
   area.dispatchEvent(new Event("input"));
   await tick();
   await click(find("[data-test=card-dag-comment-send]"));
-  assert.deepEqual(emitted.comment, [[{ artifact: 40, box: "canal", text: "Un mot." }]]);
+  assert.deepEqual(emitted.buffer, [[{ artifact: 40, type: "plan", version: 3, box: "canal", quote: "Canal", text: "Un mot." }]]);
   const { find: nav } = await mount(Dag, props({ nodes }));
   assert.match(nav("[data-test=card-dag-comments-canal]")!.textContent!, /1/);
 });
@@ -118,7 +118,7 @@ test("entering a box brings the dag to the top of the page, so that its trail is
   assert.ok(find("[data-test=card-dag]"));
 });
 
-test("a box comment relays its files to the page", async () => {
+test("a box comment relays its files to the buffer", async () => {
   const photo = new File(["x"], "photo.png", { type: "image/png" });
   const { find, emitted } = await mount(Dag, props({ box: "canal" }));
   const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
@@ -129,5 +129,5 @@ test("a box comment relays its files to the page", async () => {
   find("[data-test=card-dag-comment] [data-test=composer]")!.dispatchEvent(drop);
   await tick();
   await click(find("[data-test=card-dag-comment-send]"));
-  assert.deepEqual(emitted.comment, [[{ artifact: 40, box: "canal", text: "Un mot.", files: [photo] }]]);
+  assert.deepEqual(emitted.buffer, [[{ artifact: 40, type: "plan", version: 3, box: "canal", quote: "Canal", text: "Un mot.", files: [photo] }]]);
 });
