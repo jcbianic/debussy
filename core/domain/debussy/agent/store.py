@@ -140,7 +140,8 @@ SCHEMA_V12 = """
     ALTER TABLE assignments ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
 """
 
-# An agent's sessions, counted and summed, and what an agent owner is called.
+# An agent's sessions, counted and summed, and what an agent owner is called. The owner is found by its primary key (`CAST(.. AS INTEGER)`
+# reads a numeric prefix, so the text equality keeps only the canonical references).
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
     SELECT a.*,
@@ -149,7 +150,8 @@ _LISTED = f"""
       (SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN}) AS cost,
       COALESCE(o.name, '') AS owner_name
     FROM assignments a
-    LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND CAST(o.id AS TEXT) = a.owner_ref"""
+    LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND o.id = CAST(a.owner_ref AS INTEGER)
+      AND CAST(o.id AS TEXT) = a.owner_ref"""
 _PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 # The tree of each assignment given (a JSON list of ids): its delegations at any depth (`d`), then their sessions and every sub-session
