@@ -1,7 +1,13 @@
 """The CLI's root: what importing its first modules costs."""
 
+import importlib
 import subprocess
 import sys
+
+import pytest
+import typer
+from typer.core import TyperGroup
+from typer.testing import CliRunner
 
 
 def test_relay_loads_neither_the_domain_nor_the_stack_at_import():
@@ -9,3 +15,82 @@ def test_relay_loads_neither_the_domain_nor_the_stack_at_import():
     probe = "import sys, debussy_cli.relay; print(sorted(m for m in ('debussy.build', 'debussy_cli.stack') if m in sys.modules))"
     out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
     assert out.strip() == "[]"
+
+
+def _table():
+    from debussy_cli.app import TABLE
+
+    return TABLE
+
+
+def test_the_root_loads_no_command_nor_the_domain_at_import():
+    """`import debussy_cli.app` imports no module named by the table and not `debussy.build`: a command's module waits for its call."""
+    modules = sorted({f"debussy_cli.{e.module}" for e in _table().values()} | {"debussy.build"})
+    probe = f"import sys, debussy_cli.app; print(sorted(m for m in {modules!r} if m in sys.modules))"
+    out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
+    assert out.strip() == "[]"
+
+
+@pytest.mark.parametrize("name", list(_table()))
+def test_every_entry_of_the_table_loads_under_its_name(name):
+    """A command that does not import fails here; its table help is its short help."""
+    from debussy_cli.app import TABLE, load
+
+    command = load(name)
+    assert command.name == name
+    assert command.get_short_help_str(10_000) == TABLE[name].help
+
+
+def _reference() -> typer.Typer:
+    """The root as it was built eagerly: every command registered, whoami among the verbs."""
+    from debussy_cli import app as root_module
+
+    ref = typer.Typer(name="debussy", no_args_is_help=True, add_completion=False, context_settings={"help_option_names": ["-h", "--help"]})
+    for name, e in root_module.TABLE.items():
+        thing = getattr(importlib.import_module(f"debussy_cli.{e.module}"), e.attr)
+        if e.noun:
+            ref.add_typer(thing, name=name)
+        else:
+            ref.command(name)(thing)
+        if name == "test":
+            ref.command("whoami")(root_module.whoami)
+    return ref
+
+
+@pytest.mark.parametrize("name", [*_table(), "whoami"])
+def test_a_command_s_help_is_the_same_lazy_as_eager(name):
+    from debussy_cli.app import app
+
+    runner = CliRunner()
+    lazy = runner.invoke(app, [name, "-h"])
+    eager = runner.invoke(_reference(), [name, "-h"])
+    assert lazy.exit_code == eager.exit_code == 0
+    assert lazy.output == eager.output
+
+
+def test_the_root_lists_the_commands_of_the_eager_root_in_its_order():
+    from debussy_cli.app import app
+
+    lazy = typer.main.get_command(app)
+    eager = typer.main.get_command(_reference())
+    assert isinstance(lazy, TyperGroup) and isinstance(eager, TyperGroup)
+    assert lazy.list_commands(typer.Context(lazy)) == eager.list_commands(typer.Context(eager))
+
+
+def test_commands_is_what_walking_the_eager_root_gives():
+    from debussy_cli.instance_agents import commands
+
+    eager = typer.main.get_command(_reference())
+    found: dict[str, list[str]] = {}
+
+    def walk(cmd, path, ctx):
+        if path:
+            found[" ".join(path)] = sorted({o for p in cmd.params for o in (*p.opts, *p.secondary_opts)})
+        if isinstance(cmd, TyperGroup):
+            for n in cmd.list_commands(ctx):
+                sub = cmd.get_command(ctx, n)
+                assert sub is not None
+                walk(sub, [*path, n], typer.Context(sub, info_name=n, parent=ctx))
+
+    walk(eager, [], typer.Context(eager))
+    assert commands() == found
