@@ -354,6 +354,18 @@ class AssignmentStore:
             found[int(r[0])][1].append((r[1], r[2]))
         return found
 
+    def session_costs(self, ids: Sequence[int]) -> list[tuple[str, str, float, int]]:
+        """What the sessions of these assignments cost, archived ones too, newest first as `Sessions.find` orders them: for each, its
+        owner (`assignment:<id>`), when it started, its own cost and how many runs it had. One read, by the owner index."""
+        rows = self._db.execute(
+            "SELECT s.owner_kind || ':' || s.owner_ref, s.started_at, s.cost_usd,"
+            " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id)"
+            " FROM json_each(?) j JOIN sessions s ON s.owner_kind = 'assignment' AND s.owner_ref = CAST(j.value AS TEXT)"
+            " ORDER BY s.started_at DESC, s.rowid DESC",
+            (json.dumps(list(ids)),),
+        )
+        return [(r[0], r[1], float(r[2]), int(r[3])) for r in rows]
+
     def merge(self, source: str, into: str) -> tuple[list[int], int, int]:
         """What merging agent `source` into `into` rewrites, in the transaction the caller holds open: the role of the assignments of
         `source` (their ids, oldest first), the threads `about:<source>`, the decided proposals, and the learnings it owns

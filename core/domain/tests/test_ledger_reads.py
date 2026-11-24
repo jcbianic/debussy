@@ -144,3 +144,14 @@ def test_an_assignment_is_named_for_its_owner_only_by_a_canonical_reference(worl
     assert found["child"].owner_name == "parent"
     for i, ref in enumerate(refs):
         assert found[f"odd-{i}"].owner_name != "parent", ref  # no parent's name: its key
+
+
+def test_the_costs_of_an_agent_scan_no_table_that_grows(world):
+    """`Assignments.costs` reads the sessions of the agent's assignments in one joined read, by the owner index."""
+    world.at = "2026-11-10T10:00:00Z"
+    for n in range(3):
+        told = world.assignments.tell(AssignmentTell(name=f"lead-{n}", text="x", birth=Birth(role="lead", owner=f"ticket:{n}")), DIRECTOR)
+        world.agent.finish(told.run, cost=1.0)
+        world.sessions.sweep()
+    world.at = "2026-11-12T10:00:00Z"
+    assert scans(world, lambda: world.assignments.costs("lead")) == []

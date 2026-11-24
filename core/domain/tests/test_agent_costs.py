@@ -203,3 +203,24 @@ def test_nested_roots_and_a_sub_session_are_read_to_the_same_trees_whatever_the_
     # writer's tree: 2 + 0.5 + 4 + 8 + 16; reviewer's (given by lead-b, itself a lead): 8 + 16; the idle tester's: nothing
     assert [(x.agent, x.count, x.cost_usd) for x in by.values()] == [("writer", 1, 30.5), ("reviewer", 1, 24.0), ("tester", 1, 0.0)]
     assert (got.own_usd, got.delegated_usd) == (5.0, 54.5)
+
+
+def queries(world, act) -> list[str]:
+    """The statements `act` sent to the ledger."""
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        act()
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    return [s for s in sent if s.lstrip().upper().startswith(("SELECT", "WITH"))]
+
+
+def test_the_queries_of_costs_do_not_depend_on_the_number_of_sessions(world):
+    for n in range(1, 3):
+        lead(world, n, "2026-11-08", 1.0)
+    few = len(queries(world, lambda: costs(world)))
+    for n in range(3, 9):
+        lead(world, n, "2026-11-09", 2.0)
+    assert len(queries(world, lambda: costs(world))) == few
+    assert costs(world).sessions.count == 8
