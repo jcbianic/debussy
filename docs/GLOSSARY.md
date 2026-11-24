@@ -309,7 +309,7 @@ The hard gate the Director sets on a host to refuse every new run. A **board** c
 line and opens no routine, the cards at work finish, and its capacity stays as it was. A board's **state** has its own pause
 (ADR 0037): it places no card that was not there. A **card** can be put aside by the Director alone (ADR 0059, *paused*): Card starts
 and tells nothing for it, what is told to its handler meanwhile is kept and told once, in one message, when it resumes; a run
-under way finishes, and Session, which knows no card, holds nothing back (the pause is soft). The **queue** can be paused too (ADR 0052, amended): the Director holds the line, what is asked is accepted and waits with its
+under way finishes, and Session launches nothing for it: its owner's launch terms say `paused`. The **queue** can be paused too (ADR 0052, amended): the Director holds the line, what is asked is accepted and waits with its
 reason, what runs goes on, and the pause is kept in the ledger, so it outlives a restart; it is not Debussy's pause, which refuses.
 The five are independent and hold together; each is lifted on its own.
 _Avoid_: Freeze, maintenance mode
