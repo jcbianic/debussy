@@ -8,14 +8,14 @@ stage of each state. The last decision judges the result: its stage starts at th
 else at the state the decision opens, and runs to the end of the path (it holds the decision and the state it opens, and the end states).
 
 The pieces, the first rule that applies: one a decision is taken on stands under that decision (`judged`); an interactive one under the
-decision that follows (`answer`); one the entry into a state asks for, in the stage of that state (`entry`); one the Director may
+decision that follows (`answer`: a form the Director answers, or one that may suspend the verdict, `ArtifactType.answered`); one the entry into a state asks for, in the stage of that state (`entry`); one the Director may
 demand for a state, in the stage of the state before it (`demand`); any other in the first stage (`free`), the card moves it where it
 deposited it."""
 
 from __future__ import annotations
 
 from debussy.cycle import judge
-from debussy.cycle.model import CardType, Decided, Decision, Deposited, State
+from debussy.cycle.model import CardType, Decided, Decision, Deposited, Facts, State, green
 from debussy.cycle.views import DecisionShape, DecisionView, PieceView, StageShape
 
 
@@ -61,7 +61,7 @@ def shape(cycle: judge.Cycle, t: CardType) -> list[StageShape]:
         under = next((x for x in placed if a.id in x.on), None)
         if under is not None:
             slots[under.id].pieces.append(PieceView(type=a.id, role="judged"))
-        elif a.interactive != "never" and placed:
+        elif a.answered and placed:
             asked = _required(path, a.id)
             after = next((x for x in placed if asked is None or opens[x.id] > asked), placed[-1])
             slots[after.id].pieces.append(PieceView(type=a.id, role="answer"))
@@ -72,3 +72,16 @@ def shape(cycle: judge.Cycle, t: CardType) -> list[StageShape]:
         else:
             stages[0].pieces.append(PieceView(type=a.id, role="free"))
     return stages
+
+
+def spare(stages: list[StageShape], t: CardType, facts: Facts) -> None:
+    """Take out of the course, in place, the pieces this card goes without (ADR 0025, D4 ter): a piece to `answer` before a decision that
+    has no deposit, whose decision is green and fresh (`model.green`) and that no demand names. A revision, or a new deposit of what the
+    decision judges, makes it come back."""
+    asked = {a for demand in facts.demands.values() for a in (*demand.required, *demand.optional)}
+    for stage in stages:
+        for slot in stage.decisions:
+            x = next((x for x in t.decisions if x.id == slot.decision.id), None)
+            if x is None or not green(x, facts):
+                continue
+            slot.pieces = [p for p in slot.pieces if p.role != "answer" or p.type in facts.deposits or p.type in asked]

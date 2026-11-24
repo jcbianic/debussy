@@ -12,7 +12,7 @@ from functools import cached_property
 
 from debussy.cycle import judge
 from debussy.cycle import model as d
-from debussy.cycle.course import shape
+from debussy.cycle.course import shape, spare
 from debussy.cycle.views import (
     Allowed,
     ArtifactTypeView,
@@ -78,7 +78,9 @@ class CycleRules:
         t = self._cycle.type_of(facts)
         if t.id not in self._courses:
             self._courses[t.id] = shape(self._cycle, t)
-        return [x.model_copy(deep=True) for x in self._courses[t.id]]
+        stages = [x.model_copy(deep=True) for x in self._courses[t.id]]
+        spare(stages, t, facts)
+        return stages
 
     def admit(self, facts: d.Facts, to: str) -> None:
         """A card with these facts may enter `to`, or the refusal says why (`judge.Cycle.admit`)."""

@@ -308,6 +308,9 @@
       "current": "en cours",
       "visited": "passée",
       "never": "jamais atteinte",
+      "interactive": "Interactif",
+      "observability": "Observabilité",
+      "noSession": "Pas de handler",
       "label": "Parcours de la carte"
     },
     "frieze": {

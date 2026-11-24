@@ -146,6 +146,29 @@ du cycle. Card remplit cette forme avec ce que la carte a vécu : ses visites, s
   dernière étape. Le mot « gate » ne passe ni dans le code ni dans le glossaire (il y désigne le contrôle d'une session) : on dit
   *décision*.
 
+**D4 ter (amendement, carte 141). Ce qui est « à répondre », et ce dont la carte se passe.** Précise les pièces de D4 bis, sans
+champ nouveau ni vue qui change de forme.
+
+- **Le rôle `answer`** n'est plus `interactive != "never"` : c'est `ArtifactType.answered`, une forme à laquelle le Directeur répond dans
+  la console (`questionnaire`, `dag`, `prototype`) **ou** un type dont le dépôt peut suspendre le verdict. L'union est un sur-ensemble
+  strict de l'ancien rôle : seul le prototype entre (il est `interactive = "never"`, et passer à `optional` changerait le verdict).
+  `interactive` garde son sens : un dépôt suspend le verdict. `answer` l'emporte sur `entry` et `demand`, et suppose une décision placée
+  (sur un type sans décision qui ouvre un état, la pièce reste `free`).
+- **La pièce épargnée.** Une pièce `answer` d'une décision `x` sort de la forme (`course.spare`, appliquée par `CycleRules.course`, pure,
+  sur la copie que reçoit la carte : la forme en cache n'en dépend pas) quand : (1) elle n'a aucun dépôt ; (2) `model.green(x, facts)`
+  est vrai, la règle même qui ouvre `{ decision = … }` ; (3) aucune demande (`Facts.demands`, requise ou souhaitée, pour n'importe quel
+  état) ne la nomme. Après « Go » elle disparaît ; après « Réviser » elle reste ; après « Corriger » à la validation elle reste épargnée ;
+  si ce qu'elle juge est redéposé après le Go, `green` tombe et elle revient.
+- **L'ordre de la frise est à la console**, pas au domaine : les pièces `answer` sous un titre « Interactif » juste avant leur décision,
+  donc en tête de l'étape qui précède ; les pièces libres de cette étape (le plan, l'architecture) se dessinent sous la décision, après
+  la pièce qu'elle juge ; l'étape de résultat et sa décision unique ne font qu'un seul bloc (la ligne d'étape porte l'état de la
+  décision, puis la pièce jugée, Diff, Métriques, les pièces de l'étape, le groupe à répondre ; avec plusieurs décisions, les losanges
+  la ferment) ; et un pied « Observabilité » (Échange, Journal, Chronologie, vues de toute carte).
+
+Écartés : un champ `group` (le mot désigne déjà la catégorie du board, et il redirait `role` + `result`) ; un drapeau « masqué » (la pièce
+épargnée sort de la forme, aucun lecteur n'a de filtre à ajouter) ; la règle dans Card (une seconde définition du vert, sans fraîcheur) ;
+détourner `interactive`.
+
 ## Options écartées
 
 - **Une question comme décision dynamique** (une décision dont l'orchestrateur donne les options) : la décision reste ce que le board

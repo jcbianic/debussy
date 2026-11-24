@@ -129,51 +129,74 @@ export const CARD_METRICS_TAB = "metrics";
 
 /** What the course's piece says of itself: awaiting the Director's answer or verdict, decided, deposited, or not yet (expected, or optional). */
 export type CardPieceState = "awaits" | "decided" | "deposited" | "expected" | "optional";
-/** A line of the frieze, in the order of the course. `future`: what is yet to come (drawn dotted). A `tool` is a view every card has (the Diff and the Metrics in the result stage, the Journal and the Timeline at the foot). */
+/** The titled groups of the frieze: the pieces to answer, just before the decision they come with, and the foot (the Échange, the Journal, the Timeline). */
+export type CardCourseSection = "interactive" | "observability";
+/** The decision a result stage absorbs into its own line: one block, one title, the decision's state beside it. */
+export type CardCourseVerdict = { decision: string; label: string; status: "awaited" | "taken" | "upcoming"; option: string };
+/** A line of the frieze, in the order of the course. `future`: what is yet to come (drawn dotted). A `tool` is a view every card has (the Diff and the Metrics in the result stage, the Échange, the Journal and the Timeline at the foot).
+ *  A `heading` titles the lines after it that carry its `section`; there is none for an empty group. */
 export type CardCourseRow =
-  | { kind: "stage"; key: string; stage: string; label: string; status: CardStage["status"]; waiting: string; future: boolean }
+  | { kind: "stage"; key: string; stage: string; label: string; status: CardStage["status"]; waiting: string; decision: CardCourseVerdict | null; future: boolean }
   | { kind: "decision"; key: string; decision: string; label: string; status: "awaited" | "taken" | "upcoming"; option: string; future: boolean }
-  | { kind: "piece"; key: string; tab: string; label: string; role: string; state: CardPieceState; version: number; at: string; form: string; answered: string; future: boolean }
-  | { kind: "tool"; key: string; tab: string; foot: boolean; future: boolean };
+  | { kind: "heading"; key: string; section: CardCourseSection; future: boolean }
+  | { kind: "piece"; key: string; tab: string; label: string; role: string; state: CardPieceState; version: number; at: string; form: string; answered: string; section: "" | CardCourseSection; future: boolean }
+  | { kind: "tool"; key: string; tab: string; foot: boolean; section: "" | CardCourseSection; future: boolean };
 
-/** The frieze of a card's course: a line per stage, per decision (before the stage it opens), per piece (under its decision, or in its stage), in the order of
- *  the course; in the result stage the piece judged, the Diff, the Metrics, the decision, then the rest; the Journal and the Timeline last. */
+/** The frieze of a card's course: a line per stage, per decision, per piece, in the order of the course. Before a decision, the pieces to answer (role `answer`) under the title « Interactif », the others after it;
+ *  the free pieces of the stage before a decision (the plan, the architecture) are drawn under that decision, after the piece it judges. The result stage with one decision is a single block: its line carries the decision's
+ *  state, then the piece judged, the Diff, the Metrics, the pieces of the stage and the group to answer, no piece after; with several, the diamonds close it. The foot, titled « Observabilité »,
+ *  holds the Échange, the Journal and the Timeline. The rule that places a piece (and spares one) is the module Cycle's; this only orders. */
 export function cardCourseRows(d: Pick<CardDetail, "course" | "groups">): CardCourseRow[] {
   const shelves = d.groups.flatMap((g) => g.types);
-  const piece = (p: { type: string; role: string }, future: boolean, decision?: CardStage["decisions"][number]): CardCourseRow[] => {
+  const piece = (p: { type: string; role: string }, future: boolean, decision?: CardStage["decisions"][number], section: "" | CardCourseSection = ""): CardCourseRow[] => {
     const shelf = shelves.find((s) => s.type === p.type);
     if (!shelf) return [];
     const last = shelf.versions.at(-1);
     const state: CardPieceState = shelf.awaited || shelf.open > 0 ? "awaits" : !shelf.count ? (p.role === "judged" || p.role === "entry" ? "expected" : "optional") : p.role === "judged" && decision?.status === "taken" ? "decided" : "deposited";
-    return [{ kind: "piece", key: `piece:${p.type}`, tab: p.type, label: shelf.label, role: p.role, state, version: last?.n ?? 0, at: last?.deposits.at(-1)?.at ?? "", form: shelf.form, answered: shelf.form === "questionnaire" ? `${shelf.answered}/${shelf.questions}` : "", future }];
+    return [{ kind: "piece", key: `piece:${p.type}`, tab: p.type, label: shelf.label, role: p.role, state, version: last?.n ?? 0, at: last?.deposits.at(-1)?.at ?? "", form: shelf.form, answered: shelf.form === "questionnaire" ? `${shelf.answered}/${shelf.questions}` : "", section, future }];
   };
-  const decision = (x: CardStage["decisions"][number], pieces: readonly { type: string; role: string }[]): CardCourseRow[] => {
+  type Pick1 = { type: string; role: string };
+  /** The group to answer of a decision, titled, or nothing when none of its pieces is drawn. */
+  const interactive = (x: CardStage["decisions"][number], future: boolean): CardCourseRow[] => {
+    const lines = x.pieces.filter((p) => p.role === "answer").flatMap((p) => piece(p, future, x, "interactive"));
+    return lines.length ? [{ kind: "heading", key: `heading:interactive:${x.decision}`, section: "interactive", future }, ...lines] : [];
+  };
+  const diamond = (x: CardStage["decisions"][number]): CardCourseRow => ({ kind: "decision", key: `decision:${x.decision}`, decision: x.decision, label: x.label, status: x.status, option: x.option_label, future: x.status === "upcoming" });
+  const decision = (x: CardStage["decisions"][number], rest: readonly Pick1[]): CardCourseRow[] => {
     const future = x.status === "upcoming";
-    return [{ kind: "decision", key: `decision:${x.decision}`, decision: x.decision, label: x.label, status: x.status, option: x.option_label, future }, ...pieces.flatMap((p) => piece(p, future, x))];
+    return [...interactive(x, future), diamond(x), ...rest.flatMap((p) => piece(p, future, x))];
   };
-  const tool = (tab: string, foot = false): CardCourseRow => ({ kind: "tool", key: `tool:${tab}`, tab, foot, future: false });
+  const tool = (tab: string, foot = false): CardCourseRow => ({ kind: "tool", key: `tool:${tab}`, tab, foot, section: foot ? "observability" : "", future: false });
   const rows: CardCourseRow[] = [];
-  for (const g of d.course) {
+  /** The free pieces of a stage move under the decision of the next stage when that one is an ordinary stage with a decision: the verdict comes with what it judges and the plan around it. */
+  const moves = (n: number) => { const g = d.course[n], next = d.course[n + 1]; return !!g && !g.result && !!next && !next.result && next.decisions.length > 0; };
+  d.course.forEach((g, n) => {
     const future = g.status === "never";
     const current = g.steps.find((s) => s.status === "current");
-    const stage: CardCourseRow = { kind: "stage", key: `stage:${g.stage}`, stage: g.stage, label: g.label, status: g.status, waiting: current && g.steps.length > 1 && current.state !== g.steps[0]!.state ? current.label : "", future };
+    const waiting = current && g.steps.length > 1 && current.state !== g.steps[0]!.state ? current.label : "";
+    const verdict = (x: CardStage["decisions"][number]): CardCourseVerdict => ({ decision: x.decision, label: x.label, status: x.status, option: x.option_label });
+    const one = g.result && g.decisions.length === 1 ? g.decisions[0]! : null;
+    const stage: CardCourseRow = { kind: "stage", key: `stage:${g.stage}`, stage: g.stage, label: g.label, status: g.status, waiting, decision: one ? verdict(one) : null, future };
     if (!g.result) {
-      rows.push(...g.decisions.flatMap((x) => decision(x, x.pieces)), stage, ...g.pieces.flatMap((p) => piece(p, future)));
-      continue;
+      const carried = moves(n - 1) ? d.course[n - 1]!.pieces.filter((p) => p.role === "free") : [];
+      rows.push(...g.decisions.flatMap((x) => decision(x, x.pieces.filter((p) => p.role !== "answer"))), ...carried.flatMap((p) => piece(p, future)), stage, ...g.pieces.filter((p) => !moves(n) || p.role !== "free").flatMap((p) => piece(p, future)));
+      return;
     }
+    const later = (x: CardStage["decisions"][number]) => x.pieces.filter((p) => p.role !== "judged" && p.role !== "answer");
     rows.push(
       stage, ...g.decisions.flatMap((x) => x.pieces.filter((p) => p.role === "judged").flatMap((p) => piece(p, x.status === "upcoming", x))),
       tool(CARD_DIFF_TAB), tool(CARD_METRICS_TAB),
-      ...g.decisions.flatMap((x) => decision(x, x.pieces.filter((p) => p.role !== "judged"))), ...g.pieces.flatMap((p) => piece(p, future)),
+      ...g.decisions.flatMap((x) => later(x).flatMap((p) => piece(p, x.status === "upcoming", x))), ...g.pieces.flatMap((p) => piece(p, future)),
+      ...g.decisions.flatMap((x) => [...interactive(x, x.status === "upcoming"), ...(one ? [] : [diamond(x)])]),
     );
-  }
+  });
   // What the card deposited that its type's course does not place (a card on no board, a type its board no longer declares) stays one click away.
   const placed = new Set(rows.flatMap((r) => (r.kind === "piece" ? [r.tab] : [])));
   const strays = shelves.filter((s) => s.count > 0 && !placed.has(s.type)).flatMap((s) => piece({ type: s.type, role: "free" }, false));
-  return [...rows, ...strays, tool(CARD_JOURNAL_TAB, true), tool(CARD_TIMELINE_TAB, true)];
+  return [...rows, ...strays, { kind: "heading", key: "heading:observability", section: "observability", future: false }, tool(CARD_TALK_TAB, true), tool(CARD_JOURNAL_TAB, true), tool(CARD_TIMELINE_TAB, true)];
 }
 
-/** The view `by` lines away from `tab` among the lines of the frieze that open one (1 the next, −1 the previous), in the order of the course; none at its ends; from a view the frieze does not hold (the Échange), the first or the last. */
+/** The view `by` lines away from `tab` among the lines of the frieze that open one (1 the next, −1 the previous), in the order of the frieze, the Échange among them; none at its ends; from a view the frieze does not hold, the first or the last. */
 export function cardCourseStep(rows: readonly CardCourseRow[], tab: string, by: number): string | null {
   const tabs = rows.flatMap((r) => (r.kind === "piece" || r.kind === "tool" ? [r.tab] : []));
   const at = tabs.indexOf(tab);

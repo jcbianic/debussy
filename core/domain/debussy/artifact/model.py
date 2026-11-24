@@ -52,6 +52,12 @@ class ArtifactType:
     )
 
     @property
+    def answered(self) -> bool:
+        """The Director answers it in the console: a form answered there (questionnaire, dag, prototype) or a type whose deposit may
+        suspend the verdict. Not `interactive` alone, which only says a deposit suspends the verdict (ADR 0025, D4 ter)."""
+        return self.form in ("questionnaire", "dag", "prototype") or self.interactive != "never"
+
+    @property
     def reference(self) -> str:
         """The config of reference of a captures type, canonical (`axis=value,…`): the one a capture with no config is taken in, the one
         a page opens on. The declared default, an axis it leaves out on its first value; empty: no axis."""
