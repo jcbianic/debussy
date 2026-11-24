@@ -120,11 +120,10 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
 
 <template>
   <AppPage v-if="data" :rail-label="$t('board.one')" :needs="columnsNeed(columns.length)">
-    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ openCards }}</BasePill></template>
+    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BoardAbout :text="data.board.description" /><BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ openCards }}</BasePill></template>
     <template #meta>
-      <BaseMeta data-test="board-meta"><BaseCopyId :id="data.board.id" @copy="copy" /><span v-if="data.board.problem">{{ $t('board.unreadableShort') }}</span></BaseMeta>
+      <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>{{ $t('board.unreadableShort') }}</span></BaseMeta>
     </template>
-    <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
       <BoardToDecide v-if="!data.board.problem" :tally="toDecide" :first="longest" @open="decide" />
       <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace ?? talk.stewardPersona.value" :tally="talk.tally.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
@@ -137,7 +136,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BoardRecruitPills>
       <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" :aria-label="$t('board.tools.search')" :title="$t('board.page.searchTitle')" data-test="board-search-jump" @click="focusSearch" />
       <BaseSegmented class="page-head__compact" :model-value="tab" :options="tabs" :label="$t('board.tools.tab')" data-test="board-tab-compact" @update:model-value="showTab" />
-      <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" @edit="editLook" @remove="removal.open.value = true" />
+      <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" @edit="editLook" @copy="copy(data.board.id)" @remove="removal.open.value = true" />
     </template>
     <template #tools>
       <BoardTools v-model:search="search" :agent="filtered" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"

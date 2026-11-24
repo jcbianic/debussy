@@ -73,12 +73,16 @@
         "gate": "Held by a gate"
       }
     },
+    "about": {
+      "label": "About this board"
+    },
     "more": {
       "label": "More board actions",
       "title": "More actions",
       "menu": "Board actions",
       "edit": "Edit",
       "configure": "Configure",
+      "copyId": "Copy id",
       "remove": "Delete"
     },
     "newCard": {
