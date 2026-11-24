@@ -36,3 +36,23 @@ SQL time falls in `outside`. Do not read a GET's low `held` as "the database is 
 
 Each row, and the document, lists the Debussy versions (`version@commit`) that wrote the window. When `mixed_versions` is true, the
 window spans an update: narrow it to one version before comparing anything.
+
+## 5. Compare
+
+After a change is delivered and its version runs on the instance, set the window before it against the window after:
+
+```bash
+debussy timing compare --json --before 2026-11-24T08:00:00Z..2026-11-24T12:00:00Z --after 2026-11-25T08:00:00Z..2026-11-25T12:00:00Z
+```
+
+The "after" exists only once the version carrying the change runs on the instance and has served requests: there is nothing to compare
+before that, and a window that spans the update has `mixed_versions` true (read `versions` of each side, section 4). Pick two windows of
+the same kind (same hours, same load): a night against a working day compares the load, not the change.
+
+Each row has `n_before` and `n_after`, `mean_ratio` (after over before), both p95, and a `verdict` by a fixed rule, printed in the
+document's `rule`: `better` at a ratio of 0.8 or less, `worse` at 1.25 or more, `same` between; `thin` when either side has fewer than
+30 calls, or the name is on one side only. `thin` is not a result: widen the windows. A `same` is a result: the change did not move that
+name.
+
+Days older than yesterday are kept by the hour: a window that touches one is rounded out to whole hours, and `resolution` says `hour`
+with the bounds actually read. A day that reached its cap (10 MB) says `truncated` in `top` and is incomplete after that hour.

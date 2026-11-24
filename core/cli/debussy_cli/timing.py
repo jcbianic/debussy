@@ -1,7 +1,8 @@
 """timing: the relevé in the CLI, `debussy timing`, for the agent that optimises (card 162). The only file of the CLI, with `app.py`, that
 imports `debussy.timing`.
 
-debussy timing top [--json] [--from T --to T | --since 1h]    where the time goes: a row per route, by total time"""
+debussy timing top [--json] [--from T --to T | --since 1h]    where the time goes: a row per route, by total time
+debussy timing compare [--json] --before A..B --after C..D    what a change gained: two windows side by side, a verdict per name"""
 
 from __future__ import annotations
 
@@ -53,7 +54,9 @@ def top(
 
     `--json` prints one document, schema 1:
 
-    - `schema` 1; `from`, `to` the window; `resolution` `minute`; `truncated` null; `versions` the Debussy versions (`version@commit`)
+    - `schema` 1; `from`, `to` the window actually read; `resolution` `minute`, or `hour` when the window touches a day that was compacted
+      (days older than yesterday are kept by the hour, and the window is rounded out to whole hours); `truncated` null, or the hour at
+      which a day reached its 10 MB cap and stopped being written (what follows is missing); `versions` the Debussy versions (`version@commit`)
       the window holds, and `mixed_versions` true when there are several: compare nothing across them.
     - `rows`, one per name, the longest `total_s` first. `kind` is `route`, `step` or `command`, or `timing`, the relevé's own cost.
       `name` is `METHOD /route/{template}` for a route, `(none)` for a request that matched no route.
@@ -77,4 +80,42 @@ def top(
     else:
         lo, hi = now - since(since_ or "1h"), now
     report = timing.top(wiring.settings().runtime / "timings", start=lo, end=hi)
+    typer.echo(json.dumps(report, indent=2) if as_json else timing.render(report))
+
+
+def span(text: str, option: str) -> tuple[datetime.datetime, datetime.datetime]:
+    lo, dots, hi = text.partition("..")
+    if not dots:
+        raise invalid("WINDOW", f"{option} {text}: a window is two times, `2026-11-24T10:00:00Z..2026-11-24T11:00:00Z`")
+    return stamp(lo, option), stamp(hi, option)
+
+
+@app.command()
+@guarded
+def compare(
+    before: Annotated[str, typer.Option("--before", help="The window before the change, `START..END` (ISO 8601, UTC).")],
+    after: Annotated[str, typer.Option("--after", help="The window after the change, `START..END`.")],
+    as_json: Json = False,
+) -> None:
+    """What a change gained: two windows read alike, set side by side, a verdict per name.
+
+    Both windows are read as `top` reads one, so a window on a compacted day is rounded out to whole hours. The "after" exists only once
+    the version that carries the change runs on the instance and has served requests: wait for it, then compare.
+
+    `--json` prints one document, schema 1:
+
+    - `schema` 1; `rule` the rule of the verdict, printed here as it is applied: better if mean ratio <= 0.8, worse if >= 1.25, same
+      otherwise; thin if n < 30 on either side.
+    - `before` and `after`, each the window as read: `from`, `to` (rounded out to hours when `resolution` is `hour`, `minute`
+      otherwise), `versions` the Debussy versions (`version@commit`) it holds, `mixed_versions` true when there are several: a window
+      that spans an update compares nothing, narrow it.
+    - `rows`, one per (`kind`, `name`) found on either side, the most total time first. `n_before` and `n_after` the calls on each side
+      (0 when absent); `mean_ratio` the mean duration after over the mean before, `null` when a side is absent or unusable;
+      `p95_before_ms` and `p95_after_ms` the upper bound of the histogram case of the 95th percentile, `null` for an absent side;
+      `statements_per_call_before` and `statements_per_call_after` the SQL statements a call runs, `null` when not known.
+    - `verdict`: `better`, `worse` or `same` by the rule; `thin` when either side has fewer than 30 calls or the name is on one side
+      only, and `thin` wins over the others: do not conclude from it.
+
+    Without `--json`, the same as a table (`null` is `-`)."""
+    report = timing.compare(wiring.settings().runtime / "timings", before=span(before, "--before"), after=span(after, "--after"))
     typer.echo(json.dumps(report, indent=2) if as_json else timing.render(report))

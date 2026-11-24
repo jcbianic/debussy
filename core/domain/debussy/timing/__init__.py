@@ -16,6 +16,6 @@ The files (`<runtime>/timings/YYYY-MM-DD.jsonl`, `where.json`) are internal: nob
 from __future__ import annotations
 
 from debussy.timing.record import Recorder, Took, wire
-from debussy.timing.report import render, top
+from debussy.timing.report import compare, render, top
 
-__all__ = ["Recorder", "Took", "render", "top", "wire"]
+__all__ = ["Recorder", "Took", "compare", "render", "top", "wire"]

@@ -3,27 +3,27 @@
 A line is the aggregate of (minute, kind, name, version): `t` the epoch minute, `k`, `x`, `v`, `c` calls, `s` seconds, `w` waited and
 `h` held (seconds, of the ledger's lock), `e` errors, `b` the histogram (14 cases, 1 ms to 10 s), `m` the slowest call in ms and
 `slow` its path (without a query string). Lines are additive: two of one key add up, so the gateway and the CLI may both write.
-`record`, `routes` and `flush` never raise: the first failure is logged once, and the relevé goes on."""
+`maintain` (compaction and caps, see store.py) runs from `run`. `record`, `routes`, `flush` and `maintain` never raise: the first failure is logged once, and the relevé goes on."""
 
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import datetime
 import inspect
 import json
 import logging
-import os
 import threading
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Protocol
 
+from debussy.timing import store
+from debussy.timing.store import day_of
+
 LOG = logging.getLogger("debussy.timing")
 BOUNDS = tuple(10 ** (4 * i / 13) for i in range(14))  # ms: the upper bound of each case, 1 ms to 10 s
-KEEP_DAYS = 2  # the minute files kept: today's and yesterday's
-EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
+NIGHTLY = 5  # minutes past midnight UTC at which the days older than yesterday are folded into hours
 
 
 class Took(Protocol):
@@ -39,12 +39,9 @@ def case(ms: float) -> int:
     return next((i for i, b in enumerate(BOUNDS) if ms <= b), len(BOUNDS) - 1)
 
 
-def day_of(minute: int) -> datetime.date:
-    return (EPOCH + datetime.timedelta(minutes=minute)).date()
-
-
-def file_of(directory: Path, day: datetime.date) -> Path:
-    return directory / f"{day.isoformat()}.jsonl"
+def cutoff(now: float) -> datetime.date:
+    """The first day that stays at the minute: yesterday's, from 00:05 UTC; before, the day before's. Earlier days are folded."""
+    return day_of(int((now - NIGHTLY * 60) // 60)) - datetime.timedelta(days=1)
 
 
 def where_of(endpoint: Callable[..., object]) -> str:
@@ -125,12 +122,7 @@ class Recorder:
                 directory = self._dir()
                 directory.mkdir(parents=True, exist_ok=True)
                 for day, lines in days.items():
-                    data = ("\n".join(lines) + "\n").encode()
-                    fd = os.open(file_of(directory, day), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
-                    try:
-                        os.write(fd, data)  # one write per batch: the CLI and the gateway share the file
-                    finally:
-                        os.close(fd)
+                    store.append(directory, day, ("\n".join(lines) + "\n").encode())
         except Exception:
             self._failed()
         try:
@@ -139,28 +131,31 @@ class Recorder:
         except Exception:
             self._failed()
 
-    def purge(self) -> None:
-        """The minute files older than yesterday's go: the relevé is bounded."""
+    def maintain(self) -> None:
+        """The days older than yesterday folded into hours, then the caps held; its time counts under `timing`."""
+        began = time.perf_counter()
         try:
-            directory = self._dir()
-            today = day_of(int(self._clock() // 60))
-            for path in directory.glob("*.jsonl"):
-                with contextlib.suppress(ValueError, OSError):
-                    if (today - datetime.date(*map(int, path.stem.split("-")))).days >= KEEP_DAYS:
-                        path.unlink()
+            directory, now = self._dir(), self._clock()
+            store.compact(directory, cutoff(now))
+            store.enforce(directory, day_of(int(now // 60)))
+        except Exception:
+            self._failed()
+        try:
+            with self._lock:
+                self._add("timing", "timing", time.perf_counter() - began, None, False, None)
         except Exception:
             self._failed()
 
     async def run(self, every: float = 60.0) -> None:
-        """The gateway's task: purge at the start and at each new day, flush every `every` seconds."""
-        await asyncio.to_thread(self.purge)
-        day = day_of(int(self._clock() // 60))
+        """The gateway's task: maintain at the start (the days that are late) and each night at 00:05 UTC, flush every `every` seconds."""
+        await asyncio.to_thread(self.maintain)
+        last = cutoff(self._clock())
         while True:
             await asyncio.sleep(every)
             await asyncio.to_thread(self.flush)
-            if (today := day_of(int(self._clock() // 60))) != day:
-                day = today
-                await asyncio.to_thread(self.purge)
+            if (due := cutoff(self._clock())) != last:
+                last = due
+                await asyncio.to_thread(self.maintain)
 
 
 def wire(directory: Path | Callable[[], Path], *, version: str, clock: Callable[[], float] = time.time) -> Recorder:
