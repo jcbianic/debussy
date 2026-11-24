@@ -8,6 +8,8 @@ no version).
                                   instance), the registry of ids, the folder of templates, the instance's files as read (`Folder`, shared with the
                                   brick's service), the runtime that keeps the sources' copies, what the catalogue holds (`skills`) and the avatars
                                   a library offers (`faces`)
+    .origins()                    each agent file of the instance and the word it comes from: its `template` line, else the file of its source
+                                  that its `[[agent]]` line names, None if neither (what names an agent that has no persona)
     .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`), the
                                   package's, then each plugged source's (`source` set; `update`: the version its file moved to there, when it did)
     .pull(word, caller, source=, version=)  the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it.
@@ -128,7 +130,7 @@ class Templates:
         )
 
     def list(self) -> builtins.list[TemplateView]:
-        origins = self._origins()  # the instance's files read once, not once per template
+        origins = self.origins()  # the instance's files read once, not once per template
         return [*(self._view(id, origins) for id in self._ids_of_templates()), *self._offered()]
 
     def know(self, known: Mapping[str, Sequence[str]]) -> None:
@@ -335,7 +337,7 @@ class Templates:
 
     def words(self) -> builtins.list[str]:
         """The words the agents pulled from a source answer to."""
-        return sorted({w for w in self._origins().values() if w})
+        return sorted({w for w in self.origins().values() if w})
 
     def _ids_of_templates(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))
@@ -358,7 +360,7 @@ class Templates:
         made = self._makers(id, origins)
         return TemplateView(id=id, state="pulled" if made else "to_pull", agent=made[0] if made else "")
 
-    def _origins(self) -> dict[str, str | None]:
+    def origins(self) -> dict[str, str | None]:
         """Each agent file of the instance and the template it comes from: its `template` line, else, for an agent pulled from a
         source, the word of the file it was pulled from (`agents/<word>.toml`); None for one that comes from none (or that does not read)."""
         pulled = {p.name: Path(p.path).stem for p in self._up.lines() if not p.own}
@@ -373,7 +375,7 @@ class Templates:
 
     def _makers(self, word: str, origins: Mapping[str, str | None] | None = None) -> builtins.list[str]:
         """The agents of the instance that come from the template `word`, by id (`origins`: the files' as read, else read now)."""
-        return [id for id, w in (self._origins() if origins is None else origins).items() if w == word]
+        return [id for id, w in (self.origins() if origins is None else origins).items() if w == word]
 
     def _one(self, word: str) -> str | None:
         """The agent that comes from the template `word` (None: none does); INVALID when two do, saying to name one by its id."""

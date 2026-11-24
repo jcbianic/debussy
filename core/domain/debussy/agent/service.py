@@ -1457,19 +1457,18 @@ class Assignments:
         if self._agents is None:
             return _Personas()
         stamp, worked = self._worked
-        if stamp and self._stamp([n for n, _ in stamp[1:]]) == stamp:
+        if stamp and self._stamp([n for n, _ in stamp[2:]]) == stamp:
             return worked
         files = self._files()
         stamp = self._stamp(files)  # taken before the files are read: a change during the read is seen at the next call
         agents: dict[str, Agent] = {}
-        words: dict[str, str | None] = {}
+        origins = self.templates.origins()  # the `template` line, else the file a source pulled it from: read once
         for id in files:
             try:
                 agents[id] = self._read(id) or Agent(id)
-                words[id] = identity.template_of(tomllib.loads((self._agents / f"{id}.toml").read_text()), id)
             except DomainError, tomllib.TOMLDecodeError:
                 agents[id] = Agent(id)
-        shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, words).items()}
+        shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, origins).items()}
         worked = _Personas(
             shown,
             frozenset(id for id, a in agents.items() if a.persona.face),
@@ -1480,9 +1479,13 @@ class Assignments:
         return worked
 
     def _stamp(self, files: Sequence[str]) -> _Stamp:
-        """When `agents/` and each of these files last changed: a `stat` each, nothing opened."""
+        """When `agents/`, the library's lockfile (which says where a pulled agent comes from) and each of these files last changed: a `stat` each, nothing opened."""
         assert self._agents is not None
-        return ((".", _stat(self._agents)), *((n, _stat(self._agents / f"{n}.toml")) for n in files))
+        return (
+            (".", _stat(self._agents)),
+            (FILE, _stat(self._agents.parent / FILE)),
+            *((n, _stat(self._agents / f"{n}.toml")) for n in files),
+        )
 
     def _declared(self, birth: Birth | None) -> Agent | None:
         """The agent a birth gives, read before the lock (a file): the instance's declaration, and nothing completes it. An agent
