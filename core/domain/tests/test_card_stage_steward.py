@@ -290,3 +290,14 @@ def test_a_card_that_changes_state_is_not_handed_until_the_new_steward_is_told(w
     assert seen(world, c).word == "handed"
     world.cards.set_state(c, "review")
     assert seen(world, c).word == "idle"
+
+
+def test_a_card_put_aside_that_enters_a_stewarded_state_summons_no_one_until_it_resumes(tempo):
+    c = new(tempo)
+    tempo.cards.pause(str(c))
+    tempo.cards.set_state(str(c), "staging")  # a run under way may move it
+    tempo.cards.sweep()
+    assert not any(a.current for a in promoter(tempo))
+    tempo.cards.resume(str(c))
+    tempo.cards.sweep()
+    assert f"carte {c}" in said(tempo)[-1]

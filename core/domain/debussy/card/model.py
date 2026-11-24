@@ -760,14 +760,17 @@ def staged(
     outcome: Callable[[str], str],
     entered: Callable[[int], Sequence[str]],
     named: str = "",
+    aside: Iterable[int] = (),
 ) -> list[Summons]:
     """What each card that entered a state naming a stage steward is told, in the order they entered, once per entry: to the steward
     (when its state says `steward_after`, once the card has stayed that long); a final state that names the archivist tells it the
-    card's data. `entered`: the states a card went through, the last one this. `named`: the board's name, what its title says (its id when empty)."""
+    card's data. `entered`: the states a card went through, the last one this. `named`: the board's name, what its title says (its id when empty).
+    `aside`: the cards put aside, summoned by no one (their proof is not written: they are due once resumed)."""
     out: list[Summons] = []
+    away = set(aside)
     for c in sorted(live, key=lambda c: (c.state_at, c.id)):
         o = stage(c.state)
-        if o is None or stage_told(told.get(c.id), c) or (o.after and shifted(c.state_at, o.after * 60) > now):
+        if c.id in away or o is None or stage_told(told.get(c.id), c) or (o.after and shifted(c.state_at, o.after * 60) > now):
             continue
         if o.archiving:
             text = archiving(c, outcome(c.state), o.pruning)
@@ -791,13 +794,15 @@ def woken(
     live: Sequence[CardEntry],
     told: Mapping[int, tuple[str, ...]],
     wake: Callable[[str], Wake | None],
+    aside: Iterable[int] = (),
 ) -> list[Summons]:
     """What each card that entered a state that wakes someone (`wake`: a post, for the request that enters its board's `cadrage`) is
-    told to them once per entry, in the order they entered, with how to read it."""
+    told to them once per entry, in the order they entered, with how to read it; none for a card put aside (`aside`), due once it resumes."""
     out: list[Summons] = []
+    away = set(aside)
     tellers: dict[str, Wake | None] = {}
     for c in sorted(live, key=lambda c: (c.state_at, c.id)):
-        if told.get(c.id) == (c.state, c.state_at):
+        if c.id in away or told.get(c.id) == (c.state, c.state_at):
             continue
         if c.state not in tellers:
             tellers[c.state] = wake(c.state)
