@@ -1,5 +1,5 @@
 """`Assignments.reach`: what works for an owner through its assignments and the delegations below them, at any depth up to a bound,
-in a constant number of reads, in the order the pass and the card's page have always read it. The owners are made up (`ticket:7`)."""
+in a constant number of reads, in the order the pass and the pages above have always read it. The owners are made up (`ticket:7`)."""
 
 from dataclasses import replace
 

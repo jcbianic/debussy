@@ -1209,7 +1209,7 @@ class Assignments:
         """What works for each of `owners`, from the ledger alone (`Reach`): the sessions given to it by hand, its assignments and the
         delegations below them, down to `depth` levels (0 to `depth` - 1), their sessions as `Sessions.states` reads them, in a number of
         reads that depends on neither the owners nor the levels. The current session of an owner's own assignment carries its
-        label (`labels`), the others their name: what a card's handler shows."""
+        label (`labels`), the others their name: what a handler shows."""
         parsed = self._owners(dict.fromkeys(owners))
         with self._lock:
             found, links = self._store.reach(list(parsed.items()), depth) if parsed else ([], [])
