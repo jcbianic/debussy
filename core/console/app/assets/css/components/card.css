@@ -260,6 +260,8 @@ html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
   .card-split[data-fill] .card-version__files { overflow-y: auto; }
   .card-split[data-fill] .card-version__files:has(> .card-file:only-child) { display: flex; flex-direction: column; }
   .card-split[data-fill] .card-version__files > .card-file:only-child { flex: 1; min-height: 0; }
+  .card-split[data-fill] .card-version__files > .card-file:only-child:has(> .source) { flex: none; min-height: auto; }   /* a text's table grows with its lines: the body scrolls, the table never clips them */
+  .card-split[data-fill] .card-file > .source { flex: none; }
   .card-split[data-fill] .card-version-stage > .viewer { overflow-y: auto; }
   .card-split[data-fill] .card-version-stage .card-prototype { flex: 1; height: auto; min-height: 360px; }
   .card-split[data-fill] .card-version-stage .viewer > .card-file { flex: 1; min-height: 0; }
