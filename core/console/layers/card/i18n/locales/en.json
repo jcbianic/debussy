@@ -307,6 +307,9 @@
       "current": "in progress",
       "visited": "gone through",
       "never": "never reached",
+      "interactive": "Interactive",
+      "observability": "Observability",
+      "noSession": "No orchestrator",
       "label": "The card's course"
     },
     "frieze": {

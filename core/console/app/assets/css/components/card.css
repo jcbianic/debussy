@@ -60,7 +60,10 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-line:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
 .card-tab__ask { display: inline-flex; margin-left: 6px; vertical-align: -2px; color: var(--sk-ink2); font-size: 13px; }
 .card-tab__ask[data-missing] { color: var(--sk-human); }
-.card-course__rule { height: 1px; margin: 6px 0; background: var(--sk-line); }
+.card-course__title { margin: 8px 0 0 26px; color: var(--sk-ink2); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.card-course__talk { display: flex; align-items: center; gap: 6px; }
+.card-course__talk .card-line { flex: 1 1 auto; width: auto; min-width: 0; }
+.card-course__session { flex: none; max-width: 40%; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The course's column, beside the open view's panel; under 900 px, above it. */
 .card-split { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 24px; align-items: start; }
