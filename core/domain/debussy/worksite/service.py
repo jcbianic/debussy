@@ -5,7 +5,7 @@ of no ledger held: it has none.
     open(key, repositories)       the owner's folder and a work folder per repository, made now, empty; None when none can be made
     changes(branch, clones)       what the branch changed in each clone, `(prefix, path)`, read now
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
-    pull(url)                     the state of the pull request at `url`, read now; None when it cannot be said
+    pull(url, fresh)              the state of the pull request at `url`, as the module Git keeps it, anew if `fresh`; None when it cannot be said
     clear(key)                    the owner's folder gone, with all it holds"""
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from debussy.worksite.model import Changes, Place, merged
 
 
 class Worksites:
-    def __init__(self, root: Path | None, pulls: Callable[[str], Pull | None] = lambda url: None):
+    def __init__(self, root: Path | None, pulls: Callable[[str, bool], Pull | None] = lambda url, fresh: None):
         self._root, self._pulls = root, pulls
 
     def open(self, key: str, repositories: Sequence[str]) -> Place | None:
@@ -48,11 +48,11 @@ class Worksites:
         """What git says now of the tree at `root` (its commit, whether it is dirty, its base, what it changed); None when it says nothing."""
         return git.tree(root)
 
-    def pull(self, url: str) -> Pull | None:
-        """The state of the pull request at `url`, read on GitHub now: None when it cannot be said (not one of GitHub's, `gh` is not
-        there or not logged in, the pull request is not visible to it). The state is not kept: it would go stale."""
+    def pull(self, url: str, fresh: bool = False) -> Pull | None:
+        """The state of the pull request at `url`, as the module Git keeps it a minute, read anew on GitHub if `fresh`: None when it
+        cannot be said (not one of GitHub's, `gh` is not there or not logged in, the pull request is not visible to it)."""
         try:
-            return self._pulls(url)
+            return self._pulls(url, fresh)
         except DomainError:
             return None
 

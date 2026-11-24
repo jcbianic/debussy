@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Arm a card from an issue, one at a time, in a dialog of two panes. On the left, the board's issue groups (to choose when there are
 // several) and their filters in words, as the brick computed them, a search and a filter on the status the issues have on their GitHub
-// Project (the group's own at first, another chosen here), then the group's issues, read on GitHub by the page when the dialog
-// opens (and on « Relire »); an issue already armed shows its card and cannot be chosen. On the right, the issue chosen, seen before it is
+// Project (the group's own at first, another chosen here), then the group's issues, read by the page when the dialog
+// opens (from a minute of memory; anew on « Relire »); an issue already armed shows its card and cannot be chosen. On the right, the issue chosen, seen before it is
 // armed: what it says, its text, its link, and the one button that arms it. Presenter: the page holds the form (v-model:form), reads and
 // sends (useBoard).
 import type { BoardArmable, BoardArming, BoardIssueGroup } from "../../utils/boards";

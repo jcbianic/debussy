@@ -79,6 +79,17 @@ test("the splits the board draws are read with its cards", async () => {
   await unmount();
 });
 
+test("the issues are read without fresh when the dialog opens, and with fresh=1 on « Relire »", async () => {
+  gateway.on("GET /api/cards/board/b1/issues", { board: "b1", issues: [] });
+  const { result, unmount } = await open();
+  result.armOpen.value = true;
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/cards/board/b1/issues")[0]?.query, { group: "", fresh: undefined });
+  await result.readIssues(true);
+  assert.deepEqual(gateway.to("GET /api/cards/board/b1/issues")[1]?.query, { group: "", fresh: 1 });
+  await unmount();
+});
+
 test("the capacity is set to the value asked and the board read again follows it", async () => {
   const { result, unmount } = await open();
   assert.equal(result.turns.value.capacity, 1);
