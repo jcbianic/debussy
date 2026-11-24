@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A card's page under its header: what is asked, when its description is open; its course as a frieze in the left column (its stages, its decisions, its pieces, the Diff and the Metrics of the result stage, the Journal and the Timeline) and the view
+// A card's page under its header: what is asked; its course as a frieze in the left column (its stages, its decisions, its pieces, the Diff and the Metrics of the result stage, the Journal and the Timeline) and the view
 // open (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the measure, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
@@ -22,9 +22,7 @@ const props = defineProps<{
   review?: readonly CardReviewComment[]; reviewing?: boolean; reviewFailure?: string;
   forYou?: readonly CardForYouEntry[]; newPieces?: readonly string[];   // « À toi » and the pieces new, which the page reads from the browser
 }>();
-// The description, opened from the header's button (the page remembers it for the viewer), is drawn under the header.
 const sessionNames = computed(() => Object.fromEntries(props.detail.agents.flatMap((a) => a.sessions.map((s) => [s.id, s.name]))));   // the sessions of the card, by id, to say them by name
-const briefOpen = defineModel<boolean>("briefOpen", { default: false });
 const decideOpen = defineModel<boolean>("decideOpen", { default: true });   // the verdict band, unfolded: the page holds it (`d`, « Décider »)
 const consequences = defineModel<boolean>("consequences", { default: false });   // its consequences, open: the page keeps it for the session
 const who = defineModel<JournalWho>("who", { default: "all" });
@@ -133,12 +131,6 @@ watch(() => props.detail.card.id, () => { early.value = false; });
 
 <template>
   <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
-    <div v-if="briefOpen && (detail.card.brief || detail.card.brief_files.length)" class="card-brief" data-test="card-brief">
-      <BaseMarkdown v-if="detail.card.brief" :text="detail.card.brief" />
-      <ul v-if="detail.card.brief_files.length" class="card-brief__files">
-        <li v-for="f in detail.card.brief_files" :key="f.name"><a :href="cardFileUrl(detail.card.id, f.name)" target="_blank" rel="noopener" class="card-link" data-test="card-brief-file"><img v-if="f.image" :src="cardFileUrl(detail.card.id, f.name)" :alt="attachedName(f.name)" loading="lazy">{{ attachedName(f.name) }}</a></li>
-      </ul>
-    </div>
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
       <CardCourse :detail="detail" :active="tab" :diff="changes?.length" :fresh="newPieces" @select="(t) => emit('tab', t)">

@@ -12,7 +12,7 @@ test("a card's page draws its description and its panels in English", async () =
   const props = { detail: detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })) }), now: Date.parse("2026-11-09T10:17:00Z"), texts: {}, lines: [] };
   await inLanguage("en", async () => {
     const demo = await mount(Dashboard, { ...props, tab: "demo" });
-    assert.equal(demo.find("[data-test=card-brief-toggle]"), null, "the description's button is the header's");
+    assert.equal(demo.find("[data-test=card-brief]"), null, "the description is the rail's");
     assert.equal(demo.find("[data-test=card-totals]"), null, "the totals are the rail's");
     assert.match(text(demo.find, "[data-test=card-panel]"), /by card-1decision awaitedOpen full page/);
     assert.match(text((await mount(Dashboard, { ...props, tab: "pr", detail: detail({ groups: [{ label: "Revue", types: [PR] }] }) })).find, "[data-test=card-panel]"), /2 links/);
