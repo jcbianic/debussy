@@ -1,0 +1,51 @@
+# The reads a console page launches at each refresh (period 2 s), rebuilt from the live gateway's journal.
+# [page] opens a page, a path is a read, @name includes another page's reads. Ids belong to the instance under test: edit them.
+
+[Shell]
+/boards?q&limit=200
+/instance/upkeep
+/cards/counts
+/cards/awaiting
+/sessions?limit=1
+/director
+/host
+
+[Badges]
+/assignments?limit=1
+/cards?limit=1
+/sessions/ceilings
+/instance/shortcuts
+
+[Board]
+@Shell
+/boards/rr0xwy
+/boards/rr0xwy/stewards
+/cards/board/rr0xwy
+/cards/board/rr0xwy/waiting
+/cards/awaiting?board=rr0xwy
+/journal?scope=board:rr0xwy&after=0
+
+[Carte]
+@Board
+/cards/105
+/cards/105/cost
+
+[Agent]
+@Shell
+@Badges
+/agents/e3vfdd
+
+[Agents]
+@Shell
+@Badges
+/agents
+
+[Observabilité > Sessions]
+@Shell
+@Badges
+/sessions?roots=true&limit=25&offset=0
+
+[Observabilité > Missions]
+@Shell
+@Badges
+/assignments?limit=50

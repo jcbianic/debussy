@@ -1,0 +1,15 @@
+card list --json
+card list --board rr0xwy --json
+card show --id 105 --json
+card stats --board rr0xwy --json
+card awaiting --json
+session list --json
+assignment list --json
+agent list --json
+agent show --id e3vfdd --json
+agent compare --id e3vfdd --json
+agent costs --id xm7fc1 --json
+board show --id rr0xwy --json
+board stewards --id rr0xwy --json
+journal --scope board:rr0xwy --json
+journal --scope '*' --digest --json
