@@ -846,7 +846,7 @@ def test_an_assignments_cost_is_its_trees_delegations_included_and_its_duration_
     world.at = "2026-11-08T10:00:00Z"
     lead = tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
     world.at = "2026-11-08T10:05:00Z"
-    aide = world.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:lead-1", cwd="/w")), Caller("session", lead.session))
+    aide = world.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:lead-1", cwd="/w")), DIRECTOR)
     world.at = "2026-11-08T10:10:00Z"
     world.agent.finish(lead.run, cost=0.5)
     world.sessions.sweep()

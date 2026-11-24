@@ -49,7 +49,7 @@ test("the figures are asked once the reads the page awaits have answered: they h
 test("a board with a watch reads nothing of its stewards: what watches it is the Veille's read", async () => {
   gateway.on("GET /api/boards/b1/stewards", { board: "b1", stewards: [], at_work: [] });
   const { result, unmount } = await open();
-  gateway.on("GET /api/boards/b1", { board: { id: "b1", watch: { steward: "gardien" }, routines: [] }, definition: "" });
+  gateway.on("GET /api/boards/b1", { board: { id: "b1", watch: { steward: "watcher" }, routines: [] }, definition: "" });
   await result.refresh();
   await tick(16_000);
   assert.ok(result.data.value?.board.watch);

@@ -90,7 +90,7 @@ const tilePresence = computed(() => ({ working: boardPresenceText("working", ton
 const stewardPresence = computed(() => (head.value ? boardPresence(atWork.value, head.value) : undefined));
 // The number of a recruit filters the cards to its own (a second click, the chip's cross or another number take it off or replace it); from the journal it goes to the cards.
 const filterTo = (who: string) => { teamOpen.value = false; agent.value = boardAgentFilter(agent.value, who); if (agent.value && tab.value !== "cards") showTab("cards"); };
-const filtered = computed(() => recruited.recruits.value.find((r) => r.agent === agent.value) ?? (agent.value ? { agent: agent.value, agent_name: agent.value, has_face: false, missions: count.value } : undefined));
+const filtered = computed(() => recruited.recruits.value.find((r) => r.agent === agent.value) ?? (agent.value ? { agent: agent.value, agent_name: agent.value, has_face: false, cards: count.value } : undefined));
 const noFilter = () => { agent.value = ""; };
 // From the Veille: the steward's panel, or the steward asked for a guard (the message written for it), or a change to a brief.
 const { t } = useI18n();

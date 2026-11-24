@@ -25,3 +25,10 @@ the owner and the requester by id (`owner_ref`, `Caller.ref`); a message's sende
 names are resolved at read. The day delegation gets a life of its own (a contract: a brief, an expected deliverable,
 an acceptance, a state apart from the runs; parties that are not sessions), that is a brick, most likely **Card**, which will read the
 tree through `sessions.tree(...)` and lay its stages on it, as the former engine did. Session never knows the card.
+
+## Amendement du 2026-11-23 (carte 131)
+
+Une session dont la famille a pour racine un propriétaire d'une brique au-dessus (`<kind>:<ref>`, ni `director` ni `external`) ne crée
+aucune session par son nom : `tell` lui refuse la création (`FREE_SESSION`, exit 3), écrit à la trace, rien n'est créé. Le Directeur,
+ses sessions et leurs sous-sessions gardent `--create` ; l'adresse par propriétaire et rôle, celle d'Agent, n'est pas touchée. Session
+ne dit pas comment déléguer : les instructions de l'agent le disent (`agent delegate`).

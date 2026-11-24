@@ -37,6 +37,8 @@ recrutement d'un board sans clé écrit la clé, avec un avertissement : la clé
 agent est **au travail** quand une session de ses missions ou de ses relèves, sur ce board, tourne. Le nombre de missions filtre les
 cartes du board par agent.
 
+*2026-11-23 (carte 131).* Le mot « mission » ne désigne plus que l'affectation : le nombre que D5 appelle « missions » est celui des cartes que l'agent sert, `Recruit.cards` (et non plus `Recruit.missions`), et la console dit « sert N cartes ». Le port de Board, `served=`, prend le nom du verbe de Card.
+
 **D6. L'équipe borne la délégation, à la naissance seulement.** Quand le board de la racine de la chaîne écrit `recruits`, une
 délégation qui va **naître** vers un agent hors de l'équipe est refusée (`OUT_OF_TEAM`, de type refusé, code de sortie 3), et le refus
 nomme les agents permis (l'équipe moins la chaîne). Les trois refus se lisent dans cet ordre : `UNKNOWN_AGENT`, `IN_CHAIN`, puis

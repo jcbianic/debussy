@@ -5,7 +5,7 @@ import type { BoardRecruit } from "../../utils/boards.ts";
 import RecruitPill from "./RecruitPill.vue";
 
 const recruit = (o: Partial<BoardRecruit> = {}) =>
-  ({ agent: "ravel", agent_name: "Ravel", posts: ["Board Steward", "Review"], working: false, has_face: false, missions: 0, reliefs: 0, ...o }) as BoardRecruit;
+  ({ agent: "ravel", agent_name: "Ravel", posts: ["Board Steward", "Review"], working: false, has_face: false, cards: 0, reliefs: 0, ...o }) as BoardRecruit;
 
 test("a recruit's face is a button: a click opens the conversation with it, and no « Converser » stands beside it", async () => {
   const { find, emitted } = await mount(RecruitPill, { recruit: recruit() });

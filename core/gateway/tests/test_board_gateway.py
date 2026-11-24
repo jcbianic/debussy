@@ -52,7 +52,7 @@ def test_the_recruits_of_a_board_are_a_read_of_their_own_with_the_agents_names(c
             "department": "",
             "title": "",
             "description": "",
-            "missions": 0,
+            "cards": 0,
             "reliefs": 0,
             "working": False,
             "awaits": False,

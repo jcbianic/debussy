@@ -99,7 +99,7 @@ def test_show_says_the_cards_in_progress_of_a_recruit_and_when_it_is_at_work(wor
     for id, name in [("ravel", "Ravel"), ("farrenc", "Farrenc"), ("chopin", "Chopin")]:
         (agents / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
     world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
-    world.missions = lambda id: {"farrenc": ([3, 7], True), "chopin": ([4], False)}
+    world.served = lambda id: {"farrenc": ([3, 7], True), "chopin": ([4], False)}
     shown = cli("board", "show", "--id", "livraison").output
     assert "  Ravel (ravel): Board Steward\n" in shown  # no card, at rest: nothing said
     assert "  Farrenc (farrenc), at work, 2 cards in progress\n" in shown

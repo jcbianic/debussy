@@ -2355,10 +2355,9 @@ class Cards:
         reach = self._reach(c.id)
         cycles = self._cycles(c)
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
-        ignored = {s.id for s in reach.direct}
         missions = self._missions(reach)
+        ignored = {s.id for s in reach.direct} | set(self._below(reach))  # given by hand: they belong to no party
         ours = ignored | {x for m in missions for x in m.sessions}  # the sessions of the card: what they sent to each other is received
-        names = self._agents.agent_names({m.agent for m in missions if m.agent and m.key.startswith("session:")})
         members = []
         for m in missions:
             runs, received = [], []
@@ -2373,15 +2372,11 @@ class Cards:
                 received += [
                     rel.Said(x.id, x.at, x.sender, x.sender_name, sid, x.text, x.preamble, x.run) for x in got.messages if x.id is not None
                 ]
-            if m.key.startswith("session:"):  # a sub-session has no persona of its own: its agent's name, from its role
-                persona = names.get(m.agent, "") if m.agent else ""
-                face = False
-            else:
-                try:
-                    p = self._agents.persona(m.key)
-                except DomainError:
-                    p = None
-                persona, face = (p.name, p.has_face) if p else ("", False)
+            try:
+                p = self._agents.persona(m.key)
+            except DomainError:
+                p = None
+            persona, face = (p.name, p.has_face) if p else ("", False)
             members.append(replace(m, persona=persona, has_face=face, runs=runs, received=received, sent=told))
         found = versions(held.values(), j.seals(journal, words))  # what the card's page and its recap count by
         number = {a.place: n for vs in found.values() for n, v in enumerate(vs, 1) for a in v.artifacts}
@@ -2404,34 +2399,29 @@ class Cards:
         return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored)
 
     def _missions(self, reach: _Reach) -> builtins.list[rel.Member]:
-        """The missions of a card, whatever gave them: each assignment, and each sub-session, at any depth, of a session of an assignment
-        (`session tell --create`, a delegate's too). A sub-session hangs under the mission whose session created it, one level deeper,
-        and is keyed `session:<id>` (compared, never taken apart). Sorted by (depth, birth, key); no run, no message, no persona yet
-        (`relations` completes them). `cost_usd` is the mission's own: its sessions', not its sub-sessions', which are missions. A
-        tree cut at `MAX_SESSIONS` leaves its cut sub-sessions out. Read apart from `_reach`, which the hot paths read."""
-        found: builtins.list[rel.Member] = []
-        for depth, a, mine in reach.assigned:
-            held = {s.id for s in mine}
-            found.append(
-                rel.Member(
-                    a.key, a.label, a.owner, a.owner_name, depth, agent=a.role, archived=a.archived,
-                    sessions=[s.id for s in mine], cost_usd=round(sum(s.cost_usd for s in mine), 6),
-                    title=max(mine, key=lambda s: (s.started_at, s.id)).title if mine else "", born_at=a.born_at,
-                )
-            )  # fmt: skip
-            for s in mine:
-                for n in self._sessions.tree(s.id).sessions:
-                    if n.id in held:
-                        continue
-                    found.append(
-                        rel.Member(
-                            f"session:{n.id}", n.label, a.key if n.owner in held else f"session:{n.owner}", "", depth + n.depth, agent=n.role,
-                            archived=n.archived, via="session", sessions=[n.id], cost_usd=round(n.cost_usd, 6), title=n.title, born_at=n.started_at,
-                        )
-                    )  # fmt: skip
+        """The missions of a card: its assignments, at any depth (ADR 0089), nothing else. `cost_usd` is the whole of its sessions'
+        trees, a sub-session given by hand below one included (`_below`). Sorted by (depth, birth, key); no run, no message, no persona
+        yet (`relations` completes them). Read apart from `_reach`, which the hot paths read."""
+        found = [
+            rel.Member(
+                a.key, a.label, a.owner, a.owner_name, depth, agent=a.role, archived=a.archived,
+                sessions=[s.id for s in mine], cost_usd=round(sum(s.tree_cost_usd for s in mine), 6),
+                title=max(mine, key=lambda s: (s.started_at, s.id)).title if mine else "", born_at=a.born_at,
+            )
+            for depth, a, mine in reach.assigned
+        ]  # fmt: skip
         names = {m.key: m.name for m in found}
         found = [replace(m, owner_name=names.get(m.owner, m.owner_name)) for m in found]
         return sorted(found, key=lambda m: (m.depth, m.born_at, m.key))
+
+    def _below(self, reach: _Reach) -> builtins.list[str]:
+        """The ids of the sub-sessions of the sessions that work for the card, read from the registry alone: sessions created by hand under one
+        (a ledger of before card 131). They are no party; their cost is their session's (`tree_cost_usd`)."""
+        held = {s.id for s in reach.sessions}
+        found: dict[str, None] = {}
+        for s in reach.sessions:
+            found.update((n.id, None) for n in self._sessions.tree(s.id).sessions if n.id not in held)
+        return builtins.list(found)
 
     def instruments(self, key: str, party: str = "") -> CardInstruments:
         """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its
@@ -2574,7 +2564,10 @@ class Cards:
         below them) and those whose session wrote a line of its journal (a steward, an archivist), each with its sessions there, the newest
         first, its handler (`handler`, an agent id) at the head whenever it came after another. The sessions of no agent make a last entry,
         "Sans agent" (its id is empty)."""
-        seen = {s.id: s for s in self._reach(card).sessions}
+        reach = self._reach(card)
+        seen = {s.id: s for s in reach.sessions}
+        for sid in self._below(reach):  # a sub-session has no agent: "Sans agent"
+            seen[sid] = self._sessions.get(sid).session
         for ref in dict.fromkeys(e.actor.ref for e in journal if e.actor.kind == "session" and e.actor.ref not in seen):
             try:
                 seen[ref] = self._sessions.get(ref).session

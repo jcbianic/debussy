@@ -4,7 +4,7 @@ reads a file, uses a skill, edits a file, writes one and runs a command that fai
 then the result with the context window. `claude auth …` plays Claude Code's account (the page Compte); every run reports the quota (`rate_limit_event`), the probe's too.
 A prompt with a line `DELEGATE name=<n> title=<t> role=<r> brief=<text>` also delegates, as an agent would: it runs `debussy session tell
 --create --name <n> --title <t> --role <r> "<text>"`, the `debussy` first on its PATH, the instance's launcher, since its environment has no
-context of the instance (ADR 0075); it inherits DEBUSSY_SESSION_ID from its run, so the new session's owner is the one it runs in. A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates: `debussy agent delegate --to … --name … --brief …`. A line `ASSIGN_OR_ASK to=<agent> name=<n> ask=<text>` delegates, and when it is refused (exit 3) writes `ask` to the card's journal as a question. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
+context of the instance (ADR 0075); it inherits DEBUSSY_SESSION_ID from its run, so the new session's owner is the one it runs in. Session refuses it (FREE_SESSION) to a run that serves a brick above (a card's handler): only the Director's sessions use it. A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates: `debussy agent delegate --to … --name … --brief …`. A line `ASSIGN_OR_ASK to=<agent> name=<n> ask=<text>` delegates, and when it is refused (exit 3) writes `ask` to the card's journal as a question. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
 import json
 import os
 import re

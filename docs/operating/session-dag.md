@@ -40,7 +40,7 @@ stade et la phase (la brique Carte les posera plus tard), `land`, le *digest*, e
 En V5, une sous-session n'a pas à être devinée : c'est **une session comme une autre**, créée par une session.
 
 - Un run lancé reçoit `DEBUSSY_SESSION_ID` et `DEBUSSY_RUN_ID` (`session/runner.py`). Quand l'agent appelle
-  `debussy session tell --create …`, le CLI le reconnaît comme appelant (`cli/common.py`, `caller_of`) : la nouvelle session a cette
+  `debussy session tell --create …` (réservé aux sessions du Directeur ; une session d'une affectation délègue par `debussy agent delegate`, carte 131), le CLI le reconnaît comme appelant (`cli/common.py`, `caller_of`) : la nouvelle session a cette
   session pour **propriétaire** (`sessions.owner_*`). L'amendement de l'ADR 0013 fixe ce propriétaire à la création, par défaut la
   session appelante.
 - Tout ce qui est dit à une session est une ligne de `messages` : le texte exact, l'expéditeur (dérivé de l'appelant, jamais
@@ -172,8 +172,8 @@ Tree
 
 ### Annoter : titre et rôle
 
-- **À la création**, par l'agent lui-même ou par le CLI : `debussy session tell --create --title "…" --role implementer "…"`.
-  C'est le cas courant, celui où l'agent délègue.
+- **À la création**, par le CLI : `debussy session tell --create --title "…" --role implementer "…"`.
+  `--create` est réservé aux sessions du Directeur ; une session d'une affectation délègue par `debussy agent delegate` (carte 131).
 - **Après coup**, le titre seulement : un verbe `annotate` (`debussy session annotate --name X --title "…"`), permis au Directeur, au
   propriétaire et à la session elle-même (les droits de l'amendement de l'ADR 0013). Le rôle reste fixé à la création, comme le
   propriétaire, puisqu'il pourra porter des droits ou une définition d'agent. **Question au Directeur** : un sixième verbe est un

@@ -6,7 +6,7 @@ import { useBoardRecruits } from "./useBoardRecruits.ts";
 
 startEach(import.meta.url);
 
-const recruit = (agent: string) => ({ agent, agent_name: agent[0]!.toUpperCase() + agent.slice(1), posts: ["P"], working: false, has_face: false, missions: 0, reliefs: 0 });
+const recruit = (agent: string) => ({ agent, agent_name: agent[0]!.toUpperCase() + agent.slice(1), posts: ["P"], working: false, has_face: false, cards: 0, reliefs: 0 });
 const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
 const agent = (conversations: ReturnType<typeof talk>[], read_only = "declared") => ({ conversations, read_only });
 const AT = "GET /api/boards/flux/recruits/satie/conversations";
