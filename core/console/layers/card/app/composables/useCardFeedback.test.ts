@@ -139,3 +139,13 @@ test("the send is for the handler, else for the session that made the artifact, 
   assert.equal(none.result.to.value, "");
   await none.unmount();
 });
+
+test("the storage is read once mounted: the first render draws an empty buffer, as the server did", async () => {
+  fresh();
+  store.set(cardFeedbackStore("9"), JSON.stringify([item({ text: "Gardé" })]));
+  let first = -1;
+  const { result, unmount } = await mountComposable(() => { const r = use("9"); first = r.items.value.length; return r; });
+  assert.equal(first, 0, "nothing read in the setup");
+  assert.deepEqual(result.items.value.map((i) => i.text), ["Gardé"], "read once mounted");
+  await unmount();
+});

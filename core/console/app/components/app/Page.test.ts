@@ -217,7 +217,7 @@ test("a page that arrives from another card carries its move and is inert until 
     const { find, emitted } = await mount(Page, { move: "forward" }, slots);
     assert.equal(find(".page")!.getAttribute("data-move"), "forward");
     assert.equal(find(".page")!.hasAttribute("inert"), true);
-    assert.equal(emitted.arrived, undefined);
+    assert.equal(emitted.arrived?.length ?? 0, 0);
     await new Promise((r) => setTimeout(r, 90));
     assert.equal(find(".page")!.hasAttribute("data-move"), false);
     assert.equal(find(".page")!.hasAttribute("inert"), false);

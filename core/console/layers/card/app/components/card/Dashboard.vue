@@ -12,7 +12,7 @@ import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; join?: { chat: Chat | null; session: { status: string; archived: boolean } | null; busy: boolean; failure: string }; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; join?: { chat: Chat | null; session: { status: Parameters<typeof isOngoing>[0]; archived: boolean } | null; busy: boolean; failure: string }; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;

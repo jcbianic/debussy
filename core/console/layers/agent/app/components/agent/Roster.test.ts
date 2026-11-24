@@ -53,8 +53,8 @@ test("an agent on no place says so; two of the same name each say with whom", as
   const r = roster([agent("a1", { name: "Ravel" }), agent("b2", { name: "Ravel" })], [place("b:1", "Un", [holds("a1", "Build")])]);
   const { findAll } = await mount(Roster, { roster: r });
   const [a1, b2] = findAll("[data-test=agent-row]");
-  assert.match(text(a1!), /Même nom que b2/);
-  assert.match(text(b2!), /Même nom que a1/);
+  assert.match(text(a1!), /Même nom qu'un autre agent/);
+  assert.match(text(b2!), /Même nom qu'un autre agent/);
   assert.doesNotMatch(text(a1!), /Sur aucun lieu/);
   assert.match(text(b2!), /Sur aucun lieu/);
 });
