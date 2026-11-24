@@ -628,6 +628,19 @@ export function cardLinkState(state: string, { label }: Tongue) {
   return found ? { label: label(found.label), tone: found.tone } : null;
 }
 
+const LINK_SOURCES = new Map([
+  ["pull", { icon: "i-lucide-git-pull-request", label: tk("card.link.sources.pull") }],
+  ["notion", { icon: "i-debussy-notion", label: tk("card.link.sources.notion") }],
+  ["claude", { icon: "i-debussy-claude", label: tk("card.link.sources.claude") }],
+  ["link", { icon: "i-lucide-link", label: tk("card.link.sources.link") }],
+] as const);
+/** Where a link comes from, as the domain read it from its address (`LinkState.kind`): its icon and its label, always both; a source
+ *  this console does not know yet is a link. */
+export function cardLinkSource(kind: string, { label }: Tongue): { icon: string; label: string } {
+  const found = LINK_SOURCES.get(kind as "link") ?? LINK_SOURCES.get("link")!;
+  return { icon: found.icon, label: label(found.label) };
+}
+
 /** Where a link points, short: its host and path, without the scheme. */
 export const cardLinkWhere = (url: string) => url.replace(/^https:\/\//, "").replace(/\/$/, "");
 
@@ -815,10 +828,10 @@ export function cardLinkItems(shelf: Pick<CardShelf, "versions">): CardShelf["ve
   return shelf.versions.flatMap((v) => v.deposits.at(-1) ?? []).reverse();
 }
 
-/** The pull requests deposited on a card, the board's rule saying which links are (`LinkState.pull`), with what GitHub said of them. */
+/** The pull requests deposited on a card, the domain saying which links are (`LinkState.kind`), with what GitHub said of them. */
 export function cardPulls(groups: readonly CardGroup[], links: Readonly<Record<number, CardLinkState>>): { id: number; title: string; url: string; state: string }[] {
   return groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions).flatMap((v) => v.deposits.at(-1) ?? [])
-    .filter((d) => links[d.id]?.pull)
+    .filter((d) => links[d.id]?.kind === "pull")
     .map((d) => ({ id: d.id, title: links[d.id]!.title || d.name, url: d.url, state: links[d.id]!.state }));
 }
 

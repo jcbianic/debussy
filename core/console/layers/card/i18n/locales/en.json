@@ -48,10 +48,17 @@
     },
     "link": {
       "open": "Open",
+      "openAria": "Open {source}: {title} (new tab)",
       "states": {
         "open": "Open",
         "merged": "Merged",
         "closed": "Closed"
+      },
+      "sources": {
+        "pull": "GitHub PR",
+        "notion": "Notion",
+        "claude": "Claude",
+        "link": "Link"
       }
     },
     "rail": {

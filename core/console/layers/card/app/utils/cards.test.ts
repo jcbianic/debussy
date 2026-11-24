@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkSource, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -141,8 +141,21 @@ test("a pull request's state is said and tinted; a state GitHub did not give is 
   assert.equal(cardLinkState("toString", FR_TONGUE), null);
 });
 
+test("a link's source is said by its icon and its label, an unknown source as a link", () => {
+  const said = (kind: string) => cardLinkSource(kind, FR_TONGUE);
+  assert.deepEqual(["pull", "notion", "claude", "link"].map(said), [
+    { icon: "i-lucide-git-pull-request", label: "PR GitHub" },
+    { icon: "i-debussy-notion", label: "Notion" },
+    { icon: "i-debussy-claude", label: "Claude" },
+    { icon: "i-lucide-link", label: "Lien" },
+  ]);
+  assert.deepEqual(said("figma"), said("link"));
+  assert.deepEqual(said("toString"), said("link"));
+  assert.equal(cardLinkSource("pull", tongueOf("en")).label, "GitHub PR");
+});
+
 test("the states of the links are told by their line of the journal, and a link's address is shown short", () => {
-  assert.deepEqual(cardLinkStates([{ id: 3, pull: true, state: "open", title: "A" }, { id: 8, pull: false, state: "", title: "" }]), { 3: { id: 3, pull: true, state: "open", title: "A" }, 8: { id: 8, pull: false, state: "", title: "" } });
+  assert.deepEqual(cardLinkStates([{ id: 3, kind: "pull", state: "open", title: "A" }, { id: 8, kind: "link", state: "", title: "" }]), { 3: { id: 3, kind: "pull", state: "open", title: "A" }, 8: { id: 8, kind: "link", state: "", title: "" } });
   assert.equal(cardLinkWhere("https://github.com/acme/produit/pull/12/"), "github.com/acme/produit/pull/12");
 });
 
@@ -417,24 +430,25 @@ const linkType = { type: "pr", label: "La PR", form: "link", count: 1, versions:
 const fileType = { type: "framing", label: "Le cadrage", form: "file", count: 2, versions: [{ n: 1, deposits: [{ id: 3, at: "2026-11-14T10:00:00Z" }] }, { n: 2, deposits: [{ id: 5, at: "2026-11-14T11:00:00Z" }] }] };
 const railGroups = [{ label: "", types: [fileType, linkType] }] as unknown as CardGroup[];
 
-test("a pull request is a link the board says is one, with its title from GitHub", () => {
+test("a pull request is a link the domain says is one, with its title from GitHub", () => {
   assert.deepEqual(cardPulls(railGroups, {}), []);
-  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, pull: true, state: "open", title: "Le rail" } }), [{ id: 7, title: "Le rail", url: "https://x/pull/7", state: "open" }]);
-  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, pull: false, state: "", title: "" } }), []);   // a link that is no pull request
+  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, kind: "pull", state: "open", title: "Le rail" } }), [{ id: 7, title: "Le rail", url: "https://x/pull/7", state: "open" }]);
+  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, kind: "link", state: "", title: "" } }), []);   // a link that is no pull request
+  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, kind: "notion", state: "", title: "" } }), []);   // nor a page of Notion
 });
 
 test("a pull request address deposited twice is one pull, read by its last deposit; the open one is the first open, not the latest", () => {
   const dep = (id: number, url: string) => ({ id, type: "pr", name: url, url, at: "" });
   const type = { type: "pr", label: "La PR", form: "link", count: 3, versions: [{ n: 1, deposits: [dep(1, "https://x/pull/1"), dep(2, "https://x/pull/1")] }, { n: 2, deposits: [dep(3, "https://x/pull/3")] }] };
   const groups = [{ label: "", types: [type] }] as unknown as CardGroup[];
-  const read = { 1: { id: 1, pull: true, state: "closed", title: "" }, 2: { id: 2, pull: true, state: "open", title: "Un" }, 3: { id: 3, pull: true, state: "merged", title: "Trois" } };
+  const read = { 1: { id: 1, kind: "pull", state: "closed", title: "" }, 2: { id: 2, kind: "pull", state: "open", title: "Un" }, 3: { id: 3, kind: "pull", state: "merged", title: "Trois" } };
   assert.deepEqual(cardPulls(groups, read).map((p) => [p.id, p.state]), [[2, "open"], [3, "merged"]]);
   const card = { card: { archived_at: null }, activity: { word: "running" }, awaited: [], groups } as Record<string, unknown> as never;
   assert.deepEqual(cardRailAction(card, read, FR_TONGUE), { label: "Ouvrir la PR", href: "https://x/pull/1" });
 });
 
 test("the rail offers the gesture that is waited for: answer, decide, else open the pull request; none for an archived card", () => {
-  const open = { 7: { id: 7, pull: true, state: "open", title: "" } };
+  const open = { 7: { id: 7, kind: "pull", state: "open", title: "" } };
   const card = (word: string, archived_at: string | null = null) => ({ card: { archived_at }, activity: { word }, awaited: [], groups: railGroups }) as Record<string, unknown> as never;
   assert.equal(cardRailAction(card("running"), {}, FR_TONGUE), null);
   assert.deepEqual(cardRailAction(card("running"), open, FR_TONGUE), { label: "Ouvrir la PR", href: "https://x/pull/7" });

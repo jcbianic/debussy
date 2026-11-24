@@ -95,7 +95,7 @@ from functools import partial
 from pathlib import Path
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, versions
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
 from debussy.card import journal as j
@@ -895,20 +895,24 @@ class Cards:
         return self._worksite.changes(d.branch(c.id), clones)
 
     def links(self, key: str) -> CardLinks:
-        """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for each address, what
-        GitHub says now of it, read on demand with the lock released (`pulls`): a link it cannot say anything of (not a pull
-        request, no `gh`) comes with no state. The state is not kept: it would go stale."""
+        """Every link deposited on the card, with its source read from its address (a pull request by the module Git's rule, the
+        others by the module Artefact's) and, for each pull request's address, what GitHub says now of it, read on demand with the
+        lock released (`pull`): no other address leaves Debussy, and a pull request GitHub cannot say (no `gh`) comes with no state.
+        Neither is kept: the source is read at each look, the state would go stale."""
         with self._lock:
             c = self._need(key)
             held = self._held(c.id)
         deposits = [(n, a.deposit) for n, a in held.items() if a.deposit.url]
-        read: dict[str, Pull | None] = {}  # each address asked once
+        read: dict[str, Pull | None] = {}  # each pull request asked once
         links = []
         for n, x in deposits:
-            if x.url not in read:
-                read[x.url] = self._worksite.pull(x.url)
-            p = read[x.url]
-            links.append(LinkState(id=n, pull=is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
+            kind = "pull" if is_pull(x.url) else link_kind(x.url)
+            p = None
+            if kind == "pull":
+                if x.url not in read:
+                    read[x.url] = self._worksite.pull(x.url)
+                p = read[x.url]
+            links.append(LinkState(id=n, kind=kind, state=p.state if p else "", title=p.title if p else ""))
         return CardLinks(links=links)
 
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
