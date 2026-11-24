@@ -1,0 +1,68 @@
+"""`Sessions.states`: what a brick above reads of many sessions at once (their status, their messages, their trees), in one read,
+whatever their number, and the same as `find` says of them."""
+
+from debussy.kernel.caller import DIRECTOR
+from debussy.session import SessionState, Start, Tell
+
+
+def queries(world, act) -> list[str]:
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        act()
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    return [s for s in sent if s.lstrip().upper().startswith(("SELECT", "WITH"))]
+
+
+def make(world, name: str, owner: str = "", cost: float = 0.0):
+    told = world.sessions.tell(Tell(name=name, text="x", owner=owner, role="lead", start=Start(cwd="/w")), DIRECTOR)
+    if cost:
+        world.agent.finish(told.run, cost=cost)
+        world.sessions.sweep()
+    return world.sessions.get(name).session
+
+
+def test_a_state_says_what_find_says_of_a_session_and_of_its_tree(world):
+    top = make(world, "top", "ticket:1")
+    sub = world.sessions.tell(Tell(name="sub", text="y", owner=f"session:{top.name}", role="sub", start=Start(cwd="/w")), DIRECTOR)
+    assert sub.run
+    world.sessions.tell(Tell(owner=f"session:{top.name}", role="sub", text="encore"), DIRECTOR)  # waits behind the run
+    [seen] = world.sessions.find(owner="ticket:1")
+    got = world.sessions.states([top.id])[top.id]
+    assert isinstance(got, SessionState)
+    for field in (
+        "id",
+        "name",
+        "owner",
+        "role",
+        "status",
+        "started_at",
+        "ended_at",
+        "archived",
+        "pending",
+        "pending_since",
+        "tree_active",
+        "tree_pending",
+        "tree_cost_usd",
+        "failure",
+        "cut_at",
+        "label",
+        "live",
+    ):
+        assert getattr(got, field) == getattr(seen, field), field
+    assert (got.tree_active, got.tree_pending) == (1, 1)
+
+
+def test_an_unknown_id_is_left_out_and_no_id_reads_nothing(world):
+    assert world.sessions.states([]) == {}
+    assert queries(world, lambda: world.sessions.states([])) == []
+    assert world.sessions.states(["nope"]) == {}
+
+
+def test_the_queries_of_states_do_not_depend_on_the_number_of_sessions(world):
+    ids = [make(world, f"s{n}", f"ticket:{n}", cost=1.0).id for n in range(2)]
+    few = len(queries(world, lambda: world.sessions.states(ids)))
+    ids += [make(world, f"t{n}", f"ticket:{n + 9}", cost=1.0).id for n in range(6)]
+    assert len(queries(world, lambda: world.sessions.states(ids))) == few
+    assert len(world.sessions.states(ids)) == 8

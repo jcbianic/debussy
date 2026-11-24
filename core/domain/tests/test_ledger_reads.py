@@ -155,3 +155,22 @@ def test_the_costs_of_an_agent_scan_no_table_that_grows(world):
         world.sessions.sweep()
     world.at = "2026-11-12T10:00:00Z"
     assert scans(world, lambda: world.assignments.costs("lead")) == []
+
+
+def test_the_board_and_the_line_scan_no_table_that_grows(world):
+    """A board's column and the engine's line read what works for the cards through `Assignments.reach`, by the owner indexes."""
+    world.at = "2026-11-19T10:00:00Z"
+    world.define(
+        "col",
+        BOARD.replace('[[states]]\nid = "framing"', '[[states]]\nid = "framing"').replace(
+            'id = "spike"\nlabel = "Essai"', 'id = "spike"\nlabel = "Essai"\nhandler = "card-handler"'
+        ),
+    )
+    for n in range(3):
+        card = world.cards.create(NewCard(title=f"Carte {n}", board="col")).id
+        owner = world.cards.get(str(card)).handler.owner
+        for level in range(3):
+            told = world.assignments.tell(AssignmentTell(name=f"d{n}-{level}", text="x", birth=Birth(role="helper", owner=owner)), DIRECTOR)
+            owner = f"assignment:{world.assignments.get(told.name).assignment.id}"
+    assert scans(world, lambda: world.cards.on_board("col")) == []
+    assert scans(world, lambda: world.cards._pass.line("col", world.cards._cycle_for("col"))) == []

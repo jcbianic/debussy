@@ -93,6 +93,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
+from typing import Protocol
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
@@ -105,8 +106,8 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Reply, clipped, in_order, stage_outcome, task_outcome
-from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
+from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Lent, Reply, clipped, in_order, stage_outcome, task_outcome
+from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
     AgentAtWork,
@@ -1788,21 +1789,17 @@ class Cards:
             aside = self._store.paused(c.id for c in found)
             kids = self._store.sub_states(c.id for c in found)  # their sub-cards, by parent: read once for the page
             names = self._names(c.requester for c in found)
-            direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
             kept = self._store.watched(board)
             told = self._store.told("watch", (c.id for c in found))
             staged = self._store.told("stage", (c.id for c in found))
             off = self._store.off(board)
             missed = self._missed(found, cycles)
-        assignments = self._agents.owned_by(owners)
+        assignments = self._agents.reach(
+            owners, MAX_DELEGATION_DEPTH
+        )  # the sessions given to a card by hand, its assignments', its delegations'
         now = self._clock()
-        delegated = {
-            o: [s for _, _, mine in x for s in mine] for o, x in self._pass.delegations(assignments).items()
-        }  # in no session's tree
-        owned = {
-            o: sorted([*(s for s in direct if s.owner == o), *assignments[o].sessions], key=lambda s: s.started_at, reverse=True)
-            for o in owners
-        }
+        delegated = {o: x.below() for o, x in assignments.items()}  # in no session's tree
+        owned = {o: sorted([*assignments[o].direct, *assignments[o].sessions], key=lambda s: s.started_at, reverse=True) for o in owners}
         known = {s.id: int(o.removeprefix("card:")) for o in owners for s in [*owned[o], *delegated[o]]}
         jobs = self._jobs(known)  # the queue, read with the lock released
         agent_names = self._agents.agent_names({s.role for o in owners for s in [*owned[o], *delegated[o]] if s.role})  # once for the page
@@ -2556,7 +2553,7 @@ class Cards:
     # --------------------------------------------------------------------------------------------------------------- internals
 
     @staticmethod
-    def _own_cost(sessions: Sequence[SessionView], below: Sequence[SessionView]) -> float:
+    def _own_cost(sessions: Sequence[Lent], below: Sequence[Lent]) -> float:
         """What a card's own work cost: the trees of the sessions it holds (given by hand, its assignments') and of the delegations
         below them, which are in no session's tree."""
         return sum(s.tree_cost_usd for s in [*sessions, *below])
@@ -2571,14 +2568,9 @@ class Cards:
         need = sorted({i for i in [*(c.id for c in cards), *(k for ks in kids.values() for k in ks)] if i not in have})
         if need:
             owners = [d.owner(i) for i in need]
-            with self._lock:
-                direct = self._sessions.find(owners=owners, archived=None)
-            assigned = self._agents.owned_by(owners)
-            delegated = self._pass.delegations(assigned)
+            reach = self._agents.reach(owners, MAX_DELEGATION_DEPTH)
             for i, o in zip(need, owners, strict=True):
-                have[i] = self._own_cost(
-                    [*(s for s in direct if s.owner == o), *assigned[o].sessions], [s for _, _, mine in delegated[o] for s in mine]
-                )
+                have[i] = self._own_cost([*reach[o].direct, *reach[o].sessions], reach[o].below())
         return {c.id: round(have[c.id] + sum(have[k] for k in kids.get(c.id, ())), 6) for c in cards}
 
     def _reach(self, card: int) -> _Reach:
@@ -2812,8 +2804,8 @@ class Cards:
         journal: Sequence[Entry],
         held: Mapping[int, Artifact],
         facts: Facts,
-        owned: Sequence[SessionView],
-        handler: SessionView | None,
+        owned: Sequence[Lent],
+        handler: Lent | None,
         cycles: Cycles | None,
         type: CardTypeView | None,
         awaited: Sequence[DecisionView],
@@ -2824,7 +2816,7 @@ class Cards:
         paused: bool = False,
         spoke: str = "",
         pause: tuple[str, str] | None = None,
-        below: Sequence[SessionView] = (),
+        below: Sequence[Lent] = (),
         kept: str = "",
         told: tuple[str, ...] | None = None,
         jobs: Sequence[Job] = (),
@@ -3037,9 +3029,18 @@ def _last_recap(journal: Sequence[Entry]) -> Entry | None:
     return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
 
 
-def _agent_of(a: AssignmentView | None) -> str:
+def _agent_of(a: _Playing | None) -> str:
     """The agent that plays the card's handler: the role of its assignment, when that has a current session (empty: none)."""
     return a.role if a is not None and a.current is not None else ""
+
+
+class _Playing(Protocol):
+    """An assignment as `_agent_of` reads it: its role, and its current session."""
+
+    @property
+    def role(self) -> str: ...
+    @property
+    def current(self) -> object | None: ...
 
 
 def _text(file: Path) -> str:

@@ -109,6 +109,8 @@ from debussy.agent.views import (
     Place,
     PostComparison,
     PostWork,
+    Reach,
+    Reached,
     Reworded,
     Rewording,
     RunsToSolve,
@@ -126,7 +128,7 @@ from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import FILE, Upstream
-from debussy.session import Attachment, Effort, Kit, LaunchTerms, Sessions, SessionView, Start, Tell, Told
+from debussy.session import Attachment, Effort, Kit, LaunchTerms, Sessions, SessionState, SessionView, Start, Tell, Told
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
@@ -1203,6 +1205,44 @@ class Assignments:
             result[text] = Owned(assignments=assignments, sessions=sorted(theirs, key=lambda s: s.started_at, reverse=True))
         return result
 
+    def reach(self, owners: Sequence[str], depth: int) -> dict[str, Reach]:
+        """What works for each of `owners`, from the ledger alone (`Reach`): the sessions given to it by hand, its assignments and the
+        delegations below them, down to `depth` levels (0 to `depth` - 1), their sessions as `Sessions.states` reads them, in a number of
+        reads that depends on neither the owners nor the levels. The current session of an owner's own assignment carries its
+        label (`labels`), the others their name: what a card's handler shows."""
+        parsed = self._owners(dict.fromkeys(owners))
+        with self._lock:
+            found, links = self._store.reach(list(parsed.items()), depth) if parsed else ([], [])
+        states = self._sessions.states({sid for _, _, sid in links})
+        held: dict[str, dict[int | None, list[SessionState]]] = {o: {} for o in parsed}
+        for root, aid, sid in links:
+            held[root].setdefault(aid, []).append(states[sid])
+        mine = {o: d.reached_order([_Reaching(o, level, parent, a) for r, level, parent, a in found if r == o]) for o in parsed}
+        own = {a.key for x in mine.values() for a in x if a.depth == 0}
+        said = self.labels(sorted(own)) if own else {}  # one ask for every owner: only the sessions its own assignments hold
+        result: dict[str, Reach] = {}
+        for root, reaching in mine.items():
+            reached = []
+            for a in reaching:
+                sessions = held[root].get(a.id, [])
+                if a.depth == 0 and (current := d.held(sessions, a.listed.entry.role)) is not None and a.key in said:
+                    sessions = [replace(s, label=said[a.key]) if s is current else s for s in sessions]
+                reached.append(
+                    Reached(
+                        depth=a.depth,
+                        key=a.key,
+                        name=a.listed.entry.name,
+                        role=a.listed.entry.role,
+                        archived=a.listed.sessions > 0 and a.listed.live == 0,
+                        id=a.id,
+                        born_at=a.born_at,
+                        parent=a.parent,
+                        sessions=tuple(sessions),
+                    )
+                )
+            result[root] = Reach(direct=tuple(held[root].get(None, ())), assignments=tuple(reached))
+        return result
+
     # --------------------------------------------------------------------------------------------------------------- internals
 
     def _file(self, id: str) -> str:
@@ -1611,6 +1651,28 @@ class _Organisation:
 
 
 _GOING = ("starting", "running")
+
+
+@dataclass(frozen=True)
+class _Reaching:
+    """An assignment reached below an owner, as `model.reached_order` reads it."""
+
+    root: str
+    depth: int
+    parent: str
+    listed: Listed
+
+    @property
+    def key(self) -> str:
+        return _own(self.listed)
+
+    @property
+    def id(self) -> int:
+        return self.listed.entry.id or 0
+
+    @property
+    def born_at(self) -> str:
+        return self.listed.entry.born_at
 
 
 def _own(a: Listed) -> str:

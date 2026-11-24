@@ -11,11 +11,11 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Reach
 from debussy.board import Boards, Posting, RoutineView, Rules, post_of
 from debussy.card import journal as j
 from debussy.card import model as d
-from debussy.card.model import TARGET_PROOF, CardEntry, Proof, Summons, Wake, announced, reunited, staged, targeted, watched, woken
+from debussy.card.model import TARGET_PROOF, CardEntry, Lent, Proof, Summons, Wake, announced, reunited, staged, targeted, watched, woken
 from debussy.card.store import CardStore
 from debussy.card.views import CardView, Released, RoutineState
 from debussy.cycle import Cycles, Facts, Gap
@@ -128,9 +128,10 @@ class Pass:
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
             aside = self._store.paused(c.id for c in live)
-        assignments = self._agents.owned_by([f"card:{c.id}" for c in live])
-        below = {o: [s for _, _, sessions in x for s in sessions] for o, x in self.delegations(assignments).items()}
-        turns = self.turns(self._boards.capacity(board), self._boards.paused(board), cycles, live, assignments, aside, below)
+        reach = self._agents.reach([f"card:{c.id}" for c in live], MAX_DELEGATION_DEPTH)
+        turns = self.turns(
+            self._boards.capacity(board), self._boards.paused(board), cycles, live, reach, aside, {o: x.below() for o, x in reach.items()}
+        )
         return turns, {c.id: c for c in live}
 
     def delegations(self, owned: Mapping[str, Any]) -> dict[str, builtins.list[tuple[int, AssignmentView, builtins.list[SessionView]]]]:
@@ -156,9 +157,9 @@ class Pass:
         paused: bool,
         cycles: Cycles,
         cards: Sequence[CardEntry],
-        assignments: Mapping[str, Any],
+        assignments: Mapping[str, Reach],
         aside: Iterable[int] = (),
-        below: Mapping[str, Sequence[SessionView]] = {},
+        below: Mapping[str, Sequence[Lent]] = {},
     ) -> d.Turns:
         """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an
         end state, put `aside` by the Director (it neither works nor waits: ADR 0059) or whose type gives no handler holds no place; one whose handler has a session works (or has a sub-session with

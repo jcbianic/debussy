@@ -506,6 +506,39 @@ class SessionStore:
             for r in rows
         ]
 
+    def states(self, ids: Iterable[str]) -> list[Listed]:
+        """The sessions of these ids as a brick above reads what works and what waits (`SessionState`): the entry, the messages that wait,
+        why the last run failed or was cut, and the trees; no counts of runs, no names. One read of the sessions by their key, the
+        subqueries on their last run and their pending messages alone, then the trees."""
+        found = sorted({*ids})
+        if not found:
+            return []
+        rows = self._db.execute(
+            "SELECT s.*, r.result AS last_result, r.missing AS last_missing, r.status AS last_status, r.rate_limits AS last_rate_limits,"
+            " r.ended_at AS last_ended_at,"
+            " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
+            " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS pending_since"
+            " FROM sessions s LEFT JOIN runs r ON r.session_id = s.id AND r.n = (SELECT MAX(x.n) FROM runs x WHERE x.session_id = s.id)"
+            " WHERE s.id IN (SELECT value FROM json_each(?))",
+            (json.dumps(found),),
+        ).fetchall()
+        trees = self.trees([r["id"] for r in rows])
+        return [
+            Listed(
+                _load(SessionEntry, r),
+                pending=r["n_pending"],
+                pending_since=r["pending_since"],
+                failure=r["last_result"] if r["last_missing"] else "",
+                cut_at=(r["last_ended_at"] or "")
+                if cut_by_quota(r["last_status"] or "", r["last_rate_limits"] or "", r["last_missing"] or "")
+                else "",
+                tree_active=trees[r["id"]][0],
+                tree_pending=trees[r["id"]][1],
+                tree_cost=trees[r["id"]][2],
+            )
+            for r in rows
+        ]
+
     def trees(self, ids: list[str]) -> dict[str, tuple[int, int, float]]:
         """What the tree of each of these sessions does and costs: how many sessions below it (archived ones too) are in a run, how
         many have a message waiting for a place, and what the whole tree cost, itself included. One recursive query."""

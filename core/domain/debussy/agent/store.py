@@ -143,8 +143,7 @@ SCHEMA_V12 = """
 # An agent's sessions, counted and summed, and what an agent owner is called. The owner is found by its primary key (`CAST(.. AS INTEGER)`
 # reads a numeric prefix, so the text equality keeps only the canonical references).
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
-_LISTED = f"""
-    SELECT a.*,
+_COLUMNS = f"""
       (SELECT COUNT(*) FROM sessions s WHERE {_OWN}) AS n_sessions,
       (SELECT COUNT(*) FROM sessions s WHERE {_OWN} AND s.archived_at IS NULL) AS n_live,
       (SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN}) AS cost,
@@ -152,6 +151,7 @@ _LISTED = f"""
     FROM assignments a
     LEFT JOIN assignments o ON a.owner_kind = 'assignment' AND o.id = CAST(a.owner_ref AS INTEGER)
       AND CAST(o.id AS TEXT) = a.owner_ref"""
+_LISTED = f"SELECT a.*, {_COLUMNS}"
 _PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 # The tree of each assignment given (a JSON list of ids): its delegations at any depth (`d`), then their sessions and every sub-session
@@ -166,6 +166,19 @@ _TREE = """
         WHERE d.depth < 64),
       t(root, id, depth) AS (SELECT d.root, s.id, 0 FROM d CROSS JOIN sessions s ON s.owner_kind = 'assignment' AND s.owner_ref = d.ref
         UNION SELECT t.root, s.id, t.depth + 1 FROM t CROSS JOIN sessions s ON s.owner_kind = 'session' AND s.owner_ref = t.id WHERE t.depth < 64)"""
+
+
+# What an owner reaches (`reach`): its assignments (`d`, depth 0) and the delegations below them, down to a depth given, each row keeping
+# the owner it was reached from (`root`, as the caller wrote it) and its parent; `d` is materialized and each step reads through the
+# owner indexes, as `_TREE`. `p`: the owners, a JSON list of [root, kind, ref].
+_REACH = """
+    WITH RECURSIVE
+      p(root, kind, ref) AS (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?)),
+      d(root, id, ref, parent, depth) AS MATERIALIZED (
+        SELECT p.root, a.id, CAST(a.id AS TEXT), '', 0 FROM p CROSS JOIN assignments a ON a.owner_kind = p.kind AND a.owner_ref = p.ref
+        UNION SELECT d.root, c.id, CAST(c.id AS TEXT), 'assignment:' || d.ref, d.depth + 1 FROM d CROSS JOIN assignments c
+          ON c.owner_kind = 'assignment' AND c.owner_ref = d.ref
+        WHERE d.depth < ?)"""
 
 
 def _caller(kind: str, ref: str) -> Caller:
@@ -342,6 +355,25 @@ class AssignmentStore:
             )
             for r in rows
         ]
+
+    def reach(
+        self, owners: Sequence[tuple[str, Owner]], depth: int
+    ) -> tuple[list[tuple[str, int, str, Listed]], list[tuple[str, int | None, str]]]:
+        """What each owner (`root`, its owner) reaches down to `depth` levels (0 for its own assignments): its assignments, as
+        `(root, depth, parent, listed)`, and the sessions of those assignments and those given to the owner by hand, archived ones
+        too, newest first, as `(root, assignment id or None, session id)`. Two reads, whatever the number of owners and levels."""
+        given = json.dumps([[root, o.kind, o.ref] for root, o in owners])
+        found = self._db.execute(
+            f"{_REACH} SELECT d.root, d.depth, d.parent, a.*, {_COLUMNS} JOIN d ON d.id = a.id", (given, depth - 1)
+        ).fetchall()
+        links = self._db.execute(
+            f"{_REACH} SELECT d.root AS root, d.id AS aid, s.id AS sid, s.started_at AS at, s.rowid AS n FROM d CROSS JOIN sessions s"
+            " ON s.owner_kind = 'assignment' AND s.owner_ref = d.ref"
+            " UNION ALL SELECT p.root, NULL, s.id, s.started_at, s.rowid FROM p CROSS JOIN sessions s ON s.owner_kind = p.kind AND s.owner_ref = p.ref"
+            " ORDER BY at DESC, n DESC",
+            (given, depth - 1),
+        ).fetchall()
+        return [(r["root"], r["depth"], r["parent"], _load(r)) for r in found], [(r["root"], r["aid"], r["sid"]) for r in links]
 
     def measured(self, ids: Sequence[int]) -> dict[int, tuple[float, list[tuple[str, str | None]]]]:
         """For each assignment, what its tree cost (its sessions, their sub-sessions, its delegations' at any depth) and its runs, as
