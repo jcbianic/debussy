@@ -59,22 +59,15 @@ export function useCardDecidePanel() {
     toast.add({ id: "card-decide-verdict", title: t("card.decide.nothingLeft"), description: said, duration: 3000 });
     await go(0);
   };
-  /** Freezes the card (no reason), then goes on to the next, or closes when none is left; a refusal stays on the card, in `failure`. */
+  /** Freezes the card (no reason), then goes on to the next, or closes when none is left, with no toast; a refusal stays on the card, in `failure`. */
   const freezing = useAct();
   const freeze = async () => {
     const n = id.value;
     if (!n) return;
-    const frozen = detail.value?.card;
     const gone = next.value;
     if (!(await freezing.run(async () => { await api.pause(String(n), ""); await awaiting.refresh(); }))) return;
-    const said = t("card.decide.frozen", { n });
-    if (gone) {
-      toast.add({ id: "card-decide-verdict", title: said, duration: 3000, actions: frozen ? [{ label: t("card.decide.seeCard"), to: cardPath(frozen) }] : [] });
-      await advance(gone.card.id);
-      return;
-    }
-    toast.add({ id: "card-decide-verdict", title: said, duration: 3000 });
-    await go(0);
+    if (gone) await advance(gone.card.id);
+    else await go(0);
   };
   /** Leaves this card for the next, undecided. */
   const skip = async () => { if (next.value) await advance(next.value.card.id); };

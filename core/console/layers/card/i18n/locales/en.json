@@ -672,7 +672,6 @@
       "seeCard": "See the card",
       "freeze": "Freeze",
       "freezeHint": "Freeze the card and move on to the next",
-      "frozen": "Card #{n} frozen",
       "nothingLeft": "Nothing left to decide on this board.",
       "reading": "Reading the card…",
       "about": "{board} · card {n}",

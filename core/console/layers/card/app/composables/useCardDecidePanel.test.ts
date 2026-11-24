@@ -175,7 +175,7 @@ test("the texts read are those of the markdown and text pieces of the whole card
   await unmount();
 });
 
-test("« Geler » freezes the card, then moves on to the next one, and a toast says it", async () => {
+test("« Geler » freezes the card, then moves on to the next one, silently", async () => {
   gateway.on("GET /api/cards/1", detail());
   gateway.on("GET /api/cards/2", detail({ card: { ...detail().card, id: 2 } }));
   gateway.on("POST /api/cards/1/pause", {});
@@ -187,7 +187,7 @@ test("« Geler » freezes the card, then moves on to the next one, and a toast s
   await settle();
   assert.deepEqual(gateway.to("POST /api/cards/1/pause").map((c) => c.body), [{ reason: "" }]);
   assert.equal(nuxt.route.query.decide, "2");
-  assert.deepEqual(nuxt.toasts.map((t) => [t.title, t.actions?.map((a) => a.to)]), [["Carte #1 gelée", ["/cards/1"]]]);
+  assert.deepEqual(nuxt.toasts, []);
   await unmount();
 });
 
@@ -203,7 +203,7 @@ test("« Geler » on the last card to decide closes the panel", async () => {
   await settle();
   assert.equal(result.open.value, false);
   assert.deepEqual({ ...nuxt.route.query }, { q: "tri" });
-  assert.deepEqual(nuxt.toasts.map((t) => t.title), ["Carte #1 gelée"]);
+  assert.deepEqual(nuxt.toasts, []);
   await unmount();
 });
 
