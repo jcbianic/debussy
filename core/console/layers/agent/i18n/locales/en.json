@@ -161,7 +161,6 @@
       "histogram": "Distribution of the runs per resolved mission"
     },
     "missions": {
-      "more": "Show {n} more · {left} left",
       "unreadable": "Cannot read this agent's missions."
     },
     "delegations": {

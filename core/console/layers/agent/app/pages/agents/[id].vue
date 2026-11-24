@@ -6,7 +6,7 @@
 // file now, and the learnings themselves), its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), the comparison (useAgentComparisons, read once when its tab is first shown, its count carried by the page), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
 // it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers, for any agent, « En discuter avec le steward » (his discussions about it with the instance's steward) and « Apprendre de ses missions ». It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
-import { AGENT_COMMANDS, DELEGATIONS_PAGE, MISSIONS_PAGE, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
+import { AGENT_COMMANDS, DELEGATIONS_PAGE, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 const copy = useCopyId();
 const owners = useOwners();   // how the shell shows whom a mission works for
@@ -74,7 +74,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <BaseFold v-if="data.discussions.length" name="agent-discussions" :title="$t('agent.discussions.title')" icon="i-lucide-crown" :count="data.discussions.length">
         <AgentDiscussions :discussions="data.discussions" @open="discuss.show" />
       </BaseFold>
-      <AgentMissions :missions="missions.data.value" :count="data.counts.missions" :error="!!missions.error.value" :busy="missions.busy.value" :failed="missions.failed.value" :owners="owners" :page="MISSIONS_PAGE" @more="missions.more" />
+      <AgentMissions :missions="missions.data.value" :count="data.counts.missions" :error="!!missions.error.value" :owners="owners" :at="missions.at.value" @page="missions.show" @size="missions.resize" />
     </template>
     <template v-else-if="tab === 'delegations'">
       <AgentDelegations :given="delegations.data.value?.given" :received="delegations.data.value?.received" :counts="data.counts" :error="!!delegations.error.value" :busy="delegations.busy.value" :failed="delegations.failed.value" :owners="owners" :page="DELEGATIONS_PAGE" @more="delegations.more" />

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import type { AgentAssignments } from "../utils/assignments.ts";
 import { useAgentMissions } from "./useAgentMissions.ts";
 
@@ -11,46 +11,55 @@ const rows = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({
 const answer = (all: number) => (req: { query?: Record<string, string> }) => {
   const offset = Number(req.query?.offset ?? 0);
   const limit = Number(req.query?.limit ?? 50);
-  return { assignments: rows(all - offset, Math.min(limit, all - offset)), total: all } as unknown as AgentAssignments;
+  return { assignments: rows(all - offset, Math.max(0, Math.min(limit, all - offset))), total: all } as unknown as AgentAssignments;
 };
 const route = "GET /api/agents/lead/assignments";
+const queries = () => gateway.to(route).map((r) => r.query);
 
-test("the newest 50 are read, among its own, when the tab is first shown, and a tab read is not read again", async () => {
+test("the page the address says is read, among its own, once the tab is shown; hidden, nothing is read", async () => {
+  nuxt.route.query = { page: "3", size: "25" };
   gateway.on(route, answer(120) as never);
   const shown = ref(false);
   const { result, unmount } = await mountComposable(() => useAgentMissions(ref("lead"), shown));
   await settle();
-  assert.equal(gateway.to(route).length, 0);   // hidden: nothing read
+  assert.equal(gateway.to(route).length, 0);
   shown.value = true;
   await settle();
-  assert.deepEqual(gateway.to(route).map((r) => r.query), [{ among: "own", limit: 50, offset: 0 }]);
-  assert.equal(result.data.value?.assignments.length, 50);
+  assert.deepEqual(queries(), [{ among: "own", limit: 25, offset: 50 }]);
   assert.equal(result.data.value?.total, 120);
+  await unmount();
+});
+
+test("changing page reads again; coming back to the tab at the page already read does not", async () => {
+  nuxt.route.query = {};
+  gateway.on(route, answer(120) as never);
+  const shown = ref(true);
+  const { result, unmount } = await mountComposable(() => useAgentMissions(ref("lead"), shown));
+  await settle();
+  await result.show(2);
+  await settle();
+  assert.deepEqual(queries().at(-1), { among: "own", limit: 50, offset: 50 });
+  assert.equal(gateway.to(route).length, 2);
   shown.value = false;
   await settle();
   shown.value = true;
   await settle();
-  assert.equal(gateway.to(route).length, 1);
+  assert.equal(gateway.to(route).length, 2);
   await unmount();
 });
 
-test("`more` appends the next page, and a page that cannot be read leaves the list as it is and says so", async () => {
-  let down = false;
-  gateway.on(route, ((req: { query?: Record<string, string> }) => { if (down) throw new Error("down"); return answer(120)(req); }) as never);
-  const { result, unmount } = await mountComposable(() => useAgentMissions(ref("lead"), ref(true)));
+test("a page beyond the last is brought back to it", async () => {
+  nuxt.route.query = { page: "9", size: "25" };
+  gateway.on(route, answer(60) as never);
+  const { unmount } = await mountComposable(() => useAgentMissions(ref("lead"), ref(true)));
   await settle();
-  await result.more();
-  assert.deepEqual(gateway.to(route).map((r) => r.query).at(-1), { among: "own", limit: 50, offset: 50 });
-  assert.equal(result.data.value?.assignments.length, 100);
-  down = true;
-  await result.more();
-  assert.equal(result.failed.value, true);
-  assert.equal(result.data.value?.assignments.length, 100);
-  assert.equal(result.busy.value, false);
+  assert.equal(nuxt.route.query.page, "3");
+  assert.deepEqual(queries().at(-1), { among: "own", limit: 25, offset: 50 });
   await unmount();
 });
 
-test("an unreadable tab says so, and reload reads the first page again when shown, else when next shown", async () => {
+test("an unreadable tab says so, and reload reads the page again when shown, else when next shown", async () => {
+  nuxt.route.query = {};
   let down = true;
   gateway.on(route, ((req: { query?: Record<string, string> }) => { if (down) throw new Error("down"); return answer(2)(req); }) as never);
   const shown = ref(true);
