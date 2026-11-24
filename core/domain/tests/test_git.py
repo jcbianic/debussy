@@ -467,6 +467,57 @@ def test_a_folder_has_a_version_a_shallow_copy_fetches_an_older_commit_and_says_
     assert changes(copy, first, second, "")[0].startswith("diff --git a/skills/tdd/SKILL.md")
 
 
+@pytest.fixture
+def git_runs(monkeypatch):
+    """The processes started from now on, counted: `subprocess.run` wrapped."""
+    runs: list[object] = []
+    real = subprocess.run
+
+    def counted(argv, *args, **kw):
+        runs.append(argv)
+        return real(argv, *args, **kw)
+
+    monkeypatch.setattr(subprocess, "run", counted)
+    return runs
+
+
+def test_a_revision_read_twice_starts_no_git_the_second_time(tmp_path, git_runs):
+    copy, _, second, _ = a_library(tmp_path)
+    git_runs.clear()  # the copy's own clone is no read
+    reads = [None, f"{second}:skills/tdd", f"{second}^{{commit}}"]
+    answers = [revision(copy, *([r] if r else [])) for r in reads]
+    started = len(git_runs)
+    assert started == 3 and all(a and len(a) == 40 for a in answers)
+    assert [revision(copy, *([r] if r else [])) for r in reads] == answers
+    assert len(git_runs) == started
+
+
+def test_a_commit_made_by_hand_in_the_copy_is_seen_without_anything_clearing_the_memory(tmp_path, git_runs):
+    copy, _, second, _ = a_library(tmp_path)
+    assert revision(copy) == second
+    subprocess.run(
+        ["git", "-C", str(copy), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], check=True
+    )
+    now = subprocess.run(["git", "-C", str(copy), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    assert now != second and revision(copy) == now
+
+
+def test_a_copy_that_is_gone_has_no_revision_even_when_it_was_kept(tmp_path, git_runs):
+    import shutil
+
+    copy, _, second, _ = a_library(tmp_path)
+    assert revision(copy) == second and revision(copy, f"{second}:skills/tdd")
+    shutil.rmtree(copy)
+    assert revision(copy) is None and revision(copy, f"{second}:skills/tdd") is None
+
+
+def test_an_empty_answer_is_not_kept_so_a_fetch_that_brings_the_object_is_seen(tmp_path, git_runs):
+    copy, first, _, _ = a_library(tmp_path)
+    assert revision(copy, f"{first}^{{commit}}") is None
+    assert fetch(copy, first)
+    assert revision(copy, f"{first}^{{commit}}") == first
+
+
 def test_a_folder_is_exported_as_it_is_at_a_commit(tmp_path):
     copy, first, second, _ = a_library(tmp_path)
     fetch(copy, first)
