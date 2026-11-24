@@ -824,6 +824,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 /* Five or six tabs overflow: the bar scrolls sideways here (the pieces' bar, not every segmented control), its buttons on one line. */
 .card-decide .segmented { max-width: 100%; overflow-x: auto; flex-shrink: 0; }
 .card-decide .segmented button { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.card-decide__piece .card-prototype { height: 60dvh; }
 .card-decide__piece .card-doc { max-height: none; overflow: visible; }   /* the reading zone is the one scroller: a piece takes its whole height, not the page's 480 px box */
 .card-decide__quiet { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .card-decide__answers { display: flex; flex-direction: column; gap: 8px; }

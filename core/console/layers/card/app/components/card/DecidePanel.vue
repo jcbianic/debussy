@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // The verdict of a card, in a panel the layout holds (like the steward's one on a board): the card's title and a way to its page. The body is
 // one reading zone, the only part that scrolls: a bar of tabs when there are several (a piece each, the last deposit of each of the card's artifacts: those the verdict
-// is taken on first, marked by the gavel and a badge, then the others in the board's order; markdown formatted, text as is, a link drawn as the card's page draws it, what it cannot draw as a link to the card's page; then the answers the Director gave to its questionnaire). The foot stays put: the card's own decisions (CardDecisions,
+// is taken on first, marked by the gavel and a badge, then the others in the board's order; markdown formatted, text as is, images (an image's version, a demo's captures) in a grid, a click on one opening them in a BaseViewer in its place, a video in its player, a prototype in its frame (its proposal stays the card page's), a link drawn as the card's page draws it, what it cannot draw as a link to the card's page; then the answers the Director gave to its questionnaire). The foot stays put: the card's own decisions (CardDecisions,
 // as its page draws them), a failure, « Carte suivante ». A card with no verdict to take (already taken, or its handler owes a deposit) says
 // so in the foot and offers none; once its verdict is taken, « Carte suivante » is its main button. The panel chains from card to card (useCardDecidePanel changes the card, this presenter says how): the new
 // card's title, description and body slide in from the right (only the entry moves, the exit is at once) while the foot stays inactive, so that
 // a second click cannot land on the card that is going; then the focus is on the title, a live region says « Carte #n : … » and the number is
 // marked a moment (coloured under reduced motion, which has no slide: the change is immediate). None of it on the first opening.
 // « Agrandir » (before « Sa page ») widens the panel to the whole window, the reading and the foot in a centred column of about 75 characters: the choice
-// lasts the whole series (the panel stays mounted from card to card) and goes when it closes; Escape narrows it first, then closes it (the panel's own
+// lasts the whole series (the panel stays mounted from card to card) and goes when it closes; Escape closes the viewer first, then narrows the panel, then closes it (the panel's own
 // handler on its content, no listener on the document). Under 768 px the panel is already the whole screen: the CSS hides the button.
 // Presenter: the page reads and acts (useCardDecidePanel).
 import type { CardChoice, CardDecidePiece } from "../../utils/cards";
@@ -23,14 +23,18 @@ const emit = defineEmits<{ decide: [choice: CardChoice]; skip: [] }>();
 
 const wide = ref(false);
 watch(open, (o) => { if (!o) wide.value = false; });
-const narrowFirst = (e: Event) => { if (wide.value) { e.preventDefault(); wide.value = false; } };   // Escape: narrow it, and keep it open
+const viewing = ref<number | undefined>(undefined);   // the image shown in the viewer (none: the viewer is closed)
+const narrowFirst = (e: Event) => {   // Escape: close the viewer, else narrow the panel, and keep it open
+  if (viewing.value !== undefined) { e.preventDefault(); viewing.value = undefined; } else if (wide.value) { e.preventDefault(); wide.value = false; }
+};
 // The tooltip of « Agrandir » is a layer above the panel while the pointer rests on the button: it takes the Escape (and closes), the panel's handler never hears it. So it
 // answers for the panel: narrow it if it is wide, else close it.
-const escapeFromTip = () => { if (wide.value) wide.value = false; else open.value = false; };
+const escapeFromTip = () => { if (viewing.value !== undefined) viewing.value = undefined; else if (wide.value) wide.value = false; else open.value = false; };
 
 const tabs = computed(() => cardDecideTabs(props.pieces, props.answers, tongue.value));
 const picked = ref("");
 const tab = computed(() => (tabs.value.some((t) => t.id === picked.value) ? picked.value : (tabs.value[0]?.id ?? "")));   // the first, when the picked one is gone
+watch(tab, () => { viewing.value = undefined; });
 
 // Another card: back to the first tab, and an arrival (the slide, then the focus, the announcement and the mark) unless it is the first opening.
 const arriving = ref(false);   // another card is here, its entry not over
@@ -44,6 +48,7 @@ onMounted(() => { reduced.value = window.matchMedia?.("(prefers-reduced-motion: 
 onBeforeUnmount(() => clearTimeout(timer));
 watch(() => props.detail?.card.id, (now, was) => {
   picked.value = "";
+  viewing.value = undefined;
   if (now && was && now !== was) arriving.value = true;
 }, { flush: "pre" });
 const entering = () => { if (arriving.value) moving.value = true; };
@@ -96,6 +101,29 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
               <CardLink v-if="p.deposit.url" :link="p.deposit" />
               <NuxtLink v-else :to="cardArtifactPath(detail.card, p.deposit.type, p.version)" class="card-link">{{ t("card.decide.seeDeposit") }}</NuxtLink>
             </template>
+            <BaseViewer v-else-if="p.shows === 'image' && viewing !== undefined" :count="p.images.length" :index="viewing" autofocus data-test="card-decide-viewer"
+                        @step="viewing = viewerStepped(viewing!, $event, p.images.length)">
+              <template #bar>
+                <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" :label="t('card.versions.close')" data-test="card-decide-viewer-close" @click="viewing = undefined" />
+              </template>
+              <template #default>
+                <figure class="card-file">
+                  <div class="viewer__stage"><img :src="cardArtifactUrl(detail.card.id, p.images[viewing]!.id)" :alt="p.images[viewing]!.name" :data-svg="cardArtifactIsSvg(p.images[viewing]!) || undefined"></div>
+                  <figcaption>{{ p.images[viewing]!.name }}</figcaption>
+                </figure>
+              </template>
+            </BaseViewer>
+            <div v-else-if="p.shows === 'image'" class="card-version__files" data-test="card-decide-images">
+              <figure v-for="(img, i) in p.images" :key="img.id" class="card-file">
+                <button type="button" class="card-file__open" :aria-label="t('card.versions.enlarge')" data-test="card-decide-image-open" @click="viewing = i">
+                  <img :src="cardArtifactUrl(detail.card.id, img.id)" :alt="img.name" :data-svg="cardArtifactIsSvg(img) || undefined" loading="lazy">
+                </button>
+              </figure>
+            </div>
+            <figure v-else-if="p.shows === 'video'" class="card-file" data-wide>
+              <video :src="cardArtifactUrl(detail.card.id, p.deposit.id)" controls preload="metadata" :aria-label="p.deposit.name" data-test="card-decide-video" />
+            </figure>
+            <CardPrototype v-else-if="p.shows === 'prototype'" :src="cardArtifactUrl(detail.card.id, p.deposit.id)" :title="p.deposit.name" />
             <p v-else-if="texts[p.deposit.id] === undefined" class="card-decide__quiet">{{ t("card.decide.fileReading") }}</p>
             <BaseMarkdown v-else-if="p.shows === 'markdown'" :text="texts[p.deposit.id]!" class="card-doc card-doc--md" />
             <pre v-else class="card-doc">{{ texts[p.deposit.id] }}</pre>

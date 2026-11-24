@@ -31,7 +31,7 @@ export function useCardDecidePanel() {
   const awaited = computed(() => detail.value?.awaited ?? []);
   const pieces = computed(() => (detail.value ? cardDecidePieces(detail.value) : []));
   const answers = computed(() => cardDecideAnswers(detail.value?.groups ?? []));
-  const texts = useCardTexts(() => String(id.value), () => pieces.value.filter((p) => p.shows !== "link").map((p) => p.deposit));   // read apart from the card, as the card's page reads a deposit
+  const texts = useCardTexts(() => String(id.value), () => pieces.value.filter((p) => p.shows === "markdown" || p.shows === "text").map((p) => p.deposit));   // read apart from the card, as the card's page reads a deposit
   const awaiting = useCardsAwaiting(() => open.value);
   const others = computed(() => awaiting.cards.value.filter((a) => a.word === "awaits" && a.card.board === detail.value?.card.board && a.card.id !== id.value));
   const next = computed(() => others.value[0]);
