@@ -64,3 +64,5 @@ fait appliquer les demandes : la grammaire ajoute `{ demanded = true }` aux `whe
 accepté, sans doublon). Chaque id est un type d'artefact que le board déclare, une fois. `Cycle.demand` refuse (`invalid`, `DEMAND`) un type
 hors `demandable` de l'étape visée, et `ask_steps` ne garde que les étapes qui en déclarent. Les vues le disent (`StateView.demandable`,
 `StepView.demandable`) : la console ne propose que ces types pour l'étape visée et ne porte aucune règle.
+
+**Amendement (2026-11-24, carte 143).** À la création, l'étape visée est implicite : la console ne vise que la première étape demandable après la naissance, sans sélecteur (D3 : les suivantes se demandent au verdict ou par une demande seule) ; le sélecteur d'étape reste au verdict et à la demande seule.

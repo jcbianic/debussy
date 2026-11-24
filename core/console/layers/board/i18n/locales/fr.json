@@ -88,6 +88,7 @@
       "bornIn": "dans l'état « {state} »",
       "bornInDefault": "dans l'état de naissance du board",
       "type": "Type",
+      "ask": "À demander",
       "brief": "Ce qui est demandé"
     },
     "fab": {

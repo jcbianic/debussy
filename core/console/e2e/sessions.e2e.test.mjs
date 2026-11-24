@@ -1875,7 +1875,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await hydrated();
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte à concevoir");
-  await page.selectOption("[data-test=board-new-card-type]", "conception");
+  await page.click("[data-test=board-new-card-type] button:has-text('Avec conception')");
   await page.click("button:has-text('Poser')");
   await page.locator("[data-test=board-state-todo] [data-test=board-card] a", { hasText: "Une carte à concevoir" }).click();
   await openFold("Réglages");

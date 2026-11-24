@@ -93,3 +93,44 @@ test("a card type that declares no artifact has nothing to ask", async () => {
   const { find } = await mount(Ask, { types: [], steps, form: { to: "", picks: {} } });
   assert.equal(find("[data-test=ask]"), null);
 });
+
+test("flat: no fold, no summary, no step choice; the chips are there at once and the form aims at the first step", async () => {
+  const forms: unknown[] = [];
+  const { find } = await mount(Ask, { types, steps, flat: true, title: "À demander", form: { to: "", picks: {} }, "onUpdate:form": (f: unknown) => forms.push(f) });
+  for (const gone of ["ask-toggle", "ask-summary", "ask-step"]) assert.equal(find(`[data-test=${gone}]`), null);
+  assert.ok(find("[data-test=ask-shots]"));
+  assert.ok(find("[data-test=ask-proto]"));
+  assert.equal(find("[data-test=ask-label]")!.textContent, "À demander");
+  assert.deepEqual(forms.at(-1), { to: "build", picks: {} });
+});
+
+test("flat: the help says the padlock requires it before the step, in the reader's language", async () => {
+  const { find } = await mount(Ask, { types, steps, flat: true, form: { to: "build", picks: {} } });
+  assert.equal(find("[data-test=ask-help]")!.textContent, "facultatif ; le cadenas l'exige avant « Construction »");
+  await inLanguage("en", async () => {
+    const en = await mount(Ask, { types, steps, flat: true, form: { to: "build", picks: {} } });
+    assert.equal(en.find("[data-test=ask-help]")!.textContent, "optional; the padlock requires it before “Construction”");
+  });
+});
+
+test("flat: the chips form a group named by the label and described by the help", async () => {
+  const { find } = await mount(Ask, { types, steps, flat: true, form: { to: "build", picks: {} } });
+  const group = find("[role=group][aria-labelledby]")!;
+  assert.equal(group.getAttribute("aria-labelledby"), find("[data-test=ask-label]")!.id);
+  assert.equal(group.getAttribute("aria-describedby"), find("[data-test=ask-help]")!.id);
+  assert.ok(find("[data-test=ask-label]")!.id);
+});
+
+test("flat: the chip and the padlock do what they do folded", async () => {
+  const forms: unknown[] = [];
+  const { find } = await mount(Ask, { types, steps, flat: true, form: { to: "build", picks: {} }, "onUpdate:form": (f: unknown) => forms.push(f) });
+  buttons(find, "shots")[0]!.click();
+  assert.deepEqual(forms.at(-1), { to: "build", picks: { shots: "optional" } });
+  buttons(find, "shots")[1]!.click();
+  assert.deepEqual(forms.at(-1), { to: "build", picks: { shots: "required" } });
+});
+
+test("flat: a step that makes nothing demandable draws nothing", async () => {
+  const { find } = await mount(Ask, { types, steps: [{ state: "build", label: "Construction", demandable: [] }], flat: true, form: { to: "build", picks: {} } });
+  assert.equal(find("[data-test=ask]"), null);
+});

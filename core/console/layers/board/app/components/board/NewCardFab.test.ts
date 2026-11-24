@@ -32,12 +32,13 @@ test("the form has a tab per board, the one chosen pressed, each by its name wit
 });
 
 test("the form follows the board chosen: its birth state, and its types when it has several", async () => {
-  const { find, set } = await mount(NewCardFab, props({ open: true }));
+  const { find, findAll, set } = await mount(NewCardFab, props({ open: true }));
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /dans l'état « Cadrage »/);
   assert.equal(find("[data-test=board-new-card-type]"), null);   // one type: nothing to choose
   await set({ board: "flux" });
   assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /dans l'état « À faire »/);
-  assert.deepEqual([...(find("[data-test=board-new-card-type]") as HTMLSelectElement).options].map((o) => o.textContent), ["Idée", "Correction"]);
+  assert.deepEqual(findAll("[data-test=board-new-card-type] button").map((b) => b.textContent), ["Idée", "Correction"]);
+  assert.ok(find("[data-test=card-fab-boards]")!.compareDocumentPosition(find("[data-test=board-new-card-type]")!) & Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
 test("a tab chosen is told to the page, and the form sent is emitted", async () => {

@@ -10,6 +10,7 @@
       "askOptional": "Demander, facultatif",
       "makeRequired": "Rendre obligatoire",
       "requiredFor": "{kind} : obligatoire",
+      "lockBefore": "facultatif ; le cadenas l'exige avant « {step} »",
       "requiredTitle": "Obligatoire"
     },
     "time": {
