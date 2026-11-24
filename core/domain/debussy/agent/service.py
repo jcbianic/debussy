@@ -1143,25 +1143,22 @@ class Assignments:
             self._busy.on = False
 
     def _labelled(self, owners: Sequence[str]) -> dict[str, str]:
-        with self._lock:
-            kept = {o: self._store.assignment(o) for o in dict.fromkeys(owners) if o.startswith("assignment:")}
-            above = {
-                a.entry.owner.ref: self._store.assignment(f"assignment:{a.entry.owner.ref}")
-                for a in kept.values()
-                if a is not None and a.entry.owner.kind == "assignment"
-            }
-        found = {o: a for o, a in kept.items() if a is not None}
-        placed = [a.entry.owner for a in found.values() if a.entry.owner.kind not in ("director", "assignment")]
+        with self._lock:  # two reads of `assignments` whatever the number of owners: the owners, then their parents
+            asked = {o: int(o[11:]) for o in dict.fromkeys(owners) if o.startswith("assignment:") and o[11:].isdigit()}
+            read = self._store.entries(list(dict.fromkeys(asked.values())))
+            found = {o: read[i] for o, i in asked.items() if i in read}
+            parents = {int(e.owner.ref) for e in found.values() if e.owner.kind == "assignment" and e.owner.ref.isdigit()}
+            above = self._store.entries(sorted(parents))
+        placed = [e.owner for e in found.values() if e.owner.kind not in ("director", "assignment")]
         named = self._places([f"{p.kind}:{p.ref}" for p in placed]) if placed else {}
-        agents = {a.entry.role for a in [*found.values(), *(x for x in above.values() if x)]}
-        agents |= {a.entry.thread.partition(":")[2] for a in found.values() if a.entry.thread.startswith("about:")}
+        agents = {e.role for e in [*found.values(), *above.values()]}
+        agents |= {e.thread.partition(":")[2] for e in found.values() if e.thread.startswith("about:")}
         who = self.agent_names(agents)
         said: dict[str, str] = {}
-        for o, a in found.items():
-            e = a.entry
+        for o, e in found.items():
             if e.owner.kind == "assignment":
-                up = above.get(e.owner.ref)
-                where = f"pour {who[up.entry.role]}" if up is not None else ""
+                up = above.get(int(e.owner.ref)) if e.owner.ref.isdigit() else None
+                where = f"pour {who[up.role]}" if up is not None else ""
             else:
                 where = named.get(f"{e.owner.kind}:{e.owner.ref}", "")
             said[o] = d.label(who[e.role], d.said(e.thread, self._threads, who), where)

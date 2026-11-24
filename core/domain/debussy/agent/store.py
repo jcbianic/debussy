@@ -171,8 +171,8 @@ def _caller(kind: str, ref: str) -> Caller:
     return Caller(k, ref)
 
 
-def _load(r: sqlite3.Row) -> Listed:
-    entry = AssignmentEntry(
+def _entry(r: sqlite3.Row) -> AssignmentEntry:
+    return AssignmentEntry(
         name=r["name"],
         born_at=r["born_at"],
         role=r["role"],
@@ -193,8 +193,11 @@ def _load(r: sqlite3.Row) -> Listed:
         outcome=r["outcome"],
         id=r["id"],
     )
+
+
+def _load(r: sqlite3.Row) -> Listed:
     return Listed(
-        entry,
+        _entry(r),
         sessions=r["n_sessions"],
         live=r["n_live"],
         cost_usd=r["cost"],
@@ -254,6 +257,14 @@ class AssignmentStore:
             found = self.listed(name=key, archived=None)
             found.sort(key=lambda x: x.archived)  # stable: the newest first among the not archived, then among the archived
         return found[0] if found else None
+
+    def entries(self, ids: Sequence[int]) -> dict[int, AssignmentEntry]:
+        """The entries of these assignment ids in one read of `assignments` alone (no session counted): what a label needs. One JSON
+        parameter, so no limit of 999 variables."""
+        if not ids:
+            return {}
+        rows = self._db.execute("SELECT * FROM assignments WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(list(ids)),))
+        return {int(e.id): e for e in map(_entry, rows) if e.id is not None}
 
     def bearing(self, refs: Sequence[str]) -> tuple[set[str], set[int]]:
         """Of `refs`, those an assignment bears as its name, and the ids of the assignments the others are (one short read each)."""

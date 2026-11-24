@@ -76,3 +76,105 @@ def test_a_node_of_a_tree_carries_its_label_and_keeps_its_name(world):
     s = born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lt-landing")
     node = world.sessions.tree(s.id).sessions[0]
     assert (node.label, node.name) == ("Verdi · steward d'étape landing · Debussy", "stage-lt-landing")
+
+
+# Non-regression of `Assignments.labels` (card 148): the same dictionary whatever the way the missions are read.
+
+
+def test_labels_leaves_out_what_is_not_a_known_mission(world):
+    verdi = agent(world, "Verdi")
+    s = born(world, verdi, "director", "talk", "talk-1")
+    key = world.assignments.get("talk-1").assignment.key
+    asked = ["assignment:999", "session:12", "director", "assignment:abc", "assignment:", key]
+    assert world.assignments.labels(asked) == {key: "Verdi · conversation"}
+    assert s is not None
+    assert world.assignments.labels(["assignment:999", "assignment:abc", "session:1"]) == {}
+
+
+def test_labels_gives_one_entry_for_a_repeated_owner_and_says_where_a_mission_sits_asking_places_once(world, monkeypatch):
+    board = world.add_board("lp", "landing", "done", name="Debussy")
+    verdi = agent(world, "Verdi")
+    born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lp-landing")
+    born(world, verdi, f"board:{board.id}", "steward", "steward-lp")
+    keys = [world.assignments.get(n).assignment.key for n in ("stage-lp-landing", "steward-lp")]
+    asked: list[list[str]] = []
+    real = world.assignments._places
+
+    def spy(owners):
+        asked.append(list(owners))
+        return real(owners)
+
+    monkeypatch.setattr(world.assignments, "_places", spy)
+    got = world.assignments.labels([keys[0], keys[1], keys[0]])
+    assert got == {keys[0]: "Verdi · steward d'étape landing · Debussy", keys[1]: "Verdi · steward · Debussy"}
+    assert len(asked) == 1
+
+
+def test_labels_of_a_delegation_says_for_the_owner_agent_and_nothing_when_the_parent_is_missing(world):
+    verdi, rameau = agent(world, "Verdi"), agent(world, "Rameau")
+    born(world, verdi, "director", "", "boss")
+    boss = world.assignments.get("boss").assignment.key
+    born(world, rameau, boss, "", "sub")
+    born(world, verdi, "director", "", "gone")
+    gone = world.assignments.get("gone").assignment.key
+    born(world, rameau, gone, "", "orphan")
+    born(world, rameau, "director", "", "odd")
+    keys = {n: world.assignments.get(n).assignment.key for n in ("boss", "sub", "orphan", "odd")}
+    with world.ledger.transaction():  # the parent is no longer there (and one reference is not a number)
+        world.ledger.db.execute("PRAGMA foreign_keys = OFF")
+        world.ledger.db.execute("DELETE FROM assignments WHERE id = ?", (int(gone.removeprefix("assignment:")),))
+        world.ledger.db.execute("UPDATE assignments SET owner_kind = 'assignment', owner_ref = 'abc' WHERE name = 'odd'")
+    got = world.assignments.labels(list(keys.values()))
+    assert got == {
+        keys["boss"]: "Verdi",
+        keys["sub"]: "Rameau · pour Verdi",
+        keys["orphan"]: "Rameau",
+        keys["odd"]: "Rameau",
+    }
+
+
+def test_labels_names_the_agent_a_talk_is_about(world):
+    verdi, rameau = agent(world, "Verdi"), agent(world, "Rameau")
+    born(world, rameau, "director", f"about:{verdi}", "about-1")
+    key = world.assignments.get("about-1").assignment.key
+    assert world.assignments.labels([key]) == {key: "Rameau · à propos de Verdi"}
+
+
+def test_labels_asked_from_within_its_own_calculation_answers_nothing(world, monkeypatch):
+    board = world.add_board("lr", "landing", "done", name="Debussy")
+    verdi = agent(world, "Verdi")
+    born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lr-landing")
+    key = world.assignments.get("stage-lr-landing").assignment.key
+    inner: list[dict[str, str]] = []
+    real = world.assignments._places
+
+    def reentrant(owners):
+        inner.append(world.assignments.labels([key]))
+        return real(owners)
+
+    monkeypatch.setattr(world.assignments, "_places", reentrant)
+    assert world.assignments.labels([key]) == {key: "Verdi · steward d'étape landing · Debussy"}
+    assert inner == [{}]
+
+
+def test_labels_reads_assignments_at_most_twice_whatever_the_number_of_owners(world):
+    verdi, rameau = agent(world, "Verdi"), agent(world, "Rameau")
+    keys: list[str] = []
+    for i in range(100):
+        born(world, verdi, "director", "", f"boss-{i}")
+        boss = world.assignments.get(f"boss-{i}").assignment.key
+        born(world, rameau, boss, "", f"sub-{i}")
+        keys += [world.assignments.get(f"sub-{i}").assignment.key, boss]
+
+    def reads(n: int) -> int:
+        sent: list[str] = []
+        world.ledger.db.set_trace_callback(sent.append)
+        try:
+            got = world.assignments.labels(keys[:n])
+        finally:
+            world.ledger.db.set_trace_callback(None)
+        assert len(got) == n
+        return sum(1 for s in sent if s.lstrip().upper().startswith(("SELECT", "WITH")) and "assignments" in s)
+
+    counts = [reads(n) for n in (1, 10, 100)]
+    assert counts[0] <= 2 and len(set(counts)) == 1
