@@ -80,7 +80,8 @@ def test_compaction_keeps_the_figures_of_every_hour_aligned_window(tmp_path):
         assert after["resolution"] == "hour" and doc["resolution"] == "minute"
         assert figures(after) == figures(doc), (a, b)
         for r in after["rows"]:
-            if r["slowest"] is None:  # only a slow path may go, and only under 200 ms
+            # The relevé's own `timing` row is measured by the real clock (a loaded machine may take 200 ms); it has no slow path.
+            if r["kind"] != "timing" and r["slowest"] is None:  # only a slow path may go, and only under 200 ms
                 assert r["max_ms"] < 200
 
 
