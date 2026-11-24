@@ -375,3 +375,117 @@ def test_the_ledger_s_lock_keeps_the_api_of_an_rlock(tmp_path):
     assert not ledger.lock._is_owned()
     assert ledger.lock.acquire(timeout=1)
     ledger.lock.release()
+
+
+def _scratch(tmp_path):
+    ledger = Ledger(tmp_path / "l.sqlite", ("CREATE TABLE t (n INTEGER);",))
+    return ledger
+
+
+def test_a_read_apart_does_not_wait_for_the_held_lock(tmp_path):
+    import threading
+
+    ledger = _scratch(tmp_path)
+    with ledger.lock, ledger.transaction():
+        ledger.db.execute("INSERT INTO t VALUES (1)")
+    held, release, seen = threading.Event(), threading.Event(), []
+
+    def hold():
+        with ledger.lock:
+            held.set()
+            release.wait(5)
+
+    def read():
+        with ledger.reading(), ledger.lock:
+            seen.append(ledger.db.execute("SELECT n FROM t").fetchall())
+
+    a = threading.Thread(target=hold)
+    a.start()
+    held.wait(5)
+    b = threading.Thread(target=read)
+    b.start()
+    b.join(2)
+    finished = not b.is_alive()
+    release.set()
+    a.join()
+    assert finished and [tuple(r) for r in seen[0]] == [(1,)]
+
+
+def test_a_write_apart_outside_a_transaction_fails(tmp_path):
+    ledger = _scratch(tmp_path)
+    with ledger.reading(), pytest.raises(sqlite3.OperationalError):
+        ledger.db.execute("INSERT INTO t VALUES (1)")
+
+
+def test_a_transaction_apart_runs_on_the_writer_under_the_lock(tmp_path):
+    ledger = _scratch(tmp_path)
+    with ledger.reading():
+        with ledger.transaction():
+            ledger.db.execute("INSERT INTO t VALUES (7)")
+            assert ledger.lock._is_owned()
+        assert not ledger.lock._is_owned()
+        assert ledger.db.execute("SELECT n FROM t").fetchone()[0] == 7
+
+
+def test_a_read_apart_sees_what_another_thread_just_committed(tmp_path):
+    import threading
+
+    ledger = _scratch(tmp_path)
+    with ledger.reading():
+        assert ledger.db.execute("SELECT count(*) FROM t").fetchone()[0] == 0
+
+        def write():
+            with ledger.lock, ledger.transaction():
+                ledger.db.execute("INSERT INTO t VALUES (1)")
+
+        t = threading.Thread(target=write)
+        t.start()
+        t.join()
+        assert ledger.db.execute("SELECT count(*) FROM t").fetchone()[0] == 1
+
+
+def test_a_reader_refuses_a_ledger_whose_schema_is_not_this_code_s(tmp_path):
+    ledger = _scratch(tmp_path)
+    other = sqlite3.connect(tmp_path / "l.sqlite")
+    other.execute(f"PRAGMA user_version={ledger.latest + 1}")
+    other.close()
+    with ledger.reading(), pytest.raises(RuntimeError, match="ledger schema v2, this code reads up to v1"):
+        ledger.db.execute("SELECT 1")
+    check = sqlite3.connect(tmp_path / "l.sqlite")
+    assert check.execute("PRAGMA user_version").fetchone()[0] == ledger.latest + 1
+
+
+def test_a_function_is_on_every_connection(tmp_path):
+    from debussy.card.store import CardStore
+
+    ledger = _scratch(tmp_path)
+    ledger.function("twice", 1, lambda x: x * 2)
+    with ledger.reading():
+        assert ledger.db.execute("SELECT twice(2)").fetchone()[0] == 4
+        ledger.function("thrice", 1, lambda x: x * 3)  # after the reader is open
+        assert ledger.db.execute("SELECT thrice(2)").fetchone()[0] == 6
+    full = Ledger(tmp_path / "full.sqlite", schema.MIGRATIONS)
+    CardStore(full)
+    with full.reading():
+        assert full.db.execute("SELECT card_fold('Été')").fetchone()[0] == "ete"
+
+
+def test_reading_changes_nothing_in_memory():
+    ledger = Ledger(":memory:", ())
+    with ledger.reading():
+        with ledger.lock:
+            assert ledger.lock._is_owned()
+        with ledger.lock:
+            assert ledger.db.execute("SELECT 1").fetchone()[0] == 1
+            assert ledger._writer is ledger._connection()
+
+
+def test_the_mark_is_the_writer_s_inside_and_outside_reading(tmp_path):
+    ledger = _scratch(tmp_path)
+    before = ledger.mark()
+    with ledger.reading():
+        assert ledger.mark() == before
+        with ledger.transaction():
+            ledger.db.execute("INSERT INTO t VALUES (1)")
+        after = ledger.mark()
+    assert after != before and ledger.mark() == after

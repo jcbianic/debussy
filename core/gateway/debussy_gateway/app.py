@@ -44,6 +44,7 @@ from debussy.kernel.sqlite import LockTime
 from debussy_gateway import account, agent, board, card, changes, director, extension, host, instance, journal, limits, queue, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
+READ_APART = {("GET", "/cards/counts")}  # the requests that read on a connection of their own, waiting for no lock (T3: every GET)
 ROUTERS = (
     instance.router,
     session.router,
@@ -124,7 +125,10 @@ def create_app(
         if request.url.path == "/changes":
             return await call_next(request)
         began = time.perf_counter()
-        with bricks().metered() as took:
+        with contextlib.ExitStack() as scope:
+            took = scope.enter_context(bricks().metered())
+            if (request.method, request.url.path) in READ_APART:
+                scope.enter_context(bricks().reading())
             response = await call_next(request)
         total = time.perf_counter() - began
         response.headers["Server-Timing"] = (

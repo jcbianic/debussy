@@ -63,6 +63,7 @@ class Debussy:
     metered: Callable[
         [], AbstractContextManager[LockTime]
     ]  # `Ledger.metered`: what a scope took of the ledger's lock (the gateway's requests, the pass)
+    reading: Callable[[], AbstractContextManager[None]]  # `Ledger.reading`: a scope whose reads wait for no lock (the gateway's, ADR 0095)
     extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
 
     def ranking(self) -> session.Rank | None:
@@ -349,6 +350,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         settings=s,
         mark=ledger.mark,
         metered=ledger.metered,
+        reading=ledger.reading,
         extensions=extensions,
     )
 
