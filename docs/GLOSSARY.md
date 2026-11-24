@@ -810,7 +810,7 @@ entered on the deposit of what it judges and runs to the end, holding the decisi
 stage per state. The module Cycle builds that shape from the definition alone (pure, `cycle/course.py`); the card fills it: for each
 state the visits, the time spent there and whether the card is there, was there, or never went (a stage is as much as its states say,
 and its time is the sum of theirs); each decision awaited, taken (its option, green or not) or to come, with the stage its green option
-opens; each type of artifact placed by its role (judged, to answer before, required for an entry, demandable, free). A state the card
+opens; each type of artifact placed by its role (judged, to answer before (a form the Director answers, or one that may suspend the verdict; one with no deposit leaves the course once its decision is green, unless a demand names it: ADR 0025, D4 ter), required for an entry, demandable, free). A state the card
 went to that the board no longer declares comes in a last stage of its own. Not a **gate**, a word kept for a session's control: say
 *decision*. French: *parcours*, *étape*, *décision*.
 _Avoid_: Steps, timeline, history, gate

@@ -74,9 +74,16 @@ def test_the_stages_of_a_debussy_shaped_type_are_cut_by_its_decisions_and_the_la
             ["framing"],
             False,
             [],
-            [("plan", "free"), ("architecture", "free"), ("prototype", "free"), ("notes", "demand")],
+            [("plan", "free"), ("architecture", "free"), ("notes", "demand")],
         ),
-        ("build", "Construction", ["build"], False, [("framing", "build", [("framing", "judged"), ("questions", "answer")])], []),
+        (
+            "build",
+            "Construction",
+            ["build"],
+            False,
+            [("framing", "build", [("prototype", "answer"), ("framing", "judged"), ("questions", "answer")])],
+            [],
+        ),
         # the waiting room entered on the deposit of what it judges starts the result stage, which runs to the end
         (
             "validation",
@@ -188,3 +195,61 @@ def test_the_shape_is_drawn_once_per_type_and_each_reader_gets_its_own_copy():
     first = rules.course(Facts(type="work"))
     first[0].pieces.clear()  # a card fills its copy: the shape stays whole for the next one
     assert rules.course(Facts(type="work"))[0].pieces != []
+
+
+def answers(cycle: Cycle, facts: Facts) -> list[str]:
+    """The types to answer before the first decision of the course, once the card's facts have spared what it goes without."""
+    (slot,) = [x for s in Cycles.of(cycle).cards.course(facts) for x in s.decisions if x.decision.id == "framing"]
+    return [p.type for p in slot.pieces if p.role == "answer"]
+
+
+def test_a_form_the_director_answers_is_to_answer_even_when_it_never_suspends_the_verdict():
+    assert ArtifactType("p", "P", form="prototype", interactive="never").answered
+    assert ArtifactType("q", "Q", form="questionnaire").answered
+    assert ArtifactType("d", "D", form="dag").answered
+    assert ArtifactType("n", "N", interactive="optional").answered
+    assert not ArtifactType("n", "N").answered
+    assert not ArtifactType("c", "C", form="captures").answered
+
+
+def test_a_piece_to_answer_stays_while_its_decision_is_open_and_goes_once_it_is_green_with_no_deposit():
+    cycle = debussy_like()
+    assert answers(cycle, Facts(type="work")) == ["prototype", "questions"]
+    assert answers(cycle, Facts(type="work", deposits={"framing": 1}, decisions={"framing": ("go", 2)})) == []  # Go: spared
+
+
+def test_a_revision_keeps_the_piece_and_a_new_framing_after_the_go_brings_it_back():
+    cycle = debussy_like()
+    assert answers(cycle, Facts(type="work", deposits={"framing": 1}, decisions={"framing": ("revise", 2)})) == ["prototype", "questions"]
+    assert answers(cycle, Facts(type="work", deposits={"framing": 3}, decisions={"framing": ("go", 2)})) == ["prototype", "questions"]
+
+
+def test_a_deposited_piece_is_not_spared():
+    cycle = debussy_like()
+    taken = {"framing": ("go", 2)}
+    assert answers(cycle, Facts(type="work", deposits={"framing": 1, "prototype": 1}, decisions=taken)) == ["prototype"]
+
+
+def test_a_piece_to_answer_goes_under_a_decision_before_the_state_that_asks_or_may_be_asked_for_it():
+    cycle = debussy_like()
+    late = CardType(
+        "late",
+        "Late",
+        artifacts=(ArtifactType("framing", "Le cadrage"), ArtifactType("proto", "Prototype", form="prototype")),
+        decisions=cycle.types[0].decisions,
+    )
+    cycle = Cycle(
+        "Late",
+        (
+            State("framing", "Cadrage"),
+            State("build", "Construction", when=(Decided("framing"),)),
+            State("validation", "À valider", when=(Deposited("before_after"), Deposited("proto"))),
+            State("delivered", "Livrée", when=(Decided("validation"),), end="success"),
+        ),
+        "framing",
+        (late,),
+    )
+    # asked for an entry or demandable: `answer` still wins, under the first decision that follows the state asking for it
+    stages = Cycles.of(cycle).cards.course(Facts(type="late"))
+    where = [(x.decision.id, [p.type for p in x.pieces if p.role == "answer"]) for s in stages for x in s.decisions]
+    assert where == [("framing", []), ("validation", ["proto"])]

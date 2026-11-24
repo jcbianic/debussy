@@ -5,7 +5,7 @@ answered. On an in-memory ledger shared with `Sessions` and `Boards`."""
 import pytest
 
 from conftest import card_branch, git
-from debussy.card import Answer, Comment, Decide, NewCard
+from debussy.card import Answer, Ask, Comment, Decide, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -175,7 +175,24 @@ def test_a_decision_is_to_come_awaited_or_taken_with_its_option_and_names_the_st
     (build,) = [g for g in auto.cards.get("1").course if g.stage == "build"]
     (x,) = build.decisions
     assert (x.label, x.option_label, x.before) == ("Verdict de cadrage", "Go", "build")
-    assert [(p.type, p.role) for p in x.pieces] == [("framing", "judged"), ("questions", "answer")]
+    assert [(p.type, p.role) for p in x.pieces] == [("framing", "judged")]  # nothing deposited and the Go is green: questions is spared
+
+
+def test_a_piece_to_answer_comes_back_when_the_director_demands_it_after_the_go(world, tmp_path):
+    asking = SELF.replace('when = { decision = "framing" }', 'when = { decision = "framing" }\ndemandable = ["questions"]', 1)
+    world.define("self", asking)
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    auto = world
+
+    def answers():
+        (build,) = [g for g in auto.cards.get("1").course if g.stage == "build"]
+        return [p.type for x in build.decisions for p in x.pieces if p.role == "answer"]
+
+    deposit(auto, "framing", tmp_path, "cadrage.md")
+    decide(auto, "framing", "go")
+    assert answers() == []
+    auto.cards.demand("1", Ask(optional=["questions"]))
+    assert answers() == ["questions"]
 
 
 def test_a_free_piece_stands_in_the_stage_where_the_card_deposited_it_and_in_the_first_until_then(world, tmp_path):
