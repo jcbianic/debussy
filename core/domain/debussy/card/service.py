@@ -1318,9 +1318,10 @@ class Cards:
         if cycles and not turn and c.archived_at is None and pause is None:  # or its state's
             with self._lock:
                 at = self._store.listed(board=c.board, state=c.state)
-            line = self._pass.lines(self._boards.state_capacity(c.board), self._boards.state_pause(c.board), at).get(
-                c.state, d.StateLine(0)
-            )
+                away = self._store.paused(x.id for x in at)
+            line = self._pass.lines(
+                self._boards.state_capacity(c.board), self._boards.state_pause(c.board), at, away, self._pass.resumptions(at)
+            ).get(c.state, d.StateLine(0))
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
         working = handler is not None and handler.status in ("starting", "running")  # a box sent is being taken in
@@ -1845,7 +1846,14 @@ class Cards:
         agent_names = self._agents.agent_names({s.role for o in owners for s in [*owned[o], *delegated[o]] if s.role})  # once for the page
         costs = self._costs(found, {c.id: self._own_cost(owned[d.owner(c.id)], delegated[d.owner(c.id)]) for c in found})
         turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside, delegated)
-        lines = self._pass.lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
+        capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
+        lines = self._pass.lines(
+            capacities,
+            pauses,
+            found,
+            aside,
+            self._pass.resumptions([c for c in found if c.state in capacities or c.state in pauses]),
+        )
         facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"], kids.get(c.id, ()), cycles) for c in found}
         awaited = {c.id: cycles.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: cycles.cards.waiting(facts[c.id]) for c in found}

@@ -17,10 +17,11 @@ code 3). L'identité est déclarée, jamais prouvée (ADR 0018) : le garde-fou p
 archivée ne se met pas en pause (`ARCHIVED`) ; archiver garde la pause, désarchiver la rend telle quelle.
 
 **D3. La pause est douce, et elle vit dans Card seule.** Un run en cours finit, rien n'est tué ; Card ne démarre rien pour la carte
-(ni la passe, ni un verbe) et ne dit rien à son orchestrateur. **Limite assumée :** Session ne connaît aucune carte (ADR 0016) et ne
-retient rien. Un message adressé directement à la session de l'orchestrateur (`Sessions.tell`), un message déjà en file, la fin d'une
-sous-session qui réveille son owner la font encore tourner ; la carte reste « En pause » à l'écran pendant ce run. Ce que la pause
-garantit : *Card* ne démarre ni ne réveille rien. Un test nomme cette limite pour qu'elle ne passe pas pour un oubli.
+(ni la passe, ni un verbe) et ne dit rien à son orchestrateur. *Amendé le 2026-11-24 (carte 161)* : Session retient. L'owner dit à chaque lancement qu'il est mis de côté (`LaunchTerms.paused`, que Card
+donne à Agent par `aside`) ; aucun run ne part : message direct gardé (`held`), message en file en attente, fin de sous-session sans
+réveil. Session ne connaît toujours aucune carte. Un run en cours finit, sa fin ne relance rien.
+Le mot vaut le long des délégations : une affectation dit `paused` quand la racine de sa chaîne d'owners est mise de côté.
+Card ne dit rien non plus à un steward d'étape ni au poste qu'un état réveille ; la convocation part à la reprise.
 
 **D4. Ce qui s'écrit pendant la pause est gardé, puis dit une fois.** Un verbe d'écriture (décision, réponse, commentaire, revue,
 ligne de journal, demande, renommage, message du Directeur) est écrit au journal comme d'habitude, mais n'est
@@ -30,7 +31,8 @@ dans l'ordre ; une seconde reprise ne redit rien. Un message du Directeur à une
 
 **D5. Une carte en pause ne tient aucune place, et reprend par son numéro.** Elle n'est ni active ni en attente de `Turns` : la
 capacité du board se libère pour les autres. À la reprise elle rentre dans la file comme une carte née pleine, par son numéro, sans
-retrouver la place d'avant (ADR 0034, D3 : pas de passe-droit). Reprise sous un board (ou un état) encore en pause, elle reste en
+retrouver la place d'avant (ADR 0034, D3 : pas de passe-droit).
+*Amendé le 2026-11-24 (carte 161)* : elle ne tient pas non plus de place d'état (ADR 0036), même à capacité 1. Dégelée, elle entre dans la file de son état à l'heure de sa reprise : elle ne reprend pas une place qu'une autre a prise. Reprise sous un board (ou un état) encore en pause, elle reste en
 file, et la raison dite est celle du board (ou de l'état).
 
 **D6. Le mot `paused` vient juste après `done`.** Une carte en pause dit « En pause » même si elle demande ou attend le Directeur : elle
@@ -44,5 +46,4 @@ D9).
 
 ## Ce qui n'est pas décidé
 
-Une reprise programmée ; une pause en lot ; retenir dans Session les messages directs et les fins de sous-session (un mécanisme dans
-Session, qui ne connaît pas la carte).
+Une reprise programmée ; une pause en lot.

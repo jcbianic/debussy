@@ -33,6 +33,8 @@ budget. Les coupures enregistrées avant la livraison sont reconnues de la même
 de contexte » (ADR 0059), on ne mélange pas les deux sens. Une carte mise de côté n'est ni réarmée ni relancée à la reprise, qu'elle
 vienne de l'heure ou d'une sonde forcée.
 
+*Amendé le 2026-11-24 (carte 161)* : `paused` retient tout lancement, plus seulement le réarmement après le quota ; porte `ASIDE`, après `PAUSE`.
+
 **D6 (T3). Une ligne `quota`, distincte de `pace`.** Le quota fermé et le rythme dépassé sont deux faits. Ligne d'attention `quota`
 (ton `bad`, avec `window` et `until`) ; quand elle est là, la ligne `pace` ne s'affiche pas. La console dit l'heure en heure locale ; le
 texte de la raison, écrit par le domaine, est en UTC. Le bouton « Relancer maintenant » est la sonde forcée qui existe.

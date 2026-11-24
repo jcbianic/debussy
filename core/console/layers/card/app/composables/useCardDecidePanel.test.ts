@@ -174,3 +174,51 @@ test("the texts read are those of the markdown and text pieces of the whole card
   assert.deepEqual(gateway.calls.map((c) => c.path).filter((p) => p.includes("/artifacts/")).sort(), ["/api/cards/1/artifacts/5", "/api/cards/1/artifacts/6", "/api/cards/1/artifacts/7"]);
   await unmount();
 });
+
+test("« Geler » freezes the card, then moves on to the next one, silently", async () => {
+  gateway.on("GET /api/cards/1", detail());
+  gateway.on("GET /api/cards/2", detail({ card: { ...detail().card, id: 2 } }));
+  gateway.on("POST /api/cards/1/pause", {});
+  lists(waiting(1), waiting(2));
+  nuxt.route.query = { decide: "1" };
+  const { result, unmount } = await mountComposable(() => useCardDecidePanel());
+  await settle();
+  await result.freeze();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/cards/1/pause").map((c) => c.body), [{ reason: "" }]);
+  assert.equal(nuxt.route.query.decide, "2");
+  assert.deepEqual(nuxt.toasts, []);
+  await unmount();
+});
+
+test("« Geler » on the last card to decide closes the panel", async () => {
+  gateway.on("GET /api/cards/1", detail());
+  gateway.on("POST /api/cards/1/pause", {});
+  lists(waiting(1));
+  nuxt.route.query = { decide: "1", q: "tri" };
+  const { result, unmount } = await mountComposable(() => useCardDecidePanel());
+  await settle();
+  lists();
+  await result.freeze();
+  await settle();
+  assert.equal(result.open.value, false);
+  assert.deepEqual({ ...nuxt.route.query }, { q: "tri" });
+  assert.deepEqual(nuxt.toasts, []);
+  await unmount();
+});
+
+test("a freeze the core refuses stays on the card, says why, and the busy flag falls", async () => {
+  gateway.on("GET /api/cards/1", detail());
+  gateway.on("POST /api/cards/1/pause", () => { throw gateway.failure(409, "carte 1 archivée"); });
+  lists(waiting(1), waiting(2));
+  nuxt.route.query = { decide: "1" };
+  const { result, unmount } = await mountComposable(() => useCardDecidePanel());
+  await settle();
+  await result.freeze();
+  await settle();
+  assert.equal(result.failure.value, "carte 1 archivée");
+  assert.equal(result.busy.value, false);
+  assert.equal(nuxt.route.query.decide, "1");
+  assert.deepEqual(nuxt.toasts, []);
+  await unmount();
+});

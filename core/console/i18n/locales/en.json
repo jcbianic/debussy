@@ -238,7 +238,7 @@
       "awaited": "waiting for: {labels}",
       "awaitedQuestionnaire": "waiting for: the answers to a questionnaire",
       "activities": {
-        "paused": "Paused",
+        "paused": "Frozen",
         "asks": "Answer expected",
         "awaits": "Verdict expected",
         "failed": "Failed",
@@ -250,8 +250,8 @@
         "handed": "In charge"
       },
       "say": {
-        "pausedWhy": "Set aside: {why}",
-        "paused": "Set aside by the Director: nothing starts for it.",
+        "pausedWhy": "Frozen: {why}",
+        "paused": "Frozen by the Director: no agent runs on it.",
         "failed": "Its handler failed:",
         "queuedPaused": "Its state is paused: it waits, queued, for the resumption (no. {turn}).",
         "queuedFull": "Its state is full: it waits, queued, for the card that holds it to leave (no. {turn}).",
@@ -380,9 +380,9 @@
         "archivedBare": "archived the card",
         "unarchived": "unarchived the card: {text}",
         "unarchivedBare": "unarchived the card",
-        "paused": "paused the card: {text}",
-        "pausedBare": "paused the card",
-        "resumed": "resumed the card",
+        "paused": "froze the card: {text}",
+        "pausedBare": "froze the card",
+        "resumed": "unfroze the card",
         "relieved": "relieved the handler: {text}",
         "recap": "wrote the recap: {text}",
         "pruned": "pruned the old versions: {text}",

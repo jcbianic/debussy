@@ -1,8 +1,9 @@
-"""A card put aside by the Director (ADR 0059): a flag Card keeps, a signed line of its journal, a word of its activity. Soft: Card starts
-and tells nothing for it, and Session, which knows no card, holds nothing back. Through the interface, on an in-memory ledger."""
+"""A card put aside by the Director (ADR 0059): a flag Card keeps, a signed line of its journal, a word of its activity. Card starts
+and tells nothing for it, and Session, told by the owner's launch terms, launches nothing (card 161): a run under way finishes. Through the interface, on an in-memory ledger."""
 
 import pytest
 
+from debussy.agent import AssignmentTell, Birth, Delegation
 from debussy.board import SetCapacity, SetPause
 from debussy.card import Decide, NewCard, Write
 from debussy.card import model as d
@@ -159,8 +160,11 @@ def test_a_card_done_stays_done_when_put_aside(aside):
 
 def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resumes_in_one_message(aside, tmp_path):
     c = new(aside)
+    rest(aside, c)
     told = len(bodies(aside))
+    runs = len(aside.sessions.get("card-1").runs)
     aside.cards.pause(str(c))
+    assert aside.sessions.tell(Tell(name="card-1", text="direct"), DIRECTOR).outcome == "held"  # Session's, not Card's
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
     aside.cards.deposit(str(c), "framing", f)
@@ -169,14 +173,15 @@ def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resume
     assert (decided.told, decided.taken.decision) == ("", "framing") and "en pause" in decided.why
     assert aside.cards.tell(str(c), "vas-y").outcome == "held"
     assert [e.kind for e in aside.cards.get(str(c)).journal[-3:]] == ["artifact", "note", "decision"]  # written, not lost
-    assert len(bodies(aside)) == told  # and nothing said to the handler
+    assert len(bodies(aside)) == told + 1  # and nothing said to the handler
     aside.cards.resume(str(c))
-    said = bodies(aside)[told:]
+    said = bodies(aside)[told + 1 :]
     assert len(said) == 1 and said[0].index("une note") < said[0].index("allons-y") < said[0].index("vas-y")
     assert "Relis-la" not in said[0] and "Décision, Verdict : Go (verte).\nNote : allons-y" in said[0]
+    assert len(aside.sessions.get("card-1").runs) == runs + 1  # one run read Card's grouped message and the one Session held
     aside.cards.pause(str(c))
     aside.cards.resume(str(c))
-    assert len(bodies(aside)) == told + 1  # said once, never again
+    assert len(bodies(aside)) == told + 2  # said once, never again
 
 
 def test_a_comment_a_rename_and_a_relaunch_are_kept_too(aside):
@@ -265,15 +270,43 @@ def test_archiving_keeps_the_pause_and_unarchiving_gives_it_back(aside):
     assert (a.word, a.paused_reason) == ("paused", "plus tard")
 
 
-def test_the_limit_of_a_soft_pause_a_message_to_the_session_itself_still_wakes_it(aside):
-    """Session knows no card: `Sessions.tell` reaches the handler's session whatever Card holds. Said so, not forgotten (ADR 0059)."""
+def test_a_message_to_the_handler_s_session_of_a_card_put_aside_is_held_until_it_resumes(aside):
+    """Session launches nothing for an owner put aside, whoever tells (ADR 0059, D3, amended by card 161)."""
     c = new(aside)
     rest(aside, c)
     aside.cards.pause(str(c))
     session = aside.cards.get(str(c)).handler
+    runs = len(aside.sessions.get(session.id).runs)
     told = aside.sessions.tell(Tell(name=session.name, text="Debussy te parle"), DIRECTOR)
-    assert told.outcome in ("resumed", "started")
-    assert aside.sessions.get(session.id).messages[-1].body == "Debussy te parle"
+    assert told.outcome == "held"
+    aside.sessions.sweep()
+    assert len(aside.sessions.get(session.id).runs) == runs
+    assert aside.sessions.get(session.id).messages[-1].body == "Debussy te parle"  # kept
+    aside.cards.resume(str(c))
+    aside.sessions.sweep()  # what Session held is delivered by its pass
+    assert len(aside.sessions.get(session.id).runs) == runs + 1
+
+
+def test_a_run_under_way_when_the_card_is_put_aside_ends_and_nothing_starts_after_it(aside):
+    c = new(aside)
+    session = aside.sessions.get(f"card-{c}")
+    runs = len(session.runs)
+    aside.cards.pause(str(c))
+    aside.cards.write(str(c), Write(kind="note", text="écrit pendant le gel"), HANDLER)  # accepted
+    assert aside.sessions.tell(Tell(name=session.session.name, text="en file"), DIRECTOR).outcome == "queued"
+    rest(aside, c)  # the run ends, then both passes
+    aside.sessions.sweep()
+    aside.cards.sweep()
+    assert len(aside.sessions.get(f"card-{c}").runs) == runs
+    assert aside.cards.get(str(c)).journal[-1].kind in ("note", "paused")
+
+
+def test_the_director_still_converses_about_a_card_put_aside(aside):
+    c = new(aside)
+    rest(aside, c)
+    aside.cards.pause(str(c))
+    told = aside.cards.converse(str(c), "card-handler", "qu'en penses-tu ?")
+    assert told.outcome in ("started", "resumed")  # its owner is the Director, not the card
 
 
 def test_the_time_a_card_is_put_aside_is_the_directors_wait_in_its_timeline(aside):
@@ -292,3 +325,36 @@ def test_the_time_a_card_is_put_aside_is_the_directors_wait_in_its_timeline(asid
 def test_putting_a_card_aside_is_no_intervention_on_its_work():
     journal = [Entry("card:1", "t", DIRECTOR, k, id=n) for n, k in enumerate(("created", "state", "paused", "resumed"), 1)]
     assert d.interventions(journal) == 0  # his lines of its life, like its archiving: not a correction of its agent (ADR 0042, D9)
+
+
+def lead_of(w, c):
+    """A session of an agent `ravel` working for card `c`, as the caller it is when it runs the CLI."""
+    folder = w.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("ravel", "satie"):
+        (folder / f"{id}.toml").write_text("")
+    told = w.assignments.tell(AssignmentTell(name="ravel-1", text="go", birth=Birth(role="ravel", owner=f"card:{c}", cwd="/w")))
+    return Caller("session", told.session)
+
+
+def test_a_delegation_of_a_card_put_aside_does_not_run_again_even_told_by_its_owner(aside):
+    c = new(aside)
+    ravel = lead_of(aside, c)
+    told = aside.assignments.delegate(Delegation(to="satie", name="relecture", text="Relis."), ravel)
+    aside.agent.finish(aside.sessions.get(told.session).runs[-1].id)
+    aside.sessions.sweep()
+    runs = len(aside.sessions.get(told.session).runs)
+    aside.cards.pause(str(c))
+    again = aside.assignments.delegate(Delegation(to="satie", name="relecture", text="Et la suite ?"), ravel)
+    assert again.outcome == "held"
+    aside.sessions.sweep()
+    assert len(aside.sessions.get(told.session).runs) == runs
+
+
+def test_a_delegation_born_while_its_card_is_put_aside_starts_no_run(aside):
+    c = new(aside)
+    ravel = lead_of(aside, c)
+    aside.cards.pause(str(c))
+    told = aside.assignments.delegate(Delegation(to="satie", text="Relis."), ravel)
+    assert told.outcome == "held"
+    assert aside.sessions.get(told.session).runs == []

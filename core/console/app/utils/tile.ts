@@ -60,7 +60,7 @@ export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">, { t 
  * or open the card. */
 const ACTIVITIES: Record<PlacedActivityWord, { label: MessageKey | ""; icon: string; act: "decide" | "answer" | "relaunch" | "start" | "open" }> = {
   done: { label: "", icon: "i-lucide-circle-check", act: "open" },
-  paused: { label: tk("shell.tile.activities.paused"), icon: "i-lucide-circle-pause", act: "open" },
+  paused: { label: tk("shell.tile.activities.paused"), icon: "i-lucide-snowflake", act: "open" },
   asks: { label: tk("shell.tile.activities.asks"), icon: "i-lucide-message-circle", act: "answer" },
   awaits: { label: tk("shell.tile.activities.awaits"), icon: "i-lucide-hand", act: "decide" },
   failed: { label: tk("shell.tile.activities.failed"), icon: "i-lucide-triangle-alert", act: "relaunch" },

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Pause from "./Pause.vue";
 
-const props = { paused: false, reason: "", busy: false, failure: "" };
+const props = { paused: false, reason: "", since: "", busy: false, failure: "" };
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 const tick = () => new Promise((r) => setTimeout(r));
 
@@ -31,10 +31,10 @@ test("putting a card aside is asked in two steps, with an optional reason, and c
   assert.ok(button(find, "card-pause"), "back to the button once sent");
 });
 
-test("a paused card says « En pause », its reason on hover, and offers to resume, nothing else", async () => {
-  const { find, set, emitted } = await mount(Pause, { ...props, paused: true, reason: "plus tard" });
-  assert.equal(find("[data-test=card-paused]")!.textContent!.trim(), "En pause");
-  assert.equal(find("[data-test=card-paused]")!.getAttribute("title"), "plus tard");
+test("a frozen card says « Gelée », since when and why on hover, and offers to unfreeze, nothing else", async () => {
+  const { find, set, emitted } = await mount(Pause, { ...props, paused: true, reason: "plus tard", since: "il y a 2 h" });
+  assert.equal(find("[data-test=card-paused]")!.textContent!.trim(), "Gelée");
+  assert.equal(find("[data-test=card-paused]")!.getAttribute("title"), "depuis il y a 2 h · plus tard");
   assert.equal(button(find, "card-pause"), null);
   button(find, "card-resume")!.click();
   assert.deepEqual(emitted.resume, [[]]);
@@ -42,9 +42,14 @@ test("a paused card says « En pause », its reason on hover, and offers to resu
   assert.match(find("[data-test=card-pause-failure]")!.textContent!, /archivée/);
 });
 
-test("the pause button says « Pause » in a word the header can drop when it is narrow, and its name stays", async () => {
+test("the pause button says « Geler » in a word the header can drop when it is narrow, and its name stays", async () => {
   const { find } = await mount(Pause, props);
   const pause = button(find, "card-pause")!;
-  assert.equal(pause.getAttribute("aria-label"), "Mettre en pause");
-  assert.equal(pause.querySelector(".card-head__label")!.textContent, "Pause");
+  assert.equal(pause.getAttribute("aria-label"), "Geler la carte");
+  assert.equal(pause.querySelector(".card-head__label")!.textContent, "Geler");
+});
+
+test("a frozen card with no reason says only since when", async () => {
+  const { find } = await mount(Pause, { ...props, paused: true, since: "il y a 2 h" });
+  assert.equal(find("[data-test=card-paused]")!.getAttribute("title"), "depuis il y a 2 h");
 });

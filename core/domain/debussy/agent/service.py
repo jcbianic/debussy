@@ -189,7 +189,7 @@ class Assignments:
         self._busy = threading.local()  # whether this thread is working out labels (`labels`)
         self._threads = {**(threads or {}), **d.OWN_THREADS}  # what each kind of thread says: the owners' and Agent's own
         self._worked: tuple[_Stamp, _Personas] = ((), _Personas())  # the personas worked out, and the stamp of the files they come from
-        self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above
+        self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._isolated = (
             skills is not None
@@ -1023,13 +1023,15 @@ class Assignments:
             return None
         with self._lock:
             found = self._store.listed(id=int(ref))
+            root = self._chain(found[0])[1] if found else ""
         if not found or found[0].entry.role != role:
             return None
-        return self._terms(found[0], self._sessions.held(owner, role))
+        return self._terms(found[0], self._sessions.held(owner, role), root)
 
-    def _terms(self, a: Listed, current: SessionView | None) -> LaunchTerms:
+    def _terms(self, a: Listed, current: SessionView | None, root: str) -> LaunchTerms:
         """The word of `a`'s sessions: its threshold (`_at`), its brief, and the agent it keeps as a kit, worked out now (a
-        read of files, the lock released); no kit when it keeps no agent, its session's own stays."""
+        read of files, the lock released); no kit when it keeps no agent, its session's own stays. `paused` is the word of `root`, the
+        owner where the chain of owners stops: a delegation is put aside with the work it serves."""
         e = a.entry
         reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
         kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads) if e.agent else None
@@ -1038,7 +1040,7 @@ class Assignments:
             at=self._at(a, current),
             instructions=e.brief,
             hold=e.relief and not a.archived,
-            paused=self._paused(f"{e.owner.kind}:{e.owner.ref}"),
+            paused=self._paused(root),
             expects=expects,
             kit=kit,
         )

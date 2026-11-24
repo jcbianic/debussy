@@ -143,13 +143,13 @@ test("while the probe reads, the button says so and cannot be pressed twice", as
   assert.equal(button.disabled, true);
 });
 
-test("a relaunch that found the quota open says everything restarted and how many cards resumed; the card put aside stays paused", async () => {
+test("a relaunch that found the quota open says everything restarted and how many cards resumed; the card put aside stays frozen", async () => {
   const open = { reading: reading([win("seven_day", 0.3)]), level: "ok", fresh: true, probed_at: "2026-11-09T09:10:00Z", problem: "", expected: NONE, closed: null };
   const { find } = await mounted({ account: ACCOUNT, quota: open, tried: { at: "2026-11-09T09:10:00Z", ok: true, n: 3 } });
   const hold = quiet(find)!;
   assert.equal(hold.getAttribute("data-outcome"), "ok");
   assert.match(hold.textContent!, /Le quota répond : tout est reparti\./);
-  assert.match(hold.textContent!, /3 cartes ont repris, par paquets\. La carte mise de côté reste en pause\./);
+  assert.match(hold.textContent!, /3 cartes ont repris, par paquets\. La carte gelée le reste\./);
   assert.equal(find("[data-test=quota-relaunch]"), null);
   assert.equal(find("[data-test=quota-card-until]"), null, "open again: the pastille shows no time");
 });

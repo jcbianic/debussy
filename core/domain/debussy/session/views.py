@@ -83,8 +83,9 @@ class LaunchTerms(BaseModel):
     at the end of its last run) starts instead on a new session of the same owner, role, name and options, told `instructions` first,
     then where its predecessor stopped, then what waited for it; the old one is archived. Never during a run: a run going ends as it
     is, and the next one is the new session's. With `hold`, past `at` what waits is held instead, no run and no new session: the brick
-    above relieves it (`Sessions.hand_over`). `paused`: the owner is put aside (a work the Director paused, ADR 0059): the pass does not re-arm
-    a session of it that the quota cut, a field apart from `hold`, which means waiting for a relief (ADR 0094, D5). `expects`: the tools the run must have when it starts, as Claude Code's `init` lists them;
+    above relieves it (`Sessions.hand_over`). `paused`: the owner is put aside (a work the Director paused, ADR 0059): no run launches for it, a message
+    is held (`ASIDE`) and the pass delivers nothing until it resumes, a session the quota cut included; a run under way finishes. A field
+    apart from `hold`, which means waiting for a relief (ADR 0094, D5). `expects`: the tools the run must have when it starts, as Claude Code's `init` lists them;
     one missing, the run fails naming it and stops (empty: none expected). `kit`: what every run of the owner's sessions is given to run
     on, worked out again by the owner at each launch; None, the session's own as its starter gave it."""
 

@@ -37,7 +37,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
       <BasePill v-if="data.since" outline class="card-head__since" data-test="card-since">{{ t("card.page.since", { time: lasting(cardAge(data.since, now)) }) }}</BasePill>
       <CardReviewFinish v-if="feedback.count.value" :count="feedback.sendable.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" @send="feedback.send" />
       <CardPause
-        v-if="!data.card.archived_at" :paused="!!data.activity.paused_since" :reason="data.activity.paused_reason" :busy="pausing.busy.value" :failure="pausing.failure.value"
+        v-if="!data.card.archived_at" :paused="!!data.activity.paused_since" :reason="data.activity.paused_reason" :since="data.activity.paused_since ? lasting(cardAge(data.activity.paused_since, now)) : ''" :busy="pausing.busy.value" :failure="pausing.failure.value"
         @pause="pausing.pause" @resume="pausing.resume"
       />
     </template>

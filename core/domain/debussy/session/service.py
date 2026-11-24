@@ -296,8 +296,8 @@ class Sessions:
                 if not isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go):
                     continue
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
-            if s.id in cut and r is not None and r.paused:
-                continue  # its owner is put aside: the resumption, not the quota, brings it back (ADR 0094, D5)
+            if r is not None and r.paused:
+                continue  # its owner is put aside: nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
                 go = isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go)
                 if go and s.id in cut:
@@ -731,7 +731,10 @@ class Sessions:
             self._act("create", caller, s.id, at=at)
         live = next((r for r in self._store.runs(s.id) if r.live), None)
         due = not created and live is None and terms is not None and d.renews(s.context, terms.at)
-        if due and terms is not None and terms.hold:
+        if terms is not None and terms.paused:
+            if not isinstance(verdict, gates.Held):
+                verdict = gates.Held("ASIDE", "propriétaire mis de côté : le message attend sa reprise")
+        elif due and terms is not None and terms.hold:
             verdict = gates.Held("RELIEF", "contexte plein : la session attend sa relève")
         elif due and terms is not None and not isinstance(verdict, gates.Held):
             s = self._succeed(s, terms, caller, at)

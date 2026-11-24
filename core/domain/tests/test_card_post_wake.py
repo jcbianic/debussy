@@ -94,3 +94,13 @@ def test_a_request_is_not_told_by_a_board_whose_definition_is_unreadable(post):
     post.outdate(post.post_of("livraison"), "[board\n")
     post.cards.sweep()
     assert steward_said(post) == []
+
+
+def test_a_request_put_aside_entering_cadrage_wakes_no_post_until_it_resumes(post):
+    n = request(post)
+    post.cards.pause(str(n))
+    post.cards.sweep()
+    assert steward_said(post) == []
+    post.cards.resume(str(n))
+    post.cards.sweep()
+    assert f"La requête {n}" in steward_said(post)[0]

@@ -10,7 +10,7 @@
       "coursePrevious": "Previous line of the course",
       "artifactOpen": "Open the artifact full page",
       "decide": "Decide: unfold or fold the verdict band",
-      "pause": "Pause the card, or resume it",
+      "pause": "Freeze the card, or unfreeze it",
       "questionContext": "Wider context: unfold, fold all",
       "dagBack": "Back to the DAG",
       "dagNext": "Next box ready",
@@ -156,13 +156,14 @@
       "interventions": "Director's interventions"
     },
     "pause": {
-      "paused": "Paused",
-      "resume": "Resume",
-      "put": "Pause",
-      "short": "Pause",
+      "paused": "Frozen",
+      "since": "since {time}",
+      "resume": "Unfreeze",
+      "put": "Freeze the card",
+      "short": "Freeze",
       "why": "Why? (optional)",
-      "reason": "Reason for the pause",
-      "confirm": "Confirm the pause"
+      "reason": "Reason for the freeze",
+      "confirm": "Confirm the freeze"
     },
     "rename": {
       "field": "Card title",
@@ -173,7 +174,8 @@
       "label": "Cards shown",
       "current": "Active",
       "mine": "Yours",
-      "archived": "Archived"
+      "archived": "Archived",
+      "frozen": "Frozen"
     },
     "table": {
       "number": "No.",
@@ -201,6 +203,7 @@
       "noGateway": "The gateway does not answer.",
       "noneArchived": "No archived card.",
       "noneMine": "No card waits for you.",
+      "noneFrozen": "No frozen card.",
       "none": "No card."
     },
     "page": {
@@ -667,6 +670,8 @@
       "next": "Next card ({n} more to decide) | Next card ({n} more to decide)",
       "decided": "{verdict} on #{n}",
       "seeCard": "See the card",
+      "freeze": "Freeze",
+      "freezeHint": "Freeze the card and move on to the next",
       "nothingLeft": "Nothing left to decide on this board.",
       "reading": "Reading the card…",
       "about": "{board} · card {n}",

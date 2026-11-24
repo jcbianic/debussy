@@ -3,7 +3,7 @@
 // own (useCardDecide). Its pieces are all the card's artifacts (cardDecidePieces): those the verdict is taken on first, then the others. The next card is the first of the open card's board that awaits a verdict (never one that asks: an answer is given
 // on the card's page), the longest wait first, leaving out the one open. The panel chains: after a verdict the board's cards are read
 // again; the card left awaiting nothing, the panel moves on to the next one (read before it goes, so that it never shows « reading » nor
-// the old card under the new number), and with none left it closes. A toast tells the verdict. « Carte suivante » goes the same way.
+// the old card under the new number), and with none left it closes. A toast tells the verdict. « Carte suivante » goes the same way, and so does « Geler »: the card is frozen (ADR 0059) instead of decided.
 export function useCardDecidePanel() {
   const { t } = useI18n();
   const api = useCardsApi();
@@ -59,8 +59,19 @@ export function useCardDecidePanel() {
     toast.add({ id: "card-decide-verdict", title: t("card.decide.nothingLeft"), description: said, duration: 3000 });
     await go(0);
   };
+  /** Freezes the card (no reason), then goes on to the next, or closes when none is left, with no toast; a refusal stays on the card, in `failure`. */
+  const freezing = useAct();
+  const freeze = async () => {
+    const n = id.value;
+    if (!n) return;
+    const gone = next.value;
+    if (!(await freezing.run(async () => { await api.pause(String(n), ""); await awaiting.refresh(); }))) return;
+    if (gone) await advance(gone.card.id);
+    else await go(0);
+  };
   /** Leaves this card for the next, undecided. */
   const skip = async () => { if (next.value) await advance(next.value.card.id); };
-  const busy = computed(() => deciding.busy.value || advancing.value);
-  return { open, id, detail, awaited, pieces, answers, texts, deciding, busy, decide, next, remaining, skip, show, error: read.error };
+  const busy = computed(() => deciding.busy.value || freezing.busy.value || advancing.value);
+  const failure = computed(() => deciding.failure.value || freezing.failure.value);
+  return { open, id, detail, awaited, pieces, answers, texts, deciding, busy, failure, decide, freeze, next, remaining, skip, show, error: read.error };
 }

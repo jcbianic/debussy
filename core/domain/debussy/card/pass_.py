@@ -175,13 +175,32 @@ class Pass:
         return d.Turns(capacity, tuple(active), tuple(waiting), paused)
 
     @staticmethod
-    def lines(capacities: Mapping[str, int], pauses: Mapping[str, str], cards: Sequence[CardEntry]) -> dict[str, d.StateLine]:
+    def lines(
+        capacities: Mapping[str, int],
+        pauses: Mapping[str, str],
+        cards: Sequence[CardEntry],
+        aside: Iterable[int] = (),
+        resumed: Mapping[int, str] | None = None,
+    ) -> dict[str, d.StateLine]:
         """The board's capacities and pauses for its states held against `cards` (those not archived): who has a place at each state
-        that has a limit or is paused, who is in line."""
+        that has a limit or is paused, who is in line. A card put aside (`aside`) is in no line; one resumed enters its line at the
+        time of its resumption (`resumed`, by card), never ahead of those that took its place (ADR 0059, D5)."""
+        away, back = set(aside), resumed or {}
         return {
-            s: d.lined(capacities.get(s, 0), [(c.id, c.state_at) for c in cards if c.state == s], pauses.get(s, ""))
+            s: d.lined(
+                capacities.get(s, 0),
+                [(c.id, max(c.state_at, back.get(c.id, ""))) for c in cards if c.state == s and c.id not in away],
+                pauses.get(s, ""),
+            )
             for s in {*capacities, *pauses}
         }
+
+    def resumptions(self, cards: Iterable[CardEntry]) -> dict[int, str]:
+        """When each of `cards` was last resumed, if ever: read from its journal, under the lock."""
+        owners = {d.owner(c.id): c.id for c in cards}
+        with self._lock:
+            last = self._journals.last(list(owners), ("resumed",))
+        return {owners[o]: e.at for o, e in last.items()}
 
     def workplace(self, c: CardEntry) -> tuple[str, str]:
         """Where the card's handler works and what it is told of its board's repositories, read with the lock released (ADR 0075, D3,
@@ -273,7 +292,8 @@ class Pass:
         if not capacities and not pauses and not told:
             return
         left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
-        lines = self.lines({**left, **capacities}, pauses, live)
+        both = {**left, **capacities}
+        lines = self.lines(both, pauses, live, aside, self.resumptions(c for c in live if c.state in both or c.state in pauses))
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
     def stage(self, board: str, caller: Caller, archivable: int) -> int:
@@ -288,12 +308,13 @@ class Pass:
             live = self._store.listed(board=board)
             told = self._store.told("stage", (c.id for c in live))
             off = self._store.off(board)
+            aside = self._store.paused(c.id for c in live)  # summoned by no one: it is due once the card resumes
 
         def entered(card: int) -> builtins.list[str]:
             with self._lock:
                 return [e.text for e in self._journals.of(d.owner(card)) if e.kind == "state"]
 
-        summons = staged(board, live, told, rules.cards.stage, self._clock(), cycles.cards.outcome, entered, rules.name)
+        summons = staged(board, live, told, rules.cards.stage, self._clock(), cycles.cards.outcome, entered, rules.name, aside)
         # a post switched off is told nothing: what is due stays due (its proof is written at the telling) and is told once it is back on
         return self.deliver([s for s in summons if f"stage:{s.card.state}" not in off], caller, archivable)
 
@@ -346,7 +367,8 @@ class Pass:
         with self._lock:
             live = self._store.listed(board=board)
             told = self._store.told("wake", (c.id for c in live))
-        self.deliver(woken(board, live, told, lambda state: self._wake(board, state)), caller)
+            aside = self._store.paused(c.id for c in live)
+        self.deliver(woken(board, live, told, lambda state: self._wake(board, state), aside), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
         """Each parent card alive whose sub-cards have all ended is told to its handler once (ADR 0069, D7): the data and where to

@@ -122,3 +122,28 @@ def test_the_board_says_its_states_capacity_and_the_state_must_exist(land):
     with pytest.raises(DomainError) as e:
         line(land, 1, "nowhere")
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "STATE")
+
+
+def test_a_card_put_aside_leaves_its_state_s_only_place_to_the_next_at_the_next_pass(land):
+    line(land, 1)
+    a, b = new(land), new(land)
+    for x in (a, b):
+        land.cards.set_state(str(x), "landing")
+    assert word(land, b)[1] == 1
+    land.cards.pause(str(a))
+    land.cards.sweep()
+    assert word(land, b)[1] == 0 and "À toi" in said(land, b)[-1]
+    assert land.cards.get(str(a)).activity.turn == 0  # a card put aside waits for no place
+
+
+def test_a_card_resumed_at_a_full_state_queues_behind_the_one_that_took_its_place(land):
+    line(land, 1)
+    a, b, c = new(land), new(land), new(land)
+    for x in (a, b):
+        land.cards.set_state(str(x), "landing")
+    land.cards.pause(str(a))
+    land.cards.sweep()
+    land.cards.set_state(str(c), "landing")
+    land.cards.resume(str(a))
+    land.cards.sweep()
+    assert [word(land, x)[1] for x in (a, b, c)] == [2, 0, 1]  # b keeps the place it took; a, resumed after c entered, is behind c

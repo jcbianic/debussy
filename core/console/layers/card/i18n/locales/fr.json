@@ -10,7 +10,7 @@
       "coursePrevious": "Ligne précédente du parcours",
       "artifactOpen": "Ouvrir l'artefact en pleine page",
       "decide": "Trancher : déplier ou replier le bandeau de verdict",
-      "pause": "Mettre la carte en pause, ou la reprendre",
+      "pause": "Geler la carte, ou la dégeler",
       "questionContext": "Contexte élargi : déplier, replier tout",
       "dagBack": "Revenir au DAG",
       "dagNext": "Prochaine boîte prête",
@@ -156,13 +156,14 @@
       "interventions": "Interventions du Directeur"
     },
     "pause": {
-      "paused": "En pause",
-      "resume": "Reprendre",
-      "put": "Mettre en pause",
-      "short": "Pause",
+      "paused": "Gelée",
+      "since": "depuis {time}",
+      "resume": "Dégeler",
+      "put": "Geler la carte",
+      "short": "Geler",
       "why": "Pourquoi ? (facultatif)",
-      "reason": "Raison de la pause",
-      "confirm": "Confirmer la pause"
+      "reason": "Raison du gel",
+      "confirm": "Confirmer le gel"
     },
     "rename": {
       "field": "Titre de la carte",
@@ -173,7 +174,8 @@
       "label": "Cartes montrées",
       "current": "Actives",
       "mine": "À vous",
-      "archived": "Archivées"
+      "archived": "Archivées",
+      "frozen": "Gelées"
     },
     "table": {
       "number": "N°",
@@ -201,6 +203,7 @@
       "noGateway": "La passerelle ne répond pas.",
       "noneArchived": "Aucune carte archivée.",
       "noneMine": "Aucune carte ne vous attend.",
+      "noneFrozen": "Aucune carte gelée.",
       "none": "Aucune carte."
     },
     "page": {
@@ -667,6 +670,8 @@
       "next": "Carte suivante ({n} autre à trancher) | Carte suivante ({n} autres à trancher)",
       "decided": "{verdict} sur #{n}",
       "seeCard": "Voir la carte",
+      "freeze": "Geler",
+      "freezeHint": "Geler la carte et passer à la suivante",
       "nothingLeft": "Plus rien à trancher sur ce board.",
       "reading": "La carte se lit…",
       "about": "{board} · n° {n}",

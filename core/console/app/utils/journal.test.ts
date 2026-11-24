@@ -22,9 +22,9 @@ test("a card's line says what happened to the card", () => {
   assert.equal(says("archived", "en double"), "a archivé la carte : en double");
   assert.equal(says("unarchived", ""), "a désarchivé la carte");
   assert.equal(says("unarchived", "pas en double"), "a désarchivé la carte : pas en double");
-  assert.equal(says("paused", "le temps de réfléchir"), "a mis la carte en pause : le temps de réfléchir");
-  assert.equal(says("paused", ""), "a mis la carte en pause");
-  assert.equal(says("resumed", ""), "a repris la carte");
+  assert.equal(says("paused", "le temps de réfléchir"), "a gelé la carte : le temps de réfléchir");
+  assert.equal(says("paused", ""), "a gelé la carte");
+  assert.equal(says("resumed", ""), "a dégelé la carte");
   assert.equal(says("relieved", "une version plus claire"), "a relevé le handler : une version plus claire");
   assert.equal(says("recap", "Ce qui a été fait."), "a écrit le récap : Ce qui a été fait.");
   assert.equal(says("pruned", "2 fichiers retirés"), "a élagué les anciennes versions : 2 fichiers retirés");
