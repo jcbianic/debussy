@@ -306,19 +306,28 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
 .page__main > .card-dash:has(.card-foot) { flex: 1; }
 /* The verdict band: a thin line (about 54 px) that stays as it is, folded or unfolded; its body, the piece, the consequences and the note, unfolds upwards from it (0.24 s, none with reduced motion). */
-.card-ask { display: flex; flex-direction: column; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); overflow: hidden; }
+.card-ask { container-type: inline-size; display: flex; flex-direction: column; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
 .card-decision { display: flex; flex-direction: column-reverse; }   /* the body is above the line it unfolds from, the title first in the order of the keys */
 .card-decision + .card-decision { border-top: 1px solid var(--sk-line); }
-.card-decision__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 54px; padding: 6px 14px; cursor: pointer; }
-.card-decision__title { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+/* Layout B, one rule for the page and the panel (a container query on the band): [title][field][options][quiet] on one row; two rows, [title … quiet] / [field … options], at 880px with a quiet option or 640px
+   for any decision; at 520px three, the field alone and the options stretched under it. The field grows upwards at the focus: its foot and its message hang under it, out of the flow, and the bar keeps
+   room for them (`--sk-below`), so that the options stay on the field's own bottom. */
+.card-decision__bar { --sk-below: 0px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "head note opts quiet"; align-items: end; gap: 8px 12px; min-height: 54px; padding: 6px 14px calc(6px + var(--sk-below)); cursor: pointer; }
+.card-decision__bar:has(.composer:focus-within) { --sk-below: 26px; }
+.card-decision__bar:has(.card-decision__required) { --sk-below: 20px; }
+.card-decision__bar:has(.composer:focus-within):has(.card-decision__required) { --sk-below: 46px; }
+.card-decision__head { grid-area: head; display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; min-height: 36px; justify-content: center; }
+.card-decision__title { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 20px; cursor: pointer; }
 .card-decision__chevron { transition: transform 0.24s; }
 .card-ask[data-open="true"] .card-decision__chevron { transform: rotate(180deg); }
-.card-decision__on { color: var(--sk-ink2); font-size: 12.5px; }
-.card-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; cursor: default; }
+.card-decision__on { color: var(--sk-ink2); font-size: 12.5px; line-height: 16px; }
+.card-options { grid-area: opts; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; cursor: default; }
+.card-options--quiet { grid-area: quiet; justify-self: end; padding-left: 12px; border-left: 1px solid var(--sk-line); }
+.card-options--quiet .card-options__btn { min-width: 0; }
 .card-options__btn { min-width: 6rem; justify-content: center; font-weight: 600; }
-.card-decision__fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.24s; }
+.card-decision__fold { display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows 0.24s; }
 .card-ask[data-open="true"] .card-decision__fold { grid-template-rows: 1fr; }
-.card-decision__body { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; padding: 0 14px; }
+.card-decision__body { display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: 45vh; overflow-y: auto; padding: 0 14px; }   /* a tall unfolded band scrolls here, not the foot */
 .card-ask[data-open="true"] .card-decision__body { padding-top: 10px; }
 .card-decision__piece { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--sk-ink2); font-size: 12.5px; }
 .card-decision__open { padding: 0 2px; border: 0; background: none; font: inherit; cursor: pointer; }
@@ -326,13 +335,42 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-decision__says { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
 .card-decision__says li { color: var(--sk-ink2); }
 .card-decision__says b { color: var(--sk-ink); }
-.card-decision__note { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.card-decision__noteact { display: flex; justify-content: flex-end; gap: 8px; }
+.card-decision__note { grid-area: note; position: relative; display: flex; flex-direction: column; min-width: 0; cursor: text; }
+.card-decision__live { position: absolute; top: 100%; left: 0; right: 0; }
+.card-decision__required { display: block; padding: 2px 4px 0; color: var(--sk-warn, var(--sk-ink2)); font-size: 12px; }
+/* In the line the field rests at 36px, border included, and grows to 5 lines at the focus; its foot (the hint, « Reformuler ») shows at the focus only. */
+.card-decision__note .composer { position: relative; gap: 0; }
+.card-decision__note .composer__card { box-sizing: border-box; padding: 0 2px 0 8px; }
+.card-decision__note .composer__icon { height: 34px; }
+.card-decision__note .composer:not(:focus-within) .composer__card { max-height: 36px; overflow: hidden; }   /* at rest: 36px, border included, whatever the wrapper of the area adds */
+.card-decision__note .composer__area, .card-decision__note .composer__area textarea { display: block; }
+.card-decision__note .composer[data-mode="form"] .composer__area textarea { min-height: 0; padding: 7px 4px; line-height: 20px; }
+.card-decision__note .composer[data-mode="form"]:not(:focus-within) .composer__area textarea { max-height: 34px; overflow: hidden; }
+.card-decision__note .composer[data-mode="form"]:focus-within .composer__area textarea { max-height: 7.5rem; }
+.card-decision__note .composer__foot, .card-decision__note .composer__hint { display: none; }
+.card-decision__note .composer:focus-within .composer__foot, .card-decision__note .composer:focus-within .composer__hint { display: flex; }
+.card-decision__note .composer:focus-within .composer__foot { position: absolute; top: 100%; left: 0; right: 0; }
+.card-decision__note:has(.card-decision__required) .composer:focus-within .composer__foot { top: calc(100% + 20px); }
+@container (max-width: 880px) {
+  .card-decision__bar:has(.card-options--quiet) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head quiet" "note opts"; }
+  .card-options--quiet { padding-left: 0; border-left: 0; }
+}
+@container (max-width: 640px) {
+  .card-decision__bar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head quiet" "note opts"; }
+  .card-options--quiet { padding-left: 0; border-left: 0; }
+}
+@container (max-width: 520px) {
+  .card-decision__bar, .card-decision__bar:has(.card-options--quiet) { --sk-below: 0px; grid-template-areas: "head quiet" "note note" "opts opts"; column-gap: 8px; }
+  .card-decision__bar:has(.composer:focus-within), .card-decision__bar:has(.card-decision__required), .card-decision__bar:has(.composer:focus-within):has(.card-decision__required) { --sk-below: 0px; }
+  .card-decision__live, .card-decision__note .composer:focus-within .composer__foot, .card-decision__note:has(.card-decision__required) .composer:focus-within .composer__foot { position: static; }
+  .card-options--quiet .card-options__btn { padding-inline: 8px; }
+  .card-options:not(.card-options--quiet) > * { flex: 1 1 0; min-width: 0; }
+}
 @media (prefers-reduced-motion: reduce) { .card-decision__fold, .card-decision__chevron { transition: none; } }
 .card-ask__failure { margin: 0 14px 10px; }
 
 /* CardWaiting: the lines of its journal that wait for an answer, dashed tickets held at the foot of the page with the decisions. */
-.card-foot { position: sticky; bottom: 12px; z-index: 12; display: flex; flex-direction: column; gap: 10px; margin-top: auto; max-height: 60vh; overflow-y: auto; }
+.card-foot { position: sticky; bottom: 12px; z-index: 12; display: flex; flex-direction: column; gap: 10px; margin-top: auto; }   /* no overflow here: the mentions' list opens upward from the note's field, over the page */
 @media (max-width: 1100px) { .card-foot { padding-right: var(--sk-fab-clear); } }   /* across the screen, its buttons would sit under the new-card button */
 .card-tickets { display: flex; flex-direction: column; gap: 10px; }
 .card-ticket { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1.5px dashed color-mix(in oklab, var(--sk-human) 60%, transparent); border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }

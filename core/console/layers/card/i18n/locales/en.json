@@ -341,8 +341,7 @@
       "since": "awaited for {time}",
       "open": "Open",
       "note": "A note, for the handler",
-      "cancel": "Cancel",
-      "send": "Send",
+      "noteRequired": "Note required.",
       "consequences": {
         "toggle": "Consequences",
         "opensStage": "Opens the stage “{stage}”.",

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { AWAITED, GROUPS } from "../../../test/fixtures.ts";
+import { MENTIONS, type MentionSource } from "../../../../../app/utils/mentions.ts";
 import Decisions from "./Decisions.vue";
 
 const BASE = { decisions: [AWAITED], busy: false, failure: "", groups: GROUPS, viewing: "demo" };
@@ -15,7 +16,7 @@ const type = async (el: Element, text: string) => {
 };
 
 test("at rest it is one line: the decision's name, the piece it is taken on, the options; the rest is folded", async () => {
-  const { find, findAll } = await mount(Decisions, { ...BASE, open: false });
+  const { find } = await mount(Decisions, { ...BASE, open: false });
   const bar = find("[data-test=card-decision-bar]")!;
   assert.equal(toggle(find).getAttribute("aria-expanded"), "false");
   assert.equal(toggle(find).textContent!.trim(), "Validation");
@@ -23,7 +24,7 @@ test("at rest it is one line: the decision's name, the piece it is taken on, the
   assert.equal(bar.querySelectorAll("[data-test^=card-option-validation-]").length, 2);   // the options are on the line
   assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "false");
   assert.ok(find("[data-test=card-decision-body]")!.hasAttribute("inert"), "folded: nothing in it is reachable");
-  assert.equal(findAll("[data-test=card-note-validation]").length, 0);   // no note field before an option asks for it
+  assert.ok(bar.contains(find("[data-test=card-note-validation]")), "the note's field is on the line, folded or not");
 });
 
 test("unfolded, it says the piece: version, when and by whom it was deposited, since when it waits; the buttons have not moved", async () => {
@@ -88,68 +89,164 @@ test("an option without a note goes up at once, as it is", async () => {
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
 });
 
-test("an option that asks for a note is not disabled: it opens the note, which goes up with Envoyer once it is written; Annuler takes the field away", async () => {
-  const { find, emitted } = await mount(Decisions, { ...BASE });
-  const fix = find("[data-test=card-option-validation-fix]") as HTMLButtonElement;
-  assert.ok(!fix.disabled);
-  assert.equal(fix.dataset.note, "true");
-  fix.click();
-  await nextTick();
-  assert.equal(emitted.decide?.length ?? 0, 0, "nothing goes up before the note");
-  const send = () => find("[data-test=card-note-send-validation]") as HTMLButtonElement;
-  assert.ok(send().disabled, "Envoyer waits for a note");
-  await type(find("[data-test=card-note-validation]")!, "Trop lent.");
-  assert.ok(!send().disabled);
-  send().click();
-  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "fix", note: "Trop lent." }]);
-  await nextTick();
-  assert.equal(find("[data-test=card-note-validation]"), null, "sent: the field is gone");
-  (find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
-  await nextTick();
-  (find("[data-test=card-note-cancel-validation]") as HTMLButtonElement).click();
-  await nextTick();
-  assert.equal(find("[data-test=card-note-validation]"), null, "Annuler: the field is gone");
-  assert.equal(emitted.decide?.length ?? 0, 1);
-});
-
-test("choosing an option that asks for a note unfolds the band, and the note typed is kept when it is folded", async () => {
-  const { find } = await mount(Decisions, { ...BASE });
-  toggle(find).click();   // folded
-  await nextTick();
-  assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "false");
-  (find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
-  await nextTick();
-  assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "true");
-  await type(find("[data-test=card-note-validation]")!, "Trop lent.");
-  toggle(find).click();
-  await nextTick();
-  toggle(find).click();
-  await nextTick();
-  assert.equal((find("[data-test=card-note-validation]") as HTMLTextAreaElement).value, "Trop lent.");
-});
-
-test("the main button is the green option, until one that asks for a note is chosen", async () => {
-  const { find } = await mount(Decisions, { ...BASE });
-  const solid = (id: string) => find(`[data-test=card-option-validation-${id}]`)!.getAttribute("variant") === "solid";
-  assert.ok(solid("ok") && !solid("fix"));
-  (find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
-  await nextTick();
-  assert.ok(solid("fix") && !solid("ok"));
-});
-
 const chord = (el: Element) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+const note = (find: (s: string) => Element | null, id = "validation") => find(`[data-test=card-note-${id}]`) as HTMLTextAreaElement;
+const option = (find: (s: string) => Element | null, id: string, decision = "validation") => find(`[data-test=card-option-${decision}-${id}]`) as HTMLButtonElement;
+const open = (find: (s: string) => Element | null) => find("[data-test=card-decisions]")!.getAttribute("data-open");
 
-test("the note is the common field in form mode: Ctrl+Enter sends it, once it is written", async () => {
+test("folded or unfolded, the note's field is on the line, outside the fold, one per decision", async () => {
+  const other = { ...AWAITED, id: "release", label: "Mise en production", deposits: [], on: ["demo"], since: "" };
+  for (const folded of [true, false]) {
+    const { find, findAll } = await mount(Decisions, { ...BASE, decisions: [AWAITED, other], open: !folded });
+    assert.equal(findAll("[data-test^=card-note-]").filter((e) => e.matches("textarea")).length, 2);
+    assert.ok(find("[data-test=card-decision-bar]")!.contains(note(find)));
+    assert.ok(!find("[data-test=card-decision-body]")!.contains(note(find)));
+  }
+});
+
+test("the line runs: the title, the field, the options, then the fold", async () => {
+  const { find } = await mount(Decisions, { ...BASE });
+  const before = (a: Element | null, b: Element | null) => !!(a!.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(before(find("[data-test=card-decision-toggle]"), find("[data-test=composer]")));
+  assert.ok(before(find("[data-test=composer]"), find(".card-options")));
+  assert.ok(before(find(".card-options"), find("[data-test=card-decision-body]")));
+});
+
+test("there is no Envoyer and no Annuler", async () => {
+  const { find } = await mount(Decisions, { ...BASE });
+  assert.equal(find("[data-test=card-note-send-validation]"), null);
+  assert.equal(find("[data-test=card-note-cancel-validation]"), null);
+  assert.doesNotMatch(find("[data-test=card-decisions]")!.textContent!, /Envoyer|Annuler/);
+});
+
+test("a note written, one click on « Corriger » sends it and empties the field", async () => {
   const { find, emitted } = await mount(Decisions, { ...BASE });
-  (find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
+  await type(note(find), "Trop lent.");
+  option(find, "fix").click();
   await nextTick();
-  assert.ok(find("[data-test=composer][data-mode=form]"));
-  const note = find("[data-test=card-note-validation]") as HTMLTextAreaElement;
-  chord(note);
-  assert.equal(emitted.decide?.length ?? 0, 0);   // empty: not yet
-  await type(note, "Trop lent.");
-  chord(note);
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "fix", note: "Trop lent." }]);
+  assert.equal(note(find).value, "");
+});
+
+for (const folded of [true, false]) {
+  test(`an empty field refuses « Corriger » (${folded ? "folded" : "unfolded"}): nothing goes up, « Note requise » is said, the caret is in the field, the band stays as it is`, async () => {
+    const { find, emitted } = await mount(Decisions, { ...BASE, open: !folded });
+    const was = open(find);
+    assert.equal(find("[data-test=card-note-required-validation]"), null);
+    option(find, "fix").click();
+    await nextTick();
+    await nextTick();
+    assert.equal(emitted.decide?.length ?? 0, 0);
+    assert.equal(document.activeElement, note(find));
+    assert.equal(note(find).selectionStart, 0);
+    const said = find("[data-test=card-note-required-validation]")!;
+    assert.equal(said.textContent!.trim(), "Note requise.");
+    assert.equal(note(find).getAttribute("aria-invalid"), "true");
+    assert.ok(note(find).getAttribute("aria-describedby")!.split(" ").includes(said.parentElement!.id));
+    assert.ok(said.parentElement!.getAttribute("aria-live") === "polite");
+    assert.equal(open(find), was);
+    await type(note(find), "T");
+    assert.equal(find("[data-test=card-note-required-validation]"), null, "the first key takes it away");
+    assert.notEqual(note(find).getAttribute("aria-invalid"), "true");
+  });
+}
+
+test("« Validé » goes up with an empty note, or with the note and the file written", async () => {
+  const { find, emitted } = await mount(Decisions, { ...BASE });
+  option(find, "ok").click();
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
+  await nextTick();
+  await drop(find("[data-test=composer]"));
+  await type(note(find), "Voir la capture.");
+  option(find, "ok").click();
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "Voir la capture.", files: [photo] }]);
+});
+
+test("the main button is « Validé » while the field is empty, « Corriger » once a note is written, « Validé » again when it is cleared", async () => {
+  const { find } = await mount(Decisions, { ...BASE });
+  const solid = (id: string) => option(find, id).getAttribute("variant") === "solid";
+  assert.ok(solid("ok") && !solid("fix"));
+  await type(note(find), "Trop lent.");
+  assert.ok(solid("fix") && !solid("ok"));
+  await type(note(find), "");
+  assert.ok(solid("ok") && !solid("fix"));
+});
+
+test("Ctrl+Enter sends the main option: « Validé » when empty, « Corriger » with a note", async () => {
+  const { find, emitted } = await mount(Decisions, { ...BASE });
+  chord(note(find));
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
+  await nextTick();
+  await type(note(find), "Trop lent.");
+  chord(note(find));
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "fix", note: "Trop lent." }]);
+});
+
+test("on a go / revise / drop decision, Ctrl+Enter with a note sends « Réviser », never « Abandonner »", async () => {
+  const framing = { ...AWAITED, id: "framing", label: "Verdict de cadrage", options: [{ id: "go", label: "Go", green: true, note: false }, { id: "revise", label: "Réviser", green: false, note: true }, { id: "drop", label: "Abandonner", green: false, note: true }] };
+  const { find, emitted } = await mount(Decisions, { ...BASE, decisions: [framing] });
+  await type(note(find, "framing"), "Pas ça.");
+  chord(note(find, "framing"));
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "framing", option: "revise", note: "Pas ça." }]);
+});
+
+test("while busy, the field stays editable, the options load, and Ctrl+Enter sends nothing", async () => {
+  const { find, emitted } = await mount(Decisions, { ...BASE, busy: true });
+  await type(note(find), "Trop lent.");
+  assert.ok(!note(find).hasAttribute("readonly"));
+  chord(note(find));
+  option(find, "fix").click();
+  assert.equal(emitted.decide?.length ?? 0, 0);
+  assert.equal(note(find).value, "Trop lent.");
+});
+
+test("a click in the field, on the paperclip or on a chip neither folds nor unfolds the band", async () => {
+  const { find } = await mount(Decisions, { ...BASE });
+  await drop(find("[data-test=composer]"));
+  for (const target of [note(find), find("[data-test=composer] button"), find("[data-test=chip]")]) {
+    const was = open(find);
+    (target as HTMLElement).click();
+    await nextTick();
+    assert.equal(open(find), was);
+  }
+});
+
+test("Échap in the field folds the band and leaves the focus in the field; one that closes the mentions' list does not fold", async () => {
+  const source: MentionSource = async () => [{ id: "card-5", label: "Recrues · card-5", insert: "card-5" }];
+  const { find } = await mount(Decisions, { ...BASE }, undefined, [[MENTIONS, source]]);
+  note(find).focus();
+  const esc = () => note(find).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  note(find).value = "@ca";
+  note(find).setSelectionRange(3, 3);
+  note(find).dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise((r) => setTimeout(r));
+  assert.ok(find("[data-test=mention]"), "the list is open");
+  esc();
+  await nextTick();
+  assert.equal(find("[data-test=mention]"), null);
+  assert.equal(open(find), "true", "the list was closed, the band stays");
+  esc();
+  await nextTick();
+  assert.equal(open(find), "false");
+  assert.equal(document.activeElement, note(find));
+});
+
+test("folding and unfolding keeps the note and its files", async () => {
+  const { find } = await mount(Decisions, { ...BASE });
+  await drop(find("[data-test=composer]"));
+  await type(note(find), "Trop lent.");
+  toggle(find).click();
+  await nextTick();
+  toggle(find).click();
+  await nextTick();
+  assert.equal(note(find).value, "Trop lent.");
+  assert.ok(find("[data-test=chip]")!.textContent!.includes("photo.png"));
+});
+
+test("the options that ask for a note say so, for a reader of the screen", async () => {
+  const { find } = await mount(Decisions, { ...BASE });
+  assert.equal(option(find, "fix").getAttribute("aria-description"), "Note requise.");
+  assert.equal(option(find, "ok").getAttribute("aria-description"), null);
 });
 
 test("the consequences are a button, folded by default; opened, they say what each option does", async () => {
@@ -237,28 +334,58 @@ const drop = async (el: Element | null) => {
 
 test("a file dropped on a note goes up with the decision, and the note's files are empty again", async () => {
   const { find, emitted } = await mount(Decisions, { ...BASE });
-  (find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
-  await nextTick();
   await drop(find("[data-test=composer]"));
   assert.equal(find("[data-test=chip]")!.textContent!.includes("photo.png"), true);
-  await type(find("[data-test=card-note-validation]")!, "Voir la capture.");
-  (find("[data-test=card-note-send-validation]") as HTMLButtonElement).click();
+  await type(note(find), "Voir la capture.");
+  option(find, "fix").click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "fix", note: "Voir la capture.", files: [photo] }]);
+  await nextTick();
+  assert.equal(find("[data-test=chip]"), null);
 });
 
 test("several decisions awaited: each keeps its own line, with its own options and note", async () => {
   const other = { ...AWAITED, id: "release", label: "Mise en production", deposits: [], on: ["demo"], since: "" };
   const { find, findAll, emitted } = await mount(Decisions, { ...BASE, decisions: [AWAITED, other] });
   assert.equal(findAll("[data-test=card-decision-bar]").length, 2);
-  (find("[data-test=card-option-release-fix]") as HTMLButtonElement).click();
-  await nextTick();
-  assert.equal(find("[data-test=card-note-validation]"), null);
-  await type(find("[data-test=card-note-release]")!, "Pas maintenant.");
-  (find("[data-test=card-note-send-release]") as HTMLButtonElement).click();
+  await type(note(find, "release"), "Pas maintenant.");
+  assert.equal(note(find).value, "");
+  option(find, "fix", "release").click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "release", option: "fix", note: "Pas maintenant." }]);
 });
 
 test("a failure is said under the decisions", async () => {
   const { find } = await mount(Decisions, { ...BASE, failure: "refusé" });
   assert.match(find("[data-test=card-decisions]")!.textContent!, /refusé/);
+});
+
+const FRAMING = { ...AWAITED, id: "framing", label: "Verdict de cadrage", options: [{ id: "go", label: "Go", green: true, note: false }, { id: "revise", label: "Réviser", green: false, note: true }, { id: "drop", label: "Abandonner", green: false, note: true }] };
+const look = (find: (s: string) => Element | null, id: string) => ({ color: option(find, id, "framing").getAttribute("color"), variant: option(find, id, "framing").getAttribute("variant"), quiet: !!find(".card-options--quiet")?.contains(option(find, id, "framing")) });
+
+test("hierarchy: « Go » is solid, « Réviser » outlined, « Abandonner » quiet in a group of its own", async () => {
+  const { find } = await mount(Decisions, { ...BASE, decisions: [FRAMING] });
+  assert.deepEqual(look(find, "go"), { color: "primary", variant: "solid", quiet: false });
+  assert.deepEqual(look(find, "revise"), { color: "neutral", variant: "outline", quiet: false });
+  assert.deepEqual(look(find, "drop"), { color: "error", variant: "ghost", quiet: true });
+});
+
+test("once a note is written « Réviser » is solid, « Go » outlined, « Abandonner » still quiet", async () => {
+  const { find } = await mount(Decisions, { ...BASE, decisions: [FRAMING] });
+  await type(note(find, "framing"), "Pas ça.");
+  assert.deepEqual(look(find, "revise"), { color: "primary", variant: "solid", quiet: false });
+  assert.deepEqual(look(find, "go"), { color: "neutral", variant: "outline", quiet: false });
+  assert.deepEqual(look(find, "drop"), { color: "error", variant: "ghost", quiet: true });
+});
+
+test("a decision with no quiet option draws no quiet group", async () => {
+  const { find } = await mount(Decisions, { ...BASE });
+  assert.equal(find(".card-options--quiet"), null);
+});
+
+test("pressing an option leaves the focus in the field, so the line does not move under the pointer", async () => {
+  const { find } = await mount(Decisions, { ...BASE, decisions: [FRAMING] });
+  for (const id of ["go", "drop"]) {
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    option(find, id, "framing").dispatchEvent(down);
+    assert.ok(down.defaultPrevented, `${id}: a press does not take the focus from the field`);
+  }
 });

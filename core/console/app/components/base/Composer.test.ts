@@ -2,7 +2,8 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import Composer from "./Composer.vue";
-import { reactive } from "vue";
+import { reactive, createApp, h, nextTick } from "vue";
+import { i18n } from "../../../test/i18n.ts";
 import { onConsoleEvent, type ConsoleEvent } from "../../composables/useConsoleEvents.ts";
 import { MENTIONS, type MentionSource } from "../../utils/mentions.ts";
 import { REWORD, type RewordAsk, type RewordService, type Reworded } from "../../utils/reword.ts";
@@ -488,4 +489,36 @@ test("rejecting a proposal, or a request refused, says nothing more; a listener 
   assert.deepEqual(events.map((e) => e.type === "compose" && e.outcome), ["reword-asked"]);
   press(r.area, {});
   assert.equal(r.emitted.submit?.length, 1);
+});
+
+// focus(): the caret goes to the end; an aria-describedby given joins the hint's.
+const hosted = async (more: Record<string, unknown> = {}) => {
+  pointer(true);
+  let api: { focus: () => void } | null = null;
+  const el = document.createElement("div");
+  document.body.append(el);
+  const app = createApp({ render: () => h(Composer, { ref: (r: unknown) => (api = r as typeof api), modelValue: "Trop lent.", surface: "decision-note", mode: "form", ...more }) });
+  app.use(i18n);
+  app.mount(el);
+  await nextTick();
+  return { api: api!, area: el.querySelector("textarea")!, done: () => { app.unmount(); el.remove(); } };
+};
+
+test("focus() puts the caret at the end of the text", async () => {
+  const { api, area, done } = await hosted();
+  api.focus();
+  assert.equal(document.activeElement, area);
+  assert.equal(area.selectionStart, 10);
+  assert.equal(area.selectionEnd, 10);
+  done();
+});
+
+test("an aria-describedby given joins the hint's", async () => {
+  const { area, done } = await hosted({ "aria-describedby": "x" });
+  await nextTick();
+  const ids = area.getAttribute("aria-describedby")!.split(" ");
+  assert.equal(ids[0], "x");
+  assert.equal(ids.length, 2);
+  assert.equal(document.getElementById(ids[1]!)?.getAttribute("data-test"), "composer-hint");
+  done();
 });
