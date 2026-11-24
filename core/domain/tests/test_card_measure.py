@@ -7,8 +7,9 @@ import pytest
 
 from debussy.card import NewCard
 from debussy.card import journal as j
+from debussy.card.model import CardEntry
 from debussy.cycle import fold
-from debussy.journal import Journal
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -299,3 +300,31 @@ def test_the_durations_are_kept_when_the_report_is_unreadable_and_absent_when_no
     assert named(rows_of(two)["tests"].repo) == {"time.total": 5.0}
     two.cards.measure("1", repo)
     assert rows_of(two)["tests"].repo is None  # a measure without durations shows none, never 0
+
+
+def _line(**data):
+    return Entry("card:1", "2026-01-01T00:00:00Z", Caller("session", "x"), "measured", data=data)
+
+
+def test_a_line_without_p95_nor_top5_is_read_with_no_concentration():
+    e = _line(
+        commit="abc",
+        base="main",
+        dirty="0",
+        files="[]",
+        **{f"{k}_{w}": "0" for k in ("source", "test") for w in ("lines", "added", "removed")},
+    )
+    m = j.measurement(e)
+    assert m.p95 == m.top5 == {}
+    row = next(r for r in j.measure_rows(m) if r.metric == "concentration")
+    assert row.card is None and row.repo is None
+    point = j.quality("b", [(CardEntry(title="t", created_at="", id=1, state_at="2026-01-01T00:00:00Z"), e)], []).points[0]
+    assert not [n for n in point.values if n.startswith("concentration.")]
+
+
+@pytest.mark.parametrize("data", [{}, {"report": "{}"}])
+def test_an_empty_line_is_read_with_every_field_at_its_default(data):
+    m = j.measurement(_line(**data))
+    assert (m.commit, m.base, m.dirty, m.files, m.p95, m.top5) == ("", "", False, (), {}, {})
+    assert all(v == 0 for d in (m.lines, m.added, m.removed) for v in d.values())
+    assert j.measure_rows(m)
