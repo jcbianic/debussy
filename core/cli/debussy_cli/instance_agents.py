@@ -98,14 +98,16 @@ def commands() -> dict[str, list[str]]:
 
     found: dict[str, list[str]] = {}
 
-    def walk(command: Any, path: list[str]) -> None:
+    def walk(command: Any, path: list[str], ctx: typer.Context) -> None:
         if path:
             found[" ".join(path)] = sorted({o for p in command.params for o in (*p.opts, *p.secondary_opts)})
-        if isinstance(command, TyperGroup):
-            for name, sub in command.commands.items():
-                walk(sub, [*path, name])
+        if isinstance(command, TyperGroup):  # by list_commands and get_command: a group may hold nothing in `.commands` and serve them all
+            for name in command.list_commands(ctx):
+                if (sub := command.get_command(ctx, name)) is not None:
+                    walk(sub, [*path, name], typer.Context(sub, info_name=name, parent=ctx))
 
-    walk(get_command(root), [])  # built once: typer reads every command's signature to build it, 0.2 s
+    top = get_command(root)
+    walk(top, [], typer.Context(top))  # built once: typer reads every command's signature to build it, 0.2 s
     return found
 
 
