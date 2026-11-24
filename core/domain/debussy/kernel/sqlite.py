@@ -22,7 +22,7 @@ The readers are one connection per thread, opened where a `reading()` scope asks
 The threads in the scope wait for no lock (`with ledger.lock` takes nothing there, `version` is read there too); a `transaction()` opened
 inside it takes the real lock and runs on the writer's connection, so a write in a GET goes through one, and one outside it fails
 (`attempt to write a readonly database`). A read is an autocommit statement: it sees what was committed when it ran, not one snapshot
-per request. `metered()` counts what a scope took of the lock (`LockTime`), and by threads that copied its context. In `:memory:`, a
+per request. `metered()` counts what a scope took of the ledger (`LedgerTime`: its duration, the lock), and by threads that copied its context. In `:memory:`, a
 private database with no possible reader, the scope does nothing.
 
     ledger = Ledger("runtime/debussy.sqlite", MIGRATIONS)
@@ -46,10 +46,11 @@ from debussy.kernel.errors import refused
 
 
 @dataclasses.dataclass
-class LockTime:
-    """What a scope took of the ledger's lock, in seconds: `waited` before the takes, `held` between take and release, `longest` one
+class LedgerTime:
+    """What a scope took of the ledger, in seconds: `elapsed` the scope's own duration, then of the lock `waited` before the takes, `held` between take and release, `longest` one
     take held, `taken` how many (the outermost take of a thread only: a re-entrant one is part of it)."""
 
+    elapsed: float = 0.0
     waited: float = 0.0
     held: float = 0.0
     longest: float = 0.0
@@ -64,7 +65,7 @@ class _Lock:
     def __init__(self) -> None:
         self._raw = threading.RLock()
         self._reading: contextvars.ContextVar[bool] = contextvars.ContextVar(f"reading-{id(self)}", default=False)
-        self._meters: contextvars.ContextVar[tuple[LockTime, ...]] = contextvars.ContextVar(f"meters-{id(self)}", default=())
+        self._meters: contextvars.ContextVar[tuple[LedgerTime, ...]] = contextvars.ContextVar(f"meters-{id(self)}", default=())
         self._count = threading.Lock()  # guards the counters, which several threads of one scope update
         self._mine = threading.local()  # this thread's depth, and the take being timed
 
@@ -131,12 +132,14 @@ class _Lock:
                     m.taken += 1
 
     @contextlib.contextmanager
-    def metered(self) -> Iterator[LockTime]:
-        meter = LockTime()
+    def metered(self) -> Iterator[LedgerTime]:
+        meter = LedgerTime()
         token = self._meters.set((*self._meters.get(), meter))
+        began = time.perf_counter()
         try:
             yield meter
         finally:
+            meter.elapsed = time.perf_counter() - began
             self._meters.reset(token)
 
 
@@ -186,7 +189,7 @@ class Ledger:
         weakref.finalize(self, self._writer.close)  # closed when the ledger goes, whatever order the collector frees them in
         self._migrate(migrate)
 
-    def metered(self) -> AbstractContextManager[LockTime]:
+    def metered(self) -> AbstractContextManager[LedgerTime]:
         """A scope that counts the lock's takes made in it, and by threads that copied its context (`asyncio.to_thread`); one
         nested in another counts in both. Nothing is counted outside a scope."""
         return self.lock.metered()

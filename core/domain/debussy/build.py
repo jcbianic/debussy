@@ -34,7 +34,7 @@ from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
-from debussy.kernel.sqlite import Ledger, LockTime
+from debussy.kernel.sqlite import Ledger, LedgerTime
 from debussy.queue import JobView, Named, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
 from debussy.session import Tell
@@ -61,7 +61,7 @@ class Debussy:
     settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
     mark: Callable[[], str]  # where the ledger stands (`Ledger.mark`): what the gateway watches to tell the console it changed (ADR 0087)
     metered: Callable[
-        [], AbstractContextManager[LockTime]
+        [], AbstractContextManager[LedgerTime]
     ]  # `Ledger.metered`: what a scope took of the ledger's lock (the gateway's requests, the pass)
     reading: Callable[[], AbstractContextManager[None]]  # `Ledger.reading`: a scope whose reads wait for no lock (the gateway's, ADR 0095)
     extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
@@ -100,11 +100,11 @@ class Debussy:
 
     def sweep(
         self,
-    ) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept | dict[str, LockTime]]:
+    ) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept | dict[str, LedgerTime]]:
         """The engine's pass over every brick, in order. Idempotent. Each agent brick gives Session, at the wiring, what its sessions are told at each launch
         (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told).
-        `lock` says what each step took of the ledger's lock (the gateway logs it)."""
-        lock: dict[str, LockTime] = {}
+        `lock` says what each step took of the ledger's lock."""
+        lock: dict[str, LedgerTime] = {}
 
         def step[T](name: str, run: Callable[[], T]) -> T:
             with self.metered() as took:

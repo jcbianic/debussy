@@ -30,7 +30,6 @@ import logging
 import os
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
-from typing import cast
 
 import pydantic
 from fastapi import FastAPI, Request, Response
@@ -40,7 +39,6 @@ from debussy.build import Debussy, build
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
-from debussy.kernel.sqlite import LockTime
 from debussy_gateway import account, agent, board, card, changes, director, extension, host, instance, journal, limits, queue, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
@@ -81,14 +79,11 @@ def create_app(
 
     watch = changes.Watch(lambda: bricks().mark())
 
-    ledger_log = logging.getLogger("debussy.ledger")
-
     async def pass_loop() -> None:
         while True:
             await asyncio.sleep(sweep_every)
             try:
-                swept = await asyncio.to_thread(bricks().sweep)
-                ledger_log.info(pass_line(cast(dict[str, LockTime], swept["lock"])))
+                await asyncio.to_thread(bricks().sweep)
             except Exception:  # a pass that fails is logged, and the next one tries again
                 logging.getLogger("debussy.gateway").exception("the engine's pass failed")
 
@@ -159,26 +154,9 @@ def create_app(
     return app
 
 
-def pass_line(lock: dict[str, LockTime]) -> str:
-    """One line for a pass: what it took of the ledger's lock, whole then step by step (held/waited/longest/taken, whole ms)."""
-
-    def ms(seconds: float) -> int:
-        return round(seconds * 1000)
-
-    steps = " | ".join(f"{n} {ms(t.held)}/{ms(t.waited)}/{ms(t.longest)}/{t.taken}" for n, t in lock.items())
-    held, waited = sum(t.held for t in lock.values()), sum(t.waited for t in lock.values())
-    longest, taken = max((t.longest for t in lock.values()), default=0.0), sum(t.taken for t in lock.values())
-    return f"pass held={ms(held)} waited={ms(waited)} longest={ms(longest)} taken={taken} | {steps}"
-
-
 def main() -> None:  # `python -m debussy_gateway.app`
     import uvicorn
 
-    handler = logging.StreamHandler()  # stderr, which the stack writes to `<runtime>/logs/gateway.log`
-    handler.setFormatter(logging.Formatter("%(asctime)s %(name)s %(message)s"))
-    ledger_log = logging.getLogger("debussy.ledger")
-    ledger_log.addHandler(handler)
-    ledger_log.setLevel(logging.INFO)
     credentials = Settings.from_env().director
     port = int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151"))
     # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway

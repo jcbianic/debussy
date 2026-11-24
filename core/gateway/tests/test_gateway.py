@@ -430,20 +430,6 @@ def test_every_response_says_its_lock_time(client):
         assert float(timing["lock-hold"]) > 0
 
 
-def test_the_pass_writes_one_line_per_pass(gateway, caplog):
-    import logging
-
-    caplog.set_level(logging.INFO, logger="debussy.ledger")
-    with gateway(sweep_every=0.02):
-        for _ in range(100):
-            if any(r.name == "debussy.ledger" for r in caplog.records):
-                break
-            time.sleep(0.02)
-    line = next(r.getMessage() for r in caplog.records if r.name == "debussy.ledger")
-    assert re.match(r"pass held=\d+ waited=\d+ longest=\d+ taken=\d+ \| quota \d+/\d+/\d+/\d+ \| sessions ", line)
-    assert "| jobs " in line
-
-
 def _held_ledger(world):
     """A thread that holds the ledger's lock until the returned `release` is set: what a pass, or a slow write, does."""
     import threading

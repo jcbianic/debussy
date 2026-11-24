@@ -4,6 +4,7 @@ deposited on what a brick holds are kept."""
 import hashlib
 import re
 import sqlite3
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -324,6 +325,14 @@ def test_a_metered_lock_counts_the_outermost_take_only(tmp_path):
     with ledger.metered() as meter, ledger.lock, ledger.lock:
         pass
     assert meter.taken == 1 and meter.held > 0 and meter.longest == meter.held
+
+
+def test_a_meter_says_how_long_its_scope_lasted(tmp_path):
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+    with ledger.metered() as outer, ledger.metered() as inner, ledger.lock:
+        time.sleep(0.01)
+    assert outer.elapsed >= 0.01 and outer.elapsed >= outer.waited + outer.held
+    assert 0.01 <= inner.elapsed <= outer.elapsed
 
 
 def test_a_metered_lock_says_how_long_it_waited(tmp_path):
