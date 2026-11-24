@@ -639,7 +639,7 @@ It is never destroyed: it is **archived**, and may be unarchived. French: *carte
 _Avoid_: Ticket, task, issue, proposal
 
 **Parent card**:
-A card that was **split**: its sub-cards name it (`parent`, fixed at their birth, never changed), and nothing is stored on it (the sub-cards are read by their `parent`, in the order of their numbers). It has no mother of its own, and is split once. The core knows only that link: what a parent card does next (a type of its board that skips the build, `{ children = "ended" }` to validate once its sub-cards have ended) is the board's, declared in its file (ADR 0069). Not a lane (it has no branch, no destination, no common landing). French: *carte mère*.
+A card that was **split**: its sub-cards name it (`parent`, fixed at their birth, never changed), and nothing is stored on it (the sub-cards are read by their `parent`, in the order of their numbers). It has no mother of its own, and is split once. The core knows only that link: what a parent card does next is the board's, declared in its file (ADR 0069): a type that skips the build, which the board declares (`[split] parent`) and which `split` gives it in its transaction, and `{ children = "ended" }` to validate once its sub-cards have ended. The watch does not count it as stalled while a sub-card that is not archived has not ended. Not a lane (it has no branch, no destination, no common landing). French: *carte mère*.
 _Avoid_: Family (the former word of the legacy console; `CostFamily` is another thing), epic, parent (alone: an owner's parent is another thing), meta card
 
 **Sub-card**:
