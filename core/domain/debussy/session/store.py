@@ -680,6 +680,23 @@ class SessionStore:
         )
         return [(_load(Run, r), r["asked"]) for r in rows]
 
+    def runs_of(self, roots: list[str]) -> dict[str, list[tuple[str, int, str, float]]]:
+        """For each root, the runs of the sessions of its tree (itself included, archived ones too) as (session, n, started_at, cost).
+        One recursive query for every root; a session reached from two roots is in both."""
+        found: dict[str, list[tuple[str, int, str, float]]] = {r: [] for r in roots}
+        if not roots:
+            return found
+        rows = self._db.execute(
+            "WITH RECURSIVE t(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)"
+            " UNION SELECT t.root, s.id, t.depth+1 FROM t CROSS JOIN sessions s ON s.owner_kind='session' AND s.owner_ref=t.id"
+            " WHERE t.depth < 64)"
+            " SELECT t.root, r.session_id, r.n, r.started_at, COALESCE(r.cost_usd, 0.0) AS cost FROM t JOIN runs r ON r.session_id=t.id",
+            (json.dumps(roots),),
+        )
+        for r in rows:
+            found[r["root"]].append((r["session_id"], int(r["n"]), r["started_at"], float(r["cost"])))
+        return found
+
     # ------------------------------------------------------------------------------------------------------------- messages
 
     def add_message(self, m: Message) -> Message:

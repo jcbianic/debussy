@@ -2,8 +2,11 @@
 finished card, the median time to deliver and the failure rate over 30 d, and the count of cards delivered, failed and under way.
 Through the interface, on an in-memory ledger, the clock held still by the test."""
 
+import pytest
+
 from debussy.card import BoardStats, NewCard
 from debussy.kernel.views import View
+from debussy.session import SetCeilings, Start, Tell
 
 STATS = """
 [board]
@@ -117,3 +120,49 @@ def test_the_view_says_every_field_and_the_cards_of_another_board_cost_nothing_h
     world.cards.create(NewCard(title="Ailleurs", board="other"))
     assert isinstance(stats(world), View)
     assert stats(world).running == 0
+
+
+def sub(w, name, owner, cost):
+    """A session below `owner` (a session's name), its one run finished at `cost`."""
+    told = w.sessions.tell(Tell(name=name, text="x", start=Start(owner=f"session:{owner}", cwd="/w")))
+    assert told.run, told.why
+    w.agent.finish(told.run, cost=cost)
+    w.sessions.sweep()
+
+
+def test_a_run_below_two_levels_of_sub_sessions_and_a_session_by_hand_are_each_counted_once(world):
+    world.define("stats", STATS)
+    n = card(world, at(10), at(11), cost=1.0)
+    sub(world, "aide", f"card-{n}", 2.0)
+    sub(world, "sous-aide", "aide", 4.0)
+    sub(world, "sous-sous-aide", "sous-aide", 8.0)
+    by_hand = world.sessions.tell(Tell(name="main", text="x", start=Start(owner=f"card:{n}", cwd="/w")))
+    world.agent.finish(by_hand.run, cost=16.0)
+    world.sessions.sweep()
+    s = stats(world)
+    assert s.cost_usd == pytest.approx(31.0)
+    assert s.budget_per_card_usd == pytest.approx(31.0)
+
+
+def test_the_queries_of_stats_do_not_depend_on_the_sessions_nor_on_their_depth(world):
+    world.define("stats", STATS)
+    world.sessions.set_ceilings(SetCeilings(cap=99))
+
+    def queries() -> int:
+        seen: list[str] = []
+        world.ledger.db.set_trace_callback(seen.append)
+        try:
+            stats(world)
+        finally:
+            world.ledger.db.set_trace_callback(None)
+        return len(seen)
+
+    cards = [card(world, at(10), at(11), cost=1.0) for _ in range(3)]
+    few = queries()
+    for n, c in enumerate(cards):
+        above = f"card-{c}"
+        for d in range(5):  # a chain of five sub-sessions below each handler, and as many by hand beside it
+            sub(world, f"s{n}-{d}", above, 1.0)
+            above = f"s{n}-{d}"
+            sub(world, f"m{n}-{d}", f"card-{c}", 1.0)
+    assert queries() == few
