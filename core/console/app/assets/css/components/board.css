@@ -196,8 +196,10 @@
 .card-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 24px; box-shadow: var(--sk-elevation); cursor: pointer; }
 .card-fab:hover { filter: brightness(1.08); }
 .card-fab:focus-visible { outline: 2px solid var(--sk-ink); outline-offset: 3px; }
-.card-fab__boards { display: flex; flex-wrap: wrap; width: 100%; }   /* many boards: the tabs wrap rather than overflow the dialog */
+.card-fab__boards, .board-new-card__types { display: flex; flex-wrap: wrap; width: 100%; }   /* many boards or types: the tabs wrap rather than overflow the dialog */
 .card-fab__boards button { flex: 1 1 auto; }
+.board-new-card__types { gap: var(--sk-stroke); background: var(--sk-line2); }   /* the joint is the group's ground seen through the gap: a wrapped row keeps no orphan left border */
+.segmented.board-new-card__types button { flex: 1 1 5.5rem; border-left: 0; }
 
 /* BoardRoutines: a board's routines in its rail, one block each: its name and interval, what holds it back, its last card, its buttons. */
 .board-routines { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }

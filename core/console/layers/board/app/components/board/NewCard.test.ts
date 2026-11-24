@@ -36,14 +36,23 @@ test("the gateway's refusal is shown in the form", async () => {
 test("a board with several card types offers them, the first being the default", async () => {
   const forms: unknown[] = [];
   const types = [{ id: "idea", label: "Idée" }, { id: "fix", label: "Correction" }].map((x) => ({ ...x, artifacts: [], decisions: [], journal: [], handler: null }));
-  const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", files: [], ask: ASK }, types: types.slice(0, 1) });
+  const { find, findAll, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", files: [], ask: ASK }, types: types.slice(0, 1) });
   assert.equal(find("[data-test=board-new-card-type]"), null); // one type: nothing to choose
   await set({ types, "onUpdate:form": (f: unknown) => forms.push(f) });
-  const select = find("[data-test=board-new-card-type]") as HTMLSelectElement;
-  assert.deepEqual([...select.options].map((o) => [o.value, o.textContent]), [["", "Idée"], ["fix", "Correction"]]);
-  select.value = "fix";
-  select.dispatchEvent(new Event("change"));
-  assert.deepEqual(forms.at(-1), { title: "", brief: "", type: "fix", files: [], ask: ASK });
+  const tabs = () => findAll("[data-test=board-new-card-type] button");
+  assert.deepEqual(tabs().map((b) => b.textContent), ["Idée", "Correction"]);
+  assert.deepEqual(tabs().map((b) => b.getAttribute("aria-pressed")), ["true", "false"]);
+  assert.equal(find("[data-test=board-new-card-type]")!.getAttribute("aria-label"), "Type");
+  (tabs()[1] as HTMLButtonElement).click();
+  assert.deepEqual(forms.find((f) => (f as { type: string }).type), { title: "", brief: "", type: "fix", files: [], ask: ASK });
+  await set({ form: { title: "", brief: "", type: "fix", files: [], ask: ASK } });
+  assert.deepEqual(tabs().map((b) => b.getAttribute("aria-pressed")), ["false", "true"]);
+});
+
+test("the card's type comes before what is asked", async () => {
+  const types = [{ id: "idea", label: "Idée" }, { id: "fix", label: "Correction" }].map((x) => ({ ...x, artifacts: [], decisions: [], journal: [], handler: null }));
+  const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", files: [], ask: ASK }, types });
+  assert.ok(find("[data-test=board-new-card-type]")!.compareDocumentPosition(find("[data-test=board-new-card-brief]")!) & Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
 test("the form says in which state the card is born", async () => {
@@ -98,11 +107,9 @@ test("what was asked is forgotten when the card's type changes: the other type m
   const forms: unknown[] = [];
   const types = [{ id: "idea", label: "Idée", artifacts: [{ id: "proto", label: "Le prototype" }] }, { id: "fix", label: "Correction", artifacts: [{ id: "patch", label: "Le correctif" }] }]
     .map((x) => ({ ...x, states: ["idea", "build"], birth: "idea", decisions: [], journal: [], handler: null }));
-  const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", files: [], ask: { to: "build", picks: { proto: "required" } } }, types, states: STATES, "onUpdate:form": (f: unknown) => forms.push(f) });
-  const select = find("[data-test=board-new-card-type]") as HTMLSelectElement;
-  select.value = "fix";
-  select.dispatchEvent(new Event("change"));
-  assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "fix", files: [], ask: ASK });
+  const { findAll } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", files: [], ask: { to: "build", picks: { proto: "required" } } }, types, states: STATES, "onUpdate:form": (f: unknown) => forms.push(f) });
+  (findAll("[data-test=board-new-card-type] button")[1] as HTMLButtonElement).click();
+  assert.deepEqual(forms.find((f) => (f as { type: string }).type), { title: "x", brief: "", type: "fix", files: [], ask: ASK });
 });
 
 test("a request's form takes its words from the page: its trigger and its title", async () => {
