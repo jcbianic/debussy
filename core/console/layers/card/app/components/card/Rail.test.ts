@@ -296,3 +296,10 @@ test("« Cibles » is an alert with the number of targets over, said in full, an
   await set({ detail: { ...withHandler(false), targets: [gap(false)] as unknown as CardDetail["targets"] } });
   assert.equal(num(find).getAttribute("data-tone"), null);
 });
+
+test("a failure of the rail (retype, archive, unarchive) is shown inside the Settings section, so that the popover shows it too", async () => {
+  const { find } = await mount(Rail, { detail: detail(null), busy: false, failure: "refusé : une session y travaille" });
+  const notice = find("[data-test=card-rail-settings] .notice");
+  assert.ok(notice, "inside the section");
+  assert.match(notice!.textContent ?? "", /refusé/);
+});

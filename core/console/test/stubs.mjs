@@ -1,6 +1,7 @@
 // The components from outside the console (Nuxt, Nuxt UI), reduced to the element they draw: a presenter's test checks the presenter,
 // not them. A presenter that uses one missing here fails to import, naming it: add it.
 import { defineComponent, h } from "vue";
+export { Teleport } from "vue";   // the real one too: a section's body moved into the rail's popover is what its test looks at
 export { Transition } from "vue";   // the real one: a presenter's test sees its hooks (before-enter, after-enter) as the browser runs them
 
 const element = (name, tag, props, attrs) => defineComponent({

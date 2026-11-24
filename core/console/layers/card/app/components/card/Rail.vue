@@ -99,6 +99,6 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       </div>
       <BaseArchive v-else :busy="busy" @archive="emit('archive')" />
     </div>
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   </BaseFold>
-  <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
 </template>

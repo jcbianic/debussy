@@ -49,7 +49,7 @@ let sections: ComputedRef<RailSection[]>;
 const Rail = defineComponent({
   props: { middle: Boolean },
   setup(p) {
-    sections = provideRailSections();
+    sections = provideRailSections().sections;
     return () => h("div", [
       h(Fold, { name: "test-env", title: "Environnement", icon: "i-env" }),
       p.middle ? h(Fold, { name: "test-ctx", title: "Contexte", icon: "i-ctx" }) : null,
@@ -107,7 +107,7 @@ test("a section declares its flag and its alert count to the rail, but not a cou
   const flag = { kind: "awaits" as const, label: "1 attend" };
   const alert = defineComponent({
     setup() {
-      sections = provideRailSections();
+      sections = provideRailSections().sections;
       return () => h("div", [
         h(Fold, { name: "test-a", title: "Conversations", icon: "i-a", count: 2, flag }),
         h(Fold, { name: "test-b", title: "Cibles", icon: "i-b", count: 1, tone: "warn", countLabel: "1 dépassée" }),

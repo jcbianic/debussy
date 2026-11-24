@@ -719,7 +719,7 @@ test("the sidebar folds and remembers it", EACH, async () => {
   await page.getByRole("button", { name: "Déplier la barre" }).click();
 });
 
-test("above 1100 px the rail folds into a gutter: its button, and an icon per section that unfolds it on that section; every page remembers it", EACH, async () => {
+test("above 1100 px the rail folds into a gutter: its button, and an icon per section that opens it alone in a popover; every page remembers it", EACH, async () => {
   const rail = page.locator("[data-test=page-rail]");
   const fold = page.locator("[data-test=aside-fold]");
   const gutter = page.locator("[data-test=rail-gutter] button");
@@ -757,10 +757,17 @@ test("above 1100 px the rail folds into a gutter: its button, and an icon per se
         await rail.locator(".fold__title").evaluateAll((ss) => ss.map((s) => s.textContent)));
       assert.ok((await gutter.count()) >= 3);
       assert.deepEqual(await clear(), CLEAR, `${w} px, folded`);
-      await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Métriques" }).click();   // ...is reached from its icon: unfolded, open, focused
-      await page.locator("[data-test=metrics]").waitFor();
-      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Métriques");
-      await fold.click();
+      const main = await page.evaluate(() => JSON.stringify(document.querySelector(".page__main").getBoundingClientRect()));
+      await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Métriques" }).click();   // ...is opened from its icon, alone in the popover: open, focused, the rail still folded
+      await page.locator("[data-test=rail-peek] [data-test=metrics]").waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Métriques");   // the popover's head
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "page-rail-peek-title");
+      assert.equal(await fold.getAttribute("aria-expanded"), "false");
+      assert.equal(await page.evaluate(() => JSON.stringify(document.querySelector(".page__main").getBoundingClientRect())), main);   // the page does not move
+      await page.keyboard.press("Escape");
+      await page.locator("[data-test=rail-peek]").waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Métriques");   // the focus is back on the icon
+      assert.equal(await fold.getAttribute("aria-expanded"), "false");   // still folded: only its button unfolds it
       await page.goto(`${BASE}/observability/sessions`);   // another page with a rail: folded too, with its own sections, and after a reload
       await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Capacité" }).waitFor();
       await page.reload();
