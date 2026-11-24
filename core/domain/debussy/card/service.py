@@ -1421,7 +1421,9 @@ class Cards:
             recent = [
                 c for c in self._store.listed(board=board, archived=None) if (c.state_at or c.created_at) >= shifted(now, -2 * st.MONTH)
             ]
-            read = [(c, *self._journal(c.id)) for c in recent]
+            owners = [d.owner(c.id) for c in recent]
+            journals, deposits = self._journals.of_each(owners), self._artifacts.of_each(owners)  # every card's at once, not one by one
+            read = [(c, journals[d.owner(c.id)], deposits[d.owner(c.id)]) for c in recent]
         phases = [
             [st.Span(p.state, p.start, p.end, p.split.net, p.split.wait) for p in self._phases(c, journal, held, cycles, now)]
             for c, journal, held in read
