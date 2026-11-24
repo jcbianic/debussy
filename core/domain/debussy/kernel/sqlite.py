@@ -23,13 +23,86 @@ verb of a brick below that launches, kills or reads outside the ledger is then c
 from __future__ import annotations
 
 import contextlib
+import contextvars
+import dataclasses
 import sqlite3
 import threading
+import time
 import weakref
 from collections.abc import Iterator
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 from debussy.kernel.errors import refused
+
+
+@dataclasses.dataclass
+class LockTime:
+    """What a scope took of the ledger's lock, in seconds: `waited` before the takes, `held` between take and release, `longest` one
+    take held, `taken` how many (the outermost take of a thread only: a re-entrant one is part of it)."""
+
+    waited: float = 0.0
+    held: float = 0.0
+    longest: float = 0.0
+    taken: int = 0
+
+
+class _Lock:
+    """The ledger's `RLock` with the API of one. Only `with` is timed, at the outermost take of a thread, and only when a `metered()`
+    scope is open in its context; `acquire`, `release` and `_is_owned` are the raw lock's, untimed (the test suite's own use of it)."""
+
+    def __init__(self) -> None:
+        self._raw = threading.RLock()
+        self._meters: contextvars.ContextVar[tuple[LockTime, ...]] = contextvars.ContextVar(f"meters-{id(self)}", default=())
+        self._count = threading.Lock()  # guards the counters, which several threads of one scope update
+        self._mine = threading.local()  # this thread's depth, and the take being timed
+
+    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+        return self._raw.acquire(blocking, timeout)
+
+    def release(self) -> None:
+        self._raw.release()
+
+    def _is_owned(self) -> bool:
+        return bool(self._raw._is_owned())  # type: ignore[attr-defined]
+
+    def __enter__(self) -> bool:
+        mine = self._mine
+        depth = getattr(mine, "depth", 0)
+        mine.depth = depth + 1
+        if depth:
+            return self._raw.acquire()
+        asked = time.perf_counter()
+        meters = self._meters.get()
+        got = self._raw.acquire()
+        mine.took = (meters, asked, time.perf_counter())
+        return got
+
+    def __exit__(self, *_: object) -> None:
+        mine = self._mine
+        mine.depth -= 1
+        if mine.depth:
+            self._raw.release()
+            return
+        meters, asked, took = mine.took
+        released = time.perf_counter()
+        self._raw.release()
+        if meters:
+            with self._count:
+                for m in meters:
+                    m.waited += took - asked
+                    m.held += released - took
+                    m.longest = max(m.longest, released - took)
+                    m.taken += 1
+
+    @contextlib.contextmanager
+    def metered(self) -> Iterator[LockTime]:
+        meter = LockTime()
+        token = self._meters.set((*self._meters.get(), meter))
+        try:
+            yield meter
+        finally:
+            self._meters.reset(token)
 
 
 class Ledger:
@@ -37,7 +110,7 @@ class Ledger:
         self._path = str(path)
         self._migrations = migrations
         self.migrated_from = 0  # the version the file was at when opened (0: a new file)
-        self.lock = threading.RLock()  # the connection's one user at a time (every brick on this ledger, every thread): only `db`
+        self.lock = _Lock()  # the connection's one user at a time (every brick on this ledger, every thread): only `db`
         if self._path != ":memory:":
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self._path, isolation_level=None, check_same_thread=False)
@@ -49,6 +122,11 @@ class Ledger:
         self.db.row_factory = sqlite3.Row
         weakref.finalize(self, self.db.close)  # closed when the ledger goes, whatever order the collector frees them in
         self._migrate(migrate)
+
+    def metered(self) -> AbstractContextManager[LockTime]:
+        """A scope that counts the lock's takes made in it, and by threads that copied its context (`asyncio.to_thread`); one
+        nested in another counts in both. Nothing is counted outside a scope."""
+        return self.lock.metered()
 
     @property
     def path(self) -> str:

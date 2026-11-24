@@ -417,3 +417,24 @@ def test_a_card_created_with_a_file_serves_it_by_its_name_and_no_other(client, w
     assert client.get(f"/cards/{made.json()['id']}/files/inconnu.png").status_code == 404
     refused = client.post("/cards", json={"title": "Vide", "board": "b", "files": [{"name": "x", "data": ""}]})
     assert refused.status_code == 422 and refused.json()["code"] == "FILES"
+
+
+def test_every_response_says_its_lock_time(client):
+    r = client.get("/cards/counts")
+    timing = dict(part.strip().split(";dur=") for part in r.headers["server-timing"].split(","))
+    assert set(timing) == {"lock-wait", "lock-hold", "total"}
+    assert float(timing["lock-hold"]) > 0
+
+
+def test_the_pass_writes_one_line_per_pass(gateway, caplog):
+    import logging
+
+    caplog.set_level(logging.INFO, logger="debussy.ledger")
+    with gateway(sweep_every=0.02):
+        for _ in range(100):
+            if any(r.name == "debussy.ledger" for r in caplog.records):
+                break
+            time.sleep(0.02)
+    line = next(r.getMessage() for r in caplog.records if r.name == "debussy.ledger")
+    assert re.match(r"pass held=\d+ waited=\d+ longest=\d+ taken=\d+ \| quota \d+/\d+/\d+/\d+ \| sessions ", line)
+    assert "| jobs " in line
