@@ -194,3 +194,19 @@ test("dismissing deletes the recruit's route, reads the team again and says wher
   assert.equal(result.written.value, "boards/flux.toml");
   await unmount();
 });
+
+test("retitling annotates the recruit's conversation shown, then reads its conversations and the chat again", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
+  gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));
+  gateway.on("GET /api/sessions/s1", session("s1"));
+  gateway.on("POST /api/sessions/s1/annotate", { id: "s1" });
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1", true, "debussy"));
+  await result.ready;
+  result.show("satie");
+  await tick(0);
+  const before = gateway.to(AT).length;
+  assert.equal(await result.retitle("Mon titre"), true);
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/annotate")[0]!.body, { title: "Mon titre" });
+  assert.equal(gateway.to(AT).length, before + 1);
+  await unmount();
+});

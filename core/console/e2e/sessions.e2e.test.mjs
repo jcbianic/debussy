@@ -4414,11 +4414,20 @@ test("« Converser » on an agent's badge of the Agents page opens its conversat
   await row("air").locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
-  await panel.getByText("Conversation avec AIR").waitFor();   // its title, once the agent is read
+  await page.getByRole("dialog", { name: "Conversation avec AIR" }).waitFor();   // the dialog's hidden title, once the agent is read
   assert.match(page.url(), /\/agents$/);   // on the spot: no navigation
+  await panel.locator("[data-test=talk-head-fresh]").waitFor();   // « Nouvelle conversation » before the first message: no pencil, no session
+  assert.equal(await panel.locator("[data-test=talk-page]").count(), 0);
+  assert.equal(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), "/agents/air");   // the name leads to the agent's page
   await panel.locator("[data-test=talk]").fill("Bonjour depuis le tableau");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis le tableau").first().waitFor({ timeout: 20000 });
+  await panel.locator("[data-test=talk-head-fresh]").waitFor({ state: "detached" });   // the conversation has its title now
+  await panel.locator("[data-test=talk-page]").waitFor();
+  await panel.locator("[data-test=title-text]").click();   // renamed on the spot
+  await panel.locator("[data-test=title-input]").fill("Mon titre à moi");
+  await panel.locator("[data-test=title-input]").press("Enter");
+  await panel.locator("[data-test=talk-head]").getByText("Mon titre à moi").waitFor();
   await demo("agents-conversation-ouverte");
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });

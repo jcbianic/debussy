@@ -239,8 +239,7 @@
       "fresh": "+ New conversation",
       "bar": "Conversations with the agent",
       "start": "No conversation yet: the first message starts it. The agent acts in the instance's repository, with its tools.",
-      "notStarted": "not started yet",
-      "page": "Its page",
+      "session": "Session",
       "reading": "Reading the conversation…",
       "archived": "{name} (archived)"
     },

@@ -191,3 +191,26 @@ test("`show` opens the panel on a thread of the discussion and reads that thread
   assert.equal(gateway.to("GET /api/sessions/s2").length, 0, "the default thread is not read");
   await unmount();
 });
+
+test("retitling annotates the session shown, then reads the agent and the conversation again", async () => {
+  const detail = agent([talk("talk-air", "s1")]);
+  gateway.on("GET /api/sessions/s1", session("done"));
+  gateway.on("POST /api/sessions/s1/annotate", { id: "s1" });
+  let reloaded = 0;
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, async () => { reloaded++; }));
+  result.open.value = true;
+  await tick(0);
+  const before = gateway.to("GET /api/sessions/s1").length;
+  assert.equal(await result.retitle("Mon titre"), true);
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/annotate")[0]!.body, { title: "Mon titre" });
+  assert.equal(reloaded, 1);
+  assert.equal(gateway.to("GET /api/sessions/s1").length, before + 1);
+  await unmount();
+});
+
+test("nothing is asked to retitle when no conversation is shown", async () => {
+  const { result, unmount } = await mountComposable(() => useAgentConversation(agent([]), noop));
+  assert.equal(await result.retitle("x"), true);
+  assert.equal(gateway.calls.filter((c) => c.path.endsWith("/annotate")).length, 0);
+  await unmount();
+});

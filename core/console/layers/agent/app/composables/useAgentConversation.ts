@@ -15,6 +15,7 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   const picked = ref("");   // a conversation's name; "": the agent's default
   const fresh = ref(false);   // a new conversation being begun
   const telling = useAct();
+  const retitling = useAct();
 
   // The agent's page lists every conversation, with its place; the panel holds the Director's own (ADR 0050), the only ones a message by name reaches here.
   const conversations = computed(() => (about === "steward" ? detail.value?.discussions : detail.value?.conversations.filter((c) => c.owner === "director")) ?? []);
@@ -55,5 +56,11 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
     await read.refresh();
     return true;
   };
-  return { open, message, files, fresh, conversations, selected, session, target, telling, chat, pick, show, begin, tell };
+  /** The conversation shown retitled by the Director: the agent and the conversation are read again. */
+  const retitle = (title: string) => retitling.run(async () => {
+    if (!session.value) return;
+    await api.annotate(session.value.id, title);
+    await Promise.all([reload(), read.refresh()]);
+  });
+  return { open, message, files, fresh, conversations, selected, session, target, telling, retitling, retitle, chat, pick, show, begin, tell };
 }

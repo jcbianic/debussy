@@ -79,7 +79,7 @@ test("a conversation not yet read from a session still has a row", async () => {
 
 test("the head carries both numbers as icon and figure, zeros included; the words are in the tooltip and for the screen reader", async () => {
   const some = await mount(Talks, { ...base, tally: { open: 3, yours: 2 } });
-  const [open, yours] = ["open", "yours"].map((k) => some.find(`[data-test=board-talks-${k}]`)!);
+  const [open, yours] = ["open", "yours"].map((k) => some.find(`[data-test=board-talks-${k}]`)!) as [Element, Element];
   assert.equal(open.querySelector("[data-icon=i-lucide-message-square]") !== null, true);
   assert.equal(yours.querySelector("[data-icon=i-lucide-message-circle-reply]") !== null, true);
   assert.equal(open.querySelector("[aria-hidden=true]")!.textContent, "3");
