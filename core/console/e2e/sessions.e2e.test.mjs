@@ -1822,6 +1822,31 @@ test("a journal sticks under the header's real bottom, in a short window: a day'
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+test("a card's journal, which scrolls in its panel, starts under the page header: a day's header never covers the first line", EACH, async () => {
+  // 1280x720 fills the window (min-height 700): the panel scrolls by itself, below the header, and a day's header must not be pushed down into the lines
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${BASE}/boards/${SELF}/cards/1`);
+  const day = page.locator("[data-test=journal-day]").first();
+  await day.locator("[data-test=journal-episode]").first().waitFor();
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  const geo = () => page.evaluate(() => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
+    const panel = document.querySelector("[data-test=journal]").closest(".card-panel");
+    const day = document.querySelector("[data-test=journal-day]");
+    return { head: box(document.querySelector(".page-head")), panel: box(panel), dayhead: box(day.querySelector(".journal__dayhead")), first: box(day.querySelector("[data-test=journal-episode]")), scrolls: panel.scrollHeight > panel.clientHeight };
+  });
+  const g = await geo();
+  assert.ok(g.panel.top >= g.head.bottom - 1, `the panel (${g.panel.top}) is under the page header (${g.head.bottom})`);
+  assert.ok(g.dayhead.bottom <= g.first.top + 1, `the day's header (${g.dayhead.top}-${g.dayhead.bottom}) covers the first line (${g.first.top}): it is stuck ${g.dayhead.top - g.panel.top}px down its panel`);
+  if (g.scrolls) {   // the panel scrolled: the day's header sticks at its top edge, not below it
+    await page.locator("[data-test=journal]").evaluate((el) => { const p = el.closest(".card-panel"); p.scrollTop = p.scrollHeight; });
+    await page.waitForTimeout(300);
+    const s = await geo();
+    assert.ok(s.dayhead.top - s.panel.top < 8, `a day's header sticks ${s.dayhead.top - s.panel.top}px below the panel's top edge`);
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("a board with two card types: a card is put on it of the type chosen, and framing changes its type from its page", EACH, async () => {
   writeFileSync(join(instance, "boards", "deux.toml"), '[board]\nname = "Deux types"\n[[states]]\nid = "todo"\nlabel = "À faire"\n'
     + '[[states]]\nid = "conception"\nlabel = "Conception"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n'

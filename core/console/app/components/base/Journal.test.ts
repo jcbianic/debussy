@@ -222,3 +222,9 @@ test("a day's header and a jump's target sit under the header's real bottom, the
   assert.match(rule(journal, ".page__rail .journal"), /--sk-journal-top:\s*45px/);
   assert.match(rule(sheet("card.css"), ".card-dash .journal"), /--sk-journal-top:\s*var\(--sk-dock-compact\)/);
 });
+
+test("a card's panel that scrolls by itself holds a day's header at its own top edge, and the compact dock again where the page scrolls", () => {
+  const card = sheet("card.css");
+  assert.match(card, /\.card-split\[data-fill\] \.card-panel \.journal \{ --sk-journal-top: 0px; \}/);
+  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\) \.card-panel \.journal \{ --sk-journal-top: var\(--sk-dock-compact\); \}/);
+});
