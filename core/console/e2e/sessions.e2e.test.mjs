@@ -1774,6 +1774,10 @@ test("a message told to a board's steward is a line in the journal of its board,
 
 test("a journal sticks under the header's real bottom, in a short window: a day's header while it scrolls, and the day a click on the rhythm brings, whole", EACH, async () => {
   await page.setViewportSize({ width: 1280, height: 600 });
+  for (let i = 0; i < 15; i++) {   // enough lines for the page to scroll past where the day's header sticks
+    const told = await gateway(`/boards/${fluxId}/steward`, { method: "POST", headers: json, body: JSON.stringify({ text: `Une ligne pour allonger le journal, la ${i + 1}e.` }) });
+    assert.ok(told.ok, `tell: ${told.status}`);
+  }
   const settle = () => page.waitForFunction(() => new Promise((done) => {   // the scroll has stopped, and the header with it
     let last = [-1, -1], still = 0;
     const tick = () => {
@@ -1790,6 +1794,8 @@ test("a journal sticks under the header's real bottom, in a short window: a day'
     ["[data-test=instance-journal]", async () => { await page.goto(`${BASE}/instance`); }],
   ]) {
     await open();
+    // the header grows past its minimum, as when its pills wrap: its foot is below the compact dock (108px), where the old calage sat
+    await page.addStyleTag({ content: ".page-head { min-height: 170px !important; }" });
     const journal = page.locator(where);
     const day = journal.locator("[data-test=journal-day]").first();
     await day.locator("[data-test=journal-episode]").first().waitFor();
@@ -1798,6 +1804,7 @@ test("a journal sticks under the header's real bottom, in a short window: a day'
     await page.evaluate((y) => scrollTo(0, y), dayTop + 40);
     await settle();
     const stuck = await day.locator(".journal__dayhead").boundingBox();
+    assert.ok(await headBottom() > 108 + 4, `${where}: the header (${await headBottom()}) is not taller than the compact dock: this proves nothing`);
     assert.ok(stuck.y >= (await headBottom()) - 1, `${where}: the day's header (${stuck.y}) is under the page header (${await headBottom()})`);
     // a click on the rhythm, from the top of the page where the header is whole
     await page.evaluate(() => scrollTo(0, 0));
