@@ -168,7 +168,6 @@
       "received": "Received · {n}",
       "noneGiven": "Its missions delegated nothing.",
       "noneReceived": "No agent delegated work to it.",
-      "more": "Show {n} more · {left} left",
       "unreadable": "Cannot read this agent's delegations."
     },
     "documents": {
