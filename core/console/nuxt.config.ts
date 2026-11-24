@@ -57,6 +57,9 @@ export default defineNuxtConfig({
     localApiEndpoint: "/_nuxt_icon",
     // The icons of the shell and the bricks go into the bundle, including those named in a .ts (a brick's navigation entry).
     clientBundle: { scan: { globInclude: ["app/**/*.{vue,ts}"] } },
+    // Debussy's own icons (`i-debussy-<name>`), drawn as Lucide's are (a stroke of 2, `currentColor`): the sources of a link a brand
+    // would otherwise draw (Notion, Claude). The scan finds them as it finds the others, and they go into the same bundle.
+    customCollections: [{ prefix: "debussy", dir: "./app/assets/icons" }],
   },
   // The styles name their fonts in --sk-font-* tokens, never in a font-family the module would find: each family is declared globally.
   fonts: {

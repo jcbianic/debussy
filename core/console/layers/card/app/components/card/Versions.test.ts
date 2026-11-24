@@ -75,7 +75,7 @@ test("a type with nothing deposited says so", async () => {
 });
 
 test("a link type is a flat list, the newest first, each link with its own state, no version header or chooser", async () => {
-  const { find, findAll } = await mount(Versions, { shelf: PR, card: 1, texts: {}, links: { 14: { id: 14, pull: true, state: "open", title: "" }, 15: { id: 15, pull: true, state: "merged", title: "" } } });
+  const { find, findAll } = await mount(Versions, { shelf: PR, card: 1, texts: {}, links: { 14: { id: 14, kind: "pull", state: "open", title: "" }, 15: { id: 15, kind: "pull", state: "merged", title: "" } } });
   assert.deepEqual(findAll(".card-linkrow__title").map((t) => t.textContent), ["Le tableau, corrigé", "Le tableau"]);
   assert.deepEqual(findAll("[data-test=card-link-open]").map((a) => a.getAttribute("href")), [`${PR_URL}0`, PR_URL]);
   assert.deepEqual(findAll("[data-test=card-link-state]").map((s) => s.textContent), ["Fusionnée", "Ouverte"], "every link has its state");
@@ -86,7 +86,7 @@ test("a link type is a flat list, the newest first, each link with its own state
 test("a link address deposited again shows once, by its latest deposit", async () => {
   const dep = PR.versions[0]!.deposits[0]!;
   const again = { ...PR, versions: [{ ...PR.versions[0]!, deposits: [dep, { ...dep, id: 16, name: "Le tableau, v2" }] }] };
-  const { findAll } = await mount(Versions, { shelf: again, card: 1, texts: {}, links: { 16: { id: 16, pull: true, state: "open", title: "" } } });
+  const { findAll } = await mount(Versions, { shelf: again, card: 1, texts: {}, links: { 16: { id: 16, kind: "pull", state: "open", title: "" } } });
   assert.deepEqual(findAll(".card-linkrow__title").map((t) => t.textContent), ["Le tableau, v2"]);
   assert.deepEqual(findAll("[data-test=card-link-state]").map((s) => s.textContent), ["Ouverte"]);
 });

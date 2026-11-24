@@ -26,8 +26,8 @@ const text = (el: Element | null): string => { const out: string[] = []; const w
 test("a task steward's panel gives its context and title, who it is, its status and since when, its cost", async () => {
   const { find } = await mount(StewardsPanel, base);
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");
-  assert.equal(find("[data-description]")!.textContent, "Board Flux · gardien de cartes");
-  assert.equal(text(find("[data-test=steward-who]")), "2 gardiens · board-steward");
+  assert.equal(find("[data-description]")!.textContent, "Board Flux · task steward");
+  assert.equal(text(find("[data-test=steward-who]")), "2 stewards · board-steward");
   assert.ok(find(".steward-who__id [data-test=steward-who]"), "the name sits in the identity column the stylesheet lays out");
   assert.ok(find(".steward-who__cost [data-test=steward-cost]"), "the cost sits in its own column, whose line wraps");
   assert.equal(find("[data-test=stewards-status]")!.getAttribute("data-status"), "running");
@@ -48,7 +48,7 @@ test("a stage steward's panel names its state, its agent and its keeper; the arc
 
 test("the panel is read from top to bottom with no tab: Maintenant, the keepers, the queue, the rule", async () => {
   const { find, findAll } = await mount(StewardsPanel, base);
-  assert.deepEqual(findAll(".steward-label").map(text).filter((t) => ["Maintenant · task-flux-1", "Gardiens", "Sa file", "Sa règle"].includes(t)), ["Maintenant · task-flux-1", "Gardiens", "Sa file", "Sa règle"]);
+  assert.deepEqual(findAll(".steward-label").map(text).filter((t) => ["Maintenant · task-flux-1", "Stewards", "Sa file", "Sa règle"].includes(t)), ["Maintenant · task-flux-1", "Stewards", "Sa file", "Sa règle"]);
   assert.equal(find("[data-test=stewards-tabs]"), null);
   assert.equal(find("[data-test=steward-now]")!.getAttribute("data-status"), "running");
   assert.equal(findAll("[data-test=steward-keepers] li").length, 2);
@@ -207,5 +207,5 @@ test("a failure of the switch is shown at the foot", async () => {
 test("a post is named by its agent's name, never by its raw id", async () => {
   const entry = task({ post: { function: "board-steward", agents: [{ agent: "nch03g", agent_name: "Watcher", weight: 1, share: 100 }] } as never });
   const { find } = await mount(StewardsPanel, { ...base, entry });
-  assert.equal(text(find("[data-test=steward-who]")), "2 gardiens · Watcher");
+  assert.equal(text(find("[data-test=steward-who]")), "2 stewards · Watcher");
 });

@@ -107,7 +107,7 @@ def test_an_agent_lists_its_sessions_on_the_card_from_the_newest_to_the_oldest(c
     first = play(world, "reviewer", f"assignment:{world.assignments.list(owner=f'card:{card}').assignments[0].id}", "revue-1")
     key = world.assignments.get("revue-1").assignment.key
     world.at = "2026-11-08T10:05:00Z"
-    second = world.sessions.tell(Tell(name="revue-1-bis", text="Reprends.", start=Start(owner=key, role="reviewer", cwd="/w")), first)
+    second = world.sessions.tell(Tell(name="revue-1-bis", text="Reprends.", start=Start(owner=key, role="reviewer", cwd="/w")), DIRECTOR)
     got = {a.id: a for a in world.cards.get(card).agents}
     assert [s.id for s in got["reviewer"].sessions] == [second.session, first.ref]
     assert got["reviewer"].session == second.session and got["reviewer"].interventions == 2

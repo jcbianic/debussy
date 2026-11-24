@@ -6,7 +6,7 @@ of `FORMS`: a file shown as it is, a **questionnaire** (questions, each with its
 (screenshots, each a `Shot` of a key, a side and a config), a **prototype** (one HTML page) or a **dag** (boxes joined by their needs,
 each a small questionnaire: `Node`, `dag`, `graph`, `dag_states`; ADR 0025, D2 quater). What one deposit holds is a `Deposit`;
 each form is checked once, when it is deposited, by the rules below (`questionnaire`, `dag`, `manifest` and `configured`, `prototype`,
-`is_image`, `checked_url`), which `Artifacts.prepare` picks by form. `applicable` says which questions of a questionnaire are asked,
+`is_image`, `checked_url`), which `Artifacts.prepare` picks by form; a link's source is read from its address, `link_kind`. `applicable` says which questions of a questionnaire are asked,
 given the options chosen; `versions`, how an owner's artifacts make versions of each type, and `shelves`, how they are shown, by
 category and type."""
 
@@ -812,3 +812,19 @@ def checked_url(text: str) -> str:
     if not ok or len(url) > URL_MAX:
         raise invalid("URL", f"une adresse https d'au plus {URL_MAX} caractères, sans espace")
     return address(url)
+
+
+LinkKind = Literal["notion", "claude", "link"]
+
+
+def link_kind(url: str) -> LinkKind:
+    """The source of a checked address, read from it alone, no network: `notion` a page of Notion (`notion.so`, a subdomain of it or of
+    `notion.site`), `claude` an artifact Claude published (`claude.ai/public/artifacts/…`, `claude.site` or a subdomain of it),
+    `link` anything else. The host's end decides: `notion.so.evil.org` is a link."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").removeprefix("www.")
+    if host == "notion.so" or host.endswith((".notion.so", ".notion.site")):
+        return "notion"
+    if (host == "claude.ai" and parts.path.startswith("/public/artifacts/")) or host == "claude.site" or host.endswith(".claude.site"):
+        return "claude"
+    return "link"

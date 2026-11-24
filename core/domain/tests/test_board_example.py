@@ -71,6 +71,15 @@ def test_the_boards_the_core_ships_say_the_steward_and_no_former_form():
     assert grammar.parse(poste.TEXT).former == ()
 
 
+def test_the_boards_the_core_ships_delegate_by_agent_delegate():
+    shipped = [*EXAMPLES.glob("*.toml"), Path(grammar.__file__).parents[1] / "instance" / "meta.toml"]
+    for file in shipped:
+        assert "session tell --create" not in file.read_text(encoding="utf-8"), file.name
+    for name in ("self.toml",):
+        assert "debussy agent delegate" in (EXAMPLES / name).read_text(encoding="utf-8")
+    assert "debussy agent delegate" in shipped[-1].read_text(encoding="utf-8")
+
+
 def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by_naming_it(world):
     """The release board reads whole; its cards' questions wait for their answer (`answers`)."""
     cards = (EXAMPLES / "release.toml").read_text()
@@ -209,3 +218,37 @@ def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_
     assert s.move("validation") == "validation"
     s.refused("build")
     assert s.move("delivered") == "delivered"
+
+
+META = Path(grammar.__file__).parents[1] / "instance" / "meta.toml"  # the board every new instance ships with
+
+
+def test_the_default_board_shelves_a_notion_page_under_links_and_nothing_under_the_pull_request(world):
+    """Card 133, criterion 6: on the default board, a link deposited `--type link` goes under « Références » → « Liens », never under
+    « La PR »; the type « Liens » empty says its description, as every empty type does."""
+    world.define("meta", META.read_text(encoding="utf-8"))
+    c = str(world.cards.create(NewCard(title="Une idée", board="meta")).id)
+
+    def shelf():
+        return {(g.label, t.type): t for g in world.cards.get(c).groups for t in g.types}
+
+    empty = shelf()[("Références", "link")]
+    assert (empty.label, empty.form, empty.count) == ("Liens", "link", 0)
+    assert empty.description == "Pages Notion, artefacts Claude, toute référence utile à la carte."
+    page = "https://www.notion.so/acme/Feuille-de-route-2b41"
+    a = world.cards.deposit(c, "link", caller=HANDLER, url=page, title="Feuille de route")
+    held = shelf()
+    assert held[("Références", "link")].count == 1 and held[("Livraison", "pr")].count == 0
+    assert [(x.id, x.kind) for x in world.cards.links(c).links] == [(a.id, "notion")]
+
+
+def test_the_brief_of_the_default_work_type_says_the_links_type_and_where_a_reference_goes():
+    """The handler reads « Liens » among its artifacts, under « La PR » the sentence that sends any other reference there."""
+    from debussy.board import prompts
+
+    work = next(t for t in grammar.parse(META.read_text(encoding="utf-8")).cards.types if t.id == "work")
+    text = prompts.card_type(work)
+    assert "- `link` Liens (un lien)\n  Pages Notion, artefacts Claude, toute référence utile à la carte." in text
+    assert "- `pr` La PR (un lien)\n  La PR de livraison. Une autre référence (Notion, Claude…) se dépose sous `link`." in text
+    link = next(a for a in work.artifacts if a.id == "link")
+    assert not link.optional  # an optional type hides while empty: this one says its description

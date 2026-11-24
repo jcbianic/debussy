@@ -1,5 +1,5 @@
 // A card's relations in the console, without Vue or Nuxt: who is around the centre (the brick's `relations`, in its order, never sorted
-// again here), the fixed layout of the star (one circle: the Director at 12 o'clock, the others from 1 to 6 o'clock), how a bubble is
+// again here), the fixed layout of the star (one circle: the Director at 12 o'clock, the others from 1 to 6 o'clock, the centre's rings from 8 to 11), how a bubble is
 // labelled, and an exchange as the Session layer's panel shows it (`PairView`, a type of that layer, taken as Nuxt gives it). The rules
 // (who is a party, what an exchange is, a state) are the brick's: the console draws them. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
@@ -112,7 +112,7 @@ export type CardRingKind = CardInstrumentKind | "artifacts";
 export interface CardRelationsRing { who: string; kind: CardRingKind; x: number; y: number; r: number; mini: boolean }
 /** The ring that is unfolded (one at a time). */
 export interface CardRingOpen { who: string; kind: CardRingKind }
-export interface CardRelationsLayout { nodes: CardRelationsNode[]; edges: CardRelationsEdge[]; rings: CardRelationsRing[]; step: number; compact: boolean; viewBox: [number, number, number, number] }
+export interface CardRelationsLayout { nodes: CardRelationsNode[]; edges: CardRelationsEdge[]; rings: CardRelationsRing[]; step: number; radius: number; compact: boolean; viewBox: [number, number, number, number] }
 
 /** How a label sits: beside the bubble on the right of the circle, under it past 4 o'clock; on as many lines (3 to 0) as the room allows. */
 function labelPlace(slot: CardRelationsNode["slot"], angle: number, step: number, compact = false): CardRelationsNode["label"] {
@@ -158,15 +158,16 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
   const rings: CardRelationsRing[] = KINDS.map(([kind, a]) => ({ who: centre, kind, ...on(a), r: compact ? 28 : 30, mini: false }));
   const chosen = nodes.find((n) => n.slot !== "centre" && n.key === selected && n.key !== DIRECTOR);
   if (chosen) for (const [kind, a] of [["tools", -150], ["skills", -120], ["mcp", 150]] as [CardInstrumentKind, number][]) rings.push({ who: chosen.key, kind, x: chosen.x + (chosen.r + 24) * Math.cos(rad(a)), y: chosen.y + (chosen.r + 24) * Math.sin(rad(a)), r: 16, mini: true });
-  // Artefacts right under the MCP ring of every mission: the centre's on the circle, one ring below MCP (9 o'clock); a delegate's straight under where its MCP is (8 o'clock).
+  // Artefacts of every mission: the centre's on the circle at 8 o'clock, one notch (30°) after MCP; a delegate's straight under where its MCP is (8 o'clock local).
   for (const n of nodes) {
     if (party(r, n.key)?.kind !== "assignment") continue;
-    const centre = n.slot === "centre", ring = centre ? (compact ? 28 : 30) : 16;
-    const under = centre ? { x: on(-180).x, y: on(-180).y + 2 * ring + 12 } : { x: n.x + (n.r + 24) * Math.cos(rad(150)), y: n.y + (n.r + 24) * Math.sin(rad(150)) + 2 * ring + 4 };
+    if (n.slot === "centre") { rings.push({ who: n.key, kind: "artifacts", ...on(150), r: compact ? 28 : 30, mini: false }); continue; }
+    const ring = 16;
+    const under = { x: n.x + (n.r + 24) * Math.cos(rad(150)), y: n.y + (n.r + 24) * Math.sin(rad(150)) + 2 * ring + 4 };
     // Straight under, or the nearest place beside that is clear of every bubble (a crowded arc leaves little room).
     const free = (x: number) => nodes.every((o) => Math.hypot(x - o.x, under.y - o.y) > ring + o.r + 2);
     const at = { x: [0, 8, -8, 16, -16, 24, -24].map((d) => under.x + d).find(free) ?? under.x, y: under.y };
-    rings.push({ who: n.key, kind: "artifacts", ...at, r: ring, mini: !centre });
+    rings.push({ who: n.key, kind: "artifacts", ...at, r: ring, mini: true });
   }
   const [x0, top0, x1, bottom0] = compact ? [-295, -290, 395, 300] : [-515, -340, 590, 345];
   let y0 = top0, y1 = bottom0;
@@ -174,7 +175,7 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
     y1 = Math.max(y1, p.y + p.r + (p.slot === "centre" ? 70 : p.label.side === "below" ? 60 : 26));
     y0 = Math.min(y0, p.y - p.r - (p.slot === "top" ? 56 : 14));
   }
-  return { nodes, edges, rings, step, compact, viewBox: [x0, y0, x1 - x0, y1 - y0] };
+  return { nodes, edges, rings, step, radius: R, compact, viewBox: [x0, y0, x1 - x0, y1 - y0] };
 }
 
 // ---------------------------------------------------------------- what a bubble says
@@ -356,7 +357,8 @@ export function cardRelationsTray(layout: CardRelationsLayout, open: CardRingOpe
   const x0 = layout.compact ? -285 : -505, w = layout.compact ? 210 : 240;
   if (!open) return { head: { label: "", x: x0, y: 0 }, rows: [], bottom: 0 };
   const anchor = layout.nodes.find((n) => n.key === open.who && n.slot !== "centre");
-  const base = layout.compact ? 128 : (layout.rings[0]?.y ?? 0) + 66;
+  const art = layout.rings.find((g) => g.kind === "artifacts" && !g.mini);   // compact: the column starts under the centre's Artefacts ring
+  const base = layout.compact ? Math.max(128, (art ? art.y + art.r : 0) + 26) : (layout.rings[0]?.y ?? 0) + 66;
   let y = anchor ? Math.max(base, anchor.y - 30) : base;
   const label = { label: head, x: x0, y: y - 6 };
   y += 20;
@@ -464,3 +466,7 @@ export function cardGlideStep(cur: Record<string, number>, target: Record<string
   }));
   return { next, busy };
 }
+
+/** The session a party's conversation is held in: the one of its latest run. null for the Director, a party nobody knows and one with no run yet. */
+export const cardPartySession = (r: CardRelationsRead | null | undefined, key: string | null): string | null =>
+  key && key !== DIRECTOR ? r?.parties.find((p) => p.key === key)?.runs.at(-1)?.session ?? null : null;

@@ -154,7 +154,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     world.define("auto", AUTO)
     c = str(world.cards.create(NewCard(title="Un tableau", board="auto")).id)
     run = world.sessions.get("card-1").runs[0].id
-    sub = world.sessions.tell(Tell(name="sub", text="Lis le code.", start=Start()), HANDLER)  # owned by the handler
+    sub = world.sessions.tell(Tell(name="sub", text="Lis le code.", start=Start(owner="session:card-1")), DIRECTOR)  # owned by the handler
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
     world.cards.deposit(c, "framing", f, HANDLER)

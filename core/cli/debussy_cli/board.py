@@ -260,7 +260,7 @@ def recruit_text(r: Recruit) -> str:
     """A line of the team `board show` lists: the agent, whether it is at work, its cards in progress (the reliefs it holds are not said),
     then its posts, or its department when it holds none (nothing if it says none)."""
     what = "; ".join(r.posts) or r.department
-    progress = f", {r.missions} card{'s' if r.missions > 1 else ''} in progress" if r.missions else ""
+    progress = f", {r.cards} card{'s' if r.cards > 1 else ''} in progress" if r.cards else ""
     return f"  {r.agent_name} ({r.agent}){', at work' if r.working else ''}{progress}{f': {what}' if what else ''}"
 
 

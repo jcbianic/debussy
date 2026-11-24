@@ -31,6 +31,13 @@ def test_id_is_an_alias_of_name(cli, spawn):
     assert cli("session", "show", "--id", t.session[:6]).exit_code == 0
 
 
+def test_a_session_that_serves_a_brick_above_is_refused_create_with_exit_3(world, cli):
+    boss = world.sessions.tell(Tell(name="boss", text="x", start=Start(owner="ticket:12"))).session
+    r = cli("session", "tell", "--name", "free", "--create", "x", env={"DEBUSSY_SESSION_ID": boss})
+    assert r.exit_code == 3 and "FREE_SESSION" in r.output
+    assert cli("session", "tell", "--name", "free", "--create", "x").exit_code == 0  # the Director creates as before
+
+
 def test_tell_reads_a_prompt_file(world, tmp_path, cli):
     f = tmp_path / "p.md"
     f.write_text("depuis un fichier")

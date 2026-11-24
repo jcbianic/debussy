@@ -78,7 +78,13 @@ def tell(
     text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined); or --prompt-file.")] = None,
     name: Name = "",
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
-    create: Annotated[bool, typer.Option("--create", help="START: create the session if the name is new, with the defaults.")] = False,
+    create: Annotated[
+        bool,
+        typer.Option(
+            "--create",
+            help="START: create the session if the name is new, with the defaults (refused to a session that works for another brick: it delegates).",
+        ),
+    ] = False,
     cwd: Annotated[str, typer.Option(help="START: the working directory.")] = "",
     model: Annotated[str, typer.Option(help="START: the model.")] = "",
     effort: Annotated[str, typer.Option(help="START: the effort (low, medium, high, xhigh, max).")] = "",

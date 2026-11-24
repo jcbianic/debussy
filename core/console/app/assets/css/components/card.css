@@ -108,16 +108,16 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 /* One bar on the talk: the thread's parts are the panel's own (`.chat` is no box), so `‹ run n / N ›` takes the right of the header, on the
    line of the Conversation/Arbre switch, and the thread and its foot take the full width under it. The Arbre and Relations views have no run:
    no `.runnav`, the header stays alone. (This reads the Chat's `.chat`, `.runnav`, `.chat__scroll` and `.chat__footer`: the e2e "run bar joins" breaks if they change.) */
-.card-split[data-talk] .card-panel .chat { display: contents; }
-.card-split[data-talk] .card-panel .chat__scroll { flex: none; height: max(10rem, calc(100dvh - 400px)); }
-.card-split[data-talk] .card-panel:has(.runnav) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; gap: 14px 8px; }
-.card-split[data-talk] .card-panel:has(.runnav) > .card-panel__head { grid-column: 1; grid-row: 1; flex-wrap: nowrap; }
-.card-split[data-talk] .card-panel:has(.runnav) .runnav { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; position: sticky; top: var(--sk-dock-compact); z-index: 7; padding-block: 4px; background: var(--sk-docked); }
-@media (min-height: 700px) { .card-split[data-talk] .card-panel:has(.runnav) .runnav { top: 0; } }
+.card-split[data-talk] .card-panel .chat:not(.card-join .chat) { display: contents; }
+.card-split[data-talk] .card-panel .chat__scroll:not(.card-join .chat__scroll) { flex: none; height: max(10rem, calc(100dvh - 400px)); }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; gap: 14px 8px; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) > .card-panel__head { grid-column: 1; grid-row: 1; flex-wrap: nowrap; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; position: sticky; top: var(--sk-dock-compact); z-index: 7; padding-block: 4px; background: var(--sk-docked); }
+@media (min-height: 700px) { .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav { top: 0; } }
 /* Joined to the switch, the run bar is a bare control, not a bar of its own: no frame, no ticks (the list still jumps to any run). */
-.card-split[data-talk] .card-panel:has(.runnav) .runnav .runnav__bar { gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; }
-.card-split[data-talk] .card-panel:has(.runnav) .runnav .runnav__ticks { display: none; }
-.card-split[data-talk] .card-panel:has(.runnav) :is(.chat__scroll, .chat__footer) { grid-column: 1 / -1; align-self: stretch; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav .runnav__bar { gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav .runnav__ticks { display: none; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) :is(.chat__scroll, .chat__footer) { grid-column: 1 / -1; align-self: stretch; }
 .card-talk__start { display: flex; flex-direction: column; gap: 14px; }
 .card-panel__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .card-panel__head h2 { margin: 0; font-size: 17px; }
@@ -151,7 +151,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .card-split[data-fill] .card-course { position: static; max-height: none; min-height: 0; }
   .card-split[data-fill] .card-panel { min-height: 0; overflow-y: auto; }
   .card-split[data-fill] .card-panel > header { flex: none; }
-  .card-split[data-talk] .card-panel:has(.runnav) { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
+  .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
   .card-split[data-talk] .card-panel .chat__scroll { height: auto; min-height: 0; }
   /* The foot is in the flow, at the column's bottom: the panel (flex: 1) is shortened from below by what the band takes, folded or unfolded, so the band never
      covers it. Under 901 px the page scrolls and the foot sticks to the window's bottom (below). */
@@ -229,10 +229,11 @@ html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .card-linkrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; min-width: 0; width: 100%; }
 .card-linkrow__icon { flex: none; color: var(--sk-ink2); font-size: 18px; }
 .card-linkrow__main { flex: 1 1 16rem; display: flex; flex-direction: column; min-width: 0; }
+.card-linkrow__source { color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-mono); letter-spacing: 0.04em; }
 .card-linkrow__title { font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .card-linkrow > :not(.card-linkrow__main) { flex: none; }
 .card-linkrow__main small { color: var(--sk-ink2); font-size: 12px; overflow-wrap: anywhere; }
-.card-open { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: var(--sk-radius); background: var(--sk-ink); color: var(--sk-raised); font-size: 13px; font-weight: 600; text-decoration: none; }
+.card-open { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: var(--sk-radius); background: var(--sk-ink); color: var(--sk-ground); font-size: 13px; font-weight: 600; text-decoration: none; }
 .card-open:hover { opacity: 0.85; }
 .card-doc { max-height: 480px; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 13px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .card-doc--md { font: inherit; white-space: normal; }
@@ -640,10 +641,14 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
    the panel is a sheet at the foot of the screen, opened by a choice (`[data-open]`) and closed by ×. */
 .card-rel { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
 .card-rel .linkpanel { top: 0; max-height: min(70dvh, 720px); }
+.card-join .linkpanel__close { display: block; }
+.card-join__now { padding: 1px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-accent); font: 600 10.5px var(--sk-font-mono); }
+.card-rel__node[data-joined] .card-rel__rim { stroke: var(--sk-accent); stroke-width: 4; }
 .card-rel__stage { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); overflow: hidden; }
 .card-rel__hint { margin: 0; padding: 10px 12px; font-size: 12.5px; color: var(--sk-ink3); }
 .card-rel__sizer { position: relative; }
 .card-rel__svg { display: block; width: 100%; height: auto; user-select: none; }
+.card-rel__guide { fill: none; stroke: var(--sk-line); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 .card-rel__note { position: absolute; left: 12px; right: 12px; bottom: 8px; margin: 0; font-size: 12.5px; color: var(--sk-ink2); pointer-events: none; }
 .card-rel__edge { cursor: pointer; }
 .card-rel__line { stroke: var(--sk-role); stroke-linecap: round; opacity: .55; }
@@ -724,6 +729,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
   .card-rel__summary { margin-top: 12px; }
   .card-rel .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-panel-radius) var(--sk-panel-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
   .card-rel[data-open] .linkpanel { display: flex; }
+  .card-rel .card-join { max-height: 90dvh; }
   .card-rel__hint { display: none; }
   .card-rel .linkpanel__close { display: block; }
 }
@@ -822,6 +828,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 /* Five or six tabs overflow: the bar scrolls sideways here (the pieces' bar, not every segmented control), its buttons on one line. */
 .card-decide .segmented { max-width: 100%; overflow-x: auto; flex-shrink: 0; }
 .card-decide .segmented button { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.card-decide__piece .card-prototype { height: 60dvh; }
 .card-decide__piece .card-doc { max-height: none; overflow: visible; }   /* the reading zone is the one scroller: a piece takes its whole height, not the page's 480 px box */
 .card-decide__quiet { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .card-decide__answers { display: flex; flex-direction: column; gap: 8px; }

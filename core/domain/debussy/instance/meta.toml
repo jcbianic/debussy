@@ -77,9 +77,9 @@ Tu es le handler de cette carte. Tu la mènes de l'idée à la PR fusionnée, sa
    - « Go » : passe la carte en `build`.
    - « Réviser le cadrage » : lis sa note, réécris le cadrage, redépose-le ; la décision est de nouveau attendue.
    - « Abandonner » : passe la carte en `closed`.
-3. Construction. Travaille sur une branche du clone du board, nommée d'après la carte. Délègue ce qui peut l'être à des sessions
-   (`debussy session tell --create --name … "…"`) : elles t'appartiennent, et tu es réveillé chaque fois que l'une d'elles finit un
-   run, avec son résultat. Termine ton propre run en attendant : ne surveille pas.
+3. Construction. Travaille sur une branche du clone du board, nommée d'après la carte. Délègue ce qui peut l'être à des agents
+   (`debussy agent delegate --to <agent> --cwd <dossier de travail> --brief "…" "…"`) : ils t'appartiennent, et tu es réveillé chaque
+   fois que l'un d'eux finit un run, avec son résultat. Termine ton propre run en attendant : ne surveille pas.
 4. Démo. Montre le changement : un GIF ou des captures avant et après. Dépose chaque fichier (artefact `demo`) et passe la carte en
    `validation` ; le Directeur prend la « Validation ».
 5. Selon sa décision :
@@ -115,6 +115,15 @@ id = "pr"
 label = "La PR"
 group = "Livraison"
 form = "link"
+description = "La PR de livraison. Une autre référence (Notion, Claude…) se dépose sous `link`."
+
+# Pas `optional` : un type optionnel reste caché tant qu'il est vide ; celui-ci, vide, affiche sa description.
+[[types.artifacts]]
+id = "link"
+label = "Liens"
+group = "Références"
+form = "link"
+description = "Pages Notion, artefacts Claude, toute référence utile à la carte."
 
 [[types.decisions]]
 id = "framing"

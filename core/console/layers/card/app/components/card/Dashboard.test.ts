@@ -125,10 +125,12 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
 
 test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
   const withPr = detail({ groups: [...detail().groups, { label: "Livraison", types: [PR] }] });
-  const { find, emitted, set } = await mount(Dashboard, props({ detail: withPr, tab: "pr", links: { 14: { id: 14, pull: true, state: "open", title: "" } } }));
+  const { find, emitted, set } = await mount(Dashboard, props({ detail: withPr, tab: "pr", links: { 14: { id: 14, kind: "pull", state: "open", title: "" } } }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*2 liens/);
-  await set({ links: { 14: { id: 14, pull: true, state: "open", title: "" }, 15: { id: 15, pull: true, state: "merged", title: "" } } });
+  await set({ links: { 14: { id: 14, kind: "pull", state: "open", title: "" }, 15: { id: 15, kind: "pull", state: "merged", title: "" } } });
   assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*2 PR/);
+  await set({ links: { 14: { id: 14, kind: "pull", state: "open", title: "" }, 15: { id: 15, kind: "notion", state: "", title: "" } } });
+  assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*2 liens/, "a page of Notion among them: links");
   assert.equal(find("[data-test=card-link-14] [data-test=card-link-state]")!.textContent, "Ouverte");
   (find("[data-test=card-links-refresh]") as HTMLButtonElement).click();
   assert.equal(emitted.links?.length, 1);
@@ -303,7 +305,9 @@ const bubble = (find: (s: string) => Element | null, key: string) => find(`[data
 
 test("the talk tab has a third segment, Relations, that the page keeps in the address; it draws the star", async () => {
   const { findAll, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
-  assert.deepEqual(findAll("[data-test=card-talk-view] button").map((b) => b.textContent), ["Conversation", "Arbre", "Relations"]);
+  assert.deepEqual(findAll("[data-test=card-talk-view] button").map((b) => b.textContent), ["Conversation", "Arbre", "Étoile"]);
+  assert.match((await mount(Dashboard, props({ tab: "echange", lecture: "relations", detail: detail() }))).find("[data-test=relations-none]")!.textContent!, /l'étoile apparaîtra/);
+  assert.match((await mount(Dashboard, props({ tab: "echange", lecture: "relations", detail: detail({ handler: CARD_HANDLER }) }))).find("[data-test=relations-loading]")!.textContent!, /L'étoile se lit/);
   clicked(findAll("[data-test=card-talk-view] button")[2]!);
   assert.deepEqual(emitted["update:lecture"], [["relations"]]);
   const open = await mount(Dashboard, relating());
@@ -348,7 +352,7 @@ test("a click on a line opens the same exchange; Escape and × close it", async 
 
 test("while the relations are read, the view says so; a card with no handler says that", async () => {
   const waiting = await mount(Dashboard, relating({ relations: null }));
-  assert.match(waiting.find("[data-test=card-panel]")!.textContent!, /Les relations se lisent/);
+  assert.match(waiting.find("[data-test=card-panel]")!.textContent!, /L'étoile se lit/);
   const none = await mount(Dashboard, props({ tab: "echange", lecture: "relations", relations: null }));
   assert.match(none.find("[data-test=card-panel]")!.textContent!, /Pas de handler/);
   assert.equal(none.find("[data-test=card-tell]"), null);
@@ -628,4 +632,55 @@ test("« À toi » heads the column, above the course: a click on an entry opens
   assert.equal(find("[data-test=card-tab-framing] .card-line__mark")!.getAttribute("data-seen"), "read");
   const none = await mount(Dashboard, props());
   assert.equal(none.find("[data-test=card-foryou]"), null, "no entry, no block");
+});
+
+const withRun = () => { const r = star(); r.parties.find((p) => p.key === "assignment:2")!.runs = [{ session: "s2", n: 1, status: "done", started_at: relationsFixture.T(3), ended_at: relationsFixture.T(4) }] as never; return r; };
+const joining = (more = {}) => relating({ relations: withRun(), join: { chat: { runs: [], queue: [] }, session: { status: "idle", archived: false }, busy: false, failure: "" }, ...more });
+const shifted = (el: Element | null) => el!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+
+test("a shift-click on a delegation joins its conversation: the page learns the party and the pair is its own", async () => {
+  const { find, emitted } = await mount(Dashboard, joining());
+  shifted(bubble(find, "assignment:2"));
+  assert.deepEqual(emitted["update:joined"], [["assignment:2"]]);
+  assert.deepEqual(emitted["update:pair"], [["assignment:1|assignment:2"]]);
+});
+
+test("with a party joined the panel replaces the exchange's; × lets go of it and gives back the same exchange", async () => {
+  const { find, emitted } = await mount(Dashboard, joining({ joined: "assignment:2", pair: "assignment:1|assignment:2" }));
+  assert.equal(find("[data-test=join-name]")!.textContent, "d1");
+  assert.equal(find("[data-test=link-title]"), null);
+  assert.equal(find("[data-test=relations-view]")!.getAttribute("data-open"), "true");
+  find("[data-test=join-close]")!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted["update:joined"], [[null]]);
+  assert.equal(emitted["update:pair"], undefined, "the exchange stays chosen");
+});
+
+test("a shift-click on the Director joins nothing", async () => {
+  const { find, emitted } = await mount(Dashboard, joining());
+  shifted(bubble(find, "director"));
+  assert.equal(emitted["update:joined"], undefined);
+});
+
+test("recentring keeps the joined conversation open and its bubble marked", async () => {
+  const { find, set } = await mount(Dashboard, joining({ joined: "assignment:2", pair: "assignment:1|assignment:2" }));
+  await set({ centre: "d1" });
+  assert.ok(find("[data-test=join-name]"));
+  assert.equal(bubble(find, "assignment:2")!.getAttribute("data-joined"), "true");
+});
+
+test("« Parler à … » heads the exchange's actions and joins the chosen party; the Director and a party with no run have none", async () => {
+  const { find, emitted } = await mount(Dashboard, joining());
+  clicked(bubble(find, "director"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-join]"), null);
+  clicked(bubble(find, "assignment:3"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-join]"), null, "no run, no conversation");
+  clicked(bubble(find, "assignment:2"));
+  await nextTick();
+  const first = find("[data-test=link-actions]")!.firstElementChild!;
+  assert.equal(first.getAttribute("data-test"), "relations-join");
+  assert.match(first.textContent!, /Parler à d1/);
+  clicked(first);
+  assert.deepEqual(emitted["update:joined"], [["assignment:2"]]);
 });

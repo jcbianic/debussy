@@ -5,7 +5,17 @@ import json
 
 import pytest
 
-from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, Artifact, ArtifactType, ArtifactView, applicable, shelves, versions
+from debussy.artifact import (
+    BACKGROUND_MAX,
+    CONTEXT_MAX,
+    Artifact,
+    ArtifactType,
+    ArtifactView,
+    applicable,
+    link_kind,
+    shelves,
+    versions,
+)
 from debussy.artifact.model import (  # the forms' rules, behind `Artifacts.prepare`
     MERMAID_MAX,
     SVG_MAX,
@@ -114,6 +124,25 @@ def test_a_link_is_an_https_address(text):
     assert e.value.code == "URL"
     assert checked_url("  https://github.com/o/r/pull/1 ") == "https://github.com/o/r/pull/1"
     assert checked_url("https://github.com/o/r/pull/1/#issuecomment-4") == "https://github.com/o/r/pull/1"
+
+
+@pytest.mark.parametrize(
+    ("url", "kind"),
+    [
+        ("https://notion.so/x", "notion"),
+        ("https://www.notion.so/x", "notion"),
+        ("https://acme.notion.site/p", "notion"),
+        ("https://claude.ai/public/artifacts/a", "claude"),
+        ("https://claude.site/x", "claude"),
+        ("https://x.claude.site/y", "claude"),
+        ("https://claude.ai/chat/1", "link"),  # a conversation is no published page
+        ("https://notion.so.evil.org/x", "link"),  # the host's end decides, not its start
+        ("https://evilnotion.so/x", "link"),
+        ("https://example.org", "link"),
+    ],
+)
+def test_a_link_s_source_is_read_from_its_address_alone(url, kind):
+    assert link_kind(url) == kind
 
 
 # ---- versions: one rule, on the places of the owner's journal

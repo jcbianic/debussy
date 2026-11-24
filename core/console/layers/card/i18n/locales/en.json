@@ -49,10 +49,17 @@
     },
     "link": {
       "open": "Open",
+      "openAria": "Open {source}: {title} (new tab)",
       "states": {
         "open": "Open",
         "merged": "Merged",
         "closed": "Closed"
+      },
+      "sources": {
+        "pull": "GitHub PR",
+        "notion": "Notion",
+        "claude": "Claude",
+        "link": "Link"
       }
     },
     "rail": {
@@ -372,6 +379,12 @@
     "files": {
       "pending": "{n} comment queued | {n} comments queued"
     },
+    "join": {
+      "label": "{name}'s conversation",
+      "close": "Close",
+      "now": "now",
+      "talkTo": "Talk to {name}"
+    },
     "author": {
       "archived": "Archived session: sending wakes it.",
       "discuss": "Talk to the author",
@@ -386,11 +399,11 @@
       "chat": "Conversation",
       "tree": "Tree",
       "treeHint": "The handler and its sub-sessions",
-      "relations": "Relations",
+      "relations": "Star",
       "relationsHint": "Who worked on the card, with whom, and what they said to each other",
       "page": "Its page",
-      "noHandlerRelations": "No handler: the relations will appear once the card has one.",
-      "readingRelations": "Reading the relations…",
+      "noHandlerRelations": "No handler: the star will appear once the card has one.",
+      "readingRelations": "Reading the star…",
       "readingTree": "Reading the tree…",
       "readingAt": "Reading at {time}: what comes after is hidden",
       "inTree": "See in the tree",
@@ -703,11 +716,12 @@
       "fold": "fold",
       "unfold": "unfold",
       "crumbs": "Breadcrumb",
-      "keys": "{click} the exchange · {double} / {enter} centre · {back} {escape} go up",
+      "keys": "{click} the exchange · {double} / {enter} centre · {back} {escape} go up · {shift} their conversation",
       "keyClick": "click",
       "keyDouble": "double-click",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
+      "keyShift": "⇧ click / ⇧ Enter",
       "graph": "Relations of the agent at the centre",
       "up": "↖ up",
       "legendOrder": "① order of entry",

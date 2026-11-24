@@ -242,7 +242,7 @@ _Avoid_: Label, description, name (the name is the handle callers use)
 A session whose owner is another session. A session with its sub-sessions, and theirs in turn, from the highest one, is that
 session's **tree**; seen over time, the runs of each and every message from the run that said it to the run that read it, it is the
 session's **DAG**. When one of its runs ends (done, failed or lost, not stopped on purpose), its owner is told, by the pass: a
-session that delegated is woken to go on. French: *sous-session*.
+session that delegated is woken to go on. A session whose tree's root works for something of a brick above (`<kind>:<ref>`) creates no sub-session by name (`FREE_SESSION`, card 131): it delegates through its brick; the Director's sessions and theirs do. French: *sous-session*.
 _Avoid_: Subagent (Claude Code's native subagent is a step inside a run: no name, never woken, never archived), child, worker
 
 **Link**:
@@ -829,10 +829,10 @@ its board's order: the timeline follows the card through time, visit after visit
 _Avoid_: Log, history, activity
 
 **Relations of a card**:
-Who worked on a card, with whom, and what they said to each other: its **parties**, their runs and states, and the **exchanges** between them, word for word. A read of Card on the registry alone (no file, no process): the card's journal and the messages its parties' sessions received, and those they sent outside the card, never their traces. `debussy card relations`; `GET /cards/{id}/relations`. French: *relations d'une carte*.
+Who worked on a card, with whom, and what they said to each other: its **parties**, their runs and states, and the **exchanges** between them, word for word. A read of Card on the registry alone (no file, no process): the card's journal and the messages its parties' sessions received, and those they sent outside the card, never their traces. `debussy card relations`; `GET /cards/{id}/relations`. The console draws it in the *Star* view of a card's talk tab (French: *Étoile*). French: *relations d'une carte*.
 
 **Party**:
-One who takes part in a card's relations: the Director, an agent under one parent (its **missions**, the assignments of the card and the sub-sessions of their sessions, and their sessions; the handler at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An agent under one parent makes one party, whatever its number of missions and sessions**; the parent of a handler is the card, and the same agent under two parents makes two parties, which name each other (`also`). Its key is its oldest mission's (`assignment:<id>` or `session:<id>`), and any mission's key or name designates it. A sub-session with no role is grouped by its name under its parent (a relief keeps its name, so it stays in its party); a name never joins an agent. The sessions given to the card by hand are none. A party is shown by its key and its name in every view (ADR 0089). French: *partie*.
+One who takes part in a card's relations: the Director, an agent under one parent (its **missions**, the assignments of the card, and their sessions; the handler at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An agent under one parent makes one party, whatever its number of missions and sessions**; the parent of a handler is the card, and the same agent under two parents makes two parties, which name each other (`also`). Its key is its oldest mission's (`assignment:<id>`), and any mission's key or name designates it. The sessions given to the card by hand, and the sub-sessions of a ledger of before card 131, are none: they stay under « Sans agent », their cost going to their party's. A party is shown by its key and its name in every view (ADR 0089). French: *partie*.
 
 **Off-handler contact**:
 A message a mission of the card sends to anyone but its parent party and its own delegates: another card's handler, a steward, a brother delegate, even the Director (`lateral`, on the message, and counted on its exchange). A message received from outside is none, nor a line of the journal, nor a deposit. A signal that a contact short-circuits the delegation, not a fault: it shows in the star, the summary and the frieze in `warn`, and nowhere in what needs attention. French: *contact hors handler*.
@@ -1129,7 +1129,7 @@ The post a board gives its watch (`[watch]`: `steward = …`, `stalled`, `pool`,
 agents, owned by the board (`board:<id>`, `task-<board>-<n>`), each keep at most `pool` cards (5 by default) and are told, once per
 stop, of a card that is **stalled**. They ask the card's handler to say why and move no card, nothing waits for them (ADR 0046).
 It is not a Stage Steward (that one watches a state and hears of each entry) nor a Board Steward (that one talks to the Director about the
-whole board). French: *task steward*, *gardien de cartes*.
+whole board). French: *task steward*, *gardien de cartes* is avoided: *gardien* is a document's keeper alone.
 _Avoid_: Master (the former word, ADR 0074), taskmaster (v4's `tm-<board>-<n>`, with its custody, its escalation and its daily cost cap: not what v5 has), supervisor, watcher
 
 **Try**:

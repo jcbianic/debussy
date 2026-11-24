@@ -2,24 +2,24 @@
 // A card's relations as a star: the handler at the centre, the Director on top, the delegations on the right in the order they came
 // in (the brick's `relations`; the layout is `cardRelationsLayout`). A click on a bubble or a line asks for that exchange (`select`), a
 // click on the centre is named too (the dashboard takes it as letting go). A double-click or Enter on a delegation asks to make it the centre
-// (`recentre`), a click on the breadcrumb too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
-// first lets go of a choice. The keys are caught on the graph while the focus is in it, none on the page (ADR 0031). It draws what it is
+// (`recentre`); Shift+click or Shift+Enter on a bubble asks to join its conversation (`join`, the session of its latest run: nothing for the Director or a party with no run, and no choice nor centre either); a click on the breadcrumb recentres too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
+// first closes the joined conversation (`joined`, whose bubble is marked `data-joined`), then lets go of a choice. The keys are caught on the graph while the focus is in it, none on the page (ADR 0031). It draws what it is
 // given and reads nothing: the page reads, the dashboard holds the choice, the centre and the panel. Nothing moves for good: the active one has a fixed ring and a dashed line, and rings three times when it starts.
-// The centre has three rings on the circle, MCP (9 o'clock), Tools (10) and Skills (11); a delegate that is chosen has small ones at its own (MCP at 8). A click
+// The centre has four rings on the circle, Artefacts (8 o'clock), MCP (9), Tools (10) and Skills (11); a delegate that is chosen has small ones at its own (MCP at 8). A click
 // unfolds one (`unfold`, one at a time), its pills come in a column on the left (`pill` asks for one); Escape goes by notches: the pill, the ring, the
 // chosen agent, then up. What the rings hold (`instruments`, by party) is read by the page, after the agents are drawn.
-// Artefacts, right under the MCP ring of every mission (a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
+// Artefacts on the circle at 8 o'clock (a delegate's: right under its MCP; a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
 // ring, then the number goes up; a click on its pills asks for the type's tab (`artifact`).
 // The replay: given the card as it stood at `at` (ms), the bubbles slide to their place when the arc closes and a newcomer grows from nothing;
 // each run begun between two times sends a spark from who set it off and a wave from its bubble. All of that is brief and stops by itself:
 // the frame loop runs only while something moves. Under `reduced` (the system's, unless asked) nothing slides: a fixed ring marks the run.
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen, CardRingKind } from "../../utils/cardRelations";
 
-const props = withDefaults(defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; open?: CardRingOpen | null; pill?: string | null; at?: number | null; reduced?: boolean }>(), { reduced: undefined, at: null, instruments: undefined, open: null, pill: null });
+const props = withDefaults(defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null; joined?: string | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; open?: CardRingOpen | null; pill?: string | null; at?: number | null; reduced?: boolean }>(), { reduced: undefined, joined: null, at: null, instruments: undefined, open: null, pill: null });
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
-const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null]; artifact: [type: string] }>();
+const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null]; artifact: [type: string]; join: [key: string | null] }>();
 
 const stage = ref<HTMLElement | null>(null);
 const width = ref(0);
@@ -196,14 +196,27 @@ const legend = computed(() => cardRelationsLegend(props.relations, props.centre,
 const ask = (key: string | null) => emit("select", key);
 /** The Director and the centre itself are not taken to the centre. */
 const recentre = (key: string) => { if (key !== DIRECTOR && key !== props.centre) emit("recentre", key); };
+/** Shift+click or Shift+Enter: the conversation of the party, when it has a session. */
+const join = (key: string) => { if (cardPartySession(props.relations, key)) emit("join", key); };
+const onClick = (e: MouseEvent, key: string) => (e.shiftKey ? join(key) : ask(key));
 const onKey = (e: KeyboardEvent, key: string) => {
-  if (e.key === " ") { e.preventDefault(); ask(key); }
+  if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); join(key); }
+  else if (e.key === " ") { e.preventDefault(); ask(key); }
   else if (e.key === "Enter") { e.preventDefault(); recentre(key); }
 };
 const onGraphKey = (e: KeyboardEvent) => {
-  if (e.key === "Escape") { if (props.pill) emit("pill", null); else if (props.open) emit("unfold", null); else if (props.selected !== null) ask(null); else emit("up"); }
+  if (e.key === "Escape") { if (props.joined) emit("join", null); else if (props.pill) emit("pill", null); else if (props.open) emit("unfold", null); else if (props.selected !== null) ask(null); else emit("up"); }
   else if (e.key === "Backspace" || (e.key === "ArrowLeft" && e.altKey)) { e.preventDefault(); emit("up"); }
 };
+/** Shift+mousedown on a bubble would extend a text selection over the figure: it is refused. */
+const onMouseDown = (e: MouseEvent) => { if (e.shiftKey) e.preventDefault(); };
+// The focus goes back to the bubble of the party whose conversation was closed, when it was here or nowhere.
+watch(() => props.joined, async (now, before) => {
+  if (now !== null || !before) return;
+  const mine = (stage.value?.closest(".card-rel") ?? stage.value)?.contains(document.activeElement) || document.activeElement === document.body;
+  await nextTick();
+  if (mine) stage.value?.querySelector<SVGElement>(`.card-rel__node[data-key="${CSS.escape(before)}"]`)?.focus({ preventScroll: true });
+}, { flush: "pre" });
 // The focus follows the centre when the move came from here (a gesture on the graph, the breadcrumb, the panel's button).
 watch(() => props.centre, async () => {
   const mine = (stage.value?.closest(".card-rel") ?? stage.value)?.contains(document.activeElement) || document.activeElement === document.body;
@@ -227,11 +240,12 @@ const y = (side: string, n: number, i: number, running: boolean) =>
       </nav>
       <i18n-t keypath="card.relations.keys" tag="span" class="card-rel__keys">
         <template #click><kbd>{{ t("card.relations.keyClick") }}</kbd></template><template #double><kbd>{{ t("card.relations.keyDouble") }}</kbd></template>
-        <template #enter><kbd>{{ t("card.relations.keyEnter") }}</kbd></template><template #back><kbd>⌫</kbd></template><template #escape><kbd>{{ t("card.relations.keyEscape") }}</kbd></template>
+        <template #enter><kbd>{{ t("card.relations.keyEnter") }}</kbd></template><template #back><kbd>⌫</kbd></template><template #escape><kbd>{{ t("card.relations.keyEscape") }}</kbd></template><template #shift><kbd>{{ t("card.relations.keyShift") }}</kbd></template>
       </i18n-t>
     </div>
     <div ref="stage" class="card-rel__sizer">
       <svg class="card-rel__svg" :viewBox="viewBox" role="group" :aria-label="t('card.relations.graph')" @keydown="onGraphKey">
+        <circle class="card-rel__guide" cx="0" cy="0" :r="layout.radius" aria-hidden="true" data-test="relations-guide" />
         <g
           v-for="e in edges" :key="`e-${e.key}`" class="card-rel__edge" :data-key="e.key" :data-hue="e.hue" :data-live="e.live || undefined"
           :data-selected="e.key === selected || undefined" :data-dim="e.dim || undefined" :data-lateral="e.lateral || undefined" data-test="relations-edge" @click="ask(e.key)"
@@ -278,8 +292,8 @@ const y = (side: string, n: number, i: number, running: boolean) =>
         </template>
         <g
           v-for="b in bubbles" :key="b.key" class="card-rel__node" :data-key="b.key" :data-slot="b.slot" :data-hue="b.hue" :data-state="b.state"
-          :data-center="b.slot === 'centre' || undefined" :data-dim="b.dim || undefined" tabindex="0" role="button" :aria-label="b.aria"
-          :transform="`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`" data-test="relations-node" @click="ask(b.key)" @dblclick="recentre(b.key)" @keydown="onKey($event, b.key)"
+          :data-center="b.slot === 'centre' || undefined" :data-dim="b.dim || undefined" :data-joined="b.key === joined || undefined" tabindex="0" role="button" :aria-label="b.aria"
+          :transform="`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`" data-test="relations-node" @mousedown="onMouseDown" @click="onClick($event, b.key)" @dblclick="!$event.shiftKey && recentre(b.key)" @keydown="onKey($event, b.key)"
         >
           <title>{{ b.tip }}</title>
           <circle v-if="b.slot === 'centre'" class="card-rel__halo" :r="b.r + 7" />

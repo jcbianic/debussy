@@ -391,6 +391,9 @@ test("in a replay the dot plays when the cursor crosses a deposit going forward,
   await still.set({ at: Date.parse(T(3)) + 1000 });
   assert.equal(!!still.find("[data-test=relations-deposit]"), false, "no dot");
   assert.equal(!!still.find("[data-test=relations-deposit-flash]"), true, "the ring flashes");
+  const flash = still.find("[data-test=relations-deposit-flash]")!, ring = still.find("[data-kind=artifacts][data-who='assignment:1']")!;
+  assert.match(ring.getAttribute("transform")!, /translate\(-226\.9[0-9]* 131(\.0[0-9]*)?\)/, "the ring is at 8 o'clock");
+  assert.ok(Math.abs(Number(flash.getAttribute("cx")) + 226.9) < 0.2 && Math.abs(Number(flash.getAttribute("cy")) - 131) < 0.2, "the flash is on the ring");
 });
 
 
@@ -445,4 +448,61 @@ test("nothing says off-handler when no exchange has a contact beyond the handler
   const { find } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
   assert.equal(find("[data-test=relations-offhandler]"), null);
   assert.equal(find("[data-lateral]"), null);
+});
+
+test("Shift+click or Shift+Enter on a bubble asks to join its conversation, with no choice and no centre; the Director has none", async () => {
+  const r = card(3);
+  r.parties.slice(2, 4).forEach((p, i) => { p.runs = [{ session: `s${i + 2}`, n: 1, status: "done", started_at: T(5), ended_at: T(9) }] as never; });
+  const { find, emitted } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null });
+  nodes(find, "assignment:2")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+  key(nodes(find, "assignment:3"), "Enter", { shiftKey: true });
+  key(nodes(find, "assignment:4"), "Enter", { shiftKey: true });   // no run: nothing
+  nodes(find, "director")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+  key(nodes(find, "director"), "Enter", { shiftKey: true });
+  assert.deepEqual(emitted.join!.map((a) => a[0]), ["assignment:2", "assignment:3"]);
+  assert.equal(emitted.select, undefined);
+  assert.equal(emitted.recentre, undefined);
+});
+
+test("the bubble of the joined party is marked; Escape closes the conversation before anything else; the focus goes back to its bubble", async () => {
+  const r = card(3);
+  const { find, findAll, emitted, set } = await mount(Relations, { relations: r, centre: "assignment:1", selected: "assignment:2", joined: "assignment:2" });
+  assert.deepEqual(findAll("[data-joined]").map((e) => e.getAttribute("data-key")), ["assignment:2"]);
+  key(nodes(find, "assignment:2"), "Escape");
+  assert.deepEqual(emitted.join!.map((a) => a[0]), [null]);
+  assert.equal(emitted.select, undefined);
+  (document.activeElement as HTMLElement | null)?.blur();
+  await set({ joined: null });
+  await new Promise((done) => setTimeout(done, 0));
+  assert.equal(document.activeElement, nodes(find, "assignment:2"));
+});
+
+test("Shift+mousedown on a bubble is refused so that no selection extends; a plain one is not", async () => {
+  const { find } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
+  const down = (shiftKey: boolean) => { const e = new MouseEvent("mousedown", { bubbles: true, cancelable: true, shiftKey }); nodes(find, "assignment:2")!.dispatchEvent(e); return e.defaultPrevented; };
+  assert.equal(down(true), true);
+  assert.equal(down(false), false);
+});
+
+test("the line of keys names the shift gesture", async () => {
+  const { find } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
+  assert.match(find(".card-rel__keys")!.textContent!.replace(/\s+/g, " "), /remonter · ⇧ clic \/ ⇧ Entrée sa conversation$/);
+});
+
+
+test("a pale guide circle lies under everything, centred on the centre, out of reach of the mouse, the keyboard and a screen reader", async () => {
+  const { find, set, emitted } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
+  const guide = find("[data-test=relations-guide]")!;
+  assert.ok(guide);
+  assert.equal(find("svg")!.firstElementChild, guide, "drawn first, so under the lines, rings and bubbles");
+  for (const [k, v] of [["cx", "0"], ["cy", "0"], ["r", "262"], ["aria-hidden", "true"]] as [string, string][]) assert.equal(guide.getAttribute(k), v, k);
+  assert.equal(guide.hasAttribute("tabindex"), false);
+  assert.equal(guide.hasAttribute("role"), false);
+  const before = Object.keys(emitted).length;
+  click(guide);
+  assert.equal(Object.keys(emitted).length, before, "a click emits nothing");
+  await set({ centre: "assignment:3" });
+  const again = find("[data-test=relations-guide]")!;
+  assert.equal(find("svg")!.firstElementChild, again);
+  for (const [k, v] of [["cx", "0"], ["cy", "0"], ["r", "262"]] as [string, string][]) assert.equal(again.getAttribute(k), v, k);
 });

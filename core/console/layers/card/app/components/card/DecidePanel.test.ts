@@ -7,7 +7,7 @@ import DecidePanel from "./DecidePanel.vue";
 const framing = { ...AWAITED.deposits[0]!, id: 5, type: "framing", name: "cadrage.md" };
 const awaiting = detail({ awaited: [{ ...AWAITED, id: "framing", label: "Verdict de cadrage", on: ["framing"], deposits: [framing] }] });
 const answers = QUESTIONS_DONE.versions[0]!.deposits[0]!.questions;
-const piece = (deposit: typeof framing, aimed = false, version = 1, shows = "markdown" as "markdown" | "text" | "link") => ({ deposit, version, aimed, shows });
+const piece = (deposit: typeof framing, aimed = false, version = 1, shows = "markdown" as "markdown" | "text" | "image" | "video" | "prototype" | "link", images: (typeof framing)[] = []) => ({ deposit, version, aimed, shows, images });
 const base = { open: true, detail: awaiting, pieces: [piece(framing, true)], texts: { 5: "# Le cadrage\n\nTrier par activité." }, answers, left: 0, busy: false, failure: "" };
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 
@@ -173,7 +173,57 @@ test("a piece drawn as text is a <pre>, and while it is being read says so", asy
   assert.equal(find("[data-test=card-decide-piece] .card-decide__quiet") !== null, true);
 });
 
-test("a demo in captures is a link to its version on the card's page, and nothing of it is read as text", async () => {
+test("a demo shows its images, a click opens the viewer in their place, → steps and « Fermer » brings the grid back", async () => {
+  const shots = [{ ...framing, id: 9, type: "demo", name: "avant.png" }, { ...framing, id: 10, type: "demo", name: "apres.png" }];
+  const { find, findAll } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(shots[0]!, false, 3, "image", shots)], texts: {} });
+  assert.deepEqual(findAll("[data-test=card-decide-images] img").map((i) => i.getAttribute("src")), ["/api/cards/1/artifacts/9", "/api/cards/1/artifacts/10"]);
+  assert.equal(find("[data-test=card-decide-piece] pre"), null);
+  assert.equal(find("[data-test=card-decide-piece] a"), null);
+  (findAll("[data-test=card-decide-image-open]")[0] as HTMLButtonElement).click();
+  await later(2);
+  assert.equal(find("[data-test=card-decide-images]"), null);
+  assert.equal(find("[data-test=card-decide-viewer] img")!.getAttribute("src"), "/api/cards/1/artifacts/9");
+  (find("[data-test=viewer-next]") as HTMLButtonElement).click();
+  await later(2);
+  assert.equal(find("[data-test=card-decide-viewer] img")!.getAttribute("src"), "/api/cards/1/artifacts/10");
+  (find("[data-test=card-decide-viewer-close]") as HTMLButtonElement).click();
+  await later(2);
+  assert.equal(find("[data-test=card-decide-viewer]"), null);
+  assert.equal(findAll("[data-test=card-decide-image-open]").length, 2);
+});
+
+test("Escape closes the viewer first and leaves the panel open, then closes the panel", async () => {
+  const shot = { ...framing, id: 9, type: "demo", name: "avant.png" };
+  const { find, findAll, emitted } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(shot, false, 1, "image", [shot])], texts: {} });
+  (findAll("[data-test=card-decide-image-open]")[0] as HTMLButtonElement).click();
+  await later(2);
+  escape(find);
+  await later(2);
+  assert.equal(find("[data-test=card-decide-viewer]"), null);
+  assert.equal(emitted["update:open"], undefined);
+  escape(find);
+  await later(2);
+  assert.deepEqual(emitted["update:open"], [[false]]);
+});
+
+test("changing tab or card closes the viewer", async () => {
+  const shot = { ...framing, id: 9, type: "demo", name: "avant.png" };
+  const props = { ...base, answers, pieces: [piece(shot, false, 1, "image", [shot])], texts: {} };
+  const { find, findAll, set } = await mount(DecidePanel, props);
+  const open = async () => { (findAll("[data-test=card-decide-image-open]")[0] as HTMLButtonElement).click(); await later(2); };
+  await open();
+  (findAll("[data-test=card-decide-tabs] button")[1] as HTMLButtonElement).click();
+  await later(2);
+  (findAll("[data-test=card-decide-tabs] button")[0] as HTMLButtonElement).click();
+  await later(2);
+  assert.equal(find("[data-test=card-decide-viewer]"), null);
+  await open();
+  await set({ detail: other(2) });
+  await later();
+  assert.equal(find("[data-test=card-decide-viewer]"), null);
+});
+
+test("a piece drawn as a link (pruned or of an unknown kind) keeps its way to the card's page, and nothing of it is read as text", async () => {
   const demo = { ...framing, id: 9, type: "demo", name: "avant.png" };
   const { find } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(demo, false, 3, "link")], texts: {} });
   const link = find("[data-test=card-decide-piece] a")!;
@@ -181,6 +231,20 @@ test("a demo in captures is a link to its version on the card's page, and nothin
   assert.equal(link.getAttribute("href"), "/cards/1/artifacts/demo/3");
   assert.equal(find("[data-test=card-decide-piece] pre"), null);
   assert.equal(find("[data-test=card-decide-piece] .md"), null);
+});
+
+test("a video is a player with controls on the artifact's address, a prototype a frame sandboxed to scripts alone; neither waits for a text", async () => {
+  const clip = { ...framing, id: 10, type: "clip", name: "demo.mp4" };
+  const proto = { ...framing, id: 11, type: "proto", name: "proto.html" };
+  const { find } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(clip, false, 1, "video")], texts: {} });
+  const video = find("[data-test=card-decide-piece] video") as HTMLVideoElement;
+  assert.equal(video.hasAttribute("controls"), true);
+  assert.equal(video.getAttribute("src"), "/api/cards/1/artifacts/10");
+  const p = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(proto, false, 1, "prototype")], texts: {} });
+  const frame = p.find("[data-test=card-decide-piece] iframe")!;
+  assert.equal(frame.getAttribute("sandbox"), "allow-scripts");
+  assert.equal(frame.getAttribute("src"), "/api/cards/1/artifacts/11");
+  assert.equal(p.find("[data-test=card-decide-piece] .card-decide__quiet"), null);
 });
 
 const widen = (find: (s: string) => Element | null) => find("[data-test=card-decide-widen]") as HTMLButtonElement;

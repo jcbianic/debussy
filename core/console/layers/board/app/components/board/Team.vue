@@ -63,7 +63,7 @@ const dismiss = (agent: string) => {
           </span>
         </button>
         <span class="board-recruit__side">
-          <button v-if="r.missions" type="button" class="board-recruit__count num" :aria-pressed="agent === r.agent" :aria-label="boardRecruitFilterText(r, tongue)" :title="boardRecruitTip(r, tongue)" data-test="board-recruit-missions" @click="$emit('filter', r.agent)">{{ r.missions }}</button>
+          <button v-if="r.cards" type="button" class="board-recruit__count num" :aria-pressed="agent === r.agent" :aria-label="boardRecruitFilterText(r, tongue)" :title="boardRecruitTip(r, tongue)" data-test="board-recruit-missions" @click="$emit('filter', r.agent)">{{ r.cards }}</button>
           <NuxtLink :to="agentPath(r.agent)" class="board-recruit__page" :aria-label="t('board.team.seePage', { name: r.agent_name })" data-test="board-recruit-page">{{ t('board.team.page') }}</NuxtLink>
           <BaseCopyId :id="r.agent" class="board-recruit__id" @copy="(id) => $emit('copy', id)" />
           <span class="board-recruit__more">
