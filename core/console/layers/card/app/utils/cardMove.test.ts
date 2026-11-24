@@ -23,3 +23,14 @@ test("from or to anything but a card, or on the same card, nothing moves", () =>
   assert.equal(cardMove(card("1"), artifact("2")), null);
   assert.equal(cardMove(card("1"), card("1")), null);
 });
+
+test("between two cards the page arrives back when the history went back, forward otherwise", () => {
+  assert.equal(cardMove(card("2"), card("1"), true), "back");
+  assert.equal(cardMove(card("1"), card("2"), false), "forward");
+});
+
+test("going back from or to anything but a card moves nothing", () => {
+  assert.equal(cardMove(board, card("1"), true), null);
+  assert.equal(cardMove(card("1"), board, true), null);
+  assert.equal(cardMove(card("1"), card("1"), true), null);
+});

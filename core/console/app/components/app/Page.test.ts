@@ -219,6 +219,14 @@ test("a page that arrives from another card carries its move and is inert until 
   } finally { document.documentElement.style.removeProperty("--sk-move"); }
 });
 
+test("a page that arrives back carries it", async () => {
+  document.documentElement.style.setProperty("--sk-move", "60ms");
+  try {
+    const { find } = await mount(Page, { move: "back" }, slots);
+    assert.equal(find(".page")!.getAttribute("data-move"), "back");
+  } finally { document.documentElement.style.removeProperty("--sk-move"); }
+});
+
 test("a page with no move has neither the attribute nor inertia, and says nothing of an arrival", async () => {
   const { find, emitted } = await mount(Page, {}, slots);
   await new Promise((r) => setTimeout(r, 10));

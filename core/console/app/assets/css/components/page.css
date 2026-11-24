@@ -88,6 +88,7 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-move] { overflow-x: clip; }
 .page[data-move] > .page__main { transition: translate var(--sk-move) var(--sk-move-ease), opacity var(--sk-move-fade) linear; }
 @starting-style { .page[data-move] > .page__main { translate: var(--sk-move-by) 0; opacity: 0; } }
+@starting-style { .page[data-move="back"] > .page__main { translate: calc(-1 * var(--sk-move-by)) 0; } }
 @media (width > 1100px) {
   .page[data-move] > .page__rail { transition: opacity var(--sk-move-fade) linear; }
   @starting-style { .page[data-move] > .page__rail { opacity: 0; } }
