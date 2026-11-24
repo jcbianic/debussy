@@ -610,6 +610,12 @@ class Sessions:
         with self._lock:
             return [SentView.of(m, name) for m, name in self._store.sent(ids)]
 
+    def runs_of(self, roots: Iterable[str]) -> dict[str, builtins.list[tuple[str, int, str, float]]]:
+        """For each of these root sessions, the runs of its whole tree, itself included, as (session, n, started_at, cost_usd): one
+        read of the ledger, no name, label or message, no cut at `MAX_SESSIONS`. What a caller that only sums runs reads instead of `tree` per root."""
+        with self._lock:
+            return self._store.runs_of(sorted(set(roots)))
+
     def _read(self, named: Mapping[str, tuple[str, str]]) -> dict[str, str]:
         """`named` (id to name and owner's key) as a person reads it: the owner's label when it gives one, else the name. Lock released."""
         said = self._labels(o for _, o in named.values())

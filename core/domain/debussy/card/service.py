@@ -2214,13 +2214,22 @@ class Cards:
         kept: builtins.list[tuple[CardEntry, str]] = []
         runs: builtins.list[tuple[str, float]] = []
         own: dict[int, float] = {}
+        roots = {
+            c.id: [
+                s.id
+                for s in [
+                    *(s for s in direct if s.owner == f"card:{c.id}"),
+                    *assignments[f"card:{c.id}"].sessions,
+                    *(s for _, _, sessions in delegated[f"card:{c.id}"] for s in sessions),
+                ]
+            ]
+            for c in found
+        }
+        below = self._sessions.runs_of({r for ids in roots.values() for r in ids})
         for c in found:
-            o = f"card:{c.id}"
             mine: dict[tuple[str, int], tuple[str, float]] = {}
-            below = [s for _, _, sessions in delegated[o] for s in sessions]
-            for s in [*(s for s in direct if s.owner == o), *assignments[o].sessions, *below]:
-                for x in self._sessions.tree(s.id).sessions:
-                    mine.update({(x.id, r.n): (r.started_at, r.cost_usd or 0.0) for r in x.runs})
+            for root in roots[c.id]:
+                mine.update({(sid, n): (at, cost) for sid, n, at, cost in below[root]})
             outcome = cycles.cards.outcome(c.state)
             if c.archived_at and not outcome:
                 continue  # put aside before its end: neither delivered nor failed, nor under way
