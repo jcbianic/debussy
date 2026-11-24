@@ -25,6 +25,7 @@
 @import "./theme/styles/clavier.css";
 @import "./theme/bridge.css";
 @import "./theme/base.css";
+@import "./theme/curtain.css";
 
 @import "./components/shell.css";
 @import "./components/rail.css";

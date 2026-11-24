@@ -2812,7 +2812,7 @@ test("cold start without the scripts: the curtain is drawn by the template alone
 });
 
 test("cold start without the scripts: the curtain takes the palette and the style of the cookies, and the mode", EACH, async () => {
-  // The ground is the page's (`--sk-backdrop` on body, the same in the template and in the console); the ink is the word's stroke.
+  // The ground is the page's (`--sk-backdrop` on body, the same in the template and in the console); the word's stroke is the curtain's own, the same over every palette.
   const ground = async (target, setup = {}) => {
     const { context, page: p } = await visitor(setup);
     try {
@@ -2834,7 +2834,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
   const chosen = await ground("/", { cookies: [{ name: "debussy-palette", value: "estampe" }, { name: "debussy-style", value: "contraste" }] });
   assert.deepEqual([chosen.palette, chosen.style], ["estampe", "contraste"]);
   assert.notEqual(chosen.ground, none.ground, "the palette's ground");
-  assert.notEqual(chosen.ink, none.ink, "the palette's ink");
+  assert.equal(chosen.ink, none.ink, "the curtain's palette is its own: the word is the same over every palette");
   const unknown = await ground("/", { cookies: [{ name: "debussy-palette", value: "nope" }, { name: "debussy-style", value: "nope" }] });
   assert.deepEqual([unknown.palette, unknown.style, unknown.ground], ["orbite", "orbite", none.ground], "an unknown value is the default");
   // The mode: the system's light, chosen as « Auto », is the page's too (color-mode's own script, in the template's head).

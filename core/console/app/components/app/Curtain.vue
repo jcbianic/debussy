@@ -26,7 +26,7 @@ watch(() => props.state, async (state) => {
     <div v-if="state === 'failed'" ref="failed" class="curtain__cartouche curtain-failed" data-test="curtain-failed">
       <svg class="curtain__word" viewBox="0 0 34 8" aria-hidden="true"><use href="#curtain-word" /></svg>
       <p role="alert">{{ t('shell.curtain.failed') }}</p>
-      <UButton icon="i-lucide-rotate-cw" :label="t('shell.curtain.retry')" data-test="curtain-retry" @click="$emit('retry')" />
+      <UButton class="curtain__retry" icon="i-lucide-rotate-cw" :label="t('shell.curtain.retry')" data-test="curtain-retry" @click="$emit('retry')" />
     </div>
   </div>
 </template>

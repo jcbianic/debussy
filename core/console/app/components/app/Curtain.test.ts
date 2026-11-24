@@ -26,7 +26,7 @@ test("failed: the cartouche is drawn by Vue, with the word, the alert and the bu
   assert.ok(failed.classList.contains("curtain__cartouche"));
   assert.ok(failed.querySelector('use[href="#curtain-word"]'));
   assert.ok(failed.querySelector("[role=alert]"));
-  assert.ok(failed.querySelector("[data-test=curtain-retry]"));
+  assert.ok(failed.querySelector("[data-test=curtain-retry].curtain__retry"));
 });
 
 test("failed: the button has the focus, on mount and when the wait turns into a failure", async () => {

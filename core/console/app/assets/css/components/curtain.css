@@ -1,21 +1,9 @@
 /* The curtain: what every page shows while the console cannot reach its server (a restart, an update). A pixel-art moonlit lake covers the
    window: the scene (utils/curtain.ts, assets/brand/clair-de-lune.svg.txt, written by scripts/curtain/) is 480 x 432 pixels of its own, drawn
-   at a whole scale and cropped around the moon, never stretched. This file holds what the scene does not: the scale, the colour of each
-   role, the cartouche, the states. The cold-start template (no JS) draws the same.
-   Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: tokens only. */
+   at a whole scale and cropped around the moon, never stretched. This file holds what the scene does not: the scale, the cartouche, the states. The cold-start template (no JS) draws the same.
+   Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: theme/curtain.css. */
 .curtain, .curtain-failed {
   --sk-curtain-lag: 300ms;
-  /* The roles: light is a print on paper; the night is lighter than the ink in the dark, which takes the ground (no black: it is no token). */
-  --sk-curtain-night: var(--sk-ground);
-  --sk-curtain-haze: color-mix(in sRGB, var(--sk-ink3) 30%, var(--sk-ground));
-  --sk-curtain-ink: var(--sk-ink);
-  --sk-curtain-shine: var(--sk-ink3);
-  --sk-curtain-moon: var(--sk-accent);
-  --sk-curtain-accent: var(--sk-ink2);
-  --sk-curtain-star: var(--sk-ink3);
-  --sk-curtain-sea: var(--sk-accent);
-  --sk-curtain-word: var(--sk-ink);
-  --sk-curtain-status: var(--sk-ink2);
   /* The scale: the smallest whole number of pixels per pixel of the scene that covers the window, 2 at least. */
   /* stylelint-disable-next-line declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
   --sk-sw: max(round(up, 100vw, 480px), round(up, calc(100vh * 480 / 432), 480px), 960px);
@@ -25,16 +13,6 @@
   position: fixed; inset: 0; z-index: 1000; overflow: hidden; overflow: clip;
   background: var(--sk-curtain-night); color: var(--sk-curtain-status); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   animation: curtain-in 200ms linear var(--sk-curtain-lag) backwards;
-}
-html.dark .curtain, html.dark .curtain-failed {
-  --sk-curtain-night: color-mix(in sRGB, var(--sk-ink3) 12%, var(--sk-ground));
-  --sk-curtain-haze: color-mix(in sRGB, var(--sk-ink3) 38%, var(--sk-ground));
-  --sk-curtain-ink: var(--sk-ground);
-  --sk-curtain-shine: var(--sk-ink2);
-  --sk-curtain-moon: var(--sk-ink);
-  --sk-curtain-accent: var(--sk-accent);
-  --sk-curtain-star: var(--sk-ink);
-  --sk-curtain-sea: var(--sk-ink2);
 }
 @supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed { --sk-px: 3px; } }
 .curtain-leave-active { transition: opacity 200ms ease; }
@@ -89,7 +67,7 @@ html.dark .curtain, html.dark .curtain-failed {
     100% { transform: translateY(0); }
   }
   /* The reflection grows in four steps. */
-  @keyframes curtain-reflection { 0% { opacity: 0; } 20% { opacity: 0.35; } 50% { opacity: 0.7; } }
+  @keyframes curtain-reflection { 0% { opacity: 0; } 40% { opacity: 0.35; } 70% { opacity: 0.7; } }
   /* A flip-book of four slots: its image shows in the first quarter of its period, from its own start (--sk-at = rank x slot). */
   @keyframes curtain-frame { 0% { visibility: visible; } 25% { visibility: hidden; } 100% { visibility: hidden; } }
   /* A star flashes on the 3rd and the 5th slot of 8. */
@@ -108,7 +86,7 @@ html.dark .curtain, html.dark .curtain-failed {
   position: absolute; left: 0; right: 0; bottom: max(7vh, calc(10 * var(--sk-px))); margin: auto; width: max-content; max-width: calc(100vw - 32px);
   box-sizing: border-box; display: grid; justify-items: center; text-align: center;
   padding: calc(5 * var(--sk-px)) calc(9 * var(--sk-px)) calc(4 * var(--sk-px));
-  background: var(--sk-curtain-night); border: var(--sk-px) solid var(--sk-curtain-haze); outline: var(--sk-px) solid var(--sk-curtain-haze); outline-offset: var(--sk-px);
+  background: var(--sk-curtain-night); border: var(--sk-px) solid var(--sk-curtain-haze); box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-night), 0 0 0 calc(2 * var(--sk-px)) var(--sk-curtain-haze);
 }
 .curtain__word { width: calc(34 * var(--sk-px)); height: calc(8 * var(--sk-px)); margin-bottom: calc(3 * var(--sk-px)); shape-rendering: crispEdges; fill: none; stroke: var(--sk-curtain-word); stroke-width: 1; }
 .curtain__status { margin: 0; font-size: 13px; color: var(--sk-curtain-status); }
@@ -124,6 +102,7 @@ html.dark .curtain, html.dark .curtain-failed {
 .curtain-host[data-state="failed"] .curtain .curtain__cartouche { display: none; }
 .curtain__cartouche.curtain-failed { position: fixed; z-index: 1001; gap: calc(3 * var(--sk-px)); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
 .curtain-failed .curtain__word { margin-bottom: 0; }
+.curtain-failed .curtain__retry { background: var(--sk-curtain-word); color: var(--sk-curtain-night); }
 .curtain-failed p { margin: 0; font-size: 14px; }
 
 /* Reduced motion: the curtain comes and goes with a clean cut. */
