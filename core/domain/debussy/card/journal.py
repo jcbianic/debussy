@@ -314,15 +314,15 @@ def measurement(e: Entry) -> ms.Measure:
     """The measure a `measured` line holds."""
     x = e.data
     return ms.Measure(
-        x["commit"],
-        x["dirty"] == "1",
-        x["base"],
-        tuple(ms.Touched(p, k, n, a, r) for p, k, n, a, r in json.loads(x["files"])),
-        {k: int(x[f"{k}_lines"]) for k in ms.KINDS},
-        {k: int(x[f"{k}_added"]) for k in ms.KINDS},
-        {k: int(x[f"{k}_removed"]) for k in ms.KINDS},
-        json.loads(x["p95"]),
-        json.loads(x["top5"]),
+        x.get("commit", ""),
+        x.get("dirty") == "1",
+        x.get("base", ""),
+        tuple(ms.Touched(p, k, n, a, r) for p, k, n, a, r in json.loads(x.get("files", "[]"))),
+        {k: int(x.get(f"{k}_lines", 0)) for k in ms.KINDS},
+        {k: int(x.get(f"{k}_added", 0)) for k in ms.KINDS},
+        {k: int(x.get(f"{k}_removed", 0)) for k in ms.KINDS},
+        json.loads(x.get("p95", "{}")),
+        json.loads(x.get("top5", "{}")),
         json.loads(x.get("report", "{}")),  # a line written before the report has none
         x.get("unreadable") == "1",
         json.loads(x.get("deltas", "{}")),  # a line written before the reference has none
