@@ -511,10 +511,11 @@ def awaits(
         seen.append(e)
         state = e.text if e.kind == "state" else state
         if e.id is not None:
-            d, c, m = fold((e,))
-            deposits.update(d)
-            decisions.update(c)
-            demands.update(m)
+            if e.kind in ("artifact", "decision", "demand"):  # the only kinds `fold` reads: no fold for the others
+                d, c, m = fold((e,))
+                deposits.update(d)
+                decisions.update(c)
+                demands.update(m)
             placed.append(Line(e.id, e.kind, answered(e)))
             if e.kind in ("reply", PROTOTYPE_ANSWER) or (e.kind == "artifact" and (a := held.get(e.id)) and a.deposit.interactive):
                 at = max(at, e.id)

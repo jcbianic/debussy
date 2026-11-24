@@ -3115,7 +3115,10 @@ class _Reader:
         c = self._cards
         with c._lock:
             cards = c._store.cards(map(d.number, entries))
-            held = {p: a for held in c._artifacts.of_each({e.owner for e in entries}).values() for p, a in held.items()}
+            # only an `artifact` line reads its row: the deposits of the cards that have none among these lines are not read
+            held = {
+                p: a for held in c._artifacts.of_each({e.owner for e in entries if e.kind == "artifact"}).values() for p, a in held.items()
+            }
         return j.lines(entries, cards, c._names(e.actor for e in entries), c._words(cards.values()), held)
 
     def waits(self, owners: Iterable[str] | Every, since: str, until: str) -> builtins.list[Wait]:
