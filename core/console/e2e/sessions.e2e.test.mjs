@@ -2358,6 +2358,24 @@ test("a mission a card owns shows « #<id> <title> » in the Missions table and 
   await page.waitForURL(`**/cards/${id}`);
 });
 
+test("the Missions table is paged by the address: a page beyond the last comes back, a page is read by its size alone, and « retour » keeps the size", EACH, async () => {
+  const reads = [];
+  const spy = (r) => { if (/\/api\/assignments(\?|$)/.test(r.url())) reads.push(new URL(r.url()).searchParams); };
+  page.on("request", spy);
+  await page.goto(`${BASE}/observability/assignments?page=999&size=25`);
+  await page.locator("[data-test=assignment-owner]").first().waitFor();
+  await page.waitForFunction(() => !location.search.includes("page=999"));   // brought back to the last page (or the first, with one page)
+  assert.match(new URL(page.url()).search, /size=25/);
+  await page.locator("[data-test=range]").waitFor();
+  assert.ok(reads.length > 0 && reads.every((q) => q.get("limit") === "25"), "only the page shown is read, never 200");
+  await page.locator("[data-test=assignment-owner] a").first().click();   // a mission leads to its card
+  await page.waitForURL(/\/cards\//);
+  await page.goBack();
+  await page.locator("[data-test=assignment-owner]").first().waitFor();
+  assert.match(new URL(page.url()).search, /size=25/);
+  page.off("request", spy);
+});
+
 test("a question's wider context is folded, unfolds by a click or `c` on the card and on the artifact's page, and `c` is « Nouvelle carte » where there is none", EACH, async () => {
   const card = async (title) => (await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title, board: "livraison" }) })).json()).id;
   const deposit = (id, file, text) => {

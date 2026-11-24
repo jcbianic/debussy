@@ -1,8 +1,11 @@
-// The assignments not archived, newest first (200 at most for now), read again and again.
+// The assignments not archived, newest first, one page of them (the one the address says), read again and again.
 export function useAssignmentList() {
   const api = useAssignmentsApi();
-  const { ready, data, error, refresh } = usePolledRead("assignments", () => api.list({ limit: 200 }));
+  const page = useListPage();
+  const { at } = page;
+  const { ready, data, error, refresh } = usePolledRead("assignments", () => api.list({ limit: at.value.size, offset: (at.value.page - 1) * at.value.size }), { watch: [at] });
   const assignments = computed(() => data.value?.assignments ?? []);
   const total = computed(() => data.value?.total ?? 0);
-  return { ready, data, assignments, total, error, refresh };
+  const bounds = page.bound(() => (data.value ? total.value : undefined));
+  return { ready, data, assignments, total, bounds, at, show: page.show, resize: page.resize, error, refresh };
 }
