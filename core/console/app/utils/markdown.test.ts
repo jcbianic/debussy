@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { markdownOutline, parseInline, parseMarkdown, type MdBlock, type MdOutlineEntry } from "./markdown.ts";
+import { markdownOutline, markdownUnits, parseInline, parseMarkdown, type MdBlock, type MdOutlineEntry } from "./markdown.ts";
 
 /** The tree without its spans, which `the lines a block or an item takes` tests apart. */
 const bare = <T,>(x: T): T => JSON.parse(JSON.stringify(x, (k, v) => (k === "from" || k === "to" ? undefined : v)));
@@ -155,4 +155,15 @@ test("a text made of the brick's lines puts its blocks on the same lines, whatev
   const lines = ["un", "deux", "", "# Titre", "suite", "- a", "- b", "fin"];   // what the brick's splitlines makes of the file above
   assert.equal(lines.length, 8);
   assert.deepEqual(spans(lines.join("\n")), [["paragraph", 1, 2], ["heading", 4, 4], ["paragraph", 5, 5], ["list", 6, 7], ["paragraph", 8, 8]]);
+});
+
+test("a text's units are its blocks and each list item alone, numbered as in its list, a sub-item one level in, the last closing the list", () => {
+  const units = markdownUnits(parseMarkdown("# T\n\n3. a\n4. b\n   - c\n\nFin"));
+  assert.deepEqual(units.map((u) => [u.from, u.to, u.depth, u.end]), [[1, 1, 0, false], [3, 3, 0, false], [4, 4, 0, false], [5, 5, 1, true], [7, 7, 0, false]]);
+  const b = units[2]!.block;
+  assert.ok(b.kind === "list");
+  assert.deepEqual([b.ordered, b.start, b.items.length, b.items[0]!.sub], [true, 4, 1, null]);
+  const c = units[3]!.block;
+  assert.ok(c.kind === "list");
+  assert.deepEqual([c.ordered, c.start], [false, 1]);
 });

@@ -223,3 +223,24 @@ export function markdownOutline(source: string): MdOutlineEntry[] {
   }
   return out.length + out.reduce((n, e) => n + e.under.length, 0) < 3 ? [] : out;
 }
+
+/** One unit of a text, as a page that comments it draws it, row by row: a block, or a list item drawn as a list of that item alone (its
+ * number kept, `start`; a sub-item one level in, `depth` 1, its sub-items drawn as units of their own). `end`: the unit closes its list,
+ * the space after the list goes after it. A list itself is not one. */
+export interface MdUnit extends MdSpan { block: MdBlock; depth: number; end: boolean }
+
+/** A text's blocks as units, in order: each block, each list item and sub-item. */
+export function markdownUnits(blocks: readonly MdBlock[]): MdUnit[] {
+  const one = (list: MdList, item: MdItem, j: number): MdList => ({ ...list, start: list.start + j, items: [{ ...item, sub: null }], from: item.from, to: item.to });
+  return blocks.flatMap((b): MdUnit[] => {
+    if (b.kind !== "list") return [{ from: b.from, to: b.to, block: b, depth: 0, end: false }];
+    return b.items.flatMap((item, j) => {
+      const last = j === b.items.length - 1;
+      const subs = item.sub?.items ?? [];
+      return [
+        { from: item.from, to: item.to, block: one(b, item, j), depth: 0, end: last && !subs.length },
+        ...subs.map((sub, k) => ({ from: sub.from, to: sub.to, block: one(item.sub!, sub, k), depth: 1, end: last && k === subs.length - 1 })),
+      ];
+    });
+  });
+}

@@ -6,7 +6,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { dayOf, hour, lasting, shortTime, usd, type Tongue } from "../../../../app/utils/format.ts";
-import { parseMarkdown, type MdBlock } from "../../../../app/utils/markdown.ts";
+import { markdownUnits, parseMarkdown } from "../../../../app/utils/markdown.ts";
 import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.ts";
 
 export type CardView = Schemas["CardView"];
@@ -1073,16 +1073,9 @@ export const cardFeedbackPath = (card: Pick<CardView, "id">, group: Pick<CardFee
 /** What a comment on a text is made on: the lines of the source it takes, numbered from 1 as the brick numbers them (`from` to `to`, both included). A line in the Source view, a block or a list item in the Formatted view. */
 export type CardUnit = { from: number; to: number };
 
-/** A markdown's units, in order: each block, each list item and sub-item (a list itself is not one). */
-function markdownUnits(blocks: readonly MdBlock[]): CardUnit[] {
-  return blocks.flatMap((b): CardUnit[] =>
-    b.kind === "list" ? b.items.flatMap((i) => [{ from: i.from, to: i.to }, ...(i.sub?.items ?? []).map((x) => ({ from: x.from, to: x.to }))]) : [{ from: b.from, to: b.to }],
-  );
-}
-
 /** The units of a text read from the brick's `lines`: one per line (Source), or those of the markdown made from `lines.join("\n")` (Formatted: the same lines, so a block falls on the lines the brick counts). */
 export const cardTextUnits = (lines: readonly string[], formatted: boolean): CardUnit[] =>
-  formatted ? markdownUnits(parseMarkdown(lines.join("\n"))) : lines.map((_, i) => ({ from: i + 1, to: i + 1 }));
+  formatted ? markdownUnits(parseMarkdown(lines.join("\n"))).map(({ from, to }) => ({ from, to })) : lines.map((_, i) => ({ from: i + 1, to: i + 1 }));
 
 /** The unit a line belongs to: the first one that ends at or after it (a blank line goes to the next one; past the last, the last one); -1 with no unit. */
 export const cardUnitAt = (units: readonly CardUnit[], line: number): number => {
