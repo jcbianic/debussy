@@ -244,7 +244,7 @@ Awake = Callable[
 ]  # (board, state) -> whom a card entering it is told to: text, caller -> told
 
 
-def _busy(session: SessionView | None) -> bool:
+def _busy(session: Lent | None) -> bool:
     """Whether a session runs, or has a sub-session that does or a message waiting: an agent is at work through it."""
     return session is not None and bool(session.status in ("held", "starting", "running") or session.tree_active or session.tree_pending)
 
