@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from debussy import git
-from debussy.agent import Assignments, AssignmentTell, Birth, Library
+from debussy.agent import Assignments, AssignmentTell, Birth, Library, parse_agent
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Kit
@@ -607,6 +607,23 @@ def test_a_session_on_a_machine_without_the_pulled_skill_downloads_it_or_starts_
     shutil.rmtree(remote.root)  # the library is gone: the session starts without the skill
     _, kit = isolated(world, library, repo, "lead-2")
     assert kit.folders == {} and kit.isolated
+
+
+def test_isolation_says_an_installed_skill_with_no_folder_is_missing(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    role = parse_agent("lead", {"skills": ["tdd", "pr", "gone"]}, "lead")
+    got = library.isolation(role, "")
+    assert list(got.folders) == ["tdd"]
+    assert got.missing == ("pr", "gone")  # `pr` is offered, not pinned; `gone` is offered by none: neither is dropped in silence
+
+
+def test_the_agent_view_lists_its_missing_skills(world, library):
+    agent_file(world, 'skills = ["tdd", "pr", "gone"]\ninstructions = "Tu mènes."\n')
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    world.assignments.skills = library
+    assert world.assignments.agent("lead").agent.skills_missing == ["pr", "gone"]
 
 
 def test_without_a_library_a_session_is_launched_as_before(world):

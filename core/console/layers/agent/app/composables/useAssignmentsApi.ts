@@ -46,7 +46,7 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   /** The agent templates (the package's and the sources'), what pulling one would write and grant (written nowhere), and the pull of exactly that version (404, 409 MOVED or already pulled, 422 a file no agent or a command the CLI lacks). */
   templates: () => gateway<TemplateView[]>("/api/templates"),
   previewTemplate: (word: string, source: string) => gateway<AgentPreview>(`/api/templates/${encodeURIComponent(word)}/preview`, { query: { source } }),
-  pullTemplate: (word: string, source: string, version: string) => gateway<TemplateView>(`/api/templates/${encodeURIComponent(word)}/pull`, { method: "POST", body: { source, version } }),
+  pullTemplate: (word: string, source: string, version: string, pins: Record<string, string> = {}) => gateway<TemplateView>(`/api/templates/${encodeURIComponent(word)}/pull`, { method: "POST", body: { source, version, pins } }),
   pullAvatars: (avatars: string[]) => gateway<string[]>("/api/avatars/pull", { method: "POST", body: { avatars } }),
   /** An avatar pulled that changed in its source (the Director alone; 409: it did not): the source's image written over the instance's, or kept
    * as it is; the version moves either way. */

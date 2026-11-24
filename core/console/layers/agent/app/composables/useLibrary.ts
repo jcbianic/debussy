@@ -46,7 +46,7 @@ export function useLibrary() {
 
   return {
     catalogue: catalogue.data, sources: sources.data, agents: agents.data, usage: usage.data, reading, readUsage, avatars: avatars.data, templates: templates.data, preview,
-    pullAgent: (word: string, source: string, version: string) => act(() => api.pullTemplate(word, source, version)), busy, failure, write,
+    pullAgent: (word: string, source: string, version: string, pins: Record<string, string> = {}) => act(() => api.pullTemplate(word, source, version, pins)), busy, failure, write,
     plug: (source: string) => act(() => api.plug(source)),
     unplug: (source: string) => act(() => api.unplug(source)),
     check: () => act(() => api.refreshSources()),

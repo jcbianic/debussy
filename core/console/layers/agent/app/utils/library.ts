@@ -69,5 +69,8 @@ export const avatarsOffered = (avatars: readonly AvatarView[], source: string): 
  * the catalogue's, and what the box « Brancher une source » lists. */
 export const agentsOffered = (templates: readonly TemplateView[], source?: string): TemplateView[] =>
   templates.filter((t) => t.source !== "" && (source === undefined || t.source === source));
+/** The skills the screen shows to pin, `{name: version}`: what a pull sends back so that it pins them at the version shown (no source is plugged). */
+export const screenPins = (screen: Pick<AgentPreview, "skills_needed">): Record<string, string> =>
+  Object.fromEntries((screen.skills_needed ?? []).filter((n) => n.state === "to_pin").map((n) => [n.name, n.version]));
 /** Whether the screen forbids the pull: a command the file cites that the CLI lacks. The brick refuses it as well (422). */
 export const screenBlocked = (screen: Pick<AgentPreview, "commands">): boolean => screen.commands.some((c) => !!c.wrong);

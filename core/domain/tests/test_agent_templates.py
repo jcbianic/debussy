@@ -232,6 +232,8 @@ def remote(tmp_path):
     (root / "agents" / "ravel.toml").write_text(RAVEL)
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"png")
+    (root / "skills" / "tdd").mkdir(parents=True)
+    (root / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
     commit_all(root)
     return root
 
@@ -250,7 +252,7 @@ def instance(world, tmp_path, remote):
         Ids(world.ledger),
         runtime=tmp_path / "rt",
         fetch=fetch,
-        skills=lambda: {"tdd"},
+        library=world.assignments.skills,
         faces=lambda: {"ravel.png"},
     )
     world.assignments.skills.add("acme/templates", DIRECTOR)
@@ -265,11 +267,67 @@ def test_a_source_offers_agents_and_the_preview_shows_what_a_pull_would_write(in
     p = t.preview("ravel", "acme/templates")
     assert p.text == RAVEL and p.model == "opus" and p.effort == "high" and p.owns == ["repo:docs"]
     assert p.allowed_tools == ["Bash(debussy *)", "Read"] and p.disallowed_tools == ["WebFetch"]
-    assert p.skills == ["tdd", "pr"] and p.missing_skills == ["pr"]
+    assert p.skills == ["tdd", "pr"]
     assert [(c.command, c.options) for c in p.commands] == [("debussy agent show", ["--id"])]
     assert (p.face, p.face_missing) == ("avatars/ravel.png", True)
     assert p.face_offer == "ravel.png"
     assert not (agents_of(instance) / "ravel.toml").exists() and not list(agents_of(instance).glob("*.toml"))  # a preview writes nothing
+
+
+def test_preview_says_a_skill_a_plugged_source_offers_is_to_pin_at_its_version(instance):
+    p = instance.assignments.templates.preview("ravel", "acme/templates")
+    tdd, pr = p.skills_needed
+    assert (tdd.name, tdd.state, tdd.source) == ("tdd", "to_pin", "acme/templates")
+    assert tdd.version == p.version  # the commit of the source's copy, the one the file is shown at
+    assert (pr.name, pr.state, pr.source, pr.version) == ("pr", "unknown", "", "")
+
+
+def lock(instance):
+    return tomllib.loads((instance.folder.parent / "library.toml").read_text())
+
+
+def test_pull_pins_the_skills_shown_and_plugs_no_source(instance):
+    t = instance.assignments.templates
+    shown = t.preview("ravel", "acme/templates")
+    sources = lock(instance)["source"]
+    t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version, pins={"tdd": shown.skills_needed[0].version})
+    after = lock(instance)
+    assert after["source"] == sources  # no source plugged, none added
+    [line] = after["skill"]
+    assert (line["name"], line["source"], line["version"][: len(shown.version)]) == ("tdd", "acme/templates", shown.version)
+    assert [(n.name, n.state) for n in instance.assignments.skills.needs(["tdd", "pr"])] == [("tdd", "here"), ("pr", "unknown")]
+
+
+def test_pull_is_refused_when_a_skill_source_moved_since_the_screen(instance, remote):
+    t = instance.assignments.templates
+    shown = t.preview("ravel", "acme/templates")
+    before = (instance.folder.parent / "library.toml").read_text()
+    (remote / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: changed\n---\nBody\n")
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates", pins={"tdd": shown.skills_needed[0].version})) == (
+        Kind.REFUSED,
+        "MOVED",
+    )
+    assert not list(agents_of(instance).glob("*.toml"))  # no agent
+    assert (instance.folder.parent / "library.toml").read_text() == before  # no [[agent]] line, no [[skill]] line
+
+
+def test_a_skill_nobody_offers_is_unknown_and_does_not_block_the_pull(instance):
+    t = instance.assignments.templates
+    shown = t.preview("ravel", "acme/templates")
+    pulled = t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version)  # `pr`: nobody offers it, `tdd` is not asked for
+    assert (agents_of(instance) / f"{pulled.agent}.toml").is_file()
+    assert "skill" not in lock(instance)
+
+
+def test_a_skill_already_pulled_is_here_and_not_pinned_again(instance):
+    t = instance.assignments.templates
+    instance.assignments.skills.pull(["tdd"], DIRECTOR)
+    shown = t.preview("ravel", "acme/templates")
+    assert [(n.name, n.state) for n in shown.skills_needed] == [("tdd", "here"), ("pr", "unknown")]
+    t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version, pins={"tdd": shown.version})
+    assert len(lock(instance)["skill"]) == 1
 
 
 def test_a_pull_from_a_source_writes_the_text_shown_without_a_template_line_and_its_line(instance):

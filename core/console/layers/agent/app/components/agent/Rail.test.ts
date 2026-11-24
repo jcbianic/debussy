@@ -20,6 +20,11 @@ test("its persona shows its face, its name and its personality; its permissions,
   assert.match(facts, /le core \+ l'instance[\s\S]*opus[\s\S]*high[\s\S]*tdd, pr[\s\S]*tous[\s\S]*WebFetch/);
 });
 
+test("a skill the instance does not hold is marked in the permissions' facts", async () => {
+  const { find } = await mount(Rail, { agent: agent({ skills_missing: ["pr"] }), face: null, posts: [] });
+  assert.match(find("[data-test=agent-permissions]")!.textContent!, /tdd, pr \(absent\)/);
+});
+
 test("an agent without a persona or a face says so, and its tools when it restricts them", async () => {
   const { find } = await mount(Rail, { agent: agent({ name: "", shown: "lead", face: "", personality: "", declared_by: [], allowed_tools: ["Read"], disallowed_tools: [] }), face: null, posts: [] });
   assert.equal(find("[data-test=agent-face]"), null);

@@ -16,7 +16,10 @@ alone, never the skills of the repository it works in.
                                     agents (`LibrarySkill`), those of the agent `id` marked installed
     .installable()                  the names an agent may install: the instance's skills and those pulled
     .show(name)                     a skill to read: its `SKILL.md`, its files, what its update changes (`SkillDetail`)
-    .pull(names, caller)            skills of the libraries pulled at the version their copy holds, downloaded, pinned
+    .pull(names, caller)            skills of the libraries pulled at the version their copy holds, downloaded, pinned: `pin` at the head
+    .pin(pins, caller)              skills pinned at the version given (`{name: version}`, as a screen showed it): REFUSED (MOVED) when
+                                    their copy holds another, every check before the one write, no source plugged
+    .needs(names)                   each skill as the catalogue stands to it (`SkillNeed`): here, to pin (a plugged source offers it) or unknown
     .upgrade(names, caller)         skills pulled moved to their update (each that has one when `names` is empty)
     .drop(names, caller)            skills pulled unpinned, skills of the instance deleted; refused while an agent installs one
     .own(name, caller)              a skill pulled made the instance's own: copied into `skills/`, followed no more
@@ -25,7 +28,7 @@ alone, never the skills of the repository it works in.
     .install(id, names, caller)     skills installed on an agent, written in its file (the Director's), a library's skill pulled first;
                                     refused, saying so, for a name no library holds; `.uninstall(id, names, caller)` the other way
     .isolation(role, cwd)           what keeps a session of `role` to its own skills (`Isolation`): the folder of each skill installed on
-                                    it, and the file of the instructions of `cwd`'s repository, given back; how a harness has them is
+                                    it, and the file of the instructions of `cwd`'s repository, given back, and the skills with no folder (`missing`); how a harness has them is
                                     its adapter's (the plugin and the hooks of Claude Code's are `session/claude.py`)"""
 
 from __future__ import annotations
@@ -33,14 +36,14 @@ from __future__ import annotations
 import builtins
 import hashlib
 import shutil
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from debussy.agent import avatars, context, templates
 from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, set_skills, skills_of
-from debussy.agent.views import LibrarySkill, SkillDetail, SkillSource
+from debussy.agent.views import LibrarySkill, SkillDetail, SkillNeed, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import FILE, SHORT, Line, Upstream, is_folder, parse_source, walkable
@@ -87,10 +90,12 @@ def _scan(root: Path) -> dict[str, Path]:
 @dataclass(frozen=True)
 class Isolation:
     """What keeps a session to its own skills, as files: `folders`, each skill installed on the agent at its folder, and `context`, the
-    file of the repository's instructions given back ('' for none)."""
+    file of the repository's instructions given back ('' for none); `missing`, the skills installed that have no folder (neither the
+    instance's nor pinned, or pinned and gone), which the session goes without."""
 
     folders: dict[str, str]
     context: str = ""
+    missing: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -190,29 +195,66 @@ class Library:
     # ------------------------------------------------------------------------------------------------------------------ pulled
 
     def pull(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
-        """`names` pulled from the libraries that offer them, at the version their copy holds: downloaded, then pinned in `library.toml`.
-        One pulled already or the instance's own is left as it is; NOT_FOUND (NO_SKILL), before anything is written, for a name no
-        library offers. Returns those pulled now."""
+        """`names` pulled from the libraries that offer them, at the version their copy holds: `pin` at its head. One pulled already or
+        the instance's own is left as it is; NOT_FOUND (NO_SKILL), before anything is written, for a name no library offers. Returns
+        those pulled now."""
         self._director(caller)
-        self._up.writable()
         found = self._found()
         unknown = [n for n in names if n not in found]
         if unknown:
             raise not_found("NO_SKILL", self._unknown(unknown, found))
-        fresh = [found[n] for n in dict.fromkeys(names) if found[n].view.state == "library"]
-        if not fresh:
-            return []
+        heads = {n: self._up.head(found[n].view.source) for n in dict.fromkeys(names) if found[n].view.state == "library"}
+        if lost := [n for n, h in heads.items() if h is None]:
+            raise not_found("UPSTREAM", f"la copie de {found[lost[0]].view.source} ne dit pas sa version : « Vérifier » la refait")
+        return self.pin({n: h for n, h in heads.items() if h}, caller)
+
+    def pin(self, pins: Mapping[str, str], caller: Caller) -> builtins.list[str]:
+        """Each skill of `pins` (name: version) that a library offers pinned in `library.toml` at that version, which its copy must hold
+        (REFUSED MOVED when it moved) and which downloads (NOT_FOUND UPSTREAM); one pulled already or the instance's own is left as it
+        is; NOT_FOUND (NO_SKILL) for a name no library offers. Every check comes before the one write; no source is plugged. Returns
+        those pinned now."""
+        self._director(caller)
+        self._up.writable()
+        found = self._found()
+        unknown = [n for n in pins if n not in found]
+        if unknown:
+            raise not_found("NO_SKILL", self._unknown(unknown, found))
         added = []
-        for f in fresh:
-            version = self._up.head(f.view.source)
-            if version is None:
+        for n, shown in pins.items():
+            f = found[n]
+            if f.view.state != "library":
+                continue
+            head = self._up.head(f.view.source)
+            if head is None:
                 raise not_found("UPSTREAM", f"la copie de {f.view.source} ne dit pas sa version : « Vérifier » la refait")
-            pin = Line(f.view.name, f.view.source, f.view.path, version)
-            if self._up.at(pin) is None:
-                raise not_found("UPSTREAM", f"{f.view.name} ne se télécharge pas de {f.view.source} à {version[:SHORT]}")
-            added.append(pin)
-        self._up.edit(lambda refs, now: (refs, [*now, *added]))
+            if not head.startswith(shown):
+                raise refused(
+                    "MOVED",
+                    f"{f.view.source} est passée de {shown[:SHORT]} à {head[:SHORT]} depuis l'écran : {n} n'est pas ce qui a été montré, rien n'est tiré",
+                )
+            line = Line(n, f.view.source, f.view.path, head)
+            if self._up.at(line) is None:
+                raise not_found("UPSTREAM", f"{n} ne se télécharge pas de {f.view.source} à {head[:SHORT]}")
+            added.append(line)
+        if added:
+            self._up.edit(lambda refs, now: (refs, [*now, *added]))
         return [p.name for p in added]
+
+    def needs(self, names: Iterable[str]) -> builtins.list[SkillNeed]:
+        """What the catalogue holds of each skill of `names`, by the rule a launch applies (`_folder_of`): `here` when it has a folder,
+        `to_pin` when a plugged source offers it (with that source and the commit of its copy), `unknown` otherwise."""
+        own, pinned = self._own_skills(), {p.name: p for p in self._up.lines() if not p.own}
+        found = self._found()
+        shown = []
+        for n in dict.fromkeys(names):
+            if self._folder_of(n, own, pinned) is not None:
+                shown.append(SkillNeed(name=n, state="here"))
+            elif n in found and found[n].view.state == "library":
+                source = found[n].view.source
+                shown.append(SkillNeed(name=n, state="to_pin", source=source, version=self._up.commit(source)))
+            else:
+                shown.append(SkillNeed(name=n, state="unknown"))
+        return shown
 
     def upgrade(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills pulled moved to their update: their pin to the version the library's copy holds, downloaded first. With no name, each
@@ -335,14 +377,15 @@ class Library:
         """What keeps a session of `role` to its own skills: the folder of each skill installed on it, and what the repository's `CLAUDE.md`
         files say, given back as a file of instructions. Read at every launch, so it writes a file only when its content is new (a context
         file is named by its content); a skill pulled and not on this machine yet is downloaded, and left out when it cannot be."""
-        pins = self._up.lines()
         own = self._own_skills()
-        pinned = {p.name: p for p in pins if not p.own}
+        pinned = {p.name: p for p in self._up.lines() if not p.own}
         folders: dict[str, str] = {}
+        missing: builtins.list[str] = []
         for n in dict.fromkeys(role.skills or ()):
-            folder = own.get(n) or (self._up.at(pinned[n]) if n in pinned else None)
-            if folder is not None:
+            if (folder := self._folder_of(n, own, pinned)) is not None:
                 folders[n] = str(folder)
+            else:
+                missing.append(n)
         file = ""
         if text := context.gathered(Path(cwd or (self._agents.parent if self._agents else "."))):
             path = self._context / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.md"
@@ -352,9 +395,14 @@ class Library:
                 building.write_text(text)
                 building.replace(path)
             file = str(path)
-        return Isolation(folders, file)
+        return Isolation(folders, file, tuple(missing))
 
     # ------------------------------------------------------------------------------------------------------------------ internal
+
+    def _folder_of(self, name: str, own: Mapping[str, Path], pinned: Mapping[str, Line]) -> Path | None:
+        """The folder a skill is read from: the instance's, else its pin's, downloaded when it is not on this machine; None when it has
+        none. The one rule of a launch, of the screen of a pull and of an agent's page."""
+        return own.get(name) or (self._up.at(pinned[name]) if name in pinned else None)
 
     def _director(self, caller: Caller) -> None:
         self._up.director(caller)

@@ -431,7 +431,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     from debussy.agent.templates import Templates
     from debussy.ids import Ids
 
-    text = 'instructions = "Tu es Ravel. `debussy agent show --id 3`"\nmodel = "opus"\n\n[persona]\nface = "avatars/ravel.png"\n'
+    text = 'instructions = "Tu es Ravel. `debussy agent show --id 3`"\nmodel = "opus"\nskills = ["tdd"]\n\n[persona]\nface = "avatars/ravel.png"\n'
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "agents").mkdir(parents=True)
@@ -439,6 +439,8 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     (root / "agents" / "bad.toml").write_text(text.replace("agent show", "agent shw"))
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"\x89PNG\r\n\x1a\nravel")
+    (root / "skills" / "tdd").mkdir(parents=True)
+    (root / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\n---\nBody\n")
 
     def commit() -> None:
         subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
@@ -450,7 +452,9 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     agents.mkdir(exist_ok=True)
     world.assignments.skills = Library(agents, tmp_path / "rt", fetch=fetch)
     world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
-    world.assignments.templates = Templates(agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, faces=lambda: {"ravel.png"})
+    world.assignments.templates = Templates(
+        agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, library=world.assignments.skills, faces=lambda: {"ravel.png"}
+    )
     remember_commands(tmp_path / "rt", {"agent": [], "agent show": ["--id"]})
     client.post("/skills/sources", json={"source": "acme/templates"})
     offered = [t for t in client.get("/templates").json() if t["source"]]
@@ -469,8 +473,19 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     assert client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": shown["version"]}).status_code == 409
     assert not list(agents.glob("*.toml"))  # MOVED: nothing written
     again = client.get("/templates/ravel/preview", params={"source": "acme/templates"}).json()
-    pulled = client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": again["version"]})
+    [need] = again["skills_needed"]
+    assert (need["name"], need["state"], need["version"]) == ("tdd", "to_pin", again["version"])
+    pins = {"tdd": need["version"]}
+    (root / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\n---\nmoved\n")
+    commit()
+    client.post("/skills/sources/update", json={"source": ""})
+    stale = client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": "", "pins": pins})
+    assert stale.status_code == 409 and not list(agents.glob("*.toml"))  # a skill's copy moved: nothing written
+    again = client.get("/templates/ravel/preview", params={"source": "acme/templates"}).json()
+    pins = {"tdd": again["skills_needed"][0]["version"]}
+    pulled = client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": again["version"], "pins": pins})
     assert pulled.status_code == 200 and pulled.json()["state"] == "pulled"
+    assert [s["name"] for s in client.get("/skills").json() if s["state"] == "pulled"] == ["tdd"]
     assert (agents / f"{pulled.json()['agent']}.toml").read_text() == again["text"]
     assert client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": again["version"]}).status_code == 409
 

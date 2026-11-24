@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The screen of trust (ADR 0088): what pulling an agent of a source would write and grant, read and written nowhere: its model and effort, the tools
-// it may and may not use, the paths it keeps, its skills (those the catalogue lacks marked), the `debussy` commands it cites (those the CLI lacks
+// it may and may not use, the paths it keeps, its skills (each as the catalogue stands to it: here, to pin at a version, or unknown), the `debussy` commands it cites (those the CLI lacks
 // marked: the pull is closed), its face, then the file whole, which is what a pull writes. A face the instance lacks and a source offers has a button
 // of its own: pulling the avatar is another act, never a consequence. Presenter: the page pulls (it holds the word, the source and the version).
 import type { AgentPreview } from "../../utils/library";
@@ -26,10 +26,11 @@ const list = (items: readonly string[]) => (items.length ? items.join(", ") : t(
         <dt>{{ t("agent.templateScreen.owns") }}</dt><dd class="mono">{{ list(screen.owns ?? []) }}</dd>
         <dt>{{ t("agent.templateScreen.skills") }}</dt>
         <dd>
-          <template v-if="screen.skills?.length">
-            <span v-for="s in screen.skills" :key="s" class="template-screen__item">
-              <BasePill v-if="screen.missing_skills?.includes(s)" tone="warn" data-test="screen-skill-missing">{{ t("agent.templateScreen.missingSkill", { name: s }) }}</BasePill>
-              <span v-else class="mono">{{ s }}</span>
+          <template v-if="screen.skills_needed?.length">
+            <span v-for="s in screen.skills_needed" :key="s.name" class="template-screen__item">
+              <BasePill v-if="s.state === 'to_pin'" tone="active" data-test="screen-skill-to-pin">{{ t("agent.templateScreen.skillToPin", { name: s.name, version: s.version }) }}</BasePill>
+              <BasePill v-else-if="s.state === 'unknown'" tone="warn" data-test="screen-skill-unknown">{{ t("agent.templateScreen.skillUnknown", { name: s.name }) }}</BasePill>
+              <span v-else class="mono">{{ s.name }}</span>
             </span>
           </template>
           <template v-else>{{ t("agent.templateScreen.none") }}</template>

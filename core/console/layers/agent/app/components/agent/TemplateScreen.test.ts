@@ -7,14 +7,15 @@ import TemplateScreen from "./TemplateScreen.vue";
 const screen = {
   word: "ravel", source: "acme/s", version: "abc1234", text: 'instructions = "Tu es Ravel."\nmodel = "opus"\n',
   model: "opus", effort: "high", allowed_tools: ["Bash(debussy *)", "Read"], disallowed_tools: ["WebFetch"], owns: ["repo:docs"],
-  skills: ["tdd", "pr"], missing_skills: ["pr"],
+  skills: ["tdd", "pr", "ci"],
+  skills_needed: [{ name: "tdd", state: "to_pin", source: "acme/s", version: "abc1234" }, { name: "pr", state: "here", source: "", version: "" }, { name: "ci", state: "unknown", source: "", version: "" }],
   commands: [{ agent: "ravel", command: "debussy agent show", words: ["agent", "show"], options: ["--id"], wrong: "" }],
   face: "avatars/ravel.png", face_missing: true, face_offer: "ravel.png",
 } as AgentPreview;
 
 const mounted = (more: Partial<AgentPreview> = {}) => mount(TemplateScreen, { open: true, screen: { ...screen, ...more }, error: "" });
 
-test("the screen says what the agent grants and asks before the file whole: model, tools, paths, skills (the missing marked), face", async () => {
+test("the screen says what the agent grants and asks before the file whole: model, tools, paths, skills (to pin and unknown marked), face", async () => {
   const { find, findAll } = await mounted();
   const text = find("[data-test=template-screen]")!.textContent!;
   assert.match(text, /ravel[\s\S]*acme\/s[\s\S]*abc1234/);
@@ -22,8 +23,10 @@ test("the screen says what the agent grants and asks before the file whole: mode
   assert.match(text, /Bash\(debussy \*\)[\s\S]*Read/);
   assert.match(text, /WebFetch/);
   assert.match(text, /repo:docs/);
-  assert.equal(findAll("[data-test=screen-skill-missing]").length, 1);
-  assert.match(find("[data-test=screen-skill-missing]")!.textContent!, /pr/);
+  assert.equal(findAll("[data-test=screen-skill-to-pin]").length, 1);
+  assert.match(find("[data-test=screen-skill-to-pin]")!.textContent!, /tdd[\s\S]*à épingler[\s\S]*abc1234/);
+  assert.equal(findAll("[data-test=screen-skill-unknown]").length, 1);
+  assert.match(find("[data-test=screen-skill-unknown]")!.textContent!, /ci[\s\S]*inconnu/);
   assert.match(find("[data-test=screen-text]")!.textContent!, /instructions = "Tu es Ravel\."/);
 });
 

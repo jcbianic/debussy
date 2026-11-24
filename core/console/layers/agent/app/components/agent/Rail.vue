@@ -19,7 +19,7 @@ const label = useLabel();
 const facts = computed(() => [
   { label: t("agent.rail.declaredBy"), value: props.agent.declared_by.map((w) => (BY[w] ? label(BY[w]) : w)).join(" + ") || t("agent.rail.nobody") },
   { label: t("agent.rail.model"), value: props.agent.model }, { label: t("agent.rail.effort"), value: props.agent.effort },
-  { label: t("agent.rail.skills"), value: props.agent.skills.join(", ") },
+  { label: t("agent.rail.skills"), value: props.agent.skills.map((n) => (props.agent.skills_missing?.includes(n) ? t("agent.rail.skillMissing", { name: n }) : n)).join(", ") },
   { label: t("agent.rail.tools"), value: props.agent.allowed_tools.join(", ") || t("agent.rail.all"), mono: true },
   { label: t("agent.rail.never"), value: props.agent.disallowed_tools.join(", ") || t("agent.rail.none"), mono: true },
 ]);

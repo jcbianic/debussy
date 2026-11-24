@@ -26,7 +26,7 @@ const templates = computed(() => skills.templates.value ?? []);
 const screen = ref<AgentPreview | null>(null);
 const screening = ref(false);
 const see = async (word: string, source: string) => { const shown = await skills.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };
-const pullAgent = async () => { if (screen.value && await skills.pullAgent(screen.value.word, screen.value.source, screen.value.version)) screening.value = false; };
+const pullAgent = async () => { if (screen.value && await skills.pullAgent(screen.value.word, screen.value.source, screen.value.version, screenPins(screen.value))) screening.value = false; };
 const pullFace = async (name: string) => { if (screen.value && await skills.pullAvatars([name])) screen.value = (await skills.preview(screen.value.word, screen.value.source)) ?? screen.value; };
 // The kinds that other layers bring (a page under /library/ that declares one): links beside the selector, the shell reading them from the router.
 const kindLinks = useLibraryKinds();

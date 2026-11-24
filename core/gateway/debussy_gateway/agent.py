@@ -45,8 +45,9 @@ GET  /templates                                             every agent template
 GET  /templates/{word}/preview?source=                      what pulling it would write and grant (`AgentPreview`: the file whole, the commands cited each
                                                             with `wrong`, the face and the avatar that offers it); written nowhere (404 no such source or
                                                             template, 422 a file no agent, 409 already pulled)
-POST /templates/{word}/pull                                 `{source, version}` pulls exactly what the preview of that `version` showed (409 MOVED when the
-                                                            source holds another since, or already pulled; 422 a command the CLI lacks): the template as it is now
+POST /templates/{word}/pull                                 `{source, version, pins}` pulls exactly what the preview of that `version` showed, and pins the skills
+                                                            of `pins` (`{skill: version}`, those the preview says to pin; no source is plugged) (409 MOVED when
+                                                            the source or a skill's holds another since, or already pulled; 422 a command the CLI lacks)
 POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses (ADR 0088): the library's image written over the instance's and the version
                                                             moved, or only the version moved (204; 409 when the library holds no other image)
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
@@ -146,6 +147,7 @@ class AvatarNames(BaseModel):
 class TemplatePull(BaseModel):
     source: str
     version: str = ""
+    pins: dict[str, str] = {}  # the skills the preview showed to pin, with the version it showed
 
 
 class SourceRef(BaseModel):
@@ -349,7 +351,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/templates/{word}/pull", response_model=TemplateView)
     def pull_template(word: str, body: TemplatePull) -> TemplateView:
-        return bricks().assignments.templates.pull(word, DIRECTOR, source=body.source, version=body.version)
+        return bricks().assignments.templates.pull(word, DIRECTOR, source=body.source, version=body.version, pins=body.pins)
 
     @r.get("/avatars", response_model=list[AvatarView])
     def list_avatars() -> list[AvatarView]:

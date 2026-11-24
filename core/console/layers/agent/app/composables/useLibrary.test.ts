@@ -140,8 +140,8 @@ test("an agent is pulled at the version shown, then everything is read again; MO
   });
   const { result, unmount } = await mountComposable(() => useLibrary());
   await settle();
-  assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234"), true);
-  assert.deepEqual(gateway.to("POST /api/templates/ravel/pull")[0]?.body, { source: "acme/s", version: "abc1234" });
+  assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234", { tdd: "abc1234" }), true);
+  assert.deepEqual(gateway.to("POST /api/templates/ravel/pull")[0]?.body, { source: "acme/s", version: "abc1234", pins: { tdd: "abc1234" } });
   assert.equal(gateway.to("GET /api/templates").length, 2);
   refuse = true;
   assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234"), false);

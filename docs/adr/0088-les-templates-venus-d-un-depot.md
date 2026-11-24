@@ -3,7 +3,8 @@
 **Statut** : proposé (2026-11-21), amendé par l'ADR 0093, carte 102 de l'instance medicis, cadrage validé par le Directeur, en attente de sa confirmation pour les
 onze décisions ci-dessous (D9 à D11 et le remplacement de D6 viennent de la correction du Directeur après validation, le 2026-11-22). **Étend** l'ADR 0077 (tirer, épingler, faire sien : aux avatars et aux agents d'un dépôt, plus seulement aux
 skills). **Amende** l'ADR 0067, D4 (un agent tiré d'un dépôt ne porte pas de ligne `template`, sa provenance est sa ligne du lockfile) et
-l'ADR 0076 (la provenance d'un agent tiré d'un dépôt n'est plus un mot dans son fichier).
+l'ADR 0076 (la provenance d'un agent tiré d'un dépôt n'est plus un mot dans son fichier). Amendé (D12, 2026-11-24, carte 167) : le tirage d'un
+agent épingle les skills qu'une source branchée offre.
 
 ## Le contexte
 
@@ -61,6 +62,18 @@ que la CLI n'a pas » vivait dans la CLI, or le gateway tourne dans un autre pro
 écrit la liste dans `<runtime>/cli-commands.json`, et le domaine vérifie à partir de ce fichier : la règle est écrite une fois et vaut pour
 la CLI comme pour le gateway. Un tirage qui cite une commande inconnue est refusé (`BAD_COMMAND`) avant toute écriture. Sans liste, chaque
 commande citée est donnée comme non vérifiée, avec « relancez `debussy start` ».
+
+**D12. Le tirage d'un agent épingle les skills qu'une source branchée offre, à la version montrée.** *Amendé le 2026-11-24, carte 167.*
+Un skill qu'un agent installe est dans l'un de trois états, que l'écran de tirage dit et que l'aperçu rend (`skills_needed`) : *là*
+(l'instance l'a, ou il est déjà épinglé), *à épingler* (une source déjà branchée l'offre : l'écran montre la source et le commit de sa copie)
+ou *inconnu* (personne ne l'offre). C'est la règle que le lancement applique pour trouver le dossier d'un skill (`Library._folder_of`),
+écrite une fois et lue par l'aperçu, par la page de l'agent et par le lancement. Le tirage renvoie les skills « à épingler » avec la version
+montrée (`pins`) ; toutes les vérifications passent avant la moindre écriture (agent : `MOVED`, `BAD_COMMAND`, `EXISTS` ; skills : la copie
+de la source tient-elle toujours cette version, sinon `MOVED`, et le skill se télécharge-t-il, sinon `UPSTREAM`), puis les lignes `[[skill]]`
+sont écrites d'un coup, puis l'agent et sa ligne `[[agent]]`. Le tirage ne branche jamais de source et n'en ajoute aucune. Un skill
+inconnu ne bloque rien : au lancement, `Isolation.missing` le garde, et la page de l'agent le marque (`AgentView.skills_missing`), au lieu que
+la session le perde en silence. Cela corrige un trou : l'aperçu comptait « manquant » un skill qu'une source offrait, et le tirage
+n'épinglait rien.
 
 **D11. Les templates du paquet restent hors de la Bibliothèque.** Ils ne viennent pas de l'extérieur : ils restent accessibles par la CLI
 et par la ligne `unfilled` de l'attention. La Bibliothèque ne montre que ce qui vient d'une source.

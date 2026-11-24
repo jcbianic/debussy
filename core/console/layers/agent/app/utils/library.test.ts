@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentsOffered, avatarImage, avatarsOffered, avatarUpdates, libraryKind, libraryKindQuery, libraryKinds, libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, screenBlocked, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
+import { agentsOffered, avatarImage, avatarsOffered, avatarUpdates, libraryKind, libraryKindQuery, libraryKinds, libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
 import type { LibrarySkill, SkillSource } from "./agentSkills.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -72,4 +72,14 @@ test("a screen with a command the CLI lacks blocks the pull; one whose commands 
   assert.equal(screenBlocked(screen("", "")), false);
   assert.equal(screenBlocked(screen("", "no command `debussy x`")), true);
   assert.equal(screenBlocked(screen()), false);
+});
+
+test("the screen's pins are the skills shown to pin, at the version shown, and no other", () => {
+  const needed = [
+    { name: "tdd", state: "to_pin", source: "acme/s", version: "abc1234" },
+    { name: "pr", state: "here", source: "", version: "" },
+    { name: "ci", state: "unknown", source: "", version: "" },
+  ];
+  assert.deepEqual(screenPins({ skills_needed: needed }), { tdd: "abc1234" });
+  assert.deepEqual(screenPins({ skills_needed: [] }), {});
 });

@@ -88,7 +88,7 @@ def instance(world, tmp_path, remote):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     world.assignments.skills = Library(agents, tmp_path / "rt", fetch=fetch)
-    world.assignments.templates = Templates(agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, skills=set, faces=set)
+    world.assignments.templates = Templates(agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, faces=set)
     world.assignments.skills.add("acme/templates", DIRECTOR)
     world.assignments.templates.know({"agent": []})
     return world

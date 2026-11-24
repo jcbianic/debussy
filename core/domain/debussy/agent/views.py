@@ -306,6 +306,9 @@ class AgentView(View):
     model: str = ""
     effort: str = ""
     skills: list[str] = []
+    skills_missing: list[
+        str
+    ] = []  # those of `skills` the instance does not hold: neither its own nor pinned, left out of a session at launch
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
     error: str = ""  # why the instance's file does not read: the role is then shown bare
@@ -323,6 +326,7 @@ class AgentView(View):
         assignments: int,
         cost_usd: float,
         shown: str = "",
+        skills_missing: Sequence[str] = (),
     ) -> AgentView:
         """The role `id` as the instance declares it (None: not declared there)."""
         r = instance or Agent(id)
@@ -340,6 +344,7 @@ class AgentView(View):
             model=r.model or "",
             effort=r.effort or "",
             skills=list(r.skills or ()),
+            skills_missing=list(skills_missing),
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
             error=error,
@@ -756,10 +761,20 @@ class Citation(View):
     wrong: str = ""  # why this CLI lacks it (a word that is no command, an option it does not take); empty when it has it
 
 
+class SkillNeed(View):
+    """A skill an agent installs, as the catalogue stands to it (ADR 0088): `here` (the instance's, or pinned already), `to_pin` (a plugged
+    source offers it: `source` and `version`, the short id of its copy's commit, say what a pull would pin) or `unknown` (none offers it)."""
+
+    name: str
+    state: str  # here | to_pin | unknown
+    source: str = ""
+    version: str = ""
+
+
 class AgentPreview(View):
     """What the Director reads before a template of a source is pulled (ADR 0088): the file whole (`text`, which a pull writes as it is),
-    then what it grants and asks: the tools allowed and refused, the paths it keeps (`owns`), its model and effort, its skills (`missing_skills`:
-    those the instance's catalogue lacks), the `debussy` commands it cites, and its face, with `face_missing` when the instance has no such
+    then what it grants and asks: the tools allowed and refused, the paths it keeps (`owns`), its model and effort, its skills (`skills_needed`:
+    each as the catalogue stands to it, a `SkillNeed`), the `debussy` commands it cites, and its face, with `face_missing` when the instance has no such
     image and, when a library offers it, `face_offer`, the avatar to pull (the face is never pulled with the agent)."""
 
     word: str
@@ -772,7 +787,7 @@ class AgentPreview(View):
     model: str = ""
     effort: str = ""
     skills: list[str] = []
-    missing_skills: list[str] = []
+    skills_needed: list[SkillNeed] = []
     commands: list[Citation] = []
     face: str = ""
     face_missing: bool = False

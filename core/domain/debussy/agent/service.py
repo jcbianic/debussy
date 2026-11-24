@@ -220,7 +220,7 @@ class Assignments:
             folder=self._folder,
             runtime=runtime,
             upstream=upstream,
-            skills=lambda: self.skills.installable(),
+            library=self.skills,
             faces=lambda: {a.name for a in self.avatars.list() if a.state == "offered"},
         )  # the templates the package carries and the libraries offer: list, preview, pull, diff, cited (ADR 0032, D6 bis; ADR 0088)
         self._lock = ledger.lock
@@ -869,6 +869,11 @@ class Assignments:
         path.write_text(identity.with_title(path.read_text(), title, description))
         return next(a for a in self.agents().agents if a.id == id)
 
+    def _missing(self, agent: Agent | None) -> list[str]:
+        """The skills `agent` installs that the instance does not hold (`Library.needs`: not `here`). Read for an agent's page alone,
+        with the lock released: a listing, which the console polls, touches no file."""
+        return [n.name for n in self.skills.needs(agent.skills or ()) if n.state != "here"] if agent is not None else []
+
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with the posts it holds (as the bricks above say them), its versions (`model.numbered`), newest
         first, and `counts`, how many each of its tabs holds (exact counts of the ledger). Its assignments are no part of it, however
@@ -910,7 +915,7 @@ class Assignments:
         shown_proposals = [*self._proposals(id, proposed, {x.id: x for x in learnings})]
         count = sum(n for _, _, n, _, _ in lineage)
         return AgentDetail(
-            agent=known.view(id, count, sum(c for *_, c in lineage)),
+            agent=known.view(id, count, sum(c for *_, c in lineage), self._missing(mine)),
             posts=posts,
             versions=[AgentVersion.of(v, now) for v in versions],
             counts=AgentCounts(
@@ -1707,10 +1712,10 @@ class _Organisation:
         self.department = {id: a.department or "" for id, a in agents.items()}
         self.names = dict(names)  # what a person reads of each, `Assignments.agent_names`
 
-    def view(self, id: str, assignments: int, cost_usd: float) -> AgentView:
+    def view(self, id: str, assignments: int, cost_usd: float, missing: Sequence[str] = ()) -> AgentView:
         """The agent `id` as declared, with how many assignments play it and what they cost."""
         mine, error = self.declared[id]
-        return AgentView.of(id, mine, error, assignments, cost_usd, self.names[id])
+        return AgentView.of(id, mine, error, assignments, cost_usd, self.names[id], missing)
 
 
 _GOING = ("starting", "running")
