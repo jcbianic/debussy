@@ -20,6 +20,7 @@ Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `bu
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,7 +34,7 @@ from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
-from debussy.kernel.sqlite import Ledger
+from debussy.kernel.sqlite import Ledger, LockTime
 from debussy.queue import JobView, Named, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
 from debussy.session import Tell
@@ -59,6 +60,9 @@ class Debussy:
     account: account.Accounts
     settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
     mark: Callable[[], str]  # where the ledger stands (`Ledger.mark`): what the gateway watches to tell the console it changed (ADR 0087)
+    metered: Callable[
+        [], AbstractContextManager[LockTime]
+    ]  # `Ledger.metered`: what a scope took of the ledger's lock (the gateway's requests, the pass)
     extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
 
     def ranking(self) -> session.Rank | None:
@@ -93,19 +97,31 @@ class Debussy:
 
         return lambda owner, role: priority.rank(function(role), *place(owner))
 
-    def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept]:
+    def sweep(
+        self,
+    ) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept | dict[str, LockTime]]:
         """The engine's pass over every brick, in order. Idempotent. Each agent brick gives Session, at the wiring, what its sessions are told at each launch
-        (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
+        (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told).
+        `lock` says what each step took of the ledger's lock (the gateway logs it)."""
+        lock: dict[str, LockTime] = {}
+
+        def step[T](name: str, run: Callable[[], T]) -> T:
+            with self.metered() as took:
+                done = run()
+            lock[name] = took
+            return done
+
         return {
             # Account's pass comes first: the PACE gate of Session's pass judges the reading the probe has just made fresh (card 109)
-            "quota": self.account.sample(),
-            "sessions": self.sessions.sweep(self.ranking()),
-            "assignments": self.assignments.report(),
-            "boards": self.boards.sync(),
-            "cards": self.cards.sweep(),
-            "host": self.host.sample(),
-            "queue": self.queue.sweep(),
-            "jobs": self.queue.report(self._told),
+            "quota": step("quota", self.account.sample),
+            "sessions": step("sessions", lambda: self.sessions.sweep(self.ranking())),
+            "assignments": step("assignments", self.assignments.report),
+            "boards": step("boards", self.boards.sync),
+            "cards": step("cards", self.cards.sweep),
+            "host": step("host", self.host.sample),
+            "queue": step("queue", self.queue.sweep),
+            "jobs": step("jobs", lambda: self.queue.report(self._told)),
+            "lock": lock,
         }
 
     def _told(self, job: JobView) -> bool:
@@ -332,6 +348,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         account=accounts,
         settings=s,
         mark=ledger.mark,
+        metered=ledger.metered,
         extensions=extensions,
     )
 

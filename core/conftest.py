@@ -488,6 +488,7 @@ class World:
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
             mark=ledger.mark,
+            metered=ledger.metered,
             extensions=Extensions(),
         )
 
@@ -618,6 +619,7 @@ class World:
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
             mark=self.ledger.mark,
+            metered=self.ledger.metered,
             extensions=extensions,
         )
         extensions.load(settings.instance, d)

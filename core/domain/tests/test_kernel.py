@@ -317,3 +317,61 @@ def test_an_opening_title_is_the_first_non_empty_line_folded_and_cut():
     cut = opening_title("x" * 300)
     assert len(cut) == TITLE_MAX and cut.endswith("x…")
     assert opening_title("") == opening_title(" \n\t \n") == ""
+
+
+def test_a_metered_lock_counts_the_outermost_take_only(tmp_path):
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+    with ledger.metered() as meter, ledger.lock, ledger.lock:
+        pass
+    assert meter.taken == 1 and meter.held > 0 and meter.longest == meter.held
+
+
+def test_a_metered_lock_says_how_long_it_waited(tmp_path):
+    import threading
+
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+    taken, release = threading.Event(), threading.Event()
+
+    def other():
+        with ledger.lock:
+            taken.set()
+            release.wait(5)
+
+    t = threading.Thread(target=other)
+    t.start()
+    taken.wait(5)
+    with ledger.metered() as meter:
+        threading.Timer(0.05, release.set).start()
+        with ledger.lock:
+            pass
+    t.join()
+    assert meter.waited > 0 and meter.taken == 1
+
+
+def test_a_meter_counts_the_takes_of_a_thread_that_copied_its_context(tmp_path):
+    import asyncio
+
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+
+    def take():
+        with ledger.lock:
+            pass
+
+    async def run():
+        with ledger.metered() as outer, ledger.metered() as inner:
+            await asyncio.to_thread(take)
+        return outer, inner
+
+    outer, inner = asyncio.run(run())
+    assert outer.taken == 1 and inner.taken == 1  # a nested meter counts in the one around it too
+
+
+def test_the_ledger_s_lock_keeps_the_api_of_an_rlock(tmp_path):
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+    assert not ledger.lock._is_owned()
+    assert ledger.lock.acquire(blocking=False)
+    assert ledger.lock._is_owned()
+    ledger.lock.release()
+    assert not ledger.lock._is_owned()
+    assert ledger.lock.acquire(timeout=1)
+    ledger.lock.release()
