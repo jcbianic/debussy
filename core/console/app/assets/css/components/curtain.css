@@ -63,6 +63,44 @@ html.dark .curtain {
 /* Still: only the first image of each flip-book shows, the stars' flash and the shooting star wait for the motion. */
 .curtain__layer--frame:not(.curtain__layer--rest), .curtain__layer--twinkle, .curtain__layer--shoot { visibility: hidden; }
 
+/* Motion: all of it here, so that under reduced motion nothing is declared and the still image above is what shows. Every move is by whole pixels
+   of the scene (steps(), step-end, translations in whole --sk-px): a pixel never sits between two. Only the small layers that move are promoted. */
+@media (prefers-reduced-motion: no-preference) {
+  /* The scene loops: it is shown only while the server is out of reach, and it is the one place the console loops (AGENTS.md). */
+  /* stylelint-disable declaration-property-value-disallowed-list -- the curtain scene: stars, flip-books, boat, clouds and shooting star loop while the server is out of reach */
+  .curtain__layer--moon { will-change: transform; animation: curtain-rise 2.5s step-end var(--sk-curtain-lag) backwards; }
+  .curtain__reflection { animation: curtain-reflection 2.5s step-end var(--sk-curtain-lag) backwards; }
+  .curtain__layer--frame { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite; }
+  .curtain__layer--twinkle { animation: curtain-twinkle var(--sk-period) step-end infinite; }
+  .curtain__layer--clouds { will-change: transform; animation: curtain-drift 720s steps(480) infinite; }
+  .curtain__layer--shoot { will-change: transform; visibility: visible; opacity: 0; animation: curtain-shoot 17s steps(42) calc(var(--sk-curtain-lag) + 5s) infinite; }
+  .curtain__layer--boat { will-change: transform; animation: curtain-bob 3.2s step-end infinite; }
+  /* stylelint-enable declaration-property-value-disallowed-list */
+
+  @keyframes curtain-rise {
+    0% { transform: translateY(calc(44 * var(--sk-px))); animation-timing-function: steps(12); }
+    10% { transform: translateY(calc(32 * var(--sk-px))); animation-timing-function: steps(9); }
+    20% { transform: translateY(calc(23 * var(--sk-px))); animation-timing-function: steps(11); }
+    35% { transform: translateY(calc(12 * var(--sk-px))); animation-timing-function: steps(8); }
+    55% { transform: translateY(calc(4 * var(--sk-px))); animation-timing-function: steps(4); }
+    80% { transform: translateY(calc(0 * var(--sk-px))); }
+    100% { transform: translateY(0); }
+  }
+  /* The reflection grows in four steps. */
+  @keyframes curtain-reflection { 0% { opacity: 0; } 20% { opacity: 0.35; } 50% { opacity: 0.7; } }
+  /* A flip-book of four slots: its image shows in the first quarter of its period, from its own start (--sk-at = rank x slot). */
+  @keyframes curtain-frame { 0% { visibility: visible; } 25% { visibility: hidden; } 100% { visibility: hidden; } }
+  /* A star flashes on the 3rd and the 5th slot of 8. */
+  @keyframes curtain-twinkle { 0% { visibility: hidden; } 37.5% { visibility: visible; } 50% { visibility: hidden; } 62.5% { visibility: visible; } 75% { visibility: hidden; } 100% { visibility: hidden; } }
+  @keyframes curtain-drift { to { transform: translateX(calc(-480 * var(--sk-px))); } }
+  @keyframes curtain-shoot {
+    0% { opacity: 1; transform: translate(0, 0); }
+    3.4% { opacity: 1; transform: translate(calc(-84 * var(--sk-px)), calc(42 * var(--sk-px))); }
+    3.5%, 100% { opacity: 0; }
+  }
+  @keyframes curtain-bob { 50% { transform: translateY(calc(1 * var(--sk-px))); } }
+}
+
 /* The cartouche: the word on the scene's own grid, the status in real text. Opaque, so that it reads over any crop. */
 .curtain__cartouche {
   position: absolute; left: 0; right: 0; bottom: max(7vh, calc(10 * var(--sk-px))); margin: auto; width: max-content; max-width: calc(100vw - 32px);

@@ -157,8 +157,8 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   route it polls and asks each of the gateway: none opens or lists a file, starts a process or calls an adapter, but those named in
   `TOUCHING`, with why, a list that only shrinks.
 - **The console rests when nothing changes.** It stays open all day: a state that lasts (a run, a card at work) is drawn still, an
-  animation plays a bounded number of times (stylelint's `declaration-property-value-disallowed-list`; the reflection's sway in the curtain
-  (`curtain.css`), shown while the server is out of reach, is the one loop, named in place). A hidden tab reads and ticks nothing, and a read that answers the same leaves its data as it is, so nothing
+  animation plays a bounded number of times (stylelint's `declaration-property-value-disallowed-list`; the curtain's scene
+  (`curtain.css`), shown while the server is out of reach, is the one place that loops, named in place). A hidden tab reads and ticks nothing, and a read that answers the same leaves its data as it is, so nothing
   is drawn again (`whileShown`, `keepSame` in `app/utils/polling.ts`): `usePolledRead.test.ts` and `useNow.test.ts` hold it.
 - **Exit codes** of the CLI: 0 done (a held message too); 1 not found: what the request names does not exist (or what it needs is not
   there: the instance, the checkout), and `debussy start|stop` failing; 2 invalid: the request is malformed or incomplete, fixing it

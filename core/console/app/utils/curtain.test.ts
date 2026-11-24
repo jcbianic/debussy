@@ -32,3 +32,64 @@ test("the status and the slow line are escaped", () => {
   assert.match(html, /role="status">a &lt;b&gt; &amp; c</);
   assert.match(html, /curtain__slow">&lt;i&gt;</);
 });
+
+// The motion is read from the stylesheet as text: it is declared once, in the block that applies only without a preference for less.
+const css = readFileSync(new URL("../assets/css/components/curtain.css", import.meta.url), "utf8");
+const START = "@media (prefers-reduced-motion: no-preference) {";
+
+/** The text of the `no-preference` block (its braces balanced), and what lies outside it. */
+function split(text: string): { motion: string; rest: string } {
+  const from = text.indexOf(START);
+  assert.ok(from >= 0, "the motion lives in one @media (prefers-reduced-motion: no-preference) block");
+  let depth = 0;
+  let to = from + START.length - 1;
+  for (let i = to; i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    if (text[i] === "}" && --depth === 0) { to = i; break; }
+  }
+  return { motion: text.slice(from, to + 1), rest: text.slice(0, from) + text.slice(to + 1) };
+}
+
+/** Every `selector { body }` of a flat stylesheet, comments out (the keyframes' inner blocks are read as rules too: fine here). */
+function rules(text: string): { selector: string; body: string }[] {
+  const flat = text.replace(/\/\*[\s\S]*?\*\//g, "");
+  return [...flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1]!.trim(), body: m[2]! }));
+}
+
+test("every translation lands on whole pixels of the scene: 0, or a whole number of --sk-px", () => {
+  const { motion } = split(css);
+  const moves = [...motion.matchAll(/(?:^|[\s;{])(?:translate|transform)\s*:\s*([^;}]+)/g)].map((m) => m[1]!);
+  assert.ok(moves.length >= 10, `the keyframes translate (found ${moves.length})`);
+  for (const move of moves) {
+    // take out the whole-pixel values and the functions that carry them: nothing numeric may remain
+    const left = move.replace(/-?calc\(-?\d+ \* var\(--sk-px\)\)/g, "").replace(/translate[XY]?\(|[(),\s]|\b0\b/g, "");
+    assert.equal(left, "", `a translation between two pixels: ${move}`);
+  }
+});
+
+test("every animation of a layer steps: never a position between two pixels", () => {
+  const layers = rules(css).filter((r) => /curtain__layer/.test(r.selector) && /(^|[\s;])animation\s*:/.test(r.body));
+  assert.ok(layers.length >= 6, `the layers that move are declared (found ${layers.length})`);
+  for (const r of layers) {
+    const decl = /(?:^|[\s;])animation\s*:([^;]*)/.exec(r.body)![1]!;
+    assert.match(decl, /steps\(|step-end/, `${r.selector} animates smoothly: ${decl}`);
+  }
+});
+
+test("outside the no-preference block, no layer and no reflection animates: reduced motion shows the still image with no rule to undo", () => {
+  const { rest } = split(css);
+  for (const r of rules(rest)) {
+    if (/curtain__layer|curtain__reflection/.test(r.selector)) {
+      assert.ok(!/animation/.test(r.body), `${r.selector} animates outside the no-preference block`);
+    }
+  }
+});
+
+test("only the layers that move are promoted to a layer of their own", () => {
+  const promoted = rules(css).filter((r) => /will-change/.test(r.body)).map((r) => r.selector).join(" ");
+  assert.match(promoted, /--moon/);
+  assert.match(promoted, /--clouds/);
+  assert.match(promoted, /--boat/);
+  assert.match(promoted, /--shoot/);
+  assert.ok(!/--frame|--twinkle|--back|--mid|--front/.test(promoted));
+});
