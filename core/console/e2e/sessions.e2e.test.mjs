@@ -5200,6 +5200,7 @@ test("a split is read on its board: its band above the columns, a halo with « k
   const move = (id, to) => assert.equal(debussy("card", "state", "--id", String(id), "--to", to).status, 0, to);   // as its handler would
   move(model, "build");
   move(render, "build");
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // as the Director, whatever ran before
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto(`${BASE}/boards/decoupe`);
   const halo = (state) => page.locator(`[data-test=board-column-${state}] [data-test=split-group]`);
@@ -5213,7 +5214,8 @@ test("a split is read on its board: its band above the columns, a halo with « k
   assert.equal(await halo("build").locator("[data-test=board-card]").count(), 2);
   assert.equal(await page.locator("[data-test=board-column-scope] [data-test=board-state-scope] > [data-test=board-card]", { hasText: "Une carte ordinaire" }).count(), 1);   // under the halo
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Le modèle" }).count(), 1);   // never twice
-  assert.equal(await page.locator("[data-test=split-fold], [data-test=split-flatten]").count(), 0);   // no fold, no flatten button (Q4)
+  assert.equal(await page.locator("[data-test=split-flatten]").count(), 0);   // no flatten button
+  assert.equal(await page.locator("[data-test=split-band] [data-test=split-fold]").count(), 1);   // the band's fold button, card 160
   // the halo leaves a tile its width: no card's fold button is cut by the column's edge
   const edge = (await page.locator("[data-test=board-column-build]").boundingBox());
   for (const b of await halo("build").locator("[data-test=board-card] .cardtile__fold").all()) {
@@ -5239,6 +5241,66 @@ test("a split is read on its board: its band above the columns, a halo with « k
   assert.ok(box.width > 390 * 0.7 && box.width <= 390, `a halo fits the phone's width: ${box.width}`);
   await shot("decoupe-2-mobile");
   await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("a mother card's band folds its sub-cards on one line from the keyboard, one can be opened alone, and the order survives a reload, already in the server's HTML", EACH, async () => {
+  writeFileSync(join(instance, "boards", "repli.toml"),
+    '[board]\nname = "Repli"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "review"\nlabel = "Revue"\n[[states]]\nid = "done"\nlabel = "Livrée"\nend = "success"\n');
+  for (let i = 0; i < 100 && (await gateway("/boards/repli")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const put = (title) => gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "repli", type: "work" }) }).then((r) => r.json());
+  const mother = await put("Le plan de refonte");
+  await put("Une carte ordinaire");
+  const titles = ["Le modèle", "Le rendu", "Les tests", "La passerelle", "La CLI", "Les captures", "La doc", "Le bilan"];
+  const cut = debussy("card", "split", "--id", String(mother.id), "--type", "work", ...titles.flatMap((t) => ["--title", t]), "--json");
+  assert.equal(cut.status, 0, cut.stderr);
+  const ids = JSON.parse(cut.stdout).map((c) => c.id);
+  ids.slice(3, 6).forEach((id) => assert.equal(debussy("card", "state", "--id", String(id), "--to", "build").status, 0));   // 3 in scope, 3 in build, 2 in review
+  ids.slice(6).forEach((id) => assert.equal(debussy("card", "state", "--id", String(id), "--to", "build").status, 0));
+  ids.slice(6).forEach((id) => assert.equal(debussy("card", "state", "--id", String(id), "--to", "review").status, 0));
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
+  await page.setViewportSize({ width: 1400, height: 1100 });
+  await page.goto(`${BASE}/boards/repli`);
+  await hydrated();
+  const halos = page.locator("[data-test=split-group]");
+  await halos.first().waitFor();
+  const subs = halos.locator("[data-test=board-card]:not([data-meta])");
+  const ordinary = page.locator("[data-test=board-card]", { hasText: "Une carte ordinaire" });
+  const fold = page.locator("[data-test=split-fold]");
+  const height = () => page.locator("[data-test=board-columns]").evaluate((e) => e.scrollHeight);
+  const count = page.locator("[data-test=split-count]").first();
+  assert.equal(await halos.count(), 3);
+  assert.equal(await subs.count(), 8);
+  assert.equal(await subs.locator("xpath=self::*[@data-folded]").count(), 0);
+  assert.equal(await fold.getAttribute("aria-expanded"), "true");
+  const [tall, text] = [await height(), await count.innerText()];
+  await shot("mere-depliee");
+  // from the keyboard: the button is reached, and Enter folds
+  await fold.focus();
+  assert.equal(await fold.evaluate((e) => document.activeElement === e), true);
+  await page.keyboard.press("Enter");
+  await page.locator("[data-test=split-fold][aria-expanded=false]").waitFor();
+  assert.equal(await page.locator("[data-test=split-group] [data-test=board-card][data-folded]").count(), 8);
+  assert.equal(await ordinary.getAttribute("data-folded"), null);   // a card with no mother does not move
+  assert.equal(await count.innerText(), text);
+  assert.equal(await halos.count(), 3);
+  assert.ok(await height() < tall, `the board is shorter once the mother is folded: ${await height()} >= ${tall}`);
+  await shot("mere-repliee");
+  // one sub-card is opened alone, and the mother's button keeps her order
+  await halos.first().locator("[data-test=board-card][data-folded] .cardtile__fold").first().click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=split-group] [data-test=board-card][data-folded]").length === 7);
+  assert.equal(await fold.getAttribute("aria-expanded"), "false");
+  await shot("une-sous-carte");
+  // reload: the order is the browser's, and the server draws it already: no blink
+  const html = await (await page.request.get(`${BASE}/boards/repli`)).text();
+  assert.equal([...html.matchAll(/<article[^>]*data-folded[^>]*data-test="board-card"/g)].length, 8);
+  await page.reload();
+  await hydrated();
+  await page.locator("[data-test=split-fold][aria-expanded=false]").waitFor();
+  assert.match(await fold.innerText(), /Déplier/);
+  assert.equal(await page.locator("[data-test=split-group] [data-test=board-card][data-folded]").count(), 8);
+  await fold.click();   // unfolding leaves the memory clean for the tests after
+  await page.locator("[data-test=split-fold][aria-expanded=true]").waitFor();
+  assert.equal(await page.locator("[data-test=board-card][data-folded]").count(), 0);
 });
 
 const DAG_BOARD = `[board]

@@ -45,7 +45,7 @@ useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name,
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 if (import.meta.server) await limitsReady;   // in the browser, nothing is waited for: the page is drawn at once
-const { dense, folded, fold, foldAll } = useBoardFolds();
+const { dense, folds, fold, foldSplit, foldAll } = useBoardFolds(id.value, () => splits.value, () => !!search.value || !!agent.value);
 const qualityOpen = ref(false);   // folded: the trend is read when it opens, not on every visit
 const quality = useBoardQuality(computed(() => data.value?.board.id ?? ""), qualityOpen);
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
@@ -164,8 +164,8 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseColumns :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
-                   :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent)" @relaunch="b.relaunch" @decide="decide" @fold="fold" @keeper="veille.keeper" @agent="openAgent">
+      <BaseColumns :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
+                   :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent)" @relaunch="b.relaunch" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
         <template #limit="{ state }">
           <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :face="markFace(state)" :presence="markPresence(state)" @open="openPost" />
           <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />

@@ -39,3 +39,13 @@ test("the talk button names whom it is for, in the reader's language", async () 
     assert.equal(find("button")!.textContent?.trim(), "Talk");
   });
 });
+
+test("the split's fold names the action and the mother card in English", async () => {
+  await inLanguage("en", async () => {
+    const { find, set } = await mount(SplitBand, { ...band(0, 0), folded: false });
+    assert.equal(find("[data-test=split-fold]")!.getAttribute("aria-label"), "Fold the sub-cards of mother card 5");
+    await set({ folded: true });
+    assert.equal(find("[data-test=split-fold]")!.getAttribute("aria-label"), "Unfold the sub-cards of mother card 5");
+    assert.equal(find("[data-test=split-fold]")!.textContent!.trim(), "Unfold");
+  });
+});

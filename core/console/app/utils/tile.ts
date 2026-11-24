@@ -168,6 +168,16 @@ export function tileStalledTip(watch: TileWatch | null | undefined, { t }: Tongu
  * room beside its rail (AppPage's `needs`). No column, no need. */
 export const columnsNeed = (columns: number): number => (columns > 0 ? columns * 220 + (columns - 1) * 14 : 0);
 
+/** What the reader folded on a board's page (useBoardFolds): `dense`, every card; `splits`, a mother's order for her sub-cards; `cards`, one card's gesture. */
+export type TileFolds = { dense: boolean; splits: Record<number, boolean>; cards: Record<number, boolean> };
+
+/** Whether a card is folded to a line, the strongest order first: its own gesture, then its mother's order, then `dense`, then its state's default (`byState`). */
+export const tileFolded = (folds: TileFolds, card: { id: number; parent: number }, byState = false): boolean =>
+  folds.cards[card.id] ?? (card.parent ? folds.splits[card.parent] : undefined) ?? (folds.dense || byState);
+
+/** Whether a mother's sub-cards are folded, as her button shows: her order, else `dense`. */
+export const splitFolded = (folds: TileFolds, parent: number): boolean => folds.splits[parent] ?? folds.dense;
+
 /** The order the quota cut the cards in, from 1 (the first cut resumes first): the cards queued for the quota by the stamp of their cut,
  * then by number. The console counts it because it is only a reading order of what is on the page; the brick says who waits. */
 export function quotaTurns(cards: readonly PlacedCard[]): Map<number, number> {
