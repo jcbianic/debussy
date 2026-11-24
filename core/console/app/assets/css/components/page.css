@@ -81,3 +81,16 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .page__rail { position: fixed; z-index: 50; top: 0; right: 0; bottom: 0; width: min(360px, 90vw); max-height: none; border-width: 0 0 0 var(--sk-stroke); border-radius: 0; transform: translateX(102%); visibility: hidden; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s .22s; box-shadow: -12px 0 40px -12px var(--sk-drawer-shadow); }
   .page__rail[data-drawer] { transform: none; visibility: visible; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
 }
+
+/* A page that arrives from another of its kind (AppPage `move`, read from the card's route): its header and content enter by the right with the tokens `--sk-move*`,
+   as the verdict panel's, through `@starting-style`; the old page left at once. `clip`, not `hidden`, holds the sideways overflow: `hidden` would make the page a scroll container
+   and break the sticky header. The rail only fades in, and only where it is a column: under 1100 px it is a fixed drawer, and nothing on `.page` may carry a transform. */
+.page[data-move] { overflow-x: clip; }
+.page[data-move] > .page__main { transition: translate var(--sk-move) var(--sk-move-ease), opacity var(--sk-move-fade) linear; }
+@starting-style { .page[data-move] > .page__main { translate: var(--sk-move-by) 0; opacity: 0; } }
+@starting-style { .page[data-move="back"] > .page__main { translate: calc(-1 * var(--sk-move-by)) 0; } }
+@media (width > 1100px) {
+  .page[data-move] > .page__rail { transition: opacity var(--sk-move-fade) linear; }
+  @starting-style { .page[data-move] > .page__rail { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { @starting-style { .page[data-move] > .page__main { translate: none; } } }
