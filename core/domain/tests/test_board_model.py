@@ -1655,3 +1655,48 @@ def test_the_children_condition_is_described_in_words():
 )
 def test_the_children_condition_has_one_form(when, where):
     assert where in refused(minimal(TYPE, states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n'))
+
+
+# ---- [split] parent (ADR 0069)
+
+SPLIT_STATES = '[[states]]\nid = "framing"\n[[states]]\nid = "build"\n[[states]]\nid = "delivered"\n'
+SPLIT_TYPES = '[[types]]\nid = "work"\nlabel = "Travail"\n[[types]]\nid = "large"\nlabel = "Large"\nstates = ["framing", "delivered"]\n'
+
+
+def split_board(split='[split]\nparent = "large"\n'):
+    return grammar.parse(minimal(SPLIT_TYPES + split, states=SPLIT_STATES))
+
+
+def test_split_parent_is_read_from_the_file():
+    assert split_board().cards.parent == "large"
+
+
+def test_a_board_without_split_has_no_parent_type():
+    d = split_board("")
+    assert d.cards.parent == "" and d.cards.parent_type(Facts(state="framing", type="work")) is None
+
+
+def test_a_split_that_names_no_type_of_the_board_is_refused():
+    why = refused(minimal(SPLIT_TYPES + '[split]\nparent = "huge"\n', states=SPLIT_STATES))
+    assert "split.parent" in why and "work, large" in why
+
+
+def test_an_unknown_key_of_split_is_refused():
+    assert "split" in refused(minimal(SPLIT_TYPES + '[split]\nparent = "large"\nnope = 1\n', states=SPLIT_STATES))
+
+
+def test_split_without_parent_is_refused():
+    assert "split.parent" in refused(minimal(SPLIT_TYPES + "[split]\n", states=SPLIT_STATES))
+
+
+def test_the_parent_type_is_none_without_a_key_or_for_a_card_already_of_it_else_the_type_its_path_holds():
+    d = split_board()
+    assert d.cards.parent_type(Facts(state="framing", type="large")) is None
+    mother = Facts(state="framing", type="work")
+    assert [t.id for t in (d.cards.parent_type(mother), Cycles.of(d.cards).cards.parent_type(mother)) if t] == ["large", "large"]
+
+
+def test_a_parent_type_whose_path_misses_the_state_refuses_the_split_in_french():
+    with pytest.raises(DomainError) as e:
+        split_board().cards.parent_type(Facts(state="build", type="work"))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PATH") and "ne se découpe pas à cet état" in e.value.why

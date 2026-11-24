@@ -293,6 +293,11 @@ class CycleRules:
         """The type a card with these facts may take, or the refusal says why (`judge.Cycle.retype`)."""
         return self._types[self._cycle.retype(facts, to).id]
 
+    def parent_type(self, facts: d.Facts) -> CardTypeView | None:
+        """The type a split gives the card, None when it keeps its own, or the refusal (`judge.Cycle.parent_type`)."""
+        t = self._cycle.parent_type(facts)
+        return self._types[t.id] if t else None
+
     def retypes(self, facts: d.Facts) -> list[RetypeView]:
         """Each type of the board but the card's, with why it may not take it now (`refused`; empty: it may), by `retype`."""
         return [RetypeView(type=t.id, label=t.label, refused=why) for t, why in self._cycle.retypes(facts)]

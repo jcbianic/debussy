@@ -143,6 +143,10 @@ whose grammar is this module's:
                                         # told (1m to 7d; no key: the board does not watch for it; there is no 0)
     pool = 5                            # optional: the cards each task steward keeps at most (1 to 20; default 5)
 
+    [split]                             # optional: the type of the board's parent cards (ADR 0069): a card that is split becomes one, in the
+                                        # same operation, if its state is on that type's path; no `[split]`: a split leaves the card's type
+    parent = "large"                    # required: a type the board declares
+
     [targets]                           # optional: what the Director expects, figures that are indicative: nothing is refused or held back
                                         # for them, a card beyond one is told to the board's steward (ADR 0078)
     cost = { m = 8, s = 2.5 }           # optional: the most a card of a type should cost, in dollars (above 0), by type id
@@ -678,7 +682,7 @@ class _Reader:
         self.keys(
             data,
             "",
-            {"board", "states", "columns", "types", "activity", "routines", "presets", "watch", "targets", "test", "repositories"},
+            {"board", "states", "columns", "types", "activity", "routines", "presets", "watch", "split", "targets", "test", "repositories"},
         )
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
@@ -819,7 +823,19 @@ class _Reader:
         if len(marked) > 1:
             raise self.bad("states", f"un seul état porte start = true, pas {', '.join(marked)}")
         cycle = Cycle(name, states, marked[0] if marked else ids[0])
-        return replace(cycle, types=tuple(self.path(t, cycle) for t in types))
+        parent = self.split(data["split"], [x.id for x in types]) if "split" in data else ""
+        return replace(cycle, types=tuple(self.path(t, cycle) for t in types), parent=parent)
+
+    def split(self, value: Any, types: list[str]) -> str:
+        """The board's `[split]` (ADR 0069): `parent`, required, the type a split gives its card, one the board declares."""
+        s = self.table(value, "split")
+        self.keys(s, "split", {"parent"})
+        if "parent" not in s:
+            raise self.bad("split.parent", 'le type que prend une carte qu\'on découpe : parent = "large" (un type du board)')
+        parent = s["parent"]
+        if not isinstance(parent, str) or parent not in types:
+            raise self.bad("split.parent", f"un type que le board déclare, pas {parent!r} : {', '.join(types) or 'aucun'}")
+        return parent
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
         self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", HANDLER_KEY, FORMER_ORCHESTRATOR, "states", "from"})
