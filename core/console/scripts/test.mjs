@@ -10,7 +10,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const FILES = ["app/**/*.test.ts", "layers/**/*.test.ts", "../../extensions/*/debussy_*/console/**/*.test.ts", "lint/*.test.mjs", "e2e/*.unit.test.mjs"];
+const FILES = ["app/**/*.test.ts", "layers/**/*.test.ts", "../../extensions/*/debussy_*/console/**/*.test.ts", "lint/*.test.mjs", "e2e/*.unit.test.mjs", "scripts/**/*.test.mjs"];
 const HEAVY = /^lint\//;   // a process of their own when there are several
 const JUNIT = resolve(ROOT, "node_modules/.junit-test.xml");
 
