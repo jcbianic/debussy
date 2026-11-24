@@ -21,3 +21,12 @@ test("« À vous » asks for the cards that await the Director", async () => {
   (findAll("button")[1] as HTMLButtonElement).click();
   assert.deepEqual(chosen, ["mine"]);
 });
+
+test("« Gelées » comes after « Archivées » and asks for the frozen cards", async () => {
+  const chosen: unknown[] = [];
+  const { findAll } = await mount(Filters, { shown: "current", "onUpdate:shown": (s: unknown) => chosen.push(s) });
+  const buttons = findAll("button") as HTMLButtonElement[];
+  assert.deepEqual(buttons.map((b) => b.textContent), ["Actives", "À vous", "Archivées", "Gelées"]);
+  buttons[3]!.click();
+  assert.deepEqual(chosen, ["frozen"]);
+});

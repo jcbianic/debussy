@@ -174,7 +174,8 @@
       "label": "Cards shown",
       "current": "Active",
       "mine": "Yours",
-      "archived": "Archived"
+      "archived": "Archived",
+      "frozen": "Frozen"
     },
     "table": {
       "number": "No.",
@@ -202,6 +203,7 @@
       "noGateway": "The gateway does not answer.",
       "noneArchived": "No archived card.",
       "noneMine": "No card waits for you.",
+      "noneFrozen": "No frozen card.",
       "none": "No card."
     },
     "page": {

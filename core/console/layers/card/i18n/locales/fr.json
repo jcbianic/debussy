@@ -174,7 +174,8 @@
       "label": "Cartes montrées",
       "current": "Actives",
       "mine": "À vous",
-      "archived": "Archivées"
+      "archived": "Archivées",
+      "frozen": "Gelées"
     },
     "table": {
       "number": "N°",
@@ -202,6 +203,7 @@
       "noGateway": "La passerelle ne répond pas.",
       "noneArchived": "Aucune carte archivée.",
       "noneMine": "Aucune carte ne vous attend.",
+      "noneFrozen": "Aucune carte gelée.",
       "none": "Aucune carte."
     },
     "page": {

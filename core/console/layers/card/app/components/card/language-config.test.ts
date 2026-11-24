@@ -33,7 +33,7 @@ test("the pause, the state and the filters say their words in English", async ()
     assert.equal(text(pause.find, "[data-test=card-paused]"), "Frozen");
     assert.equal(text(pause.find, "[data-test=card-resume]"), "Unfreeze");
     assert.equal(text((await mount(State, { state: "" })).find, "[data-test=card-state]"), "no state");
-    assert.equal(text((await mount(Filters, { shown: "current" })).find, "[data-test=card-filters]"), "ActiveYoursArchived");
+    assert.equal(text((await mount(Filters, { shown: "current" })).find, "[data-test=card-filters]"), "ActiveYoursArchivedFrozen");
   });
 });
 

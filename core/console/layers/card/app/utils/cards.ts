@@ -381,8 +381,9 @@ export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.r
 export const cardOutcomeText = (o: string, { t }: Tongue): string => o === "success" ? t("card.outcome.success") : o === "failure" ? t("card.outcome.failure") : t("card.outcome.going");
 
 /** Which cards the list shows: those not archived (the default), the ones that await the Director (« À vous », the brick's own list of them),
- * or the archived ones. It lives in the URL (`?mine=1`, `?archived=1`). */
-export type CardsShown = "current" | "mine" | "archived";
+ * the archived ones, or the frozen ones (a card put aside: not archived, so « Actives » keeps showing it). It lives in the URL (`?mine=1`,
+ * `?archived=1`, `?frozen=1`). */
+export type CardsShown = "current" | "mine" | "archived" | "frozen";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
 const flag = (v: string | (string | null)[] | null | undefined) => {
@@ -391,11 +392,15 @@ const flag = (v: string | (string | null)[] | null | undefined) => {
 };
 
 /** What the URL asks the list to show; an odd value is the default, and the archive wins over « À vous ». */
-export const cardsShown = (query: RouteQuery): CardsShown => (flag(query.archived) ? "archived" : flag(query.mine) ? "mine" : "current");
+export const cardsShown = (query: RouteQuery): CardsShown => (flag(query.archived) ? "archived" : flag(query.mine) ? "mine" : flag(query.frozen) ? "frozen" : "current");
+
+/** The frozen cards of a list: those whose word of activity is `paused`, the one the tile's pill is drawn from. */
+export const cardsFrozen = <C extends { id: number }>(cards: readonly C[], activity: Readonly<Record<number, { word: string }>>): C[] =>
+  cards.filter((c) => activity[c.id]?.word === "paused");
 
 /** What goes into the URL: nothing for the default, so that a plain list has a plain address. */
 export const cardsShownQuery = (shown: CardsShown): Record<string, string> =>
-  shown === "archived" ? { archived: "1" } : shown === "mine" ? { mine: "1" } : {};
+  shown === "archived" ? { archived: "1" } : shown === "mine" ? { mine: "1" } : shown === "frozen" ? { frozen: "1" } : {};
 
 /** The list as the gateway reads it: the newest 200, the archived ones alone when they are shown. */
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
