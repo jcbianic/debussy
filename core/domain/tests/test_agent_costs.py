@@ -7,6 +7,7 @@ from debussy.agent import AgentCosts, AssignmentTell, Birth
 from debussy.agent import model as d
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
+from debussy.session import Start, Tell
 
 
 def test_the_distribution_of_costs_has_its_mean_its_median_its_p90_and_bars_that_sum_to_the_count():
@@ -174,3 +175,31 @@ def test_what_an_agent_gives_to_its_own_role_is_its_own_not_a_delegation(world):
     delegate(world, "again", "lead", 1, 3.0)
     got = costs(world)
     assert (got.delegations, got.own_usd) == ([], 5.0)
+
+
+def nested(world):
+    """`lead-1` (assignment 1, $1) gave `writer` (2, $2, with a sub-session of $0.5), which gave `lead-b` (3, $4), which gave
+    `reviewer` (4, $8), which gave `tester` (5, $16); and `lead-1` gave a `tester` (6) that never had a session."""
+    lead(world, 1, "2026-11-10", 1.0)
+    delegate(world, "writer", "writer", 1, 2.0)
+    delegate(world, "lead-b", "lead", 2, 4.0)
+    delegate(world, "reviewer", "reviewer", 3, 8.0)
+    delegate(world, "tester", "tester", 4, 16.0)
+    world.at = "2026-11-10T11:00:00Z"
+    world.ledger.db.execute(
+        "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind) VALUES ('idle', ?, 'tester', 'assignment', '1', 'director')",
+        (world.at,),
+    )
+    writer = world.sessions.find(owners=["assignment:2"], archived=None)[0]
+    told = world.sessions.tell(Tell(name="sub", text="x", start=Start(cwd="/w", owner=f"session:{writer.name}")), DIRECTOR)
+    world.agent.finish(told.run, cost=0.5)
+    world.sessions.sweep()
+
+
+def test_nested_roots_and_a_sub_session_are_read_to_the_same_trees_whatever_the_query_that_reads_them(world):
+    nested(world)
+    got = costs(world)
+    by = {x.agent: x for x in got.delegations}
+    # writer's tree: 2 + 0.5 + 4 + 8 + 16; reviewer's (given by lead-b, itself a lead): 8 + 16; the idle tester's: nothing
+    assert [(x.agent, x.count, x.cost_usd) for x in by.values()] == [("writer", 1, 30.5), ("reviewer", 1, 24.0), ("tester", 1, 0.0)]
+    assert (got.own_usd, got.delegated_usd) == (5.0, 54.5)

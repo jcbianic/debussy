@@ -153,14 +153,17 @@ _LISTED = f"""
 _PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 # The tree of each assignment given (a JSON list of ids): its delegations at any depth (`d`), then their sessions and every sub-session
-# below them (`t`), each row keeping the assignment it was reached from (`root`).
+# below them (`t`), each row keeping the assignment it was reached from (`root`). `d` is MATERIALIZED and carries its reference already as
+# text (`ref`), and each recursive step puts the table on the left of a CROSS JOIN: SQLite then computes `d` once and reads
+# `assignments` and `sessions` through `(owner_kind, owner_ref)`, instead of re-evaluating `d` for every row it scans.
 _TREE = """
     WITH RECURSIVE
-      d(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)
-        UNION SELECT d.root, c.id, d.depth + 1 FROM assignments c JOIN d ON c.owner_kind = 'assignment' AND c.owner_ref = CAST(d.id AS TEXT)
+      d(root, id, ref, depth) AS MATERIALIZED (SELECT value, value, CAST(value AS TEXT), 0 FROM json_each(?)
+        UNION SELECT d.root, c.id, CAST(c.id AS TEXT), d.depth + 1 FROM d CROSS JOIN assignments c
+          ON c.owner_kind = 'assignment' AND c.owner_ref = d.ref
         WHERE d.depth < 64),
-      t(root, id, depth) AS (SELECT d.root, s.id, 0 FROM sessions s JOIN d ON s.owner_kind = 'assignment' AND s.owner_ref = CAST(d.id AS TEXT)
-        UNION SELECT t.root, s.id, t.depth + 1 FROM sessions s JOIN t ON s.owner_kind = 'session' AND s.owner_ref = t.id WHERE t.depth < 64)"""
+      t(root, id, depth) AS (SELECT d.root, s.id, 0 FROM d CROSS JOIN sessions s ON s.owner_kind = 'assignment' AND s.owner_ref = d.ref
+        UNION SELECT t.root, s.id, t.depth + 1 FROM t CROSS JOIN sessions s ON s.owner_kind = 'session' AND s.owner_ref = t.id WHERE t.depth < 64)"""
 
 
 def _caller(kind: str, ref: str) -> Caller:
