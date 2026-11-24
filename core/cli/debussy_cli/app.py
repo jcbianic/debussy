@@ -26,13 +26,14 @@ For an instance, the command first goes to the Debussy it runs on this machine: 
 
 from __future__ import annotations
 
+import copy
 import importlib
 import sys
 from typing import Any, NamedTuple
 
 import typer
 from typer import _click
-from typer.core import TyperGroup
+from typer.core import TyperCommand, TyperGroup
 
 from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy_cli import relay, wiring
@@ -57,19 +58,23 @@ def _noun(module: str, attr: str, help: str) -> Entry:
 
 
 # name -> entry, in the order `debussy -h` lists them, except `whoami` (below, in this file), listed after the verbs and before the nouns.
-# The help of an entry is its command's short help, kept equal by test_every_entry_of_the_table_loads_under_its_name.
+# The help of an entry is the first paragraph of its command's help, line breaks kept (rich draws them), which the root's help draws, kept equal by test_every_entry_of_the_table_loads_under_its_name.
 TABLE: dict[str, Entry] = {
     "start": _verb(
         "start",
         "start",
         "Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C or `debussy stop`.",
     ),
-    "stop": _verb("start", "stop", "Stop the `debussy start` that is up, as Ctrl-C would: the gateway and the console with it."),
+    "stop": _verb(
+        "start",
+        "stop",
+        "Stop the `debussy start` that is up, as Ctrl-C would: the gateway and the console with it. Nothing up is not an error.",
+    ),
     "init": _verb("instance", "init", "Create an instance: its debussy.toml and a pyproject.toml that pins this Debussy."),
     "test": _verb(
         "checkout",
         "run_tests",
-        "Run the steps to pass before pushing, in this repository's tree: the board's (`[[test]]`), else Debussy's own.",
+        "Run the steps to pass before pushing, in this repository's tree: the board's (`[[test]]`), else Debussy's own. A light step runs\nhere, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's\nfast track: the checks under a minute, the full suite left for later; it measures nothing. For a long suite (a tool call has a time\nlimit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`.",
     ),
     "update": _noun(
         "checkout",
@@ -77,8 +82,8 @@ TABLE: dict[str, Entry] = {
         "Debussy's updates: check (the versions published above the running one), apply (this checkout brought up to date).",
     ),
     "session": _noun("session", "app", "Sessions: tell one (it starts, resumes or queues as needed), read, list, stop, archive."),
-    "assignment": _noun("agent", "app", "Assignments: a role held for an owner, played by sessions."),
-    "agent": _noun("agent", "agents", "Agents: who the instance declares, one file each in its `agents/`."),
+    "assignment": _noun("agent", "app", "Assignments: a role held for an owner, played by sessions. List them, read one."),
+    "agent": _noun("agent", "agents", "Agents: who the instance declares, one file each in its `agents/`. List them, read one."),
     "skills": _noun("skill", "skills", "The instance's skills: pulled from its libraries, or its own in skills/."),
     "library": _noun("library", "app", "What the instance pulls from repositories: its sources."),
     "board": _noun(
@@ -93,7 +98,11 @@ TABLE: dict[str, Entry] = {
     ),
     "host": _noun("host", "app", "The machine Debussy runs on: its measures now, and their history."),
     "journal": _noun("journal", "app", "The lines at a scope: a card's, a board's, the instance's."),
-    "run": _noun("run", "app", "The line of long commands: queue one with `debussy run -- <command>`, see what waits and what ran."),
+    "run": _noun(
+        "run",
+        "app",
+        "The line of long commands: queue one with `debussy run -- <command>`, see what waits and what ran. Heavy commands (the full suite, e2e, builds) go through the line, not bare; past two minutes of a tool call, `--detach`, then `debussy run wait --id N` and `debussy run output --id N`. A guard against forgetting, not a boundary: nothing stops a command from running outside it.",
+    ),
     "instance": _noun("instance", "app", "The instance Debussy runs for: its definition (debussy.toml) and the versions."),
     "account": _noun("account", "app", "The Claude Code account the sessions run under: see it, log in, log out, expect one."),
     "director": _noun("director", "app", "The Director's login: the name and the password the console's door asks."),
@@ -136,6 +145,14 @@ class LazyGroup(TyperGroup):
         if cmd_name not in self._loaded:
             self._loaded[cmd_name] = load(cmd_name)
         return self._loaded[cmd_name]
+
+    def format_help(self, ctx: _click.Context, formatter: _click.HelpFormatter) -> None:
+        """The root's help is drawn from the table, which holds each command's name and short help: no module is imported for it
+        (`-h`, and `no_args_is_help`, which comes here too). The group drawn is a copy of this one whose commands are stubs."""
+        shown = copy.copy(self)
+        shown.__class__ = TyperGroup  # type: ignore[assignment]
+        shown.commands = {n: TyperCommand(n, help=TABLE[n].help) if n in TABLE else self.commands[n] for n in self.list_commands(ctx)}
+        TyperGroup.format_help(shown, ctx, formatter)
 
 
 app = typer.Typer(

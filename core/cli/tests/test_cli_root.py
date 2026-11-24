@@ -1,6 +1,7 @@
 """The CLI's root: what importing its first modules costs."""
 
 import importlib
+import inspect
 import subprocess
 import sys
 
@@ -33,19 +34,25 @@ def test_the_root_loads_no_command_nor_the_domain_at_import():
 
 @pytest.mark.parametrize("name", list(_table()))
 def test_every_entry_of_the_table_loads_under_its_name(name):
-    """A command that does not import fails here; its table help is its short help."""
+    """A command that does not import fails here; its table help is the first paragraph of its help, which the root's help draws."""
     from debussy_cli.app import TABLE, load
 
     command = load(name)
     assert command.name == name
-    assert command.get_short_help_str(10_000) == TABLE[name].help
+    assert inspect.cleandoc(command.help or "").split("\n\n")[0].strip() == TABLE[name].help
 
 
 def _reference() -> typer.Typer:
     """The root as it was built eagerly: every command registered, whoami among the verbs."""
     from debussy_cli import app as root_module
 
-    ref = typer.Typer(name="debussy", no_args_is_help=True, add_completion=False, context_settings={"help_option_names": ["-h", "--help"]})
+    ref = typer.Typer(
+        name="debussy",
+        help=root_module.app.info.help,
+        no_args_is_help=True,
+        add_completion=False,
+        context_settings={"help_option_names": ["-h", "--help"]},
+    )
     for name, e in root_module.TABLE.items():
         thing = getattr(importlib.import_module(f"debussy_cli.{e.module}"), e.attr)
         if e.noun:
@@ -94,3 +101,29 @@ def test_commands_is_what_walking_the_eager_root_gives():
 
     walk(eager, [], typer.Context(eager))
     assert commands() == found
+
+
+def test_the_root_help_is_the_eager_root_s_for_any_width():
+    """`debussy -h` and `debussy` alone draw the same help, names, order, texts and width, as the eager root does."""
+    from debussy_cli.app import app
+
+    runner = CliRunner()
+    for args, width in ((["-h"], 80), (["-h"], 120), ([], 80)):
+        env = {"COLUMNS": str(width), "TERMINAL_WIDTH": str(width)}
+        lazy = runner.invoke(app, args, env=env)
+        eager = runner.invoke(_reference(), args, env=env)
+        assert lazy.exit_code == eager.exit_code
+        assert lazy.output == eager.output
+        assert "whoami" in lazy.output
+
+
+def test_a_root_help_in_a_subprocess_loads_no_command_nor_the_domain():
+    """`debussy -h` and `debussy` alone read the table: no module it names and not `debussy.build` is imported."""
+    modules = sorted({f"debussy_cli.{e.module}" for e in _table().values()} | {"debussy.build"})
+    for argv in (["-h"], []):
+        probe = (
+            "import sys; from typer.testing import CliRunner; from debussy_cli.app import app; "
+            f"CliRunner().invoke(app, {argv!r}); print(sorted(m for m in {modules!r} if m in sys.modules))"
+        )
+        out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
+        assert out.strip() == "[]", argv
