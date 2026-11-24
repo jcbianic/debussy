@@ -20,6 +20,7 @@ tree a folder is in (a look at the folders, no process).
 
 from __future__ import annotations
 
+import re
 import tarfile
 from pathlib import Path
 
@@ -70,11 +71,58 @@ def root(folder: Path) -> Path | None:
     return next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
 
 
+_FULL_SHA = re.compile(r"[0-9a-f]{40}(?![0-9a-f])")
+_ANSWERS: dict[tuple[str, str, object], str] = {}  # (copy, ref, what it was read under) -> the full id; never an empty answer
+_ANSWERS_MAX = 1000
+
+
+def _stamp(*paths: Path) -> tuple[tuple[int, int] | None, ...] | None:
+    """What `stat` says of each path, `(mtime_ns, inode)`, None for one that is absent; None altogether when the first is."""
+    out: list[tuple[int, int] | None] = []
+    for p in paths:
+        try:
+            st = p.stat()
+            out.append((st.st_mtime_ns, st.st_ino))
+        except OSError:
+            if p is paths[0]:
+                return None
+            out.append(None)
+    return tuple(out)
+
+
 def revision(repo: Path, ref: str = "HEAD") -> str | None:
     """The full id `ref` names in `repo`: a commit, or `<commit>:<path>`, the tree of a folder at that commit (what a folder is at a
-    version: two equal trees, the same files). None when git cannot say (no such commit or folder). Raises nothing."""
+    version: two equal trees, the same files). None when git cannot say (no such commit or folder). Raises nothing.
+
+    Answers are kept in memory, so that a page reading many copies starts no git process once it has read them (card 153):
+      - a `ref` that starts with a full commit id (`<sha>:<path>`, `<sha>^{commit}`) names what never changes: kept as long as the copy
+        stays the same one (its `.git` folder, so a copy removed and cloned again is read again);
+      - `HEAD` is kept while `.git/HEAD`, `.git/packed-refs` and `.git/refs/heads/` keep their mtime and inode: a pull, a commit or a
+        checkout, by Debussy or by hand, from this process or another, moves one of them;
+      - a copy that is gone answers None, as git would; an empty answer is never kept, a fetch may bring the object later.
+    Limits: a default branch named with a slash (`refs/heads/a/b`) lives in a sub-folder whose mtime is not watched, and a copy in the
+    `reftable` format has no such files, so either may keep a stale `HEAD` (the page's mark of an update late; a pin of the older commit is
+    still a valid commit). Library's copies are `clone --depth 1` of the default branch, in the default format. Any other `ref` is asked
+    of git each time."""
+    git_dir = repo / ".git"
+    if ref == "HEAD":
+        under: object = _stamp(git_dir / "HEAD", git_dir / "packed-refs", git_dir / "refs" / "heads")
+    elif _FULL_SHA.match(ref):
+        under = _stamp(git_dir)
+    else:
+        under = ()
+    if under is None:
+        return None  # no copy there
+    key = (str(repo), ref, under)
+    if under != () and (known := _ANSWERS.get(key)):
+        return known
     r = git("rev-parse", "--verify", "--quiet", ref, folder=repo)
-    return (r.out.strip() or None) if r.ok else None
+    found = (r.out.strip() or None) if r.ok else None
+    if found and under != ():
+        if len(_ANSWERS) >= _ANSWERS_MAX:
+            _ANSWERS.clear()
+        _ANSWERS[key] = found
+    return found
 
 
 def fetch(repo: Path, commit: str) -> bool:
