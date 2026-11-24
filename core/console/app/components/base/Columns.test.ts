@@ -28,6 +28,8 @@ const props = (more = {}) => ({
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 const fire = (el: Element, type: string) => el.dispatchEvent(new Event(type, { cancelable: true }));
 
+const F = (dense: boolean, cards: Record<number, boolean> = {}) => ({ dense, splits: {}, cards });   // the folds the page says
+
 test("each column shows its count, and the heads of its states only when it has several or they are named apart", async () => {
   const { find } = await mount(Columns, props());
   assert.equal(text(find("[data-test=board-column-todo] header b")), "À faire");
@@ -82,9 +84,9 @@ test("each card is drawn as it is doing, and its relaunch is the page's to do", 
 test("the cards are folded to a line when the page says so, all at once or one by one, and a fold is the page's to keep", async () => {
   const lines = async (more = {}) => (await mount(Columns, props(more))).findAll("[data-test=board-card]").map((c) => c.hasAttribute("data-folded"));
   assert.deepEqual(await lines(), [false, false]);
-  assert.deepEqual(await lines({ dense: true }), [true, true]);
-  assert.deepEqual(await lines({ dense: true, folded: { 2: false } }), [true, false]);
-  assert.deepEqual(await lines({ folded: { 1: true } }), [true, false]);
+  assert.deepEqual(await lines({ folds: F(true) }), [true, true]);
+  assert.deepEqual(await lines({ folds: F(true, { 2: false }) }), [true, false]);
+  assert.deepEqual(await lines({ folds: F(false, { 1: true }) }), [true, false]);
   const { find, emitted } = await mount(Columns, props());
   (find("[aria-expanded=true]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.fold, [[1, true]]);
@@ -94,7 +96,7 @@ test("a state its board folds shows its cards folded by default, which the reade
   const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, fold: true }, COLUMNS[1]!.states[1]!] }];
   const lines = async (more = {}) => (await mount(Columns, props({ columns, ...more }))).findAll("[data-test=board-card]").map((c) => c.hasAttribute("data-folded"));
   assert.deepEqual(await lines(), [true]);
-  assert.deepEqual(await lines({ folded: { 2: false } }), [false]);
+  assert.deepEqual(await lines({ folds: F(false, { 2: false }) }), [false]);
   const { find, emitted } = await mount(Columns, props({ columns }));
   (find("[aria-expanded=false]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.fold, [[2, false]]);
@@ -254,7 +256,7 @@ test("in a halo that holds several of a column's states, each card names its own
 
 test("a halo's tile is folded as its state's board says, and its fold is the page's", async () => {
   const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [inState(41, "doing")] }] });
-  const { find, emitted } = await mount(Columns, props({ columns, board: "flux", splits: [SPLIT40], dense: true }));
+  const { find, emitted } = await mount(Columns, props({ columns, board: "flux", splits: [SPLIT40], folds: F(true) }));
   assert.equal(find("[data-test=split-group] [data-test=board-card]")!.hasAttribute("data-folded"), true);
   (find("[data-test=split-group] [aria-expanded=false]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.fold, [[41, false]]);
