@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The front's composition root: the only part of the shell that knows the bricks (it holds the floating panels they open from any page: the new-card button, the verdict panel). It composes their navigation, resolves the crumbs the page declares
+// The front's composition root: the only part of the shell that knows the bricks (it holds the floating panels they open from any page: the new-card button). It composes their navigation, resolves the crumbs the page declares
 // (definePageMeta({ crumbs })), holds the shell's state (fold, drawer, palette, style and mode, rail's panel) and passes it as props. Adding a brick: its layer in
 // layers/, and its navigation entry below when it has one, in the section it belongs to (a card is seen in its board; the list of every card is a tab of Observabilité). Its pages draw themselves in AppPage. The Observabilité page (the shell's: a tab per brick that has something to watch) has its
 // own; the instance (ADR 0015) and the account (ADR 0020) are links at the foot, the instance first, then the appearance. And the keyboard
@@ -68,7 +68,6 @@ const typed = ref("");   // what the palette's field holds: the cards it finds a
 const { cards: found, answered } = useCardSearch(typed);
 watch(palette, (shown) => { if (!shown) typed.value = ""; });   // closed: the next opening starts from an empty field
 const overlays = useOverlays();   // what the extensions' layers draw over the page (none, unless an extension is on)
-const decide = useCardDecidePanel();   // the verdict of a card, in a panel any page opens with `?decide=N` (the board's tiles do)
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observabilityTabs = useObservabilityTabs();
@@ -121,10 +120,6 @@ await settledReads();   // what the header and the sidebar draw is read before t
     </div>
     <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :busy="fab.adding.busy.value"
                      :error="fab.adding.failure.value" @submit="fab.add" />
-    <ClientOnly>
-      <CardDecidePanel v-model:open="decide.open.value" :detail="decide.detail.value" :pieces="decide.pieces.value" :texts="decide.texts.value" :answers="decide.answers.value" :left="decide.remaining.value"
-                       :busy="decide.busy.value" :failure="decide.failure.value" @decide="decide.decide" @skip="decide.skip" @freeze="decide.freeze" />
-    </ClientOnly>
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>

@@ -80,7 +80,7 @@
   --color-skin-info-950: color-mix(in oklab, var(--sk-info) 26%, black);
 }
 
-/* The motion of a change of card, one for the page and the verdict panel: how long, which curve, how far the new card travels, and how soon its fade is over. Plain properties, outside the @theme. */
+/* The motion of a change of card, one for the page: how long, which curve, how far the new card travels, and how soon its fade is over. Plain properties, outside the @theme. */
 :root {
   --sk-move: 220ms;
   --sk-move-ease: cubic-bezier(.2, .8, .2, 1);

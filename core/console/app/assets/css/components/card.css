@@ -936,38 +936,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
   .card-rel__time { grid-column: 1 / -1; text-align: left; }
 }
 
-/* CardDecidePanel: a card's verdict in a panel: one reading zone that alone scrolls (a piece, or the answers, by tab), the decisions fixed in the foot; the whole screen on a small one. */
-.card-decide { width: min(var(--sk-talk-width), 100vw); max-width: 100vw; }
-.card-decide__body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.card-decide__layout { display: flex; flex-direction: column; flex: 1; gap: 12px; min-width: 0; min-height: 0; }
-.card-decide__read { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.card-decide__foot { display: block; max-height: 45vh; overflow-y: auto; }
-.card-decide__foot-in { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.card-decide__piece { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.card-decide__name { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font: 600 12px var(--sk-font-mono); color: var(--sk-ink2); }
-.card-decide__aimed { display: inline-flex; padding: 1px 8px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: 999px; font: 600 11px var(--sk-font); color: var(--sk-ink); }
-/* Five or six tabs overflow: the bar scrolls sideways here (the pieces' bar, not every segmented control), its buttons on one line. */
-.card-decide .segmented { max-width: 100%; overflow-x: auto; flex-shrink: 0; }
-.card-decide .segmented button { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
-.card-decide__piece .card-prototype { height: 60dvh; }
-.card-decide__piece .card-doc { max-height: none; overflow: visible; }   /* the reading zone is the one scroller: a piece takes its whole height, not the page's 480 px box */
-.card-decide__quiet { margin: 0; color: var(--sk-ink2); font-size: 13px; }
-.card-decide__answers { display: flex; flex-direction: column; gap: 8px; }
-.card-decide__title:focus { outline: none; }   /* the focus lands here for a reader of the screen, after a card arrives: it is not a control */
-/* The next card slides in from the right: the entering elements carry `data-move` from their insertion and `@starting-style` gives the point they start from (tokens `--sk-move*`); the exit is at once, so that the two never stand one above the other.
-   Title and description are inline: `translate` needs a box. Under reduced motion the global rule keeps the opacity alone, and nothing is displaced. */
-.card-decide__title[data-move], .card-decide__about[data-move] { display: block; }
-.card-decide [data-move] { transition: translate var(--sk-move) var(--sk-move-ease), opacity var(--sk-move-fade) linear; }
-@starting-style { .card-decide [data-move] { translate: var(--sk-move-by) 0; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { @starting-style { .card-decide [data-move] { translate: none; } } }
-@media (prefers-reduced-motion: reduce) { .card-decide__n[data-arrived], .card-head__n[data-arrived] { color: var(--sk-accent); } }
-/* Wide: the whole window, at once (no width transition: the markdown would be laid out again at every frame); the reading and the foot keep a readable line, centred. */
-.card-decide--wide { width: 100vw; }
-.card-decide--wide .card-decide__layout, .card-decide--wide .card-decide__foot-in { width: min(75ch, 100%); margin-inline: auto; }
-@media (max-width: 768px) {
-  .card-decide { width: 100vw; }
-  .card-decide__widen { display: none; }   /* already the whole screen */
-}
+@media (prefers-reduced-motion: reduce) { .card-head__n[data-arrived] { color: var(--sk-accent); } }
 
 /* 97 : la bulle empilée (une ombre de disque par mission en plus, deux au plus), les missions d'un agent et leurs sessions en sous-lignes. */
 .card-rel__ghost { fill: color-mix(in oklab, var(--sk-role) 12%, var(--sk-surface)); stroke: var(--sk-role); stroke-width: 1.5; opacity: .6; }

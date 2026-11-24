@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The board's header says what waits for the Director on it, as the brick counted it (the sidebar's figure for this board): « À vous : 3 · 2 à trancher
-// · 1 réponse » (a part at zero is left out, the whole pill when nothing waits), and opens the verdict panel on the card that has awaited a verdict
+// · 1 réponse » (a part at zero is left out, the whole pill when nothing waits), and leads to the card page of the card that has awaited a verdict
 // longest when there is one.
 import type { BoardAwaitingTally } from "../../utils/boards";
 

@@ -658,28 +658,6 @@
       "send": "Send",
       "ignore": "Ignore"
     },
-    "decide": {
-      "answers": "Answers",
-      "aimed": "Subject of the verdict",
-      "widen": "Widen",
-      "narrow": "Narrow",
-      "handlerOwes": "Nothing to decide: its handler must {what}",
-      "taken": "Already decided: {verdict}, {time}",
-      "none": "Nothing to decide on this card.",
-      "next": "Next card ({n} more to decide) | Next card ({n} more to decide)",
-      "decided": "{verdict} on #{n}",
-      "seeCard": "See the card",
-      "freeze": "Freeze",
-      "freezeHint": "Freeze the card and move on to the next",
-      "nothingLeft": "Nothing left to decide on this board.",
-      "reading": "Reading the card…",
-      "about": "{board} · card {n}",
-      "page": "Its page",
-      "pieces": "Pieces of the card",
-      "fileReading": "Reading the file…",
-      "seeDeposit": "See this deposit on the card's page",
-      "theirAnswers": "Its answers"
-    },
     "relations": {
       "state": {
         "running": "active",

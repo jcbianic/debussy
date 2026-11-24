@@ -1,5 +1,5 @@
-// A verdict taken on a card: sent to its board's decision, then `refresh` (what the caller reads again). Shared by the card's page (useCard)
-// and the layout's panel (useCardDecidePanel), which both decide the same way. `decide` is true when the verdict went through; otherwise
+// A verdict taken on a card: sent to its board's decision, then `refresh` (what the caller reads again). Shared by the card's page (useCard).
+// `decide` is true when the verdict went through; otherwise
 // the core's why is in `deciding.failure`.
 import type { CardChoice } from "../utils/cards";
 
