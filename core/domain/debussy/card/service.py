@@ -397,19 +397,24 @@ class Cards:
                 return self._view(c)
             t = self._cycle_for(c.board).cards.retype(self._facts(c, *self._journal(c.id)), to)
             at = self._clock()
-            self._store.set_type(c.id, t.id, at)
-            self._journals.write(Entry(d.owner(c.id), at, caller, "type", t.id, state=c.state))
+            self._retype(c, t.id, at, caller)
             c = self._need(key)
         self._pass.tell_handler(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
         return self._view(c)
+
+    def _retype(self, c: CardEntry, to: str, at: str, caller: Caller) -> None:
+        """The card's type is `to`, and its journal says `type`: the one write of a change of type, in the caller's transaction."""
+        self._store.set_type(c.id, to, at)
+        self._journals.write(Entry(d.owner(c.id), at, caller, "type", to, state=c.state))
 
     def split(self, key: str, req: Split, caller: Caller = DIRECTOR) -> builtins.list[CardView]:
         """The card cut into two to twenty sub-cards (ADR 0069), in one transaction, all or none: each is born on its board, of the type it
         names (else its board's first), at its type's birth state, with this card as its parent for good, and takes the next number, in
         order. The journal says `split` on this card and `created` on each sub-card. Refused: a card that has a parent (one level), that
         was cut already (archived sub-cards count), that is archived, on no board, or past its birth state; and any caller but the
-        Director and the card's own handler. Then each sub-card's handler is started in order, and this card's is told, unless
-        it did it itself."""
+        Director and the card's own handler. When its board declares a type for its parent cards (`[split] parent`), this card takes it
+        in the same transaction, a `type` line before the `split` one, and is refused (`PATH`) when that type's path misses its state.
+        Then each sub-card's handler is started in order, and this card's is told, unless it did it itself."""
         self._own(key, caller)
         pieces = req.cards
         if not 2 <= len(pieces) <= MAX_SUB_CARDS:
@@ -428,6 +433,9 @@ class Cards:
             birth = self._cycle_for(m.board).cards.type(m.type).birth
             if m.state != birth:
                 raise refused("NOT_AT_BIRTH", f"carte {m.id} : à {m.state}, elle ne se découpe plus ; elle se découpe à {birth}")
+            mother = self._cycle_for(m.board).cards.parent_type(self._facts(m, *self._journal(m.id)))
+            if mother is not None:
+                self._retype(m, mother.id, self._clock(), caller)
             for title, p in zip(titles, pieces, strict=True):
                 new = CardEntry(title, "", brief=p.brief.strip(), board=m.board, requester=caller, parent=m.id)
                 born.append(self._born(new, p.type, caller, text=f"née du découpage de la carte {m.id}"))
@@ -445,9 +453,10 @@ class Cards:
                 )
             )
             m = self._need(key)
-        self._pass.tell_handler(
-            m, f"Ta carte {m.id} « {m.title} » a été découpée en {len(born)} sous-cartes : {', '.join(map(str, numbers))}.", caller
-        )
+        told = f"Ta carte {m.id} « {m.title} » a été découpée en {len(born)} sous-cartes : {', '.join(map(str, numbers))}."
+        if mother is not None:
+            told += f" Elle est désormais une carte « {mother.label} » (`{mother.id}`)."
+        self._pass.tell_handler(m, told, caller)
         rules = self._boards.rules(m.board)
         for c, cycles in born:
             if cycles is not None:
@@ -1925,14 +1934,16 @@ class Cards:
         except DomainError:
             return 0
 
-    def _unfinished(self, board: str, cycles: Cycles) -> tuple[builtins.list[CardEntry], dict[int, CardActivity], dict[int, str]]:
+    def _unfinished(
+        self, board: str, cycles: Cycles
+    ) -> tuple[builtins.list[CardEntry], dict[int, CardActivity], dict[int, str], dict[int, Facts]]:
         """The live cards of the board (not at an end), each with its activity, and when each last said where it is: read for them alone,
         whatever the page of the board shows."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
-        placed, _, _, _, spoke = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))
-        return live, {c.id: placed[c.id].activity for c in live}, spoke
+        placed, facts, _, _, spoke = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))
+        return live, {c.id: placed[c.id].activity for c in live}, spoke, facts
 
     def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         """The cards of the board a task steward may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
@@ -1943,14 +1954,19 @@ class Cards:
         return self._signalled(cycles, *self._unfinished(board, cycles))
 
     def _signalled(
-        self, cycles: Cycles, live: builtins.list[CardEntry], activities: dict[int, CardActivity], spoke: dict[int, str]
+        self,
+        cycles: Cycles,
+        live: builtins.list[CardEntry],
+        activities: dict[int, CardActivity],
+        spoke: dict[int, str],
+        facts: dict[int, Facts],
     ) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         with self._lock:
             last = {d.number(e): e.at for e in self._journals.last([d.owner(c.id) for c in live], None).values()}
         out: builtins.list[tuple[CardEntry, str, str, bool, str, str]] = []
         for c in live:
             a = activities[c.id]
-            if at := cycles.cards.stalls_at(a.word, a.since, spoke.get(c.id, "")):
+            if at := cycles.cards.stalls_at(facts[c.id], a.word, a.since, spoke.get(c.id, "")):
                 out.append((c, a.since, at, False, a.waits_for, a.waits_on))
             elif at := cycles.cards.silences_at(a.word, last.get(c.id, "")):
                 out.append((c, last[c.id], at, True, a.waits_for, a.waits_on))
@@ -1994,8 +2010,8 @@ class Cards:
             if (post := post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
         guarded = cycles.cards.watched
-        unfinished, activities, spoke = self._unfinished(board, cycles) if guarded else ([], {}, {})
-        candidates = self._signalled(cycles, unfinished, activities, spoke) if guarded else []
+        unfinished, activities, spoke, facts_of = self._unfinished(board, cycles) if guarded else ([], {}, {}, {})
+        candidates = self._signalled(cycles, unfinished, activities, spoke, facts_of) if guarded else []
         tries = next((m.tries for m in declared if not m.state), 0)
         asking = {c.id for c in unfinished if activities[c.id].word == "asks"}
         with self._lock:

@@ -33,6 +33,33 @@ savent rien, la passerelle ne change pas, rien n'est écrit au registre. L'ordre
 et le repli par défaut d'un état ; replier ou déplier une mère efface les gestes faits sur ses sous-cartes, et « Tout replier / Tout
 déplier » remet à zéro les mères du board affiché. Le reste du hors périmètre tient.
 
+## Amendement du 2026-11-24 (carte 163) : le board déclare le type de ses mères, la veille les épargne
+
+**Le constat.** La mère 146 du board Debussy est restée de type `work` après son découpage : elle portait une construction à elle, ne
+bougeait qu'à la fin de la dernière sous-carte, et la veille a posé deux fois au Directeur une fausse question « carte arrêtée ». D6
+voulait une mère d'un type sans construction, mais rien dans `split` ne l'obtenait : seule la consigne le demandait, et un orchestrateur
+peut l'ignorer.
+
+**D6 amendé.** Le board peut déclarer le type de ses mères : `[split] parent = "<type>"`, un type qu'il déclare (la clé est requise dans
+`[split]`, qui n'admet rien d'autre ; un type inconnu refuse le fichier). `split` passe alors la mère sur ce type dans sa transaction, tout
+ou rien, après les gardes et avant la naissance des sous-cartes, avec une ligne `type` à son journal (la ligne que `card type` écrit déjà :
+pas de nouveau genre). Le découpage est refusé (`refused`, code 3, `why` en français) quand le chemin du type de mère ne tient pas l'état
+de la mère ; rien n'est écrit. Un échec plus tard dans la transaction annule aussi le changement de type. Une mère déjà de ce type n'est
+pas retypée. Un board sans la clé découpe comme avant, et `retype` reste la voie manuelle. Le core ne connaît toujours aucun type : il
+applique celui que le board nomme. Le chemin du type de mère reste celui que le board écrit (sur Debussy, `framing → go → delivered`) :
+la mère ne passe pas par `build`.
+
+**La veille (ADR 0046, D2).** Une mère dont au moins une sous-carte non archivée n'est pas à un état de fin n'est pas arrêtée. La règle
+est calculée une fois, dans le module Cycle, à partir des faits de la carte, et vaut pour le signal de la veille, la question au Directeur
+et la marque `stalled` de la tuile. Les sous-cartes restent surveillées, et `silent` ne change pas. Risque assumé : une mère dont une
+sous-carte reste bloquée n'est plus signalée ; la sous-carte, elle, l'est.
+
+**Options écartées.**
+- La mère qui suit la colonne de ses sous-cartes : elle sauterait la validation (ADR 0065) ; la règle de fin reste « toutes à un état de fin ».
+- La consigne seule : la 146 montre qu'elle n'est pas tenue.
+- Un genre `retyped` au journal : un second mot pour l'événement que la ligne `type` dit déjà.
+- La mère qui passe par `build` : elle prendrait une place de la capacité de `build`.
+
 ## Les décisions
 
 1. **Un lien explicite, sur un seul niveau.** Une **carte mère** est découpée en 2 à 20 **sous-cartes**. Une sous-carte ne se découpe pas.

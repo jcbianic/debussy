@@ -5,6 +5,8 @@
 seul le Directeur la découvrait, en regardant le board, et relançait à la main (ADR 0023, D5). Le cadrage a reçu un « Go » : le core
 calcule l'arrêt, la garde commence au premier signalement, un seul poste, le board seul, pas d'escalade.
 
+**D2 amendé par ADR 0069, 2026-11-24 (carte 163)** : une mère dont une sous-carte non archivée n'est pas à un état de fin n'est pas arrêtée.
+
 ## Les décisions
 
 **D1. Le poste et `[watch]`.** Une fonction de plus, `task-master` (ADR 0042, D4), et une section facultative du board :

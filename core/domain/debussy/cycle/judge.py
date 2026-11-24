@@ -67,6 +67,7 @@ class Cycle:
     states: tuple[State, ...]
     start: str
     types: tuple[CardType, ...] = ()
+    parent: str = ""  # the type a split gives its card (`[split] parent`, ADR 0069); empty: none
     # `_candidates` per (type, state): a pure function of the definition, worked out once and not per card.
     _candidate_cache: dict[tuple[str, str], tuple[Decision, ...]] = field(default_factory=dict, init=False, repr=False, compare=False)
 
@@ -146,7 +147,7 @@ class Cycle:
             labels = ", ".join(f"« {a.label} »" for x in lacking(t, f, to) if (a := t.artifact(x)) is not None)
             return f"les artefacts demandés : {labels}"
         if isinstance(c, ChildrenEnded):
-            at_work = ", ".join(str(n) for n, outcome in f.children if not outcome)
+            at_work = ", ".join(str(n) for n in f.children_at_work)
             return f"que toutes ses sous-cartes soient terminées : {at_work} {'est' if ',' not in at_work else 'sont'} en cours"
         return self.describe(c)
 
@@ -220,6 +221,19 @@ class Cycle:
             raise refused(
                 "PATH",
                 f"une carte « {t.label} » ne passe pas par {f.state} : depuis {f.state}, une carte peut devenir {', '.join(able) or 'aucun autre type'}",
+            )
+        return t
+
+    def parent_type(self, f: Facts) -> CardType | None:
+        """The type a split gives the card with these facts: None without `[split] parent` or when the card is already of it; else that
+        type if its path holds the card's state, or the refusal says why the card cannot be split here."""
+        t = self.type(self.parent) if self.parent else None  # type("") is the board's first type, not none
+        if t is None or self.type_of(f) is t:
+            return None
+        if t.states and f.state not in t.states:
+            raise refused(
+                "PATH",
+                f"le board « {self.name} » fait de ses cartes mères des cartes « {t.label} », qui ne passent pas par {f.state} : la carte ne se découpe pas à cet état",
             )
         return t
 

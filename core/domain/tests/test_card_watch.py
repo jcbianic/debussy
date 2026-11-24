@@ -6,7 +6,7 @@ import pytest
 
 from conftest import World
 from debussy.agent import AssignmentTell
-from debussy.card import Decide, NewCard, Write
+from debussy.card import Decide, NewCard, Split, SubCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
 WATCHED = """
@@ -628,3 +628,66 @@ def test_a_task_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next_
     prompt = watched.agent.launches[-1][0].prompt
     assert "La carte 1 est gardée." in prompt and f"La carte {second} " in prompt
     assert [x.text for x in watched.boards.get("veille").journal if x.kind == "handover"] == ["task-veille-1 : La carte 1 est gardée."]
+
+
+def settle(w, *cards):
+    """The handlers of `cards` rest, whatever message woke them on the way, a minute ago."""
+    for _ in range(4):
+        w.sessions.sweep()
+        for c in cards:
+            run = w.sessions.get(w.cards.get(str(c)).handler.name).runs[-1]
+            if run.status != "done":
+                w.agent.finish(run.id)
+    w.sessions.sweep()
+    tick(w, 1)
+
+
+def cut(w, parent="1", n=2):
+    """The card `parent` cut into `n` sub-cards, each with a handler; its own handler and theirs then rest."""
+    w.cards.split(parent, Split(cards=[SubCard(title=f"Part {i}") for i in range(n)]))
+    settle(w, parent, *(int(parent) + 1 + i for i in range(n)))
+
+
+def end(w, parent, *numbers):
+    """The sub-cards `numbers` ended: the engine wakes the parent's handler, which rests again."""
+    for n in numbers:
+        w.cards.set_state(str(n), "done")
+    w.cards.sweep()
+    settle(w, parent)
+
+
+def test_a_parent_card_whose_sub_cards_work_is_not_told_stalled(asking):
+    (c,) = [new(asking)]
+    cut(asking, c)
+    for _ in range(2):  # the first try and the last
+        asking.cards.sweep()
+    told = stewards(asking)
+    assert int(c) not in [n for cards in told.values() for n in cards]  # no summons to a task steward
+    assert questions(asking, c) == []  # no question to the Director
+    assert asking.cards.get(c).activity.stalled is False
+
+
+def test_a_stalled_sub_card_is_still_told(asking):
+    c = new(asking)
+    cut(asking, c)
+    asking.cards.sweep()
+    told = [n for cards in stewards(asking).values() for n in cards]
+    assert sorted(told) == [2, 3]
+
+
+def test_a_parent_card_is_watched_again_once_its_sub_cards_ended(asking):
+    c = new(asking)
+    cut(asking, c)
+    asking.cards.sweep()
+    end(asking, c, 2, 3)
+    asking.cards.sweep()
+    assert asking.cards.get(c).activity.stalled is True
+    assert int(c) in [n for cards in stewards(asking).values() for n in cards]
+
+
+def test_the_watch_s_figures_do_not_count_a_parent_card_that_waits_for_its_sub_cards(watched):
+    c = new(watched)
+    cut(watched, c)
+    assert (keepers(watched).unsaid, keepers(watched).stopped) == ([2, 3], 2)
+    end(watched, c, 2, 3)
+    assert (keepers(watched).unsaid, keepers(watched).stopped) == ([1], 1)
