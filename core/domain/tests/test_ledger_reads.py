@@ -6,6 +6,7 @@ partial index no more than the few rows its WHERE holds: both are bounded."""
 from collections.abc import Callable
 from typing import Any
 
+from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Split, SubCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import SetCeilings, Start, Tell
@@ -84,3 +85,29 @@ def test_the_messages_sessions_sent_are_read_by_an_index(world):
     world.sessions.sent(ids)
     world.ledger.db.set_trace_callback(None)
     assert any("messages_sender" in str(r[3]) for sql in plans for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + sql))
+
+
+def test_the_tree_of_an_assignment_is_computed_once_and_read_by_the_owner_indexes(world):
+    """`Assignments.costs` walks the delegations and sessions below an assignment: the recursion's table is materialized, each step
+    finds its rows by `(owner_kind, owner_ref)` with the reference already text, and no step scans `assignments` or `sessions`."""
+    world.at = "2026-11-10T10:00:00Z"
+    for name, owner in (("lead-1", "ticket:1"), ("writer", "assignment:1"), ("lead-b", "assignment:2")):
+        told = world.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role=name.split("-")[0], owner=owner)), DIRECTOR)
+        world.agent.finish(told.run, cost=1.0)
+        world.sessions.sweep()
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        world.at = "2026-11-12T10:00:00Z"
+        world.assignments.costs("lead")
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    trees = list(dict.fromkeys(s for s in sent if s.lstrip().upper().startswith("WITH RECURSIVE") and "d(root" in s))
+    assert trees
+    for sql in trees:
+        plan = [str(r[3]) for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + sql)]
+        assert any(p.startswith("MATERIALIZE d") for p in plan), plan
+        assert not any(p.startswith("CO-ROUTINE d") for p in plan), plan
+        by_owner = [p for p in plan if "assignments_owner" in p or "sessions_owner" in p]
+        assert by_owner and all("owner_ref=?" in p for p in by_owner), plan
+        assert not [p for p in plan if p.startswith("SCAN") and p.split()[1] in {"assignments", "sessions", "c", "s"}], plan
