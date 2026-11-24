@@ -83,9 +83,10 @@ test("the rail opens a section through what it declared, and reaches its element
 test("a section declares its count to the rail, which a folded rail draws on its icon", async () => {
   const { set } = await mount(Rail);
   const metrics = sections.value[1]!;
-  assert.equal(metrics.count, undefined);
-  const counted = await mount(defineComponent({ setup() { sections = provideRailSections(); return () => h(Fold, { name: "test-feedback", title: "Tampon", icon: "i-fb", count: 3 }); } }));
-  assert.equal(sections.value[0]!.count, 3);
+  assert.equal(metrics.alert, undefined);
+  const counted = await mount(defineComponent({ setup() { sections = provideRailSections().sections; return () => h(Fold, { name: "test-feedback", title: "Tampon", icon: "i-fb", count: 3, tone: "active" }); } }));
+  await new Promise((r) => setTimeout(r));
+  assert.equal(sections.value[0]!.alert?.count, 3);
   counted.unmount();
   await set({ middle: false });
 });

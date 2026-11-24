@@ -64,8 +64,6 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page__rail-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end; box-sizing: border-box; height: var(--sk-head-h); margin: 0 -14px 8px; padding: 0 8px; border-bottom: var(--sk-stroke) solid var(--sk-line); background: var(--sk-docked); }
 .page__close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
 .page__close:hover { background: var(--sk-sunk); }
-.page__tab { position: relative; }
-.page__count { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--sk-ink); color: var(--sk-surface); font: 600 10px/16px var(--sk-font-label); text-align: center; pointer-events: none; }
 .page__gutter { display: none; }
 @media (width > 1100px) {
   .page[data-rail][data-folded] { grid-template-columns: minmax(0, 1fr) 48px; }

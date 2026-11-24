@@ -219,7 +219,7 @@ test("a day's header and a jump's target sit under the header's real bottom, the
   const under = "var(--sk-journal-top, var(--sk-head-bottom, var(--sk-dock-compact)))";
   assert.ok(rule(journal, ".journal__dayhead").includes(`top: ${under}`));
   assert.ok(rule(journal, ".journal__day").includes(`scroll-margin-top: ${under}`));
-  assert.match(rule(journal, ".page__rail .journal"), /--sk-journal-top:\s*45px/);
+  assert.match(rule(journal, ".page__rail .journal"), /--sk-journal-top:\s*var\(--sk-head-h\)/);
   assert.match(rule(sheet("card.css"), ".card-dash .journal"), /--sk-journal-top:\s*var\(--sk-dock-compact\)/);
 });
 
