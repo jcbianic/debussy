@@ -54,23 +54,6 @@ def test_the_terminal_drawing_is_one_still_of_fifteen_rows_in_ascii_within_72_co
     assert all(row == row.rstrip() for row in still["still"])
 
 
-def test_the_console_drawing_is_a_sky_of_19_rows_and_a_lake_of_9_in_ascii_within_100_columns():
-    path = ASSETS / "clair-de-lune.100.txt"
-    assert all(b == 10 or 0x20 <= b <= 0x7E for b in path.read_bytes())
-    pictures = images(path)
-    sky = ["stars", "moon", "earth", "veil"]
-    lake = ["horizon", "water", *(f"rise.{n}" for n in range(9)), *(f"sway.{k}" for k in range(8))]
-    assert list(pictures) == sky + lake
-    assert {n: len(r) for n, r in pictures.items()} == {**dict.fromkeys(sky, 19), **dict.fromkeys(lake, 9)}
-    assert max(len(row) for rows in pictures.values() for row in rows) <= 100
-    assert all(row == row.rstrip() for rows in pictures.values() for row in rows)
-
-
-def test_the_eight_sway_frames_all_differ():
-    pictures = images(ASSETS / "clair-de-lune.100.txt")
-    assert len({"\n".join(pictures[f"sway.{k}"]) for k in range(8)}) == 8
-
-
 # ---- the banner
 
 

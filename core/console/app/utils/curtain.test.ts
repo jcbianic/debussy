@@ -1,87 +1,105 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { RISE_S, curtainArt, curtainHtml } from "./curtain.ts";
+import { curtainHtml } from "./curtain.ts";
 const WORDS = { status: "Debussy redémarre…", slow: "C'est plus long que d'habitude…" };
+const scene = readFileSync(new URL("../assets/brand/clair-de-lune.svg.txt", import.meta.url), "utf8");
 
-const drawing = readFileSync(new URL("../assets/brand/clair-de-lune.100.txt", import.meta.url), "utf8");
+test("the whole curtain in one string: a .curtain, its world hidden from assistive technology and holding the scene as it is", () => {
+  const html = curtainHtml(scene, WORDS);
+  assert.match(html, /^<div class="curtain" data-test="curtain">/);
+  assert.ok(html.includes(`<div class="curtain__world" aria-hidden="true">${scene}</div>`));
+});
 
-test("the drawing the console ships reads: its images by name, the sky 19 rows, the lake 9, and nothing wider than 100", () => {
-  const art = curtainArt(drawing);
-  assert.deepEqual([...art.keys()], ["stars", "moon", "earth", "veil", "horizon", "water", ...Array.from({ length: 9 }, (_, n) => `rise.${n}`), ...Array.from({ length: 8 }, (_, n) => `sway.${n}`)]);
-  for (const [name, rows] of art) {
-    assert.equal(rows.length, /^(stars|moon|earth|veil)$/.test(name) ? 19 : 9, name);
-    assert.ok(rows.every((r) => r.length <= 100), `${name}: 100 columns at most`);
+test("one status, in the cartouche, with the word drawn from the scene's own symbol", () => {
+  const html = curtainHtml(scene, WORDS);
+  assert.equal((html.match(/role="status"/g) ?? []).length, 1);
+  const cartouche = /<div class="curtain__cartouche">[\s\S]*<\/div>/.exec(html)![0];
+  assert.match(cartouche, /<svg class="curtain__word" viewBox="0 0 34 8"[^>]*><use href="#curtain-word"\/><\/svg>/);
+  assert.match(cartouche, /<p class="curtain__status" role="status">Debussy redémarre…<\/p>/);
+  assert.match(cartouche, /<p class="curtain__slow">C'est plus long que d'habitude…<\/p>/);
+  assert.ok(html.indexOf("curtain__world") < html.indexOf("curtain__cartouche"));
+});
+
+test("the status says what is going on: what the caller names, and nothing of the other words", () => {
+  const html = curtainHtml(scene, { ...WORDS, status: "Debussy démarre…" });
+  assert.match(html, /role="status">Debussy démarre…</);
+  assert.ok(!html.includes("redémarre"));
+});
+
+test("the status and the slow line are escaped", () => {
+  const html = curtainHtml(scene, { status: "a <b> & c", slow: "<i>" });
+  assert.match(html, /role="status">a &lt;b&gt; &amp; c</);
+  assert.match(html, /curtain__slow">&lt;i&gt;</);
+});
+
+// The motion is read from the stylesheet as text: it is declared once, in the block that applies only without a preference for less.
+const css = readFileSync(new URL("../assets/css/components/curtain.css", import.meta.url), "utf8");
+const START = "@media (prefers-reduced-motion: no-preference) {";
+
+/** The text of the `no-preference` block (its braces balanced), and what lies outside it. */
+function split(text: string): { motion: string; rest: string } {
+  const from = text.indexOf(START);
+  assert.ok(from >= 0, "the motion lives in one @media (prefers-reduced-motion: no-preference) block");
+  let depth = 0;
+  let to = from + START.length - 1;
+  for (let i = to; i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    if (text[i] === "}" && --depth === 0) { to = i; break; }
+  }
+  return { motion: text.slice(from, to + 1), rest: text.slice(0, from) + text.slice(to + 1) };
+}
+
+/** Every `selector { body }` of a flat stylesheet, comments out (the keyframes' inner blocks are read as rules too: fine here). */
+function rules(text: string): { selector: string; body: string }[] {
+  const flat = text.replace(/\/\*[\s\S]*?\*\//g, "");
+  return [...flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1]!.trim(), body: m[2]! }));
+}
+
+test("every translation lands on whole pixels of the scene: 0, or a whole number of --sk-px", () => {
+  const { motion } = split(css);
+  const moves = [...motion.matchAll(/(?:^|[\s;{])(?:translate|transform)\s*:\s*([^;}]+)/g)].map((m) => m[1]!);
+  assert.ok(moves.length >= 10, `the keyframes translate (found ${moves.length})`);
+  for (const move of moves) {
+    // take out the whole-pixel values and the functions that carry them: nothing numeric may remain
+    const left = move.replace(/-?calc\(-?\d+ \* var\(--sk-px\)\)/g, "").replace(/translate[XY]?\(|[(),\s]|\b0\b/g, "");
+    assert.equal(left, "", `a translation between two pixels: ${move}`);
   }
 });
 
-test("an image starts at its @name line and runs to the next; the rows keep their margin", () => {
-  const art = curtainArt("@a\n  x\ny\n@b\nz\n");
-  assert.deepEqual([...art], [["a", ["  x", "y"]], ["b", ["z"]]]);
+test("every animation of a layer steps: never a position between two pixels", () => {
+  const layers = rules(css).filter((r) => /curtain__layer/.test(r.selector) && /(^|[\s;])animation\s*:/.test(r.body));
+  assert.ok(layers.length >= 6, `the layers that move are declared (found ${layers.length})`);
+  for (const r of layers) {
+    const decl = /(?:^|[\s;])animation\s*:([^;]*)/.exec(r.body)![1]!;
+    assert.match(decl, /steps\(|step-end/, `${r.selector} animates smoothly: ${decl}`);
+  }
 });
 
-const small = curtainArt(drawing);
-
-test("the whole curtain in one string: a pre per image, the scene hidden from assistive technology, one status", () => {
-  const html = curtainHtml(small, WORDS);
-  assert.equal((html.match(/<pre\b/g) ?? []).length, small.size);
-  for (const name of small.keys()) assert.ok(html.includes(`data-image="${name}"`), name);
-  const scene = /<div class="curtain__scene"[^>]*>/.exec(html)![0];
-  assert.match(scene, /aria-hidden="true"/);
-  assert.equal((html.match(/role="status"/g) ?? []).length, 1);
-  assert.match(html, /<p class="curtain__status" role="status">Debussy redémarre…<\/p>/);
-  assert.match(html, /data-test="curtain"/);
-  assert.match(html, /curtain__word[^>]*>debussy</);
-  assert.match(html, /curtain__slow[^>]*>C'est plus long que d'habitude…</);
+test("outside the no-preference block, no layer and no reflection animates: reduced motion shows the still image with no rule to undo", () => {
+  const { rest } = split(css);
+  for (const r of rules(rest)) {
+    if (/curtain__layer|curtain__reflection/.test(r.selector)) {
+      assert.ok(!/animation/.test(r.body), `${r.selector} animates outside the no-preference block`);
+    }
+  }
 });
 
-test("the sky rises in one block: the moon and its earthshine, between the stars and the veil", () => {
-  const html = curtainHtml(small, WORDS);
-  const at = (name: string) => html.indexOf(`data-image="${name}"`);
-  assert.ok(at("stars") < at("moon") && at("moon") < at("earth") && at("earth") < at("veil"));
-  assert.ok(at("veil") < at("horizon") && at("horizon") < at("water") && at("water") < at("rise.0") && at("rise.8") < at("sway.0"));
-  assert.match(html, /<div class="curtain__moon" style="--sk-from:[\d.]+%">\s*<pre[^>]*data-image="moon"[\s\S]*?data-image="earth"[\s\S]*?<\/div>/);
+test("only the layers that move are promoted to a layer of their own", () => {
+  const promoted = rules(css).filter((r) => /will-change/.test(r.body)).map((r) => r.selector).join(" ");
+  assert.match(promoted, /--moon/);
+  assert.match(promoted, /--clouds/);
+  assert.match(promoted, /--boat/);
+  assert.match(promoted, /--shoot/);
+  assert.ok(!/--frame|--twinkle|--back|--mid|--front/.test(promoted));
 });
 
-test("the veil is made of spans, one per run of characters, so that the clouds hide the moon; no other image is", () => {
-  const veil = /<pre[^>]*data-image="veil"[^>]*>([\s\S]*?)<\/pre>/.exec(curtainHtml(new Map([["veil", ["a bb", "  ccc"]]]), WORDS))![1]!;
-  assert.equal(veil, "<span>a</span> <span>bb</span>\n  <span>ccc</span>");
-  const moon = /<pre[^>]*data-image="moon"[^>]*>([\s\S]*?)<\/pre>/.exec(curtainHtml(new Map([["moon", ["a b"]]]), WORDS))![1];
-  assert.equal(moon, "a b");
-});
-
-test("what the drawing holds is escaped", () => {
-  const html = curtainHtml(new Map([["stars", ["<&>"]], ["veil", ["<&>"]]]), WORDS);
-  assert.ok(html.includes("&lt;&amp;&gt;"));
-  assert.ok(!html.includes("<&"));
-});
-
-test("the moon climbs to its place in 2 to 3 seconds, and the reflection sways after that", () => {
-  assert.ok(RISE_S >= 2 && RISE_S <= 3, `${RISE_S} s`);
-  const html = curtainHtml(small, WORDS);
-  const delay = (name: string) => Number(new RegExp(`data-image="${name}" style="--sk-at:([\\d.]+)s`).exec(html)![1]);
-  const rises = Array.from({ length: 9 }, (_, n) => delay(`rise.${n}`));
-  assert.equal(rises[0], 0);
-  rises.forEach((at, n) => n && assert.ok(at >= rises[n - 1]!, `rise.${n} no sooner than rise.${n - 1}`));
-  assert.ok(rises[8]! > rises[3]! && rises[8]! < RISE_S, "the last rows come late, before the moon is up");
-  for (let k = 0; k < 8; k++) assert.equal(delay(`sway.${k}`), Number((RISE_S + (k * 19) / 8).toFixed(3)));
-});
-
-test("the moon starts already risen: a part of it shows over the horizon when the curtain appears, not all of it", () => {
-  const rows = small.get("moon")!, top = rows.findIndex((r) => r.trim()), height = rows.length - 1 - [...rows].reverse().findIndex((r) => r.trim()) - top + 1;
-  const from = Number(/class="curtain__moon" style="--sk-from:([\d.]+)%/.exec(curtainHtml(small, WORDS))![1]);
-  const shown = rows.length - top - (from / 100) * rows.length;   // rows of the moon over the horizon at the start
-  assert.ok(shown >= 0.2 * height && shown <= 0.6 * height, `${shown.toFixed(1)} of ${height} rows`);
-});
-
-test("the size of the scene is told to the CSS: its columns and its rows", () => {
-  assert.match(curtainHtml(small, WORDS), /class="curtain__scene"[^>]*style="--sk-cols:100;--sk-rows:28"/);
-});
-
-test("the status says what is going on: a restart by default, what the caller names otherwise, escaped", () => {
-  assert.match(curtainHtml(small, WORDS), /role="status">Debussy redémarre…</);
-  const html = curtainHtml(small, { ...WORDS, status: "Debussy démarre…" });
-  assert.match(html, /<p class="curtain__status" role="status">Debussy démarre…<\/p>/);
-  assert.ok(!html.includes("redémarre"));
-  assert.match(curtainHtml(small, { ...WORDS, status: "a <b> & c" }), /role="status">a &lt;b&gt; &amp; c</);
+test("the slow line grows the cartouche by a line, 8 s after the delay, and the failed state swaps the cartouches", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../assets/css/components/curtain.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.curtain__slow\s*{[^}]*animation:[^;}]*curtain-grow[^;}]*calc\(var\(--sk-curtain-lag\) \+ 8s\)/);
+  assert.match(css, /@keyframes curtain-grow\s*{[^}]*max-height:\s*0/);
+  assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain \.curtain__cartouche\s*{[^}]*display:\s*none/);
+  assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain__world\s*{[^}]*opacity:\s*0\.45/);
+  assert.match(css, /\.curtain,\s*\.curtain-failed\s*{[^}]*--sk-px/);
 });

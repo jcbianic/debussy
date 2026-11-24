@@ -1,57 +1,114 @@
-/* The curtain: what every page shows while the console cannot reach its server (a restart, an update). The moon, already part risen, climbs over a lake in
-   2.5 s, then its reflection sways. The drawing is a set of images (utils/curtain.ts, assets/brand/clair-de-lune.100.txt), one per
-   colour class, stacked on the same origin; all the motion is here, so that the cold-start template (no JS) moves the same.
-   Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: tokens only. */
-.curtain {
+/* The curtain: what every page shows while the console cannot reach its server (a restart, an update). A pixel-art moonlit lake covers the
+   window: the scene (utils/curtain.ts, assets/brand/clair-de-lune.svg.txt, written by scripts/curtain/) is 480 x 432 pixels of its own, drawn
+   at a whole scale and cropped around the moon, never stretched. This file holds what the scene does not: the scale, the cartouche, the states. The cold-start template (no JS) draws the same.
+   Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: theme/curtain.css. */
+.curtain, .curtain-failed {
   --sk-curtain-lag: 300ms;
-  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  background: var(--sk-ground); color: var(--sk-ink); font-family: var(--sk-font-mono);
+  /* The scale: the smallest whole number of pixels per pixel of the scene that covers the window, 2 at least. */
+  /* stylelint-disable-next-line declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
+  --sk-sw: max(round(up, 100vw, 480px), round(up, calc(100vh * 480 / 432), 480px), 960px);
+  --sk-px: calc(var(--sk-sw) / 480);
+}
+.curtain {
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden; overflow: clip;
+  background: var(--sk-curtain-night); color: var(--sk-curtain-status); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   animation: curtain-in 200ms linear var(--sk-curtain-lag) backwards;
 }
+@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed { --sk-px: 3px; } }
 .curtain-leave-active { transition: opacity 200ms ease; }
 .curtain-leave-to { opacity: 0; }
 
-/* The scene's size: the whole drawing in 92 % of the width and 70 % of the height, 18 px at most (a cell is 0.602 em wide, a row 1.15 em). */
-.curtain__scene { width: calc(var(--sk-cols) * 1ch); font-size: max(5px, min(calc(92vw / (var(--sk-cols) * 0.602)), calc(70vh / (var(--sk-rows) * 1.15)), 18px)); line-height: 1.15; }
-.curtain__sky { position: relative; overflow: hidden; height: calc(var(--sk-sky) * 1.15em); }
-.curtain__lake { position: relative; height: calc(var(--sk-lake) * 1.15em); }
-.curtain__art { position: absolute; inset: 0 auto auto 0; margin: 0; font: inherit; white-space: pre; }
+/* The world: placed on whole pixels, the focal point (240, 255) at 50 % of the width and 45 % of the height, never leaving a gap. */
+.curtain__world {
+  position: absolute; width: var(--sk-sw); height: calc(var(--sk-sw) * 432 / 480);
+  left: round(clamp(calc(100vw - var(--sk-sw)), calc(50vw - 240 * var(--sk-px)), 0px), 1px);
+  top: round(clamp(calc(100vh - var(--sk-sw) * 432 / 480), calc(45vh - 255 * var(--sk-px)), 0px), 1px);
+}
+.curtain__defs { position: absolute; width: 0; height: 0; }
+.curtain__layer {
+  position: absolute; overflow: visible; shape-rendering: crispEdges;
+  left: calc(var(--sk-x) * var(--sk-px)); top: calc(var(--sk-y) * var(--sk-px));
+  width: calc(var(--sk-w) * var(--sk-px)); height: calc(var(--sk-h) * var(--sk-px));
+}
+.curtain__layer path, .curtain__defs path { fill: none; stroke-width: 1; }
+.curtain__night { stroke: var(--sk-curtain-night); }
+.curtain__haze { stroke: var(--sk-curtain-haze); }
+.curtain__ink { stroke: var(--sk-curtain-ink); }
+.curtain__shine { stroke: var(--sk-curtain-shine); }
+.curtain__moon { stroke: var(--sk-curtain-moon); }
+.curtain__accent { stroke: var(--sk-curtain-accent); }
+.curtain__star { stroke: var(--sk-curtain-star); }
+.curtain__sea { stroke: var(--sk-curtain-sea); }
 
-/* The moon climbs in one soft ease-out glide, from a start already part over the horizon (--sk-from: a share of the sky's height) to its
-   place: 2.5 s (RISE_S in utils/curtain.ts, which times the reflection to it). */
-.curtain__moon { position: absolute; inset: 0; animation: curtain-moon 2.5s cubic-bezier(0.33, 1, 0.68, 1) var(--sk-curtain-lag) backwards; }
-@keyframes curtain-moon { from { transform: translateY(var(--sk-from)); } }
+/* Still: only the first image of each flip-book shows, the stars' flash and the shooting star wait for the motion. */
+.curtain__layer--frame:not(.curtain__layer--rest), .curtain__layer--twinkle, .curtain__layer--shoot { visibility: hidden; }
 
-.curtain__art--stars { color: var(--sk-ink2); }
-.curtain__art--moon { color: var(--sk-ink); }
-.curtain__art--earth, .curtain__art--horizon, .curtain__art--water { color: var(--sk-ink3); }
-.curtain__art--veil { color: color-mix(in sRGB, var(--sk-ink3) 75%, var(--sk-ground)); }
-.curtain__art--veil span { background: var(--sk-ground); }   /* the clouds hide what is behind them: the moon */
-.curtain__art--rise, .curtain__art--sway { color: var(--sk-ink2); visibility: hidden; }
+/* Motion: all of it here, so that under reduced motion nothing is declared and the still image above is what shows. Every move is by whole pixels
+   of the scene (steps(), step-end, translations in whole --sk-px): a pixel never sits between two. Only the small layers that move are promoted. */
+@media (prefers-reduced-motion: no-preference) {
+  /* The scene loops: it is shown only while the server is out of reach, and it is the one place the console loops (AGENTS.md). */
+  /* stylelint-disable declaration-property-value-disallowed-list -- the curtain scene: stars, flip-books, boat, clouds and shooting star loop while the server is out of reach */
+  .curtain__layer--moon { will-change: transform; animation: curtain-rise 2.5s step-end var(--sk-curtain-lag) backwards; }
+  .curtain__reflection { animation: curtain-reflection 2.5s step-end var(--sk-curtain-lag) backwards; }
+  .curtain__layer--frame { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite; }
+  .curtain__layer--twinkle { animation: curtain-twinkle var(--sk-period) step-end infinite; }
+  .curtain__layer--clouds { will-change: transform; animation: curtain-drift 720s steps(480) infinite; }
+  .curtain__layer--shoot { will-change: transform; visibility: visible; opacity: 0; animation: curtain-shoot 17s steps(42) calc(var(--sk-curtain-lag) + 5s) infinite; }
+  .curtain__layer--boat { will-change: transform; animation: curtain-bob 3.2s step-end infinite; }
+  /* stylelint-enable declaration-property-value-disallowed-list */
 
-/* The reflection grows a row at a time (rise.n shows from --sk-at, each holds the rows of the one before), the last gives way at 2.5 s to the
-   sway: eight images, one after the other, which turn in 19 s. */
-.curtain__art--rise { animation: curtain-swap var(--sk-len) steps(1, end) calc(var(--sk-curtain-lag) + var(--sk-at)) forwards; }
-/* stylelint-disable-next-line declaration-property-value-disallowed-list -- the one loop: the reflection's sway, for as long as the server is away */
-.curtain__art--sway { animation: curtain-sway 19s steps(1, end) calc(var(--sk-curtain-lag) + var(--sk-at)) infinite; }
-@keyframes curtain-swap { from { visibility: visible; } to { visibility: hidden; } }
-@keyframes curtain-sway { 0% { visibility: visible; } 12.5%, 100% { visibility: hidden; } }
+  @keyframes curtain-rise {
+    0% { transform: translateY(calc(44 * var(--sk-px))); animation-timing-function: steps(12); }
+    10% { transform: translateY(calc(32 * var(--sk-px))); animation-timing-function: steps(9); }
+    20% { transform: translateY(calc(23 * var(--sk-px))); animation-timing-function: steps(11); }
+    35% { transform: translateY(calc(12 * var(--sk-px))); animation-timing-function: steps(8); }
+    55% { transform: translateY(calc(4 * var(--sk-px))); animation-timing-function: steps(4); }
+    80% { transform: translateY(calc(0 * var(--sk-px))); }
+    100% { transform: translateY(0); }
+  }
+  /* The reflection grows in four steps. */
+  @keyframes curtain-reflection { 0% { opacity: 0; } 40% { opacity: 0.35; } 70% { opacity: 0.7; } }
+  /* A flip-book of four slots: its image shows in the first quarter of its period, from its own start (--sk-at = rank x slot). */
+  @keyframes curtain-frame { 0% { visibility: visible; } 25% { visibility: hidden; } 100% { visibility: hidden; } }
+  /* A star flashes on the 3rd and the 5th slot of 8. */
+  @keyframes curtain-twinkle { 0% { visibility: hidden; } 37.5% { visibility: visible; } 50% { visibility: hidden; } 62.5% { visibility: visible; } 75% { visibility: hidden; } 100% { visibility: hidden; } }
+  @keyframes curtain-drift { to { transform: translateX(calc(-480 * var(--sk-px))); } }
+  @keyframes curtain-shoot {
+    0% { opacity: 1; transform: translate(0, 0); }
+    3.4% { opacity: 1; transform: translate(calc(-84 * var(--sk-px)), calc(42 * var(--sk-px))); }
+    3.5%, 100% { opacity: 0; }
+  }
+  @keyframes curtain-bob { 50% { transform: translateY(calc(1 * var(--sk-px))); } }
+}
 
-.curtain__word { margin: 14px 0 0; padding-left: 0.35em; font-size: 13px; line-height: 1; letter-spacing: 0.35em; color: var(--sk-ink); }
-.curtain__status { margin: 0; font-size: 13px; color: var(--sk-ink2); }
-.curtain__slow { margin: 0; font-size: 12px; color: var(--sk-ink2); animation: curtain-in 400ms linear calc(var(--sk-curtain-lag) + 8s) backwards; }
+/* The cartouche: the word on the scene's own grid, the status in real text. Opaque, so that it reads over any crop. */
+.curtain__cartouche {
+  position: absolute; left: 0; right: 0; bottom: max(7vh, calc(10 * var(--sk-px))); margin: auto; width: max-content; max-width: calc(100vw - 32px);
+  box-sizing: border-box; display: grid; justify-items: center; text-align: center;
+  padding: calc(5 * var(--sk-px)) calc(9 * var(--sk-px)) calc(4 * var(--sk-px));
+  background: var(--sk-curtain-night); border: var(--sk-px) solid var(--sk-curtain-haze); box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-night), 0 0 0 calc(2 * var(--sk-px)) var(--sk-curtain-haze);
+}
+.curtain__word { width: calc(34 * var(--sk-px)); height: calc(8 * var(--sk-px)); margin-bottom: calc(3 * var(--sk-px)); shape-rendering: crispEdges; fill: none; stroke: var(--sk-curtain-word); stroke-width: 1; }
+.curtain__status { margin: 0; font-size: 13px; color: var(--sk-curtain-status); }
+.curtain__slow { margin: calc(2 * var(--sk-px)) 0 0; overflow: hidden; font-size: 12px; color: var(--sk-curtain-status); animation: curtain-grow 400ms linear calc(var(--sk-curtain-lag) + 8s) backwards; }
 @keyframes curtain-in { from { opacity: 0; } }
+/* The slow line adds a line to the cartouche 8 s in: its height from 0, then it fades in; no room is kept for it before. */
+@keyframes curtain-grow { 0% { max-height: 0; margin-top: 0; opacity: 0; } 40% { max-height: 4em; margin-top: calc(2 * var(--sk-px)); opacity: 0; } 100% { max-height: 4em; opacity: 1; } }
+@media (max-height: 520px) { .curtain__cartouche { bottom: 4vh; padding: calc(3 * var(--sk-px)) calc(8 * var(--sk-px)); } }
 
-/* Failed: nothing answered for 3 minutes; the drawing stops, and the Director may try again. */
+/* Failed: nothing answered for 3 minutes; the scene stops and dims, and a cartouche drawn by Vue (Curtain.vue) takes the place of the waiting one. */
 .curtain-host[data-state="failed"] .curtain * { animation-play-state: paused; }
-.curtain-host[data-state="failed"] .curtain__status, .curtain-host[data-state="failed"] .curtain__slow { visibility: hidden; }
-.curtain-failed { position: fixed; inset: auto 0 10vh; z-index: 1001; display: grid; justify-items: center; gap: 10px; text-align: center; color: var(--sk-ink); font-family: var(--sk-font-ui); }
+.curtain-host[data-state="failed"] .curtain__world { opacity: 0.45; }
+.curtain-host[data-state="failed"] .curtain .curtain__cartouche { display: none; }
+.curtain__cartouche.curtain-failed { position: fixed; z-index: 1001; gap: calc(3 * var(--sk-px)); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
+.curtain-failed .curtain__word { margin-bottom: 0; }
+.curtain-failed .curtain__retry { background: var(--sk-curtain-word); color: var(--sk-curtain-night); }
 .curtain-failed p { margin: 0; font-size: 14px; }
 
-/* Reduced motion: no movement. The moon is in place, the reflection still, and the curtain comes and goes with a clean cut. */
+/* Reduced motion: the curtain comes and goes with a clean cut. */
 @media (prefers-reduced-motion: reduce) {
   .curtain, .curtain__slow { animation-duration: 0s; }
   .curtain-leave-active { transition: none; }
-  .curtain__moon, .curtain__art--rise, .curtain__art--sway { animation: none; }
-  .curtain__art--sway[data-image="sway.0"] { visibility: visible; }
 }
+/* Forced colours: the system's, whatever the roles. */
+@media (forced-colors: active) { .curtain__layer path, .curtain__defs path { stroke: CanvasText; } }
