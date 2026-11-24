@@ -415,6 +415,7 @@ class World:
             held=lambda id: self.cards.held(id),
             purge=lambda id: self.cards.purge(id),
             served=lambda id: self.served(id),
+            entered=lambda board, state, since: self.cards.entered(board, state, since),
             clock=clock,
             ids=self.registry,
         )

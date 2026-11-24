@@ -227,6 +227,9 @@ class State:
     )
     demandable: tuple[str, ...] = ()  # the artifact types the Director may demand for the entry into it (ADR 0044, D4); none: none
     sort: Sort = Sort()  # the order of the cards the board shows at it (card 84); the default: newest first
+    steward_relieve_after: int = (
+        0  # cards entered since its birth after which its stage steward is relieved (ADR 0042, D5 amended); 0: none
+    )
 
 
 @dataclass(frozen=True)

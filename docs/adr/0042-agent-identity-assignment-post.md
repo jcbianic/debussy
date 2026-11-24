@@ -191,3 +191,15 @@ siens. Un fichier d'agent devenu invalide n'arrête que les naissances. Mesuré 
 `--disallowedTools` et `--plugin-dir` changés sont appliqués ; `--append-system-prompt` (et `-file`) est **ignoré**, le prompt système
 ajouté reste celui de la naissance de la session. Les instructions d'un agent ne changent donc que pour une session nouvelle
 (renouvellement, relève), comme avant.
+
+## Amendement (2026-11-24, carte 145 « Relève au compte »)
+
+**D5 bis. Un stage steward peut aussi être relevé au bout de N cartes.** À côté du seuil de contexte, un état qui nomme un stage steward
+peut dire `steward_relieve_after = N` (un entier d'au moins 1 ; absent : pas de relève au compte, comme avant ; refusé sans `steward`).
+La session d'un stage steward est alors comptée en **cartes entrées dans l'état depuis la naissance de son affectation** (une carte qui
+revient compte à chaque entrée) : à la N-ième ou au-delà, la même passe de relève que celle du seuil la relève, au repos (jamais
+pendant un run), avec la même passation écrite au journal du board ; la relève née repart de zéro. Le premier critère atteint relève :
+le seuil de contexte continue de jouer. Deux différences avec le seuil : la relève au compte n'attend pas un message en attente (la
+session n'est pas « pleine », la carte suivante irait sinon à l'ancienne), et son périmètre est le stage steward seul (ni la garde, ni
+les conversations du Board Steward). Les cartes entrées avant la naissance de l'affectation, la première de la toute première
+affectation comprise, ne sont pas comptées.
