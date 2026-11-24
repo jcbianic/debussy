@@ -7,7 +7,9 @@
 // field in line, under it. A click on a number marks that unit, shift-click on a second number or « + » marks the range from it, a drag from a
 // number or a « + » marks the units it passes over (pressing on the text starts nothing, so selecting and copying stay as they are); the marked
 // units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
-// « + » is always shown. Every listener is on the table: none on `window`. The comment is emitted (`comment`, `{ line, end_line }`), the buffer
+// « + » is always shown. Selecting text does as much in both views (`trackCardTextSelection`): a button « Commenter » near the end of the selection,
+// in the last unit it touches, opens the field on the units touched; a selection alone opens nothing, so copying stays as it is. Every listener of the
+// gestures is on the table: none on `window` (the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line }`), the buffer
 // is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
 // buffer, « En attente », edited and deleted in place: `amend`, `discard`, by their place in the buffer): both views show the same threads. One
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
@@ -28,6 +30,9 @@ const start = ref<CardUnit | null>(null);   // the last unit marked alone: where
 const range = ref<Range | null>(null);   // the lines marked, tinted
 const composing = ref(false);   // the field is open under the unit of the range's last line
 const dragging = ref(false);
+const root = ref<HTMLElement | null>(null);
+const { picked, clear: unpick } = trackCardTextSelection(root, computed(() => margin.value && !composing.value));
+let fromPick = false;   // the range marked is the selection's: it goes with it
 let before: { range: Range | null; composing: boolean } | null = null;   // what was there when the drag began, put back if it is cancelled
 let opens = false;   // the drag began on a « + »: a range it marks opens the field
 let travelled = false;   // the drag left its first unit: it marks a range
@@ -57,6 +62,28 @@ const unitOf = (el: Element | null): CardUnit | null => {
   return at ? { from: Number(at.getAttribute("data-from")), to: Number(at.getAttribute("data-to")) } : null;
 };
 const alone = (u: CardUnit) => !!range.value && range.value.line === u.from && range.value.end_line === u.to;
+watch(picked, (p) => {
+  if (p) { range.value = { line: p.line, end_line: p.end_line }; fromPick = true; }
+  else if (fromPick && !composing.value) { range.value = null; fromPick = false; }
+});
+/** The unit the button sits in: the one that holds the last line picked. */
+const askAt = computed(() => (picked.value ? units.value[cardUnitAt(units.value, picked.value.end_line)]?.from ?? null : null));
+const askLabel = computed(() => {
+  const p = picked.value;
+  return !p ? "" : p.end_line > p.line ? t("card.review.commentLines", { from: p.line, to: p.end_line }) : t("card.diff.commentLine", { line: p.line });
+});
+/** A click on « Commenter »: the field opens on the units the selection touched, and the selection goes. */
+function pick() {
+  const p = picked.value;
+  if (!p) return;
+  const first = units.value[cardUnitAt(units.value, p.line)];
+  start.value = first ?? null;
+  range.value = { line: p.line, end_line: p.end_line };
+  fromPick = false;
+  composing.value = true;
+  unpick();
+  document.getSelection()?.removeAllRanges();
+}
 function close() { range.value = null; start.value = null; composing.value = false; }
 /** A click on a number: that unit marked (again: unmarked); with shift, the range from the last one marked alone. The field, if open, follows. */
 function mark(u: CardUnit, e: MouseEvent) {
@@ -132,7 +159,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
 </script>
 
 <template>
-  <section class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="{ '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="{ '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
     <header class="source__head">
       <UIcon name="i-lucide-file-text" class="icon-s" />
       <b class="source__name mono">{{ deposit.name }}</b>
@@ -143,6 +170,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <template #unit="x">
         <CardTextUnit :unit="x" :margin="margin" :marked="inRange(x)" :noted="covered(x)" @press="(e, plus) => down(x, e, plus)" @mark="(e) => clicked(() => mark(x, e))" @ask="(e) => clicked(() => ask(x, e))">
           <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
+          <button v-if="picked && askAt === x.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
           <template v-if="shown(x.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
           </template>
@@ -152,6 +180,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
     <div v-else class="source__table source__table--lines" role="table">
       <CardTextUnit v-for="x in rows" :key="x.u.from" :unit="x.u" :margin="margin" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="kind(x.text)" @press="(e, plus) => down(x.u, e, plus)" @mark="(e) => clicked(() => mark(x.u, e))" @ask="(e) => clicked(() => ask(x.u, e))">
         <code>{{ x.text || " " }}</code>
+        <button v-if="picked && askAt === x.u.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
         <template v-if="shown(x.u.from)" #notes>
           <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
         </template>

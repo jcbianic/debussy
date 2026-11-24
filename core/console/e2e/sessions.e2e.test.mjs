@@ -5561,10 +5561,15 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   await row(3).hover();
   await add(3).click();
   await comment("Ce paragraphe.");
-  await row(6).hover();
-  await add(6).click();
-  await row(7).hover();
-  await add(7).click({ modifiers: ["Shift"] });
+  // the list: a drag of the mouse from « un » to « deux » offers « Commenter », and nothing opens before the click
+  const [from, to] = [await row(6).locator("li, .md").first().boundingBox(), await row(7).locator("li, .md").first().boundingBox()];
+  await page.mouse.move(from.x + 4, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await page.locator("[data-test=source-ask]").waitFor();
+  assert.equal(await page.locator("[data-test=source-composer]").count(), 0, "a selection alone opens no field");
+  await page.click("[data-test=source-ask]");
   await comment("Cette liste.");
   assert.equal(await page.locator("[data-test=card-buffered]").count(), 3);
   assert.equal(posts.length, 0, "nothing is sent by itself");
