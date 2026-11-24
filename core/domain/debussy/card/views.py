@@ -7,10 +7,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from debussy.agent import AssignmentView
-from debussy.artifact import ArtifactView, ProofView
+from debussy.artifact import ArtifactView, Mark, ProofView
 from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
@@ -236,18 +236,26 @@ class Written(View):
 
 
 class Comment(BaseModel):
-    """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a verdict (`validated`,
-    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), or a range of lines (`end_line`, from `line` to the
+    """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a mark (`conform` or
+    `adjust`, the Director's alone), or both; the former key `validated` is refused, with a word that points to `mark`; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), or a range of lines (`end_line`, from `line` to the
     file's end), a text; on a box of a
-    dag (`box`: its id, `line` 0, no verdict), a text, which sends nothing and settles nothing."""
+    dag (`box`: its id, `line` 0, no mark), a text, which sends nothing and settles nothing."""
 
     artifact: int
     text: str = ""
-    validated: bool = False
+    mark: Mark | None = None
     line: int = Field(default=0, ge=0)
     box: str = ""
     files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
     end_line: int | None = Field(default=None, ge=1)  # the last line of a range that starts at `line`
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_validated(cls, data: object) -> object:
+        """The former key `validated` is no longer a mark: refused, so that a console in cache or an old `--batch` does not lose it."""
+        if isinstance(data, dict) and "validated" in data:
+            raise ValueError("`validated` n'existe plus : une appréciation s'écrit `mark`, `conform` ou `adjust`")
+        return data
 
 
 class Commented(View):
@@ -323,7 +331,8 @@ class VersionView(View):
     decision: DecisionTaken | None = None
     commit: str = ""  # captures: the commit the version is (full hash) and its date; empty on a version from before
     commit_at: str = ""
-    validated: int = 0  # captures: how many of its keys and configs the Director validated at this commit
+    conform: int = 0  # captures: how many of its keys and configs the Director last marked `conform` at this commit
+    adjust: int = 0  # … and `adjust`
     proofs: list[
         ProofView
     ] = []  # captures: what the version proves, key by key and config by config, each with its two sides (a missing side is None)

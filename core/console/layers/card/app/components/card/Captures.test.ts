@@ -79,7 +79,7 @@ test("a config is validated or commented, put in the buffer, one item each, and 
   click(find("[data-test=card-buffer-add]"));
   await Promise.resolve();
   assert.equal(emitted.buffer!.length, 1);
-  assert.deepEqual(emitted.buffer![0]![0], { artifact: 22, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "Trop sombre.", validated: true });
+  assert.deepEqual(emitted.buffer![0]![0], { artifact: 22, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "Trop sombre.", mark: "conform" });
   assert.equal((find("[data-test=card-buffer-add]") as HTMLButtonElement).disabled, true);   // the draft went to the buffer
   click(findAll(".card-config")[1]!);
   await Promise.resolve();
@@ -107,9 +107,9 @@ test("the footer counts the buffer and names whom it sends to; empty, it cannot 
 test("what was sent is shown, not editable: a validated state, the version's count, and the comments of both sides", async () => {
   const shelf = structuredClone(CAPTURES);
   const v = shelf.versions[0]!;
-  v.validated = 1;
-  v.proofs[0]!.validated = true;
-  v.proofs[0]!.after!.comments = [{ text: "Le bandeau déborde.", validated: false, at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "" }];
+  v.conform = 1;
+  v.proofs[0]!.mark = "conform";
+  v.proofs[0]!.after!.comments = [{ id: 1, text: "Le bandeau déborde.", mark: null, at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "" }];
   const { find } = await mount(Captures, { ...props, shelf });
   assert.match(find("[data-test=card-validated]")!.textContent!, /validée/i);
   assert.match(find("[data-test=card-validated-count]")!.textContent!, /1 \/ 3/);

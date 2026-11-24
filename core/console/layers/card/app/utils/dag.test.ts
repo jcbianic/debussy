@@ -153,7 +153,7 @@ test("a box's bar has a mark per question, by the draft when there is one and by
   assert.equal(cardDagDrafted(draft), 1);
 });
 
-const said = (text: string, at: string) => ({ text, validated: false, line: 0, end_line: 0, anchor: "", at, actor: "director", actor_name: "Directeur" });
+const said = (text: string, at: string) => ({ id: 1, text, mark: null, line: 0, end_line: 0, anchor: "", at, actor: "director", actor_name: "Directeur" });
 
 test("the thread of a box tells its send, then the Director's comments, in time order", () => {
   const sent = node("b", "done", 1, ["a"], { progress: "sent", questions: [q("b1", true, "2026-11-20T09:12:00"), q("b2", true, "2026-11-20T09:12:00")], comments: [said("Plus tard.", "2026-11-20T09:30:00"), said("Avant.", "2026-11-20T09:05:00")] });

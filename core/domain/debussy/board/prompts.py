@@ -79,7 +79,8 @@ CAPTURES = (
     " déclaré dans `axes`) que pour une capture hors du flux que le Directeur a demandée. En tête du manifeste, `commit` dit le commit où"
     " les captures sont prises, tel que tu le déclares : deux dépôts au même commit sont une seule version, un commit nouveau en ouvre"
     " une autre ; sans `commit`, chaque dépôt est sa propre version. Le Directeur commente une capture ; chaque"
-    " commentaire t'est dit par un message."
+    " commentaire t'est dit par un message. Corriger des écrans, c'est redéposer tout le flux des captures au nouveau commit : un commit nouveau"
+    " ouvre une nouvelle version, et un dépôt partiel laisserait manquer les écrans conformes."
 )
 
 

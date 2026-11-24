@@ -105,6 +105,7 @@ from typing import Annotated, Any
 import typer
 from pydantic import TypeAdapter, ValidationError
 
+from debussy.artifact import Mark
 from debussy.card import (
     Answer,
     Answered,
@@ -1022,32 +1023,31 @@ def comment(
         int | None,
         typer.Option("--end-line", help="With --line, the last line of a range of lines of the artifact's text (not before --line)."),
     ] = None,
-    validate: Annotated[
-        bool, typer.Option("--validate", help="Validate the capture's key and config at its commit (the Director alone).")
-    ] = False,
+    mark: Annotated[
+        Mark | None,
+        typer.Option("--mark", help="Mark the capture's key and config at its commit: conform or adjust (the Director alone)."),
+    ] = None,
     box: Annotated[
         str, typer.Option("--box", help="The id of a box of a dag the comment is on: it sends nothing and settles nothing.")
     ] = "",
     batch: Annotated[
         Path | None,
-        typer.Option(
-            "--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, validated, line, end_line, box}."
-        ),
+        typer.Option("--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, mark, line, end_line, box}."),
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment an artifact deposited on a card: a capture, and validate it (a text, --validate, or both), or a line or a range of lines of a file's text (--line, --end-line), or a box of a dag (--box); one, or a --batch; the handler is told once, and nothing moves."""
+    """Comment an artifact deposited on a card: a capture, and mark it (a text, --mark conform|adjust, or both), or a line or a range of lines of a file's text (--line, --end-line), or a box of a dag (--box); one, or a --batch; the handler is told once, and nothing moves."""
     req: Comment | list[Comment]
     if batch is not None:
         try:
             req = TypeAdapter(list[Comment]).validate_json(read_text(batch))
         except ValidationError as e:
             raise invalid(
-                "BATCH", f"--batch : une liste JSON de {{artifact, text, validated, line, end_line, box}} : {e.errors()[0]['msg']}"
+                "BATCH", f"--batch : une liste JSON de {{artifact, text, mark, line, end_line, box}} : {e.errors()[0]['msg']}"
             ) from None
     else:
         req = Comment.model_validate(
-            {"artifact": artifact, "text": " ".join(text or []), "validated": validate, "line": on_line, "end_line": end_line, "box": box}
+            {"artifact": artifact, "text": " ".join(text or []), "mark": mark, "line": on_line, "end_line": end_line, "box": box}
         )
     debussy = wiring.debussy()
 

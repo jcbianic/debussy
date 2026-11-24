@@ -87,7 +87,7 @@ function buffer() {
   const p = proof.value;
   if (!p || !writable.value) return;
   const d = draft.value;
-  emit("buffer", { artifact: d.artifact, type: props.shelf.type, version: current.value?.n ?? 0, quote: `${p.label} · ${cardConfigText(p.config, tongue.value)}`, text: d.text.trim(), validated: d.validated, ...(d.files?.length ? { files: d.files } : {}) });
+  emit("buffer", { artifact: d.artifact, type: props.shelf.type, version: current.value?.n ?? 0, quote: `${p.label} · ${cardConfigText(p.config, tongue.value)}`, text: d.text.trim(), ...(d.validated ? { mark: "conform" as const } : {}), ...(d.files?.length ? { files: d.files } : {}) });
   const { [draftId(p)]: _done, ...rest } = queue.value;
   queue.value = rest;
 }
@@ -119,10 +119,10 @@ const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.com
       <p v-if="open?.expect" class="card-captures__expect" data-test="card-expect"><UIcon name="i-lucide-eye" /> <span><b>{{ t("card.captures.expect") }}</b> : {{ open.expect }}</span></p>
 
       <div v-if="reference && apart.length" class="card-captures__configs" role="group" :aria-label="t('card.captures.configs')">
-        <button type="button" class="card-config" :aria-pressed="reference.config === proof?.config" :data-missing="!(reference.before && reference.after) || undefined" :data-validated="reference.validated || undefined" data-test="card-config-0" @click="config = reference.config">{{ cardConfigText(reference.config, tongue) }}</button>
+        <button type="button" class="card-config" :aria-pressed="reference.config === proof?.config" :data-missing="!(reference.before && reference.after) || undefined" :data-validated="reference.mark === 'conform' || undefined" data-test="card-config-0" @click="config = reference.config">{{ cardConfigText(reference.config, tongue) }}</button>
         <details class="card-captures__apart" :open="proof !== reference || undefined" data-test="card-configs-apart">
           <summary>{{ t("card.captures.otherConfigs", { n: apart.length }) }}</summary>
-          <button v-for="(p, i) in apart" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-validated="p.validated || undefined" :data-test="`card-config-${i + 1}`" @click="config = p.config">{{ cardConfigText(p.config, tongue) }}</button>
+          <button v-for="(p, i) in apart" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-validated="p.mark === 'conform' || undefined" :data-test="`card-config-${i + 1}`" @click="config = p.config">{{ cardConfigText(p.config, tongue) }}</button>
         </details>
       </div>
 
@@ -151,9 +151,9 @@ const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.com
       </div>
 
       <section v-if="proof" class="card-feedback" data-test="card-feedback">
-        <p v-if="proof.validated" class="card-feedback__done" data-test="card-validated"><UIcon name="i-lucide-check" /> {{ t("card.captures.validatedHere") }}</p>
+        <p v-if="proof.mark === 'conform'" class="card-feedback__done" data-test="card-validated"><UIcon name="i-lucide-check" /> {{ t("card.captures.validatedHere") }}</p>
         <blockquote v-if="sent.length" class="card-comments" data-test="card-comments">
-          <p v-for="(c, i) in sent" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — {{ c.validated ? t("card.captures.validated") : "" }}{{ c.validated && c.text ? " · " : "" }}{{ c.text }}</p>
+          <p v-for="(c, i) in sent" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — {{ c.mark === "conform" ? t("card.captures.validated") : "" }}{{ c.mark === "conform" && c.text ? " · " : "" }}{{ c.text }}</p>
         </blockquote>
         <div class="card-comments__new">
           <BaseComposer surface="capture" :about="`card:${card}`" :model-value="draft.text" :files="draft.files ?? []" mode="form" :placeholder="t('card.captures.note')" data-test="card-note" @update:model-value="patch({ text: $event })" @update:files="patch({ files: $event ?? [] })" @submit="buffer()" />
@@ -162,7 +162,7 @@ const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.com
         </div>
       </section>
       <footer class="card-queue" data-test="card-queue">
-        <span data-test="card-validated-count">{{ t("card.captures.validatedCount", { n: current?.validated ?? 0, of: current?.proofs.length ?? 0 }) }}</span>
+        <span data-test="card-validated-count">{{ t("card.captures.validatedCount", { n: current?.conform ?? 0, of: current?.proofs.length ?? 0 }) }}</span>
         <span data-test="card-feedback-count">{{ t("card.captures.feedback", { n: count }) }}</span>
         <CardReviewFinish :count="count" :to="to" :sending="busy" :failure="failure" @send="(summary) => emit('send', summary)" />
       </footer>

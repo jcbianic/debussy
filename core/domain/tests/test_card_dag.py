@@ -513,5 +513,5 @@ def test_a_box_comment_is_refused_on_another_artifact_an_unknown_box_a_line_or_a
     assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=note, box="b", text="x"), DIRECTOR))[0] == Kind.INVALID
     assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="zz", text="x"), DIRECTOR))[0] == Kind.INVALID
     assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text="x", line=3), DIRECTOR))[0] == Kind.INVALID
-    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text="x", validated=True), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text="x", mark="conform"), DIRECTOR))[0] == Kind.INVALID
     assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text=" "), DIRECTOR))[0] == Kind.INVALID

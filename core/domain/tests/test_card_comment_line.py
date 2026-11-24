@@ -81,7 +81,7 @@ def test_a_line_comment_is_written_with_its_anchor(card):
     out = card.cards.comment("1", Comment(artifact=card.notes, line=4, text=" À reprendre. "), DIRECTOR)
     assert out.count == 1 and "ligne 4" in out.text and "« troisième »" in out.text
     [c] = card.cards.get("1").artifacts[0].comments
-    assert (c.line, c.anchor, c.text, c.validated, c.actor_name) == (4, "troisième", "À reprendre.", False, "director")
+    assert (c.line, c.anchor, c.text, c.mark, c.actor_name) == (4, "troisième", "À reprendre.", None, "director")
     assert card.cards.get("1").journal[-1].kind == "comment"
 
 
@@ -115,8 +115,8 @@ def test_an_image_a_prototype_a_link_and_a_dag_take_a_whole_comment_and_a_questi
     assert kind_of(lambda: card.cards.comment("1", Comment(artifact=999, text="x"), DIRECTOR)) == (Kind.NOT_FOUND, "CAPTURE")
 
 
-def test_a_verdict_belongs_to_a_capture_alone(card):
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, validated=True, text="ok"), DIRECTOR)) == (
+def test_a_mark_belongs_to_a_capture_alone(card):
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, mark="conform", text="ok"), DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT",
     )
@@ -130,8 +130,8 @@ def test_a_line_past_the_file_is_refused(card):
     assert card.cards.comment("1", Comment(artifact=card.notes, line=4, text="x"), DIRECTOR).count == 1  # the last line is there
 
 
-def test_a_line_takes_a_text_not_a_verdict(card):
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, line=1, validated=True), DIRECTOR)) == (
+def test_a_line_takes_a_text_not_a_mark(card):
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, line=1, mark="conform"), DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT",
     )
@@ -202,7 +202,7 @@ def test_a_mixed_batch_of_a_line_a_capture_and_a_box_tells_the_handler_once(card
     sent = len(card.sessions.get("card-1").messages)
     batch = [
         Comment(artifact=card.notes, line=2, text="Pourquoi ?"),
-        Comment(artifact=shot.id, validated=True, text="Bien."),
+        Comment(artifact=shot.id, mark="conform", text="Bien."),
         Comment(artifact=place, box="b", text="Pense au cache."),
     ]
     out = card.cards.comment("1", batch, DIRECTOR)
@@ -244,7 +244,7 @@ def test_a_range_needs_a_line_and_an_end_that_does_not_precede_it(card, tmp_path
     for bad in (
         Comment(artifact=card.notes, line=3, end_line=2, text="x"),
         Comment(artifact=card.notes, line=0, end_line=2, text="x"),
-        Comment(artifact=card.notes, end_line=2, validated=True, text="x"),
+        Comment(artifact=card.notes, end_line=2, mark="conform", text="x"),
         Comment(artifact=place, box="b", end_line=1, text="x"),
     ):
         assert kind_of(lambda bad=bad: card.cards.comment("1", bad, DIRECTOR))[0] == Kind.INVALID

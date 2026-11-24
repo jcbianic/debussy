@@ -790,8 +790,8 @@ class Cards:
 
     def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
         """Comments on artifacts deposited on the card, written in the journal, a line each, all or none, then told to its handler
-        in one message that sums them up, unless it commented itself. On a capture (`line` 0): a text, a verdict `validated`, or both
-        (the Director alone gives a verdict; it holds for the capture's commit). `line` 0 on any other artifact but a questionnaire (a link, an image, a prototype, a dag, a file): a text on the artifact as a whole, no verdict. On a line of the text of a file (`line` from 1, `end_line` the last of a range: its form
+        in one message that sums them up, unless it commented itself. On a capture (`line` 0): a text, a mark `mark` (`conform` or `adjust`), or both
+        (the Director alone marks; the last mark of a key and config holds for the capture's commit, and a batch holds one at most for each). `line` 0 on any other artifact but a questionnaire (a link, an image, a prototype, a dag, a file): a text on the artifact as a whole, no mark. On a line of the text of a file (`line` from 1, `end_line` the last of a range: its form
         `file`, its text as `source` numbers it, read with the lock released): a text, and the first line's text is kept with it. A batch is `COMMENT_MAX` at most. A comment moves nothing."""
         self._own(key, caller)
         batch = [req] if isinstance(req, Comment) else list(req)
@@ -802,16 +802,19 @@ class Cards:
         for r in batch:
             if len(r.text.strip()) > d.TEXT_MAX:
                 raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
-            if not r.text.strip() and not r.validated:
-                raise invalid("COMMENT", "un retour porte un texte, un verdict, ou les deux")
-            if r.validated and caller.kind != "director":
-                raise refused("NOT_YOURS", "seul le Directeur valide une clé et sa config")
-            if r.validated and r.line:
-                raise invalid("COMMENT", "on ne valide pas une ligne : un verdict porte sur une capture")
-            if r.box and (r.validated or r.line or r.end_line or not r.text.strip()):
-                raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni verdict, ni ligne")
+            if not r.text.strip() and not r.mark:
+                raise invalid("COMMENT", "un retour porte un texte, une appréciation, ou les deux")
+            if r.mark and caller.kind != "director":
+                raise refused("NOT_YOURS", "seul le Directeur donne une appréciation sur une clé et sa config")
+            if r.mark and r.line:
+                raise invalid("COMMENT", "on n'apprécie pas une ligne : une appréciation porte sur une capture")
+            if r.box and (r.mark or r.line or r.end_line or not r.text.strip()):
+                raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni appréciation, ni ligne")
             if (r.end_line is not None and r.end_line < r.line) or (r.end_line is not None and not r.line):
                 raise invalid("COMMENT_LINE", "une plage va d'une ligne de départ (à partir de 1) à une ligne de fin qui ne la précède pas")
+        marked = [r.artifact for r in batch if r.mark]
+        if len(marked) != len(set(marked)):  # the capture of one place is one key and config at one commit
+            raise invalid("COMMENT", "un envoi porte une appréciation au plus pour une même capture")
         sources = {r.artifact: self._source(key, r.artifact) for r in batch if r.line}  # read with the lock released
         with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
@@ -820,6 +823,7 @@ class Cards:
             entries = []
             held = self._held(c.id)
             boxed = 0
+            adjusted = False
             for r in batch:
                 a = held.get(r.artifact)
                 text = r.text.strip()
@@ -829,7 +833,7 @@ class Cards:
                     if node is None:
                         raise invalid("COMMENT_BOX", f"carte {c.id} : pas de boîte {r.box!r} dans l'artefact {r.artifact} (un DAG)")
                     said.append(f"Commentaire, boîte `{node.id}` « {node.label} » : {text}")
-                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, box=node.id, files=names))
+                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, box=node.id, files=names))
                     spoken.append(self._with_paths(c, said[-1], names))
                     boxed += 1
                     continue
@@ -845,7 +849,7 @@ class Cards:
                     said.append(j.line_said(name, r.line, anchor, text, end))
                     entries.append(
                         j.commented(
-                            c.id, self._clock(), caller, text, r.artifact, False, c.state, r.line, anchor, files=names, end=end, name=name
+                            c.id, self._clock(), caller, text, r.artifact, None, c.state, r.line, anchor, files=names, end=end, name=name
                         )
                     )
                     spoken.append(self._with_paths(c, said[-1], names))
@@ -854,8 +858,8 @@ class Cards:
                     raise not_found("CAPTURE", f"carte {c.id} : pas d'artefact à la ligne {r.artifact}")
                 x = a.deposit.shot
                 if x is None:  # line 0 on anything but a capture: the artifact as a whole, a text and no verdict
-                    if r.validated:
-                        raise invalid("COMMENT", "un verdict porte sur une capture : on ne valide pas un autre artefact")
+                    if r.mark:
+                        raise invalid("COMMENT", "une appréciation porte sur une capture : on n'apprécie pas un autre artefact")
                     if self._form(c, a.deposit.type) == "questionnaire":
                         raise invalid(
                             "COMMENT_FORM",
@@ -863,17 +867,18 @@ class Cards:
                         )
                     name = a.name
                     said.append(j.whole_said(name, a.deposit.url, text))
-                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, files=names, name=name))
+                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, files=names, name=name))
                     spoken.append(self._with_paths(c, said[-1], names))
                     continue
-                verdict = ", ".join(w for w in ("validée" if r.validated else "", f"« {text} »" if text else "") if w)
-                where = " · ".join(w for w in (x.key, x.config) if w)
-                said.append(f"{where} ({a.deposit.commit[:7] or 'sans commit'}) : {verdict}")
-                entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, r.validated, c.state, files=names))
+                said.append(j.mark_said(x.key, x.config, a.deposit.commit, r.mark, x.expect, text))
+                adjusted = adjusted or r.mark == "adjust"
+                entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, r.mark, c.state, files=names))
                 spoken.append(self._with_paths(c, said[-1], names))
             for e in entries:
                 self._journals.write(e)
         body = "Retour :\n" + "\n".join(f"- {t}" for t in spoken)
+        if adjusted:
+            body += "\n\n" + j.ADJUST_NOTE
         if boxed == len(said):  # boxes only: each line already says whose it is and where
             body = "\n".join(spoken)
         told, why = self._pass.tell_handler(c, body, caller)
