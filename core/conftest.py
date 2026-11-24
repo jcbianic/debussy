@@ -127,8 +127,8 @@ class Watched:
     def __init__(self, db: Any, lock: Any):
         self._db, self._lock = db, lock
 
-    def _check(self) -> None:
-        if not held(self._lock) and (use := unlocked_use(sys._getframe(2))):
+    def _check(self) -> None:  # a read apart is on its thread's own connection: the lock is none of its business
+        if not held(self._lock) and not self._lock._apart() and (use := unlocked_use(sys._getframe(2))):
             FAULTS.append(f"the ledger used without its lock: {use}")
 
     def execute(self, *args: Any) -> Any:
@@ -257,7 +257,7 @@ def migrated_image() -> bytes:
         ledger = Ledger(":memory:", ())  # held while it is read: a ledger let go closes its connection
         ledger._migrations = MIGRATIONS
         REPLAYED(ledger, False)
-        MIGRATED.append(ledger.db.serialize())
+        MIGRATED.append(ledger._writer.serialize())
     return MIGRATED[0]
 
 
@@ -269,12 +269,12 @@ def _copied(self: Ledger, asked: bool) -> None:
         return REPLAYED(self, asked)
     self.migrated_from = 0
     if self.path == ":memory:":
-        self.db.deserialize(migrated_image())
+        self._writer.deserialize(migrated_image())
         return
     image = sqlite3.connect(":memory:")
     try:
         image.deserialize(migrated_image())
-        image.backup(self.db)  # written through the file's connection: another process opening the file reads it
+        image.backup(self._writer)  # written through the file's connection: another process opening the file reads it
     finally:
         image.close()
 
@@ -323,8 +323,8 @@ class World:
     what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others, `world.pulls_read` the addresses it was asked of; `world.fresh_asked` the issues' repositories and the pull requests' addresses it was asked anew, `fresh`). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
-    def __init__(self, cap=4, folder=None):
-        self.ledger = ledger = open_ledger(":memory:")  # a copy of the suite's ledger (`_copied`)
+    def __init__(self, cap=4, folder=None, ledger_at=None):
+        self.ledger = ledger = open_ledger(ledger_at or ":memory:")  # a copy of the suite's ledger (`_copied`)
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
@@ -489,6 +489,7 @@ class World:
             settings=bare,
             mark=ledger.mark,
             metered=ledger.metered,
+            reading=ledger.reading,
             extensions=Extensions(),
         )
 
@@ -620,6 +621,7 @@ class World:
             settings=settings,
             mark=self.ledger.mark,
             metered=self.ledger.metered,
+            reading=self.ledger.reading,
             extensions=extensions,
         )
         extensions.load(settings.instance, d)
@@ -744,5 +746,13 @@ def ask():
 @pytest.fixture
 def world(tmp_path):
     w = World(folder=tmp_path / "boards")
+    yield w
+    w.close()
+
+
+@pytest.fixture
+def file_world(tmp_path):
+    """The same World on a ledger in a file, where `reading()` reads apart (in `:memory:` it does nothing)."""
+    w = World(folder=tmp_path / "boards", ledger_at=tmp_path / "runtime" / "debussy.sqlite")
     yield w
     w.close()

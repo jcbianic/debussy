@@ -242,8 +242,7 @@ class CardStore:
     def __init__(self, ledger: Ledger):
         self._ledger = ledger
         self._db = ledger.db
-        # on this connection alone: the kernel's Ledger knows nothing of it
-        self._db.create_function("card_fold", 1, fold, deterministic=True)
+        ledger.function("card_fold", 1, fold)
 
     def transaction(self) -> AbstractContextManager[None]:
         """One write transaction on the ledger (BEGIN IMMEDIATE): what is read inside is not changed by another process before the

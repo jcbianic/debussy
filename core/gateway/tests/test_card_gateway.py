@@ -840,3 +840,29 @@ def test_a_board_draws_a_split_as_groups_in_its_columns_and_says_it_in_splits(cl
     assert [(g["here"], [c["card"]["id"] for c in g["cards"]]) for g in draft["groups"]] == [(1, [4])] and draft["states"][0]["cards"] == []
     narrowed = client.get("/cards/board/self", params={"query": "B"}).json()
     assert narrowed["splits"][0]["total"] == 2 and narrowed["columns"][0]["groups"] == []
+
+
+def test_counts_answer_while_the_ledger_is_held(file_world, gateway):
+    import threading
+
+    client = gateway(file_world.debussy)
+    held, release = threading.Event(), threading.Event()
+
+    def hold():
+        with file_world.ledger.lock:
+            held.set()
+            release.wait(5)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(5)
+    try:
+        counts = client.get("/cards/counts")
+        timing = dict(part.strip().split(";dur=") for part in counts.headers["server-timing"].split(","))
+        assert counts.status_code == 200 and float(timing["lock-wait"]) < 50
+        threading.Timer(0.3, release.set).start()
+        waited = client.get("/cards/awaiting")  # the witness: it waits for the release
+        assert float(dict(p.strip().split(";dur=") for p in waited.headers["server-timing"].split(","))["lock-wait"]) > 100
+    finally:
+        release.set()
+        t.join()
