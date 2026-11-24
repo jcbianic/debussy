@@ -166,3 +166,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .holders-sheet { width: 100%; border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
   .holders-pop { max-width: none; padding: 16px; }
 }
+
+/* The comparison while it is read: three still bars (the console rests, nothing moves). */
+.agent-skeleton { display: grid; gap: 10px; }
+.agent-skeleton__line { height: 28px; border-radius: var(--sk-radius); background: var(--sk-line); opacity: 0.5; }

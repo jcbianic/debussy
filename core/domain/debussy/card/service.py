@@ -2566,20 +2566,21 @@ class Cards:
             )
         return rel.instruments(c.id, theirs[0].key, named.get(theirs[0].key, theirs[0].name), used)
 
-    def works(self, agent: str) -> builtins.list[PostWork]:
+    def works(self, agent: str, owners: bool = True) -> builtins.list[PostWork]:
         """The work of each handler post `agent` holds (ADR 0042, D9), in its boards' order then its types': the post is one per
         card type of a board, so its cards, archived ones too, are the same work for each of its agents; each says how it ended (its
         state's outcome: "" until it is at an end state) and how many times the Director stepped in (`model.interventions`). From the
-        ledger alone: what the Agent brick compares an agent's page on."""
+        ledger alone: what the Agent brick compares an agent's page on. `owners=False`: the posts alone, no card nor journal read,
+        each with no owners (what counts an agent's posts cheaply)."""
         found = []
         for board in dict.fromkeys(p.scope.removeprefix("board:") for p in self._boards.posts() if p.agent == agent):
             rules, name = self._cycle_for(board), self._boards.rules(board).name  # it reads: `posts` gives none of a board that does not
             with self._lock:
-                cards = self._store.listed(board=board, archived=None)
-                owners = [d.owner(c.id) for c in cards]
+                cards = self._store.listed(board=board, archived=None) if owners else []
+                refs = [d.owner(c.id) for c in cards]
                 # what `interventions` counts: the Director's lines, and the card's first state to tell its birth from a move
-                said, moved = self._journals.of_each(owners, actor=DIRECTOR), self._journals.of_each(owners, ("state",))
-                journals = {o: sorted({e.id or 0: e for e in [*said[o], *moved[o]]}.values(), key=lambda e: e.id or 0) for o in owners}
+                said, moved = self._journals.of_each(refs, actor=DIRECTOR), self._journals.of_each(refs, ("state",))
+                journals = {o: sorted({e.id or 0: e for e in [*said[o], *moved[o]]}.values(), key=lambda e: e.id or 0) for o in refs}
             for t in rules.cards.types:
                 holders = t.handler.agents if t.handler else []
                 if agent not in [h.agent for h in holders]:

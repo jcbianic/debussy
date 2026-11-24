@@ -800,11 +800,17 @@ def post(*owners, holders=(("lead", 2, 67), ("scout", 1, 33))):
 
 
 def compared(world, work, id="lead"):
-    """The comparisons on the page of agent `id`, its posts' work given by `work`."""
+    """The comparisons of agent `id`, its posts' work given by `work`; its page counts them, without reading them."""
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", works=lambda _: [work], clock=world.clock
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        works=lambda _, owners=True: [work],
+        clock=world.clock,
     )
-    return world.assignments.agent(id).comparisons
+    assert world.assignments.agent(id).counts.comparisons == 1
+    return world.assignments.compared(id).posts
 
 
 def worked(world, name, owner, start, end, cost, role="lead"):
@@ -870,7 +876,7 @@ def test_a_run_still_going_counts_up_to_now_and_an_agent_without_posts_compares_
     [c] = compared(world, post(("ticket:1", "success", 0)))  # its owner ended while its run still goes
     assert (c.agents[0].finished, c.agents[0].work_s) == (1, 180)
     world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry)
-    assert world.assignments.agent("lead").comparisons == []
+    assert world.assignments.agent("lead").counts.comparisons == 0 and world.assignments.compared("lead").posts == []
 
 
 def test_runs_that_overlap_or_nest_count_once_in_a_duration():

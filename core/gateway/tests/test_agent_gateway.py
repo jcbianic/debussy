@@ -102,18 +102,23 @@ def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agent
     assert client.post("/agents/lead/learn", json={}).status_code == 409  # nothing born of its version now
 
 
-def test_an_agents_page_carries_the_comparison_of_each_post_it_holds(world, client):
+def test_an_agents_page_counts_the_comparison_and_its_route_gives_it(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "satie.toml").write_text("")
     world.define("dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = ["satie"]\n[[states]]\nid = "todo"\n')
     world.cards.create(NewCard(title="Une carte", board="dev"))
-    [post] = client.get("/agents/satie").json()["comparisons"]
+    page = client.get("/agents/satie").json()
+    assert "comparisons" not in page and page["counts"] == {"comparisons": 1}
+    [post] = client.get("/agents/satie/comparisons").json()["posts"]
     assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (
         "Handler des cartes « Travail »",
         "satie",
         1,
         0,
     )
+    assert client.get("/agents/ghost/comparisons").json() == {
+        "posts": []
+    }  # as `agent compare`: an agent that holds no post compares nothing
 
 
 def test_the_director_accepts_a_proposal_its_file_written_or_refuses_it(world, client):

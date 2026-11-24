@@ -173,7 +173,7 @@ def wire(
     labels: Mapping[str, str] | None = None,
     posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     recruits: Callable[[], Sequence[AgentRecruit]] = lambda: (),
-    works: Callable[[str], Sequence[PostWork]] = lambda id: (),
+    works: Callable[..., Sequence[PostWork]] = lambda id, owners=True: (),
     denied: Sequence[str] = (),
     reads: Sequence[str] = (),
     places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},

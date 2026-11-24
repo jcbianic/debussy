@@ -655,6 +655,13 @@ class AgentComparisons(View):
     posts: list[PostComparison] = []
 
 
+class AgentCounts(View):
+    """What the tabs of an agent's page count that the page does not carry: `comparisons`, the posts it holds whose work is compared
+    (`AgentComparisons.posts` has that many), worked out without the comparison's cost."""
+
+    comparisons: int = 0
+
+
 class AgentDetail(View):
     """One agent: its identity as the instance declares it, its assignments (archived ones too) and its versions, newest
     first. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
@@ -666,7 +673,9 @@ class AgentDetail(View):
     versions: list[AgentVersion] = []
     given: list[AssignmentView] = []  # the delegations its assignments own, whatever their agent, newest first (ADR 0042, D2)
     received: list[AssignmentView] = []  # its assignments that are delegations: their owner is an assignment
-    comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
+    counts: AgentCounts = (
+        AgentCounts()
+    )  # what its tabs count that this page does not carry; the comparison itself is `Assignments.compared`
     learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
     proposals: list[AgentProposal] = []  # what they proposed, newest first
     # the Director's conversations with it, newest first, each at its place: its `owner` (the instance's, ADR 0050, or a brick above's, ADR 0079)

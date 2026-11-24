@@ -128,6 +128,7 @@
       "sessionHint": "Une mission travaille dans une session Claude Code. Quand le contexte de la session atteint son seuil, la mission continue dans une session neuve et les précédentes sont archivées. Le lien ouvre la session en cours."
     },
     "comparison": {
+      "unreadable": "Impossible de lire la comparaison de cet agent.",
       "thisAgent": "cet agent",
       "finished": "dont {n} finie(s)",
       "over": "sur {n}"

@@ -20,6 +20,7 @@ export type AgentTalk = { conversation?: string; new?: boolean; document?: strin
 export type Learning = Schemas["Learning"];
 export type LearningAmong = NonNullable<Learning["among"]>;
 export type PostComparison = Schemas["PostComparison"];
+export type AgentComparisons = Schemas["AgentComparisons"];
 export type ComparedAgent = Schemas["ComparedAgent"];
 
 /** The agents' page (the former Organisation page): with `agentPath`, the only place that knows its address. */

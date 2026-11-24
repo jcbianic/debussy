@@ -2,7 +2,7 @@
 // composables call it; the pages go through them.
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
-import type { AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
+import type { AgentComparisons, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -15,6 +15,8 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
   /** What a session of the agent costs over a window (`since`, `until`: days; none: its last 30 days): on demand, when its window changes. */
   costs: (id: string, query: Record<string, string> = {}) => gateway<AgentCosts>(`/api/agents/${encodeURIComponent(id)}/costs`, { query }),
+  /** The agents of each post the agent holds compared on the post's assignments (the posts' work is read: on demand, when its tab is first shown). */
+  comparisons: (id: string) => gateway<AgentComparisons>(`/api/agents/${encodeURIComponent(id)}/comparisons`),
   /** What the agent did with its skills over all its sessions (reads their streams: on demand, while its tab is shown). */
   skillUsage: (id: string) => gateway<SkillUsage[]>(`/api/agents/${encodeURIComponent(id)}/skills/usage`),
   /** Every skill (the instance's, pulled, offered by a library), those installed on `agent` marked; one skill to read (its SKILL.md, its files, its update). */

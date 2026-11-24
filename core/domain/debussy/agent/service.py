@@ -23,8 +23,8 @@
   kinds()                    the kind of post each agent holds, by id: what the instance's `[priority]` orders sessions by
   agents()                   every agent declared, by the instance, or played, or at a post, each completed, with its
                              assignments and what they cost, its department; the posts (a read of files: not for a page that polls)
-  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, the
-                             comparison of each post it holds, its learnings and what they proposed against its file now (a read of
+  agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, how many
+                             posts it holds compare (`counts`, no comparison read: `compared` has that), its learnings and what they proposed against its file now (a read of
                              the bricks above's)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
   skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads the
@@ -82,6 +82,7 @@ from debussy.agent.views import (
     AgentAssignment,
     AgentComparisons,
     AgentCosts,
+    AgentCounts,
     AgentCreated,
     AgentDetail,
     AgentListing,
@@ -158,7 +159,7 @@ class Assignments:
         labels: Mapping[str, str] | None = None,
         posts: Callable[[], Sequence[AgentPost]] = lambda: (),
         recruits: Callable[[], Sequence[AgentRecruit]] = lambda: (),
-        works: Callable[[str], Sequence[PostWork]] = lambda id: (),
+        works: Callable[..., Sequence[PostWork]] = lambda id, owners=True: (),
         relief: Relief | None = None,
         denied: Sequence[str] = (),
         reads: Sequence[str] = (),
@@ -915,7 +916,7 @@ class Assignments:
             versions=[AgentVersion.of(v, now) for v in versions],
             given=[self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas) for a in given],
             received=[self._shown(a, names, d.held(of.get(_own(a), []), id), personas) for a in held if a.entry.owner.kind == "assignment"],
-            comparisons=self.compared(id).posts,
+            counts=AgentCounts(comparisons=len(self._works(id, owners=False))),
             learnings=learnings,
             conversations=every,
             places=places,
