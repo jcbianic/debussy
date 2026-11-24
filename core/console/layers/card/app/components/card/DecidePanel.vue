@@ -136,7 +136,7 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
     </template>
     <template #footer>
       <div v-if="detail" class="card-decide__foot-in" :inert="arriving || undefined" data-test="card-decide-foot">
-        <CardDecisions v-if="detail.awaited.length" :decisions="detail.awaited" :groups="detail.groups" :busy="busy" failure=""
+        <CardDecisions v-if="detail.awaited.length" :key="detail.card.id" :decisions="detail.awaited" :groups="detail.groups" :busy="busy" failure=""
                        :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" @decide="(c) => emit('decide', c)" />
         <BaseNotice v-else tone="info" icon="i-lucide-gavel" data-test="card-decide-nothing">{{ cardDecideNothing(detail, tongue) }}</BaseNotice>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="card-decide-failure">{{ failure }}</BaseNotice>

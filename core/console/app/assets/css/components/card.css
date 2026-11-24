@@ -306,17 +306,18 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
 .page__main > .card-dash:has(.card-foot) { flex: 1; }
 /* The verdict band: a thin line (about 54 px) that stays as it is, folded or unfolded; its body, the piece, the consequences and the note, unfolds upwards from it (0.24 s, none with reduced motion). */
-.card-ask { display: flex; flex-direction: column; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); overflow: hidden; }
+.card-ask { display: flex; flex-direction: column; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
 .card-decision { display: flex; flex-direction: column-reverse; }   /* the body is above the line it unfolds from, the title first in the order of the keys */
 .card-decision + .card-decision { border-top: 1px solid var(--sk-line); }
-.card-decision__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 54px; padding: 6px 14px; cursor: pointer; }
+.card-decision__bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 12px; min-height: 54px; padding: 6px 14px; cursor: pointer; }
+.card-decision__head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; align-self: center; }
 .card-decision__title { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
 .card-decision__chevron { transition: transform 0.24s; }
 .card-ask[data-open="true"] .card-decision__chevron { transform: rotate(180deg); }
 .card-decision__on { color: var(--sk-ink2); font-size: 12.5px; }
 .card-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; cursor: default; }
 .card-options__btn { min-width: 6rem; justify-content: center; font-weight: 600; }
-.card-decision__fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.24s; }
+.card-decision__fold { display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows 0.24s; }
 .card-ask[data-open="true"] .card-decision__fold { grid-template-rows: 1fr; }
 .card-decision__body { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; padding: 0 14px; }
 .card-ask[data-open="true"] .card-decision__body { padding-top: 10px; }
@@ -326,8 +327,18 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-decision__says { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
 .card-decision__says li { color: var(--sk-ink2); }
 .card-decision__says b { color: var(--sk-ink); }
-.card-decision__note { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.card-decision__noteact { display: flex; justify-content: flex-end; gap: 8px; }
+.card-decision__note { display: flex; flex-direction: column; flex: 1 1 16rem; min-width: 12rem; cursor: text; }
+.card-decision__live { min-height: 0; }
+.card-decision__required { display: block; padding: 2px 4px 0; color: var(--sk-warn, var(--sk-ink2)); font-size: 12px; }
+/* In the line the field rests at 36px, border included, and grows to 5 lines at the focus; its foot (the hint, « Reformuler ») shows at the focus only. */
+.card-decision__note .composer { gap: 0; }
+.card-decision__note .composer__card { padding: 0 2px 0 8px; }
+.card-decision__note .composer__icon { height: 34px; }
+.card-decision__note .composer[data-mode="form"] .composer__area textarea { min-height: 0; padding: 7px 4px; line-height: 20px; }
+.card-decision__note .composer[data-mode="form"]:not(:focus-within) .composer__area textarea { max-height: 34px; overflow: hidden; }
+.card-decision__note .composer[data-mode="form"]:focus-within .composer__area textarea { max-height: 7.5rem; }
+.card-decision__note .composer__foot, .card-decision__note .composer__hint { display: none; }
+.card-decision__note .composer:focus-within .composer__foot, .card-decision__note .composer:focus-within .composer__hint { display: flex; }
 @media (prefers-reduced-motion: reduce) { .card-decision__fold, .card-decision__chevron { transition: none; } }
 .card-ask__failure { margin: 0 14px 10px; }
 

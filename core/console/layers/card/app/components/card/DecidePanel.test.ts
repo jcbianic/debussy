@@ -81,6 +81,23 @@ test("a verdict chosen goes up with the card's decision and option", async () =>
   assert.deepEqual(emitted.decide, [[{ decision: "framing", option: "ok", note: "" }]]);
 });
 
+test("the note's field is in the foot as soon as the panel opens", async () => {
+  const { find } = await mount(DecidePanel, base);
+  assert.ok(find("[data-test=card-decide-foot] [data-test=card-note-framing]"));
+});
+
+test("a note written on one card is gone when the panel passes to another", async () => {
+  const { find, set } = await mount(DecidePanel, base);
+  const area = find("[data-test=card-note-framing]") as HTMLTextAreaElement;
+  area.value = "Pour la carte 1.";
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise((r) => setTimeout(r));
+  assert.equal((find("[data-test=card-note-framing]") as HTMLTextAreaElement).value, "Pour la carte 1.");
+  await set({ detail: detail({ card: { ...awaiting.card, id: 2 }, awaited: awaiting.awaited }) });
+  await new Promise((r) => setTimeout(r));
+  assert.equal((find("[data-test=card-note-framing]") as HTMLTextAreaElement).value, "");
+});
+
 test("a verdict already taken says so, with no options", async () => {
   const done = detail({ awaited: [], decisions: [{ id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "2026-11-19T12:50:31Z", actor: "director", actor_name: "director" }] });
   const { find } = await mount(DecidePanel, { ...base, detail: done, pieces: [], answers: [] });

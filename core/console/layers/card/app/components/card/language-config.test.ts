@@ -69,11 +69,11 @@ test("what waits for the Director is said in English, with the answer's button a
     assert.match(text(decisions.find, "[data-test=card-consequences-toggle]"), /^Consequences/);
     assert.match(text(decisions.find, "[data-test=card-consequences]"), /Opens the way on\. Note optional\./);
     assert.match(text(decisions.find, "[data-test=card-consequences]"), /Goes back to the handler with the note; the verdict is asked again after a new deposit\. Note required\./);
+    assert.equal(decisions.find("[data-test=card-note-validation]")!.getAttribute("placeholder"), "A note, for the handler");   // seen with no click
     (decisions.find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
     await nextTick();
-    assert.equal(decisions.find("[data-test=card-note-validation]")!.getAttribute("placeholder"), "A note, for the handler");
-    assert.equal(text(decisions.find, "[data-test=card-note-cancel-validation]"), "Cancel");
-    assert.equal(text(decisions.find, "[data-test=card-note-send-validation]"), "Send");
+    await nextTick();
+    assert.equal(text(decisions.find, "[data-test=card-note-required-validation]"), "Note required.");
   });
 });
 

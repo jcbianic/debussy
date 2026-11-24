@@ -341,8 +341,7 @@
       "since": "attendue depuis {time}",
       "open": "Ouvrir",
       "note": "Une note, pour le handler",
-      "cancel": "Annuler",
-      "send": "Envoyer",
+      "noteRequired": "Note requise.",
       "consequences": {
         "toggle": "Conséquences",
         "opensStage": "Ouvre l'étape « {stage} ».",
