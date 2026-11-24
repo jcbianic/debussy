@@ -2,7 +2,7 @@
 // The verdict of a card, in a panel the layout holds (like the steward's one on a board): the card's title and a way to its page. The body is
 // one reading zone, the only part that scrolls: a bar of tabs when there are several (a piece each, the last deposit of each of the card's artifacts: those the verdict
 // is taken on first, marked by the gavel and a badge, then the others in the board's order; markdown formatted, text as is, images (an image's version, a demo's captures) in a grid, a click on one opening them in a BaseViewer in its place, a video in its player, a prototype in its frame (its proposal stays the card page's), a link drawn as the card's page draws it, what it cannot draw as a link to the card's page; then the answers the Director gave to its questionnaire). The foot stays put: the card's own decisions (CardDecisions,
-// as its page draws them), a failure, « Carte suivante ». A card with no verdict to take (already taken, or its handler owes a deposit) says
+// as its page draws them), a failure, « Geler » (not on a frozen card) and « Carte suivante ». A card with no verdict to take (already taken, or its handler owes a deposit) says
 // so in the foot and offers none; once its verdict is taken, « Carte suivante » is its main button. The panel chains from card to card (useCardDecidePanel changes the card, this presenter says how): the new
 // card's title, description and body slide in from the right (`data-move`, played by the CSS from the tokens `--sk-move*`; only the entry moves, the exit is at once) while the foot is `inert` (no sign: no grey, no cursor), so that
 // a second click cannot land on the card that is going; then the focus is on the title, a live region says « Carte #n : … » and the number is
@@ -19,7 +19,7 @@ const props = defineProps<{
 const { t } = useI18n();
 const tongue = useTongue();
 const open = defineModel<boolean>("open", { required: true });
-const emit = defineEmits<{ decide: [choice: CardChoice]; skip: [] }>();
+const emit = defineEmits<{ decide: [choice: CardChoice]; skip: []; freeze: [] }>();
 
 const wide = ref(false);
 watch(open, (o) => { if (!o) wide.value = false; });
@@ -140,6 +140,8 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
                        :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" @decide="(c) => emit('decide', c)" />
         <BaseNotice v-else tone="info" icon="i-lucide-gavel" data-test="card-decide-nothing">{{ cardDecideNothing(detail, tongue) }}</BaseNotice>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="card-decide-failure">{{ failure }}</BaseNotice>
+        <UButton v-if="detail.activity.word !== 'paused'" :disabled="busy" color="neutral" variant="outline" icon="i-lucide-snowflake" :label="t('card.decide.freeze')" :title="t('card.decide.freezeHint')"
+                 :aria-label="t('card.decide.freezeHint')" data-test="card-decide-freeze" @click="emit('freeze')" />
         <UButton v-if="left > 0" :disabled="busy" :color="detail.awaited.length ? 'neutral' : 'primary'" :variant="detail.awaited.length ? 'outline' : 'solid'" icon="i-lucide-chevrons-right"
                  :label="cardDecideNextText(left, tongue)" :autofocus="!detail.awaited.length" data-test="card-decide-next" @click="emit('skip')" />
       </div>

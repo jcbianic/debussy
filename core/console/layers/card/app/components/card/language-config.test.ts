@@ -29,9 +29,9 @@ test("the agents of the rail count their interventions in English, at 1 and at 2
 
 test("the pause, the state and the filters say their words in English", async () => {
   await inLanguage("en", async () => {
-    const pause = await mount(Pause, { paused: true, reason: "", busy: false, failure: "" });
-    assert.equal(text(pause.find, "[data-test=card-paused]"), "Paused");
-    assert.equal(text(pause.find, "[data-test=card-resume]"), "Resume");
+    const pause = await mount(Pause, { paused: true, reason: "", since: "", busy: false, failure: "" });
+    assert.equal(text(pause.find, "[data-test=card-paused]"), "Frozen");
+    assert.equal(text(pause.find, "[data-test=card-resume]"), "Unfreeze");
     assert.equal(text((await mount(State, { state: "" })).find, "[data-test=card-state]"), "no state");
     assert.equal(text((await mount(Filters, { shown: "current" })).find, "[data-test=card-filters]"), "ActiveYoursArchived");
   });

@@ -33,9 +33,9 @@ test("the lines that wait for the Director's answer are named after the decision
 
 test("a card put aside says so, with its reason when it has one", () => {
   const aside = { word: "paused" as const, since: "2026-11-09T11:00:00Z" };
-  assert.equal(tileBand({ ...QUIET, ...aside }, undefined, FR_TONGUE), "En pause");
-  assert.equal(tileMessage(on({ ...aside, paused_reason: "le temps de réfléchir" }), NOW, FR_TONGUE)?.text, "Mise de côté : le temps de réfléchir");
-  assert.match(tileMessage(on(aside), NOW, FR_TONGUE)!.text, /rien ne démarre/);
+  assert.equal(tileBand({ ...QUIET, ...aside }, undefined, FR_TONGUE), "Gelée");
+  assert.equal(tileMessage(on({ ...aside, paused_reason: "le temps de réfléchir" }), NOW, FR_TONGUE)?.text, "Gelée : le temps de réfléchir");
+  assert.match(tileMessage(on(aside), NOW, FR_TONGUE)!.text, /aucun agent ne tourne dessus/);
   assert.equal(tileSince({ ...QUIET, ...aside }, NOW, FR_TONGUE), "depuis 1 h");
 });
 
@@ -50,7 +50,7 @@ test("each activity has its band's words and the one gesture the tile offers", (
   assert.equal(tileActivity("done", FR_TONGUE).label, "");   // a card that is done shows its state's label
   assert.equal(tileActivity("done", FR_TONGUE, "success").icon, "i-lucide-circle-check");
   assert.equal(tileActivity("done", FR_TONGUE, "failure").icon, "i-lucide-circle-x");   // abandoned: crossed, not checked like a delivery
-  assert.deepEqual(tileActivity("paused", FR_TONGUE), { label: "En pause", icon: "i-lucide-circle-pause", act: "open" });
+  assert.deepEqual(tileActivity("paused", FR_TONGUE), { label: "Gelée", icon: "i-lucide-snowflake", act: "open" });
 });
 
 test("a span of time is short; since when, a card that is done says when", () => {
@@ -208,7 +208,7 @@ test("a card queued for the quota says why and when its handler resumes, its pla
   assert.deepEqual([m.kind, m.text, m.when], ["quiet", "Le quota est atteint : son handler reprend à 16:00, ou dès qu'on le relance (n° 2)", "arrêtée par le quota à 14:12"]);
   assert.match(tileMessage(one, NOW, tongueOf("fr"), { reset: "", zone: "UTC", turn: 0 })!.text, /reprend dès qu'il repart, ou dès qu'on le relance$/);
   assert.equal(tileBand(one.activity, "", tongueOf("fr"), 2), "En file · n° 2");
-  assert.equal(tileMessage(cut(8, "2026-11-09T14:12:00Z", "paused"), NOW, tongueOf("fr"))!.text, "Mise de côté par le Directeur : rien ne démarre pour elle.");
+  assert.equal(tileMessage(cut(8, "2026-11-09T14:12:00Z", "paused"), NOW, tongueOf("fr"))!.text, "Gelée par le Directeur : aucun agent ne tourne dessus.");
 });
 
 test("the quota's order counts the cards it cut, the first cut first, and leaves out those that resumed", () => {

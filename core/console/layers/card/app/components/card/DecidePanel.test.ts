@@ -310,3 +310,14 @@ test("a link the verdict is taken on is drawn in the panel, with a way to open i
   assert.equal(find("[data-test=card-link-open]")!.getAttribute("href"), "https://github.com/acme/app/pull/12");
   assert.match(text(find("[data-test=card-link-9]"))!, /Corriger le crash/);
 });
+
+test("« Geler » stands in the foot beside « Carte suivante », and asks to freeze the card; a frozen card does not offer it", async () => {
+  const { find, emitted, set } = await mount(DecidePanel, { ...base, left: 1 });
+  const freeze = find("[data-test=card-decide-freeze]") as HTMLButtonElement;
+  assert.equal(text(freeze), "Geler");
+  assert.equal(freeze.getAttribute("title") ?? freeze.getAttribute("aria-label"), "Geler la carte et passer à la suivante");
+  freeze.click();
+  assert.deepEqual(emitted.freeze, [[]]);
+  await set({ detail: { ...awaiting, activity: { ...awaiting.activity, word: "paused" } } });
+  assert.equal(find("[data-test=card-decide-freeze]"), null);
+});

@@ -112,7 +112,7 @@ test("a card whose handler failed points to its session and offers to relaunch i
   assert.match(text(unstarted.find("[data-test=board-card-message]"))!, /il n'a pas démarré/);
   const aside = await mount(CardTile, props(placed({ word: "paused", paused_since: "2026-11-09T11:00:00Z", paused_reason: "plus tard" })));
   assert.equal(aside.find("[data-activity=paused]") !== null, true);
-  assert.match(text(aside.find("[data-test=board-card-message]"))!, /Mise de côté : plus tard/);
+  assert.match(text(aside.find("[data-test=board-card-message]"))!, /Gelée : plus tard/);
   assert.equal(aside.find("[data-test=board-relaunch]"), null, "nothing to start or relaunch: it is put aside");
   const busy = await mount(CardTile, props(placed({ word: "failed" }), { busy: true }));
   assert.equal((busy.find("[data-test=board-relaunch]") as HTMLButtonElement).disabled, true);
@@ -475,7 +475,7 @@ test("a card whose title is provisional says so for the style to dim it, and a t
   titled.unmount();
 });
 
-test("a card queued because the quota cut its handler says why, when it resumes and its place, and leads to the quota; a card put aside stays « En pause »", async () => {
+test("a card queued because the quota cut its handler says why, when it resumes and its place, and leads to the quota; a card put aside stays « Gelée »", async () => {
   const cut = placed({ word: "queued", handler: "id-12", handler_name: "card-12", quota_cut_at: "2026-11-09T11:48:00Z" });
   const { find } = await mount(CardTile, props(cut, { quotaTurn: 2 }), undefined, [[QUOTA_RESET, ref("2026-11-09T16:00:00Z")]]);
   assert.equal(text(find("[data-test=board-card-band] b")), "En file · n° 2");
@@ -484,6 +484,6 @@ test("a card queued because the quota cut its handler says why, when it resumes 
   assert.match(text(message)!, /arrêtée par le quota à \d{2}:\d{2}$/);
   assert.equal(find("[data-test=board-card-quota]")!.getAttribute("href"), "/observability/quota");
   const aside = await mount(CardTile, props(placed({ word: "paused", quota_cut_at: "2026-11-09T11:48:00Z", paused_since: "2026-11-09T11:00:00Z" })), undefined, [[QUOTA_RESET, ref("2026-11-09T16:00:00Z")]]);
-  assert.equal(text(aside.find("[data-test=board-card-band] b")), "En pause");
+  assert.equal(text(aside.find("[data-test=board-card-band] b")), "Gelée");
   assert.equal(aside.find("[data-test=board-card-quota]"), null);
 });

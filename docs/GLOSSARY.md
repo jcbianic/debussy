@@ -311,8 +311,9 @@ line and opens no routine, the cards at work finish, and its capacity stays as i
 and tells nothing for it, what is told to its handler meanwhile is kept and told once, in one message, when it resumes; a run
 under way finishes, and Session launches nothing for it, its delegations' sessions too: its owner's launch terms say `paused`, asked of the root of the chain of owners. It holds no place, its board's nor its state's, and no steward is summoned for it until it resumes. The **queue** can be paused too (ADR 0052, amended): the Director holds the line, what is asked is accepted and waits with its
 reason, what runs goes on, and the pause is kept in the ledger, so it outlives a restart; it is not Debussy's pause, which refuses.
-The five are independent and hold together; each is lifted on its own.
-_Avoid_: Freeze, maintenance mode
+The five are independent and hold together; each is lifted on its own. A card put aside is **frozen** in the console, the gesture is
+*freeze* (French: *gelée*; the gestures *geler*, *dégeler*): only a label, there is no second state.
+_Avoid_: Freeze (for a board's, a state's, the host's or the queue's pause), maintenance mode
 
 **Stalled**:
 Said of a card whose handler stopped without a word: its activity is *idle*, *failed* or *unstarted* for longer than its board's
