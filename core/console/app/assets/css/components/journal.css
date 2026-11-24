@@ -23,7 +23,7 @@ html.dark {
 .journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }
 /* A day's header sticks under what the page already holds at its top (the bars: `--sk-journal-top`, else the header's real bottom, `--sk-head-bottom`,
    which `AppPage` measures, else the compact header); in a rail, which scrolls by itself, under the rail's own head. */
-.page__rail .journal { --sk-journal-top: 45px; }   /* the rail head: 53px high, stuck 8px above the edge */
+.page__rail .journal { --sk-journal-top: var(--sk-head-h); }   /* the rail head: as high as the page's, stuck at the top of the rail's scroll */
 .journal__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .journal__day { scroll-margin-top: var(--sk-journal-top, var(--sk-head-bottom, var(--sk-dock-compact))); }
 .journal__dayhead { position: sticky; top: var(--sk-journal-top, var(--sk-head-bottom, var(--sk-dock-compact))); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 4px; background: var(--sk-ground); }

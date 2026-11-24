@@ -112,7 +112,8 @@
       "closePanel": "Close the panel",
       "foldPanel": "Fold the panel",
       "unfoldPanel": "Unfold the panel",
-      "sections": "Sections: {label}"
+      "sections": "Sections: {label}",
+      "closePeek": "Close"
     },
     "palette": {
       "title": "Commands",

@@ -719,7 +719,7 @@ test("the sidebar folds and remembers it", EACH, async () => {
   await page.getByRole("button", { name: "Déplier la barre" }).click();
 });
 
-test("above 1100 px the rail folds into a gutter: its button, and an icon per section that unfolds it on that section; every page remembers it", EACH, async () => {
+test("above 1100 px the rail folds into a gutter: its button, and an icon per section that opens it alone in a popover; every page remembers it", EACH, async () => {
   const rail = page.locator("[data-test=page-rail]");
   const fold = page.locator("[data-test=aside-fold]");
   const gutter = page.locator("[data-test=rail-gutter] button");
@@ -757,10 +757,17 @@ test("above 1100 px the rail folds into a gutter: its button, and an icon per se
         await rail.locator(".fold__title").evaluateAll((ss) => ss.map((s) => s.textContent)));
       assert.ok((await gutter.count()) >= 3);
       assert.deepEqual(await clear(), CLEAR, `${w} px, folded`);
-      await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Métriques" }).click();   // ...is reached from its icon: unfolded, open, focused
-      await page.locator("[data-test=metrics]").waitFor();
-      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Métriques");
-      await fold.click();
+      const main = await page.evaluate(() => JSON.stringify(document.querySelector(".page__main").getBoundingClientRect()));
+      await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Métriques" }).click();   // ...is opened from its icon, alone in the popover: open, focused, the rail still folded
+      await page.locator("[data-test=rail-peek] [data-test=metrics]").waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Métriques");   // the popover's head
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "page-rail-peek-title");
+      assert.equal(await fold.getAttribute("aria-expanded"), "false");
+      assert.equal(await page.evaluate(() => JSON.stringify(document.querySelector(".page__main").getBoundingClientRect())), main);   // the page does not move
+      await page.keyboard.press("Escape");
+      await page.locator("[data-test=rail-peek]").waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Métriques");   // the focus is back on the icon
+      assert.equal(await fold.getAttribute("aria-expanded"), "false");   // still folded: only its button unfolds it
       await page.goto(`${BASE}/observability/sessions`);   // another page with a rail: folded too, with its own sections, and after a reload
       await page.locator("[data-test=rail-gutter]").getByRole("button", { name: "Capacité" }).waitFor();
       await page.reload();
@@ -1564,14 +1571,16 @@ test("a card is put on the board in its first state, and moved by the CLI to a s
   assert.equal((await page.locator("[data-test=board-open-count]").innerText()).trim(), "1");   // the badge: the cards not at an end
 });
 
-test("a board's header docks at the height of its rail, in the same panel", EACH, async () => {
-  const docks = await page.evaluate(() => {
-    const top = (sel) => getComputedStyle(document.querySelector(sel)).top;
-    const look = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.borderTopWidth, c.borderTopLeftRadius]; };
-    return { head: top(".page-head"), rail: top(".page__rail"), looks: [look(".page-head"), look(".page__rail")] };
+test("a board's header floats at the dock under the bar; its rail is a column of the page, docked at the bar with no box", EACH, async () => {
+  const looks = await page.evaluate(() => {
+    const css = (sel) => getComputedStyle(document.querySelector(sel));
+    const bar = css(".page__rail").position && getComputedStyle(document.documentElement).getPropertyValue("--sk-bar-h").trim();
+    const rail = css(".page__rail");
+    return { bar, head: css(".page-head").top, rail: rail.top, box: [rail.borderTopWidth, rail.borderTopLeftRadius, rail.boxShadow] };
   });
-  assert.equal(docks.head, docks.rail);
-  assert.deepEqual(docks.looks[0], docks.looks[1]);
+  assert.equal(looks.rail, looks.bar, "the rail is docked at the bar, as a column of the page");   // ADR of card 137: no longer docked with the header's panel
+  assert.notEqual(looks.head, looks.rail, "the header keeps its own dock, under the bar");
+  assert.deepEqual(looks.box, ["0px", "0px", "none"], "the rail has no box");
 });
 
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", EACH, async () => {
@@ -2295,6 +2304,107 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await tile.locator("[data-test=board-decide]").click();
   await page.waitForURL(`**/boards/livraison?decide=${id}`);   // « Trancher » opens the verdict where the card is: a panel on the board
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
+});
+
+test("above 1100 px an icon of the folded rail opens its section alone, on a card and on a board: the rail never unfolds, the page does not move", EACH, async () => {
+  const fold = page.locator("[data-test=aside-fold]");
+  const gutter = page.locator("[data-test=rail-gutter]");
+  const peek = page.locator("[data-test=rail-peek]");
+  const icons = gutter.locator("button");
+  const names = () => icons.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
+  const mainBox = () => page.evaluate(() => JSON.stringify(document.querySelector(".page__main").getBoundingClientRect()));
+  const folded = async () => { await fold.waitFor(); if ((await fold.getAttribute("aria-expanded")) === "true") await fold.click(); await gutter.waitFor(); };
+  const stillFolded = async (why) => assert.equal(await fold.getAttribute("aria-expanded"), "false", why);
+  const distinct = async (what) => {
+    const drawn = await icons.evaluateAll((bs) => bs.map((b) => b.querySelector("[class*='i-lucide']")?.className ?? ""));
+    assert.ok(drawn.every(Boolean) && new Set(drawn).size === drawn.length, `${what}: the icons are distinct, two by two: ${drawn.join(", ")}`);
+  };
+  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte au rail replié", board: "livraison" }) });
+  const { id } = await r.json();
+  const demo = join(tmp, "demo-peek.png");
+  writeFileSync(demo, PIXEL);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // a decision awaits the Director
+  await page.setViewportSize({ width: 1440, height: 900 });
+  try {
+    await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+    await folded();
+    await distinct("card");
+    // 1. The dot is on the icon, and its name says it in full.
+    const running = icons.filter({ has: page.locator("[data-kind=awaits]") });
+    await running.waitFor();
+    assert.equal(await running.getAttribute("aria-label"), "En cours · t'attend");
+    // 2. A click opens the section alone; the page does not move; the rail stays folded.
+    const main = await mainBox();
+    const settings = (await names()).findIndex((n) => n.startsWith("Réglages"));
+    assert.ok(settings >= 0, (await names()).join(", "));
+    await icons.nth(settings).click();
+    await peek.waitFor();
+    assert.equal(await mainBox(), main, "the page does not move");
+    await stillFolded("opened alone");
+    // 3. A line written to the journal from the popover goes, as from the unfolded rail.
+    await peek.locator("[data-test=card-line]").fill("Ligne écrite du popover.");
+    await peek.locator("button[type=submit]").first().click();
+    await page.locator("[data-test=card-tab-journal]").click();   // the main column: the popover closes with the navigation
+    await peek.waitFor({ state: "hidden" });
+    await page.locator("[data-test=journal] li", { hasText: "Ligne écrite du popover." }).waitFor();
+    await stillFolded("after a gesture in the popover");
+    // 4. Escape closes it and gives the focus back to the icon.
+    await icons.nth(0).click();
+    await peek.waitFor();
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "rail-137-card-popover.png") });   // for a demo, not a check
+    await page.keyboard.press("Escape");
+    await peek.waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), (await names())[0]);
+    await stillFolded("after Escape");
+    // 5. A reload: still folded.
+    await page.reload();
+    await gutter.waitFor();
+    await stillFolded("after a reload");
+    // 6. The same icon opens, then closes; another replaces; a click in the main column closes.
+    await icons.nth(0).click();
+    await peek.waitFor();
+    await icons.nth(0).click();
+    await peek.waitFor({ state: "hidden" });
+    await icons.nth(0).click();
+    await peek.waitFor();
+    const first = await peek.locator("#page-rail-peek-title").innerText();
+    await icons.nth(1).click();
+    await page.waitForFunction((t) => document.querySelector("#page-rail-peek-title")?.textContent !== t, first);
+    await page.mouse.click(300, 600);
+    await peek.waitFor({ state: "hidden" });
+    // 7. Never unfolded.
+    await stillFolded("the whole course");
+    if (process.env.E2E_SHOTS) {   // folded, popover, unfolded: light and dark, for a demo, not a check
+      for (const mode of ["light", "dark"]) {
+        await page.evaluate((m) => { document.documentElement.classList.toggle("dark", m === "dark"); document.documentElement.classList.toggle("light", m === "light"); }, mode);
+        await page.screenshot({ path: join(process.env.E2E_SHOTS, `rail-137-card-folded-${mode}.png`) });
+        await icons.nth(0).click();
+        await peek.waitFor();
+        await page.screenshot({ path: join(process.env.E2E_SHOTS, `rail-137-card-popover-${mode}.png`) });
+        await page.keyboard.press("Escape");
+        await fold.click();
+        await page.locator("[data-test=page-rail] .fold__title").first().waitFor();
+        await page.screenshot({ path: join(process.env.E2E_SHOTS, `rail-137-card-unfolded-${mode}.png`) });
+        await fold.click();
+      }
+    }
+    // The board, folded: « En attente » in the popover, Escape, still folded.
+    await page.goto(`${BASE}/boards/livraison`);
+    await folded();
+    await distinct("board");
+    const waiting = (await names()).findIndex((n) => n.startsWith("En attente"));
+    assert.ok(waiting >= 0, `an icon for « En attente »: ${(await names()).join(", ")}`);
+    await icons.nth(waiting).click();
+    await peek.waitFor();
+    await page.keyboard.press("Escape");
+    await peek.waitFor({ state: "hidden" });
+    await stillFolded("on the board");
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.goto(`${BASE}/boards/livraison`);
+    await fold.waitFor();
+    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();   // the fold is remembered from a test to the next
+  }
 });
 
 test("a board's journal opens on the glance: a verdict given meanwhile moves the boxes and ends the wait, with no reload", EACH, async () => {

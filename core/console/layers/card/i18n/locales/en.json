@@ -70,6 +70,7 @@
       "summary": "In progress",
       "agents": "Conversations",
       "awaitsOne": "1 waiting",
+      "awaitsYou": "awaits you",
       "newMessage": "new",
       "cost": "Cost",
       "metrics": "Metrics",
@@ -102,6 +103,7 @@
       "where": "Where the card stands",
       "step": "step {at}/{of}",
       "targets": "Targets",
+      "targetsOver": "{n} over | {n} over",
       "sessionsOf": "{name}'s sessions",
       "fold": "fold",
       "olderSessions": "+ {n} older"
