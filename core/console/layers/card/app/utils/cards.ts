@@ -401,6 +401,20 @@ export const cardsShownQuery = (shown: CardsShown): Record<string, string> =>
 export const cardsListQuery = (shown: CardsShown): Record<string, string | number> =>
   shown === "archived" ? { limit: 200, archived: "true" } : { limit: 200 };
 
+/** The page of an end state's cards, as its address asks for it: the state, the search, the agent, the page (from 1) and its size. */
+export interface CardStateList { state: string; q: string; agent: string; page: number; size: number }
+export const CARD_STATE_SIZES = [25, 50, 100] as const;
+export function cardStateList(query: RouteQuery): CardStateList {
+  const one = (v: string | (string | null)[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+  const size = Number(one(query.size));
+  return { state: one(query.state), q: one(query.q), agent: one(query.agent), page: Math.max(1, Math.trunc(Number(one(query.page))) || 1), size: (CARD_STATE_SIZES as readonly number[]).includes(size) ? size : 50 };
+}
+
+/** The same page as the gateway reads it (`GET /cards`): the board's, the page as an offset; a search or an agent only when there is one. */
+export const cardStateListQuery = (board: string, l: CardStateList): Record<string, string | number> => ({
+  board, state: l.state, ...(l.q ? { q: l.q } : {}), ...(l.agent ? { agent: l.agent } : {}), limit: l.size, offset: (l.page - 1) * l.size,
+});
+
 /** What tells a changed file from another: its path, unique in a branch's diff. */
 export const cardChangeKey = (c: CardChange) => c.path;
 

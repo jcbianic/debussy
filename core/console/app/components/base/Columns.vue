@@ -2,7 +2,7 @@
 // The board in columns, as the brick gives them, for every page that draws a board's cards: each column carries its states, each state
 // its cards, each card what it is doing (its activity, ADR 0023), drawn by BaseCardTile. The Director moves no card: its handler
 // does (ADR 0065). The state a card is born in
-// offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. An end state's head carries its `total`, its cards being only the first of its order. A card is
+// offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. An end state's head carries its `total`, its cards being only the first of its order: with `stateTo`, the page of the state's cards, it is the link « voir les N » (in the head of a column of one state, else of the state). A card is
 // folded to a line when the page says so (`dense`, or one by one), or by default when its state says so (`fold`, the board's). The routes are the page's: `cardTo` names a card's page,
 // `sessionTo` a session's, by its id. The splits of the board (ADR 0069) are bands above the columns (BaseSplitBand), each from its first
 // to its last column, on the rows `splitRows` gives them; a band links her parent card's page, on the board named by `board`. In a column,
@@ -16,8 +16,8 @@ import type { CardSplit } from "../../utils/split";
 const props = withDefaults(defineProps<{
   columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: { board: string; id: number }) => string; sessionTo: (id: string) => string;
   now?: number; dense?: boolean; folded?: Record<number, boolean>; splits?: CardSplit[]; board?: string; watched?: Record<number, TileWatch>; agents?: Record<string, TileAgent>;
-  presence?: { working: string; quiet: string }; depositTo?: (card: { board: string; id: number }, type: string) => string;
-}>(), { now: 0, dense: false, folded: () => ({}), splits: () => [], board: "", watched: () => ({}), agents: () => ({}), presence: () => ({ working: "", quiet: "" }), depositTo: undefined });
+  presence?: { working: string; quiet: string }; stateTo?: (state: string) => string; depositTo?: (card: { board: string; id: number }, type: string) => string;
+}>(), { now: 0, dense: false, folded: () => ({}), splits: () => [], board: "", watched: () => ({}), agents: () => ({}), presence: () => ({ working: "", quiet: "" }), depositTo: undefined, stateTo: undefined });
 const { t } = useI18n();
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
@@ -46,7 +46,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
     <section v-for="col in columns" :key="col.id" class="columns__column" :data-test="`board-column-${col.id}`">
       <header class="columns__head">
         <b>{{ col.label }}</b>
-        <span class="columns__head-end"><slot v-if="col.states.length === 1" name="limit" :state="col.states[0]!.state" /><span class="num">{{ col.count }}</span></span>
+        <span class="columns__head-end"><slot v-if="col.states.length === 1" name="limit" :state="col.states[0]!.state" /><NuxtLink v-if="stateTo && col.states.length === 1 && col.states[0]!.end && col.states[0]!.total > 0" :to="stateTo(col.states[0]!.state)" class="columns__see-all" :data-test="`board-state-all-${col.states[0]!.state}`">{{ $t('shell.columns.seeAll', { n: col.states[0]!.total }) }}</NuxtLink><span v-else class="num">{{ col.count }}</span></span>
       </header>
       <BaseSplitGroup v-for="g in groupsOf(col)" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ board, id: g.parent })" :tone="toneOf(g.parent)">
         <template #default="{ placed: p }">
@@ -58,7 +58,8 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
       <div v-for="s in col.states" :key="s.state" class="columns__state" :data-test="`board-state-${s.state}`">
         <div v-if="col.states.length > 1 || s.label !== col.label" class="columns__state-head">
           <span>{{ s.label }}</span><small v-if="s.start">{{ $t('shell.columns.birth') }}</small>
-          <span v-if="s.end && s.total > 0" class="num columns__state-total" :data-test="`board-state-total-${s.state}`">{{ s.total }}</span>
+          <NuxtLink v-if="s.end && s.total > 0 && stateTo" :to="stateTo(s.state)" class="columns__state-total columns__see-all" :data-test="`board-state-all-${s.state}`">{{ $t('shell.columns.seeAll', { n: s.total }) }}</NuxtLink>
+          <span v-else-if="s.end && s.total > 0" class="num columns__state-total" :data-test="`board-state-total-${s.state}`">{{ s.total }}</span>
           <slot v-if="col.states.length > 1" name="limit" :state="s.state" />
         </div>
         <slot v-if="s.start" name="start" />

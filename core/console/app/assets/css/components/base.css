@@ -523,3 +523,5 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .role { display: block; min-width: 0; overflow: hidden; color: var(--sk-ink2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 /* BaseRole beside a name (a conversation's header, the instance steward's pill) rather than under it: inline, still cut on one line. */
 .meta .role, .instance-agent .role { display: inline-block; max-width: 18ch; margin-left: 6px; vertical-align: bottom; }
+.columns__see-all { color: var(--sk-ink1); text-decoration: none; font: 600 12px/1.4 var(--sk-font-label); white-space: nowrap; }
+.columns__see-all:hover, .columns__see-all:focus-visible { text-decoration: underline; }

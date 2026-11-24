@@ -129,3 +129,25 @@ def test_the_cards_a_caller_names_are_not_cut_and_their_activity_is_read(world):
     assert len(done.cards) == 13 and done.total == 13 and on.total == 13
     listed = world.cards.list(board="fins", state="done", limit=50, activity=True)
     assert len(listed.cards) == 13 and set(listed.activity) == set(order)
+
+
+def test_the_list_of_an_end_state_follows_its_order_and_says_where_it_is(world):
+    define(world)
+    order = ended(world, 13)
+    column = [p.card.id for p in at(world.cards.on_board("fins"), "done").cards]
+    page = world.cards.list(board="fins", state="done", limit=50, activity=True)
+    assert [c.id for c in page.cards][:SHOWN] == column
+    assert [c.id for c in page.cards] == list(reversed(order))
+    assert page.total == 13 and set(page.activity) == set(order)
+    assert page.board_name == "Fins" and page.state_label == "done"
+
+
+def test_the_list_of_an_end_state_has_the_total_of_its_column_under_the_same_search_and_agent(world):
+    define(world)
+    for title in ("alpha", "beta", "alpha deux"):
+        world.cards.set_state(str(world.cards.create(NewCard(title=title, board="fins")).id), "done")
+    done = at(world.cards.on_board("fins", query="alpha"), "done")
+    assert done.total == 2
+    assert world.cards.list(board="fins", state="done", query="alpha").total == done.total
+    assert world.cards.list(board="fins", state="doing").board_name == "Fins"
+    assert world.cards.list(state="done").board_name == ""

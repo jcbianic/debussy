@@ -797,6 +797,8 @@ class SessionHome(View):
 class CardListing(View):
     cards: list[CardView]  # the page asked for, newest first
     total: int = 0  # how many cards match, whatever the page
+    board_name: str = ""  # the board's name when the list is of one board (its id if it does not read), else empty
+    state_label: str = ""  # the state as its board words it when the list is of one state of a board, else empty
     activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
 
 

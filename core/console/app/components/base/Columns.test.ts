@@ -344,3 +344,23 @@ test("an end state's head carries its total, an in-progress state's does not, an
   assert.equal(find("[data-test=board-state-total-dropped]"), null);   // an empty end state has nothing to count
   assert.equal(text(find("[data-test=board-column-after] header .num")), "42");
 });
+
+test("with stateTo, an end state's total is the link « voir les N » to its page, in the head of its column when it has one state; never on a state in progress", async () => {
+  const columns: CardColumn[] = [
+    { id: "work", label: "Travail", count: 1, groups: [], states: [
+      { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 1, cards: [placed(1, "doing", [])] },
+      { state: "done", label: "Livré", start: false, fold: false, grouped: 0, end: "success", total: 42, cards: [placed(2, "done", [])] },
+    ] },
+    { id: "after", label: "Livraison", count: 42, groups: [], states: [
+      { state: "shipped", label: "Livraison", start: false, fold: false, grouped: 0, end: "success", total: 42, cards: [placed(3, "shipped", [])] },
+    ] },
+  ];
+  const { find } = await mount(Columns, props({ columns, stateTo: (s: string) => `/boards/flux/cards?state=${s}` }));
+  const inState = find("[data-test=board-state-all-done]");
+  assert.equal(inState?.getAttribute("href"), "/boards/flux/cards?state=done");
+  assert.match(text(inState) ?? "", /42/);
+  assert.equal(find("[data-test=board-state-all-doing]"), null);
+  const inColumn = find("[data-test=board-column-after] header [data-test=board-state-all-shipped]");
+  assert.equal(inColumn?.getAttribute("href"), "/boards/flux/cards?state=shipped");
+  assert.equal(find("[data-test=board-column-after] header .num"), null);   // the link replaces the bare number
+});

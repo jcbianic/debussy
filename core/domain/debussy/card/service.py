@@ -93,7 +93,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
@@ -1601,11 +1601,22 @@ class Cards:
         if agent and not board:
             raise invalid("BOARD", "--agent demande un board : ce qu'un agent sert se compte board par board")
         ids = self._only(board, ids, agent)
+        by: Literal["newest", "entered"] = "newest"
+        label = ""
+        if board and state:  # a state's list follows its order, as its column does (newest if its board does not read)
+            try:
+                cycles = self._cycle_for(board)
+                by = cycles.cards.sort(state).by
+                label = next((s.label for s in cycles.cards.states if s.id == state), state)
+            except DomainError:
+                pass
         with self._lock:
-            found = self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, limit=limit, offset=offset)
+            found = self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, limit=limit, offset=offset, by=by)
             total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids)
-            names, boards = self._names(c.requester for c in found), self._board_names(c.board for c in found)
+            names, boards = self._names(c.requester for c in found), self._board_names([*(c.board for c in found), board])
         shown = CardListing(cards=[self._card(c, names, boards) for c in found], total=total)
+        if board:
+            shown.board_name, shown.state_label = boards[board], label
         if activity:
             shown.activity = self._activities(found)
         return shown

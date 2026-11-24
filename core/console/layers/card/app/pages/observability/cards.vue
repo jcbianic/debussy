@@ -16,7 +16,7 @@ const route = useRoute();
 const router = useRouter();
 const shown = computed(() => cardsShown(route.query));
 const show = (s: CardsShown) => router.replace({ query: cardsShownQuery(s) });
-const { ready, data, cards: listed, error } = useCardList(computed(() => (shown.value === "mine" ? "current" : shown.value)));   // « À vous » reads the other list
+const { ready, data, cards: listed, error } = useCardList(computed(() => cardsListQuery(shown.value === "mine" ? "current" : shown.value)));   // « À vous » reads the other list
 const waiting = useCardsAwaiting();
 await Promise.all([ready, waiting.ready]);
 const mine = computed(() => shown.value === "mine");

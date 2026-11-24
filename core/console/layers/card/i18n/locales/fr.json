@@ -191,6 +191,11 @@
       "reason": "Raison de la relève",
       "confirm": "Confirmer la relève"
     },
+    "state": {
+      "meta": "{n} cartes, dans l'ordre de l'état.",
+      "none": "Aucune carte dans cet état.",
+      "noGateway": "La passerelle ne répond pas."
+    },
     "list": {
       "meta": "Toutes les cartes, quel que soit leur board.",
       "noGateway": "La passerelle ne répond pas.",
