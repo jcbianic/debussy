@@ -146,6 +146,11 @@ class Facts:
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
     children: tuple[tuple[int, str], ...] = ()  # its sub-cards not archived, in order: each one's number and its outcome ("": at work)
 
+    @property
+    def children_at_work(self) -> tuple[int, ...]:
+        """The numbers of its sub-cards, not archived, that have no outcome yet: the one definition of a parent card still waiting."""
+        return tuple(n for n, outcome in self.children if not outcome)
+
 
 class Journaled(Protocol):
     """A line of a journal as `fold` reads it, whichever brick keeps the journal: its place in it (None: not placed yet), its kind
@@ -631,7 +636,7 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
         case Demanded():
             return not lacking(t, f, to)
         case ChildrenEnded():
-            return all(outcome for _, outcome in f.children)
+            return not f.children_at_work
 
 
 def may_write(k: JournalKind, author: str) -> bool:

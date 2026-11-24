@@ -146,7 +146,7 @@ class Cycle:
             labels = ", ".join(f"« {a.label} »" for x in lacking(t, f, to) if (a := t.artifact(x)) is not None)
             return f"les artefacts demandés : {labels}"
         if isinstance(c, ChildrenEnded):
-            at_work = ", ".join(str(n) for n, outcome in f.children if not outcome)
+            at_work = ", ".join(str(n) for n in f.children_at_work)
             return f"que toutes ses sous-cartes soient terminées : {at_work} {'est' if ',' not in at_work else 'sont'} en cours"
         return self.describe(c)
 

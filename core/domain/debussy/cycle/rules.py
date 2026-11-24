@@ -162,7 +162,11 @@ class CycleRules:
         doing = replace(doing, waits_for=who, waits_on=what)
         watch = self._watch
         return (
-            replace(doing, stalled=watch.stalls(doing.word, doing.since, spoke, now, works.active + works.sub_waiting + len(works.waits)))
+            replace(
+                doing,
+                stalled=not facts.children_at_work
+                and watch.stalls(doing.word, doing.since, spoke, now, works.active + works.sub_waiting + len(works.waits)),
+            )
             if watch
             else doing
         )
@@ -206,10 +210,10 @@ class CycleRules:
         is no candidate."""
         return self._watch.silences_at(word, last) if self._watch else ""
 
-    def stalls_at(self, word: str, since: str, spoke: str) -> str:
+    def stalls_at(self, facts: d.Facts, word: str, since: str, spoke: str) -> str:
         """The instant a card doing `word` since `since` is stalled by the board's watch (`d.Watch.stalls_at`); empty without a watch,
-        or when it is no candidate."""
-        return self._watch.stalls_at(word, since, spoke) if self._watch else ""
+        or when it is no candidate, a parent card among them while one of its sub-cards is at work (ADR 0069)."""
+        return self._watch.stalls_at(word, since, spoke) if self._watch and not facts.children_at_work else ""
 
     @property
     def watched(self) -> bool:

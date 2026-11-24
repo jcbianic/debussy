@@ -157,3 +157,22 @@ def test_a_boards_view_and_its_rules_carry_its_tries(world):
     assert world.boards.rules("veille").cards.watch().tries == 3
     world.define("autre", BOARD + WATCH)
     assert world.boards.get("autre").board.watch.tries == 2
+
+
+def test_a_card_with_a_sub_card_at_work_is_not_stalled_and_one_whose_sub_cards_ended_is(world):
+    from debussy.cycle import Facts, Works
+
+    world.define("veille", BOARD + WATCH)
+    cards = world.boards.cycles("veille").cards
+    since, now = "2026-11-19T10:00:00Z", "2026-11-19T12:00:00Z"
+    resting = Works(handled=True, handler_status="idle", started_at=since)
+
+    def seen(*children):
+        f = Facts(state="todo", type="work", children=children)
+        return f, cards.doing(f, [], [], resting, at={}, entered=since, now=now), cards.stalls_at(f, "idle", since, "")
+
+    f, doing, at = seen((2, "success"), (3, ""))
+    assert f.children_at_work == (3,) and at == "" and not doing.stalled
+    f, doing, at = seen((2, "success"), (3, "failure"))
+    assert f.children_at_work == () and at == "2026-11-19T10:30:00Z" and doing.stalled
+    assert seen()[2] == "2026-11-19T10:30:00Z"  # a card with no sub-card is a candidate as before

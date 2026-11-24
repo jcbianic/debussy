@@ -1925,14 +1925,16 @@ class Cards:
         except DomainError:
             return 0
 
-    def _unfinished(self, board: str, cycles: Cycles) -> tuple[builtins.list[CardEntry], dict[int, CardActivity], dict[int, str]]:
+    def _unfinished(
+        self, board: str, cycles: Cycles
+    ) -> tuple[builtins.list[CardEntry], dict[int, CardActivity], dict[int, str], dict[int, Facts]]:
         """The live cards of the board (not at an end), each with its activity, and when each last said where it is: read for them alone,
         whatever the page of the board shows."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
-        placed, _, _, _, spoke = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))
-        return live, {c.id: placed[c.id].activity for c in live}, spoke
+        placed, facts, _, _, spoke = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))
+        return live, {c.id: placed[c.id].activity for c in live}, spoke, facts
 
     def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         """The cards of the board a task steward may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
@@ -1943,14 +1945,19 @@ class Cards:
         return self._signalled(cycles, *self._unfinished(board, cycles))
 
     def _signalled(
-        self, cycles: Cycles, live: builtins.list[CardEntry], activities: dict[int, CardActivity], spoke: dict[int, str]
+        self,
+        cycles: Cycles,
+        live: builtins.list[CardEntry],
+        activities: dict[int, CardActivity],
+        spoke: dict[int, str],
+        facts: dict[int, Facts],
     ) -> builtins.list[tuple[CardEntry, str, str, bool, str, str]]:
         with self._lock:
             last = {d.number(e): e.at for e in self._journals.last([d.owner(c.id) for c in live], None).values()}
         out: builtins.list[tuple[CardEntry, str, str, bool, str, str]] = []
         for c in live:
             a = activities[c.id]
-            if at := cycles.cards.stalls_at(a.word, a.since, spoke.get(c.id, "")):
+            if at := cycles.cards.stalls_at(facts[c.id], a.word, a.since, spoke.get(c.id, "")):
                 out.append((c, a.since, at, False, a.waits_for, a.waits_on))
             elif at := cycles.cards.silences_at(a.word, last.get(c.id, "")):
                 out.append((c, last[c.id], at, True, a.waits_for, a.waits_on))
@@ -1994,8 +2001,8 @@ class Cards:
             if (post := post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
         guarded = cycles.cards.watched
-        unfinished, activities, spoke = self._unfinished(board, cycles) if guarded else ([], {}, {})
-        candidates = self._signalled(cycles, unfinished, activities, spoke) if guarded else []
+        unfinished, activities, spoke, facts_of = self._unfinished(board, cycles) if guarded else ([], {}, {}, {})
+        candidates = self._signalled(cycles, unfinished, activities, spoke, facts_of) if guarded else []
         tries = next((m.tries for m in declared if not m.state), 0)
         asking = {c.id for c in unfinished if activities[c.id].word == "asks"}
         with self._lock:
