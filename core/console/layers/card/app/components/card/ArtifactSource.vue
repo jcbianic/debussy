@@ -2,16 +2,16 @@
 // The text of a file deposited on a card, numbered as the brick numbers it (nothing is counted here), drawn as a code review draws a file: a head
 // with its name, then a table of « units », each carrying the lines it takes in the source: a line in the Source view, a block or a list item of
 // the markdown in the Formatted view (`formatted`, drawn by BaseMarkdown from `lines.join("\n")`, the same lines the brick counts, never from
-// another text). On a file's form, the gestures are a code review's: hovering a unit shows a blue « + » on its number (on its margin when
-// formatted); a click on it opens the comment field in line, under it. A click on a number marks that unit, shift-click on a second number or
-// « + » marks the range from it, a drag from a number or a « + » marks the units it passes over (pressing on the text starts nothing, so selecting
-// and copying stay as they are); the marked units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the
-// field do it on a touch screen, where the « + » is always shown. Every listener is on the table: none on `window`. The comment is emitted
-// (`comment`, `{ line, end_line }`), the buffer is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an
-// artifact is immutable, then those waiting in the buffer, « En attente », edited and deleted in place: `amend`, `discard`, by their place in
-// the buffer): both views show the same threads. One whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne
-// version ». A comment on the artifact as a whole (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines
-// begin with.
+// another text, each unit around a BaseMarkdownBlock). Both views draw their units with the same row (CardTextUnit: its gutter says the unit's
+// lines, `3` or `3–4`) and the same gestures, a code review's: hovering a unit shows a blue « + » on its number; a click on it opens the comment
+// field in line, under it. A click on a number marks that unit, shift-click on a second number or « + » marks the range from it, a drag from a
+// number or a « + » marks the units it passes over (pressing on the text starts nothing, so selecting and copying stay as they are); the marked
+// units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
+// « + » is always shown. Every listener is on the table: none on `window`. The comment is emitted (`comment`, `{ line, end_line }`), the buffer
+// is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
+// buffer, « En attente », edited and deleted in place: `amend`, `discard`, by their place in the buffer): both views show the same threads. One
+// whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
+// (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardFeedbackItem, CardUnit } from "../../utils/cards";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
@@ -116,50 +116,46 @@ function add(text: string, files: File[]) {
 const rows = computed(() => units.value.map((u) => ({ u, text: props.lines[u.from - 1] ?? "" })));
 const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], queued: queuedAt.value.get(from) ?? [], open: composerAt.value === from && !dragging.value });
 const shown = (from: number) => here(from).sent.length > 0 || here(from).queued.length > 0 || here(from).open;
-onMounted(() => { if (/^#L\d+$/.test(globalThis.location?.hash ?? "")) document.getElementById(globalThis.location.hash.slice(1))?.scrollIntoView?.({ block: "center" }); });
+/** What is inserted under a unit: its threads, and the field when the range ends there. */
+const notes = (from: number) => ({ name: props.deposit.name, who: director.value, sent: here(from).sent, queued: here(from).queued, range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
+const move = (by: 1 | -1) => { if (range.value) range.value = cardUnitStep(units.value, range.value, by); };
+/** The gutter fits the longest number it says (`3–4` in the Formatted view), the same for every row. */
+const digits = computed(() => Math.max(3, ...units.value.map((u) => cardSpanText({ line: u.from, end_line: u.to }).length)));
+/** The address names a line (`#L12`, from the buffer): the unit that holds it is brought up, in either view. */
+onMounted(() => {
+  const hash = globalThis.location?.hash ?? "";
+  if (!/^#L\d+$/.test(hash)) return;
+  const u = units.value[cardUnitAt(units.value, Number(hash.slice(2)))];
+  if (u) document.getElementById(`L${u.from}`)?.scrollIntoView?.({ block: "center" });
+});
 watch(() => props.deposit.id, () => { close(); dragging.value = false; before = null; });
 </script>
 
 <template>
-  <section class="source" :class="{ 'source--formatted': formatted, 'source--margin': margin }" data-test="source" :aria-label="t('card.source.label', { name: deposit.name })" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+  <section class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="{ '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
     <header class="source__head">
       <UIcon name="i-lucide-file-text" class="icon-s" />
       <b class="source__name mono">{{ deposit.name }}</b>
       <span v-if="mine.length" class="card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</span>
-      <small v-if="margin" class="source__hint" data-test="source-hint">{{ formatted ? t("card.source.hintBlocks") : t("card.source.hintLines") }}</small>
+      <small v-if="margin" class="source__hint" data-test="source-hint">{{ t("card.source.hint") }}</small>
     </header>
-    <div v-if="formatted" class="source__doc">
-      <BaseMarkdown :text="lines.join('\n')" outlined class="card-doc card-doc--md" :class="{ 'card-doc--commentable': margin }">
-        <template v-if="margin" #gutter="u">
-          <span class="source__gut" :data-range="inRange(u) || undefined" :data-noted="covered(u) || undefined">
-            <button type="button" class="source__add" :aria-label="t('card.source.commentLines', { span: cardSpanText({ line: u.from, end_line: u.to }) })" :title="t('card.diff.comment')" data-test="source-add" @pointerdown="down(u, $event, true)" @click="clicked(() => ask(u, $event))"><UIcon name="i-lucide-plus" /></button>
-          </span>
-        </template>
-        <template #after="u">
-          <CardArtifactNotes
-            v-if="shown(u.from)" :name="deposit.name" :who="director" :sent="here(u.from).sent" :queued="here(u.from).queued" :range="here(u.from).open ? range : null" :can-shrink="step.shrink" :can-grow="step.grow"
-            @add="add" @cancel="close" @step="(by) => (range = cardUnitStep(units, range!, by))" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)"
-          />
-        </template>
-      </BaseMarkdown>
-    </div>
-    <div v-else class="source__table mono" role="table">
-      <template v-for="x in rows" :key="x.u.from">
-        <div :id="`L${x.u.from}`" class="source__row" role="row" :data-from="x.u.from" :data-to="x.u.to" :data-kind="kind(x.text)" :data-range="inRange(x.u) || undefined" :data-noted="covered(x.u) || undefined" data-test="source-row">
-          <span v-if="margin" class="source__n" role="cell" data-test="source-n" @pointerdown="down(x.u, $event, false)" @click="clicked(() => mark(x.u, $event))">
-            {{ x.u.from }}
-            <button type="button" class="source__add" :aria-label="t('card.diff.commentLine', { line: x.u.from })" :title="t('card.diff.comment')" data-test="source-add" @pointerdown.stop="down(x.u, $event, true)" @click.stop="clicked(() => ask(x.u, $event))"><UIcon name="i-lucide-plus" /></button>
-          </span>
-          <span v-else class="source__n" role="cell">{{ x.u.from }}</span>
-          <code role="cell">{{ x.text || " " }}</code>
-        </div>
-        <div v-if="shown(x.u.from)" class="source__inset" role="row">
-          <CardArtifactNotes
-            :name="deposit.name" :who="director" :sent="here(x.u.from).sent" :queued="here(x.u.from).queued" :range="here(x.u.from).open ? range : null" :can-shrink="step.shrink" :can-grow="step.grow"
-            @add="add" @cancel="close" @step="(by) => (range = cardUnitStep(units, range!, by))" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)"
-          />
-        </div>
+    <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
+      <template #unit="x">
+        <CardTextUnit :unit="x" :margin="margin" :marked="inRange(x)" :noted="covered(x)" @press="(e, plus) => down(x, e, plus)" @mark="(e) => clicked(() => mark(x, e))" @ask="(e) => clicked(() => ask(x, e))">
+          <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
+          <template v-if="shown(x.from)" #notes>
+            <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
+          </template>
+        </CardTextUnit>
       </template>
+    </BaseMarkdown>
+    <div v-else class="source__table source__table--lines" role="table">
+      <CardTextUnit v-for="x in rows" :key="x.u.from" :unit="x.u" :margin="margin" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="kind(x.text)" @press="(e, plus) => down(x.u, e, plus)" @mark="(e) => clicked(() => mark(x.u, e))" @ask="(e) => clicked(() => ask(x.u, e))">
+        <code>{{ x.text || " " }}</code>
+        <template v-if="shown(x.u.from)" #notes>
+          <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
+        </template>
+      </CardTextUnit>
     </div>
     <div v-if="old.length || lost.length" class="card-notes" data-test="source-old">
       <p v-for="(c, j) in old" :key="`o${j}`" class="card-thread card-thread__span" data-test="source-note-old">{{ t("card.diff.oldLine", { line: c.line, anchor: c.anchor }) }} — {{ c.text }}</p>

@@ -436,9 +436,7 @@
       "span": "Marked lines",
       "shrink": "One unit less",
       "grow": "One unit more",
-      "commentLines": "Comment on {span}",
-      "hintBlocks": "Hover a block and click + · Shift+click or drag for several",
-      "hintLines": "Hover a line and click + · Shift+click or drag for a range",
+      "hint": "Hover and click + · Shift+click or drag for a range",
       "waiting": "{n} pending | {n} pending"
     },
     "recap": {

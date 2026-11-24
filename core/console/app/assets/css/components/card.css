@@ -627,46 +627,45 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .cardpause__reason { flex: 1 1 200px; }
 .cardpause__failure { flex-basis: 100%; color: var(--sk-bad); font: 400 13px/1.3 var(--sk-font-ui); letter-spacing: normal; text-transform: none; }
 
-/* A text drawn as a code review draws a file: a head with its name, then a table of numbered units in the mono face (20 px a line); hovering a
-   unit shows a blue square « + » astride its number (always shown on a touch screen); a number points, and the units marked are tinted yellow;
-   the threads and the field are inserted in line, under their unit, on the file's quiet ground. The Formatted view has the same head, its « + »
-   in a margin at the text's left, whatever the depth of a list (an item's « + » keeps its line and takes the column from the text). */
-.source { margin: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+/* A text drawn as a code review draws a file: a head with its name, then a table of units, each a row: a gutter in the mono face that says the
+   unit's lines (`3`, `3–4`), as wide on every row as its longest number, and the unit beside it (a line in the mono face, 20 px; or a block of
+   the markdown, its number on the block's first line). Hovering a unit shows a blue square « + » astride its number (always shown on a touch
+   screen); a number points, and the units marked are tinted yellow, their gutter more; the threads and the field are inserted in line, under
+   their unit, on the file's quiet ground. The Source and the Formatted views are the same table: only the unit's content differs. */
+.source { --sk-source-gutter: max(52px, calc(var(--sk-source-digits, 3) * 7.3px + 24px)); align-self: stretch; margin: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .source__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
 .source__name { color: var(--sk-ink); font-size: 12px; font-weight: 600; }
 .source__hint { margin-left: auto; color: var(--sk-ink3); font-size: 12px; }
-.source__table { overflow-x: auto; font-size: 12px; line-height: 20px; }
-.source__row { display: grid; grid-template-columns: minmax(52px, max-content) minmax(0, 1fr); white-space: pre; }
-.source__row code { padding: 0 12px 0 22px; font: inherit; }
-.source__n { position: relative; padding: 0 10px; color: var(--sk-ink3); text-align: right; user-select: none; }
+.source__table { overflow-x: auto; }
+.source__table--md { padding: 10px 0 4px; }
+.source__row { display: grid; grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr); align-items: baseline; }   /* the number on the first line of its unit, whatever its size */
+.source__cell { min-width: 0; }
+.source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); white-space: pre; }
+.source__table--lines .source__cell code { display: block; padding: 0 12px 0 22px; font: inherit; }
+.source__table--md .source__cell { padding: 0 20px 0 22px; font-size: 14.5px; line-height: 1.65; }   /* a block's own margins are its cell's padding: the number stays on its first line */
+.source__table--md .source__cell:has(> .md > :is(p, pre, blockquote, .md__table, hr, [data-end])) { padding-bottom: 10px; }
+.source__table--md .source__cell:has(> .md > :is(h3, h4, h5, h6)) { padding-block: 16px 4px; }
+.source__table--md .source__row:first-child .source__cell { padding-top: 0; }
+.source__table--md .source__row:has(+ .source__inset) .source__cell { padding-bottom: 4px; }   /* a block keeps close to what is inserted under it */
+.source__table--md .md > [data-depth] { margin-left: 1.4em; }
+.source__n { position: relative; padding: 0 10px; color: var(--sk-ink3); font: 12px/20px var(--sk-font-mono); text-align: right; white-space: nowrap; user-select: none; }
 .source--margin .source__n { cursor: pointer; }
 .source--margin .source__n:hover { color: var(--sk-ink); }
 .source__row[data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 10%, var(--sk-raised)); }
 .source__row[data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 10%, var(--sk-raised)); }
 .source__row[data-kind="hunk"] { color: var(--sk-ink3); }
-.source__row[data-noted] .source__n { box-shadow: inset 2px 0 0 var(--sk-warn); }
-.source__row[data-range] { background: color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent); }
-.source__row[data-range] .source__n { background: color-mix(in oklch, var(--sk-tint-yellow) 38%, transparent); color: var(--sk-ink); }
+.source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
+.source__row[data-range] { background: linear-gradient(to right, color-mix(in oklch, var(--sk-tint-yellow) 38%, transparent) var(--sk-source-gutter), color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent) var(--sk-source-gutter)); }
+.source__row[data-range] .source__n { color: var(--sk-ink); }
 .source__add { position: absolute; top: 0; right: -11px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: var(--sk-info); color: var(--sk-tint-on); font-size: 14px; cursor: pointer; opacity: 0; transform: scale(.85); transition: opacity .1s, transform .1s; }
 .source__add:hover { transform: scale(1); }
 .source__row:hover .source__add, .source__add:focus-visible { opacity: 1; }
 @media (hover: none) { .source__add { opacity: 1; } }
 .source[data-dragging], .source[data-dragging] * { cursor: row-resize; user-select: none; }
-.source__inset { padding: 10px 12px; border-block: 1px solid var(--sk-line); background: var(--sk-surface); white-space: normal; }
-.source__inset > .card-notes, .card-doc--commentable .card-notes, .source > .card-notes { max-width: 780px; padding: 0; border: 0; background: none; gap: 8px; }
+.source__inset { padding: 10px 12px; border-block: 1px solid var(--sk-line); background: var(--sk-surface); font: 13px/1.5 var(--sk-font-ui); white-space: normal; }
+.source__inset > .card-notes, .source > .card-notes { max-width: 780px; padding: 0; border: 0; background: none; gap: 8px; }
 .source__inset > .card-notes { margin: 0; }
 .source > .card-notes { padding: 10px 12px; border-top: 1px solid var(--sk-line); max-width: none; }
-.source__doc { padding: 6px 0; }
-.source__doc > .card-doc { max-height: none; overflow: visible; border: 0; border-radius: 0; background: none; }
-.card-doc--commentable { position: relative; padding-left: 44px; }
-.card-doc--commentable > :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table) { position: relative; }
-.card-doc--commentable > :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table) > .source__gut { position: absolute; top: 0; left: -38px; }
-.card-doc--commentable li > .source__gut { position: absolute; left: 6px; }
-.card-doc--commentable .source__gut .source__add { position: static; }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut) { border-radius: 4px; }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):hover:not(:has(li:hover, .card-notes:hover)) > .source__gut .source__add { opacity: 1; }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut[data-range]) { background: color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent); box-shadow: -40px 0 0 0 color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent); }
-.card-doc--commentable .card-notes { margin: 8px 0 12px; font-size: 13px; line-height: 1.5; }
 
 /* A thread of a review: bordered, its lines in a quiet head when there are several, then a face, a name and « En attente » (a yellow outline) or
    when it was sent, a menu ⋯ to edit or delete it, and its text; the field to write one has the same frame, « Ajouter à la revue » in green. */

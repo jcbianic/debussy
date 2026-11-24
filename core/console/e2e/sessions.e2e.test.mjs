@@ -5143,20 +5143,21 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
   await hydrated();
-  const add = (from) => page.locator(`.md [data-from="${from}"] > .source__gut [data-test=source-add]`);
+  const row = (from) => page.locator(`[data-view=formatted] [data-test=source-row][data-from="${from}"]`);
+  const add = (from) => row(from).locator("[data-test=source-add]");
   const comment = async (text) => {
     await page.fill("[data-test=source-composer] textarea", text);
     await page.click("[data-test=review-form-add]");
   };
-  await page.locator(`.md [data-from="1"]`).hover();
+  await row(1).hover();
   await add(1).click();
   await comment("Le titre.");
-  await page.locator(`.md [data-from="3"]`).hover();
+  await row(3).hover();
   await add(3).click();
   await comment("Ce paragraphe.");
-  await page.locator(`.md [data-from="6"]`).hover();
+  await row(6).hover();
   await add(6).click();
-  await page.locator(`.md [data-from="7"]`).hover();
+  await row(7).hover();
   await add(7).click({ modifiers: ["Shift"] });
   await comment("Cette liste.");
   assert.equal(await page.locator("[data-test=card-buffered]").count(), 3);
@@ -5172,9 +5173,9 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   assert.equal((journal.stdout.match(/ : (Le titre|Ce paragraphe|Cette liste)\./g) ?? []).length, 3, journal.stdout);
   // the Source view shows the same notes, and the block « Fin… » (after the exotic breaks) sits on the line the brick counts
   await page.click("[data-test=artifact-page] >> text=Source");
-  await page.locator("[data-test=source-row]").first().waitFor();
+  await page.locator("[data-view=source] [data-test=source-row]").first().waitFor();
   assert.equal(await page.locator("[data-test=source-note-sent]", { hasText: "Cette liste." }).count(), 1);
-  assert.equal(await page.locator("[data-test=source-row]").count(), 12);
+  assert.equal(await page.locator("[data-view=source] [data-test=source-row]").count(), 12);
   assert.match(await page.locator("#L9").innerText(), /Fin/);
   assert.match(await page.locator("#L10").innerText(), /suite/);
   await page.setViewportSize({ width: 1200, height: 800 });
