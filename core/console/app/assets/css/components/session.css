@@ -260,6 +260,14 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 /* The dot beats three times when a run begins, then stays lit: no loop (the console rests when nothing changes). */
 @keyframes talk-head-beat { 50% { box-shadow: 0 0 0 4px color-mix(in sRGB, var(--sk-accent) 30%, transparent); } }
 @media (prefers-reduced-motion: no-preference) { .talk-head[data-working] .talk-head__state::before { animation: talk-head-beat 1.2s ease-in-out 3; } }
+/* Narrow: the name, the state word, the cost and the session leave for the menu ⋯, the title is cut, the state stays on the face's ring. */
+.talk-head__more { display: none; }
+@media (max-width: 1100px) {
+  .talk-head { flex-wrap: nowrap; }
+  .talk-head__name, .talk-head__state, .talk-head__cost, .talk-head__session { display: none; }
+  .talk-head__more { display: inline-flex; }
+  .talk-head__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 /* A message's files (SessionFiles). */
 .chat__files { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat__media { display: block; max-width: 100%; max-height: 280px; border-radius: var(--sk-radius); }

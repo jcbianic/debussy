@@ -1646,6 +1646,11 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   await pill.click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();   // what was said, in the panel
+  // one conversation: its list is folded, its rows hidden, the button counts them; « Nouvelle » stays one click away
+  assert.equal(await panel.locator("[data-test=board-talk-row]").count(), 0);
+  assert.match(await panel.locator("[data-test=board-talks-toggle]").innerText(), /Conversations \(1\)/);
+  assert.equal(await panel.locator("[data-test=board-talks-toggle]").getAttribute("aria-expanded"), "false");
+  await panel.locator("[data-test=board-talk-new]").waitFor();
   await panel.locator("[data-test=board-talk]").fill("Et la revue ?");
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
@@ -1654,6 +1659,14 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   await page.getByRole("dialog", { name: /^Conversation avec le Steward de / }).waitFor();
   assert.match(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), /^\/agents\//);
   assert.match(await panel.locator("[data-test=talk-head-state]").innerText(), /^(au travail|silencieux)$/);
+  // a 900 px window: the head holds on one line, the menu ⋯ holds what left it; then the size is put back
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 900, height: size.height });
+  try {
+    await panel.locator("[data-test=talk-head-more]").waitFor();
+    const [who, close] = await Promise.all([panel.locator("[data-test=talk-head-agent]").boundingBox(), panel.locator("[data-test=talk-head-close]").boundingBox()]);
+    assert.ok(Math.abs(who.y + who.height / 2 - (close.y + close.height / 2)) < 8);
+  } finally { await page.setViewportSize(size); }
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   await page.locator("h1.page-title").click();   // the focus out of any field

@@ -84,3 +84,24 @@ test("the working dot beats a bounded number of times, and only when motion is w
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{ \.talk-head\[data-working\] \.talk-head__state::before \{ animation: talk-head-beat [^;]* 3; \}/);
   assert.doesNotMatch(css, /talk-head-beat[^;]*infinite/);
 });
+
+test("the menu ⋯ holds the session, the agent's page and the cost, each with its link", async () => {
+  const { find, findAll } = await mount(TalkHead, props({ sessionTo: "/observability/sessions/s1" }));
+  const items = findAll("[data-menu-item]");
+  assert.deepEqual(items.map((i) => i.textContent), ["Session", "Ravel", "$1.25"]);
+  assert.deepEqual(items.map((i) => i.getAttribute("href")), ["/observability/sessions/s1", "/agents/r1", null]);
+  assert.ok(find("[data-test=talk-head-more]"));
+});
+
+test("a new conversation's menu holds nothing: no menu", async () => {
+  const { find } = await mount(TalkHead, props({ head: { kind: "new", title: "", cost: null, working: false, full: false }, persona: null }));
+  assert.equal(find("[data-test=talk-head-more]"), null);
+});
+
+test("under 1100 px the name, the state, the cost and the session give way to the menu ⋯", () => {
+  const css = readFileSync(new URL("../../../../../app/assets/css/components/session.css", import.meta.url), "utf8");
+  const narrow = /@media \(max-width: 1100px\) \{([^@]*?\n)\}/.exec(css.slice(css.indexOf(".talk-head__more")))![1]!;
+  assert.match(narrow, /\.talk-head__name, \.talk-head__state, \.talk-head__cost, \.talk-head__session \{ display: none; \}/);
+  assert.match(narrow, /\.talk-head__more \{ display: inline-flex; \}/);
+  assert.match(narrow, /\.talk-head__title \{[^}]*text-overflow: ellipsis/);
+});

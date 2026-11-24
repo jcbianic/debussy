@@ -70,6 +70,7 @@ const decide = (card: number) => navigateTo({ query: { ...route.query, decide: S
 watch(() => route.query.decide, () => { void b.refresh(); });
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, b.refresh);
+const narrow = useAside().narrow;
 const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(); };
 // Its team (the agents that hold its posts): its steward's pill and the faces that follow it in the header, all of them in the team behind « +N »; each one whose
 // file lets the Director converse with it opens the same panel, SessionTalk, the agent's page draws too. The steward's own panel is above.
@@ -200,7 +201,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseFold>
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value"
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" />
     <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:message="veille.message.value" v-model:files="veille.files.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :run="veille.run.value" :chat="veille.chat.value" :draft="!!veille.message.value.trim()" :now="now"

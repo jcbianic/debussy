@@ -252,7 +252,9 @@
       "done": "C'est fait",
       "dropped": "Abandonnée",
       "full": "pleine",
-      "close": "Fermer"
+      "close": "Fermer",
+      "more": "Plus d'actions",
+      "session": "Session"
     },
     "retitle": {
       "placeholder": "Ce à quoi sert la session",

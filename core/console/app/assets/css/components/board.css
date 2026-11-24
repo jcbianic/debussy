@@ -154,6 +154,7 @@
   .board-talk__layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
   .board-talks__list { max-height: 9rem; }
 }
+.board-talk__layout[data-folded] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
 
 /* BoardTalks: the conversations, a row each: its title, its name in small, its status, what marks it. */
 .board-talks { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }

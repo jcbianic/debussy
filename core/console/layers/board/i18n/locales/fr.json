@@ -368,6 +368,7 @@
       "label": "Conversations avec le Steward",
       "new": "Nouvelle conversation",
       "archived": "Archivées",
+      "toggle": "Conversations ({n})",
       "fullTitle": "Son contexte a atteint le seuil : elle est relevée à sa prochaine exécution",
       "full": "pleine",
       "archivedTag": "Archivée",

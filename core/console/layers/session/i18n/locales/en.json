@@ -252,7 +252,9 @@
       "done": "Done",
       "dropped": "Dropped",
       "full": "full",
-      "close": "Close"
+      "close": "Close",
+      "more": "More actions",
+      "session": "Session"
     },
     "retitle": {
       "placeholder": "What the session is for",
