@@ -88,6 +88,7 @@
       "bornIn": "in the state “{state}”",
       "bornInDefault": "in the board's birth state",
       "type": "Type",
+      "ask": "To ask for",
       "brief": "What is asked"
     },
     "fab": {
