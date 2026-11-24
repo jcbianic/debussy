@@ -88,14 +88,6 @@ class Waiting(View):
     what: list[str] = []
 
 
-class Move(View):
-    """A step of an owner's course: the `state` it entered (its `label`) and when."""
-
-    state: str
-    label: str = ""
-    at: str
-
-
 class Ended(View):
     """An owner that reached an end state, and the `end` it leads to."""
 
@@ -124,12 +116,11 @@ class DigestDay(View):
 
 
 class DigestOwner(View):
-    """An owner seen in the window: its names, the owner it falls under, the states it entered (its `course`) and the waits on it."""
+    """An owner seen in the window: its names, the owner it falls under and the waits on it. Only the owners a day or a wait cites are listed."""
 
     owner: str
     owner_name: str = ""
     parent: str = ""
-    course: list[Move] = []
     waits: list[Wait] = []
 
 

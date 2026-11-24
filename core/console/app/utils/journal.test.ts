@@ -223,8 +223,8 @@ const DIGEST = (more: Partial<JournalDigest> = {}): JournalDigest => ({
     { day: "2026-11-08", hours: Array(24).fill(0), facts: 0, traces: 0, roles: {}, moved: [], green: [], not_green: [], ended: [], waits: 0, longest: 0 },
   ],
   owners: [
-    { owner: "card:42", owner_name: "Le tri", parent: "board:b", course: [], waits: [{ owner: "card:42", owner_name: "Le tri", start: "2026-11-09T09:00:00Z", end: "2026-11-09T11:10:00Z", open: true, what: ["Validation"] }] },
-    { owner: "card:7", owner_name: "Sept", parent: "board:b", course: [], waits: [] },
+    { owner: "card:42", owner_name: "Le tri", parent: "board:b", waits: [{ owner: "card:42", owner_name: "Le tri", start: "2026-11-09T09:00:00Z", end: "2026-11-09T11:10:00Z", open: true, what: ["Validation"] }] },
+    { owner: "card:7", owner_name: "Sept", parent: "board:b", waits: [] },
   ],
   waiting_now: [{ owner: "card:42", owner_name: "Le tri", since: "2026-11-09T09:00:00Z", what: ["Validation"] }],
   ...more,

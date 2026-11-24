@@ -166,7 +166,7 @@ test("an episode shows its hour once: its lines and its fold carry none", async 
 
 const DIGEST: JournalDigest = {
   days: [{ day: "2026-11-09", hours: Array.from({ length: 24 }, (_, h) => (h === 9 ? 3 : 0)), facts: 3, traces: 0, roles: {}, moved: ["card:42"], green: [], not_green: [], ended: [], waits: 1, longest: 600 }],
-  owners: [{ owner: "card:42", owner_name: "Le tri", parent: "board:self", course: [], waits: [
+  owners: [{ owner: "card:42", owner_name: "Le tri", parent: "board:self", waits: [
     { owner: "card:42", owner_name: "Le tri", start: "2026-11-09T09:40:00Z", end: "2026-11-09T10:17:00Z", open: true, what: ["Une page ?"] },
     { owner: "card:42", owner_name: "Le tri", start: "2026-11-08T11:30:00Z", end: "2026-11-08T12:10:00Z", open: false, what: ["Validation"] },
   ] }],

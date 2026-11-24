@@ -8,7 +8,7 @@ const DAY = "2026-11-09";
 const DIGEST = (more: Partial<JournalDigest> = {}): JournalDigest => ({
   days: [{ day: DAY, hours: Array(24).fill(0), facts: 5, traces: 2, roles: {}, moved: ["card:42", "card:7"], green: ["card:7"], not_green: ["card:42"],
     ended: [{ owner: "card:7", owner_name: "Sept", end: "success" }, { owner: "card:9", owner_name: "Neuf", end: "failure" }], waits: 2, longest: 7800 }],
-  owners: [{ owner: "card:42", owner_name: "Le tri", parent: "board:b", course: [], waits: [] }, { owner: "card:7", owner_name: "Sept", parent: "board:b", course: [], waits: [] }],
+  owners: [{ owner: "card:42", owner_name: "Le tri", parent: "board:b", waits: [] }, { owner: "card:7", owner_name: "Sept", parent: "board:b", waits: [] }],
   waiting_now: [{ owner: "card:42", owner_name: "Le tri", since: "2026-11-09T09:00:00Z", what: ["Validation"] }],
   ...more,
 });
