@@ -108,16 +108,16 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 /* One bar on the talk: the thread's parts are the panel's own (`.chat` is no box), so `‹ run n / N ›` takes the right of the header, on the
    line of the Conversation/Arbre switch, and the thread and its foot take the full width under it. The Arbre and Relations views have no run:
    no `.runnav`, the header stays alone. (This reads the Chat's `.chat`, `.runnav`, `.chat__scroll` and `.chat__footer`: the e2e "run bar joins" breaks if they change.) */
-.card-split[data-talk] .card-panel .chat { display: contents; }
-.card-split[data-talk] .card-panel .chat__scroll { flex: none; height: max(10rem, calc(100dvh - 400px)); }
-.card-split[data-talk] .card-panel:has(.runnav) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; gap: 14px 8px; }
-.card-split[data-talk] .card-panel:has(.runnav) > .card-panel__head { grid-column: 1; grid-row: 1; flex-wrap: nowrap; }
-.card-split[data-talk] .card-panel:has(.runnav) .runnav { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; position: sticky; top: var(--sk-dock-compact); z-index: 7; padding-block: 4px; background: var(--sk-docked); }
-@media (min-height: 700px) { .card-split[data-talk] .card-panel:has(.runnav) .runnav { top: 0; } }
+.card-split[data-talk] .card-panel .chat:not(.card-join .chat) { display: contents; }
+.card-split[data-talk] .card-panel .chat__scroll:not(.card-join .chat__scroll) { flex: none; height: max(10rem, calc(100dvh - 400px)); }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; gap: 14px 8px; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) > .card-panel__head { grid-column: 1; grid-row: 1; flex-wrap: nowrap; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; position: sticky; top: var(--sk-dock-compact); z-index: 7; padding-block: 4px; background: var(--sk-docked); }
+@media (min-height: 700px) { .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav { top: 0; } }
 /* Joined to the switch, the run bar is a bare control, not a bar of its own: no frame, no ticks (the list still jumps to any run). */
-.card-split[data-talk] .card-panel:has(.runnav) .runnav .runnav__bar { gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; }
-.card-split[data-talk] .card-panel:has(.runnav) .runnav .runnav__ticks { display: none; }
-.card-split[data-talk] .card-panel:has(.runnav) :is(.chat__scroll, .chat__footer) { grid-column: 1 / -1; align-self: stretch; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav .runnav__bar { gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav .runnav__ticks { display: none; }
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) :is(.chat__scroll, .chat__footer) { grid-column: 1 / -1; align-self: stretch; }
 .card-talk__start { display: flex; flex-direction: column; gap: 14px; }
 .card-panel__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .card-panel__head h2 { margin: 0; font-size: 17px; }
@@ -151,7 +151,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .card-split[data-fill] .card-course { position: static; max-height: none; min-height: 0; }
   .card-split[data-fill] .card-panel { min-height: 0; overflow-y: auto; }
   .card-split[data-fill] .card-panel > header { flex: none; }
-  .card-split[data-talk] .card-panel:has(.runnav) { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
+  .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
   .card-split[data-talk] .card-panel .chat__scroll { height: auto; min-height: 0; }
   /* The foot is in the flow, at the column's bottom: the panel (flex: 1) is shortened from below by what the band takes, folded or unfolded, so the band never
      covers it. Under 901 px the page scrolls and the foot sticks to the window's bottom (below). */
