@@ -274,7 +274,7 @@ const ENGLISH_PAGES = [
   { group: "the account", path: "/account", says: /Account|Claude Code/, never: /Compte|Connexion|déconnecter/ },
   { group: "the machine and the queue", path: "/observability/host", says: /Machine|Load|Processor/i, never: /Charge de|Processeur|Mémoire vive|Aucun/ },
   { group: "the machine and the queue", path: "/observability/queue", says: /Queue|Jobs/i, never: /File d'attente|Travaux en|Aucun travail/ },
-  { group: "the agents", path: "/agents", says: /their posts and their departments/, never: /leurs postes|Aucun agent|Affectations|Départements/ },   // « Agents » is the same word in both languages: the meta is what tells which one is drawn
+  { group: "the agents", path: "/agents", says: /\d+ agents · \d+ departments/, never: /leurs postes|Aucun agent|Affectations|Départements/ },   // « Agents » is the same word in both languages: the meta is what tells which one is drawn
   { group: "the sessions", path: "/observability/sessions", says: /Sessions/, never: /Aucune session|Archivées|Statut/ },
 ];
 
@@ -3122,7 +3122,7 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   // the instance's column first, each board's after, the cost last; a post is read in the cell of its place
   await page.locator("[data-test=agent-row]").first().waitFor();
   const heads = await page.locator("[data-test=agents] thead th").allInnerTexts();
-  assert.equal(heads[0], "Agent");
+  assert.match(heads[0], /^agent$/i);   // the head is drawn in capitals by the stylesheet, innerText reads them so
   assert.match(heads.at(-1), /Coût cumulé/i);
   assert.match(await page.locator("[data-test=agent-row]", { hasText: "instance-steward" }).first().innerText(), /Instance Steward/);
   assert.match(await page.locator("[data-test=agent-row]", { hasText: "board-steward" }).first().innerText(), /Board Steward/);
