@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The decisions a card awaits, as its board names them, held at the foot of its page as a thin band: a line that stays the same folded or unfolded (a chevron, the decision's
-// name with « sur <piece vN> » under it, the note's field, and the options at the right). The field is always there: a note written goes up with the option clicked, and an option
+// name with « sur <piece vN> » under it, the note's field, and the options at the right: the main one solid, the others outlined, the quiet ones, `cardOptionQuiet`, ghost in a group of their own after a rule). The field is always there: a note written goes up with the option clicked, and an option
 // that asks for a note, clicked on an empty field, goes nowhere: « Note requise » is said and the caret is put in the field. The main button is the green option while the field
-// is empty, the first option that asks for a note once one is written (`cardMainOption`), and it is what Ctrl/Cmd+Enter sends. A click on the title or on the ground of the line unfolds
+// is empty, the first option that asks for a note once one is written (`cardMainOption`), and it is what Ctrl/Cmd+Enter sends. A press on an option does not take the focus from the field (the line would move under the pointer as the field's foot goes). A click on the title or on the ground of the line unfolds
 // the band upwards (not a click in the field), Échap or a second click folds it, and `d` (a command of the page) does either. Unfolded, it says the piece the decision is taken on (its version,
 // when and by whom it was deposited, since when it waits, « Ouvrir » when the reading shows another one) and, at its right, « Conséquences », a button that says for each option what its data
 // says (a green option names the stage it opens, `opens`, read in the course), folded unless the viewer opened it (the page holds it, in a session cookie).
@@ -27,7 +27,7 @@ const required = ref<Record<string, boolean>>({});   // the decisions whose opti
 const composers: Record<string, { focus: () => void } | null> = {};
 const ask = ref(emptyAsk());
 const titles = ref<HTMLElement[]>([]);
-const rows = computed(() => props.decisions.map((x) => ({ x, on: cardDecisionOn(x, props.groups), main: cardMainOption(x.options, notes.value[x.id] ?? "")?.id, says: cardConsequences(x.options, tongue.value, props.opens[x.id], props.lands[x.id]) })));
+const rows = computed(() => props.decisions.map((x) => ({ x, quiet: x.options.filter((o) => cardOptionQuiet(x.options, o.id)).map((o) => o.id), on: cardDecisionOn(x, props.groups), main: cardMainOption(x.options, notes.value[x.id] ?? "")?.id, says: cardConsequences(x.options, tongue.value, props.opens[x.id], props.lands[x.id]) })));
 function send(decision: string, option: string) {
   const asked = askBody(ask.value);
   emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim(), ...((files.value[decision] ?? []).length ? { files: files.value[decision] } : {}), ...(asked ? { ask: asked } : {}) });
@@ -71,7 +71,7 @@ function fold(e: KeyboardEvent) {
 
 <template>
   <section class="card-ask" :aria-label="t('card.decisions.label')" :data-open="open" data-test="card-decisions" @click="onMargin" @keydown.esc="fold">
-    <article v-for="({ x, on, main, says }, i) in rows" :key="x.id" class="card-decision" :data-decision="x.id">
+    <article v-for="({ x, quiet, on, main, says }, i) in rows" :key="x.id" class="card-decision" :data-decision="x.id">
       <div class="card-decision__bar" data-test="card-decision-bar" @click="onBar">
         <div class="card-decision__head">
           <button ref="titles" type="button" class="card-decision__title" :aria-expanded="open" :data-decision-label="x.id" data-test="card-decision-toggle">
@@ -90,12 +90,23 @@ function fold(e: KeyboardEvent) {
             <small v-if="required[x.id]" class="card-decision__required" :data-test="`card-note-required-${x.id}`">{{ t("card.decisions.noteRequired") }}</small>
           </div>
         </div>
-        <div class="card-options">
-          <UButton
-            v-for="o in x.options" :key="o.id" size="lg" class="card-options__btn" :color="main === o.id ? 'primary' : 'neutral'" :variant="main === o.id ? 'solid' : 'outline'"
-            :label="o.label" :loading="busy" :data-note="o.note || undefined" :aria-description="o.note ? t('card.decisions.noteRequired') : undefined" :data-test="`card-option-${x.id}-${o.id}`"
-            @click="choose(x, o.id)"
-          />
+        <div class="card-options" @mousedown.prevent>
+          <template v-for="o in x.options" :key="o.id">
+            <UButton
+              v-if="!quiet.includes(o.id)" size="lg" class="card-options__btn" :color="main === o.id ? 'primary' : 'neutral'" :variant="main === o.id ? 'solid' : 'outline'"
+              :label="o.label" :loading="busy" :data-note="o.note || undefined" :aria-description="o.note ? t('card.decisions.noteRequired') : undefined" :data-test="`card-option-${x.id}-${o.id}`"
+              @click="choose(x, o.id)"
+            />
+          </template>
+        </div>
+        <div v-if="quiet.length" class="card-options card-options--quiet" @mousedown.prevent>
+          <template v-for="o in x.options" :key="o.id">
+            <UButton
+              v-if="quiet.includes(o.id)" size="lg" class="card-options__btn" color="error" variant="ghost"
+              :label="o.label" :loading="busy" :data-note="o.note || undefined" :aria-description="o.note ? t('card.decisions.noteRequired') : undefined" :data-test="`card-option-${x.id}-${o.id}`"
+              @click="choose(x, o.id)"
+            />
+          </template>
         </div>
       </div>
       <div class="card-decision__fold" :inert="!open || undefined" data-test="card-decision-body">

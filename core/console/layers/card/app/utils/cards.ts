@@ -625,6 +625,12 @@ export function cardMainOption(options: readonly CardOption[], note: string): Ca
   return note.trim() ? (options.find((o) => o.note && !o.green) ?? green) : green;
 }
 
+/** A quiet option is neither the green one nor the first that asks for a note: the band draws it apart, in a ghost button (« Abandonner » on a board that declares it after « Réviser »). */
+export function cardOptionQuiet(options: readonly CardOption[], id: string): boolean {
+  const o = options.find((x) => x.id === id);
+  return !!o && !o.green && o.id !== options.find((x) => x.note && !x.green)?.id;
+}
+
 /** What each option does, as its data says it and nothing the board did not give: a green option opens the way (and names the stage it opens, `opens`,
  *  when the course says it), another goes back to the handler with the note and the verdict is asked again after a new deposit; and whether its note is required or optional. */
 export function cardConsequences(options: readonly CardOption[], { t }: Tongue, opens = "", lands?: string): { id: string; label: string; text: string }[] {

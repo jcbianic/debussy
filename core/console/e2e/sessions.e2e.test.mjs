@@ -2537,6 +2537,21 @@ test("on a desktop board, « Trancher » opens a panel: Go chains to the next ca
   const box = await foot.boundingBox();
   assert.ok(box && box.y >= 0 && box.y + box.height <= 900, "the decisions fit in the window");
   assert.ok(await foot.locator("[data-test=card-note-framing], [data-test=card-note-validation]").first().isVisible(), "the note's field is in the foot as the panel opens");
+  const panelBox = () => page.evaluate(() => {
+    const r = (q) => document.querySelector(q).getBoundingClientRect();
+    const field = document.querySelector("[data-test=card-decide-foot] [data-test=card-note-validation]").closest(".composer__card").getBoundingClientRect();
+    return { band: r("[data-test=card-decide-foot] [data-test=card-decisions]").width, head: r("[data-test=card-decide-foot] .card-decision__head"), field, ok: r("[data-test=card-decide-foot] [data-test=card-option-validation-ok]") };
+  });
+  // The panel is 80 rem wide at most (1280 px at 1400): the band is wide there, one row; the same rule makes it three rows once the window is narrow.
+  const wide = await panelBox();
+  assert.ok(wide.band > 1000, `the panel's band is wide at 1400 px (${wide.band}px)`);
+  assert.ok(wide.field.left >= wide.head.right - 1 && wide.ok.left >= wide.field.right - 1, "panel, wide: [title][field][options] on one row");
+  await page.setViewportSize({ width: 420, height: 900 });
+  await page.waitForFunction(() => document.querySelector("[data-test=card-decide-foot] [data-test=card-decisions]").getBoundingClientRect().width < 520);
+  const narrow = await panelBox();
+  assert.ok(narrow.field.top >= narrow.head.bottom - 1, "panel, narrow: the field is under the title");
+  assert.ok(narrow.ok.top >= narrow.field.bottom - 1, "panel, narrow: the options are under the field");
+  await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
   await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 autre à trancher)" }).waitFor();
   const sheet = page.locator(".card-decide");
@@ -2559,8 +2574,8 @@ test("on a desktop board, « Trancher » opens a panel: Go chains to the next ca
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
   await page.fill("[data-test=card-note-validation]", "Pour la première.");
   await page.click("[data-test=card-option-validation-ok]");   // Go, with the note written: the panel goes on to the next card by itself, and a toast tells the verdict
-  assert.equal((await (await gateway(`/cards/${first}`)).json()).decisions.at(-1).note, "Pour la première.");
   await page.waitForURL(`**/boards/livraison?decide=${second}`);
+  assert.equal((await (await gateway(`/cards/${first}`)).json()).decisions.at(-1).note, "Pour la première.");
   await page.locator("[data-slot=title]", { hasText: `sur #${first}` }).waitFor();
   assert.equal(await page.locator("[data-test=card-decide-nothing]").count(), 0, "never « Déjà tranchée » on the way");
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
@@ -4167,7 +4182,7 @@ id = "framing"
 label = "Verdict de cadrage"
 on = ["framing"]
 by = "director"
-options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }, { id = "drop", label = "Abandonner", note = true }]
 [[states]]
 id = "framing"
 label = "Cadrage"
@@ -4239,6 +4254,112 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "validation");
   assert.equal(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
   await shot("5-opened");
+});
+
+test("the verdict band, layout B: one row when wide, two at about 740 px, three under 520 px; the field grows upwards and the options stay on its bottom", EACH, async () => {
+  writeFileSync(join(instance, "boards", "demandes.toml"), DEMANDES);
+  for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Le bandeau, disposition B", board: "demandes" }) })).json();
+  const framing = join(tmp, "bandeau-cadrage.md");
+  writeFileSync(framing, "# Le cadrage\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", framing).status, 0);
+  const shot = async (name) => { if (process.env.E2E_SHOTS) await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, `bandeau-b-${name}.png`) }); };   // for a demo, not a check
+  const before = errors.length;
+  const trace = [];
+  const at = async (width, height, aimed) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${BASE}/boards/demandes/cards/${id}`);
+    await hydrated();
+    await page.locator("[data-test=card-decisions]").waitFor();
+    const band = page.locator("[data-test=card-decisions]");
+    if ((await band.getAttribute("data-open")) === "true") await page.click("[data-test=card-decision-toggle]");   // folded: the line alone
+    await page.waitForFunction(() => document.querySelector("[data-test=card-decisions]").dataset.open === "false");
+    await page.waitForTimeout(400);   // the fold's transition
+    // The band's width, once it holds still between two reads.
+    const settled = async () => {
+      let last = -1;
+      for (let i = 0; i < 20; i++) {
+        const w = await band.evaluate((el) => el.getBoundingClientRect().width);
+        if (w === last) return w;
+        last = w;
+        await page.waitForTimeout(200);
+      }
+      return last;
+    };
+    for (let i = 0; aimed && i < 4; i++) {
+      const got = await settled();
+      trace.push(`${width}→${got}`);
+      if (Math.abs(got - aimed) < 40) break;
+      width = Math.round(width + aimed - got);
+      await page.setViewportSize({ width, height });
+    }
+    await settled();
+  };
+  const measure = () => page.evaluate(() => {
+    const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, width: r.width, height: r.height }; };
+    return {
+      band: box("[data-test=card-decisions]"), bar: box("[data-test=card-decision-bar]"), head: box(".card-decision__head"), title: box("[data-test=card-decision-toggle]"),
+      field: document.querySelector("[data-test=card-note-framing]").closest(".composer__card").getBoundingClientRect().toJSON(),
+      go: box("[data-test=card-option-framing-go]"), revise: box("[data-test=card-option-framing-revise]"), drop: box("[data-test=card-option-framing-drop]"),
+    };
+  });
+  const near = (a, b, d, what) => assert.ok(Math.abs(a - b) <= d, `${what}: ${a} vs ${b}`);
+  // Wide: one row, [title][field][Go Réviser] | [Abandonner].
+  await at(1920, 1000);
+  let m = await measure();
+  assert.ok(m.band.width > 1000, `1920: the band is wide (${m.band.width}px)`);
+  assert.ok(m.bar.height <= 56, `1920: the folded line is one row (${m.bar.height}px)`);
+  for (const k of ["go", "revise", "drop"]) near(m[k].top, m.field.top, 4, `1920: ${k} on the field's row`);
+  assert.ok(m.go.left >= m.field.right - 1 && m.drop.left > m.revise.left, "1920: the quiet option is the last, at the right");
+  await shot("1920");
+  // About 740 px: two rows, [title … Abandonner] / [field … Go Réviser].
+  await at(1440, 900, 740);
+  m = await measure();
+  assert.ok(m.band.width > 650 && m.band.width < 820, `the band is about 740 px (${m.band.width}px; window ${await page.evaluate(() => innerWidth)}px, rail ${await page.evaluate(() => document.querySelector("[data-test=page-rail]")?.getBoundingClientRect().width)}px; calibration ${trace.join(", ")})`);
+  assert.ok(m.bar.height >= 90 && m.bar.height <= 106, `1440: two rows (${m.bar.height}px)`);
+  near(m.drop.top, m.title.top, 22, "1440: « Abandonner » on the title's row");
+  assert.ok(m.drop.bottom <= m.field.top + 2, "1440: « Abandonner » above the field");
+  for (const k of ["go", "revise"]) assert.ok(m[k].bottom >= m.field.top && m[k].top >= m.head.bottom - 2, `1440: ${k} on the second row`);
+  near(m.go.top, m.field.top, 4, "1440: « Go » on the field's row");
+  await shot("1440");
+  // At the focus the field grows upwards and « Go » stays on its bottom, not on the hint under it.
+  await page.click("[data-test=card-note-framing]");
+  await page.fill("[data-test=card-note-framing]", "Une longue note\nsur trois\nlignes.");
+  let g = await measure();
+  assert.ok(g.field.height > 36, `1440: the field grows at the focus (${g.field.height}px)`);
+  near(g.go.bottom, g.field.bottom, 2, "1440: « Go » on the bottom of the field");
+  near(g.revise.bottom, g.field.bottom, 2, "1440: « Réviser » on the bottom of the field");
+  await shot("1440-focus");
+  await at(1920, 1000);
+  await page.click("[data-test=card-note-framing]");
+  g = await measure();
+  assert.ok(g.field.height >= 36);
+  near(g.go.bottom, g.field.bottom, 2, "1920 focus: « Go » on the bottom of the field");
+  // Under 640 px the field is on its own row, below the title.
+  await at(600, 900, 580);
+  m = await measure();
+  assert.ok(m.band.width > 520 && m.band.width <= 640, `the band is under 640 px (${m.band.width}px)`);
+  assert.ok(m.field.top >= m.head.bottom - 1, "600: the field below the title");
+  assert.ok(m.go.top >= m.head.bottom - 1, "600: the options on the field's row");
+  await shot("600");
+  // Under 520 px: three rows, the field the whole width of the line, the options under it.
+  await at(420, 900);
+  m = await measure();
+  assert.ok(m.band.width < 520, `420: the band is narrow (${m.band.width}px)`);
+  assert.ok(m.field.top >= m.head.bottom - 1, "420: the field below the title");
+  near(m.field.width, m.bar.width, 40, "420: the field takes the line's width");
+  for (const k of ["go", "revise"]) assert.ok(m[k].top >= m.field.bottom - 1, `420: ${k} under the field`);
+  await shot("420");
+  // Ctrl+Enter with a note sends the main option, never « Abandonner ».
+  await at(1440, 900);
+  await page.click("[data-test=card-note-framing]");
+  await page.fill("[data-test=card-note-framing]", "Pas tout à fait.");
+  await page.keyboard.press("Control+Enter");
+  await page.goto(`${BASE}/boards/demandes/cards/${id}?vue=journal`);
+  await hydrated();
+  await page.locator("[data-test=journal] li", { hasText: "a décidé : Verdict de cadrage : Réviser" }).waitFor();
+  assert.equal(await page.locator("[data-test=journal] li", { hasText: "Abandonner" }).count(), 0);
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
 // (A page that keeps the scroll-driven header: a board's. A card's header is a line from its first render, `head="line"`: it never flips.)

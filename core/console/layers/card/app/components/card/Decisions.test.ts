@@ -357,3 +357,35 @@ test("a failure is said under the decisions", async () => {
   const { find } = await mount(Decisions, { ...BASE, failure: "refusé" });
   assert.match(find("[data-test=card-decisions]")!.textContent!, /refusé/);
 });
+
+const FRAMING = { ...AWAITED, id: "framing", label: "Verdict de cadrage", options: [{ id: "go", label: "Go", green: true, note: false }, { id: "revise", label: "Réviser", green: false, note: true }, { id: "drop", label: "Abandonner", green: false, note: true }] };
+const look = (find: (s: string) => Element | null, id: string) => ({ color: option(find, id, "framing").getAttribute("color"), variant: option(find, id, "framing").getAttribute("variant"), quiet: !!find(".card-options--quiet")?.contains(option(find, id, "framing")) });
+
+test("hierarchy: « Go » is solid, « Réviser » outlined, « Abandonner » quiet in a group of its own", async () => {
+  const { find } = await mount(Decisions, { ...BASE, decisions: [FRAMING] });
+  assert.deepEqual(look(find, "go"), { color: "primary", variant: "solid", quiet: false });
+  assert.deepEqual(look(find, "revise"), { color: "neutral", variant: "outline", quiet: false });
+  assert.deepEqual(look(find, "drop"), { color: "error", variant: "ghost", quiet: true });
+});
+
+test("once a note is written « Réviser » is solid, « Go » outlined, « Abandonner » still quiet", async () => {
+  const { find } = await mount(Decisions, { ...BASE, decisions: [FRAMING] });
+  await type(note(find, "framing"), "Pas ça.");
+  assert.deepEqual(look(find, "revise"), { color: "primary", variant: "solid", quiet: false });
+  assert.deepEqual(look(find, "go"), { color: "neutral", variant: "outline", quiet: false });
+  assert.deepEqual(look(find, "drop"), { color: "error", variant: "ghost", quiet: true });
+});
+
+test("a decision with no quiet option draws no quiet group", async () => {
+  const { find } = await mount(Decisions, { ...BASE });
+  assert.equal(find(".card-options--quiet"), null);
+});
+
+test("pressing an option leaves the focus in the field, so the line does not move under the pointer", async () => {
+  const { find } = await mount(Decisions, { ...BASE, decisions: [FRAMING] });
+  for (const id of ["go", "drop"]) {
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    option(find, id, "framing").dispatchEvent(down);
+    assert.ok(down.defaultPrevented, `${id}: a press does not take the focus from the field`);
+  }
+});
