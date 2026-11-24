@@ -23,8 +23,8 @@ class Clock:
         return self.at
 
 
-def took(elapsed: float, waited: float = 0.0, held: float = 0.0) -> SimpleNamespace:
-    return SimpleNamespace(elapsed=elapsed, waited=waited, held=held)
+def took(elapsed: float, waited: float = 0.0, held: float = 0.0, statements: int = 0) -> SimpleNamespace:
+    return SimpleNamespace(elapsed=elapsed, waited=waited, held=held, statements=statements)
 
 
 def at(day: datetime.datetime, hour: int, minute: int = 0) -> datetime.datetime:
@@ -43,7 +43,13 @@ def synthetic_day(recorder: timing.Recorder, clock: Clock, day: datetime.datetim
         clock.at = (day + datetime.timedelta(minutes=i)).timestamp()
         for j in range(3):
             ms = 2 + (i * 13 + j * 101) % 400
-            recorder.record("route", f"GET /r{j % 2}", ms / 1000, took(ms / 1000, waited=ms / 4000, held=ms / 3000), slow=f"/r{j % 2}?x=1")
+            recorder.record(
+                "route",
+                f"GET /r{j % 2}",
+                ms / 1000,
+                took(ms / 1000, waited=ms / 4000, held=ms / 3000, statements=ms % 7),
+                slow=f"/r{j % 2}?x=1",
+            )
         if i % 14 == 0:
             recorder.flush()
             recorder.record("route", "GET /r0", 0.004, took(0.004))
@@ -53,7 +59,7 @@ def synthetic_day(recorder: timing.Recorder, clock: Clock, day: datetime.datetim
         f.write('{"t": 12, "k": "route", "x": "GET /r0", "v"')  # torn
 
 
-FIGURES = ("calls", "total_s", "max_ms", "p95_ms", "wait_share", "held_share", "outside_share")
+FIGURES = ("calls", "total_s", "max_ms", "p95_ms", "wait_share", "held_share", "outside_share", "statements_per_call")
 
 
 def figures(doc: dict[str, Any]) -> dict[tuple[str, str], tuple[Any, ...]]:

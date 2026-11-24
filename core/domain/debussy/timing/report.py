@@ -134,6 +134,11 @@ def _side(found: Window) -> dict[str, Any]:
     }
 
 
+def _per_call(s: Sum | None, kind: str) -> float | None:
+    """SQL statements per call; none for a name that is absent from the window, or whose ledger opens inside it (a command)."""
+    return round(s.statements / s.calls, 2) if s and s.calls and kind in SHARED else None
+
+
 def _verdict(before: Sum | None, after: Sum | None) -> tuple[float | None, str]:
     """The ratio of the means and the verdict by the fixed rule; `thin` wins, and a name on one side only is thin."""
     if before is None or after is None or before.calls < THIN or after.calls < THIN or before.seconds <= 0:
@@ -168,8 +173,8 @@ def compare(
                 "mean_ratio": ratio,
                 "p95_before_ms": _percentile(a.cases, 0.95) if a else None,
                 "p95_after_ms": _percentile(b.cases, 0.95) if b else None,
-                "statements_per_call_before": None,
-                "statements_per_call_after": None,
+                "statements_per_call_before": _per_call(a, key[0]),
+                "statements_per_call_after": _per_call(b, key[0]),
                 "verdict": verdict,
                 "_total": (a.seconds if a else 0.0) + (b.seconds if b else 0.0),
             }
@@ -188,6 +193,7 @@ class Sum:
     seconds: float = 0.0
     waited: float = 0.0
     held: float = 0.0
+    statements: int = 0
     errors: int = 0
     cases: list[int] = dataclasses.field(default_factory=lambda: [0] * len(BOUNDS))
     longest: float = 0.0
@@ -197,6 +203,7 @@ class Sum:
     def add(self, line: dict[str, Any]) -> None:
         cases, version = [int(n) for n in line["b"]], str(line["v"])
         calls, seconds, waited, held, errors, longest = (float(line[k]) for k in ("c", "s", "w", "h", "e", "m"))
+        self.statements += int(line.get("q", 0))
         self.calls, self.seconds, self.waited, self.held, self.errors = (
             self.calls + int(calls),
             self.seconds + seconds,
@@ -227,7 +234,7 @@ def _row(kind: str, name: str, s: Sum, where: dict[str, str]) -> dict[str, Any]:
         "max_ms": round(s.longest, 3),
         "errors": s.errors,
         **shares,
-        "statements_per_call": None,
+        "statements_per_call": round(s.statements / s.calls, 2) if kind in SHARED and s.calls else None,
         "where": where.get(name),
         "versions": sorted(s.versions),
         "slowest": {"path": s.slow, "ms": round(s.longest, 3)} if s.slow else None,

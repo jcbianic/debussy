@@ -32,8 +32,8 @@ class Clock:
         return self.at
 
 
-def took(elapsed: float, waited: float = 0.0, held: float = 0.0) -> SimpleNamespace:
-    return SimpleNamespace(elapsed=elapsed, waited=waited, held=held)
+def took(elapsed: float, waited: float = 0.0, held: float = 0.0, statements: int = 0) -> SimpleNamespace:
+    return SimpleNamespace(elapsed=elapsed, waited=waited, held=held, statements=statements)
 
 
 def window(minutes: int = 60, end: datetime.datetime = NOON) -> dict[str, Any]:
@@ -72,7 +72,12 @@ def test_top_ranks_by_total_time_and_computes_the_figures_of_a_row(recorder, tmp
     recorder.record("route", "GET /fast", 0.001)
     for ms in (10, 10, 10, 10, 2000):
         recorder.record(
-            "route", "GET /slow", ms / 1000, took(ms / 1000, waited=ms / 4000, held=ms / 2000), error=ms == 2000, slow="/slow/1?q=x"
+            "route",
+            "GET /slow",
+            ms / 1000,
+            took(ms / 1000, waited=ms / 4000, held=ms / 2000, statements=4 if ms == 2000 else 2),
+            error=ms == 2000,
+            slow="/slow/1?q=x",
         )
     recorder.flush()
     doc = timing.top(tmp_path / "timings", **window())
@@ -86,7 +91,14 @@ def test_top_ranks_by_total_time_and_computes_the_figures_of_a_row(recorder, tmp
         "outside_share"
     ] == pytest.approx(1)
     assert slow["slowest"] == {"path": "/slow/1", "ms": 2000.0}
-    assert slow["versions"] == ["0.1.0@abc"] and slow["statements_per_call"] is None and slow["where"] is None
+    assert slow["versions"] == ["0.1.0@abc"] and slow["statements_per_call"] == 2.4 and slow["where"] is None
+
+
+def test_a_name_that_is_not_a_scope_s_has_no_statements_per_call(recorder, tmp_path):
+    recorder.record("command", "card show", 0.01)
+    recorder.flush()
+    rows = {r["name"]: r for r in timing.top(tmp_path / "timings", **window())["rows"]}
+    assert rows["card show"]["statements_per_call"] is None
 
 
 def test_top_bounds_its_window_to_the_minute(recorder, clock, tmp_path):

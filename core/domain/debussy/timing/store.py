@@ -105,19 +105,30 @@ def fold(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
             cases = [int(n) for n in line["b"]]
             calls, errors = int(line["c"]), int(line["e"])
             seconds, waited, held, longest = (float(line[k]) for k in ("s", "w", "h", "m"))
+            statements = int(line.get("q", 0))
         except KeyError, TypeError, ValueError:
             continue
         slow = line.get("slow") if isinstance(line.get("slow"), str) and line["slow"] else None
         out = folded.get(key)
         if out is None:
             folded[key] = dict(
-                zip(("t", "k", "x", "v"), key, strict=True), c=calls, s=seconds, w=waited, h=held, e=errors, b=cases, m=longest, slow=slow
+                zip(("t", "k", "x", "v"), key, strict=True),
+                c=calls,
+                s=seconds,
+                w=waited,
+                h=held,
+                q=statements,
+                e=errors,
+                b=cases,
+                m=longest,
+                slow=slow,
             )
             continue
         out["c"] += calls
         out["s"] += seconds
         out["w"] += waited
         out["h"] += held
+        out["q"] += statements
         out["e"] += errors
         out["b"] = [a + b for a, b in zip(out["b"], cases, strict=False)]
         if longest >= out["m"]:

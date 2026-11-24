@@ -22,7 +22,7 @@ The readers are one connection per thread, opened where a `reading()` scope asks
 The threads in the scope wait for no lock (`with ledger.lock` takes nothing there, `version` is read there too); a `transaction()` opened
 inside it takes the real lock and runs on the writer's connection, so a write in a GET goes through one, and one outside it fails
 (`attempt to write a readonly database`). A read is an autocommit statement: it sees what was committed when it ran, not one snapshot
-per request. `metered()` counts what a scope took of the ledger (`LedgerTime`: its duration, the lock), and by threads that copied its context. In `:memory:`, a
+per request. `metered()` counts what a scope took of the ledger (`LedgerTime`: its duration, the lock, its SQL statements), and by threads that copied its context. In `:memory:`, a
 private database with no possible reader, the scope does nothing.
 
     ledger = Ledger("runtime/debussy.sqlite", MIGRATIONS)
@@ -55,6 +55,9 @@ class LedgerTime:
     held: float = 0.0
     longest: float = 0.0
     taken: int = 0
+    statements: int = (
+        0  # the `execute` and `executemany` calls on a ledger connection, readers' included; never `executescript` (the migrations)
+    )
 
 
 class _Lock:
@@ -131,6 +134,11 @@ class _Lock:
                     m.longest = max(m.longest, released - took)
                     m.taken += 1
 
+    def _counted(self, meters: tuple[LedgerTime, ...]) -> None:
+        with self._count:
+            for m in meters:
+                m.statements += 1
+
     @contextlib.contextmanager
     def metered(self) -> Iterator[LedgerTime]:
         meter = LedgerTime()
@@ -141,6 +149,23 @@ class _Lock:
         finally:
             meter.elapsed = time.perf_counter() - began
             self._meters.reset(token)
+
+
+def _counting(lock: _Lock) -> type[sqlite3.Connection]:
+    """The connection class of a ledger (`factory=`): `execute` and `executemany` count in each open `metered()` scope; still a `sqlite3.Connection`."""
+
+    class Counting(sqlite3.Connection):
+        def execute(self, *args: Any) -> sqlite3.Cursor:
+            if meters := lock._meters.get():
+                lock._counted(meters)
+            return super().execute(*args)
+
+        def executemany(self, *args: Any) -> sqlite3.Cursor:
+            if meters := lock._meters.get():
+                lock._counted(meters)
+            return super().executemany(*args)
+
+    return Counting
 
 
 class _Db:
@@ -176,9 +201,10 @@ class Ledger:
         self.lock = _Lock()  # the writer's one user at a time (every brick on this ledger, every thread); a reader waits for none
         self._functions: list[tuple[str, int, Callable[..., Any]]] = []
         self._readers = threading.local()
+        self._factory = _counting(self.lock)
         if self._path != ":memory:":
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
-        self._writer = sqlite3.connect(self._path, isolation_level=None, check_same_thread=False)
+        self._writer = sqlite3.connect(self._path, isolation_level=None, check_same_thread=False, factory=self._factory)
         if self._path != ":memory:":
             self._writer.execute("PRAGMA journal_mode=WAL")
             self._writer.execute("PRAGMA synchronous=NORMAL")  # in WAL, a commit is not synced: the checkpoint is (see the docstring)
@@ -220,15 +246,21 @@ class Ledger:
     def _reader(self) -> sqlite3.Connection:
         held: _Reader | None = getattr(self._readers, "one", None)
         if held is None:
-            conn = sqlite3.connect(self._path, isolation_level=None)
-            conn.execute("PRAGMA busy_timeout=5000")
-            conn.execute("PRAGMA foreign_keys=ON")
-            conn.execute("PRAGMA query_only=ON")
-            conn.row_factory = sqlite3.Row
-            held = _Reader(conn)  # closed with its thread even when the version below refuses it
-            have = int(conn.execute("PRAGMA user_version").fetchone()[0])
-            if have != self.latest:
-                raise self._mismatch(have, False) or RuntimeError(f"{self._path}: ledger schema v{have}, this code is at v{self.latest}")
+            setup = self.lock._meters.set(())  # a reader's own pragmas are no statement of the scope's
+            try:
+                conn = sqlite3.connect(self._path, isolation_level=None, factory=self._factory)
+                conn.execute("PRAGMA busy_timeout=5000")
+                conn.execute("PRAGMA foreign_keys=ON")
+                conn.execute("PRAGMA query_only=ON")
+                conn.row_factory = sqlite3.Row
+                held = _Reader(conn)  # closed with its thread even when the version below refuses it
+                have = int(conn.execute("PRAGMA user_version").fetchone()[0])
+                if have != self.latest:
+                    raise self._mismatch(have, False) or RuntimeError(
+                        f"{self._path}: ledger schema v{have}, this code is at v{self.latest}"
+                    )
+            finally:
+                self.lock._meters.reset(setup)
             self._readers.one = held
         while held.functions < len(self._functions):
             name, n, fn = self._functions[held.functions]

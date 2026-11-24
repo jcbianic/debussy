@@ -56,3 +56,20 @@ name.
 
 Days older than yesterday are kept by the hour: a window that touches one is rounded out to whole hours, and `resolution` says `hour`
 with the bounds actually read. A day that reached its cap (10 MB) says `truncated` in `top` and is incomplete after that hour.
+
+## 6. Write the query test
+
+Before the version runs on the instance there is no "after" to compare, so prove the gain in CI: count the SQL statements of the verb
+you changed. The ledger counts them in any `metered()` scope (`execute` and `executemany`, readers' included; `executescript`, the
+migrations, is not counted), and the count says nothing of the text or the values.
+
+```python
+with ledger.metered() as took:
+    sessions.names(ids)              # the verb of the brick, as the route calls it
+assert took.statements <= 3          # constant: the same for 1 id as for 10
+```
+
+Run the verb for N = 1 and for N = 10 and assert the same bound: an N+1 grows with N, a fix does not. Write the test in the worktree
+of the card, in the brick's own tests, through its interface (`world.ledger.metered()` in the suite); no `timing` is involved.
+`statements_per_call` of `top` and `compare` is the same count, averaged per call on the instance. A test holds this example against a
+real verb (`test_the_query_test_of_the_method_holds`).

@@ -31,12 +31,20 @@ class Clock:
         return self.at
 
 
-def write(folder: Path, side: tuple[datetime.datetime, datetime.datetime], name: str, n: int, mean: float, version: str = "v1") -> None:
+def write(
+    folder: Path,
+    side: tuple[datetime.datetime, datetime.datetime],
+    name: str,
+    n: int,
+    mean: float,
+    version: str = "v1",
+    statements: int = 0,
+) -> None:
     clock = Clock()
     clock.at = side[0].timestamp()
     recorder = timing.wire(folder, version=version, clock=clock)
     for _ in range(n):
-        recorder.record("route", name, mean)
+        recorder.record("route", name, mean, SimpleNamespace(elapsed=mean, waited=0.0, held=0.0, statements=statements))
     recorder.flush()
 
 
@@ -66,6 +74,14 @@ def test_a_name_on_one_side_only_is_thin_with_no_ratio(tmp_path):
     assert rows["GET /gone"]["verdict"] == rows["GET /new"]["verdict"] == "thin"
     assert rows["GET /gone"]["mean_ratio"] is None and rows["GET /gone"]["p95_after_ms"] is None
     assert rows["GET /new"]["n_before"] == 0 and rows["GET /new"]["p95_before_ms"] is None
+
+
+def test_compare_gives_the_statements_per_call_of_each_side(tmp_path):
+    folder = tmp_path / "timings"
+    write(folder, BEFORE, "GET /a", 40, 0.01, statements=21)
+    write(folder, AFTER, "GET /a", 40, 0.01, statements=3)
+    row = timing.compare(folder, before=BEFORE, after=AFTER)["rows"][0]
+    assert (row["statements_per_call_before"], row["statements_per_call_after"]) == (21.0, 3.0)
 
 
 def test_the_document_prints_its_rule_and_its_sides_and_flags_mixed_versions(tmp_path):

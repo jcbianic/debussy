@@ -167,9 +167,10 @@ def top(
       they add up to 1. `held` is SQL and Python run under the lock together. A GET reads apart (ADR 0095): its `held` is near zero by
       construction and its SQL time falls in `outside`. `null` for a command: its ledger opens inside it, so only
       its duration and its exit code are known (an error is an exit code other than 0).
-    - `statements_per_call` the SQL statements a call runs, `where` the file and function of the code (`debussy_gateway/card.py::show`),
-      `versions` those of the row, `slowest` the path and duration of the slowest call (`{"path", "ms"}`). `statements_per_call`, `where`
-      and `slowest` are `null` when not known (yet).
+    - `statements_per_call` the SQL statements a call runs on average (`execute` and `executemany`, readers' included; never the text
+      or the values), `null` for a command; a count that falls when you remove an N+1 and stays when N grows. `where` the file and
+      function of the code (`debussy_gateway/card.py::show`), `versions` those of the row, `slowest` the path and duration of the
+      slowest call (`{"path", "ms"}`). `where` and `slowest` are `null` when not known (yet).
 
     Without `--json`, the same as a table (`null` is `-`)."""
     if since_ and (start or end):
@@ -214,7 +215,7 @@ def compare(
     - `rows`, one per (`kind`, `name`) found on either side, the most total time first. `n_before` and `n_after` the calls on each side
       (0 when absent); `mean_ratio` the mean duration after over the mean before, `null` when a side is absent or unusable;
       `p95_before_ms` and `p95_after_ms` the upper bound of the histogram case of the 95th percentile, `null` for an absent side;
-      `statements_per_call_before` and `statements_per_call_after` the SQL statements a call runs, `null` when not known.
+      `statements_per_call_before` and `statements_per_call_after` the SQL statements a call runs on average, `null` for an absent side or a command.
     - `verdict`: `better`, `worse` or `same` by the rule; `thin` when either side has fewer than 30 calls or the name is on one side
       only, and `thin` wins over the others: do not conclude from it.
 

@@ -32,6 +32,7 @@ class Took(Protocol):
     elapsed: float
     waited: float
     held: float
+    statements: int
 
 
 def case(ms: float) -> int:
@@ -53,7 +54,7 @@ def where_of(endpoint: Callable[..., object]) -> str:
 
 
 def _blank() -> dict[str, object]:
-    return {"c": 0, "s": 0.0, "w": 0.0, "h": 0.0, "e": 0, "b": [0] * len(BOUNDS), "m": 0.0, "slow": None}
+    return {"c": 0, "s": 0.0, "w": 0.0, "h": 0.0, "q": 0, "e": 0, "b": [0] * len(BOUNDS), "m": 0.0, "slow": None}
 
 
 class Recorder:
@@ -85,6 +86,7 @@ class Recorder:
         if took is not None:
             b["w"] += took.waited  # type: ignore[operator]
             b["h"] += took.held  # type: ignore[operator]
+            b["q"] += took.statements  # type: ignore[operator]
         if ms >= b["m"]:  # type: ignore[operator]
             b["m"], b["slow"] = ms, (slow.split("?", 1)[0] if slow else None)
 
