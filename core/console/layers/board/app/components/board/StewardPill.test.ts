@@ -32,9 +32,9 @@ test("a persona's crowned face and name replace the word; its post's name, Board
 });
 
 test("the persona's role is under its name, and absent when it has none", async () => {
-  const withRole = await mount(StewardPill, { board, steward, waiting: 0, persona: { ...ravel, title: "Product Owner", description: "Tient le cap." } });
+  const withRole = await mount(StewardPill, { board, steward, tally: { open: 0, yours: 0 }, persona: { ...ravel, title: "Product Owner", description: "Tient le cap." } });
   assert.equal(withRole.find("[data-test=role]")!.textContent, "Product Owner");
-  const bare = await mount(StewardPill, { board, steward, waiting: 0, persona: ravel });
+  const bare = await mount(StewardPill, { board, steward, tally: { open: 0, yours: 0 }, persona: ravel });
   assert.equal(bare.find("[data-test=role]"), null);
 });
 

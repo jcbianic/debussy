@@ -74,6 +74,10 @@ export const boardConversationTitle = (c: Pick<BoardConversation, "title" | "cur
 export const boardRecentConversations = (conversations: readonly BoardConversation[], room = 3): BoardConversation[] =>
   conversations.filter((c) => !c.archived).slice(0, room);
 
+/** The conversations the steward's panel draws, and `[` / `]` walk: the archived ones only when asked (the brick gives them newest first). */
+export const boardDrawnConversations = (conversations: readonly BoardConversation[], archived: boolean): BoardConversation[] =>
+  conversations.filter((c) => archived || !c.archived);
+
 /** The two counters of the conversations with a board's steward: those open (not archived) and those for the Director (open, and the steward spoke last: `current.awaits`). */
 export const boardStewardTally = (conversations: readonly BoardConversation[]): { open: number; yours: number } => {
   const open = conversations.filter((c) => !c.archived);

@@ -37,6 +37,11 @@ export const UModal = defineComponent({
   name: "UModal", props: ["open", "title", "description"],
   setup: (p, { slots }) => () => h("div", { "data-modal": p.title }, [slots.default?.(), slots.body?.(), slots.content?.()]),
 });
+/** A menu: its trigger (default slot), then a link per item (a span when it has no address) in `data-menu`. */
+export const UDropdownMenu = defineComponent({
+  name: "UDropdownMenu", props: ["items", "content"],
+  setup: (p, { slots }) => () => h("span", [slots.default?.(), h("nav", { "data-menu": "" }, (p.items ?? []).flat().map((i) => h(i.to ? "a" : "span", { href: i.to, "data-menu-item": i.label }, i.label)))]),
+});
 /** A command palette: a list per group (its label), a button per item (its label, its keys) that chooses it, and its close button. */
 export const UCommandPalette = defineComponent({
   name: "UCommandPalette", props: ["groups", "placeholder", "close", "searchTerm"], emits: ["update:modelValue", "update:open", "update:searchTerm"],
@@ -48,12 +53,13 @@ export const UCommandPalette = defineComponent({
     h("button", { type: "button", "data-close": "", onClick: () => emit("update:open", false) }),
   ]),
 });
-/** A panel drawn open: its trigger (default slot), its description, its actions, its body, then its footer. Its content's class is `data-ui-content`;
+/** A panel drawn open: its trigger (default slot), its description, its actions, its body, then its footer; or, with a `content` slot, that alone (given `close`), as the real one. Its content's class is `data-ui-content`;
  *  Escape asks `content.onEscapeKeyDown` first, then closes (`update:open`) unless that call prevented it, as the real one does. */
 export const USlideover = defineComponent({
   name: "USlideover", props: ["open", "title", "description", "ui", "content"], emits: ["update:open"],
   setup: (p, { slots, emit }) => {
     const escape = (e) => { if (e.key !== "Escape") return; p.content?.onEscapeKeyDown?.(e); if (!e.defaultPrevented) emit("update:open", false); };
-    return () => h("div", { "data-slideover": p.title, "data-ui-content": p.ui?.content, onKeydown: escape }, [slots.default?.(), slots.title ? h("div", { "data-title": "" }, slots.title()) : null, h("p", { "data-description": "" }, slots.description ? slots.description() : p.description), slots.actions?.(), slots.body?.(), slots.footer?.()]);
+    const close = () => emit("update:open", false);
+    return () => h("div", { "data-slideover": p.title, "data-ui-content": p.ui?.content, onKeydown: escape }, slots.content ? slots.content({ close }) : [slots.default?.(), slots.title ? h("div", { "data-title": "" }, slots.title()) : null, h("p", { "data-description": "" }, slots.description ? slots.description() : p.description), slots.actions?.(), slots.body?.(), slots.footer?.()]);
   },
 });

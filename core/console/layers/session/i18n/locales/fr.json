@@ -239,10 +239,21 @@
       "fresh": "+ Nouvelle conversation",
       "bar": "Conversations avec l'agent",
       "start": "Pas encore de conversation : le premier message la fait naître. L'agent agit dans le dépôt de l'instance, avec ses outils.",
-      "notStarted": "pas encore commencée",
-      "page": "Sa page",
+      "session": "Session",
       "reading": "La conversation se lit…",
       "archived": "{name} (archivée)"
+    },
+    "head": {
+      "working": "au travail",
+      "quiet": "silencieux",
+      "fresh": "Nouvelle conversation",
+      "archived": "Archivée",
+      "done": "C'est fait",
+      "dropped": "Abandonnée",
+      "full": "pleine",
+      "close": "Fermer",
+      "more": "Plus d'actions",
+      "session": "Session"
     },
     "retitle": {
       "placeholder": "Ce à quoi sert la session",

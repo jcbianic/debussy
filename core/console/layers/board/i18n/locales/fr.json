@@ -353,9 +353,8 @@
       "inCharge": "{n} en charge"
     },
     "steward": {
-      "title": "Steward · {name}",
-      "notStarted": "pas encore démarré",
-      "page": "Sa page",
+      "dialog": "Conversation avec le Steward de {name}",
+      "session": "Session",
       "say": "Dire au Steward",
       "repair": "Aide-moi à réparer sa définition.",
       "where": "Où en est le board ?",
@@ -369,6 +368,7 @@
       "label": "Conversations avec le Steward",
       "new": "Nouvelle conversation",
       "archived": "Archivées",
+      "toggle": "Conversations ({n})",
       "fullTitle": "Son contexte a atteint le seuil : elle est relevée à sa prochaine exécution",
       "full": "pleine",
       "archivedTag": "Archivée",

@@ -19,7 +19,7 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   /** The name of the conversation shown ("": a new one, or none yet). */
   const selected = computed(() => (fresh.value ? "" : picked.value || conversations.value.find((c) => !!c.current && c.current.id === session.value?.id)?.name || ""));
   /** The conversations in the order the panel draws them (newest first; the archived ones when asked): what `[` and `]` walk. */
-  const walkable = computed(() => conversations.value.filter((c) => archived.value || !c.archived));
+  const walkable = computed(() => boardDrawnConversations(conversations.value, archived.value));
   /** The two counters: the conversations open, and those for the Director (the steward spoke last). Counted on what the board already says. */
   const tally = computed(() => boardStewardTally(conversations.value));
   /** Who a message from the panel is for. */

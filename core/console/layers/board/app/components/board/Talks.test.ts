@@ -79,7 +79,7 @@ test("a conversation not yet read from a session still has a row", async () => {
 
 test("the head carries both numbers as icon and figure, zeros included; the words are in the tooltip and for the screen reader", async () => {
   const some = await mount(Talks, { ...base, tally: { open: 3, yours: 2 } });
-  const [open, yours] = ["open", "yours"].map((k) => some.find(`[data-test=board-talks-${k}]`)!);
+  const [open, yours] = ["open", "yours"].map((k) => some.find(`[data-test=board-talks-${k}]`)!) as [Element, Element];
   assert.equal(open.querySelector("[data-icon=i-lucide-message-square]") !== null, true);
   assert.equal(yours.querySelector("[data-icon=i-lucide-message-circle-reply]") !== null, true);
   assert.equal(open.querySelector("[aria-hidden=true]")!.textContent, "3");
@@ -111,4 +111,21 @@ test("the closing buttons and the archived tags are icons whose words stay in th
   assert.deepEqual(tags.map((t) => t.getAttribute("title")), ["Faite", "Abandonnée", "Archivée"]);
   assert.deepEqual(tags.map((t) => t.querySelector(".sr-only")!.textContent), ["Faite", "Abandonnée", "Archivée"]);
   assert.deepEqual(tags.map((t) => t.querySelector("[data-icon]")!.getAttribute("data-icon")), ["i-lucide-circle-check", "i-lucide-circle-x", "i-lucide-archive"]);
+});
+
+test("folded, the list has no rows but its head stays: « Conversations (n) », « Nouvelle », the counters, « Archivées »; the button asks to unfold", async () => {
+  const r = await mount(Talks, { ...base, conversations: [talk("a"), talk("b", { archived: true })], unfolded: false });
+  assert.equal(rows(r).length, 0);
+  const toggle = r.find("[data-test=board-talks-toggle]")!;
+  assert.match(toggle.textContent!, /Conversations \(1\)/);
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  for (const kept of ["board-talk-new", "board-talks-tally", "board-talk-archived"]) assert.ok(r.find(`[data-test=${kept}]`), kept);
+  (toggle as HTMLElement).click();
+  assert.deepEqual(r.emitted["update:unfolded"], [[true]]);
+});
+
+test("unfolded by default, the button says so and the rows are drawn", async () => {
+  const r = await mount(Talks, { ...base, conversations: [talk("a")] });
+  assert.equal(rows(r).length, 1);
+  assert.equal(r.find("[data-test=board-talks-toggle]")!.getAttribute("aria-expanded"), "true");
 });

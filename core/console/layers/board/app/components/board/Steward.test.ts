@@ -9,12 +9,14 @@ import Steward from "./Steward.vue";
 const board = { id: "flux", name: "Le flux", problem: "" } as BoardView;
 const steward = { id: "s1", name: "steward-flux", label: "Ravel · steward · Le flux", status: "done", pending: 0 } as BoardSteward;
 const talk = (name: string, archived = false) => ({ name, key: `assignment:${name.length}`, working: false, archived, title: "Steward du board Le flux", cost_usd: 0, due: false, current: null }) as unknown as BoardConversation;
-const base = { board, chat: null, now: 0, busy: false, failure: "", open: true, message: "", conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 } };
+const persona = { id: "r1", name: "Ravel", has_face: false };
+const base = { persona, retitleFailure: "", board, chat: null, now: 0, busy: false, failure: "", open: true, message: "", conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 }, narrow: false };
 
 test("without a steward, the panel says the first message makes it born, and sends it", async () => {
   const { find, emitted } = await mount(Steward, { ...base, steward: null, message: "Où en est le board ?" });
-  assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Steward · Le flux");
-  assert.equal(find("[data-description]")!.textContent, "pas encore démarré");
+  assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Conversation avec le Steward de Le flux");
+  assert.equal(find("[data-description]"), null);
+  assert.equal(find("[data-test=talk-head-fresh]")!.textContent, "Nouvelle conversation");
   assert.equal(find("[data-test=board-steward-page]"), null);
   assert.match(find("[data-test=board-talk-start]")!.textContent!, /le premier message le fait naître/);
   find("[data-test=board-talk-start] form")!.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -23,8 +25,9 @@ test("without a steward, the panel says the first message makes it born, and sen
 
 test("a steward leads to its session page by its id, while its conversation is read", async () => {
   const { find } = await mount(Steward, { ...base, steward });
-  assert.equal(find("[data-description]")!.textContent, "Ravel · steward · Le flux");
   assert.equal(find("[data-test=board-steward-page]")!.getAttribute("href"), "/observability/sessions/s1");
+  assert.equal(find("[data-test=board-steward-page]")!.textContent, "Session");
+  assert.equal(find("[data-test=talk-head-agent]")!.getAttribute("href"), "/agents/r1");
   assert.match(find("[data-test=board-talk-start]")!.textContent!, /La conversation se lit/);
 });
 
@@ -36,24 +39,24 @@ test("a board whose definition no longer reads asks its steward to help repair i
 });
 
 test("the conversations are a column beside the chat: a row each, one chosen, a new one begun, the archived drawn when asked", async () => {
-  const conversations = [talk("steward-flux.2"), talk("steward-flux", true)];
+  const conversations = [talk("steward-flux.2"), talk("steward-flux.3"), talk("steward-flux", true)];
   const { find, findAll, emitted } = await mount(Steward, { ...base, steward, conversations, selected: "steward-flux.2" });
-  assert.equal(findAll("[data-test=board-talk-row]").length, 1);
+  assert.equal(findAll("[data-test=board-talk-row]").length, 2);
   (find("[data-test=board-talk-new]") as HTMLElement).click();
   assert.deepEqual(emitted.begin, [[]]);
   const shown = await mount(Steward, { ...base, steward, conversations, selected: "steward-flux.2", archived: true });
   const rows = shown.findAll("[data-test=board-talk-row]");
-  assert.equal(rows.length, 2);
-  (rows[1]!.querySelector("[data-test=board-talk-pick]") as HTMLElement).click();
+  assert.equal(rows.length, 3);
+  (rows[2]!.querySelector("[data-test=board-talk-pick]") as HTMLElement).click();
   assert.deepEqual(shown.emitted.pick, [["steward-flux"]]);
   assert.ok(find("[data-test=board-talk-archived]"));
 });
 
 test("a live conversation is closed from its row, an archived one is not offered it", async () => {
-  const conversations = [talk("steward-flux.2"), talk("steward-flux", true)];
+  const conversations = [talk("steward-flux.2"), talk("steward-flux.3"), talk("steward-flux", true)];
   const live = await mount(Steward, { ...base, steward, conversations, selected: "steward-flux.2", archived: true });
   const dones = live.findAll("[data-test=board-talk-done]");
-  assert.equal(dones.length, 1);
+  assert.equal(dones.length, 2);
   (dones[0] as HTMLElement).click();
   assert.deepEqual(live.emitted.close, [["assignment:14", "done"]]);
   const begun = await mount(Steward, { ...base, steward: null, conversations, selected: "", fresh: true });
@@ -65,14 +68,20 @@ test("the panel is about 80 rem in two columns on a wide screen, the whole windo
   const css = readFileSync(new URL("../../../../../app/assets/css/components/board.css", import.meta.url), "utf8");
   const rem = (name: string) => Number(new RegExp(`${name}: *([0-9.]+)rem`).exec(css)![1]) * 16;
   const width = rem("--sk-talk-width");
-  assert.match(css, /\.board-talk \{ max-width: min\(var\(--sk-talk-width\), 100vw\); \}/);   // a token, not a literal
+  assert.match(css, /\.board-talk \{[^}]*max-width: min\(var\(--sk-talk-width\), 100vw\); \}/);   // a token, not a literal
   assert.ok(Math.min(width, 1440) >= 0.7 * 1440);   // at 1440 px: at least 70 % of the window
   assert.equal(Math.min(width, 699), 699);          // under 700 px: all of it
   assert.match(css, /\.board-talk__layout \{[^}]*grid-template-columns: var\(--sk-talk-list\) minmax\(0, 1fr\)/);
   assert.match(css, /@media \(max-width: 1100px\) \{\s*\.board-talk__layout \{ grid-template-columns: minmax\(0, 1fr\)/);   // folded above the chat
+  assert.match(css, /\.board-talk__layout\[data-folded\] \{ grid-template-columns: minmax\(0, 1fr\)/);   // a folded list leaves the chat the whole width
 });
 
-test("a conversation shown has a pencil at the head of its chat that asks to retitle it; a new one has none", async () => {
+test("the runs' bar is a light line: no box, no shadow", () => {
+  const css = readFileSync(new URL("../../../../../app/assets/css/components/board.css", import.meta.url), "utf8");
+  assert.match(css, /\.board-talk \.runnav__bar \{ border: 0; background: none; box-shadow: none; \}/);
+});
+
+test("a conversation shown has a pencil in the panel's head that asks to retitle it; a new one has none", async () => {
   // The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).
   (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
   const chat = { runs: [], queue: [] } as never;
@@ -87,6 +96,48 @@ test("a conversation shown has a pencil at the head of its chat that asks to ret
   assert.deepEqual(shown.emitted.retitle, [["Mon titre"]]);
   const begun = await mount(Steward, { ...base, steward: null, fresh: true });
   assert.equal(begun.find("[data-test=title]"), null);
-  const unread = await mount(Steward, { ...base, steward });
-  assert.equal(unread.find("[data-test=title]"), null);   // the conversation is not read yet: nothing to retitle
+  assert.equal(begun.find("[data-test=board-steward-page]"), null);
+});
+
+const layout = (r: { find: (s: string) => Element | null }) => r.find(".board-talk__layout")!;
+const rowsOf = (r: { findAll: (s: string) => Element[] }) => r.findAll("[data-test=board-talk-row]").length;
+const pair = [talk("steward-flux.2"), talk("steward-flux")];
+
+test("one conversation: the list is folded at the opening, its rows hidden, « Nouvelle » still there", async () => {
+  const r = await mount(Steward, { ...base, steward, conversations: [talk("steward-flux")], selected: "steward-flux" });
+  assert.equal(rowsOf(r), 0);
+  assert.equal(layout(r).getAttribute("data-folded"), "");
+  assert.equal(r.find("[data-test=board-talks-toggle]")!.getAttribute("aria-expanded"), "false");
+  assert.ok(r.find("[data-test=board-talk-new]"));
+});
+
+test("two conversations: the list is unfolded on a wide screen, folded on a narrow one", async () => {
+  const wide = await mount(Steward, { ...base, steward, conversations: pair, selected: "steward-flux" });
+  assert.equal(rowsOf(wide), 2);
+  assert.equal(layout(wide).getAttribute("data-folded"), null);
+  const narrow = await mount(Steward, { ...base, steward, conversations: pair, selected: "steward-flux", narrow: true });
+  assert.equal(rowsOf(narrow), 0);
+  assert.equal(layout(narrow).getAttribute("data-folded"), "");
+});
+
+test("a second conversation unfolds the list while the Director has chosen nothing, and a choice holds", async () => {
+  const r = await mount(Steward, { ...base, steward, conversations: [talk("steward-flux")], selected: "steward-flux" });
+  assert.equal(rowsOf(r), 0);
+  await r.set({ conversations: pair });
+  assert.equal(rowsOf(r), 2);
+  (r.find("[data-test=board-talks-toggle]") as HTMLElement).click();   // the Director folds it
+  await nextTick();
+  assert.equal(rowsOf(r), 0);
+  await r.set({ conversations: [talk("c"), ...pair] });
+  assert.equal(rowsOf(r), 0);
+});
+
+test("closing and opening the panel again brings back the default", async () => {
+  const r = await mount(Steward, { ...base, steward, conversations: pair, selected: "steward-flux" });
+  (r.find("[data-test=board-talks-toggle]") as HTMLElement).click();
+  await nextTick();
+  assert.equal(rowsOf(r), 0);
+  await r.set({ open: false });
+  await r.set({ open: true });
+  assert.equal(rowsOf(r), 2);
 });

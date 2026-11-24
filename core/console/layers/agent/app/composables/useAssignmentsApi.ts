@@ -21,6 +21,8 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   catalogue: (agent: string) => gateway<LibrarySkill[]>("/api/skills", { query: { agent } }),
   skill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
   /** Skills installed on an agent (one a library offers pulled first), or uninstalled (404: a name no library holds): its file is written. */
+  /** A conversation's session retitled by the Director (its title is his: the agent does not overwrite it). */
+  annotate: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** The Director writes the agent's role and description (an empty one removes its key); the agent as it is now, 422 when its file cannot be edited so. */
   setTitle: (id: string, title: string, description: string) => gateway<AgentView>(`/api/agents/${encodeURIComponent(id)}/title`, { method: "PUT", body: { title, description } }),
   install: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills`, { method: "POST", body: { skills } }),

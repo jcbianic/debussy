@@ -48,6 +48,7 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const fresh = ref(false);   // a new conversation being begun
   const message = ref("");
   const telling = useAct();
+  const retitling = useAct();
   const { data: detail, refresh: reload } = useAsyncData(() => `board-recruit-${agent.value}`, () => (agent.value ? api.recruitTalks(toValue(board), agent.value) : Promise.resolve(null)), { watch: [agent] });
 
   const conversations = computed(() => detail.value?.conversations ?? []);
@@ -79,5 +80,11 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
     await read.refresh();
     return true;
   };
-  return { recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: recruited.then(() => undefined), open, agent, title, context, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
+  /** The conversation shown retitled by the Director: the recruit's conversations and the chat are read again. */
+  const retitle = (title: string) => retitling.run(async () => {
+    if (!session.value) return;
+    await api.annotateSteward(session.value.id, title);
+    await Promise.all([reload(), read.refresh()]);
+  });
+  return { retitling, retitle, recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: recruited.then(() => undefined), open, agent, title, context, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
 }

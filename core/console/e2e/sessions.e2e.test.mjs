@@ -1646,10 +1646,27 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   await pill.click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();   // what was said, in the panel
+  // one conversation: its list is folded, its rows hidden, the button counts them; « Nouvelle » stays one click away
+  assert.equal(await panel.locator("[data-test=board-talk-row]").count(), 0);
+  assert.match(await panel.locator("[data-test=board-talks-toggle]").innerText(), /Conversations \(1\)/);
+  assert.equal(await panel.locator("[data-test=board-talks-toggle]").getAttribute("aria-expanded"), "false");
+  await panel.locator("[data-test=board-talk-new]").waitFor();
   await panel.locator("[data-test=board-talk]").fill("Et la revue ?");
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   await panel.locator("[data-test=board-steward-page]").waitFor();
+  // the head: the dialog is named, the agent's name leads to its page, the state says whether this conversation works
+  await page.getByRole("dialog", { name: /^Conversation avec le Steward de / }).waitFor();
+  assert.match(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), /^\/agents\//);
+  assert.match(await panel.locator("[data-test=talk-head-state]").innerText(), /^(au travail|silencieux)$/);
+  // a 900 px window: the head holds on one line, the menu ⋯ holds what left it; then the size is put back
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 900, height: size.height });
+  try {
+    await panel.locator("[data-test=talk-head-more]").waitFor();
+    const [who, close] = await Promise.all([panel.locator("[data-test=talk-head-agent]").boundingBox(), panel.locator("[data-test=talk-head-close]").boundingBox()]);
+    assert.ok(Math.abs(who.y + who.height / 2 - (close.y + close.height / 2)) < 8);
+  } finally { await page.setViewportSize(size); }
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   await page.locator("h1.page-title").click();   // the focus out of any field
@@ -4472,16 +4489,24 @@ test("« Converser » on an agent's badge of the Agents page opens its conversat
   await row("air").locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
-  await panel.getByText("Conversation avec AIR").waitFor();   // its title, once the agent is read
+  await page.getByRole("dialog", { name: "Conversation avec AIR" }).waitFor();   // the dialog's hidden title, once the agent is read
   assert.match(page.url(), /\/agents$/);   // on the spot: no navigation
+  assert.equal(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), "/agents/air");   // the name leads to the agent's page
   await panel.locator("[data-test=talk]").fill("Bonjour depuis le tableau");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis le tableau").first().waitFor({ timeout: 20000 });
+  await panel.locator("[data-test=talk-page]").waitFor();   // its session is one click away
+  await panel.locator("[data-test=title-text]").click();   // renamed on the spot
+  await panel.locator("[data-test=title-input]").fill("Mon titre à moi");
+  await panel.locator("[data-test=title-input]").press("Enter");
+  await panel.locator("[data-test=talk-head]").getByText("Mon titre à moi").waitFor();
   await demo("agents-conversation-ouverte");
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   // an agent whose file says nothing of it converses too
   await row("instance-steward").locator("[data-test=talk-button]").click();
+  await panel.locator("[data-test=talk-head-fresh]").waitFor();   // « Nouvelle conversation » before the first message: no pencil, no session
+  assert.equal(await panel.locator("[data-test=talk-page]").count(), 0);
   await panel.locator("[data-test=talk]").fill("Y es-tu ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Y es-tu ?").first().waitFor({ timeout: 20000 });

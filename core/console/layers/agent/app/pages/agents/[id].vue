@@ -42,6 +42,8 @@ const tabs = computed(() =>
     data.value?.proposals.length ?? 0, (data.value?.given.length ?? 0) + (data.value?.received.length ?? 0), data.value?.agent.skills.length ?? 0, data.value?.agent.owns.length ?? 0,
     tongue.value,
   ));
+const agentFace = computed(() => (data.value ? { id: data.value.agent.id, name: data.value.agent.name || data.value.agent.id, has_face: !!data.value.agent.face } : null));   // who the conversation speaks to
+const { persona: stewardFace } = usePersona(() => data.value?.discussions.find((d) => d.name === discuss.selected.value)?.current?.owner ?? data.value?.discussion?.current?.owner ?? "");   // the instance's steward, owner of the discussion
 const face = computed(() => (data.value?.agent.face ? agentFaceUrl(id.value) : null));
 useHead({ title: computed(() => data.value?.agent.name || id.value) });
 useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, its crumb says its name
@@ -109,13 +111,15 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
     </template>
     <template #rail><AgentRail v-model:editing="editingRole" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" @copy="copy" @save="saveRole" /></template>
     <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="$t('agent.page.conversation', { name: data.agent.name || data.agent.id })" :conversations="talk.conversations.value" :session="talk.session.value"
-                 :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value"
-                       @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" />
+                 :persona="agentFace" :agent-to="agentPath(data.agent.id)" :retitle-failure="talk.retitling.failure.value"
+                 :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value || talk.retitling.busy.value" :failure="talk.telling.failure.value"
+                       @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" @retitle="talk.retitle" />
     <SessionTalk v-model:open="discuss.open.value" v-model:message="discuss.message.value" v-model:files="discuss.files.value" :title="$t('agent.page.discussion', { name: data.agent.name || data.agent.id })" :conversations="data.discussions" :session="discuss.session.value"
-                 :selected="discuss.selected.value" :fresh="discuss.fresh.value" :chat="discuss.chat.value" :now="now" :busy="discuss.telling.busy.value" :failure="discuss.telling.failure.value"
+                 :persona="stewardFace" :agent-to="stewardFace ? agentPath(stewardFace.id) : ''" :retitle-failure="discuss.retitling.failure.value"
+                 :selected="discuss.selected.value" :fresh="discuss.fresh.value" :chat="discuss.chat.value" :now="now" :busy="discuss.telling.busy.value || discuss.retitling.busy.value" :failure="discuss.telling.failure.value"
                  :speech="$t('agent.page.speech')" :placeholder="$t('agent.page.placeholder')" :fresh-label="$t('agent.page.newDiscussion')" :bar="$t('agent.page.bar')"
                  :start="$t('agent.page.start')"
-                 @tell="discuss.tell(id)" @pick="discuss.pick" @begin="discuss.begin" />
+                 @tell="discuss.tell(id)" @pick="discuss.pick" @begin="discuss.begin" @retitle="discuss.retitle" />
   </AppPage>
   <AppPage v-else>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ $t('agent.page.notFound', { id }) }}</BaseNotice>
