@@ -21,12 +21,12 @@ html.dark {
   --sk-state-closed: color-mix(in oklab, var(--sk-ink3) 70%, var(--sk-surface));
 }
 .journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }
-/* A day's header sticks under what the page already holds at its top (the bars: `--sk-journal-top`, the compact header by default); in a
-   rail, which scrolls by itself, under the rail's own head. */
+/* A day's header sticks under what the page already holds at its top (the bars: `--sk-journal-top`, else the header's real bottom, `--sk-head-bottom`,
+   which `AppPage` measures, else the compact header); in a rail, which scrolls by itself, under the rail's own head. */
 .page__rail .journal { --sk-journal-top: 45px; }   /* the rail head: 53px high, stuck 8px above the edge */
 .journal__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.journal__day { scroll-margin-top: var(--sk-journal-top, var(--sk-dock-compact)); }
-.journal__dayhead { position: sticky; top: var(--sk-journal-top, var(--sk-dock-compact)); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 4px; background: var(--sk-ground); }
+.journal__day { scroll-margin-top: var(--sk-journal-top, var(--sk-head-bottom, var(--sk-dock-compact))); }
+.journal__dayhead { position: sticky; top: var(--sk-journal-top, var(--sk-head-bottom, var(--sk-dock-compact))); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 4px; background: var(--sk-ground); }
 .journal__dayhead h3 { margin: 0; color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-label); letter-spacing: calc(var(--sk-label-tracking) * .8); text-transform: uppercase; }
 .journal__dayhead .journal-heat { width: 150px; height: 10px; }
 .journal-episode { display: grid; grid-template-columns: 46px 22px minmax(0, 1fr); gap: 0 8px; padding: 4px 0; }

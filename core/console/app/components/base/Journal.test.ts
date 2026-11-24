@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mount } from "../../../test/mount.ts";
 import { h, nextTick } from "vue";
 import type { JournalDigest, JournalLine } from "../../utils/journal.ts";
@@ -208,4 +209,22 @@ test("a line written with files links each one by the page's address, an image d
   assert.deepEqual(links.map((a) => a.getAttribute("href")), ["/api/cards/42/files/0a1b2c3d4e5f-photo.png", "/api/cards/42/files/6f7e8d9c0b1a-notes.txt"]);
   assert.deepEqual(links.map((a) => a.textContent!.trim()), ["photo.png", "notes.txt"]);   // the name the Director gave, without the media's prefix
   assert.deepEqual(findAll("[data-test=line-file] img").map((i) => i.getAttribute("src")), ["/api/cards/42/files/0a1b2c3d4e5f-photo.png"]);
+});
+
+const sheet = (name: string) => readFileSync(new URL(`../../assets/css/components/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const rule = (css: string, selector: string) => css.match(new RegExp(`^${selector.replace(/[.[\]()$^*+?|]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
+
+test("a day's header and a jump's target sit under the header's real bottom, the compact dock only as a fallback; the rail and the card page keep their own", () => {
+  const journal = sheet("journal.css");
+  const under = "var(--sk-journal-top, var(--sk-head-bottom, var(--sk-dock-compact)))";
+  assert.ok(rule(journal, ".journal__dayhead").includes(`top: ${under}`));
+  assert.ok(rule(journal, ".journal__day").includes(`scroll-margin-top: ${under}`));
+  assert.match(rule(journal, ".page__rail .journal"), /--sk-journal-top:\s*45px/);
+  assert.match(rule(sheet("card.css"), ".card-dash .journal"), /--sk-journal-top:\s*var\(--sk-dock-compact\)/);
+});
+
+test("a card's panel that scrolls by itself holds a day's header at its own top edge, and the compact dock again where the page scrolls", () => {
+  const card = sheet("card.css");
+  assert.match(card, /\.card-split\[data-fill\] \.card-panel \.journal \{ --sk-journal-top: 0px; \}/);
+  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\) \.card-panel \.journal \{ --sk-journal-top: var\(--sk-dock-compact\); \}/);
 });

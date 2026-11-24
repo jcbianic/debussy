@@ -1772,6 +1772,81 @@ test("a message told to a board's steward is a line in the journal of its board,
   await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();
 });
 
+test("a journal sticks under the header's real bottom, in a short window: a day's header while it scrolls, and the day a click on the rhythm brings, whole", EACH, async () => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  for (let i = 0; i < 15; i++) {   // enough lines for the page to scroll past where the day's header sticks
+    const told = await gateway(`/boards/${fluxId}/steward`, { method: "POST", headers: json, body: JSON.stringify({ text: `Une ligne pour allonger le journal, la ${i + 1}e.` }) });
+    assert.ok(told.ok, `tell: ${told.status}`);
+  }
+  const settle = () => page.waitForFunction(() => new Promise((done) => {   // the scroll has stopped, and the header with it
+    let last = [-1, -1], still = 0;
+    const tick = () => {
+      const now = [scrollY, document.querySelector(".page-head")?.getBoundingClientRect().bottom ?? 0];
+      still = now[0] === last[0] && now[1] === last[1] ? still + 1 : 0;
+      last = now;
+      still >= 8 ? done(true) : requestAnimationFrame(tick);
+    };
+    tick();
+  }), null, { timeout: 10_000 });
+  const headBottom = () => page.locator(".page-head").evaluate((el) => el.getBoundingClientRect().bottom);
+  for (const [where, open] of [
+    ["[data-test=journal]", async () => { await page.goto(`${BASE}/boards/${fluxId}`); await showTab("Journal"); await page.waitForURL(new RegExp(`/boards/${fluxId}\\?view=journal$`)); }],
+    ["[data-test=instance-journal]", async () => { await page.goto(`${BASE}/instance`); }],
+  ]) {
+    await open();
+    // the header grows past its minimum, as when its pills wrap: its foot is below the compact dock (108px), where the old calage sat
+    await page.addStyleTag({ content: ".page-head { min-height: 170px !important; }" });
+    const journal = page.locator(where);
+    const day = journal.locator("[data-test=journal-day]").first();
+    await day.locator("[data-test=journal-episode]").first().waitFor();
+    // scrolling: the first day's header, stuck, is not under the header
+    const dayTop = await day.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    await page.evaluate((y) => scrollTo(0, y), dayTop + 40);
+    await settle();
+    const stuck = await day.locator(".journal__dayhead").boundingBox();
+    assert.ok(await headBottom() > 108 + 4, `${where}: the header (${await headBottom()}) is not taller than the compact dock: this proves nothing`);
+    assert.ok(stuck.y >= (await headBottom()) - 1, `${where}: the day's header (${stuck.y}) is under the page header (${await headBottom()})`);
+    // a click on the rhythm, from the top of the page where the header is whole
+    await page.evaluate(() => scrollTo(0, 0));
+    await settle();
+    const rhythm = page.locator("[data-test=journal-rhythm-day]:not([disabled])").first();   // beside the frieze, in its page
+    await rhythm.waitFor();
+    const target = journal.locator(`[data-test=journal-day][data-day="${await rhythm.getAttribute("data-day")}"]`);
+    await rhythm.click();
+    await settle();
+    const [head, first] = [await target.locator(".journal__dayhead").boundingBox(), await target.locator("[data-test=journal-episode]").first().boundingBox()];
+    const bottom = await headBottom();
+    assert.ok(head.y >= bottom - 1, `${where}: the day's header (${head.y}) is under the page header (${bottom}) after the jump`);
+    assert.ok(first.y >= bottom - 1 && first.y + first.height <= page.viewportSize().height, `${where}: the first line (${first.y}, ${first.height}) is not whole in the window under ${bottom}`);
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("a card's journal, which scrolls in its panel, starts under the page header: a day's header never covers the first line", EACH, async () => {
+  // 1280x720 fills the window (min-height 700): the panel scrolls by itself, below the header, and a day's header must not be pushed down into the lines
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${BASE}/boards/${SELF}/cards/1`);
+  const day = page.locator("[data-test=journal-day]").first();
+  await day.locator("[data-test=journal-episode]").first().waitFor();
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  const geo = () => page.evaluate(() => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
+    const panel = document.querySelector("[data-test=journal]").closest(".card-panel");
+    const day = document.querySelector("[data-test=journal-day]");
+    return { head: box(document.querySelector(".page-head")), panel: box(panel), dayhead: box(day.querySelector(".journal__dayhead")), first: box(day.querySelector("[data-test=journal-episode]")), scrolls: panel.scrollHeight > panel.clientHeight };
+  });
+  const g = await geo();
+  assert.ok(g.panel.top >= g.head.bottom - 1, `the panel (${g.panel.top}) is under the page header (${g.head.bottom})`);
+  assert.ok(g.dayhead.bottom <= g.first.top + 1, `the day's header (${g.dayhead.top}-${g.dayhead.bottom}) covers the first line (${g.first.top}): it is stuck ${g.dayhead.top - g.panel.top}px down its panel`);
+  if (g.scrolls) {   // the panel scrolled: the day's header sticks at its top edge, not below it
+    await page.locator("[data-test=journal]").evaluate((el) => { const p = el.closest(".card-panel"); p.scrollTop = p.scrollHeight; });
+    await page.waitForTimeout(300);
+    const s = await geo();
+    assert.ok(s.dayhead.top - s.panel.top < 8, `a day's header sticks ${s.dayhead.top - s.panel.top}px below the panel's top edge`);
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("a board with two card types: a card is put on it of the type chosen, and framing changes its type from its page", EACH, async () => {
   writeFileSync(join(instance, "boards", "deux.toml"), '[board]\nname = "Deux types"\n[[states]]\nid = "todo"\nlabel = "À faire"\n'
     + '[[states]]\nid = "conception"\nlabel = "Conception"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n'
