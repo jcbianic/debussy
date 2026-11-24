@@ -73,7 +73,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         :busy="answering ?? false" :failure="answerFailure ?? ''" shortcut
         @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
       />
-      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" :shelf="upto" :card="card" :count="feedback?.length ?? 0" :to="feedbackTo ?? ''" :busy="commenting ?? false" :failure="commentFailure ?? ''" @buffer="(item) => emit('buffer', item)" @send="(summary) => emit('sendFeedback', summary)" />
+      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" :shelf="upto" :card="card" :count="feedback?.length ?? 0" :pending="feedback ?? []" :to="feedbackTo ?? ''" :busy="commenting ?? false" :failure="commentFailure ?? ''" @buffer="(item) => emit('buffer', item)" @send="(summary) => emit('sendFeedback', summary)" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ t("card.artifactPage.pruned", { name: deposit.name }) }}</figcaption></figure>
       <template v-else-if="shelf.form === 'prototype' && deposit">
         <BaseNotice icon="i-lucide-refresh-cw" data-test="artifact-reload">{{ t("card.artifactPage.reload") }}</BaseNotice>

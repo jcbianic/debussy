@@ -2,7 +2,7 @@
 // puts it all in one batch (`POST /cards/{id}/comments`, all or none, the handler told once). It is kept in `sessionStorage` per card, and shared by every
 // mount on the same card (the card's tab and an artifact's page), so that going between them loses nothing; the files of an item are not kept (a browser
 // keeps none): their names are, to say they were lost. An item marked pruned or gone stays in the buffer and is left out of the send.
-import { cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, cardKept, type CardComment, type CardDetail, type CardFeedbackItem } from "../utils/cards";
+import { cardFeedbackAdded, cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, cardKept, type CardComment, type CardDetail, type CardFeedbackItem } from "../utils/cards";
 
 const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number; read: boolean }>();
 
@@ -43,7 +43,7 @@ export function useCardFeedback(card: () => string, detail: () => Pick<CardDetai
     buffer.value.items.value = next.map((i) => (i.files?.length ? { ...i, attached: i.files.map((f) => f.name) } : i));
     keep(at, buffer.value.items.value);
   };
-  const add = (item: CardFeedbackItem) => commit([...items.value, item]);
+  const add = (item: CardFeedbackItem) => commit(cardFeedbackAdded(items.value, item));
   const amend = (i: number, text: string, files?: File[]) => commit(items.value.map((c, j) => (j === i ? { ...c, text, ...(files ? { files, attached: files.map((f) => f.name) } : {}) } : c)));
   const discard = (i: number) => commit(items.value.filter((_, j) => j !== i));
   const rows = computed(() => cardFeedbackGroups(items.value, detail()?.groups ?? []));

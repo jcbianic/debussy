@@ -86,10 +86,11 @@ test("the captures say their modes, their sides, what is missing and the queue i
     assert.match(text(find, "[data-test=card-expect]"), /^To expect : La colonne Activité/);
     assert.match(text(find, "[data-test=card-band-before]"), /^Beforev5/);
     assert.match(text(find, "[data-test=card-band-after]"), /^Aftercard-8/);
-    assert.equal(text(find, "[data-test=card-validated-count]"), "Approved 0 / 3");
-    assert.equal(text(find, "[data-test=card-feedback-count]"), "0 feedbacks queued");
+    assert.equal(text(find, "[data-test=card-tally]"), "0 looking right · 0 to adjust · 3 unrated");
+    assert.equal(text(find, "[data-test=card-mark-adjust]"), "Needs adjusting");
+    assert.equal(text(find, "[data-test=card-feedback-count]"), "0 pending comments");
     assert.match(text(find, "[data-test=review-finish]"), /^Finish your review 0$/);
-    assert.equal(find("[data-test=card-note]")!.getAttribute("placeholder"), "Comment on this config (told to the handler)");
+    assert.equal(find("[data-test=card-note]")!.getAttribute("placeholder"), "A comment on this config (optional with a mark)");
     (findAll(".card-config")[1] as HTMLElement).click();
     await tick();
     assert.match(text(find, "[data-test=card-band-before]"), /missing$/);

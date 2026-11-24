@@ -5,22 +5,31 @@ import type { CardFeedbackGroup } from "../../utils/cards.ts";
 import Feedback from "./Feedback.vue";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const row = (index: number, item: object, marks: string[] = []) => ({ index, item: { artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", ...item }, marks, sendable: !marks.includes("gone") && !marks.includes("pruned") });
+const row = (index: number, item: object, flags: string[] = []) => ({ index, item: { artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", ...item }, flags, sendable: !flags.includes("gone") && !flags.includes("pruned") });
 const GROUPS = [
   { type: "framing", label: "Cadrage", version: 1, latest: 2, rows: [row(0, { line: 3, quote: "Le plan" }, ["newer"]), row(1, { text: "Boîte", box: "b1" })] },
   { type: "demo", label: "Démo", version: 1, latest: 1, rows: [row(2, { artifact: 9, text: "Capture", mark: "conform" }, ["pruned"])] },
 ] as unknown as CardFeedbackGroup[];
 const click = async (el: Element) => { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await tick(); };
 
-test("the items are grouped by artifact version, each with its quote and its marks", async () => {
+test("the items are grouped by artifact version, each with its quote and its flags", async () => {
   const { findAll, unmount } = await mount(Feedback, { groups: GROUPS, to: "Vivaldi" });
   assert.deepEqual(findAll("h4").map((h) => h.textContent), ["Cadrage · v1", "Démo · v1"]);
   assert.equal(findAll("[data-test=card-buffered]").length, 3);
   assert.equal(findAll("[data-test=card-buffered-quote] .card-buffer__at")[0]!.textContent, "L3");   // where it aims, then the line quoted
   assert.equal(findAll("[data-test=card-buffered-quote] q")[0]!.textContent, "Le plan");
   assert.match(findAll("[data-test=card-buffered-quote]")[1]!.textContent!, /b1/);
-  assert.deepEqual(findAll("[data-test=card-buffered-mark]").map((m) => m.getAttribute("data-mark")), ["newer", "pruned"]);
+  assert.deepEqual(findAll("[data-test=card-buffered-mark]").map((m) => m.getAttribute("data-flag")), ["newer", "pruned"]);
   assert.match(findAll("[data-test=card-buffered-mark]")[0]!.textContent!, /v1, plus la dernière/);
+  unmount();
+});
+
+test("a buffered capture says its mark, with or without text", async () => {
+  const { findAll, unmount } = await mount(Feedback, { groups: GROUPS, to: "Vivaldi" });
+  const notes = findAll("[data-test=card-buffered]");
+  assert.equal(notes[2]!.querySelector(".card-thread__mark")!.getAttribute("data-mark"), "conform");
+  assert.match(notes[2]!.querySelector(".card-thread__text")!.textContent!, /conforme · Capture/);
+  assert.equal(notes[0]!.querySelector(".card-thread__mark"), null);
   unmount();
 });
 

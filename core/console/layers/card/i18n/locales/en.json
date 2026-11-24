@@ -545,14 +545,19 @@
       "notDeposited": "This capture is not deposited yet.",
       "curtain": "Curtain: from before to after",
       "curtainAt": "Before up to {n} %, after beyond",
-      "validatedHere": "Approved at this commit",
-      "validated": "approved",
-      "note": "Comment on this config (told to the handler)",
-      "approved": "Approved (withdraw)",
-      "approve": "Approve",
-      "validatedCount": "Approved {n} / {of}",
-      "feedback": "{n} feedback queued | {n} feedbacks queued",
-      "buffer": "Add to feedback"
+      "replaced": "Replaced by a more recent mark",
+      "acts": "Mark this config",
+      "conform": "Looks right",
+      "adjust": "Needs adjusting",
+      "conformHere": "Marked as looking right at this commit",
+      "adjustHere": "Marked as needing adjustment at this commit",
+      "markConform": "looks right",
+      "markAdjust": "needs adjusting",
+      "tally": "{ok} · {adjust} to adjust · {none} unrated",
+      "tallyOk": "{n} looking right",
+      "note": "A comment on this config (optional with a mark)",
+      "feedback": "{n} pending comment | {n} pending comments",
+      "buffer": "Add to review"
     },
     "dash": {
       "description": "Description",
@@ -811,7 +816,7 @@
       "newer": "v{n}, plus the latest",
       "whole": "On the whole",
       "box": "Box {box}",
-      "mark": {
+      "flag": {
         "pruned": "file pruned: not sent",
         "gone": "artifact gone: not sent",
         "lost": "attachments lost on reload"

@@ -78,7 +78,8 @@ export type CardAnswers = Omit<Schemas["Answers"], "files"> & { files?: File[] }
 
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a mark (`conform` or `adjust`), or both. */
-export type CardComment = { artifact: number; text: string; mark?: "conform" | "adjust"; line?: number; end_line?: number; box?: string; files?: File[] };
+export type CardMark = "conform" | "adjust";
+export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; files?: File[] };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -1029,15 +1030,28 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
   }
 }
 
-/** The words of the marks that say no more than their word (`newer` says its version: it is said by `card.feedback.newer`). */
-export const CARD_FEEDBACK_MARKS: Readonly<Record<string, MessageKey>> = { pruned: tk("card.feedback.mark.pruned"), gone: tk("card.feedback.mark.gone"), lost: tk("card.feedback.mark.lost") };
+/** The buffer with `item` added. A capture holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
+ *  already holds on that capture, whose item goes if it said nothing else (no text, no file) and else keeps its words and loses its mark. */
+export function cardFeedbackAdded(items: readonly CardFeedbackItem[], item: CardFeedbackItem): CardFeedbackItem[] {
+  if (!item.mark) return [...items, item];
+  const kept = items.flatMap((i): CardFeedbackItem[] => {
+    if (i.artifact !== item.artifact || !i.mark) return [i];
+    if (!i.text.trim() && !i.files?.length && !i.attached?.length) return [];
+    const { mark: _replaced, ...words } = i;
+    return [words];
+  });
+  return [...kept, item];
+}
+
+/** The words of the flags that say no more than their word (`newer` says its version: it is said by `card.feedback.newer`). */
+export const CARD_FEEDBACK_FLAGS: Readonly<Record<string, MessageKey>> = { pruned: tk("card.feedback.flag.pruned"), gone: tk("card.feedback.flag.gone"), lost: tk("card.feedback.flag.lost") };
 
 /** What an item is marked with: `newer` (its version is not the latest: it is still sent), `pruned` (its file was dropped) or `gone` (its artifact is no longer on the card): the last two are left out of the send; `lost` (its files did not survive a reload: it is sent without them). */
-export type CardFeedbackMark = "newer" | "pruned" | "gone" | "lost";
-export type CardFeedbackRow = { index: number; item: CardFeedbackItem; marks: CardFeedbackMark[]; sendable: boolean };
+export type CardFeedbackFlag = "newer" | "pruned" | "gone" | "lost";
+export type CardFeedbackRow = { index: number; item: CardFeedbackItem; flags: CardFeedbackFlag[]; sendable: boolean };
 export type CardFeedbackGroup = { type: string; label: string; version: number; latest: number; rows: CardFeedbackRow[] };
 
-/** The buffer's items grouped by artifact version, in the order of the card's shelves then of the versions (what is gone last), each item in the order it was made, each with its marks. */
+/** The buffer's items grouped by artifact version, in the order of the card's shelves then of the versions (what is gone last), each item in the order it was made, each with its flags. */
 export function cardFeedbackGroups(items: readonly CardFeedbackItem[], groups: readonly { types: readonly CardShelf[] }[]): CardFeedbackGroup[] {
   const shelves = groups.flatMap((g) => g.types);
   const out = new Map<string, CardFeedbackGroup & { order: number }>();
@@ -1046,13 +1060,13 @@ export function cardFeedbackGroups(items: readonly CardFeedbackItem[], groups: r
     const shelf = shelves[at];
     const version = shelf?.versions.find((v) => v.deposits.some((d) => d.id === item.artifact));
     const deposit = version?.deposits.find((d) => d.id === item.artifact);
-    const marks: CardFeedbackMark[] = [];
+    const flags: CardFeedbackFlag[] = [];
     const latest = shelf?.versions.at(-1)?.n ?? item.version;
-    if (!shelf || !deposit) marks.push("gone");
-    else if (deposit.pruned) marks.push("pruned");
-    if (version && version.n !== latest) marks.push("newer");
-    if (item.attached?.length && !item.files?.length) marks.push("lost");
-    const row: CardFeedbackRow = { index, item, marks, sendable: !marks.includes("gone") && !marks.includes("pruned") };
+    if (!shelf || !deposit) flags.push("gone");
+    else if (deposit.pruned) flags.push("pruned");
+    if (version && version.n !== latest) flags.push("newer");
+    if (item.attached?.length && !item.files?.length) flags.push("lost");
+    const row: CardFeedbackRow = { index, item, flags, sendable: !flags.includes("gone") && !flags.includes("pruned") };
     const n = version?.n ?? item.version;
     const key = `${shelf?.type ?? item.type}:${n}:${shelf ? "" : "gone"}`;
     const group = out.get(key) ?? { type: shelf?.type ?? item.type, label: shelf?.label ?? item.type, version: n, latest, rows: [], order: shelf ? at : shelves.length };
