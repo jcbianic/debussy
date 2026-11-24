@@ -163,6 +163,8 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .card-split[data-fill] .card-panel > header { flex: none; }
   .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
   .card-split[data-talk] .card-panel .chat__scroll { height: auto; min-height: 0; }
+  /* Same weight as the fixed height above (its `:not()` counts), or it wins and the thread keeps 100dvh - 400px under an open dock: the panel then scrolls and the sticky foot floats over the thread. */
+  .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .chat__scroll:not(.card-join .chat__scroll) { height: auto; min-height: 0; }
   /* The foot is in the flow, at the column's bottom: the panel (flex: 1) is shortened from below by what the band takes, folded or unfolded, so the band never
      covers it. Under 901 px the page scrolls and the foot sticks to the window's bottom (below). */
   @media (min-width: 901px) {
