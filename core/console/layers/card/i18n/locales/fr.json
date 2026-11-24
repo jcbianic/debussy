@@ -309,7 +309,7 @@
       "never": "jamais atteinte",
       "interactive": "Interactif",
       "observability": "Observabilité",
-      "noSession": "Pas d'orchestrateur",
+      "noSession": "Pas de handler",
       "label": "Parcours de la carte"
     },
     "frieze": {

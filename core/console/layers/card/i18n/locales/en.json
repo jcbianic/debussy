@@ -309,7 +309,7 @@
       "never": "never reached",
       "interactive": "Interactive",
       "observability": "Observability",
-      "noSession": "No orchestrator",
+      "noSession": "No handler",
       "label": "The card's course"
     },
     "frieze": {

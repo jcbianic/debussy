@@ -28,7 +28,7 @@ test("the frieze draws the course as a column: its stages, its decisions with th
   assert.equal(find("[data-test=card-course-observability]")!.textContent, "Observabilité");
 });
 
-test("the Échange line links to the orchestrator's session as a sibling of its button, never inside it; without an orchestrator it says so, with no link", async () => {
+test("the Échange line links to the handler's session as a sibling of its button, never inside it; without a handler it says so, with no link", async () => {
   const handler = { id: "s1", name: "card-42", label: "", archived: false, status: "running" } as unknown as CardDetail["handler"];
   const withHandler = await mount(Course, PROPS({ handler }));
   const row = withHandler.find("[data-row='tool:echange']")!;
@@ -39,7 +39,7 @@ test("the Échange line links to the orchestrator's session as a sibling of its 
   assert.equal(row.querySelector("button")!.id, "card-tab-echange");
   const none = await mount(Course, PROPS());
   assert.equal(none.find("[data-row='tool:echange'] [data-test=card-course-session]"), null);
-  assert.equal(none.find("[data-test=card-course-no-session]")!.textContent, "Pas d'orchestrateur");
+  assert.equal(none.find("[data-test=card-course-no-session]")!.textContent, "Pas de handler");
 });
 
 test("a piece's accessible name says its state in words, and the lines of a group point to its title", async () => {

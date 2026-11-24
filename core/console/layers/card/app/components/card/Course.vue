@@ -2,7 +2,7 @@
 // A card's course as a frieze, in the left column, all unfolded: a line per stage (its name, its status, the state it waits in when it holds several), per decision (a diamond, tinted when it
 // awaits the Director, a tick and the option once taken) with its pieces under it, per piece (its name, its version and time, then what it is: awaiting the verdict, decided, expected, optional);
 // the pieces to answer sit under « Interactif » just before their decision; the result stage holds everything before its decision (the piece judged, the Diff, the Metrics, its pieces, the group to answer),
-// and the foot, « Observabilité », holds the Échange (with a link to the orchestrator's session, a sibling of the line's button), the Journal and the Timeline. What is to come is dotted. A click asks for the
+// and the foot, « Observabilité », holds the Échange (with a link to the handler's session, a sibling of the line's button), the Journal and the Timeline. What is to come is dotted. A click asks for the
 // view of a line (its address `?vue=`); a piece new (`fresh`: its version was not shown yet) has a full mark, a piece read a hollow one; the head slot is « À toi » (`ForYou`); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
 import type { CardDetail } from "../../utils/cards";
 
