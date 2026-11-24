@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Team from "./Team.vue";
 
-const recruit = (agent: string, o: Partial<{ working: boolean; awaits: boolean; posts: string[]; department: string; missions: number; reliefs: number; has_face: boolean }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Steward"], department: "", working: false, awaits: false, has_face: false, missions: 0, reliefs: 0, ...o });
+const recruit = (agent: string, o: Partial<{ working: boolean; awaits: boolean; posts: string[]; department: string; cards: number; reliefs: number; has_face: boolean }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Steward"], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0, ...o });
 const option = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: ["Stage Steward todo"] });
 
 test("the team lists every agent with its posts and its state, the Steward first and crowned, whatever the order it was given", async () => {
@@ -58,7 +58,7 @@ test("a line opens the conversation with its agent, and « Sa page » leads to i
 });
 
 test("the number of cards in progress is absent at zero, a button pressed while its agent's cards are shown, and the reliefs are in its tip", async () => {
-  const { findAll, emitted, set } = await mount(Team, { recruits: [recruit("farrenc", { missions: 2, reliefs: 1 }), recruit("ravel")], head: "ravel", atWork: [], agent: "" });
+  const { findAll, emitted, set } = await mount(Team, { recruits: [recruit("farrenc", { cards: 2, reliefs: 1 }), recruit("ravel")], head: "ravel", atWork: [], agent: "" });
   const counts = findAll("[data-test=board-recruit-missions]") as HTMLButtonElement[];
   assert.equal(counts.length, 1);
   assert.equal(counts[0]!.getAttribute("aria-label"), "Voir les 2 cartes en cours de FARRENC");

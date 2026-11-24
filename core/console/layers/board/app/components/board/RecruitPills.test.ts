@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import RecruitPills from "./RecruitPills.vue";
 
 const recruit = (agent: string, o: Partial<{ awaits: boolean; posts: string[] }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Stage Steward todo"], department: "", working: false, awaits: false, has_face: false, missions: 0, reliefs: 0, ...o });
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Stage Steward todo"], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0, ...o });
 
 test("the header draws three faces with their state, then « +N »; a face opens the conversation with its agent", async () => {
   const shown = [recruit("satie"), recruit("lucie"), recruit("faure")];

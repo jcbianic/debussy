@@ -115,7 +115,7 @@ const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t
 /** « N PR » when each link read is a pull request, else « N liens »: one per address. */
 const linksHead = computed(() => {
   const items = shelf.value ? cardLinkItems(shelf.value) : [];
-  return items.length && items.every((d) => props.links?.[d.id]?.pull) ? t("card.dash.pulls", { n: items.length }) : t("card.versions.links", { n: items.length });
+  return items.length && items.every((d) => props.links?.[d.id]?.kind === "pull") ? t("card.dash.pulls", { n: items.length }) : t("card.versions.links", { n: items.length });
 });
 /** The dag of the open tab: the last deposit of its last version, which holds the boxes as they are now. */
 const dag = computed(() => shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1) : undefined);

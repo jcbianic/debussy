@@ -55,7 +55,7 @@ FUNCTIONS = {
     HANDLER: "Handler",
 }  # the posts a board gives, an agent's function among them (ADR 0042), each with the label a person reads
 WEIGHT_MAX = 99  # the most an agent may weigh at a post
-NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans [agents.<id>] ou dans agents/<id>.toml de l\'instance'
+NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans agents/<id>.toml de l\'instance'
 CORE_KINDS = (
     "created",
     "type",

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// A link deposited on a card (a pull request, a ticket): its title, where it points, by whom and when, what GitHub says of it once the
-// page has read it (open, merged, closed; nothing for a link it cannot say anything of), and a way to open it in another tab. It draws;
-// the page reads.
+// A link deposited on a card (a pull request, a page of Notion, an artifact of Claude, any address): where it comes from, by an icon of
+// its own and a label, its title, where it points, by whom and when, what GitHub says of a pull request once the page has read it (open,
+// merged, closed; nothing for any other source), and a way to open it in another tab. It draws; the page reads.
 import type { CardArtifact, CardLinkState } from "../../utils/cards";
 const { shortTime } = useFormat();
 const { t } = useI18n();
@@ -10,19 +10,21 @@ const tongue = useTongue();
 const props = defineProps<{ link: CardArtifact; read?: CardLinkState }>();
 // A link deposited with no title is named by its address: GitHub's title, when it gave one, says more.
 const title = computed(() => (props.link.name === props.link.url && props.read?.title) || props.link.name);
-// The icon is a pull request's only when the domain says it is one (`pull`, read with the state); any other link has the link's.
-const icon = computed(() => (props.read?.pull ? "i-lucide-git-pull-request" : "i-lucide-link"));
-const state = computed(() => cardLinkState(props.read?.state ?? "", tongue.value));
+// The source is the domain's, read with the state (`kind`); before it is read, a link.
+const source = computed(() => cardLinkSource(props.read?.kind ?? "link", tongue.value));
+// A state is a pull request's alone: any other source has no pill, not even an unknown one.
+const state = computed(() => (props.read?.kind === "pull" ? cardLinkState(props.read.state, tongue.value) : null));
 </script>
 
 <template>
   <div class="card-linkrow" :data-test="`card-link-${link.id}`">
-    <UIcon :name="icon" class="card-linkrow__icon" />
+    <UIcon :name="source.icon" class="card-linkrow__icon" />
     <div class="card-linkrow__main">
+      <span class="card-linkrow__source">{{ source.label }}</span>
       <b class="card-linkrow__title">{{ title }}</b>
       <small>{{ cardLinkWhere(link.url) }} · {{ link.actor_name }} · {{ shortTime(link.at) }}</small>
     </div>
     <BasePill v-if="state" :tone="state.tone" outline data-test="card-link-state">{{ state.label }}</BasePill>
-    <a :href="link.url" target="_blank" rel="noopener noreferrer" class="card-open" data-test="card-link-open">{{ t("card.link.open") }} <UIcon name="i-lucide-external-link" /></a>
+    <a :href="link.url" target="_blank" rel="noopener noreferrer" class="card-open" :aria-label="t('card.link.openAria', { source: source.label, title })" data-test="card-link-open">{{ t("card.link.open") }} <UIcon name="i-lucide-external-link" /></a>
   </div>
 </template>

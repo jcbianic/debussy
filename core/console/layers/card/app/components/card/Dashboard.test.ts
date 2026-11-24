@@ -125,10 +125,12 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
 
 test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
   const withPr = detail({ groups: [...detail().groups, { label: "Livraison", types: [PR] }] });
-  const { find, emitted, set } = await mount(Dashboard, props({ detail: withPr, tab: "pr", links: { 14: { id: 14, pull: true, state: "open", title: "" } } }));
+  const { find, emitted, set } = await mount(Dashboard, props({ detail: withPr, tab: "pr", links: { 14: { id: 14, kind: "pull", state: "open", title: "" } } }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*2 liens/);
-  await set({ links: { 14: { id: 14, pull: true, state: "open", title: "" }, 15: { id: 15, pull: true, state: "merged", title: "" } } });
+  await set({ links: { 14: { id: 14, kind: "pull", state: "open", title: "" }, 15: { id: 15, kind: "pull", state: "merged", title: "" } } });
   assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*2 PR/);
+  await set({ links: { 14: { id: 14, kind: "pull", state: "open", title: "" }, 15: { id: 15, kind: "notion", state: "", title: "" } } });
+  assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*2 liens/, "a page of Notion among them: links");
   assert.equal(find("[data-test=card-link-14] [data-test=card-link-state]")!.textContent, "Ouverte");
   (find("[data-test=card-links-refresh]") as HTMLButtonElement).click();
   assert.equal(emitted.links?.length, 1);

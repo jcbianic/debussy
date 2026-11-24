@@ -7,7 +7,7 @@ import type { BoardPreset, BoardRecruit, BoardTab, BoardTurns } from "../../util
 defineProps<{
   turns: BoardTurns; awaiting: number[]; presets: BoardPreset[]; preset: string; modified: boolean; busy: boolean;
   tab: BoardTab; dense: boolean; problem: boolean;
-  agent?: Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "missions">;
+  agent?: Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "cards">;
 }>();
 defineEmits<{ set: [value: number]; pause: [paused: boolean]; apply: [id: string]; tab: [tab: BoardTab]; fold: []; clear: [] }>();
 const search = defineModel<string>("search", { required: true });
@@ -27,7 +27,7 @@ const tabs = computed(() => boardTabs(tongue.value));
     <div class="board-tools__view" role="group" :aria-label="t('board.tools.view')">
       <span v-if="!problem && tab === 'cards' && agent" class="board-tools__agent" data-test="board-agent-chip">
         <BasePersonaFace :persona="{ id: agent.agent, name: agent.agent_name, has_face: agent.has_face }" />
-        <span>{{ t('board.tools.agentCards', { name: agent.agent_name }) }} · <span class="num">{{ agent.missions }}</span></span>
+        <span>{{ t('board.tools.agentCards', { name: agent.agent_name }) }} · <span class="num">{{ agent.cards }}</span></span>
         <button type="button" class="board-tools__agent-clear" :aria-label="t('board.tools.clearAgent', { name: agent.agent_name })" :title="t('board.tools.clear')" data-test="board-agent-clear" @click="$emit('clear')"><UIcon name="i-lucide-x" class="icon-s" /></button>
       </span>
       <BaseSearch v-if="!problem && tab === 'cards'" v-model="search" :label="t('board.tools.search')" :placeholder="t('board.tools.placeholder')" data-test="board-search" />

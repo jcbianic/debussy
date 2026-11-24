@@ -6,12 +6,12 @@ partie, que l'ADR de la vue des relations avait posée égale à celle d'une aff
 
 ## Les décisions
 
-**D1. Une partie est un agent sous une même partie parente.** Pour le handler, la partie parente est la carte. La mission passe par
-une affectation (`agent delegate`) ou par une sous-session (`session tell --create`) d'une session de la partie. Le même agent sous un
-même parent, par l'une ou l'autre voie, forme une seule partie (amendé, carte 120). Une sous-session sans rôle se regroupe par son nom, sous son parent : la relève, qui garde propriétaire, rôle et nom, reste dans sa partie. Un nom ne rejoint jamais un agent. Ses missions et leurs sessions forment une seule partie. Le regroupement se fait de haut en bas : les délégués de deux missions d'une
+**D1. Une partie est un agent sous une même partie parente.** Pour le handler, la partie parente est la carte. La mission est une
+affectation (`agent delegate`), et rien d'autre (amendé, carte 131 : la sous-session n'est plus une partie, voir *Écarté*). Le même agent sous un
+même parent forme une seule partie : ses missions et leurs sessions. Le regroupement se fait de haut en bas : les délégués de deux missions d'une
 même partie ont le même parent, et se regroupent donc à leur tour. Une affectation sans agent reste une partie à elle seule.
 
-**D2. Sa clé est celle de sa mission la plus ancienne, `assignment:<id>` ou `session:<id>`.** On ne compose aucune clé nouvelle, et la règle « le core
+**D2. Sa clé est celle de sa mission la plus ancienne, `assignment:<id>`** (amendé, carte 131 : plus de `session:<id>`)**.** On ne compose aucune clé nouvelle, et la règle « le core
 ne relit aucun nom qu'il a fait » tient. La clé ou le nom de n'importe laquelle de ses missions désigne la partie (`Cards.instruments`,
 `?party=`, `--party`, `?centre=` de la console).
 
@@ -24,12 +24,16 @@ couleur, infobulle « aussi sous X ». L'étoile reste un arbre.
 **D5. Un message entre deux missions d'une même partie n'est pas un échange**, comme une relève.
 
 **D6. La partie additionne, la mission détaille.** `sessions`, `cost_usd`, `runs`, `states`, `entered`, `by` et `artifacts` se
-calculent sur la partie entière ; `cost_usd` est le coût propre de la partie : celui de ses sessions, sans leurs sous-sessions, qui sont
-des parties (amendé, carte 120) ; `missions` donne pour chacune sa clé, son nom, le titre de sa session la plus récente, ses sessions,
+calculent sur la partie entière ; `cost_usd` est le coût propre de la partie : celui de ses sessions avec leurs sous-sessions, comme
+`Cards.cost` les compte (amendé, carte 131) ; `missions` donne pour chacune sa clé, son nom, le titre de sa session la plus récente, ses sessions,
 sa naissance et ses propres états (la même règle en escalier). `CardAgent.sessions` liste les sessions de l'agent sur la carte, de la
-plus récente à la plus ancienne ; celles sans agent (données à la main) font une dernière entrée « Sans agent ».
+plus récente à la plus ancienne ; celles sans agent (données à la main, et les anciennes sous-sessions) font une dernière entrée « Sans agent ».
 
 ## Écarté
+
+- **La sous-session comme partie** (carte 120, retirée par la carte 131) : la délégation n'a plus qu'une voie, `agent delegate`, pour un agent
+  au travail. Une sous-session d'un registre d'avant est traitée comme une session donnée à la main : elle n'est pas une partie, ses messages
+  et ses lignes ne comptent pour aucune, elle est rangée sous « Sans agent » et son coût revient à sa partie.
 
 - **Laisser les sous-sessions hors des parties** (l'état antérieur à la carte 120) : leurs échanges étaient effacés et leurs dépôts
   attribués à la partie parente.

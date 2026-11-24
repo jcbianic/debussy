@@ -7,7 +7,7 @@ import pytest
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.card import model as d
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
@@ -141,7 +141,7 @@ def test_a_relief_is_refused_while_a_delegation_under_the_handler_works(relief):
 def test_a_relief_is_refused_while_a_sub_session_of_the_handler_works(relief):
     c = new(relief)
     rest(relief)
-    relief.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
+    relief.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     assert refused_with(lambda: relief.cards.relieve(c, "x")) == (Kind.REFUSED, "WORKING")
 
 

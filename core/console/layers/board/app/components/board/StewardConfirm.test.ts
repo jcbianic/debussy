@@ -63,7 +63,7 @@ test("suspending says what is held back, the notices due within the hour, and th
   const { find, set } = await mount(StewardConfirm, { ...base, kind: "suspend", entry: entry({ cards } as never) });
   assert.equal(find("[data-modal]")!.getAttribute("data-modal"), "Suspendre le task steward ?");
   assert.match(text(find("[data-test=steward-confirm]")), /retenus : 1 est dû dans l'heure \(n° 61\) ; ils partiront d'un coup à la reprise\./);
-  assert.match(text(find("[data-test=steward-confirm]")), /Vaut pour tout le poste : ses 2 gardiens\./);
+  assert.match(text(find("[data-test=steward-confirm]")), /Vaut pour tout le poste : ses 2 stewards\./);
   assert.match(text(find("[data-test=steward-confirm]")), /Sur cette machine seulement ; le fichier du board ne change pas\./);
   await set({ entry: entry({ kind: "stage", cards: [] } as never) });
   assert.equal(find("[data-modal]")!.getAttribute("data-modal"), "Suspendre le stage steward de Revue ?");

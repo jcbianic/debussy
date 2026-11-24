@@ -278,7 +278,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         assignments,
         held=lambda id: cards.held(id),
         purge=lambda id: cards.purge(id),
-        missions=lambda id: cards.served(id),
+        served=lambda id: cards.served(id),
         upstream=upstream,
     )  # a board deleted loses its cards, which are wired below
     accounts = account.wire(ledger, s, sessions)
