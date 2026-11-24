@@ -385,6 +385,15 @@ class AssignmentStore:
             found[int(r[0])][1].append((r[1], r[2]))
         return found
 
+    def given(self, owners: Sequence[Owner]) -> list[tuple[int, str, str]]:
+        """The assignments these owners hold, newest first as `listed` orders them, as `(id, role, born_at)` and nothing else: what a
+        cost reads of the delegations given, with none of the session counts and names `listed` works out for each."""
+        rows = self._db.execute(
+            f"SELECT id, role, born_at FROM assignments WHERE (owner_kind, owner_ref) IN {_PAIRS} ORDER BY born_at DESC, id DESC",
+            (json.dumps([[o.kind, o.ref] for o in owners]),),
+        )
+        return [(int(r[0]), r[1], r[2]) for r in rows]
+
     def session_costs(self, ids: Sequence[int]) -> list[tuple[str, str, float, int]]:
         """What the sessions of these assignments cost, archived ones too, newest first as `Sessions.find` orders them: for each, its
         owner (`assignment:<id>`), when it started, its own cost and how many runs it had. One read, by the owner index: the CROSS JOIN

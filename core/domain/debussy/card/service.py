@@ -1884,7 +1884,7 @@ class Cards:
         if ":" in owner or owner in ("director", "external"):
             return 0
         try:
-            return self.home(owner).card
+            return self._home(owner, named=False)[0].card
         except DomainError:
             return 0
 
@@ -2305,14 +2305,15 @@ class Cards:
         it is no one's but the Director's, or of a brick Card does not read (`<kind>:<ref>`, kept and never looked into)."""
         return self._home(session)[0]
 
-    def _home(self, session: str) -> tuple[SessionHome, bool]:
-        """`home`, and whether the session is a conversation of a board's (`_root`)."""
+    def _home(self, session: str, named: bool = True) -> tuple[SessionHome, bool]:
+        """`home`, and whether the session is a conversation of a board's (`_root`); `named` False: the board's name is not read (and a
+        board that is not registered is not told), for a caller that wants the card alone."""
         owner, talk = self._root(session)
         kind, _, ref = owner.partition(":")
         with self._lock:
             c = self._store.card(int(ref)) if kind == "card" and ref.isdigit() else None
         board, name = c.board if c else ref if kind == "board" else "", ""
-        if board:
+        if board and named:
             try:
                 name = self._boards.get(board).board.name
             except DomainError:  # a board not registered (yet): its steward's session belongs to nothing shown
@@ -2526,7 +2527,10 @@ class Cards:
             rules, name = self._cycle_for(board), self._boards.rules(board).name  # it reads: `posts` gives none of a board that does not
             with self._lock:
                 cards = self._store.listed(board=board, archived=None)
-                journals = self._journals.of_each(d.owner(c.id) for c in cards)
+                owners = [d.owner(c.id) for c in cards]
+                # what `interventions` counts: the Director's lines, and the card's first state to tell its birth from a move
+                said, moved = self._journals.of_each(owners, actor=DIRECTOR), self._journals.of_each(owners, ("state",))
+                journals = {o: sorted({e.id or 0: e for e in [*said[o], *moved[o]]}.values(), key=lambda e: e.id or 0) for o in owners}
             for t in rules.cards.types:
                 holders = t.handler.agents if t.handler else []
                 if agent not in [h.agent for h in holders]:

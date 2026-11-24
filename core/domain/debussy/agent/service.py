@@ -964,9 +964,9 @@ class Assignments:
                 raise not_found("VERSION", f"pas de version {version} de l'agent {id!r}")
         with self._lock:
             sessions = self._store.session_costs([a.entry.id for a in held if a.entry.id is not None]) if held else []
-            given = self._store.listed(owners=[d.parse_owner(_own(a)) for a in held], archived=None) if held else []
-            given = [g for g in given if g.entry.role != id and d.within(g.entry.born_at, first, last)]
-            trees = self._store.measured([g.entry.id for g in given if g.entry.id is not None])
+            given = self._store.given([d.parse_owner(_own(a)) for a in held]) if held else []
+            given = [g for g in given if g[1] != id and d.within(g[2], first, last)]
+            trees = self._store.measured([g[0] for g in given])
             runs = {_own(a): 0 for a in held if d.within(a.entry.born_at, first, last)}
             for owner, _, _, n in sessions:
                 if owner in runs:
@@ -974,7 +974,7 @@ class Assignments:
         ended = {key(d.parse_owner(o.owner)): o.outcome for w in self._works(id) for o in w.owners}
         chosen = [(at, cost) for _, at, cost, _ in sessions if d.within(at, first, last)]
         own = round(sum(c for _, c in chosen), 4)
-        given_trees = d.delegated([(g.entry.role, trees.get(g.entry.id or 0, (0.0, []))[0]) for g in given], own)
+        given_trees = d.delegated([(role, trees.get(i, (0.0, []))[0]) for i, role, _ in given], own)
         return AgentCosts(
             agent=id,
             version=version,
