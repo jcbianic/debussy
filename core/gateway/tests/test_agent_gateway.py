@@ -468,6 +468,29 @@ def test_the_personas_a_source_offers_are_pulled_with_their_avatar_then_replaced
     assert client.get("/personas").json()[0]["name"] == "Farrenc II" and not (world.folder.parent / "cast.toml").exists()
 
 
+def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, demo, tmp_path):
+    client = demo
+    from debussy.agent import Avatars
+
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    for path in ("musiciens/bach.png", "musiciens/liszt.png", "peintres/bach.png", "robots/r2.png", "logo.png"):
+        (root / "avatars" / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / "avatars" / path).write_bytes(b"\x89PNG\r\n\x1a\n" + path.encode())
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], check=True)
+    fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
+    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    client.post("/skills/sources", json={"source": "acme/templates"})
+    assert {(a["name"], a["collection"]) for a in client.get("/avatars").json()} >= {("r2.png", "robots"), ("logo.png", "")}
+    assert client.post("/avatars/pull", json={"collection": "nope"}).status_code == 404
+    assert client.post("/avatars/pull", json={"collection": "robots"}).json() == ["r2.png"]
+    assert client.post("/avatars/pull", json={"collection": "musiciens"}).status_code == 409  # bach.png: two collections
+    assert not (world.folder.parent / "avatars" / "liszt.png").exists()
+
+
 def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_as_shown_over_http(world, demo, tmp_path):
     client = demo
     from debussy.agent import Avatars, remember_commands

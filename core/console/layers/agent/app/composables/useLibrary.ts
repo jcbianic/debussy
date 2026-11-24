@@ -65,6 +65,7 @@ export function useLibrary() {
     pullPersonas: (words: string[]) => act(() => api.pullPersonas(words)),
     replacePersona: (word: string) => act(() => api.choosePersona(word, "replace")),
     keepPersona: (word: string) => act(() => api.choosePersona(word, "keep")),
+    pullCollection: (collection: string) => act(() => api.pullAvatars([], collection)),
     upgrade: (names: string[]) => act(() => api.upgrade(names)),
     replace: (name: string) => act(() => api.chooseAvatar(name, "replace")),
     keep: (name: string) => act(() => api.chooseAvatar(name, "keep")),

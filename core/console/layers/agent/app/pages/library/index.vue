@@ -75,7 +75,7 @@ useHead({ title: () => t("agent.libraryPage.title") });
           <NuxtLink v-for="k in kindLinks" :key="k.to" :to="k.to" data-test="library-kind-link">{{ k.label }}</NuxtLink>
         </nav>
         <AgentSkillsCatalogue v-if="kind === 'skills'" :catalogue="catalogue" :sources="sources" :agents="skills.agents.value" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" @install="skills.install" @uninstall="skills.uninstall" @write="writing = true" />
-        <AgentLibraryAvatars v-else-if="kind === 'avatars'" :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
+        <AgentLibraryAvatars v-else-if="kind === 'avatars'" :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" @pull-collection="skills.pullCollection" />
         <AgentLibraryPersonas v-else-if="kind === 'personas'" :personas="personas" :busy="skills.busy.value" @pull="(word) => skills.pullPersonas([word])" />
         <AgentLibraryAgents v-else :templates="templates" :busy="skills.busy.value" @open="see" />
       </template>

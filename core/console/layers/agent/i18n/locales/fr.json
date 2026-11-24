@@ -413,6 +413,9 @@
       "manage": "Les sources et les mises à jour se gèrent sur la page {link}."
     },
     "libraryAvatars": {
+      "loose": "Hors collection",
+      "allPulled": "tous déjà tirés",
+      "pullCollection": "Tirer la collection ({n})",
       "pulled": "Tiré",
       "offered": "À tirer",
       "moved": "a changé dans sa source",

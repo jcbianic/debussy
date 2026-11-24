@@ -58,7 +58,7 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   templates: () => gateway<TemplateView[]>("/api/templates"),
   previewTemplate: (word: string, source: string) => gateway<AgentPreview>(`/api/templates/${encodeURIComponent(word)}/preview`, { query: { source } }),
   pullTemplate: (word: string, source: string, version: string, pins: Record<string, string> = {}) => gateway<TemplateView>(`/api/templates/${encodeURIComponent(word)}/pull`, { method: "POST", body: { source, version, pins } }),
-  pullAvatars: (avatars: string[]) => gateway<string[]>("/api/avatars/pull", { method: "POST", body: { avatars } }),
+  pullAvatars: (avatars: string[], collection = "") => gateway<string[]>("/api/avatars/pull", { method: "POST", body: collection ? { avatars, collection } : { avatars } }),
   /** An avatar pulled that changed in its source (the Director alone; 409: it did not): the source's image written over the instance's, or kept
    * as it is; the version moves either way. */
   chooseAvatar: (name: string, choice: "replace" | "keep") => gateway<unknown>(`/api/avatars/${encodeURIComponent(name)}/${choice}`, { method: "POST" }),

@@ -50,7 +50,7 @@ POST /personas/{word}/replace, /personas/{word}/keep        the Director chooses
                                                             pulled) and the line moved, or only the line moved; the cast is left as it is (204; 409 CURRENT)
 GET  /personas/{word}/upstream                              the file as the source holds it, text, to read beside the instance's (404 for a word no source offers)
 GET  /avatars                                               every avatar a source offers and the instance has pulled (`AvatarView`); POST /avatars/pull
-                                                            `{avatars}` pulls them, each answered by its name (404 a name no source offers, 422 no raster
+                                                            `{avatars}` and/or `{collection}` pulls them, each answered by its name (404 a name or collection no source offers, 422 nothing asked, no raster
                                                             image or over 2 MiB, 409 when `avatars/<name>` is there)
 GET  /avatars/{w}                                           the instance's image `avatars/<w>`; GET /avatars/{w}/upstream the library's, at the version it
                                                             holds, to show beside it, or before it is pulled (404 for a name no library offers; both are
@@ -166,7 +166,8 @@ class Names(BaseModel):
 
 
 class AvatarNames(BaseModel):
-    avatars: list[str]
+    avatars: list[str] = []
+    collection: str = ""
 
 
 class PersonaPull(BaseModel):
@@ -434,7 +435,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/avatars/pull", response_model=list[str])
     def pull_avatars(body: AvatarNames) -> list[str]:
-        return bricks().assignments.avatars.pull(body.avatars, DIRECTOR)
+        return bricks().assignments.avatars.pull(body.avatars, DIRECTOR, collection=body.collection)
 
     @r.get("/avatars/{w}", response_class=Response, responses={200: {"content": {"image/*": {}}}})
     def avatar(w: str) -> Response:

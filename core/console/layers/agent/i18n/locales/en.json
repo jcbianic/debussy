@@ -413,6 +413,9 @@
       "manage": "Sources and updates are managed on the {link} page."
     },
     "libraryAvatars": {
+      "loose": "Outside any collection",
+      "allPulled": "all already pulled",
+      "pullCollection": "Pull the collection ({n})",
       "pulled": "Pulled",
       "offered": "To pull",
       "moved": "changed in its source",
