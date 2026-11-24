@@ -3,6 +3,7 @@
 import sqlite3
 import time
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -504,3 +505,11 @@ def test_the_pass_says_how_long_each_step_held_the_ledger(world):
     steps = ("quota", "sessions", "assignments", "boards", "cards", "host", "queue", "jobs")
     assert set(swept) == {*steps, "lock"}
     assert set(swept["lock"]) == set(steps) and all(m.taken >= 0 for m in swept["lock"].values())
+
+
+def test_every_step_of_a_pass_says_how_long_it_took_of_the_ledger(tmp_path):
+    from debussy.kernel.sqlite import LedgerTime
+
+    d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
+    lock = cast(dict[str, LedgerTime], d.sweep()["lock"])
+    assert lock and all(isinstance(t, LedgerTime) and t.elapsed >= t.held for t in lock.values())

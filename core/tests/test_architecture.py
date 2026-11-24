@@ -11,6 +11,7 @@ import functools
 import importlib
 import os
 import re
+import sys
 import tomllib
 import typing
 from pathlib import Path
@@ -31,7 +32,19 @@ CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["import
 
 # what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime,
 # ADR 0064; Cycle, ADR 0065; Ids, ADR 0076; Chantier, ADR 0083)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library"}
+NOT_BRICKS = {
+    "kernel",
+    "instance",
+    "artifact",
+    "journal",
+    "git",
+    "runtime",
+    "cycle",
+    "ids",
+    "worksite",
+    "library",
+    "timing",
+}  # timing: the relevé, neither brick nor module, imported by the edges alone (ADR 0096)
 MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
@@ -144,6 +157,32 @@ def test_the_purity_guard_bites():
     ]
     assert unguarded(files, adapters, pure, set()) == ["debussy.host.probe: an adapter a pure file may import"]
     assert unguarded(files, {}, pure, forbidden) == ["host: its adapters are not declared (ADAPTERS)"]
+
+
+def outside_the_standard_library(source: str) -> list[str]:
+    """The modules `source` imports that are neither the standard library nor the relevé's own."""
+    found: set[str] = set()
+    for n in imports_of(source):
+        if isinstance(n, ast.Import):
+            found |= {a.name for a in n.names}
+        elif n.module and not n.level:
+            found.add(n.module)
+    return sorted(
+        m for m in found if m.split(".")[0] not in sys.stdlib_module_names and m != "debussy.timing" and not m.startswith("debussy.timing.")
+    )
+
+
+def test_timing_imports_the_standard_library_alone():
+    files = sorted((DOMAIN / "timing").rglob("*.py"))
+    assert files
+    found = {f.name: outside_the_standard_library(f.read_text()) for f in files}
+    assert not any(found.values()), found
+
+
+def test_the_timing_guard_bites():
+    assert outside_the_standard_library("import json\nfrom pathlib import Path\nfrom debussy.timing.record import Recorder") == []
+    assert outside_the_standard_library("import httpx") == ["httpx"]
+    assert outside_the_standard_library("from debussy.kernel import clock") == ["debussy.kernel"]
 
 
 def _imports(path: Path) -> set[str]:

@@ -28,19 +28,20 @@ import asyncio
 import contextlib
 import logging
 import os
-import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import cast
 
 import pydantic
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.routing import iter_route_contexts
 
+from debussy import timing
 from debussy.build import Debussy, build
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.instance import debussy_build
 from debussy.kernel.settings import Settings
-from debussy.kernel.sqlite import LockTime
 from debussy_gateway import account, agent, board, card, changes, director, extension, host, instance, journal, limits, queue, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
@@ -66,6 +67,7 @@ def create_app(
     sweep_every: float = 2.0,
     update_every: float = 6 * 3600,
     watch_every: float = 1.0,
+    timing_every: float = 60.0,
     found: extension.Found = extension.discover,
 ) -> FastAPI:
     """The gateway. `credentials`: the Director's, which it asks of whoever reaches it (`main` reads them in the runtime); None, it
@@ -80,15 +82,16 @@ def create_app(
         return holder["d"]
 
     watch = changes.Watch(lambda: bricks().mark())
-
-    ledger_log = logging.getLogger("debussy.ledger")
+    version, commit = debussy_build()
+    recorder = timing.wire(lambda: bricks().settings.runtime / "timings", version=f"{version}@{commit}" if commit else version)
 
     async def pass_loop() -> None:
         while True:
             await asyncio.sleep(sweep_every)
             try:
                 swept = await asyncio.to_thread(bricks().sweep)
-                ledger_log.info(pass_line(cast(dict[str, LockTime], swept["lock"])))
+                for n, t in cast(dict[str, timing.Took], swept["lock"]).items():  # each step's time, shares included (card 162)
+                    recorder.record("step", n, t.elapsed, t)
             except Exception:  # a pass that fails is logged, and the next one tries again
                 logging.getLogger("debussy.gateway").exception("the engine's pass failed")
 
@@ -105,9 +108,15 @@ def create_app(
         tasks = [asyncio.create_task(pass_loop())] if sweep_every > 0 else []
         tasks += [asyncio.create_task(update_loop())] if update_every > 0 else []
         tasks += [asyncio.create_task(watch.run(watch_every))] if watch_every > 0 else []
+        served = [
+            r for r in iter_route_contexts(app.routes) if r.endpoint
+        ]  # an included router is lazy: its routes are read through the context
+        recorder.routes({f"{m} {r.path}": cast(Callable[..., object], r.endpoint) for r in served for m in r.methods or ()})
+        tasks += [asyncio.create_task(recorder.run(timing_every))] if timing_every > 0 else []
         yield
         for task in tasks:
             task.cancel()
+        recorder.flush()  # the minute under way is written now: the cancelled task is not awaited
 
     # no OpenAPI served (`/openapi.json`, `/docs`, `/redoc`): nothing reads it; the contract is `debussy_gateway.openapi`, for the console's types
     app = FastAPI(title="debussy gateway", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
@@ -120,20 +129,26 @@ def create_app(
 
     @app.middleware("http")
     async def timed(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        """Says in `Server-Timing` what the request took of the ledger's lock (ms), and has a GET read apart. `/changes` is a stream: left alone."""
+        """Says in `Server-Timing` what the request took of the ledger's lock (ms), has a GET read apart, and records it (timing, card 162).
+        `/changes` is a stream: left alone."""
         if request.url.path == "/changes":
             return await call_next(request)
-        began = time.perf_counter()
-        with contextlib.ExitStack() as scope:
-            took = scope.enter_context(bricks().metered())
-            if (
-                request.method == "GET"
-            ):  # every GET reads on a connection of its own, waiting for no lock (ADR 0095); `/changes` returned above
-                scope.enter_context(bricks().reading())
-            response = await call_next(request)
-        total = time.perf_counter() - began
+        took, error = None, True  # a route that raises is an error, counted before it goes on
+        try:
+            with contextlib.ExitStack() as scope:
+                took = scope.enter_context(bricks().metered())
+                if (
+                    request.method == "GET"
+                ):  # every GET reads on a connection of its own, waiting for no lock (ADR 0095); `/changes` returned above
+                    scope.enter_context(bricks().reading())
+                response = await call_next(request)
+            error = response.status_code >= 500
+        finally:
+            route = request.scope.get("route")
+            name = f"{request.method} {route.path}" if route else "(none)"
+            recorder.record("route", name, took.elapsed if took else 0.0, took, error=error, slow=request.url.path if route else None)
         response.headers["Server-Timing"] = (
-            f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={total * 1000:.1f}"
+            f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={took.elapsed * 1000:.1f}"
         )
         return response
 
@@ -159,26 +174,9 @@ def create_app(
     return app
 
 
-def pass_line(lock: dict[str, LockTime]) -> str:
-    """One line for a pass: what it took of the ledger's lock, whole then step by step (held/waited/longest/taken, whole ms)."""
-
-    def ms(seconds: float) -> int:
-        return round(seconds * 1000)
-
-    steps = " | ".join(f"{n} {ms(t.held)}/{ms(t.waited)}/{ms(t.longest)}/{t.taken}" for n, t in lock.items())
-    held, waited = sum(t.held for t in lock.values()), sum(t.waited for t in lock.values())
-    longest, taken = max((t.longest for t in lock.values()), default=0.0), sum(t.taken for t in lock.values())
-    return f"pass held={ms(held)} waited={ms(waited)} longest={ms(longest)} taken={taken} | {steps}"
-
-
 def main() -> None:  # `python -m debussy_gateway.app`
     import uvicorn
 
-    handler = logging.StreamHandler()  # stderr, which the stack writes to `<runtime>/logs/gateway.log`
-    handler.setFormatter(logging.Formatter("%(asctime)s %(name)s %(message)s"))
-    ledger_log = logging.getLogger("debussy.ledger")
-    ledger_log.addHandler(handler)
-    ledger_log.setLevel(logging.INFO)
     credentials = Settings.from_env().director
     port = int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151"))
     # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway

@@ -4,6 +4,7 @@ deposited on what a brick holds are kept."""
 import hashlib
 import re
 import sqlite3
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -326,6 +327,14 @@ def test_a_metered_lock_counts_the_outermost_take_only(tmp_path):
     assert meter.taken == 1 and meter.held > 0 and meter.longest == meter.held
 
 
+def test_a_meter_says_how_long_its_scope_lasted(tmp_path):
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+    with ledger.metered() as outer, ledger.metered() as inner, ledger.lock:
+        time.sleep(0.01)
+    assert outer.elapsed >= 0.01 and outer.elapsed >= outer.waited + outer.held
+    assert 0.01 <= inner.elapsed <= outer.elapsed
+
+
 def test_a_metered_lock_says_how_long_it_waited(tmp_path):
     import threading
 
@@ -364,6 +373,75 @@ def test_a_meter_counts_the_takes_of_a_thread_that_copied_its_context(tmp_path):
 
     outer, inner = asyncio.run(run())
     assert outer.taken == 1 and inner.taken == 1  # a nested meter counts in the one around it too
+
+
+def test_a_meter_counts_the_statements_run_in_its_scope(tmp_path):
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+    ledger.db.execute("CREATE TABLE t (a)")
+    with ledger.metered() as meter:
+        for i in range(3):
+            ledger.db.execute("INSERT INTO t VALUES (?)", (i,))
+        ledger.db.executemany("INSERT INTO t VALUES (?)", [(1,), (2,)])
+    assert meter.statements == 4
+    ledger.db.execute("SELECT 1")  # outside a scope: counted nowhere
+    assert meter.statements == 4
+
+
+def test_nested_meters_both_count_a_statement(tmp_path):
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+    with ledger.metered() as outer:
+        ledger.db.execute("SELECT 1")
+        with ledger.metered() as inner:
+            ledger.db.execute("SELECT 2")
+    assert (outer.statements, inner.statements) == (2, 1)
+
+
+def test_a_read_apart_is_counted_and_the_connection_stays_sqlite_s(tmp_path):
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+    with ledger.metered() as meter, ledger.reading():
+        ledger.db.execute("SELECT 1").fetchall()
+        ledger.db.execute("SELECT 2").fetchall()
+        assert type(ledger._connection()).__mro__[1] is sqlite3.Connection
+    assert meter.statements == 2
+    assert isinstance(ledger._writer, sqlite3.Connection)
+
+
+def test_threads_that_copied_the_context_count_exactly(tmp_path):
+    import asyncio
+
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+
+    def run_many():
+        for _ in range(200):
+            ledger.db.execute("SELECT 1")
+
+    async def run():
+        with ledger.metered() as meter:
+            await asyncio.gather(*(asyncio.to_thread(run_many) for _ in range(4)))
+        return meter
+
+    assert asyncio.run(run()).statements == 800
+
+
+def test_a_script_is_not_counted(tmp_path):
+    ledger = Ledger(tmp_path / "l.sqlite", ())
+    with ledger.metered() as meter:
+        ledger.db.executescript("CREATE TABLE t (a); INSERT INTO t VALUES (1);")
+    assert meter.statements == 0
+
+
+def test_the_query_test_of_the_method_holds(world):
+    """The example of docs/agents/performance.md against a real verb of a brick: the count stays when N goes from 1 to 10."""
+    from debussy.session import Start, Tell
+
+    def names_of(n: int) -> int:
+        ids = [world.sessions.tell(Tell(name=f"q{n}-{i}", text="x", start=Start(cwd="."))).session for i in range(n)]
+        with world.ledger.metered() as took:
+            assert len(world.sessions.names(ids)) == n
+        return int(took.statements)
+
+    one, ten = names_of(1), names_of(10)
+    assert one == ten and 1 <= ten <= 3
 
 
 def test_the_ledger_s_lock_keeps_the_api_of_an_rlock(tmp_path):
