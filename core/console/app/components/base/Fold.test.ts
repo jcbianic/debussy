@@ -78,3 +78,13 @@ test("the rail opens a section through what it declared, and reaches its element
   assert.equal(findAll(".fold__head")[1]!.getAttribute("aria-expanded"), "true");
   assert.equal(metrics.el.value, findAll(".fold")[1]);
 });
+
+test("a section declares its count to the rail, which a folded rail draws on its icon", async () => {
+  const { set } = await mount(Rail);
+  const metrics = sections.value[1]!;
+  assert.equal(metrics.count, undefined);
+  const counted = await mount(defineComponent({ setup() { sections = provideRailSections(); return () => h(Fold, { name: "test-feedback", title: "Tampon", icon: "i-fb", count: 3 }); } }));
+  assert.equal(sections.value[0]!.count, 3);
+  counted.unmount();
+  await set({ middle: false });
+});

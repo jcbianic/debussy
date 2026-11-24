@@ -361,7 +361,6 @@
       "manyLines": "lignes {span}",
       "yourCommentOn": "Votre commentaire sur {label}",
       "placeholderRange": "Commentaire sur ces lignes…",
-      "yourComment": "Votre commentaire sur {path}:{line}",
       "oldLine": "Envoyé sur une ancienne version · ligne {line} : {anchor}"
     },
     "queue": {
@@ -431,11 +430,15 @@
       "back": "Retour",
       "backToCard": "Retour à la carte",
       "outline": "Sommaire",
-      "queue": "File d'envoi",
       "author": "Auteur"
     },
     "source": {
-      "label": "Source de {name}"
+      "label": "Source de {name}",
+      "span": "Lignes marquées",
+      "shrink": "Une unité de moins",
+      "grow": "Une unité de plus",
+      "hint": "Survolez et cliquez sur + · Maj+clic ou glisser pour une plage",
+      "waiting": "{n} en attente | {n} en attente"
     },
     "recap": {
       "kept": "Ce qu'on en garde"
@@ -538,7 +541,7 @@
       "approve": "Valider",
       "validatedCount": "Validées {n} / {of}",
       "feedback": "{n} retour en file | {n} retours en file",
-      "send": "Envoyer ({n})"
+      "buffer": "Ajouter aux retours"
     },
     "dash": {
       "description": "Description",
@@ -631,7 +634,7 @@
       "threadHead": "Fil",
       "you": "Vous · {hour}",
       "threadEmpty": "Aucun échange sur cette boîte.",
-      "commentSend": "Envoyer le commentaire"
+      "commentSend": "Ajouter aux retours"
     },
     "outline": {
       "label": "Sommaire"
@@ -810,6 +813,47 @@
       "answered": "répondu",
       "decided": "tranché",
       "next": "prochain « À toi »"
+    },
+    "feedback": {
+      "label": "Revue en attente",
+      "none": "Aucun commentaire en attente. Survolez une ligne d'un texte et cliquez sur +, ou « Commenter l'ensemble » sur une image : chaque commentaire rejoint la revue, qui part d'un seul envoi.",
+      "newer": "v{n}, plus la dernière",
+      "whole": "Sur l'ensemble",
+      "box": "Boîte {box}",
+      "mark": {
+        "pruned": "fichier élagué : non envoyé",
+        "gone": "artefact disparu : non envoyé",
+        "lost": "pièces jointes perdues au rechargement"
+      },
+      "title": "Revue en attente",
+      "group": "{label} · v{n}",
+      "atLine": "L{line}",
+      "goTo": "Revoir là où ce retour a été fait"
+    },
+    "whole": {
+      "open": "Commenter l'ensemble",
+      "label": "Votre commentaire sur {name}",
+      "placeholder": "Un retour sur l'ensemble de l'artefact",
+      "at": "à {at} : "
+    },
+    "review": {
+      "add": "Ajouter à la revue",
+      "pending": "En attente",
+      "menu": "Actions du commentaire",
+      "edit": "Modifier",
+      "delete": "Supprimer",
+      "editLabel": "Modifier le commentaire",
+      "update": "Mettre à jour",
+      "onLines": "Commentaire sur les lignes {from} à {to}",
+      "commentLine": "Commenter la ligne {line}",
+      "commentLines": "Commenter les lignes {from} à {to}",
+      "finish": "Terminer la revue",
+      "finishTitle": "Terminer votre revue",
+      "lead": "{n} commentaire en attente, envoyé à {to}. | {n} commentaires en attente, envoyés ensemble à {to}.",
+      "leadNobody": "{n} commentaire en attente. | {n} commentaires en attente, envoyés ensemble.",
+      "summary": "Commentaire de synthèse",
+      "summaryPlaceholder": "Un mot d'ensemble sur la revue (facultatif)",
+      "send": "Envoyer la revue"
     }
   }
 }

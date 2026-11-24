@@ -361,7 +361,6 @@
       "manyLines": "lines {span}",
       "yourCommentOn": "Your comment on {label}",
       "placeholderRange": "Comment on these lines…",
-      "yourComment": "Your comment on {path}:{line}",
       "oldLine": "Sent on an earlier version · line {line}: {anchor}"
     },
     "queue": {
@@ -431,11 +430,15 @@
       "back": "Back",
       "backToCard": "Back to the card",
       "outline": "Outline",
-      "queue": "Send queue",
       "author": "Author"
     },
     "source": {
-      "label": "Source of {name}"
+      "label": "Source of {name}",
+      "span": "Marked lines",
+      "shrink": "One unit less",
+      "grow": "One unit more",
+      "hint": "Hover and click + · Shift+click or drag for a range",
+      "waiting": "{n} pending | {n} pending"
     },
     "recap": {
       "kept": "What is kept of it"
@@ -538,7 +541,7 @@
       "approve": "Approve",
       "validatedCount": "Approved {n} / {of}",
       "feedback": "{n} feedback queued | {n} feedbacks queued",
-      "send": "Send ({n})"
+      "buffer": "Add to feedback"
     },
     "dash": {
       "description": "Description",
@@ -631,7 +634,7 @@
       "threadHead": "Thread",
       "you": "You · {hour}",
       "threadEmpty": "No exchange on this box.",
-      "commentSend": "Send the comment"
+      "commentSend": "Add to feedback"
     },
     "outline": {
       "label": "Contents"
@@ -810,6 +813,47 @@
       "answered": "answered",
       "decided": "decided",
       "next": "next « For you »"
+    },
+    "feedback": {
+      "label": "Pending review",
+      "none": "No pending comment. Hover a line of a text and click +, or « Comment on the whole » on an image: each comment joins the review, which goes in one send.",
+      "newer": "v{n}, plus the latest",
+      "whole": "On the whole",
+      "box": "Box {box}",
+      "mark": {
+        "pruned": "file pruned: not sent",
+        "gone": "artifact gone: not sent",
+        "lost": "attachments lost on reload"
+      },
+      "title": "Pending review",
+      "group": "{label} · v{n}",
+      "atLine": "L{line}",
+      "goTo": "See where this feedback was made"
+    },
+    "whole": {
+      "open": "Comment on the whole",
+      "label": "Your comment on {name}",
+      "placeholder": "Feedback on the artifact as a whole",
+      "at": "at {at}: "
+    },
+    "review": {
+      "add": "Add to review",
+      "pending": "Pending",
+      "menu": "Comment actions",
+      "edit": "Edit",
+      "delete": "Delete",
+      "editLabel": "Edit the comment",
+      "update": "Update comment",
+      "onLines": "Comment on lines {from} to {to}",
+      "commentLine": "Comment on line {line}",
+      "commentLines": "Comment on lines {from} to {to}",
+      "finish": "Finish your review",
+      "finishTitle": "Finish your review",
+      "lead": "{n} pending comment, sent to {to}. | {n} pending comments, sent together to {to}.",
+      "leadNobody": "{n} pending comment. | {n} pending comments, sent together.",
+      "summary": "Summary comment",
+      "summaryPlaceholder": "A word on the review as a whole (optional)",
+      "send": "Submit review"
     }
   }
 }

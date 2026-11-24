@@ -97,18 +97,13 @@ test("the thread lists the send and the comments of the box, or says there is no
   assert.match(none("[data-test=card-dag-thread-empty]")!.textContent!, /Aucun échange sur cette boîte/);
 });
 
-test("a comment refused is told, the text stays; sent, the text is cleared", async () => {
-  const { find, set } = await mount(DagBox, base("canal", { commenting: false, commentFailure: "" }));
+test("a comment is cleared from the field as soon as it goes up: the buffer keeps it, nothing waits for the gateway", async () => {
+  const { find } = await mount(DagBox, base("canal"));
   const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
   area.value = "Un mot.";
   area.dispatchEvent(new Event("input"));
   await tick();
-  await set({ commenting: true });
-  await set({ commenting: false, commentFailure: "Refusé." });
-  assert.match(find("[data-test=card-dag-comment-failure]")!.textContent!, /Refusé\./);
-  assert.equal((find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement).value, "Un mot.");
-  await set({ commenting: true, commentFailure: "" });
-  await set({ commenting: false });
+  await click(find("[data-test=card-dag-comment-send]"));
   assert.equal((find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement).value, "");
 });
 
@@ -126,7 +121,7 @@ test("the questions of a box are a list of radios with « Conseillée », a colu
 });
 
 test("Ctrl+Enter sends the comment, once", async () => {
-  const { find, emitted } = await mount(DagBox, base("canal", { commenting: false, commentFailure: "" }));
+  const { find, emitted } = await mount(DagBox, base("canal"));
   const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
   const chord = () => area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
   chord();
@@ -145,15 +140,13 @@ const drop = async (el: Element | null) => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-test("a comment goes up with its files and clears them once sent", async () => {
-  const { find, emitted, set } = await mount(DagBox, base("canal", { commenting: false, commentFailure: "" }));
+test("a comment goes up with its files and clears them at once", async () => {
+  const { find, emitted } = await mount(DagBox, base("canal"));
   const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
   area.value = "Voir la capture.";
   area.dispatchEvent(new Event("input"));
   await drop(find("[data-test=card-dag-comment] [data-test=composer]"));
   await click(find("[data-test=card-dag-comment-send]"));
   assert.deepEqual(emitted.comment, [["Voir la capture.", [photo]]]);
-  await set({ commenting: true });
-  await set({ commenting: false });
   assert.equal(find("[data-test=card-dag-comment] [data-test=chip]"), null);
 });

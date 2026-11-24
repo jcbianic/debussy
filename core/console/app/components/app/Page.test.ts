@@ -205,6 +205,13 @@ test("the next wide page claims the sidebar before the previous one leaves: the 
   await settle();
 });
 
+test("the folded rail's gutter draws a section's count on its icon, and it is never in the way of a click", () => {
+  const rail = readFileSync(new URL("./PageRail.vue", import.meta.url), "utf8");
+  assert.match(rail, /v-if="s\.count"[^>]*data-test="rail-gutter-count"/);
+  assert.match(rail, /:aria-label="s\.count \?/, "the count is said, not only drawn");
+  assert.match(rule(sheet("page.css"), ".page__count"), /pointer-events:\s*none/);
+});
+
 test("a page that arrives from another card carries its move and is inert until it has arrived, then says so once", async () => {
   document.documentElement.style.setProperty("--sk-move", "60ms");   // no CSS in a test: the token is the test's, long enough to be seen
   try {

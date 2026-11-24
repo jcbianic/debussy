@@ -11,7 +11,7 @@ import type { CardDagNode } from "../../utils/dag";
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
-const props = defineProps<{ node: CardDagNode; nodes?: readonly CardDagNode[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; failure: string; commenting?: boolean; commentFailure?: string }>();
+const props = defineProps<{ node: CardDagNode; nodes?: readonly CardDagNode[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; failure: string }>();
 const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string, files: File[]]; comment: [text: string, files: File[]] }>();
 const drafts = defineModel<Record<string, CardAnswerDraft>>("drafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
@@ -28,11 +28,13 @@ const thread = computed(() => cardDagThread(props.node, zone.value, tongue.value
 const said = ref("");   // the comment being written
 const saidFiles = ref<File[]>([]);   // and its files
 const asking = computed(() => (props.node.state === "dashed" ? t("card.dag.askDashed") : t("card.dag.askComment")));
+/** The comment goes to the card's feedback buffer, which sends nothing by itself: the field is cleared at once. */
 function comment() {
-  if (said.value.trim() && !props.commenting) emit("comment", said.value.trim(), saidFiles.value);
+  if (!said.value.trim()) return;
+  emit("comment", said.value.trim(), saidFiles.value);
+  said.value = "";
+  saidFiles.value = [];
 }
-// Sent, the text is cleared; refused, it stays with its why.
-watch(() => props.commenting, (now, was) => { if (was && !now && !props.commentFailure) said.value = ""; saidFiles.value = []; });
 </script>
 
 <template>
@@ -65,8 +67,7 @@ watch(() => props.commenting, (now, was) => { if (was && !now && !props.commentF
       <div class="card-dag__composer" data-test="card-dag-comment">
         <p class="card-dag__ask" data-test="card-dag-comment-label">{{ asking }}</p>
         <BaseComposer v-model="said" v-model:files="saidFiles" surface="dag-box" mode="form" :aria-label="asking" @submit="comment" />
-        <BaseNotice v-if="commentFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-dag-comment-failure">{{ commentFailure }}</BaseNotice>
-        <UButton size="sm" color="neutral" variant="outline" :label="t('card.dag.commentSend')" :disabled="!said.trim()" :loading="commenting" data-test="card-dag-comment-send" @click="comment" />
+        <UButton size="sm" color="neutral" variant="outline" :label="t('card.dag.commentSend')" :disabled="!said.trim()" data-test="card-dag-comment-send" @click="comment" />
       </div>
     </aside>
   </section>

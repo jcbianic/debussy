@@ -2488,7 +2488,7 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
     await page.waitForSelector("[data-test=card-captures][data-full]");
     assert.deepEqual(await captures.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), await page.evaluate(() => [innerWidth, innerHeight]));   // the window's
     assert.ok(await page.evaluate(() => document.activeElement?.matches("[data-test=card-captures]")), "the frame has the focus: the arrows reach it");
-    assert.match(await page.locator("[data-test=card-feedback-send]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // the queue stays in sight
+    assert.match(await page.locator("[data-test=card-captures] [data-test=review-finish]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // « Terminer la revue » stays in sight
     const box = await frame.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + 40);
     assert.equal(await frame.evaluate((el) => el.style.getPropertyValue("--sk-sweep")), "50%");
@@ -5015,6 +5015,14 @@ test("a video deposited on a card is played in the console, in its versions and 
   const full = page.locator("video[data-test=artifact-video]");
   await full.waitFor();
   await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
+  await page.locator("[data-test=whole-open]").click();   // a comment on the whole of the video: it waits in the card's buffer
+  await page.locator("[data-test=whole-composer] textarea").fill("Le passage du milieu est confus.");
+  await page.locator("[data-test=whole-composer] [data-test=review-form-add]").click();
+  const buffered = page.locator("[data-test=card-buffered]");
+  await buffered.first().waitFor();
+  assert.equal(await buffered.count(), 1);
+  assert.match(await buffered.first().textContent(), /Sur l'ensemble/);
+  assert.match(await buffered.first().textContent(), /Le passage du milieu est confus\./);
   await shot("apres-page");
 });
 
@@ -5107,14 +5115,14 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-a][data-state=ready]").waitFor();
   assert.equal(await page.locator("[data-test=card-dag-box-b]").getAttribute("data-state"), "dashed");
   assert.match(await page.locator("[data-test=card-dag-head]").innerText(), /1 prête.*1 à préciser/s);
-  // B is dashed: it is read and commented, and the comment, which sends nothing, is in its thread and on its box.
+  // B is dashed: it is read and commented, and the comment sends nothing: it goes to the card's feedback buffer, in the rail.
   await page.click("[data-test=card-dag-box-b]");
   await page.locator("[data-test=card-dag-waits]", { hasText: "L'agent y mettra ses questions" }).waitFor();
   await page.fill("[data-test=card-dag-comment] textarea", "Pensez au rythme.");
   await page.click("[data-test=card-dag-comment-send]");
-  await page.locator("[data-test=card-dag-thread]", { hasText: "Pensez au rythme." }).waitFor();
+  await page.locator("[data-test=card-buffered]", { hasText: "Pensez au rythme." }).waitFor();
+  assert.equal(await page.locator("[data-test=card-dag-comment] textarea").inputValue(), "");
   await page.keyboard.press("Escape");
-  await page.locator("[data-test=card-dag-graph] [data-test=card-dag-comments-b]").waitFor();
   assert.equal(await page.locator("[data-test=card-dag-box-b]").getAttribute("data-state"), "dashed");
   // Into A: the DAG shrinks to its trail; Échap goes back, and into A again.
   await page.click("[data-test=card-dag-box-a]");
@@ -5144,6 +5152,107 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-b][data-state=ready]").waitFor();
   await page.locator("[data-test=card-dag-box-a]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.locator("[data-test=card-dag-tracks]", { hasText: "Prise en compte (v3)" }).waitFor();
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("the card's feedback buffer: comments on two boxes wait, show in the folded rail and survive a page change, and one send is one request and one line each", EACH, async () => {
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un tampon à vider", board: "plan" }) })).json();
+  const path = join(tmp, "tampon.toml");
+  writeFileSync(path, dagFile("Données"));
+  const done = debussy("card", "artifact", "--id", String(id), "--type", "plan", "--file", path);
+  assert.equal(done.status, 0, done.stderr);
+  const posts = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/cards\/\d+\/comments$/.test(r.url())) posts.push(r.url()); });
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/plan/cards/${id}?vue=plan`);
+  await hydrated();
+  await page.locator("[data-test=card-buffer-none]").waitFor();   // the empty buffer explains the gesture
+  for (const [box, text] of [["b", "Pensez au rythme."], ["a", "Précisez le périmètre."]]) {
+    await page.click(`[data-test=card-dag-box-${box}]`);
+    await page.fill("[data-test=card-dag-comment] textarea", text);
+    await page.click("[data-test=card-dag-comment-send]");
+    await page.locator("[data-test=card-buffered]", { hasText: text }).waitFor();
+    await page.keyboard.press("Escape");
+  }
+  assert.equal(await page.locator("[data-test=card-buffered]").count(), 2);
+  assert.equal(posts.length, 0, "nothing is sent by itself");
+  await page.click("[data-test=aside-fold]");   // the rail folds: the gutter keeps the count
+  assert.equal((await page.locator("[data-test=rail-gutter-count]").allInnerTexts()).includes("2"), true);
+  await page.click("[data-test=aside-fold]");
+  await page.goto(`${BASE}/boards/plan/cards/${id}/artifacts/plan/1`);   // another page of the same card: the buffer is there
+  await hydrated();
+  await page.locator("[data-test=card-buffered]", { hasText: "Pensez au rythme." }).waitFor();
+  assert.equal(await page.locator("[data-test=card-buffered]").count(), 2);
+  await page.click("[data-test=card-buffer] [data-test=review-finish]");   // « Terminer la revue (n) », then « Envoyer la revue » in its popover
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.locator("[data-test=card-buffer-none]").waitFor();
+  assert.equal(posts.length, 1, "one send, one request");
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  assert.equal((journal.stdout.match(/comment/g) ?? []).length >= 2, true, journal.stdout);
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+const NOTES_BOARD = `[board]
+name = "Notes"
+[[types]]
+id = "work"
+handler = "card-handler"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[states]]
+id = "framing"
+`;
+
+test("a framing is commented in the Formatted view, blocks and a range, in one send; a block and the Source view point at the same line, whatever the line breaks", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un cadrage à commenter", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  // \u2028 and \x0c are line breaks for the brick (splitlines) and not for a `\n` split: the block after them must stay on its line
+  writeFileSync(path, "# Cadrage\n\nUn para\u2028graphe\n\n- un\n- deux\n\nFin\x0csuite\n\nDernier\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  const posts = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/cards\/\d+\/comments$/.test(r.url())) posts.push(r.url()); });
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  const row = (from) => page.locator(`[data-view=formatted] [data-test=source-row][data-from="${from}"]`);
+  const add = (from) => row(from).locator("[data-test=source-add]");
+  const comment = async (text) => {
+    await page.fill("[data-test=source-composer] textarea", text);
+    await page.click("[data-test=review-form-add]");
+  };
+  await row(1).hover();
+  await add(1).click();
+  await comment("Le titre.");
+  await row(3).hover();
+  await add(3).click();
+  await comment("Ce paragraphe.");
+  await row(6).hover();
+  await add(6).click();
+  await row(7).hover();
+  await add(7).click({ modifiers: ["Shift"] });
+  await comment("Cette liste.");
+  assert.equal(await page.locator("[data-test=card-buffered]").count(), 3);
+  assert.equal(posts.length, 0, "nothing is sent by itself");
+  await page.click("[data-test=card-buffer] [data-test=review-finish]");   // « Terminer la revue (n) », then « Envoyer la revue » in its popover
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.locator("[data-test=card-buffer-none]").waitFor();
+  assert.equal(posts.length, 1, "one send, one request");
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  assert.match(journal.stdout, /:6-7 : Cette liste\./);
+  assert.match(journal.stdout, /:3-4 : Ce paragraphe\./);   // the block takes lines 3 and 4 of the brick: the \u2028 breaks it
+  assert.equal((journal.stdout.match(/ : (Le titre|Ce paragraphe|Cette liste)\./g) ?? []).length, 3, journal.stdout);
+  // the Source view shows the same notes, and the block « Fin… » (after the exotic breaks) sits on the line the brick counts
+  await page.click("[data-test=artifact-page] >> text=Source");
+  await page.locator("[data-view=source] [data-test=source-row]").first().waitFor();
+  assert.equal(await page.locator("[data-test=source-note-sent]", { hasText: "Cette liste." }).count(), 1);
+  assert.equal(await page.locator("[data-view=source] [data-test=source-row]").count(), 12);
+  assert.match(await page.locator("#L9").innerText(), /Fin/);
+  assert.match(await page.locator("#L10").innerText(), /suite/);
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 

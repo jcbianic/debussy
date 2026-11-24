@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkSource, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -399,29 +399,32 @@ test("every form has a page of its own but a link, which only points elsewhere",
 });
 
 test("drafts are read back whole or not at all: what is not sound is left out", () => {
-  const ok = { answers: { 7: { mobile: { option: "keep", other: false, note: "" }, bad: { option: 1 } } }, captures: { "board|mobile": { artifact: 4, validated: true, text: "" }, nope: { artifact: "4" } } };
-  assert.deepEqual(cardDraftsRead(JSON.stringify(ok)), { answers: { 7: { mobile: ok.answers[7].mobile } }, captures: { "board|mobile": ok.captures["board|mobile"] }, boxes: {} });
-  for (const raw of [null, "not json", "[]", "3", JSON.stringify({ answers: 1, captures: [] })]) assert.deepEqual(cardDraftsRead(raw), { answers: {}, captures: {}, boxes: {} });
+  const ok = { answers: { 7: { mobile: { option: "keep", other: false, note: "" }, bad: { option: 1 } } } };
+  assert.deepEqual(cardDraftsRead(JSON.stringify(ok)), { answers: { 7: { mobile: ok.answers[7].mobile } }, boxes: {} });
+  for (const raw of [null, "not json", "[]", "3", JSON.stringify({ answers: 1, boxes: [] })]) assert.deepEqual(cardDraftsRead(raw), { answers: {}, boxes: {} });
 });
 
 test("author message cites type, version and name", () => {
   assert.equal(cardAuthorMessage({ id: 77 }, "framing", 2, "cadrage.md", FR_TONGUE), "À propos de ton artefact « cadrage.md » (framing, version 2, carte 77) : ");
 });
 
-test("a line comment key tells line from line, and artifact from artifact", () => {
-  assert.notEqual(cardLineKey({ artifact: 5, line: 12 }), cardLineKey({ artifact: 5, line: 13 }));
-  assert.notEqual(cardLineKey({ artifact: 5, line: 12 }), cardLineKey({ artifact: 6, line: 12 }));
-  assert.equal(cardLineKey({ artifact: 5, line: 12 }), "5:12");
-  assert.notEqual(cardLineStore("42", 5), cardLineStore("42", 6));
-  assert.notEqual(cardLineStore("42", 5), cardLineStore("43", 5));
-});
-
-test("a line queue is read back whole or not at all, and only a file has a margin", () => {
-  assert.deepEqual(cardLineQueue(JSON.stringify([{ artifact: 5, line: 12, text: "Pourquoi ?" }, { artifact: 5, line: 0, text: "entier" }, { line: 3, text: "sans artefact" }, 7])), [{ artifact: 5, line: 12, text: "Pourquoi ?" }]);
-  assert.deepEqual(cardLineQueue("pas du json"), []);
-  assert.deepEqual(cardLineQueue(null), []);
+test("only a file has a margin", () => {
   assert.ok(cardLineCommentable("file"));
   for (const form of ["captures", "prototype", "questionnaire", "link"]) assert.ok(!cardLineCommentable(form), form);
+});
+
+test("a link, a prototype, an image and a video take a comment on the whole; a questionnaire, a text, captures and a dag do not", () => {
+  for (const form of ["link", "prototype"]) assert.ok(cardWholeCommentable(form), form);
+  assert.ok(cardWholeCommentable("file", { name: "ecran.png" }));
+  assert.ok(cardWholeCommentable("file", { name: "demo.mp4" }));
+  assert.ok(!cardWholeCommentable("file", { name: "notes.md" }));
+  assert.ok(!cardWholeCommentable("file"));
+  for (const form of ["questionnaire", "captures", "dag"]) assert.ok(!cardWholeCommentable(form, { name: "a.png" }), form);
+});
+
+test("a video's playing time reads m:ss, h:mm:ss from an hour, and nothing before the first second", () => {
+  assert.deepEqual([cardVideoAt(83), cardVideoAt(83.9), cardVideoAt(5), cardVideoAt(3600), cardVideoAt(3725)], ["1:23", "1:23", "0:05", "1:00:00", "1:02:05"]);
+  assert.deepEqual([cardVideoAt(0), cardVideoAt(0.4), cardVideoAt(Number.NaN), cardVideoAt(-3)], ["", "", "", ""]);
 });
 
 // ---- the rail
@@ -1018,4 +1021,80 @@ test("the next entry of « À toi » is the next one not dealt with after the on
   assert.equal(cardForYouNext([e("a"), e("b")], "elsewhere"), "a");
   assert.equal(cardForYouNext([e("a", true)], "a"), null);
   assert.equal(cardForYouNext([], "a"), null);
+});
+
+const fbShelf = (type: string, versions: { n: number; deposits: { id: number; pruned?: boolean }[] }[]) => ({ type, label: type.toUpperCase(), versions }) as unknown as CardShelf;
+const fbItem = (artifact: number, extra: object = {}) => ({ artifact, type: "framing", version: 1, text: "x", ...extra });
+
+test("the feedback buffer is read back whole, none if it is not a list", () => {
+  assert.deepEqual(cardFeedbackRead(null), []);
+  assert.deepEqual(cardFeedbackRead("{"), []);
+  assert.deepEqual(cardFeedbackRead('{"a":1}'), []);
+  assert.deepEqual(cardFeedbackRead(JSON.stringify([fbItem(1, { line: 2 }), { artifact: 1 }, fbItem(2, { line: 0 })])).map((c) => c.artifact), [1]);
+  assert.equal(cardFeedbackStore("42"), "debussy:card:42:feedback");
+});
+
+test("the feedback is grouped by artifact version in the card's order, each item in the order it was made, what is gone last", () => {
+  const groups = [{ types: [fbShelf("framing", [{ n: 1, deposits: [{ id: 1 }] }]), fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
+  const made = [fbItem(5, { type: "demo", text: "a" }), fbItem(1, { text: "b" }), fbItem(9, { text: "c" }), fbItem(5, { type: "demo", text: "d" }), fbItem(6, { type: "demo", text: "e" })];
+  const out = cardFeedbackGroups(made, groups);
+  assert.deepEqual(out.map((g) => [g.type, g.version, g.rows.map((r) => r.item.text)]), [["framing", 1, ["b"]], ["demo", 1, ["a", "d"]], ["demo", 2, ["e"]], ["framing", 1, ["c"]]]);
+  assert.equal(out[1]!.label, "DEMO");
+  assert.deepEqual(out[1]!.rows.map((r) => r.index), [0, 3]);
+});
+
+test("an item is marked newer, pruned, gone or lost; the last two but pruned and gone are sent", () => {
+  const groups = [{ types: [fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }, { id: 4, pruned: true }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
+  const rows = cardFeedbackGroups([fbItem(5, { type: "demo" }), fbItem(4, { type: "demo" }), fbItem(6, { type: "demo" }), fbItem(9), fbItem(6, { type: "demo", attached: ["a.png"] })], groups).flatMap((g) => g.rows);
+  const by = (i: number) => rows.find((r) => r.index === i)!;
+  assert.deepEqual([by(0).marks, by(0).sendable], [["newer"], true]);
+  assert.deepEqual([by(1).marks, by(1).sendable], [["pruned", "newer"], false]);
+  assert.deepEqual([by(2).marks, by(2).sendable], [[], true]);
+  assert.deepEqual([by(3).marks, by(3).sendable], [["gone"], false]);
+  assert.deepEqual([by(4).marks, by(4).sendable], [["lost"], true]);
+});
+
+test("the send is addressed to the handler, else the author of the artifact, else nobody", () => {
+  assert.equal(cardFeedbackTo({ label: "Vivaldi" }, "Bach"), "Vivaldi");
+  assert.equal(cardFeedbackTo(null, "Bach"), "Bach");
+  assert.equal(cardFeedbackTo(undefined, ""), "");
+});
+
+test("an item of the buffer leads to its version's page, its file and its line", () => {
+  assert.equal(cardFeedbackPath({ id: 3 }, { type: "framing", version: 2 }, { artifact: 7, line: 4 }), "/cards/3/artifacts/framing/2?f=7#L4");
+  assert.equal(cardFeedbackPath({ id: 3 }, { type: "demo", version: 1 }, { artifact: 8 }), "/cards/3/artifacts/demo/1?f=8");
+});
+
+const TEXT = ["# Titre", "", "Un para", "graphe.", "", "- a", "  - b", "- c", "", "```", "x", "```"];
+
+test("a text's units: a line each in Source, a block or an item each in Formatted, on the lines the brick counts", () => {
+  assert.deepEqual(cardTextUnits(["a", "", "b"], false), [{ from: 1, to: 1 }, { from: 2, to: 2 }, { from: 3, to: 3 }]);
+  assert.deepEqual(cardTextUnits(TEXT, true), [{ from: 1, to: 1 }, { from: 3, to: 4 }, { from: 6, to: 6 }, { from: 7, to: 7 }, { from: 8, to: 8 }, { from: 10, to: 12 }]);
+});
+
+test("a line belongs to the first unit that ends at or after it, the last one past the end", () => {
+  const units = cardTextUnits(TEXT, true);
+  assert.deepEqual([1, 2, 4, 5, 9, 12, 40].map((n) => cardUnitAt(units, n)), [0, 1, 1, 2, 5, 5, 5]);
+  assert.equal(cardUnitAt([], 3), -1);
+});
+
+test("a range goes from the first line of a unit to the last of another, in order", () => {
+  assert.deepEqual(cardUnitRange({ from: 6, to: 6 }, { from: 3, to: 4 }), { line: 3, end_line: 6 });
+});
+
+test("− and + move the end of a range by a unit, the first unit staying", () => {
+  const units = cardTextUnits(TEXT, true);
+  assert.deepEqual(cardUnitStep(units, { line: 3, end_line: 4 }, 1), { line: 3, end_line: 6 });
+  assert.deepEqual(cardUnitStep(units, { line: 3, end_line: 6 }, -1), { line: 3, end_line: 4 });
+  const one = { line: 3, end_line: 4 };
+  assert.equal(cardUnitStep(units, one, -1), one);
+  const last = { line: 10, end_line: 12 };
+  assert.equal(cardUnitStep(units, last, 1), last);
+});
+
+test("a note sits under the unit that holds its last line", () => {
+  const units = cardTextUnits(TEXT, true);
+  const notes = [{ line: 1, end_line: 4, id: "a" }, { line: 6, id: "b" }, { line: 2, end_line: 2, id: "c" }];
+  const by = cardNotesByUnit(units, notes);
+  assert.deepEqual([...by].map(([from, n]) => [from, n.map((x) => x.id)]), [[3, ["a", "c"]], [6, ["b"]]]);
 });

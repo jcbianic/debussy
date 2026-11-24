@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // A foldable section: its `name`, a literal of the source (never `:name`: the lint refuses it), which the section carries as its data-test, so that an extension that observes the console knows it (ADR 0086); its icon and its title (and a count or a state on the right, in a `tone` and said in full by `countLabel`), its content that folds. Open by default; its `meta` slot says more in the head (text only), and its `actions` slot sits beside it, a button of its own. Inside a
-// page's rail it declares itself to it: the rail folded into a gutter shows its icon, which unfolds the rail and opens the section.
+// page's rail it declares itself to it: the rail folded into a gutter shows its icon with its count, which unfolds the rail and opens the section.
 const props = defineProps<{ name: string; title: string; icon: string; count?: string | number; countTitle?: string; tone?: Tone; countLabel?: string }>();
 const open = defineModel<boolean>("open", { default: true });
 const el = useTemplateRef<HTMLElement>("el");
-useRailSection({ get icon() { return props.icon; }, get title() { return props.title; }, open, el });
+useRailSection({ get icon() { return props.icon; }, get title() { return props.title; }, get count() { return props.count; }, open, el });
 </script>
 
 <template>

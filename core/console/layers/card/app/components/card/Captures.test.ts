@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { CAPTURES, CAPTURES_AT_COMMITS } from "../../../test/fixtures.ts";
 import Captures from "./Captures.vue";
 
-const props = { shelf: CAPTURES, card: 16, busy: false, failure: "" };
+const props = { shelf: CAPTURES, card: 16, count: 2, to: "", busy: false, failure: "" };
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
 
 test("the first key is open with what to expect, its configs, its two sides under their refs, and what is paired", async () => {
@@ -67,51 +67,49 @@ const type = async (el: Element | null, value: string) => {
   el!.dispatchEvent(new Event("input"));
   await Promise.resolve();
 };
-const sendButton = (find: (s: string) => Element | null) => find("[data-test=card-feedback-send]") as HTMLButtonElement;
+const sendButton = (find: (s: string) => Element | null) => find("[data-test=review-finish]") as HTMLButtonElement;
+const lead = (find: (s: string) => Element | null) => find("[data-test=review-finish-pop] .card-review-pop__lead")!.textContent;
 
-test("a config is validated or commented into a queue, counted, and Send emits one batch, then the queue empties once sent", async () => {
-  const { find, findAll, emitted, set } = await mount(Captures, props);
+test("a config is validated or commented, put in the buffer, one item each, and the footer sends the buffer", async () => {
+  const { find, findAll, emitted, set } = await mount(Captures, { ...props, count: 0, to: "Vivaldi" });
   assert.equal(sendButton(find).disabled, true);
-  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^0\b/);
+  assert.equal((find("[data-test=card-buffer-add]") as HTMLButtonElement).disabled, true);
   click(find("[data-test=card-validate]"));
   await type(find("[data-test=card-note]"), " Trop sombre. ");
-  click(findAll(".card-config")[1]!); // another config of the key: its own draft, on its only capture (the after, line 23)
+  click(find("[data-test=card-buffer-add]"));
+  await Promise.resolve();
+  assert.equal(emitted.buffer!.length, 1);
+  assert.deepEqual(emitted.buffer![0]![0], { artifact: 22, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "Trop sombre.", validated: true });
+  assert.equal((find("[data-test=card-buffer-add]") as HTMLButtonElement).disabled, true);   // the draft went to the buffer
+  click(findAll(".card-config")[1]!);
   await Promise.resolve();
   await type(find("[data-test=card-note]"), "Le bandeau manque.");
-  click(find("[data-test=card-key-card]"));
-  await Promise.resolve();
-  assert.equal((find("[data-test=card-validate]") as HTMLButtonElement).disabled, true); // no capture to give a verdict on
-  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^2\b/);
-  click(sendButton(find));
-  assert.deepEqual(emitted.comment, [[[{ artifact: 22, text: "Trop sombre.", validated: true }, { artifact: 23, text: "Le bandeau manque.", validated: false }]]]);
-  assert.equal(emitted.comment!.length, 1);
-  await set({ busy: true });
-  await set({ busy: false });
-  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^0\b/);
+  click(find("[data-test=card-buffer-add]"));
+  assert.equal((emitted.buffer![1]![0] as { artifact: number }).artifact, 23);
+  await set({ count: 2 });
+  find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));   // « Envoyer la revue », in the popover
+  assert.deepEqual(emitted.send, [[""]]);
+});
+
+test("the footer counts the buffer and names whom it sends to; empty, it cannot send", async () => {
+  const { find, set } = await mount(Captures, { ...props, count: 3, to: "Vivaldi" });
+  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^3\b/);
+  assert.equal(find("[data-test=review-finish-count]")!.textContent, "3");
+  assert.equal(lead(find), "3 commentaires en attente, envoyés ensemble à Vivaldi.");
+  assert.equal(sendButton(find).disabled, false);
+  await set({ to: "" });
+  assert.equal(lead(find), "3 commentaires en attente, envoyés ensemble.");
+  await set({ count: 0 });
   assert.equal(sendButton(find).disabled, true);
 });
 
-test("a refused send keeps the queue, and a validated draft can be taken back", async () => {
-  const { find, emitted, set } = await mount(Captures, props);
-  click(find("[data-test=card-validate]"));
-  click(find("[data-test=card-validate]"));
-  await Promise.resolve();
-  assert.equal(sendButton(find).disabled, true);
-  click(find("[data-test=card-validate]"));
-  await Promise.resolve();
-  click(sendButton(find));
-  await set({ busy: true });
-  await set({ busy: false, failure: "refusé" });
-  assert.equal(emitted.comment!.length, 1);
-  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^1\b/);
-});
 
 test("what was sent is shown, not editable: a validated state, the version's count, and the comments of both sides", async () => {
   const shelf = structuredClone(CAPTURES);
   const v = shelf.versions[0]!;
   v.validated = 1;
   v.proofs[0]!.validated = true;
-  v.proofs[0]!.after!.comments = [{ text: "Le bandeau déborde.", validated: false, at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 0, anchor: "" }];
+  v.proofs[0]!.after!.comments = [{ text: "Le bandeau déborde.", validated: false, at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "" }];
   const { find } = await mount(Captures, { ...props, shelf });
   assert.match(find("[data-test=card-validated]")!.textContent!, /validée/i);
   assert.match(find("[data-test=card-validated-count]")!.textContent!, /1 \/ 3/);
@@ -286,18 +284,6 @@ test("a range carries the curtain for the keyboard and its arrows do not change 
   assert.notEqual(document.activeElement, range);   // a click never gives the curtain the focus
 });
 
-test("draft comes from props: what was queued is shown again by a page that is given it", async () => {
-  const first = await mount(Captures, props);
-  await type(first.find("[data-test=card-note]"), "Le bandeau manque.");
-  click(first.find("[data-test=card-validate]"));
-  await Promise.resolve();
-  const queue = first.emitted["update:queue"]!.at(-1)![0] as Record<string, unknown>;
-  assert.equal(Object.keys(queue).length, 1);
-  const again = await mount(Captures, { ...props, queue });
-  assert.equal((again.find("[data-test=card-note]") as HTMLTextAreaElement).value, "Le bandeau manque.");
-  assert.equal(sendButton(again.find).textContent!.replace(/\s+/g, " ").trim(), "Envoyer (1)");
-  assert.equal((again.find("[data-test=card-validate]") as HTMLButtonElement).getAttribute("aria-pressed"), "true");
-});
 
 test("a key opens on its config of reference, the other configs apart under « Autres configs »", async () => {
   const swapped = structuredClone(CAPTURES);
@@ -313,7 +299,7 @@ test("a key opens on its config of reference, the other configs apart under « A
   assert.equal(find("[data-test=card-configs-apart]")!.hasAttribute("open"), true);   // a config apart in view: its fold is open
 });
 
-test("in full screen the keys still step, « n / N » follows, Validate queues, and leaving keeps the key, the config and the mode", async () => {
+test("in full screen the keys still step, « n / N » follows, the footer keeps the count and the send, and leaving keeps the key, the config and the mode", async () => {
   const { find, findAll } = await mount(Captures, props);
   click(findAll(".card-config")[1]!);   // the config chosen: the one with no before
   click(find("[data-test=viewer-full]"));
@@ -326,17 +312,17 @@ test("in full screen the keys still step, « n / N » follows, Validate queues, 
   await Promise.resolve();
   click(find("[data-test=card-validate]"));
   await Promise.resolve();
-  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /1 retour/);
+  assert.equal(find("[data-test=review-finish-count]")!.textContent, "2");   // the footer is still there, full screen
   const shown = find("[data-test=card-shots]")!.getAttribute("data-mode");
   click(find("[data-test=viewer-full]"));
   await Promise.resolve();
   assert.equal(find("[data-test=card-captures]")!.hasAttribute("data-full"), false);
   assert.equal(find("[data-test=viewer-count]")!.textContent, "1 / 2");
   assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mode"), shown);
-  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /1 retour/);
+  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /2 retour/);
 });
 
-test("a file dropped on a config's note goes with its comment in the batch", async () => {
+test("a file dropped on a config's note goes with its item in the buffer", async () => {
   const photo = new File(["x"], "photo.png", { type: "image/png" });
   const { find, emitted } = await mount(Captures, props);
   const e = new Event("drop", { bubbles: true, cancelable: true });
@@ -344,6 +330,7 @@ test("a file dropped on a config's note goes with its comment in the batch", asy
   find("[data-test=card-note]")!.closest("[data-test=composer]")!.dispatchEvent(e);
   await new Promise((r) => setTimeout(r, 0));
   await type(find("[data-test=card-note]"), "Voir.");
-  click(sendButton(find));
-  assert.deepEqual(emitted.comment, [[[{ artifact: 22, text: "Voir.", validated: false, files: [photo] }]]]);
+  click(find("[data-test=card-buffer-add]"));
+  assert.equal((emitted.buffer![0]![0] as { text: string }).text, "Voir.");
+  assert.deepEqual([...(emitted.buffer![0]![0] as { files: File[] }).files], [photo]);
 });

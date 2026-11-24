@@ -6,6 +6,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { dayOf, hour, lasting, shortTime, usd, type Tongue } from "../../../../app/utils/format.ts";
+import { markdownUnits, parseMarkdown } from "../../../../app/utils/markdown.ts";
 import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.ts";
 
 export type CardView = Schemas["CardView"];
@@ -77,7 +78,7 @@ export type CardAnswers = Omit<Schemas["Answers"], "files"> & { files?: File[] }
 
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; box?: string; files?: File[] };
+export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; end_line?: number; box?: string; files?: File[] };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -423,40 +424,29 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
   }
 }
 
-/** A comment on a line of a file of text deposited on a card (`line` from 1, as the brick counts them), as the queue holds it and `POST /cards/{id}/comments` takes it. */
-export type CardLineComment = { artifact: number; line: number; text: string; files?: File[] };
-
-/** What tells a line comment of another: its artifact and its line. */
-export const cardLineKey = (c: { artifact: number; line: number }) => `${c.artifact}:${c.line}`;
-
-/** Where the queue of line comments of one artifact of a card is kept in the browser (`sessionStorage`): per card and per artifact. */
-export const cardLineStore = (card: string, artifact: number) => `debussy:card:${card}:artifact:${artifact}:lines`;
-
-/** The queue read back from what was kept: the comments that are whole and on a line from 1, none if it is not a list. */
-export function cardLineQueue(raw: string | null): CardLineComment[] {
-  try {
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(list)) return [];
-    return list.filter((c): c is CardLineComment => !!c && Number.isInteger(c.artifact) && Number.isInteger(c.line) && c.line >= 1 && typeof c.text === "string");
-  } catch {
-    return [];
-  }
-}
-
 /** The forms whose files have a margin: a text read line by line. A capture is commented as a whole; a prototype, a questionnaire and a link have no line. */
 export const cardLineCommentable = (form: string) => form === "file";
+
+/** Whether an artifact takes a comment on the whole of it (`line` 0): a link, a prototype, an image or a video of a file's type; a questionnaire is answered, a text has its lines, captures and a dag their own ways. */
+export const cardWholeCommentable = (form: string, deposit?: Pick<CardArtifact, "name">): boolean =>
+  form === "link" || form === "prototype" || (form === "file" && !!deposit && (cardArtifactIsImage(deposit) || cardArtifactIsVideo(deposit)));
+
+/** A video's playing time as a person says it: `m:ss` (`h:mm:ss` from an hour), the seconds rounded down; nothing for a time that is not a positive number. */
+export function cardVideoAt(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 1) return "";
+  const s = Math.floor(seconds);
+  const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+}
 
 /** What the Director has begun and not sent on a card, kept in the browser (`sessionStorage`) so that going between the card's tab and an artifact's page loses nothing. */
 export type CardAnswerDraft = { option: string; other: boolean; note: string };
 /** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */
 export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
-/** What is queued for a key and config of captures: the capture it is given on, a verdict, a text. The drafts are by `key|config`. */
-export type CardCaptureDraft = { artifact: number; validated: boolean; text: string; files?: File[] };
-export type CardCaptureDrafts = Record<string, CardCaptureDraft>;
 /** What is begun in a box of a dag: its drafts by question, and the print each question had when it was drafted (a question rewritten since loses its draft). The boxes are by `<type>:<box>`. */
 export type CardBoxDraft = { drafts: Record<string, CardAnswerDraft>; prints: Record<string, string> };
 export type CardBoxDrafts = Record<string, CardBoxDraft>;
-export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts; boxes: CardBoxDrafts };
+export type CardDrafts = { answers: CardAnswerDrafts; boxes: CardBoxDrafts };
 
 /** Where a card's drafts (and, apart, the proposal of its prototype) are kept in the browser, one each per card. */
 export const cardDraftsStore = (card: string) => `debussy:card:${card}:drafts`;
@@ -466,15 +456,14 @@ const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x =
 
 /** The drafts read back from what was kept: the sound ones, none if it is not what was written. */
 export function cardDraftsRead(raw: string | null): CardDrafts {
-  const none: CardDrafts = { answers: {}, captures: {}, boxes: {} };
+  const none: CardDrafts = { answers: {}, boxes: {} };
   try {
     const kept: unknown = raw ? JSON.parse(raw) : null;
     if (!isRecord(kept)) return none;
     const answers = isRecord(kept.answers) ? Object.entries(kept.answers).flatMap(([deposit, qs]) => (isRecord(qs) ? [[deposit, Object.fromEntries(Object.entries(qs).filter(([, d]) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string"))]] : [])) : [];
-    const captures = isRecord(kept.captures) ? Object.entries(kept.captures).filter(([, d]) => isRecord(d) && Number.isInteger(d.artifact) && typeof d.validated === "boolean" && typeof d.text === "string") : [];
     const sound = (d: unknown) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string";
     const boxes = isRecord(kept.boxes) ? Object.entries(kept.boxes).filter(([, b]) => isRecord(b) && isRecord(b.drafts) && isRecord(b.prints) && Object.values(b.drafts).every(sound) && Object.values(b.prints).every((p) => typeof p === "string")) : [];
-    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts, boxes: Object.fromEntries(boxes) as CardBoxDrafts };
+    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, boxes: Object.fromEntries(boxes) as CardBoxDrafts };
   } catch {
     return none;
   }
@@ -1022,3 +1011,94 @@ export const cardAheadText = (answering: boolean, { t }: Tongue) => (answering ?
 
 /** A card as the owner of a mission: « #89 Its title » (the domain names a card's mission's owner by its title), leading to its page. */
 export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });
+
+/** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes and the names of the files it was written with
+ *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them). */
+export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; attached?: string[] };
+
+/** Where a card's feedback buffer is kept in the browser (`sessionStorage`), one per card. */
+export const cardFeedbackStore = (card: string) => `debussy:card:${card}:feedback`;
+
+/** The buffer read back from what was kept: the items that are whole, none if it is not a list. */
+export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
+  try {
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))));
+  } catch {
+    return [];
+  }
+}
+
+/** The words of the marks that say no more than their word (`newer` says its version: it is said by `card.feedback.newer`). */
+export const CARD_FEEDBACK_MARKS: Readonly<Record<string, MessageKey>> = { pruned: tk("card.feedback.mark.pruned"), gone: tk("card.feedback.mark.gone"), lost: tk("card.feedback.mark.lost") };
+
+/** What an item is marked with: `newer` (its version is not the latest: it is still sent), `pruned` (its file was dropped) or `gone` (its artifact is no longer on the card): the last two are left out of the send; `lost` (its files did not survive a reload: it is sent without them). */
+export type CardFeedbackMark = "newer" | "pruned" | "gone" | "lost";
+export type CardFeedbackRow = { index: number; item: CardFeedbackItem; marks: CardFeedbackMark[]; sendable: boolean };
+export type CardFeedbackGroup = { type: string; label: string; version: number; latest: number; rows: CardFeedbackRow[] };
+
+/** The buffer's items grouped by artifact version, in the order of the card's shelves then of the versions (what is gone last), each item in the order it was made, each with its marks. */
+export function cardFeedbackGroups(items: readonly CardFeedbackItem[], groups: readonly { types: readonly CardShelf[] }[]): CardFeedbackGroup[] {
+  const shelves = groups.flatMap((g) => g.types);
+  const out = new Map<string, CardFeedbackGroup & { order: number }>();
+  items.forEach((item, index) => {
+    const at = shelves.findIndex((s) => s.versions.some((v) => v.deposits.some((d) => d.id === item.artifact)));
+    const shelf = shelves[at];
+    const version = shelf?.versions.find((v) => v.deposits.some((d) => d.id === item.artifact));
+    const deposit = version?.deposits.find((d) => d.id === item.artifact);
+    const marks: CardFeedbackMark[] = [];
+    const latest = shelf?.versions.at(-1)?.n ?? item.version;
+    if (!shelf || !deposit) marks.push("gone");
+    else if (deposit.pruned) marks.push("pruned");
+    if (version && version.n !== latest) marks.push("newer");
+    if (item.attached?.length && !item.files?.length) marks.push("lost");
+    const row: CardFeedbackRow = { index, item, marks, sendable: !marks.includes("gone") && !marks.includes("pruned") };
+    const n = version?.n ?? item.version;
+    const key = `${shelf?.type ?? item.type}:${n}:${shelf ? "" : "gone"}`;
+    const group = out.get(key) ?? { type: shelf?.type ?? item.type, label: shelf?.label ?? item.type, version: n, latest, rows: [], order: shelf ? at : shelves.length };
+    group.rows.push(row);
+    out.set(key, group);
+  });
+  return [...out.values()].sort((a, b) => a.order - b.order || a.version - b.version).map(({ order: _order, ...g }) => g);
+}
+
+/** Whom « Envoyer » names: the card's handler, else the session that made the artifact, else nobody (empty). */
+export const cardFeedbackTo = (handler: { label: string } | null | undefined, author: string): string => handler?.label || author || "";
+
+/** Where a click on an item of the buffer leads: the page of its version, on its file, at its line when it has one (`#L<n>`, the anchor of the source's row). */
+export const cardFeedbackPath = (card: Pick<CardView, "id">, group: Pick<CardFeedbackGroup, "type" | "version">, item: Pick<CardFeedbackItem, "artifact" | "line">) =>
+  `${cardArtifactPath(card, group.type, group.version)}?f=${item.artifact}${item.line ? `#L${item.line}` : ""}`;
+
+/** What a comment on a text is made on: the lines of the source it takes, numbered from 1 as the brick numbers them (`from` to `to`, both included). A line in the Source view, a block or a list item in the Formatted view. */
+export type CardUnit = { from: number; to: number };
+
+/** The units of a text read from the brick's `lines`: one per line (Source), or those of the markdown made from `lines.join("\n")` (Formatted: the same lines, so a block falls on the lines the brick counts). */
+export const cardTextUnits = (lines: readonly string[], formatted: boolean): CardUnit[] =>
+  formatted ? markdownUnits(parseMarkdown(lines.join("\n"))).map(({ from, to }) => ({ from, to })) : lines.map((_, i) => ({ from: i + 1, to: i + 1 }));
+
+/** The unit a line belongs to: the first one that ends at or after it (a blank line goes to the next one; past the last, the last one); -1 with no unit. */
+export const cardUnitAt = (units: readonly CardUnit[], line: number): number => {
+  const i = units.findIndex((u) => u.to >= line);
+  return i < 0 ? units.length - 1 : i;
+};
+
+/** The lines from one unit to another, the two put in order. */
+export const cardUnitRange = (a: CardUnit, b: CardUnit): { line: number; end_line: number } => ({ line: Math.min(a.from, b.from), end_line: Math.max(a.to, b.to) });
+
+/** A range one unit longer (`by` 1) or shorter (`by` -1) at its end, the first unit staying: the touch screen's − and +. Unchanged when it cannot move. */
+export function cardUnitStep(units: readonly CardUnit[], r: { line: number; end_line: number }, by: 1 | -1): { line: number; end_line: number } {
+  const next = units[cardUnitAt(units, r.end_line) + by];
+  if (!next || (by < 0 && next.to < r.line)) return r;
+  return { line: r.line, end_line: next.to };
+}
+
+/** The notes of a text by the unit they sit under: the first of the unit that holds a note's last line (`end_line`, else `line`). */
+export function cardNotesByUnit<T extends { line: number; end_line?: number | null }>(units: readonly CardUnit[], notes: readonly T[]): Map<number, T[]> {
+  const out = new Map<number, T[]>();
+  for (const n of notes) {
+    const u = units[cardUnitAt(units, n.end_line || n.line)];
+    if (u) out.set(u.from, [...(out.get(u.from) ?? []), n]);
+  }
+  return out;
+}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A page's rail, drawn by AppPage alone: its head (its name, and its button: the panel's cross at narrow width, above it the one that
-// folds it into a gutter and unfolds it), its gutter (an icon per section, BaseFold, which declares itself to it: a click unfolds the
+// folds it into a gutter and unfolds it), its gutter (an icon per section, with its count when it has one, BaseFold, which declares itself to it: a click unfolds the
 // rail, opens the section and puts the focus on it), then its content. Every rail has this grammar with nothing to wire.
 defineProps<{ label: string }>();
 const aside = useAside();
@@ -27,7 +27,9 @@ async function go(section: RailSection) {
       </button>
     </div>
     <nav v-if="!aside.narrow.value" class="page__gutter" :aria-label="$t('shell.rail.sections', { label })" data-test="rail-gutter">
-      <button v-for="s in sections" :key="s.title" type="button" class="page__close" :aria-label="s.title" @click="go(s)"><UIcon :name="s.icon" class="icon-l" /></button>
+      <button v-for="s in sections" :key="s.title" type="button" class="page__close page__tab" :aria-label="s.count ? `${s.title} (${s.count})` : s.title" @click="go(s)">
+        <UIcon :name="s.icon" class="icon-l" /><b v-if="s.count" class="page__count num" data-test="rail-gutter-count">{{ s.count }}</b>
+      </button>
     </nav>
     <slot />
   </aside>
