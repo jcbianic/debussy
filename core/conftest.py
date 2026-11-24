@@ -413,12 +413,15 @@ class World:
             places=lambda owners: {**self.boards.named(owners), **self.cards.named(owners)},
             team=lambda owner: self.team(owner),
             threads=THREADS,
-            paused=lambda owner: self.cards.aside(owner),
+            paused=lambda owner: self.aside(owner),
             clock=clock,
         )
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
+        self.aside: Callable[[str], bool] = lambda owner: self.cards.aside(
+            owner
+        )  # whether an owner is put aside: Card's, a test may hand a made-up port
         self.team: Callable[[str], Any] = lambda owner: (
             None
         )  # the team a root owner bounds a delegation's birth to (None: not bounded), a test may hand a made-up port

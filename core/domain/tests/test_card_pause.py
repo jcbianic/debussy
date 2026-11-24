@@ -3,6 +3,7 @@ and tells nothing for it, and Session, told by the owner's launch terms, launche
 
 import pytest
 
+from debussy.agent import AssignmentTell, Birth, Delegation
 from debussy.board import SetCapacity, SetPause
 from debussy.card import Decide, NewCard, Write
 from debussy.card import model as d
@@ -324,3 +325,36 @@ def test_the_time_a_card_is_put_aside_is_the_directors_wait_in_its_timeline(asid
 def test_putting_a_card_aside_is_no_intervention_on_its_work():
     journal = [Entry("card:1", "t", DIRECTOR, k, id=n) for n, k in enumerate(("created", "state", "paused", "resumed"), 1)]
     assert d.interventions(journal) == 0  # his lines of its life, like its archiving: not a correction of its agent (ADR 0042, D9)
+
+
+def lead_of(w, c):
+    """A session of an agent `ravel` working for card `c`, as the caller it is when it runs the CLI."""
+    folder = w.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("ravel", "satie"):
+        (folder / f"{id}.toml").write_text("")
+    told = w.assignments.tell(AssignmentTell(name="ravel-1", text="go", birth=Birth(role="ravel", owner=f"card:{c}", cwd="/w")))
+    return Caller("session", told.session)
+
+
+def test_a_delegation_of_a_card_put_aside_does_not_run_again_even_told_by_its_owner(aside):
+    c = new(aside)
+    ravel = lead_of(aside, c)
+    told = aside.assignments.delegate(Delegation(to="satie", name="relecture", text="Relis."), ravel)
+    aside.agent.finish(aside.sessions.get(told.session).runs[-1].id)
+    aside.sessions.sweep()
+    runs = len(aside.sessions.get(told.session).runs)
+    aside.cards.pause(str(c))
+    again = aside.assignments.delegate(Delegation(to="satie", name="relecture", text="Et la suite ?"), ravel)
+    assert again.outcome == "held"
+    aside.sessions.sweep()
+    assert len(aside.sessions.get(told.session).runs) == runs
+
+
+def test_a_delegation_born_while_its_card_is_put_aside_starts_no_run(aside):
+    c = new(aside)
+    ravel = lead_of(aside, c)
+    aside.cards.pause(str(c))
+    told = aside.assignments.delegate(Delegation(to="satie", text="Relis."), ravel)
+    assert told.outcome == "held"
+    assert aside.sessions.get(told.session).runs == []

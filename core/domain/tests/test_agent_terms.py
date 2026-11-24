@@ -13,7 +13,14 @@ def write(world, toml):
 
 
 def assignments(world, denied=()):
-    a = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", denied=denied)
+    a = Assignments(
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        denied=denied,
+        paused=lambda o: world.aside(o),
+    )
     world.terms_of = a.terms
     return a
 
@@ -61,3 +68,29 @@ def test_a_run_of_an_assignment_launched_without_bash_fails_naming_it(world):
     world.sessions.sweep()
     run = world.sessions.get(told.session).runs[-1]
     assert run.status == "failed" and run.result == "outils manquants : Bash"
+
+
+def test_a_delegation_says_paused_when_the_root_of_its_chain_is_put_aside(world):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("lead", "mid", "leaf"):
+        (folder / f"{id}.toml").write_text("")
+    world.aside = lambda owner: owner == "ticket:7"
+    a = assignments(world)
+    a.tell(AssignmentTell(name="lead-7", text="go", birth=LEAD))
+    mid = a.tell(AssignmentTell(name="mid-7", text="go", birth=Birth(role="mid", owner="assignment:1", cwd="/w")))
+    a.tell(AssignmentTell(name="leaf-7", text="go", birth=Birth(role="leaf", owner="assignment:2", cwd="/w")))
+    assert mid.outcome in ("started", "held")
+    assert [a.terms(f"assignment:{n}", r).paused for n, r in ((1, "lead"), (2, "mid"), (3, "leaf"))] == [True, True, True]
+
+
+def test_an_assignment_whose_root_is_not_aside_is_not_paused(world):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("lead", "mid"):
+        (folder / f"{id}.toml").write_text("")
+    world.aside = lambda owner: owner == "ticket:8"
+    a = assignments(world)
+    a.tell(AssignmentTell(name="lead-7", text="go", birth=LEAD))
+    a.tell(AssignmentTell(name="mid-7", text="go", birth=Birth(role="mid", owner="assignment:1", cwd="/w")))
+    assert [a.terms(f"assignment:{n}", r).paused for n, r in ((1, "lead"), (2, "mid"))] == [False, False]
