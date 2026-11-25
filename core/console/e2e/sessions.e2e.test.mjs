@@ -4969,6 +4969,52 @@ test("a board's team is in its header: the steward's pill, five faces with their
   await page.keyboard.press("Escape");
 });
 
+test("a board of seven agents: five faces and « +1 », a peek with the card, « En cours » with the session's line, its page, and « Conversation » for the agent that waits", EACH, async () => {
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  const lucie = agentNamed("Lucie"), others = ["Ravel", "Satie", "Bizet", "Faure", "Debussy"].map((n) => agentNamed(`${n}-7`));   // the steward is the seventh
+  const sept = await boardNamed("Sept", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Sept"\nrecruits = ${JSON.stringify(others)}\n`).replace('handler = "card-handler"', `handler = "${lucie}"`));
+  const { id: n } = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui travaille", board: sept, brief: "tiens le run [lent]" }) })).json();
+  await page.goto(`${BASE}/boards/${sept}`);
+  await hydrated();
+  const pills = page.locator(".page-head [data-test=board-recruit-pills]");
+  const faces = pills.locator("> [data-test=board-recruit-pill]");
+  await faces.first().waitFor();
+  assert.equal(await faces.count(), 5);
+  assert.equal((await pills.locator("[data-test=board-recruit-more] .recruit-more__rest").innerText()).trim(), "+1");
+  // the peek of the agent that serves the card: « #n Titre » and its state
+  const face = pills.locator("[data-test=board-recruit-pill][aria-label^='Parler à Lucie']");
+  await face.hover();
+  const peek = page.locator("[data-test=peek]");
+  await peek.locator("[data-test=peek-card]").waitFor();
+  assert.match(await peek.locator("[data-test=peek-card]").first().innerText(), new RegExp(`#${n}\\s+Une carte qui travaille`));
+  assert.match(await peek.locator("[data-test=board-recruit-presence]").innerText(), /au travail|silencieux/);
+  // a click: the panel opens on « En cours », a line for the session
+  await face.click();
+  const panel = page.locator("[role=dialog][data-state=open]");
+  await panel.locator("[data-test=agent-work]").waitFor();
+  assert.equal(await panel.locator("[data-test=talk-start]").count(), 0);
+  const line = panel.locator("[data-test=work-line]").first();
+  await line.waitFor();
+  assert.match(await line.innerText(), /Une carte qui travaille/);
+  // the line leads to the session's page
+  await line.locator("[data-test=work-session]").click();
+  await page.waitForURL(/\/observability\/sessions\/[a-z0-9]+$/);
+  // back: an agent that answered waits for the Director, and its panel opens on « Conversation »
+  await page.goBack();
+  await hydrated();
+  const satie = pills.locator("[data-test=board-recruit-pill][aria-label^='Parler à Satie-7']");
+  await satie.click();
+  await panel.locator("[data-test=agent-tabs] button", { hasText: "Conversation" }).click();
+  await panel.locator("[data-test=talk]").fill("Où en es-tu ?");
+  await panel.getByRole("button", { name: "Dire à l'agent" }).click();
+  await panel.locator("[data-test=chat]").getByText("Réponse à : Où en es-tu ?").first().waitFor({ timeout: 20000 });
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await satie.click();
+  await panel.locator("[data-test=talk-start], [data-test=chat]").first().waitFor();
+  assert.equal(await panel.locator("[data-test=agent-work]").count(), 0);
+});
+
 test("the number of a recruit filters the board to its cards: the chip says how many, a reload keeps it, a search narrows it, three ways take it off", EACH, async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   const [claraId, weberId] = ["CLARA", "WEBER"].map((name) => agentNamed(name));   // the system emits their ids
