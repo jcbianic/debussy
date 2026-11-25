@@ -3,47 +3,49 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import ColumnDrain from "./ColumnDrain.vue";
 
-const DAY = 86_400;
-const drain = (more = {}) => ({ column: "build", cards: 12, exits: 30, seconds: 12 * DAY, ...more });
-const props = (more = {}) => ({ drain: drain(more), label: "Construction" });
+const H = 3600;
+const drain = (more = {}) => ({ column: "build", cards: 12, exits: 9, places: 2, median: 3 * H, seconds: 18 * H, ...more });
+const props = (more = {}) => ({ drain: drain(more) });
 
-test("a drain is a quiet figure with its hourglass: « ≈ 12 j », focusable, no button", async () => {
+test("a drain is a quiet figure with its hourglass: « ≈ 18 h », focusable, no button", async () => {
   const { find } = await mount(ColumnDrain, props());
   const el = find("[data-test=column-drain]")!;
-  assert.equal(el.textContent!.trim(), "≈ 12 j");
+  assert.equal(el.textContent!.trim(), "≈ 18 h");
   assert.equal(el.getAttribute("tabindex"), "0");
   assert.notEqual(el.tagName, "BUTTON");
   assert.equal(el.hasAttribute("data-unknown"), false);
 });
 
-test("its label says the stock, the exits over 30 days and the caveat", async () => {
+test("its label says the cards, the places, the median over the exits and the caveat", async () => {
   const { find } = await mount(ColumnDrain, props());
   const label = find("[data-test=column-drain]")!.getAttribute("aria-label")!;
-  assert.match(label, /12 cartes dans Construction/);
-  assert.match(label, /30 sorties sur 30 j/);
-  assert.match(label, /ignore les arrivées et les retours : estimation optimiste/i);
+  assert.match(label, /12 cartes · 2 places · 3 h par carte \(médiane de 9 sorties sur 30 j\)/);
+  assert.match(label, /Temps de travail seul/);
+  assert.match(label, /Le calendrier sera plus long/);
 });
 
-test("under a day: « < 1 j » with its caveat; empty: « 0 j » with none", async () => {
-  const { find, set } = await mount(ColumnDrain, props({ cards: 2, exits: 75, seconds: 3600 }));
-  assert.equal(find("[data-test=column-drain]")!.textContent!.trim(), "< 1 j");
-  assert.match(find("[data-test=column-drain]")!.getAttribute("aria-label")!, /optimiste/);
-  await set(props({ cards: 0, exits: 3, seconds: 0 }));
-  assert.equal(find("[data-test=column-drain]")!.textContent!.trim(), "0 j");
-  assert.doesNotMatch(find("[data-test=column-drain]")!.getAttribute("aria-label")!, /optimiste/);
+test("under an hour: « < 1 h » with its caveat; 50 h: « ≈ 2 j »; empty: « 0 h » with none", async () => {
+  const { find, set } = await mount(ColumnDrain, props({ cards: 2, places: 2, median: 1800, seconds: 1800 }));
+  assert.equal(find("[data-test=column-drain]")!.textContent!.trim(), "< 1 h");
+  assert.match(find("[data-test=column-drain]")!.getAttribute("aria-label")!, /Temps de travail seul/);
+  await set(props({ seconds: 50 * H }));
+  assert.equal(find("[data-test=column-drain]")!.textContent!.trim(), "≈ 2 j");
+  await set(props({ cards: 0, exits: 3, places: 0, median: null, seconds: 0 }));
+  assert.equal(find("[data-test=column-drain]")!.textContent!.trim(), "0 h");
+  assert.doesNotMatch(find("[data-test=column-drain]")!.getAttribute("aria-label")!, /Temps de travail seul/);
 });
 
 test("too few exits: « — », marked unknown, and the label says it takes 5 exits at least", async () => {
-  const { find } = await mount(ColumnDrain, props({ exits: 3, seconds: null }));
+  const { find } = await mount(ColumnDrain, props({ exits: 3, median: null, seconds: null }));
   const el = find("[data-test=column-drain]")!;
   assert.equal(el.textContent!.trim(), "—");
   assert.equal(el.hasAttribute("data-unknown"), true);
   assert.match(el.getAttribute("aria-label")!, /5 sorties au moins/);
-  assert.doesNotMatch(el.getAttribute("aria-label")!, /optimiste/);
+  assert.doesNotMatch(el.getAttribute("aria-label")!, /Temps de travail seul/);
 });
 
 test("a drain not read yet draws nothing", async () => {
-  const { find } = await mount(ColumnDrain, { drain: undefined, label: "Construction" });
+  const { find } = await mount(ColumnDrain, { drain: undefined });
   assert.equal(find("[data-test=column-drain]"), null);
 });
 

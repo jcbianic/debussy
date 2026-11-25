@@ -57,16 +57,20 @@
     },
     "drain": {
       "days": "≈ {n} d",
-      "under": "< 1 d",
-      "zero": "0 d",
+      "hours": "≈ {n} h",
+      "hour": "{n} h",
+      "under": "< 1 h",
+      "zero": "0 h",
       "unknown": "—",
       "head": "Drain {value}",
       "headUnknown": "Drain not estimated",
-      "cards": "{n} card in {column} | {n} cards in {column}",
+      "cards": "{n} card | {n} cards",
+      "places": "{n} place | {n} places",
+      "median": "{value} per card (median of {exits})",
       "exits": "{n} exit over 30 d | {n} exits over 30 d",
       "few": "{exits}: not enough exits to estimate ({min}).",
       "atLeast": "{n} exits at least",
-      "caveat": "Ignores arrivals and returns: an optimistic estimate."
+      "caveat": "Working time only: without the Director's wait, arrivals or returns. The calendar will be longer."
     },
     "description": {
       "less": "Show less",

@@ -5,7 +5,7 @@ import { useBoardDrains } from "./useBoardDrains.ts";
 
 startEach(import.meta.url);
 
-const DRAIN = { column: "build", cards: 12, exits: 30, seconds: 1_036_800 };
+const DRAIN = { column: "build", cards: 12, exits: 30, places: 2, median: 10_800, seconds: 64_800 };
 const STAYS = { board: "flux", board_name: "Flux", since: "2026-10-23T00:00:00Z", until: "2026-11-22T00:00:00Z", states: [], drains: [DRAIN] };
 
 test("a board with no column that drains reads nothing: no call to the stays", async () => {

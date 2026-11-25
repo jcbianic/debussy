@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// The time a column would take to empty at its pace of the last 30 days, in its head beside its limit (card 175, ADR 0078 D11): « ≈ 12 j »,
-// « < 1 j », « 0 j » or « — » when the exits are too few. A quiet figure, not a control; its tooltip says what it rests on and that it is
-// optimistic (UTooltip: Escape and focus come with it). Nothing until the page has read the drain. Presenter.
+// The time a column would take to empty, in its head beside its limit (card 175, ADR 0078 D11): « ≈ 18 h », « ≈ 2 j » from 48 h,
+// « < 1 h », « 0 h » or « — » when the exits are too few. A quiet figure, not a control; its tooltip says what it rests on and that it is
+// the working time alone (UTooltip: Escape and focus come with it). Nothing until the page has read the drain. Presenter.
 import type { BoardDrain } from "../../utils/boardDrain";
 
-const props = defineProps<{ drain: BoardDrain | undefined; label: string }>();
+const props = defineProps<{ drain: BoardDrain | undefined }>();
 const tongue = useTongue();
-const said = computed(() => (props.drain ? boardDrain(props.drain, props.label, tongue.value) : undefined));
+const said = computed(() => (props.drain ? boardDrain(props.drain, tongue.value) : undefined));
 </script>
 
 <template>

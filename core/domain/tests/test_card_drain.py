@@ -3,6 +3,7 @@ cards not archived standing in it), its exits over the 30 days before the read a
 Through the interface, on an in-memory ledger, the clock held still. The read is made on 1 December 2026."""
 
 import itertools
+import time
 
 import pytest
 
@@ -301,3 +302,27 @@ def test_a_board_with_no_drain_column_reads_no_session(world, monkeypatch):
         monkeypatch.setattr(world.sessions, verb, boom)
     world.at = NOW
     assert world.cards.stays("d").drains == []
+
+
+def test_the_drain_of_a_hundred_cards_with_ten_sessions_and_twenty_runs_each_answers_in_under_two_seconds(w):
+    """The budget of ADR 0078 D11: the stays, with the work read for every card that left the column, stay under 2 s."""
+    for d in range(100):
+        day = 2 + d % 5
+        n = in_build(w, at(day), at(day + 6))
+        for k in range(10):
+            sid = f"s{n}-{k}"
+            w.ledger.db.execute(
+                "INSERT INTO sessions (id, name, started_at, owner_kind, owner_ref, requester_kind, status) "
+                "VALUES (?, ?, ?, 'card', ?, 'director', 'done')",
+                (sid, sid, at(2), str(n)),
+            )
+            w.ledger.db.executemany(
+                "INSERT INTO runs (id, session_id, n, status, started_at, ended_at, by_kind) VALUES (?, ?, ?, 'done', ?, ?, 'director')",
+                [(f"{sid}-r{r}", sid, r + 1, at(day, r), f"2026-11-{day:02d}T{r:02d}:30:00Z") for r in range(20)],
+            )
+    started = time.perf_counter()
+    got = drains(w)["build"]
+    took = time.perf_counter() - started
+    print(f"stays of 100 cards, 10 sessions, 20 runs each: {took:.2f} s, median {got.median}")
+    assert (got.exits, got.median) == (100, 10 * 3600)  # twenty half-hours of work: the sessions overlap, the work does not add up
+    assert took < 2

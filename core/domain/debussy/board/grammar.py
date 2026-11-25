@@ -66,7 +66,7 @@ whose grammar is this module's:
     id = "work"                         # when given, every state is in exactly one column
     label = "Travail"
     states = ["doing", "review"]
-    drain = true                        # optional: its header says how long it would take to empty it (cards in it over its exits of 30 days)
+    drain = true                        # optional: its header says in hours how long it would take to empty it (its cards times the median working time of a pass, over its places)
 
     [[types]]                           # the board's card types (none: the board takes no card); a card has one, the first by default,
     id = "idea"                         # which framing may change while the card's state is on the new type's path

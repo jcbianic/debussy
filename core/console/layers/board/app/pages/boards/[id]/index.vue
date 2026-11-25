@@ -170,7 +170,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseColumns :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
                    :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent)" @relaunch="b.relaunch" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
         <template #drain="{ column }">
-          <BoardColumnDrain :drain="drained.drains.value.find((d) => d.column === column.id)" :label="column.label" />
+          <BoardColumnDrain :drain="drained.drains.value.find((d) => d.column === column.id)" />
         </template>
         <template #limit="{ state }">
           <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :face="markFace(state)" :presence="markPresence(state)" @open="openPost" />

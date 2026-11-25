@@ -71,6 +71,14 @@ chacune, 36 000 entrées lues, deux fenêtres), en mémoire : 0,65 s par lecture
 `_awaits`, quadratique, reste tel quel ; il serait rendu linéaire si le volume réel le faisait dépasser. Sur le board Debussy réel
 (106 cartes, 92 lignes au plus par journal), le coût est négligeable.
 
+*Amendement du 2026-11-25* (carte 175, le vidage d'une colonne). La règle « sans lire de session » (4) tient pour les séjours, mais plus pour le
+vidage d'une colonne qui déclare `drain` : son temps est le travail des sessions (`Split.active` = travail + jobs, sans le temps système),
+qui ne se lit que dans les runs. Sur un board qui a une telle colonne, `stays` lit donc, verrou relâché (`_work` : les arbres de sessions et
+l'historique de la file), les runs et les jobs des seules cartes qui ont eu un passage clos dans cette colonne entre `now − 30 j` et `now`,
+et reconstruit leur timeline ; les autres cartes, et tout board sans colonne `drain`, restent lus sur le journal seul. Le budget de 2 s tient :
+0,29 s sur un ledger synthétique de 100 cartes sorties, 10 sessions et 20 runs chacune. Repli, si un board réel le dépasse : ne lire que les
+30 passages clos les plus récents de la fenêtre.
+
 ## La forme
 
 ```toml
