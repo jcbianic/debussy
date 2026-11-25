@@ -8,8 +8,7 @@ the chain of owners above it, ADR 0071), or something of a brick above, which Ag
 when all its sessions are.
 
 A **version of an agent** is what it was when an assignment was born: its instructions and its permissions (`fingerprint`, ADR 0042
-D2); its versions are its assignments grouped by it (`versions`), and what changes from one agent to another, `changed`. A **proposal**
-is a new version of an agent's file, as a learning proposes it for the Director to decide (`ProposalEntry`, ADR 0042 D8).
+D2); its versions are its assignments grouped by it (`versions`), and what changes from one agent to another, `changed`.
 
 The agents of a post **compare** on its assignments (ADR 0042, D9): each assignment's cost is its tree's, its delegations included, and
 its duration the time a run of its tree went (`worked`); what a brick above says of each owner's work (its outcome, the Director's
@@ -282,21 +281,6 @@ def _from_claude_code(args: list[str]) -> dict[str, Any]:
         "allowed_tools": defined.get("tools"),
         "disallowed_tools": defined.get("disallowedTools"),
     }
-
-
-@dataclass(frozen=True)
-class ProposalEntry:
-    """A new version of an agent's file, as a learning proposes it (ADR 0042, D8): the file whole and why, for the Director to decide."""
-
-    agent: str  # the agent it would change, by id
-    assignment: int  # the learning that proposes it: an assignment owned by `agent:<agent>`
-    proposed_at: str
-    file: str  # `agents/<agent>.toml` as it would be, whole
-    why: str
-    base: str = ""  # the file it was proposed over, as it was written then; '' when there was none
-    decision: str = ""  # "": the Director has not decided; accepted | refused
-    decided_at: str = ""
-    id: int | None = None  # the ledger's, None before it is added
 
 
 @dataclass(frozen=True)

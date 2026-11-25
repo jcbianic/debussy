@@ -30,7 +30,7 @@ end = "success"
 
 [[types]]
 id = "carte"
-handler = ["ravel", "hr"]
+handler = ["ravel", "archivist"]
 
 [[test]]
 id = "unit"
@@ -43,8 +43,8 @@ every = "1d"
 title = "Faire le point"
 """
 
-NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('["ravel", "hr"]', '["ravel", "reviewer"]')
-GHOST = FLOW.replace('name = "Flux"', 'name = "Fantôme"').replace('["ravel", "hr"]', '["ghost"]')
+NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('["ravel", "archivist"]', '["ravel", "reviewer"]')
+GHOST = FLOW.replace('name = "Flux"', 'name = "Fantôme"').replace('["ravel", "archivist"]', '["ghost"]')
 BROKEN = '[board]\nname = "Cassé"\n'  # no state: the grammar refuses it
 CRITIC = 'instructions = "Tu critiques."\n[persona]\nname = "Reviewer"\n'
 
@@ -104,7 +104,7 @@ def test_the_preview_shows_the_grammar_the_posts_the_steps_and_the_routines_and_
     assert (p.word, p.source, p.name) == ("flux", "acme/boards", "Flux")
     assert len(p.version) == 7
     assert p.states == ["todo", "done"] and p.types == ["carte"]
-    assert {(a.agent, a.answer) for a in p.posts} == {("ravel", "instance"), ("hr", "générique")}
+    assert {(a.agent, a.answer) for a in p.posts} == {("ravel", "instance"), ("archivist", "générique")}
     assert [(s.id, s.argv, s.heavy) for s in p.tests] == [("unit", ["make", "test"], True)]
     assert [(r.id, r.every) for r in p.routines] == [("daily", 1440)]
     assert p.text == FLOW

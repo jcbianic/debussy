@@ -47,11 +47,11 @@ def test_the_fiche_is_bounded_and_says_how_many_more_there_are(world):
     assert "et 3 autres" in page
 
 
-def test_an_agent_with_no_file_is_said_generic_and_one_with_nothing_open_says_so(world):
+def test_an_agent_with_no_file_is_said_generic(world):
     world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1")))
     page = agent_fiche(world.assignments.agent("lead"), world.assignments.agent_assignments("lead").assignments)
     assert "pas de fichier" in page and "```toml" not in page
-    assert "aucune proposition ouverte" in page and "aucun apprentissage en cours" in page
+    assert "Ce qui attend" not in page
 
 
 def test_the_detail_carries_the_file_and_the_threads_about_the_agent_not_its_conversations(world):

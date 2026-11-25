@@ -1,14 +1,10 @@
-"""learning: an agent learns from its assignments when the Director asks it, and only then (ADR 0042, D8). The agent
-that reads them and proposes a new version of its file is `hr` (declared by its template, which the instance pulls; with no function:
-it holds no post, it takes only learnings); a learning
-is one of its assignments, owned by the agent it studies (`agent:<id>`, a kind Agent gives itself). Pure: the service reads the files
-and the ledger.
+"""learning: an agent learns from its assignments when the Director asks it, and only then (ADR 0042, D8, amended). What
+the Director's request gives whoever it opens is the brief: the agent, its file now, the assignments chosen and what they were.
+Pure: the service reads the files and the ledger.
 
-    HR                                 its id: its declaration is its template's (`hr`), the instance pulls it; with no file it is a generic agent
-    owner(id)                          the owner of a learning of the agent `id`
     chosen(held, among, last, now)     the assignments it reads, among the agent's (`held`, newest first), each with its version
     brief(id, name, file, chosen, …)   what it is told first: the agent, its file now, the assignments chosen and what they were
-    diff(file, proposed, path)         a proposal against the file now, line by line"""
+    diff(file, text, path, what)       a text against the file now, line by line (a template's)"""
 
 from __future__ import annotations
 
@@ -20,8 +16,6 @@ from typing import Literal
 from debussy.agent import model as d
 from debussy.agent.identity import AGENTS
 
-HR = "hr"
-LEARNING = "agent"  # the kind of a learning's owner: the agent it studies, by id
 SHOWN = 100  # the assignments a brief lists at most, newest first: the others are read through `debussy agent show`
 type Among = Literal["version", "last", "all"]  # its version now, the last ones, all of them
 
@@ -30,10 +24,6 @@ AMONG = {
     "last": "ses {last} dernières affectations",
     "all": "toutes ses affectations",
 }
-
-
-def owner(id: str) -> str:
-    return f"{LEARNING}:{id}"
 
 
 def chosen(held: Sequence[d.Listed], among: Among, last: int, now: str) -> list[tuple[d.Listed, int]]:
@@ -98,5 +88,5 @@ def _what(e: d.AssignmentEntry) -> str:
 
 
 def diff(file: str, proposed: str, path: str, what: str = "proposé") -> list[str]:
-    """A proposal (or, `what` saying so, a template) against the file now (`file`, empty when there is none), unified, line by line."""
+    """A text (a template, `what` saying so) against the file now (`file`, empty when there is none), unified, line by line."""
     return list(difflib.unified_diff(file.splitlines(), proposed.splitlines(), path, f"{path} ({what})", lineterm=""))

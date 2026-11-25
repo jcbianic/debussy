@@ -4836,7 +4836,7 @@ test("an agent's page names whom each action talks to: « Converser » and « Fa
   await page.locator("[data-test=agent-evolve]").click();
   const items = page.locator("[data-test=agent-evolve-items]");
   await items.getByText("Rien n'est modifié ; une décision devient une demande suivie à part.").waitFor();
-  await items.getByText("L'agent RH relit ses missions et propose un changement.").waitFor();
+  await items.getByText("Ouvre un suivi dans l'instance : un agent y relit ses missions et propose un changement.").waitFor();
   await items.getByRole("menuitem", { name: /En discuter avec le steward/ }).click();
   await panel.getByText("Avec le steward · à propos de AIR").waitFor();
   await page.keyboard.press("Escape");

@@ -486,26 +486,6 @@ class AgentRecruit(View):
     scope_name: str
 
 
-class AgentProposal(View):
-    """A new version of an agent's file, as a learning proposed it (ADR 0042, D8): the file whole and why, against the file now (`diff`),
-    what it changes of what makes a version (`changes`: its instructions, its permissions; none, the same version), and the Director's
-    decision. `error`: why the proposed file does not read now (the functions the bricks above give changed)."""
-
-    id: int
-    assignment: str  # the learning that proposed it, `assignment:<id>`
-    assignment_name: str
-    session: SessionView | None = None  # the learning's current session, where the Director asks it more
-    proposed_at: str
-    why: str
-    file: str
-    diff: list[str] = []  # against `agents/<id>.toml` now, unified, line by line
-    changes: list[str] = []  # among instructions, skills, allowed_tools, disallowed_tools
-    version: bool = False  # it makes a new version
-    error: str = ""
-    decision: str = ""  # "": the Director has not decided; accepted | refused
-    decided_at: str = ""
-
-
 class PostHolder(BaseModel):
     """An agent at a post, as the brick above that gives it says it: its weight, and its share of the post's assignments (%)."""
 
@@ -681,8 +661,6 @@ class AgentCounts(View):
 
     missions: int = 0  # its assignments, archived ones too: `Assignments.agent_assignments(among="own")` pages them
     versions: int = 0
-    proposals: int = 0
-    reviews: int = 0  # the learnings that studied it, `AgentDetail.learnings`
     comparisons: int = 0
     given: int = 0  # the delegations its assignments own: `Assignments.agent_assignments(among="given")` pages them
     received: int = 0  # its assignments that are delegations (a part of its assignments): `among="received"`
@@ -699,8 +677,6 @@ class AgentDetail(View):
     counts: AgentCounts = (
         AgentCounts()
     )  # what its tabs count that this page does not carry; the comparison itself is `Assignments.compared`
-    learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
-    proposals: list[AgentProposal] = []  # what they proposed, newest first
     # the Director's conversations with it, newest first, each at its place: its `owner` (the instance's, ADR 0050, or a brick above's, ADR 0079)
     conversations: list[AssignmentView] = []
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
@@ -763,7 +739,7 @@ class AgentCreated(View):
 
 class AgentMerge(View):
     """An agent merged into another (`Assignments.merge`): `source` and `into`, each with its name; the ids of the `assignments`
-    that took the role of `into`, how many `sessions` and decided `proposals` went with them; the open assignments of a brick above
+    that took the role of `into`, how many `sessions` went with them; the open assignments of a brick above
     (those with no thread) that moved as they were (`open`); the threads put aside before (`retired`); whether the source's file was
     deleted; and whether it was `applied`."""
 
@@ -773,7 +749,6 @@ class AgentMerge(View):
     into_name: str
     assignments: list[int]
     sessions: int
-    proposals: int
     retired: list[AssignmentView]
     open: list[AssignmentView]
     file_deleted: bool

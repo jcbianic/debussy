@@ -262,11 +262,6 @@ id = "framing"
 """
 
 
-def hr_of(world, id="lead"):
-    """A learning born as the path `hr` once did (before card 168): what `propose`, `accept` and `refuse` still read, until the path goes."""
-    return world.assignments.tell(AssignmentTell(name="hr-1", text="x", birth=Birth(role="hr", owner=f"agent:{id}")))
-
-
 def test_learn_opens_a_card_of_the_own_board_on_the_assignments_the_director_chooses(world, cli):
     learnt(world)
     world.define("own", SELF)
@@ -291,48 +286,9 @@ def test_learn_is_refused_without_an_own_board_and_inside_a_session(world, cli):
     assert world.cards.list().cards == []
 
 
-def test_propose_reads_the_file_on_stdin_or_from_a_path_inside_a_learning_and_show_prints_it(world, cli, tmp_path):
-    learnt(world)
-    hr_of(world)
-    hr = {"DEBUSSY_SESSION_ID": world.sessions.get("hr-1").session.id}
-    r = cli("agent", "propose", "--file", "-", "--why", "Il oubliait les tests.", env=hr, input='instructions = "Tu testes."\n')
-    assert r.exit_code == 0, r.output
-    assert r.output.splitlines()[0].startswith("proposal 1  by hr (assignment:2)")
-    assert r.output.splitlines()[0].endswith("a new version: instructions  waiting for the Director")
-    assert r.output.splitlines()[1] == "  Il oubliait les tests."
-    path = tmp_path / "lead.toml"
-    path.write_text('instructions = "Tu mènes."\n[persona]\nname = "Ravel"\n')
-    r = cli("agent", "propose", "--file", str(path), "--why", "Un nom.", "--json", env=hr)
-    assert json.loads(r.output)["version"] is False
-    out = cli("agent", "show", "--name", "lead").output.splitlines()
-    assert any(x.startswith("assignment:2 hr-1") and "learning" in x for x in out)
-    assert [x.split("  ")[0] for x in out if x.startswith("proposal ")] == ["proposal 2", "proposal 1"]
-
-
-def test_propose_is_refused_outside_a_learning_and_says_what_is_missing(world, cli, tmp_path):
-    learnt(world)
-    assert cli("agent", "propose", "--why", "x").exit_code == 2
-    r = cli("agent", "propose", "--file", "-", "--why", "x", input='instructions = "Tu testes."\n')
-    assert r.exit_code == 3 and "seule une affectation qui apprend" in r.output
-    assert cli("agent", "propose", "--file", str(tmp_path / "none.toml"), "--why", "x").exit_code == 1
-
-
-def test_accept_writes_the_agents_file_and_refuse_writes_nothing_the_directors_acts(world, cli):
-    learnt(world)
-    hr_of(world)
-    hr = {"DEBUSSY_SESSION_ID": world.sessions.get("hr-1").session.id}
-    for text in ('instructions = "Tu testes."\n', 'instructions = "Tu relis."\n'):
-        assert cli("agent", "propose", "--file", "-", "--why", "x", env=hr, input=text).exit_code == 0
-    r = cli("agent", "accept", "--name", "lead", "--proposal", "1", env=hr)
-    assert r.exit_code == 3 and "seul le Directeur" in r.output
-    r = cli("agent", "accept", "--name", "lead", "--proposal", "1")
-    assert r.exit_code == 0 and r.output.splitlines()[0].endswith("a new version: instructions  accepted")
-    assert (world.folder.parent / "agents" / "lead.toml").read_text() == 'instructions = "Tu testes."\n'
-    r = cli("agent", "accept", "--name", "lead", "--proposal", "2")  # proposed over the file the first one replaced
-    assert r.exit_code == 3 and "a changé depuis la proposition" in r.output
-    assert cli("agent", "refuse", "--name", "lead", "--proposal", "2").output.splitlines()[0].endswith("refused")
-    assert cli("agent", "refuse", "--name", "lead", "--proposal", "1").exit_code == 3  # decided
-    assert cli("agent", "accept", "--name", "lead").exit_code == 2
+def test_propose_accept_and_refuse_are_gone_as_commands(world, cli):
+    for verb in ("propose", "accept", "refuse"):
+        assert cli("agent", verb).exit_code == 2
 
 
 # ---- the Director talks with an agent (ADR 0049)

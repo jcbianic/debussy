@@ -1,6 +1,5 @@
 """store: the Agent brick's table in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
-brick's dataclasses. It writes only its own tables, `assignments` (what an agent was born with), `agent_proposals` (what a learning
-proposes) and `assignment_ended` (where its pass read the runs that ended up to). What its sessions say of it (how many, their
+brick's dataclasses. It writes only its own tables, `assignments` (what an agent was born with) and `assignment_ended` (where its pass read the runs that ended up to). What its sessions say of it (how many, their
 cost, whether all are archived) is read from Session's table in a join, never kept twice; its current session is Session's to pick
 (`Sessions.held`).
 
@@ -17,7 +16,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.agent.model import AssignmentEntry, Beneath, Listed, Owner, ProposalEntry
+from debussy.agent.model import AssignmentEntry, Beneath, Listed, Owner
 from debussy.kernel.caller import Caller, CallerKind
 from debussy.kernel.sqlite import Ledger
 
@@ -139,6 +138,10 @@ SCHEMA_V11 = """
 SCHEMA_V12 = """
     ALTER TABLE assignments ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
 """
+
+# 13. A learning's proposal has no table any more: what an agent learns lands in its file through a pull request (ADR 0042, D8, amended).
+# Earlier migrations that cite the table apply before this one.
+SCHEMA_V13 = "DROP TABLE agent_proposals;"
 
 # An agent's sessions, counted and summed, and what an agent owner is called. The owner is found by its primary key (`CAST(.. AS INTEGER)`
 # reads a numeric prefix, so the text equality keeps only the canonical references).
@@ -376,36 +379,6 @@ class AssignmentStore:
             (cursor,),
         )
 
-    def propose(self, p: ProposalEntry) -> ProposalEntry:
-        cur = self._db.execute(
-            "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why, base) VALUES (?, ?, ?, ?, ?, ?)",
-            (p.agent, p.assignment, p.proposed_at, p.file, p.why, p.base),
-        )
-        return replace(p, id=cur.lastrowid)
-
-    def decide(self, id: int, decision: str, at: str) -> bool:
-        """The Director's decision written on a proposal not decided yet; False when it already was."""
-        cur = self._db.execute("UPDATE agent_proposals SET decision = ?, decided_at = ? WHERE id = ? AND decision = ''", (decision, at, id))
-        return cur.rowcount == 1
-
-    def proposals(self, agent: str) -> list[ProposalEntry]:
-        """What the learnings of `agent` proposed, newest first."""
-        rows = self._db.execute("SELECT * FROM agent_proposals WHERE agent = ? ORDER BY id DESC", (agent,))
-        return [
-            ProposalEntry(
-                agent=r["agent"],
-                assignment=r["assignment"],
-                proposed_at=r["proposed_at"],
-                file=r["file"],
-                why=r["why"],
-                base=r["base"],
-                decision=r["decision"],
-                decided_at=r["decided_at"],
-                id=r["id"],
-            )
-            for r in rows
-        ]
-
     def reach(self, owners: Sequence[tuple[str, Owner]], depth: int) -> tuple[list[Beneath], list[tuple[str, int | None, str]]]:
         """What each owner (`root`, its owner) reaches down to `depth` levels (0 for its own assignments): its assignments, as
         `Beneath`, and the sessions of those assignments and those given to the owner by hand, archived ones too, newest first, as
@@ -464,18 +437,13 @@ class AssignmentStore:
         )
         return [(r[0], r[1], float(r[2]), int(r[3])) for r in rows]
 
-    def merge(self, source: str, into: str) -> tuple[list[int], int, int]:
+    def merge(self, source: str, into: str) -> list[int]:
         """What merging agent `source` into `into` rewrites, in the transaction the caller holds open: the role of the assignments of
-        `source` (their ids, oldest first), the threads `about:<source>`, the decided proposals, and the learnings it owns
-        (`agent:<source>`); `assignments.agent`, the provenance, stays. Returns the ids moved, the proposals moved and the learnings moved."""
+        `source` and the threads `about:<source>`; `assignments.agent`, the provenance, stays. Returns the ids moved, oldest first."""
         ids = [r[0] for r in self._db.execute("SELECT id FROM assignments WHERE role = ? ORDER BY id", (source,))]
         self._db.execute("UPDATE assignments SET role = ? WHERE role = ?", (into, source))
         self._db.execute("UPDATE assignments SET thread = ? WHERE thread = ?", (f"about:{into}", f"about:{source}"))
-        proposals = self._db.execute("UPDATE agent_proposals SET agent = ? WHERE agent = ? AND decision != ''", (into, source)).rowcount
-        learnings = self._db.execute(
-            "UPDATE assignments SET owner_ref = ? WHERE owner_kind = 'agent' AND owner_ref = ?", (into, source)
-        ).rowcount
-        return ids, proposals, learnings
+        return ids
 
     def roles(self) -> list[str]:
         """The agents some assignment plays, by id."""

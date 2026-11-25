@@ -188,6 +188,7 @@ MIGRATIONS: tuple[str, ...] = (
     journal.SCHEMA_V3,  # 98. journal_kind: the lines of some kinds read by an index, a page filtered by kind (ADR 0070, D3; card 116)
     agent.SCHEMA_V12,  # 99. assignments.outcome: how a conversation was closed, done or dropped (ADR 0092, card 125)
     card.SCHEMA_V22,  # 100. cards.learns: the agent a card makes learn, fixed at its birth (card 168)
+    agent.SCHEMA_V13,  # 101. agent_proposals dropped: an agent learns through a card of the instance's own board (card 168)
 )
 
 

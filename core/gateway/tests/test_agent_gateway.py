@@ -103,18 +103,6 @@ def test_the_director_makes_an_agent_learn_a_card_of_the_own_board_is_born(world
     assert client.post("/agents/ghost/learn", json={}).status_code == 404
 
 
-def test_a_learning_proposes_and_its_proposal_is_shown_on_the_agents_page(world, client):
-    (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\n')
-    told = world.assignments.tell(AssignmentTell(name="hr-1", text="x", birth=Birth(role="hr", owner="agent:lead")))
-    world.assignments.propose('instructions = "Tu testes."\n', "Il oubliait les tests.", Caller("session", told.session))
-    d = client.get("/agents/lead").json()
-    assert [x["owner"] for x in d["learnings"]] == ["agent:lead"]
-    [p] = d["proposals"]
-    assert (p["assignment_name"], p["changes"], p["version"], p["decision"]) == ("hr", ["instructions"], True, "")
-    assert '+instructions = "Tu testes."' in p["diff"] and p["session"]["name"] == "hr-1"
-
-
 def test_an_agents_page_counts_the_comparison_and_its_route_gives_it(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "satie.toml").write_text("")
@@ -124,8 +112,6 @@ def test_an_agents_page_counts_the_comparison_and_its_route_gives_it(world, clie
     assert "comparisons" not in page and page["counts"] == {
         "missions": 1,
         "versions": 1,
-        "proposals": 0,
-        "reviews": 0,
         "comparisons": 1,
         "given": 0,
         "received": 0,
@@ -140,25 +126,6 @@ def test_an_agents_page_counts_the_comparison_and_its_route_gives_it(world, clie
     assert client.get("/agents/ghost/comparisons").json() == {
         "posts": []
     }  # as `agent compare`: an agent that holds no post compares nothing
-
-
-def test_the_director_accepts_a_proposal_its_file_written_or_refuses_it(world, client):
-    agents = world.folder.parent / "agents"
-    agents.mkdir(exist_ok=True)
-    (agents / "lead.toml").write_text('instructions = "Tu mènes."\n')
-    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
-    hr = Caller(
-        "session", world.assignments.tell(AssignmentTell(name="hr-1", text="x", birth=Birth(role="hr", owner="agent:lead"))).session
-    )
-    first = world.assignments.propose('instructions = "Tu testes."\n', "Les tests.", hr)
-    second = world.assignments.propose('instructions = "Tu relis."\n', "La relecture.", hr)
-    r = client.post(f"/agents/lead/proposals/{second.id}/refuse")
-    assert (r.status_code, r.json()["decision"]) == (200, "refused")
-    r = client.post(f"/agents/lead/proposals/{first.id}/accept")
-    assert (r.status_code, r.json()["decision"]) == (200, "accepted")
-    assert (agents / "lead.toml").read_text() == 'instructions = "Tu testes."\n'
-    assert client.post(f"/agents/lead/proposals/{first.id}/accept").status_code == 409
-    assert client.post("/agents/lead/proposals/99/refuse").status_code == 404
 
 
 def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignment(world, client):

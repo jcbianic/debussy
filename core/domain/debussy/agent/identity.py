@@ -13,7 +13,7 @@ refused:
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
-    template = "hr"                          # the word of the template it was copied from (ADR 0076): where it comes from, not received, no part of its version
+    template = "archivist"                          # the word of the template it was copied from (ADR 0076): where it comes from, not received, no part of its version
     owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0068)
 
     [[requires]]                             # where to look for its skills: one of `sources` (OR), every block (AND); no version, no cascade,
@@ -30,7 +30,7 @@ refused:
 Who plays an agent is not in its file: a persona is the instance's `personas/<word>.toml` and `cast.toml` says which (ADR 0096).
 
     parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
-    template_of(table, where)  the template a file says it was copied from (`template = "hr"`), None when it says none
+    template_of(table, where)  the template a file says it was copied from (`template = "archivist"`), None when it says none
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.kit(denied, reads, persona)  what a session of it is given (`Kit`, in no harness's words), with the tools no agent has (`denied`),
                                told who plays it (`persona`: the persona of the day, never the file's)
@@ -289,7 +289,7 @@ def template_of(table: Any, where: str) -> str | None:
         return None
     word = table["template"]
     if not isinstance(word, str) or KIND.fullmatch(word) is None:
-        raise invalid("BAD_AGENT", f"{where}.template : le mot d'un template est attendu, en minuscules (hr), pas {word!r}")
+        raise invalid("BAD_AGENT", f"{where}.template : le mot d'un template est attendu, en minuscules (archivist), pas {word!r}")
     return word
 
 

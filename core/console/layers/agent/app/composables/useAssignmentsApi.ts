@@ -2,7 +2,7 @@
 // composables call it; the pages go through them.
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
-import type { PersonaView, AgentAssignments, AgentComparisons, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
+import type { PersonaView, AgentAssignments, AgentComparisons, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AssignmentListing, Learning } from "../utils/assignments";
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -82,8 +82,4 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   conversation: (session: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(session)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
   conversationTrace: (session: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(session)}/trace`),
-  /** The Director's decision on a proposal: accepted (its file written in the instance's repository) or refused (409: decided, or the
-   * file changed since it was proposed). */
-  decide: (id: string, proposal: number, accept: boolean) =>
-    gateway<AgentProposal>(`/api/agents/${encodeURIComponent(id)}/proposals/${proposal}/${accept ? "accept" : "refuse"}`, { method: "POST" }),
 });

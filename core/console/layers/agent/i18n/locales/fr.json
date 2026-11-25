@@ -16,7 +16,6 @@
       "windowAll": "Coûts : tout",
       "comparison": "Comparaison",
       "instructions": "Instructions",
-      "learning": "Apprentissage",
       "learn": "Apprendre de ses missions"
     },
     "tab": {
@@ -27,8 +26,7 @@
       "documents": "Documents · {n}",
       "costs": "Coûts",
       "comparison": "Comparaison · {n}",
-      "instructions": "Instructions",
-      "learning": "Apprentissage · {n}"
+      "instructions": "Instructions"
     },
     "tabHint": {
       "assignments": "chacune avec la version de l'agent dont elle est née",
@@ -38,8 +36,7 @@
       "documents": "les documents que l'agent garde : les consulter, les éditer, l'interroger",
       "costs": "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution",
       "comparison": "les agents de chacun de ses postes, comparés sur les missions du poste",
-      "instructions": "ce qu'est l'agent, ajouté au prompt système de Claude Code",
-      "learning": "ce que ses relectures ont proposé, contre son fichier d'aujourd'hui"
+      "instructions": "ce qu'est l'agent, ajouté au prompt système de Claude Code"
     },
     "among": {
       "version": "Depuis sa version",
@@ -51,23 +48,6 @@
       "d30": "30 jours",
       "d90": "90 jours",
       "all": "Tout"
-    },
-    "changed": {
-      "instructions": "instructions",
-      "skills": "skills",
-      "allowed_tools": "outils permis",
-      "disallowed_tools": "outils interdits"
-    },
-    "proposal": {
-      "newVersion": "Nouvelle version : {changes}",
-      "sameVersion": "Même version : ni ses instructions ni ses permissions ne changent",
-      "accepted": "acceptée",
-      "refused": "refusée",
-      "waiting": "en attente du Directeur",
-      "title": "Proposition {id}",
-      "written": "Son fichier est écrit dans le dépôt de l'instance : committez-le. Ses prochaines missions naissent de lui.",
-      "accept": "Accepter",
-      "refuse": "Refuser"
     },
     "outcome": {
       "success": "{n} réussie | {n} réussies",
@@ -199,8 +179,7 @@
       "help": "Votre demande ouvre un suivi dans l'instance, où vous êtes mené : un agent y relit les missions choisies et propose une nouvelle version du fichier. Rien ne change sans votre décision.",
       "among": "Les missions à relire",
       "howMany": "Combien",
-      "howManyHelp": "les plus récentes, de 1 à 100",
-      "reviews": "Relectures"
+      "howManyHelp": "les plus récentes, de 1 à 100"
     },
     "rail": {
       "persona": "Persona",
@@ -272,7 +251,6 @@
       "noAssignmentYet": "Aucune mission ne l'a encore joué.",
       "noVersion": "Pas encore de version : une version naît avec une mission.",
       "noComparison": "Rien à comparer : il ne tient aucun poste de handler.",
-      "noProposal": "Aucune proposition : « Faire évoluer › Apprendre de ses missions » fait relire ses missions à l'agent RH, qui en propose une.",
       "noInstructions": "Aucune instruction : Claude Code tel qu'il est.",
       "conversation": "Conversation avec {name}",
       "discussion": "Avec le steward · à propos de {name}",

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { COST_WINDOWS, agentProposalDecision, agentProposalMakes, agentTabs, comparedOutcomes, costBars, costDays, costWindows, learningAmong, runBars } from "./assignments.ts";
+import { COST_WINDOWS, agentTabs, comparedOutcomes, costBars, costDays, costWindows, learningAmong, runBars } from "./assignments.ts";
 import { askLabel, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
 import { skillAgents, skillProblem, skillState, skillUpdate, skillUse } from "./agentSkills.ts";
 import { libraryTabs, sourceLine } from "./library.ts";
@@ -52,21 +52,13 @@ test("how the assignments ended agrees with each number, at 0, 1 and 2; an outco
 });
 
 test("the tabs, the views, the choices and the windows are said in the reader's language, from their keys", () => {
-  assert.deepEqual(agentTabs(3, 2, 1, 4, 5, 6, 7, en).map((t) => t.label), ["Missions · 3", "Delegations · 5", "Versions · 2", "Skills · 6", "Documents · 7", "Costs", "Comparison · 1", "Instructions", "Learning · 4"]);
-  assert.match(agentTabs(0, 0, 0, 0, 0, 0, 0, en)[0]!.hint, /^each with the version of the agent/);
+  assert.deepEqual(agentTabs(3, 2, 1, 5, 6, 7, en).map((t) => t.label), ["Missions · 3", "Delegations · 5", "Versions · 2", "Skills · 6", "Documents · 7", "Costs", "Comparison · 1", "Instructions"]);
+  assert.match(agentTabs(0, 0, 0, 0, 0, 0, en)[0]!.hint, /^each with the version of the agent/);
   assert.deepEqual(learningAmong(en).map((a) => a.label), ["Since its version", "The latest", "All"]);
   assert.deepEqual(learningAmong(fr).map((a) => a.label), ["Depuis sa version", "Les dernières", "Toutes"]);
   assert.deepEqual(costWindows(en).map((w) => w.label), ["7 days", "30 days", "90 days", "All"]);
   assert.deepEqual(costWindows(fr).map((w) => w.label), ["7 jours", "30 jours", "90 jours", "Tout"]);
   assert.equal(costWindows(en).length, COST_WINDOWS.length);
-});
-
-test("a proposal says what it makes and what the Director decided, in the reader's language", () => {
-  assert.equal(agentProposalMakes({ version: true, changes: ["instructions", "disallowed_tools", "other"] }, en), "New version: instructions, disallowed tools, other");
-  assert.match(agentProposalMakes({ version: false, changes: [] }, en), /^Same version/);
-  assert.deepEqual(agentProposalDecision("", en), { label: "waiting for the Director", tone: "warn" });
-  assert.equal(agentProposalDecision("accepted", en).label, "accepted");
-  assert.equal(agentProposalDecision("refused", fr).label, "refusée");
 });
 
 test("a document's mode, size, last edit and question are said in the reader's language", () => {

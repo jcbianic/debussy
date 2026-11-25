@@ -53,25 +53,27 @@ def test_an_agent_is_created_in_an_instance_only(world, tmp_path):
 
 
 def test_a_pull_writes_the_agent_at_an_emitted_id_under_the_template_it_comes_from(world):
-    pulled = world.assignments.templates.pull("hr", DIRECTOR)
-    assert is_issued(pulled.agent) and world.registry.known(pulled.agent, "agent") and pulled.id == "hr"
+    pulled = world.assignments.templates.pull("archivist", DIRECTOR)
+    assert is_issued(pulled.agent) and world.registry.known(pulled.agent, "agent") and pulled.id == "archivist"
     written = (agents_of(world) / f"{pulled.agent}.toml").read_text()
-    assert written.startswith('template = "hr"\n') and not (agents_of(world) / "hr.toml").exists()
-    assert [(t.id, t.state, t.agent) for t in world.assignments.templates.list() if t.id == "hr"] == [("hr", "pulled", pulled.agent)]
-    assert refusal(lambda: world.assignments.templates.pull("hr", DIRECTOR)) == (Kind.REFUSED, "EXISTS")  # the same template, twice
+    assert written.startswith('template = "archivist"\n') and not (agents_of(world) / "archivist.toml").exists()
+    assert [(t.id, t.state, t.agent) for t in world.assignments.templates.list() if t.id == "archivist"] == [
+        ("archivist", "pulled", pulled.agent)
+    ]
+    assert refusal(lambda: world.assignments.templates.pull("archivist", DIRECTOR)) == (Kind.REFUSED, "EXISTS")  # the same template, twice
 
 
 def test_a_refused_pull_names_the_agent_that_already_comes_from_the_template(world):
-    pulled = world.assignments.templates.pull("hr", DIRECTOR)
+    pulled = world.assignments.templates.pull("archivist", DIRECTOR)
     with pytest.raises(DomainError) as e:
-        world.assignments.templates.pull("hr", DIRECTOR)
+        world.assignments.templates.pull("archivist", DIRECTOR)
     assert pulled.agent in e.value.why
 
 
 def test_an_id_is_never_a_template_s_word_nor_a_file_that_is_there(world, monkeypatch):
     from debussy.ids import Ids
 
-    drawn = iter(["hr", "p3d9ra", "p3d9ra", "k7m2qx"])  # a word of a template, a taken id, its twin, then a free one
+    drawn = iter(["archivist", "p3d9ra", "p3d9ra", "k7m2qx"])  # a word of a template, a taken id, its twin, then a free one
     agents_of(world).mkdir()
     (agents_of(world) / "p3d9ra.toml").write_text('instructions = "à la main"\n')
     registry = Ids(world.ledger, draw=lambda: next(drawn))
@@ -99,16 +101,16 @@ def test_a_file_at_a_word_is_refused_with_its_reason_and_a_reference_to_what_is_
     [listed] = world.assignments.agents().agents
     assert listed.id == "ravel" and "n'a pas émis cet id" in listed.error and "ravel" not in world.assignments.declared()
     assert refusal(lambda: world.assignments.resolve("ravel"))[0] == Kind.INVALID  # neither a registered id nor a template's word
-    assert world.assignments.resolve("hr") == "hr"  # a template's word still names the generic agent
+    assert world.assignments.resolve("archivist") == "archivist"  # a template's word still names the generic agent
     emitted = world.assignments.create(NewAgent(name="Ravel"), DIRECTOR).id
     assert world.assignments.resolve(emitted) == emitted
 
 
 def test_a_hand_written_file_is_adopted_by_no_template_either(world):
     agents_of(world).mkdir()
-    (agents_of(world) / "p3d9ra.toml").write_text('template = "hr"\ninstructions = "Écrit à la main."\n')
-    assert world.assignments.resolve("hr") == "hr"  # not the agent from hr: it is not one
-    world.assignments.templates.pull("hr", DIRECTOR)  # so hr may still be pulled
+    (agents_of(world) / "p3d9ra.toml").write_text('template = "archivist"\ninstructions = "Écrit à la main."\n')
+    assert world.assignments.resolve("archivist") == "archivist"  # not the agent from archivist: it is not one
+    world.assignments.templates.pull("archivist", DIRECTOR)  # so archivist may still be pulled
 
 
 def test_a_file_named_by_a_word_is_still_read_until_the_ids_are_issued(world):

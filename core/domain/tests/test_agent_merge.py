@@ -1,4 +1,4 @@
-"""`Assignments.merge`: the assignments of an agent move under another, sessions, threads and decided proposals with them, in one
+"""`Assignments.merge`: the assignments of an agent move under another, sessions and threads with them, in one
 transaction, and the source's file goes. Through `Assignments`, on the world's ledger and a FakeAgent; owners are made up."""
 
 import pytest
@@ -104,19 +104,12 @@ def test_a_source_with_no_file_is_allowed(world):
     assert not done.file_deleted and done.assignments == [1] and (folder / f"{DST}.toml").exists()
 
 
-def test_decided_proposals_and_learnings_follow_the_agent(world):
+def test_an_old_learning_owned_by_the_source_stays_as_history(world):
     files(world, SRC, DST, "hr")
     rest(world, born(world, "w-1"))
-    world.assignments.birth("learning", Birth(role="hr", owner=f"agent:{SRC}"))
-    learning = world.assignments.owned(f"agent:{SRC}").assignments[0]
-    world.ledger.db.execute(
-        "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why, decision, decided_at) VALUES (?, ?, 't', 'f', 'w', 'refused', 't')",
-        (SRC, learning.id),
-    )
-    done = merge(world)
-    assert done.proposals == 1
-    assert column(world, "SELECT 1 FROM agent_proposals WHERE agent = ?", SRC) == []
-    assert column(world, "SELECT owner_ref FROM assignments WHERE owner_kind = 'agent'") == [(DST,)]
+    world.assignments.birth("learning", Birth(role="hr", owner=f"agent:{SRC}"))  # what a learning was, before it became a request
+    merge(world)
+    assert column(world, "SELECT owner_ref FROM assignments WHERE owner_kind = 'agent'") == [(SRC,)]
 
 
 def test_the_merge_is_written_to_the_journal_of_dst_only_when_something_moved(world):
@@ -272,18 +265,6 @@ def test_a_post_src_holds_is_refused_and_listed(world):
     assert (kind, code) == (Kind.REFUSED, "POSTED") and "Poste B" in why and "Un" in why
 
 
-def test_an_undecided_proposal_is_refused_and_numbered(world):
-    files(world, SRC, DST, "hr")
-    rest(world, born(world, "w-1"))
-    world.assignments.birth("learning", Birth(role="hr", owner=f"agent:{SRC}"))
-    learning = world.assignments.owned(f"agent:{SRC}").assignments[0]
-    world.ledger.db.execute(
-        "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why) VALUES (?, ?, 't', 'f', 'w')", (SRC, learning.id)
-    )
-    kind, code, why = refused(world)
-    assert (kind, code) == (Kind.REFUSED, "PROPOSAL") and "1" in why and "proposition" in why
-
-
 def test_documents_src_keeps_are_refused_and_listed(world):
     folder = files(world, SRC, DST)
     (folder / f"{SRC}.toml").write_text('owns = ["repo:docs/architecture/"]\n[persona]\nname = "A"\n')
@@ -297,20 +278,3 @@ def test_several_obstacles_give_one_refusal_with_the_code_of_the_first(world):
     born(world, "w-1")
     kind, code, why = refused(world)
     assert (kind, code) == (Kind.REFUSED, "BUSY") and "repo:docs/architecture" in why and "run" in why
-
-
-def test_a_proposal_that_came_after_the_first_check_is_refused_in_the_transaction(world, monkeypatch):
-    files(world, SRC, DST)
-    rest(world, born(world, "w-1", thread="talk"))
-    real = world.assignments.archive
-
-    def late(key, caller, reason=""):  # the put aside: after the first check, before the transaction
-        world.ledger.db.execute(
-            "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why) VALUES (?, 1, 't', 'f', 'w')", (SRC,)
-        )
-        return real(key, caller, reason)
-
-    monkeypatch.setattr(world.assignments, "archive", late)
-    with pytest.raises(DomainError) as e:
-        merge(world)
-    assert e.value.code == "PROPOSAL" and column(world, "SELECT role FROM assignments") == [(SRC,)]

@@ -4,8 +4,6 @@
                              what is opened of it is a brick above's (ADR 0042, D8)
   converse(id, text, caller) the Director talks with an agent, in its conversations (`talk-<id>`…): an assignment of its role owned by the
                              Director, working in the instance's repository (ADR 0050); the Director's act, not while paused
-  propose(file, why, caller) a learning's session proposes the file of the agent it studies, kept for the Director to decide
-  decide(id, n, accept)      the Director accepts it (its file written in the instance's repository) or refuses it
   relieve(key, req, why)     a relief relieved: a new assignment born, told the text and what waited; the former one archived
   tell(req, caller)          a message to an agent, by its name; with a birth, the agent of that name, role and owner, born first if
                              there is none (then its first session started with its brief and the message); told through its current
@@ -25,8 +23,7 @@
   agents()                   every agent declared, by the instance, or played, or at a post, each completed, with its
                              assignments and what they cost, its department; the posts (a read of files: not for a page that polls)
   agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, how many
-                             posts it holds compare (`counts`, no comparison read: `compared` has that), its learnings and what they proposed against its file now (a read of
-                             the bricks above's)
+                             posts it holds compare (`counts`, no comparison read: `compared` has that) (a read of the bricks above's)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
   skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads the
                              streams of its live runs and of those ended since the last read: never polled)
@@ -38,8 +35,8 @@
   report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
                              current session of its owner, in the name of the delegation's session; an owner with no session (one
                              that owns before it speaks: the Instance Steward) is told nothing
-  merge(source, into, caller, apply=)  the Director's: an agent merged into another: its assignments, their sessions, its threads about it,
-                             its decided proposals and its learnings take the other's id in one transaction, its open threads put aside first
+  merge(source, into, caller, apply=)  the Director's: an agent merged into another: its assignments, their sessions, its threads about it
+                             take the other's id in one transaction, its open threads put aside first
                              (`archive`), its file deleted after; the id stays in the registry, `assignments.agent` keeps the provenance
   terms(owner, role)         what an assignment (`assignment:<id>`) says at each launch of one of its sessions' runs (`LaunchTerms`): when
                              its sessions give way to a new one (its threshold, its post's else its model's else the instance's
@@ -76,7 +73,7 @@ from debussy.agent.documents import Documents
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, FORMER, Agent, Persona
 from debussy.agent.library import Library
-from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
+from debussy.agent.model import AssignmentEntry, Listed
 from debussy.agent.personas import Personas
 from debussy.agent.store import AssignmentStore
 from debussy.agent.templates import Templates
@@ -92,7 +89,6 @@ from debussy.agent.views import (
     AgentMerge,
     AgentPersona,
     AgentPost,
-    AgentProposal,
     AgentRecruit,
     AgentVersion,
     AgentView,
@@ -603,79 +599,15 @@ class Assignments:
         )
         return self.tell(AssignmentTell(name=name, text=text, birth=birth, files=list(files)), caller)
 
-    def propose(self, file: str, why: str, caller: Caller) -> AgentProposal:
-        """A new version of the file of the agent a learning studies, proposed by that learning's session (the caller: the agent is
-        derived, never claimed), kept for the Director to decide: `file` whole, as `agents/<id>.toml` would be, and `why`. Refused to
-        anyone but a learning; INVALID when the file does not read as an agent, or says no why."""
-        if not why.strip():
-            raise invalid("WHY", "dites pourquoi : --why, ce que la proposition change et d'où vient chaque leçon")
-        a = self._learning(caller)
-        id = a.entry.owner.ref
-        if self._parsed(id, file) is None:
-            raise invalid("BAD_AGENT", "la proposition : un fichier vide ne déclare rien")
-        assert a.entry.id is not None
-        entry = ProposalEntry(agent=id, assignment=a.entry.id, proposed_at=self._clock(), file=file, why=why.strip(), base=self._file(id))
-        with self._lock, self._store.transaction():
-            kept = self._store.propose(entry)
-        [shown] = self._proposals(id, [kept], {a.entry.id: self._view(a)})
-        return shown
-
-    def decide(self, id: str, proposal: int, accept: bool, caller: Caller = DIRECTOR) -> AgentProposal:
-        """The Director's decision on what a learning of `id` proposed (ADR 0042, D8): accepted, its file is written in the instance's
-        repository (`agents/<id>.toml`, left for the instance to commit) and the next assignment of `id` is born of it; refused, nothing
-        is written. Refused to a session, to a proposal already decided, and to an acceptance when the file changed since it was
-        proposed (it would undo what the learning never read), when the proposal no longer reads, or when no instance runs."""
-        if caller.kind != "director":
-            raise refused("DIRECTOR", "seul le Directeur décide d'une proposition (ADR 0042, D8)")
-        d.checked_agent(id)
-        with self._lock:
-            found = next((p for p in self._store.proposals(id) if p.id == proposal), None)
-        if found is None:
-            raise not_found("PROPOSAL", f"pas de proposition {proposal} pour l'agent {id!r}")
-        if found.decision:
-            raise refused("DECIDED", f"la proposition {proposal} est déjà {'acceptée' if found.decision == 'accepted' else 'refusée'}")
-        if accept:
-            self._accepted(id, found)
-        with self._lock, self._store.transaction():
-            if not self._store.decide(proposal, "accepted" if accept else "refused", self._clock()):
-                raise refused("DECIDED", f"la proposition {proposal} vient d'être décidée")
-        return self._shown_proposal(id, proposal)
-
-    def _accepted(self, id: str, p: ProposalEntry) -> None:
-        """The file `p` proposes written as the agent's, once what it was proposed over is still there and it still reads."""
-        if self._agents is None:
-            raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
-        if self._file(id) != p.base:
-            raise refused(
-                "CHANGED",
-                f"{AGENTS}/{id}.toml a changé depuis la proposition : l'accepter défairait ce que la relecture n'a pas lu ;"
-                " refusez-la, et relancez l'apprentissage",
-            )
-        try:
-            self._parsed(id, p.file)
-        except DomainError as e:
-            raise refused("BAD_AGENT", e.why) from None
-        self._agents.mkdir(parents=True, exist_ok=True)
-        (self._agents / f"{id}.toml").write_text(p.file)
-
-    def _shown_proposal(self, id: str, proposal: int) -> AgentProposal:
-        """The proposal `proposal` of `id`, as the agent's page shows it."""
-        learnings = {x.id: x for x in self.owned(learning.owner(id)).assignments}
-        with self._lock:
-            [p] = [p for p in self._store.proposals(id) if p.id == proposal]
-        [shown] = self._proposals(id, [p], learnings)
-        return shown
-
     def merge(self, source: str, into: str, caller: Caller = DIRECTOR, apply: bool = False) -> AgentMerge:
         """The agent `source` merged into `into`: the open assignments of `source` that hold a thread, and the discussions
         about it, are put aside (`archive`: no run is stopped); then, in one transaction, its assignments, their sessions, the threads
-        `about:<source>`, its decided proposals and its learnings take `into`, and a line `merged` is written on `agent:<into>` when
+        `about:<source>`, take `into`, and a line `merged` is written on `agent:<into>` when
         something moved; then its file is deleted, if it has one. `assignments.agent`, the provenance, and the id in the registry stay.
 
         Refused, in this order, in both modes: to anyone but the Director (DIRECTOR_ONLY), the same agent twice (INVALID SAME), an unknown
         one (NOT_FOUND UNKNOWN), `into` with no file (NO_FILE), a `source` that is a template's word (TEMPLATE), then, in one refusal that
-        lists them all under the code of the first, a run going or a message waiting (BUSY), a post held (POSTED), an undecided proposal
-        (PROPOSAL), documents kept (OWNS); BUSY and PROPOSAL are checked again inside the transaction. Nothing is written when refused."""
+        lists them all under the code of the first, a run going or a message waiting (BUSY), a post held (POSTED), documents kept (OWNS); BUSY is checked again inside the transaction. Nothing is written when refused."""
         source, into = source.strip(), into.strip()
         self._merge_allowed(source, into, caller)
         fixed = self._fixed(source)  # what files and the bricks above say, read with the lock released
@@ -697,10 +629,10 @@ class Assignments:
                 self._mergeable(source)  # the facts again, under the write lock of the ledger
                 self._blocked(source, fixed)
                 free = [self._view(a) for a in self._store.listed(role=source, archived=False) if not a.entry.thread]
-                ids, proposals, learnings = self._store.merge(source, into)
+                ids = self._store.merge(source, into)
                 sessions = self._sessions.recast(source, into)
-                if ids or sessions or proposals or learnings:
-                    data = {"from": source, "assignments": str(len(ids)), "sessions": str(sessions), "proposals": str(proposals)}
+                if ids or sessions:
+                    data = {"from": source, "assignments": str(len(ids)), "sessions": str(sessions)}
                     self._journal.write(
                         Entry(
                             owner=f"agent:{into}",
@@ -717,7 +649,6 @@ class Assignments:
                     into_name=names[into],
                     assignments=ids,
                     sessions=sessions,
-                    proposals=proposals,
                     retired=retired,
                     open=free,
                     file_deleted=deleted,
@@ -759,17 +690,15 @@ class Assignments:
 
     def _blocked(self, source: str, fixed: Mapping[str, str]) -> None:
         """Refused, once, with every obstacle to merging `source`, under the code of the first: BUSY (a run going or a message waiting, at
-        `source`, under its threads or below), then those `fixed` says (POSTED), PROPOSAL (not decided), then OWNS. Under the lock."""
+        `source`, under its threads or below), then those `fixed` says (POSTED), then OWNS. Under the lock."""
         found = dict(fixed)
         roots = [f"assignment:{a.entry.id}" for a in [*self._store.listed(role=source), *self._store.listed(thread=f"about:{source}")]]
         working = [a.entry.name for k in self._below(roots) if not self._at_rest(k, (a := self._need(k)).entry.role)]
         if working:
             found["BUSY"] = f"{', '.join(working)} travaille ou a un message en attente : attendez la fin de ses runs, ou arrêtez-les"
-        if undecided := [str(p.id) for p in self._store.proposals(source) if not p.decision]:
-            found["PROPOSAL"] = f"des propositions attendent le Directeur : {', '.join(undecided)} ; décidez-en d'abord"
         if found:
-            first = next(code for code in ("BUSY", "POSTED", "PROPOSAL", "OWNS") if code in found)
-            why = " ; ".join(found[code] for code in ("BUSY", "POSTED", "PROPOSAL", "OWNS") if code in found)
+            first = next(code for code in ("BUSY", "POSTED", "OWNS") if code in found)
+            why = " ; ".join(found[code] for code in ("BUSY", "POSTED", "OWNS") if code in found)
             raise refused(first, f"{source} ne se fusionne pas encore : {why}")
 
     def _mergeable(self, source: str) -> None:
@@ -908,9 +837,6 @@ class Assignments:
             of.setdefault(s.owner, []).append(s)
         versions = d.numbered(lineage)
         now = d.fingerprint((mine or Agent(id)).kept()) if mine and not error else ""
-        learnings = self.owned(learning.owner(id)).assignments
-        with self._lock:
-            proposed = self._store.proposals(id)
         mine_ = [a for a in talked if a.entry.owner.kind == "director"]
         elsewhere = [a for a in talked if a.entry.owner.kind not in ("director", "assignment")]
         personas = self.agent_names({id})
@@ -921,7 +847,6 @@ class Assignments:
         every = self._named(every, owners)
         places = {k: owners[k] for k in {c.owner for c in every} if k in owners} if elsewhere else {}
         about = self._discussions(id, names)
-        shown_proposals = [*self._proposals(id, proposed, {x.id: x for x in learnings})]
         count = sum(n for _, _, n, _, _ in lineage)
         return AgentDetail(
             agent=known.view(id, count, sum(c for *_, c in lineage), self._missing(mine)),
@@ -930,20 +855,16 @@ class Assignments:
             counts=AgentCounts(
                 missions=count,
                 versions=len(versions),
-                proposals=len(shown_proposals),
-                reviews=len(learnings),
                 comparisons=len(self._works(id, owners=False)),
                 given=given,
                 received=received,
             ),
-            learnings=learnings,
             conversations=every,
             places=places,
             conversation=live(talks),
             discussions=about,
             discussion=live(about),
             file=self._file(id),
-            proposals=shown_proposals,
         )
 
     def agent_assignments(self, id: str, among: str = "own", limit: int = 50, offset: int = 0) -> AgentAssignments:
@@ -1325,73 +1246,12 @@ class Assignments:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         return path.read_text() if path is not None and path.is_file() else ""
 
-    def _parsed(self, id: str, text: str) -> Agent | None:
-        """The agent a file's text declares (a proposal's, or the one it is read against); None for no text; INVALID when it does not
-        read."""
-        if not text.strip():
-            return None
-        try:
-            return identity.parse(id, tomllib.loads(text), "la proposition")
-        except tomllib.TOMLDecodeError as e:
-            raise invalid("BAD_AGENT", f"la proposition : {e}") from None
-
     def _seen(self, ref: str) -> str:
         """A reference to an agent read as the agent it names; as given when it is ambiguous (a read does not fail for it)."""
         try:
             return self.resolve(ref) if ref else ref
         except DomainError:
             return ref
-
-    def _learning(self, caller: Caller) -> Listed:
-        """The learning the calling session plays (an assignment of `hr` owned by `agent:<id>`); refused to anyone else."""
-        no = refused("LEARNING", "seule une affectation qui apprend propose une version d'un agent (debussy agent learn, ADR 0042, D8)")
-        if caller.kind != "session":
-            raise no
-        owner = self._sessions.get(caller.ref).session.owner
-        with self._lock:
-            a = self._store.assignment(owner) if owner.startswith("assignment:") else None
-        if a is None or a.entry.owner.kind != learning.LEARNING or a.entry.role != self._seen(learning.HR):
-            raise no
-        return a
-
-    def _proposals(self, id: str, proposed: Sequence[ProposalEntry], learnings: Mapping[int, AssignmentView]) -> Sequence[AgentProposal]:
-        """What the learnings of `id` proposed: one the Director has not decided against its file now, one decided against the file it
-        was proposed over (what it changed, or would have); the diff, and what it changes of what makes a version of the agent as
-        the instance declares it (a file that does not read now is said, and changes nothing)."""
-        mine, _ = self._declarations(id)
-        file, base = self._file(id), Agent(id)
-        shown = []
-        for p in proposed:
-            assert p.id is not None
-            against = p.base if p.decision else file
-            try:
-                agent, error = self._parsed(id, p.file), ""
-            except DomainError as e:  # it read when proposed: the grammar changed since
-                agent, error = None, e.why
-            try:
-                was = (self._parsed(id, against) or base).kept()
-            except DomainError:  # the file it is read against does not read: the agent as declared now
-                was = (mine or base).kept()
-            changes = d.changed(was, (agent or base).kept()) if agent is not None else []
-            a = learnings.get(p.assignment)
-            shown.append(
-                AgentProposal(
-                    id=p.id,
-                    assignment=f"assignment:{p.assignment}",
-                    assignment_name=a.label if a else f"assignment:{p.assignment}",
-                    session=a.current if a else None,
-                    proposed_at=p.proposed_at,
-                    why=p.why,
-                    file=p.file,
-                    diff=learning.diff(against, p.file, f"{AGENTS}/{id}.toml"),
-                    changes=changes,
-                    version=bool(changes),
-                    error=error,
-                    decision=p.decision,
-                    decided_at=p.decided_at,
-                )
-            )
-        return shown
 
     def _compare(self, work: PostWork) -> PostComparison:
         """A post's agents compared on the assignments of its owners: its holders in its order, then the agents it no longer holds

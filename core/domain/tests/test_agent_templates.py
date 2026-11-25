@@ -26,48 +26,45 @@ def agents_of(world):
 
 def test_the_package_carries_a_template_for_each_role_the_core_declares_and_each_reads_as_an_agent(world):
     listed = world.assignments.templates.list()
-    assert len(listed) == 8 and {"hr", "instance-steward"} <= {t.id for t in listed}
+    assert len(listed) == 7 and {"archivist", "instance-steward"} <= {t.id for t in listed}
     assert {t.state for t in listed} == {"to_pull"}
     for t in listed:
         id = world.assignments.templates.pull(t.id, DIRECTOR).agent
         agent = parse_agent(id, tomllib.loads((agents_of(world) / f"{id}.toml").read_text()), id)
         assert agent.instructions or agent.brief  # the copy reads as an agent: its `template` is only where it comes from
     assert {t.state for t in world.assignments.templates.list()} == {"pulled"}
-    hr_id = next(t.agent for t in world.assignments.templates.list() if t.id == "hr")
-    hr = parse_agent(hr_id, tomllib.loads((agents_of(world) / f"{hr_id}.toml").read_text()), hr_id)
-    assert "Bash(debussy agent propose *)" in (hr.allowed_tools or ())
 
 
 def test_a_pull_copies_the_template_under_an_emitted_id_and_is_refused_over_a_file_to_a_session_and_for_an_unknown_template(world):
     t = world.assignments.templates
-    assert refusal(lambda: t.pull("hr", Caller("session", "s1"))) == (Kind.REFUSED, "DIRECTOR")
+    assert refusal(lambda: t.pull("archivist", Caller("session", "s1"))) == (Kind.REFUSED, "DIRECTOR")
     assert not agents_of(world).exists()  # nothing written without the Director's act
-    pulled = t.pull("hr", DIRECTOR)
+    pulled = t.pull("archivist", DIRECTOR)
     assert pulled.state == "pulled"
     written = (agents_of(world) / f"{pulled.agent}.toml").read_text()
-    assert written == 'template = "hr"\n' + (Path(agent_brick.__file__).parent / "templates" / "hr.toml").read_text()
-    assert refusal(lambda: t.pull("hr", DIRECTOR)) == (Kind.REFUSED, "EXISTS")
+    assert written == 'template = "archivist"\n' + (Path(agent_brick.__file__).parent / "templates" / "archivist.toml").read_text()
+    assert refusal(lambda: t.pull("archivist", DIRECTOR)) == (Kind.REFUSED, "EXISTS")
     assert [f.name for f in agents_of(world).glob("*.toml")] == [f"{pulled.agent}.toml"]
     assert refusal(lambda: t.pull("ravel", DIRECTOR)) == (Kind.NOT_FOUND, "NO_TEMPLATE")
 
 
 def test_a_pull_without_an_instance_is_refused(world, tmp_path):
     bare = agent_brick.wire(world.ledger, Settings(home=None, runtime=tmp_path), world.sessions)
-    assert refusal(lambda: bare.templates.pull("hr", DIRECTOR)) == (Kind.REFUSED, "NO_INSTANCE")
+    assert refusal(lambda: bare.templates.pull("archivist", DIRECTOR)) == (Kind.REFUSED, "NO_INSTANCE")
     assert bare.templates.cited() == [] and bare.unfilled() == []
 
 
 def test_the_diff_shows_the_files_gap_with_the_template_line_by_line(world):
     t = world.assignments.templates
-    assert refusal(lambda: t.diff("hr")) == (Kind.NOT_FOUND, "NO_FILE")
-    id = t.pull("hr", DIRECTOR).agent
-    assert t.diff("hr") == []
+    assert refusal(lambda: t.diff("archivist")) == (Kind.NOT_FOUND, "NO_FILE")
+    id = t.pull("archivist", DIRECTOR).agent
+    assert t.diff("archivist") == []
     path = agents_of(world) / f"{id}.toml"
-    path.write_text(path.read_text().replace("Tu es l'agent RH de Debussy.", "Tu es RH."))
-    lines = t.diff("hr")
+    path.write_text(path.read_text().replace("Tu es l'archiviste de l'instance", "Tu es l'archiviste"))
+    lines = t.diff("archivist")
     assert lines[:2] == [f"--- agents/{id}.toml", f"+++ agents/{id}.toml (template)"]
-    assert any(x.startswith("-Tu es RH. Le Directeur") for x in lines)
-    assert any(x.startswith("+Tu es l'agent RH de Debussy. Le Directeur") for x in lines)
+    assert any(x.startswith("-Tu es l'archiviste : tu es prévenu") for x in lines)
+    assert any(x.startswith("+Tu es l'archiviste de l'instance : tu es prévenu") for x in lines)
     assert refusal(lambda: t.diff("ravel")) == (Kind.NOT_FOUND, "NO_TEMPLATE")
 
 
@@ -75,12 +72,12 @@ def test_the_commands_the_files_cite_are_read_with_their_words_and_options(world
     agents_of(world).mkdir()
     (agents_of(world) / "lead.toml").write_text(
         'allowed_tools = ["Bash(debussy session show *)"]\n'
-        'instructions = """Lance `debussy session trace --name 3 --file x` puis\ndebussy agent propose --why "…" --file -\nDebussy et debussy.toml ne comptent pas."""\n'
+        'instructions = """Lance `debussy session trace --name 3 --file x` puis\ndebussy agent show --name x\nDebussy et debussy.toml ne comptent pas."""\n'
     )
     assert [(c.agent, c.words, c.options) for c in world.assignments.templates.cited()] == [
         ("lead", ["session", "show"], []),
         ("lead", ["session", "trace"], ["--name", "--file"]),
-        ("lead", ["agent", "propose"], ["--why", "--file"]),
+        ("lead", ["agent", "show"], ["--name"]),
     ]
 
 
@@ -88,11 +85,11 @@ def test_an_agent_that_holds_a_post_with_no_file_is_unfilled_with_the_template_t
     def post(agent, post, scope="b:1"):
         return AgentPost(agent=agent, scope=scope, scope_name="B", post=post, function="f", weight=1, share=100)
 
-    posts = [post("hr", "Poste"), post("hr", "Poste", "b:2"), post("ravel", "Poste")]
+    posts = [post("archivist", "Poste"), post("archivist", "Poste", "b:2"), post("ravel", "Poste")]
     a = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: posts)
     [u] = a.unfilled()  # ravel has no template: nothing to pull for it
-    assert (u.agent, u.posts) == ("hr", ["Poste (B)", "Poste (B)"])
-    a.templates.pull("hr", DIRECTOR)
+    assert (u.agent, u.posts) == ("archivist", ["Poste (B)", "Poste (B)"])
+    a.templates.pull("archivist", DIRECTOR)
     assert a.unfilled() == []
 
 
@@ -147,12 +144,12 @@ def test_a_file_that_names_its_template_is_the_template_s_pulled_agent_whatever_
 
 def test_the_diff_of_a_template_reads_the_file_that_comes_from_it_without_its_template_line(world):
     t = world.assignments.templates
-    path = agents_of(world) / f"{t.pull('hr', DIRECTOR).agent}.toml"
+    path = agents_of(world) / f"{t.pull('archivist', DIRECTOR).agent}.toml"
     path.rename(agents_of(world) / "freud.toml")
-    assert t.diff("hr") == []  # the line `template = "hr"` is where the file comes from, not a gap
+    assert t.diff("archivist") == []  # the line `template = "archivist"` is where the file comes from, not a gap
     freud = agents_of(world) / "freud.toml"
     freud.write_text(freud.read_text() + "\n# à moi\n")
-    lines = t.diff("hr")
+    lines = t.diff("archivist")
     assert lines[0] == "--- agents/freud.toml" and "+# à moi" not in lines and any(x.startswith("-# à moi") for x in lines)
 
 
@@ -347,7 +344,7 @@ def test_a_file_that_is_no_agent_is_refused_before_anything_is_written(instance,
         "notoml": "instructions = = no",
         "tests": 'instructions = "x"\n\n[[test]]\nname = "t"\n',
         "routine": 'instructions = "x"\nroutine = "daily"\n',
-        "stamped": 'template = "hr"\ninstructions = "x"\n',
+        "stamped": 'template = "archivist"\ninstructions = "x"\n',
     }
     for word, text in bad.items():
         (remote / "agents" / f"{word}.toml").write_text(text)
