@@ -1098,6 +1098,8 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .srv__facts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--sk-ink2); }
 .srv__fact { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .srv__fact[data-tone="bad"] { color: var(--sk-bad); }
+.srv__fact[data-tone="warn"] { color: var(--sk-warn); }
+.srv__other { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; }
 .srv__progress { width: 96px; height: 4px; appearance: none; border: 0; border-radius: 2px; background: var(--sk-line); overflow: hidden; }
 .srv__progress::-webkit-progress-bar { background: var(--sk-line); }
 .srv__progress::-webkit-progress-value { background: var(--sk-accent-fill); }

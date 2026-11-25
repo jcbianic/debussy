@@ -15,3 +15,16 @@ export const cardServerPeriod = (state: string | undefined): number => (state ==
  * commits ahead, the files modified, else 0); none without a drift. The words are the page's, by key. */
 export const cardServerBadge = (drift: { gap: string; ahead?: number | null; modified: number } | null | undefined): { key: string; tone: "ok" | "warn"; n: number } | null =>
   drift ? { key: drift.gap, tone: drift.gap === "at" ? "ok" : "warn", n: drift.gap === "ahead" ? (drift.ahead ?? 0) : drift.gap === "modified" ? drift.modified : 0 } : null;
+
+/** The minutes left before the automatic stop of a server that ends at `until` (a stamp), seen at `now` (ms): rounded up, and `soon` at 5
+ * or less; none when `until` is not known. Past it, 0: the next pass stops it. */
+export const cardServerLeft = (until: string, now: number): { min: number; soon: boolean } | null => {
+  const end = Date.parse(until);
+  if (Number.isNaN(end)) return null;
+  const min = Math.max(0, Math.ceil((end - now) / 60000));
+  return { min, soon: min <= 5 };
+};
+
+/** Why a server is off, if the Chantier's closed vocabulary says so (`manual`, `expired`, `verdict`, `archive`, `stop`, `lost`): the key
+ * the page says in words; none for anything else. */
+export const cardServerStopped = (why: string): string | null => (["manual", "expired", "verdict", "archive", "stop", "lost"].includes(why) ? why : null);

@@ -63,3 +63,41 @@ test("start and stop send the Director's act, show the answer at once, and a ref
   assert.match(result.failure.value, /pas déposé/);
   await unmount();
 });
+
+const refusedFull = () => Object.assign(gateway.failure(409, "2/2 serveurs en cours : 171/app (34 min), 176/docs (12 min)"), { data: { detail: "2/2 serveurs en cours", code: "SERVERS" } });
+const live = (card: number, type: string) => ({ card, title: `Carte ${card}`, type, label: type, state: "up", port: 5000, started_at: "", until: "", why: "" });
+
+test("a launch refused at the ceiling reads the servers that live, and ■ stops another card's and reads them again; nothing starts by itself (T3)", async () => {
+  let lives = [live(171, "app"), live(176, "docs")];
+  gateway.on("GET /api/cards/1/servers/app", () => server("off"));
+  gateway.on("POST /api/cards/1/servers/app", () => { throw refusedFull(); });
+  gateway.on("GET /api/cards/servers", () => ({ servers: lives }));
+  gateway.on("DELETE /api/cards/171/servers/app", () => { lives = lives.filter((s) => s.card !== 171); return server("off", { why: "manual" }); });
+  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app", () => true));
+  await settle();
+  assert.deepEqual(result.full.value, []);
+  assert.equal(await result.start(), false);
+  assert.match(result.failure.value, /2\/2 serveurs/);
+  assert.deepEqual(result.full.value.map((s) => s.card), [171, 176]);
+  assert.equal(await result.stopOther(171, "app"), true);
+  assert.deepEqual(result.full.value.map((s) => s.card), [176]);
+  assert.equal(gateway.to("POST /api/cards/1/servers/app").length, 1, "no relaunch by itself");
+  await unmount();
+});
+
+test("another refusal does not read the servers, and a launch that goes through clears the list", async () => {
+  gateway.on("GET /api/cards/1/servers/app", () => server("off"));
+  gateway.on("GET /api/cards/servers", () => ({ servers: [live(171, "app")] }));
+  gateway.on("POST /api/cards/1/servers/app", () => { throw gateway.failure(409, "pas déposé"); });
+  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app", () => true));
+  await settle();
+  await result.start();
+  assert.equal(gateway.to("GET /api/cards/servers").length, 0);
+  gateway.on("POST /api/cards/1/servers/app", () => { throw refusedFull(); });
+  await result.start();
+  assert.equal(result.full.value.length, 1);
+  gateway.on("POST /api/cards/1/servers/app", () => server("starting"));
+  await result.start();
+  assert.deepEqual(result.full.value, []);
+  await unmount();
+});

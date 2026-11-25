@@ -4,7 +4,7 @@
 // (starting), the application's address (up: the application itself, in a sandboxed frame on the other host than the console's), the failure and the end of the log (failed). It reads nothing and
 // launches nothing: the page does, from the events. The state is announced in a polite region, a failure by its notice (an alert).
 import type { CardServerState } from "../../utils/cards";
-import { cardServerBadge } from "../../utils/cardServer.ts";
+import { cardServerBadge, cardServerLeft, cardServerStopped } from "../../utils/cardServer.ts";
 
 const { t } = useI18n();
 const props = defineProps<{ server: CardServerState; type: string; url: string; busy?: boolean; failure?: string; now?: number }>();
@@ -16,8 +16,12 @@ const action = computed(() => (running.value ? t("card.server.stop") : state.val
 /** Where it listens, as the Director's tab reaches it: the host of the address, never the console's own. */
 const where = computed(() => (props.url ? new URL(props.url).host : `127.0.0.1:${props.server.port}`));
 const elapsed = computed(() => Math.min(props.server.within, Math.max(0, Math.floor(((props.now ?? Date.now()) - Date.parse(props.server.started_at)) / 1000))));
-const reason = computed(() => (props.server.why === "exit" ? t("card.server.why.exit", { code: props.server.code ?? "?" }) : props.server.why === "timeout" ? t("card.server.why.timeout", { within: props.server.within }) : props.server.why));
-const stopped = computed(() => (state.value === "off" && props.server.why === "manual" ? t("card.server.stopped.manual") : ""));
+const reason = computed(() => (props.server.why === "exit" ? t("card.server.why.exit", { code: props.server.code ?? "?" }) : props.server.why === "timeout" ? t("card.server.why.timeout", { within: props.server.within }) : props.server.why === "exposed" ? t("card.server.why.exposed") : props.server.why));
+/** Why it is off, in the Chantier's closed words (the Director's stop, its end of life, a verdict, the archiving, Debussy's stop, a loss). */
+const stoppedKey = computed(() => (state.value === "off" ? cardServerStopped(props.server.why) : null));
+const stopped = computed(() => (stoppedKey.value ? { manual: t("card.server.stopped.manual"), expired: t("card.server.stopped.expired"), verdict: t("card.server.stopped.verdict"), archive: t("card.server.stopped.archive"), stop: t("card.server.stopped.stop"), lost: t("card.server.stopped.lost") }[stoppedKey.value] ?? "" : ""));
+/** The time left before its automatic stop, while it is up: orange at 5 minutes or less. */
+const left = computed(() => (state.value === "up" ? cardServerLeft(props.server.until, props.now ?? Date.now()) : null));
 const log = computed(() => props.server.tail.join("\n"));
 /** The gap of the folder from the deposit, drawn in every state: it qualifies the folder, not the process. */
 const badge = computed(() => cardServerBadge(props.server.drift));
@@ -41,6 +45,7 @@ const quoted = computed(() => t("card.server.quoted", { reason: reason.value, lo
           <span class="srv__fact mono" data-test="server-elapsed">{{ t("card.server.elapsed", { n: elapsed, within: server.within }) }}</span>
           <progress class="srv__progress" :value="elapsed" :max="server.within" :aria-label="t('card.server.progress')" data-test="server-progress" />
         </template>
+        <span v-if="left" class="srv__fact mono" :data-tone="left.soon ? 'warn' : undefined" data-test="server-left">{{ t("card.server.left", { n: left.min }) }}</span>
         <span v-if="stopped" class="srv__fact" data-test="server-stopped"><UIcon name="i-lucide-square" class="icon-s" />{{ stopped }}</span>
         <span v-if="state === 'failed'" class="srv__fact" data-tone="bad" data-test="server-reason">{{ reason }}</span>
       </span>
@@ -51,6 +56,7 @@ const quoted = computed(() => t("card.server.quoted", { reason: reason.value, lo
       </span>
     </div>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="server-failure">{{ failure }}</BaseNotice>
+    <slot name="below" />
     <div class="srv__stage" data-test="server-stage">
       <div v-if="state === 'off'" class="srv__idle" data-test="server-idle">
         <UIcon name="i-lucide-server" class="icon-l" />

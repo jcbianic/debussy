@@ -12,6 +12,8 @@ import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.
 export type CardView = Schemas["CardView"];
 /** A card's server for an artifact of the form `server`: its state, port, log and what its deposit and its board say (ADR 0097). */
 export type CardServerState = Schemas["ServerView"];
+/** A server that lives in the instance, with the card it serves (ADR 0097): what the ceiling counts. */
+export type CardLiveServer = Schemas["LiveServer"];
 /** A session the card owns, as the gateway gives it. */
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];

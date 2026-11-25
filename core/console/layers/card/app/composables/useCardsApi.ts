@@ -2,7 +2,7 @@
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CardInstrumentsRead, CardRelationsRead } from "../utils/cardRelations";
-import type { CardCost, CardRecap, CardServerState, CardAnswer, CardAnswers, CardsAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
+import type { CardLiveServer, CardCost, CardRecap, CardServerState, CardAnswer, CardAnswers, CardsAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
 /** A body whose `files` (what the Director chose) go as the gateway takes them, in base64 (ADR 0080); none, none sent. */
 const uploaded = async <T extends { files?: File[] }>({ files, ...rest }: T) => (files?.length ? { ...rest, files: await Promise.all(files.map(toUpload)) } : rest);
@@ -37,6 +37,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   unarchive: (id: string, reason = "") => gateway<CardView>(`${at(id)}/unarchive`, { method: "POST", body: { reason } }),
   /** Put aside by the Director: nothing is started or told for it until it resumes; the journal says why. */
   pause: (id: string, reason = "") => gateway<CardView>(`${at(id)}/pause`, { method: "POST", body: { reason } }),
+  /** The servers that live in the instance, the oldest first: read on a refusal at the ceiling and after a ■, never polled (ADR 0097). */
+  servers: () => gateway<{ servers: CardLiveServer[] }>("/api/cards/servers"),
   /** The server of an artifact of the form `server`, as it is now (a read of its own: its file, its process and its port; ADR 0097). */
   server: (id: string, type: string) => gateway<CardServerState>(`${at(id)}/servers/${encodeURIComponent(type)}`),
   /** Launches it on the card's worktree (the Director's): 409 until the agent has deposited a commit. */

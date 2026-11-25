@@ -123,3 +123,27 @@ test("the state is announced in a polite region", async () => {
   const { find } = await mounted("up");
   assert.equal(find("[data-test=server-state]")!.getAttribute("aria-live"), "polite");
 });
+
+test("up: the time left before the automatic stop, orange at 5 minutes or less (T3)", async () => {
+  const { find } = await mounted("up", { until: "2026-11-25T11:00:00Z" }, { now: Date.parse("2026-11-25T10:02:00Z") });
+  const left = find("[data-test=server-left]") as HTMLElement;
+  assert.equal(text(left), "⏱ 58 min");
+  assert.equal(left.getAttribute("data-tone"), null);
+  const soon = (await mounted("up", { until: "2026-11-25T11:00:00Z" }, { now: Date.parse("2026-11-25T10:56:00Z") })).find("[data-test=server-left]") as HTMLElement;
+  assert.equal(text(soon), "⏱ 4 min");
+  assert.equal(soon.getAttribute("data-tone"), "warn");
+});
+
+test("no countdown while it is off, starting or failed", async () => {
+  for (const state of ["off", "starting", "failed"]) assert.equal((await mounted(state, { until: "2026-11-25T11:00:00Z" })).find("[data-test=server-left]"), null, state);
+});
+
+test("off says why it stopped, in the Chantier's closed words (T3)", async () => {
+  const says: [string, RegExp][] = [["manual", /manuel/], ["expired", /1 h/], ["verdict", /verdict/], ["archive", /archivage/], ["stop", /arrêt de Debussy/], ["lost", /perdu/]];
+  for (const [why, words] of says) assert.match(text((await mounted("off", { why })).find("[data-test=server-stopped]"))!, words, why);
+  assert.equal((await mounted("off", { why: "" })).find("[data-test=server-stopped]"), null);
+});
+
+test("failed because it listened beyond the loopback says so", async () => {
+  assert.match(text((await mounted("failed", { why: "exposed" })).find("[data-test=server-reason]"))!, /écoute hors boucle locale/);
+});

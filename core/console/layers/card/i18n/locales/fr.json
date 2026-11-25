@@ -893,10 +893,21 @@
       "progress": "Délai pour répondre",
       "why": {
         "exit": "exit {code}",
-        "timeout": "{within} s sans réponse"
+        "timeout": "{within} s sans réponse",
+        "exposed": "écoute hors boucle locale"
       },
       "stopped": {
-        "manual": "manuel"
+        "manual": "manuel",
+        "expired": "1 h",
+        "verdict": "verdict",
+        "archive": "archivage",
+        "stop": "arrêt de Debussy",
+        "lost": "perdu"
+      },
+      "left": "⏱ {n} min",
+      "full": {
+        "count": "{n}/{n} en cours",
+        "stop": "Arrêter le serveur de la carte {card}"
       },
       "failed": "Le serveur n'a pas démarré : {reason}.",
       "log": "Fin du log",

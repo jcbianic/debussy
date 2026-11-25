@@ -893,10 +893,21 @@
       "progress": "Time to answer",
       "why": {
         "exit": "exit {code}",
-        "timeout": "no answer in {within} s"
+        "timeout": "no answer in {within} s",
+        "exposed": "listening beyond the loopback"
       },
       "stopped": {
-        "manual": "manual"
+        "manual": "manual",
+        "expired": "1 h",
+        "verdict": "verdict",
+        "archive": "archiving",
+        "stop": "Debussy stopped",
+        "lost": "lost"
+      },
+      "left": "⏱ {n} min",
+      "full": {
+        "count": "{n}/{n} running",
+        "stop": "Stop the server of card {card}"
       },
       "failed": "The server did not start: {reason}.",
       "log": "End of the log",
