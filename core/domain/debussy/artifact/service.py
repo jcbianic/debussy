@@ -29,6 +29,7 @@ from debussy.artifact.model import (
     manifest,
     prototype,
     questionnaire,
+    served,
 )
 from debussy.artifact.store import ArtifactStore
 from debussy.kernel.caller import Caller
@@ -56,14 +57,25 @@ class Artifacts:
         url: str = "",
         title: str = "",
         interactive: bool = False,
+        commit: str = "",
+        path: str = "",
     ) -> Iterator[list[tuple[str, Deposit]]]:
         """Step (1) of a deposit on `owner` (ADR 0060, D8), to be entered with the lock released: `files`, or the link `url` (its line
         named `title`, by default the address), checked as the form of `type` says, and each file copied into the owner's media. It
         yields what to write, each deposit with the name it is deposited with, one token for them all: the owner writes its lines and
         `add`s their rows in its transaction, inside the block. Anything raised in the block drops the files copied. Captures are tied to
-        the commit their manifest declares (never read: ADR 0018)."""
+        the commit their manifest declares (never read: ADR 0018). A server (ADR 0097) is deposited with no file and no address, only a
+        `commit` and an optional `path`; no other form takes either."""
         ref = _ref(owner)
         token = uuid4().hex[:8]
+        if type.form == "server":
+            if files or url.strip() or title.strip():
+                raise invalid("ARTIFACT", f"« {type.label} » est un serveur : un commit (et un chemin), ni fichier ni adresse")
+            sha, page = served(commit, path)
+            yield [(checked_title(title) or type.label, Deposit(type.id, "", set=token, interactive=interactive, commit=sha, path=page))]
+            return
+        if commit or path:
+            raise invalid("ARTIFACT", f"« {type.label} » ne se dépose pas avec un commit ou un chemin : cela ne vaut que pour un serveur")
         if type.form == "link":
             if files:
                 raise invalid("ARTIFACT", f"« {type.label} » est un lien : une adresse, pas de fichier")
