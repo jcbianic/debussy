@@ -173,3 +173,10 @@ test("a video's field starts with its playing time", async () => {
   await new Promise((r) => setTimeout(r, 0));
   assert.equal((find("[data-test=whole-composer] textarea") as HTMLTextAreaElement).value, "à 1:23 : ");
 });
+
+test("a markdown of a file's form is drawn Formatted with no gutter: no number, no « + »", async () => {
+  const { find, findAll } = await mount(ArtifactPage, of(FRAMING, 2, { texts: { 5: "# Cadrage v2\n\nUn para" }, lines: ["# Cadrage v2", "", "Un para"] }));
+  assert.ok(find("[data-view=formatted]") !== null);
+  assert.equal(findAll("[data-test=source-n]").length, 0);
+  assert.equal(findAll("[data-test=source-add]").length, 0);
+});

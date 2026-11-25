@@ -2,8 +2,7 @@
 // The text of a file deposited on a card, numbered as the brick numbers it (nothing is counted here), drawn as a code review draws a file: a head
 // with its name, then a table of « units », each carrying the lines it takes in the source: a line in the Source view, a block or a list item of
 // the markdown in the Formatted view (`formatted`, drawn by BaseMarkdown from `lines.join("\n")`, the same lines the brick counts, never from
-// another text, each unit around a BaseMarkdownBlock). Both views draw their units with the same row (CardTextUnit: its gutter says the unit's
-// lines, `3` or `3–4`) and the same gestures, a code review's: hovering a unit shows a blue « + » on its number; a click on it opens the comment
+// another text, each unit around a BaseMarkdownBlock; it has no gutter: it reads as a document, the range and the passages commented are tinted and ruled on the block itself, and only the selection comments). The Source view draws its lines as a code review does (CardTextUnit: its gutter says the line), with its gestures: hovering a unit shows a blue « + » on its number; a click on it opens the comment
 // field in line, under it. A click on a number marks that unit, shift-click on a second number or « + » marks the range from it, a drag from a
 // number or a « + » marks the units it passes over (pressing on the text starts nothing, so selecting and copying stay as they are); the marked
 // units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
@@ -146,7 +145,7 @@ const shown = (from: number) => here(from).sent.length > 0 || here(from).queued.
 /** What is inserted under a unit: its threads, and the field when the range ends there. */
 const notes = (from: number) => ({ name: props.deposit.name, who: director.value, sent: here(from).sent, queued: here(from).queued, range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
 const move = (by: 1 | -1) => { if (range.value) range.value = cardUnitStep(units.value, range.value, by); };
-/** The gutter fits the longest number it says (`3–4` in the Formatted view), the same for every row. */
+/** The Source view's gutter fits the longest number it says, the same for every row (the Formatted view has none). */
 const digits = computed(() => Math.max(3, ...units.value.map((u) => cardSpanText({ line: u.from, end_line: u.to }).length)));
 /** The address names a line (`#L12`, from the buffer): the unit that holds it is brought up, in either view. */
 onMounted(() => {
@@ -159,16 +158,16 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
 </script>
 
 <template>
-  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="{ '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
     <header class="source__head">
       <UIcon name="i-lucide-file-text" class="icon-s" />
       <b class="source__name mono">{{ deposit.name }}</b>
       <span v-if="mine.length" class="card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</span>
-      <small v-if="margin" class="source__hint" data-test="source-hint">{{ t("card.source.hint") }}</small>
+      <small v-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
     </header>
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
       <template #unit="x">
-        <CardTextUnit :unit="x" :margin="margin" :marked="inRange(x)" :noted="covered(x)" @press="(e, plus) => down(x, e, plus)" @mark="(e) => clicked(() => mark(x, e))" @ask="(e) => clicked(() => ask(x, e))">
+        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)">
           <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <button v-if="picked && askAt === x.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
           <template v-if="shown(x.from)" #notes>

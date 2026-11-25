@@ -450,6 +450,7 @@
       "shrink": "One unit less",
       "grow": "One unit more",
       "ask": "Comment",
+      "hintSelect": "Select a passage to comment on it",
       "hint": "Hover and click + · Shift+click or drag for a range",
       "waiting": "{n} pending | {n} pending"
     },

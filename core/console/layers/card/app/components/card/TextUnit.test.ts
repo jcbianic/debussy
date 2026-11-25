@@ -39,3 +39,16 @@ test("the number marks, the « + » asks, and a press on either may begin a drag
   assert.equal(bare.find("[role=cell]")!.textContent!.trim(), "1");
   bare.unmount();
 });
+
+test("without its numbers a unit keeps its anchor, its span, its tints and its notes, and draws no gutter", async () => {
+  const { find, unmount } = await mount(TextUnit, { unit: { from: 3, to: 4 }, margin: true, numbered: false, marked: true, noted: true }, { default: () => h("p", "Un para"), notes: () => h("i", "fil") });
+  assert.equal(find("[data-test=source-n]"), null);
+  assert.equal(find("[data-test=source-add]"), null);
+  assert.equal(find(".source__n"), null);
+  const row = find("#L3")!;
+  assert.equal(row.getAttribute("data-from"), "3");
+  assert.equal(row.getAttribute("data-to"), "4");
+  assert.ok(find("[data-range][data-noted]"));
+  assert.equal(find(".source__inset")!.textContent, "fil");
+  unmount();
+});

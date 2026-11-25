@@ -3,7 +3,7 @@
 // prototype played in its own frame, any file opened) and, above them, the note of the decision that closed it, folded to a line. What is said of the version (who, the decision, its
 // page, Formaté / Source) is the row of versions' to say. A click on an image opens the version's images in a BaseViewer (zoom, a step to the next). Its viewer belongs to the version: the
 // assembly keys it by the version, so that another version starts afresh; the choice of source is the assembly's (`source`), one for all the version's markdown.
-// A text whose form is commented by lines, once the page has read its source (`sources`), is drawn with its margin (`ArtifactSource`), as on the artifact's page: what the
+// A text whose form is commented by lines, once the page has read its source (`sources`), is drawn commentable (`ArtifactSource`: by lines in the Source view, by selection in the Formatted one), as on the artifact's page: what the
 // Director comments there goes to the card's buffer (`buffer`), with the type and the version.
 import type { CardArtifact, CardFeedbackItem, CardShelf, CardVersion } from "../../utils/cards";
 import type { Voice } from "~/utils/persona";

@@ -104,7 +104,6 @@ const write = async (find: (s: string) => Element | null, text: string) => {
 };
 const MD = ["# Cadrage", "", "Un para", "graphe.", "", "- un", "- deux"];
 const blocks = (findAll: (s: string) => Element[]) => findAll("[data-view=formatted] [data-test=source-row]");
-const plusOf = (el: Element) => el.querySelector("[data-test=source-add]")!;
 
 test("shift-click on a second « + » marks a range of lines, and the comment carries line and end_line", async () => {
   const { find, findAll, emitted } = await mount(ArtifactSource, of());
@@ -165,59 +164,49 @@ test("a note shows under the unit that holds its last line, the same in both vie
   assert.equal(asSource.find("[data-test=source-notes]")!.textContent, para.nextElementSibling!.textContent);
 });
 
-test("in the Formatted view each block and item has its « + », and the comment is emitted with the lines it takes", async () => {
-  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
-  assert.deepEqual(blocks(findAll).map((b) => [b.getAttribute("data-from"), b.getAttribute("data-to")]), [["1", "1"], ["3", "4"], ["6", "6"], ["7", "7"]]);
-  await click(plusOf(blocks(findAll)[1]!));
-  await shiftClick(plusOf(blocks(findAll)[3]!));
-  assert.equal(find("[data-test=source-span]")!.textContent, "lignes 3–7");
-  await write(find, "Du para à la fin.");
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Du para à la fin." }]]);
-});
-
 test("a file with no margin has no « + » in either view: its numbers are read, none is a gesture", async () => {
   for (const formatted of [false, true]) {
     const bare = await mount(ArtifactSource, of({ form: "link", lines: MD, formatted }));
     assert.equal(bare.find("[data-test=source-add]"), null);
     assert.equal(bare.find("[data-test=source-n]"), null);
     assert.equal(bare.find("[data-test=source-hint]"), null);
+    assert.equal(bare.findAll(".source__n").length, formatted ? 0 : 7, "the Source view reads its numbers, the Formatted one has none");
     assert.equal(bare.findAll("[data-test=source-row]").length, formatted ? 4 : 7);
     bare.unmount();
   }
 });
 
-test("both views are the same table: a gutter that says each unit's lines, a « + » on each, the same hint; only the unit's content differs", async () => {
+test("the Formatted view has no gutter and its own hint; the Source view keeps its numbers, its « + » and its hint", async () => {
   const lines = await mount(ArtifactSource, of({ lines: MD }));
   const doc = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
   assert.deepEqual(lines.findAll("[data-test=source-n]").map((n) => n.textContent!.trim()), ["1", "2", "3", "4", "5", "6", "7"]);
-  assert.deepEqual(doc.findAll("[data-test=source-n]").map((n) => n.textContent!.trim()), ["1", "3–4", "6", "7"]);
-  assert.equal(doc.findAll("[data-test=source-add]").length, 4);
-  assert.equal(doc.find("[data-test=source-add]")!.getAttribute("aria-label"), "Commenter la ligne 1");
-  assert.equal(doc.findAll("[data-test=source-add]")[1]!.getAttribute("aria-label"), "Commenter les lignes 3 à 4");
-  assert.equal(lines.find("[data-test=source-hint]")!.textContent, doc.find("[data-test=source-hint]")!.textContent);
-  assert.equal(doc.find("[data-test=source-row] h3")!.textContent, "Cadrage");   // a block drawn as markdown beside its number
+  assert.equal(lines.findAll("[data-test=source-add]").length, 7);
+  assert.equal(doc.findAll("[data-test=source-n]").length, 0);
+  assert.equal(doc.findAll("[data-test=source-add]").length, 0);
+  assert.equal(doc.find(".source__n"), null);
+  assert.deepEqual(blocks(doc.findAll).map((b) => [b.getAttribute("data-from"), b.getAttribute("data-to")]), [["1", "1"], ["3", "4"], ["6", "6"], ["7", "7"]]);
+  assert.match(lines.find("[data-test=source-hint]")!.textContent!, /cliquez sur \+/);
+  assert.equal(doc.find("[data-test=source-hint]")!.textContent, "Sélectionnez un passage pour le commenter");
+  assert.equal(doc.find("[data-test=source-row] h3")!.textContent, "Cadrage");
   assert.equal(doc.findAll("[data-test=source-row] ul li").length, 2);
-  assert.equal((doc.find("[data-test=source]") as HTMLElement).style.getPropertyValue("--sk-source-digits"), "3");
+  assert.equal((lines.find("[data-test=source]") as HTMLElement).style.getPropertyValue("--sk-source-digits"), "3");
+  assert.equal((doc.find("[data-test=source]") as HTMLElement).style.getPropertyValue("--sk-source-digits"), "");
   lines.unmount();
   doc.unmount();
 });
 
-test("in the Formatted view a number marks its block, shift-click a range, and a drag from a « + » marks the blocks it goes over and opens the field", async () => {
-  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
-  const number = (i: number) => blocks(findAll)[i]!.querySelector("[data-test=source-n]");
-  await click(number(1));
-  assert.deepEqual(findAll("[data-range]").map((b) => b.getAttribute("data-from")), ["3"]);
-  await shiftClick(number(2));
-  assert.deepEqual(findAll("[data-range]").map((b) => b.getAttribute("data-from")), ["3", "6"]);
-  assert.equal(find("[data-test=source-composer]"), null, "a number points, it opens nothing");
-  await click(number(2));
-  await press(plusOf(blocks(findAll)[0]!), "pointerdown");
-  await press(blocks(findAll)[2]!.querySelector("li")!, "pointerover");
-  await press(blocks(findAll)[2]!, "pointerup");
-  assert.equal(find("[data-test=review-form-head]")!.textContent, "Commenter les lignes 1 à 6");
-  assert.equal(blocks(findAll)[2]!.nextElementSibling?.querySelector("[data-test=source-composer]") !== null, true, "the field under the range's last block");
-  await write(find, "Le début.");
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 1, end_line: 6, quote: "# Cadrage", text: "Le début." }]]);
+test("an address #L4 brings the Formatted view to the block 3–4", async () => {
+  const seen: string[] = [];
+  const proto = Element.prototype as unknown as { scrollIntoView?: () => void };
+  const old = proto.scrollIntoView;
+  Object.defineProperty(proto, "scrollIntoView", { configurable: true, writable: true, value: function (this: Element) { seen.push(this.id); } });
+  const hash = location.hash;
+  location.hash = "#L4";
+  const { unmount } = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
+  location.hash = hash;
+  proto.scrollIntoView = old;
+  assert.deepEqual(seen, ["L3"]);
+  unmount();
 });
 
 test("a click on a number marks its line, shift-click on another marks the range, and a « + » inside it opens the field on it all", async () => {

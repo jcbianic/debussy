@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { DEMO, FRAMING } from "../../../test/fixtures.ts";
 import VersionStage from "./VersionStage.vue";
+import { select, textIn } from "../../../../../test/selection.ts";
 
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
 const stage = (shelf: typeof FRAMING, n: number, more: Record<string, unknown> = {}) =>
@@ -20,10 +21,13 @@ test("a version is drawn with its decision's note folded to a line, and no head 
 
 test("a text of a file's form, once its source is read, is drawn with its margin in the tab; a comment goes to the buffer with its type and version", async () => {
   const { find, findAll, emitted } = await stage(FRAMING, 2, { texts: { 5: "# Titre\n\nLe but" }, sources: { 5: ["# Titre", "", "Le but"] }, feedback: [{ artifact: 5, type: "framing", version: 2, line: 3, text: "Préciser", quote: "Le but" }] });
-  assert.equal(findAll("[data-test=source-add]").length, 2);   // a « + » per block, shown on hover
-  assert.ok(find("[data-test=source-hint]"), "the page says how to comment");
+  assert.equal(findAll("[data-test=source-add]").length, 0);
+  assert.equal(findAll("[data-test=source-n]").length, 0);
+  assert.match(find("[data-test=source-hint]")!.textContent!, /Sélectionnez/, "the page says how to comment");
   assert.match(find("[data-test=source-note-queued]")!.textContent!, /Préciser/);
-  click(findAll("[data-test=source-add]")[0]!);
+  const title = findAll("[data-view=formatted] [data-test=source-row]")[0]!;
+  await select(textIn(title, "Titre"), 0, textIn(title, "Titre"), 5);
+  click(find("[data-test=source-ask]"));
   await new Promise((r) => setTimeout(r, 0));
   const field = find("[data-test=source-composer] textarea") as HTMLTextAreaElement;
   field.value = "Garder";

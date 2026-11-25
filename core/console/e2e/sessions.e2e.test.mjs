@@ -5550,16 +5550,28 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
   await hydrated();
   const row = (from) => page.locator(`[data-view=formatted] [data-test=source-row][data-from="${from}"]`);
-  const add = (from) => row(from).locator("[data-test=source-add]");
   const comment = async (text) => {
     await page.fill("[data-test=source-composer] textarea", text);
     await page.click("[data-test=review-form-add]");
   };
-  await row(1).hover();
-  await add(1).click();
+  // no gutter in the Formatted view: no number, no « + », and the text sits against the frame's left edge
+  assert.equal(await page.locator("[data-view=formatted] [data-test=source-n], [data-view=formatted] [data-test=source-add]").count(), 0);
+  const [frame, first] = [await page.locator("[data-view=formatted]").boundingBox(), await row(3).locator("p").first().boundingBox()];
+  assert.ok(first.x - frame.x < 16, `the paragraph starts ${first.x - frame.x}px from the frame's left edge`);
+  // the title: a triple-click takes its block and not the next one (the selection overflows to offset 0 of the next block)
+  await row(1).locator("h1, h2, h3").first().click({ clickCount: 3 });
+  await page.locator("[data-test=source-ask]").waitFor();
+  assert.equal(await page.locator("[data-test=source-composer]").count(), 0, "a selection alone opens no field");
+  await page.click("[data-test=source-ask]");
   await comment("Le titre.");
-  await row(3).hover();
-  await add(3).click();
+  // the paragraph: a drag inside it
+  const para = await row(3).locator("p").first().boundingBox();
+  await page.mouse.move(para.x + 4, para.y + para.height / 4);
+  await page.mouse.down();
+  await page.mouse.move(para.x + para.width / 2, para.y + (para.height * 3) / 4, { steps: 8 });
+  await page.mouse.up();
+  await page.locator("[data-test=source-ask]").waitFor();
+  await page.click("[data-test=source-ask]");
   await comment("Ce paragraphe.");
   // the list: a drag of the mouse from « un » to « deux » offers « Commenter », and nothing opens before the click
   const [from, to] = [await row(6).locator("li, .md").first().boundingBox(), await row(7).locator("li, .md").first().boundingBox()];
@@ -5581,6 +5593,7 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   assert.equal(journal.status, 0, journal.stderr);
   assert.match(journal.stdout, /:6-7 : Cette liste\./);
   assert.match(journal.stdout, /:3-4 : Ce paragraphe\./);   // the block takes lines 3 and 4 of the brick: the \u2028 breaks it
+  assert.match(journal.stdout, /:1 : Le titre\./);   // the triple-click took the title alone
   assert.equal((journal.stdout.match(/ : (Le titre|Ce paragraphe|Cette liste)\./g) ?? []).length, 3, journal.stdout);
   // the Source view shows the same notes, and the block « Fin… » (after the exotic breaks) sits on the line the brick counts
   await page.click("[data-test=artifact-page] >> text=Source");
