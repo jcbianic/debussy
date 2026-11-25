@@ -39,6 +39,10 @@ POST   /cards/{id}/title                        {title}  its title becomes `titl
 POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
+GET    /cards/{id}/servers/{type}               the server of an artifact of the form `server` as it is now (off, starting, up, failed; ADR 0097): its file read, its process and its port
+                                                 probed (a read of its own, polled while it starts or runs); 422 for a type that is no server
+POST   /cards/{id}/servers/{type}               launch it on the card's worktree (the Director's, never a session's); 409 NOT_DEPOSITED until the agent deposits a commit; 404 SERVER_CWD
+DELETE /cards/{id}/servers/{type}               stop it: its process group ended, off with the reason `manual`
 POST   /cards/{id}/pause                        {reason?}  put aside: nothing started or told for it until it resumes; 409 on an archived card
 POST   /cards/{id}/resume                       back at work: its handler told what was kept, in one message; 409 on an archived card
 POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its handler
@@ -102,6 +106,7 @@ from debussy.card import (
     RecapView,
     ReviewComment,
     Reviewed,
+    ServerView,
     SessionHome,
     Timeline,
     WaitingCards,
@@ -269,6 +274,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/pause", response_model=CardView)
     def pause_card(id: str, body: CardWhy | None = None) -> CardView:
         return bricks().cards.pause(id, DIRECTOR, body.reason if body else "")
+
+    @r.get("/{id}/servers/{type}", response_model=ServerView)
+    def card_server(id: str, type: str) -> ServerView:
+        return bricks().cards.server(id, type)
+
+    @r.post("/{id}/servers/{type}", response_model=ServerView)
+    def serve_card(id: str, type: str) -> ServerView:
+        return bricks().cards.serve(id, type, DIRECTOR)
+
+    @r.delete("/{id}/servers/{type}", response_model=ServerView)
+    def stop_card_server(id: str, type: str) -> ServerView:
+        return bricks().cards.stop_server(id, type, DIRECTOR)
 
     @r.post("/{id}/relieve", response_model=Told)
     def relieve_card(id: str, body: CardWhy | None = None) -> Told:

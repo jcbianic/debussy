@@ -887,3 +887,51 @@ def test_counts_answer_while_the_ledger_is_held(file_world, gateway):
     finally:
         release.set()
         t.join()
+
+
+SERVED = """
+[board]
+name = "Serveur"
+[[states]]
+id = "draft"
+[[types]]
+id = "work"
+[[types.artifacts]]
+id = "app"
+label = "L'application"
+form = "server"
+run = "python3 -m http.server {port} --bind 127.0.0.1"
+[[types.artifacts]]
+id = "notes"
+label = "Les notes"
+"""
+
+
+def test_a_card_s_server_is_launched_read_and_stopped_over_http(client, world, tmp_path):
+    world.define("served", SERVED)
+    world.cards.create(NewCard(title="T", board="served"))
+    sites = world.with_servers(tmp_path / "cards")
+    work = sites.open("1", [r.id for r in world.boards.repositories("served")])
+    assert work is not None
+    world.cards.deposit_set("1", "app", [], Caller("session", "x"), commit="0123abc", path="/panier")
+    read = client.get("/cards/1/servers/app")
+    assert read.status_code == 200
+    assert {"name", "state", "port", "started_at", "up_at", "until", "why", "code", "tail", "commit", "path", "run", "cwd", "within"} <= read.json().keys()
+    assert (read.json()["state"], read.json()["commit"], read.json()["path"], read.json()["within"]) == ("off", "0123abc", "/panier", 60)
+    started = client.post("/cards/1/servers/app")
+    assert started.status_code == 200 and started.json()["state"] == "starting" and started.json()["port"] > 0
+    stopped = client.delete("/cards/1/servers/app")
+    assert stopped.status_code == 200 and (stopped.json()["state"], stopped.json()["why"]) == ("off", "manual")
+
+
+def test_a_card_s_server_refusals_are_404_409_and_422(client, world, tmp_path):
+    world.define("served", SERVED)
+    world.cards.create(NewCard(title="T", board="served"))
+    world.with_servers(tmp_path / "cards")
+    assert client.get("/cards/9/servers/app").status_code == 404  # no such card
+    assert client.post("/cards/1/servers/notes").status_code == 422  # a type that is no server
+    assert client.get("/cards/1/servers/notes").status_code == 422
+    assert client.post("/cards/1/servers/app").status_code == 409  # NOT_DEPOSITED
+    world.cards.deposit_set("1", "app", [], Caller("session", "x"), commit="0123abc")
+    assert client.post("/cards/1/servers/app").status_code == 200  # deposited: launched in the worktree's root
+    assert client.delete("/cards/1/servers/app").status_code == 200
