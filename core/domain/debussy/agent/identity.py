@@ -38,6 +38,8 @@ Who plays an agent is not in its file: a persona is the instance's `personas/<wo
     wrong(known, words, options)  why a command cited is wrong against the commands the CLI has (`known`: each command's path, `thing show`,
                                and the options it takes; a group's too): a word that is no command, an option it does not take; empty when right
     with_title(text, title, description)  the file `text` with `title` and `description` set (empty: removed), nothing else touched
+    without_persona(text)      the file `text` without its former `[persona]` table, `title` and `description` raised to the first level (the
+                               migration, ADR 0096); INVALID when it cannot be done without touching anything else
     shown_names(agents, personas, templates)  what a person reads of each agent, by id: never its id, two of a name told apart"""
 
 from __future__ import annotations
@@ -487,6 +489,54 @@ def with_title(text: str, title: str, description: str) -> str:
     else:
         expected = {**{k: v for k, v in before.items() if k not in values}, **wanted}
     if after != expected:
+        raise invalid("BAD_AGENT", hand)
+    return new
+
+
+def without_persona(text: str) -> str:
+    """The file `text` of an agent without its former `[persona]` table (ADR 0096, the migration), its `title` and `description` raised to the
+    first level, before the first table; the rest byte for byte, the file unchanged when it has no such table. INVALID (`BAD_AGENT`) when
+    it cannot be done without touching anything else (an inline table, dotted keys, a title written at both levels, a multiline description,
+    a line of a value that looks like a table): the Director migrates that agent by hand."""
+    hand = "le fichier de l'agent ne se migre pas sans toucher à autre chose : éditez-le à la main"
+    try:
+        before = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        raise invalid("BAD_AGENT", hand) from None
+    if "persona" not in before:
+        return text
+    former = before["persona"]
+    lines = text.splitlines()
+    head = next((i for i, x in enumerate(lines) if re.fullmatch(r"\[persona\][ \t]*(#.*)?", x)), None)
+    if not isinstance(former, dict) or head is None:
+        raise invalid("BAD_AGENT", hand)
+    end = next((i for i in range(head + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+    raised: dict[str, Any] = {}
+    for key in ("title", "description"):
+        if key not in former:
+            continue
+        line = next((x for x in lines[head + 1 : end] if re.match(rf"{key}[ \t]*=", x)), None)
+        try:
+            alone = tomllib.loads(line) if line is not None and key not in before else None
+        except tomllib.TOMLDecodeError:
+            alone = None
+        if alone != {key: former[key]} or line is None:
+            raise invalid("BAD_AGENT", hand)
+        raised[key] = line
+    kept = lines[:head] + lines[end:]
+    if end == len(lines):
+        while kept and not kept[-1].strip():
+            kept.pop()
+    if raised:
+        table = next((i for i, x in enumerate(kept) if x.lstrip().startswith("[")), len(kept))
+        last = max((i for i in range(table) if kept[i].strip()), default=-1)
+        kept[last + 1 : last + 1] = [*raised.values(), *([""] if table < len(kept) and last + 1 == table else [])]
+    new = "\n".join(kept) + ("\n" if kept else "")
+    try:
+        after = tomllib.loads(new)
+    except tomllib.TOMLDecodeError:
+        raise invalid("BAD_AGENT", hand) from None
+    if after != {**{k: v for k, v in before.items() if k != "persona"}, **{k: former[k] for k in raised}}:
         raise invalid("BAD_AGENT", hand)
     return new
 

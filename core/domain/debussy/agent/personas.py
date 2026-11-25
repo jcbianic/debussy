@@ -17,6 +17,8 @@ key of `cast.toml` at a time, and never an agent's file, an avatar or the lockfi
                                       the personas of the instance, each with who holds it; one written (an empty word: created, its word
                                       drawn from the name by `word_of`); renamed in one act, file and line; dropped unless an agent holds it
     .cast(agent, word, caller)        the one line of an agent set, or removed with an empty word; HELD when another agent plays the persona
+    .migrate(caller)                  the former block `[persona]` of each agent moved to a persona, a line and the agent's first level, in that
+                                      order, so that a run that stopped resumes without a double; nothing to do, nothing opened for writing
     .stamp()                          when `cast.toml`, `personas/` and each of its files last changed: a `stat` each, nothing opened"""
 
 from __future__ import annotations
@@ -30,10 +32,11 @@ import unicodedata
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
-from debussy.agent.identity import Agent, Persona, persona_of
+from debussy.agent.identity import Agent, Persona, persona_of, without_persona
 from debussy.agent.model import KIND
-from debussy.agent.views import Miscast, PersonaView
+from debussy.agent.views import Migrated, Miscast, PersonaView
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
@@ -42,6 +45,7 @@ FOLDER = "personas"  # in the instance: one file each, `<word>.toml`
 
 
 WORD_MAX = 32
+_Done = list[Migrated]
 _Views = list[PersonaView]  # `list` is a verb of `Personas`: the type is named here
 
 
@@ -83,6 +87,12 @@ def set_cast(text: str, id: str, word: str | None) -> str:
     if after != expected:
         raise invalid("BAD_CAST", f"{CAST} ne s'écrit pas sans toucher à autre chose : éditez-le à la main")
     return new
+
+
+def _file(name: str, face: str, personality: str) -> str:
+    """The text of a persona's file: the name, and the face and the personality when there are."""
+    table = {"name": name.strip(), "face": face.strip(), "personality": personality.strip()}
+    return "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in table.items() if v or k == "name")
 
 
 def _director(caller: Caller) -> None:
@@ -165,8 +175,7 @@ class Personas:
         file that would not read (name, face, personality), NOT_FOUND `NO_PERSONA` for a word with no file, DIRECTOR for a session."""
         _director(caller)
         root = self._writable()
-        table = {"name": name.strip(), "face": face.strip(), "personality": personality.strip()}
-        text = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in table.items() if v or k == "name")
+        text = _file(name, face, personality)
         with self._locked():
             folder = root / FOLDER
             if word:
@@ -239,6 +248,73 @@ class Personas:
             text = set_cast(path.read_text() if path.is_file() else "", agent, word or None)
             if path.is_file() or text:
                 self._replace(path, text)
+
+    def migrate(self, caller: Caller) -> _Done:
+        """The agents that still carry the former `[persona]`, each moved to the distribution (ADR 0096): the persona file (its word drawn from
+        the name, `-2` on a double; a file of that word with the same content that no agent plays is taken again), its line, then the agent's
+        file without the block, `title` and `description` raised. An agent that cannot be (an inline table, no name, a face or a file that does not
+        read) is reported `manual: <why>` and nothing of it is touched. DIRECTOR for a session; an agent with no block is not reported."""
+        _director(caller)
+        root = self._writable()
+        found: _Done = []
+        for path in sorted((root / "agents").glob("*.toml")):
+            try:
+                data = tomllib.loads(path.read_text())
+            except tomllib.TOMLDecodeError, OSError:
+                continue
+            if "persona" not in data:
+                continue
+            found.append(self._migrated(path, data, caller))
+        return found
+
+    def _migrated(self, path: Path, data: dict[str, Any], caller: Caller) -> Migrated:
+        id, block = path.stem, data["persona"]
+        name = (block.get("name") or "").strip() if isinstance(block, dict) else ""
+        shown = name or self._names([id]).get(id, "")
+
+        def manual(why: str) -> Migrated:
+            return Migrated(agent=id, name=shown, word="", did=f"manual: {why}")
+
+        try:
+            new = without_persona(path.read_text())
+        except DomainError as e:
+            return manual(e.why)
+        cast, why = self._cast()
+        if why:
+            return manual(why)
+        word, did = "", "agent"
+        if id in cast:
+            word = cast[id]
+        elif any(block.get(k) for k in ("name", "face", "personality")):
+            if not name:
+                return manual("la persona n'a pas de nom : donnez-lui en un, puis migrez-la à la main")
+            text = _file(name, str(block.get("face") or ""), str(block.get("personality") or ""))
+            try:
+                self._checked("x", text)
+            except DomainError as e:
+                return manual(e.why)
+            with self._locked():
+                word, did = self._place(name, text)
+            self.cast(id, word, caller)
+        self._replace(path, new)
+        return Migrated(agent=id, name=shown, word=word, did=did)
+
+    def _place(self, name: str, text: str) -> tuple[str, str]:
+        """The file of a persona written under a word drawn from `name`, or the file of that word taken again when it holds the same text and
+        no agent plays it (a run that stopped): its word and `persona` or `cast`. The caller holds the lock."""
+        folder = self._writable() / FOLDER
+        held = set(self._cast()[0].values())
+        taken: set[str] = set()
+        while True:
+            word = word_of(name, taken)
+            file = folder / f"{word}.toml"
+            if not file.exists():
+                folder.mkdir(exist_ok=True)
+                self._replace(file, text)
+                return word, "persona"
+            if file.read_text() == text and word not in held:
+                return word, "cast"
+            taken.add(word)
 
     def stamp(self) -> tuple[tuple[str, tuple[int, int] | None], ...]:
         if self._root is None:

@@ -1,7 +1,7 @@
 # ADR 0096 — La persona et la distribution : qui joue un agent est un choix de l'instance, hors du fichier de l'agent
 
 **Statut** : proposé (2026-11-24), carte 167 de l'instance medicis. Le Go du Directeur porte sur le cadrage ; ce ticket (T2) livre la lecture.
-L'écriture (T3), la migration (T4) et la sorte de la Bibliothèque (T5) complètent cet ADR dans leurs propres pull requests.
+L'écriture (T3), la migration (T4, livrée) et la sorte de la Bibliothèque (T5) complètent cet ADR dans leurs propres pull requests.
 
 ## Le contexte
 
@@ -76,6 +76,25 @@ fichier d'agent, un avatar ni `library.toml`.
 - **`create(name)`** écrit `agents/<id>.toml` vide, une persona de ce nom et sa ligne : un seul acte, dans des fichiers de l'instance, aucun tiré.
 - Une persona tirée peut être modifiée ici : c'est un écart volontaire que « Remplacer » écrasera ; le formulaire le dit.
 - Après le tirage d'un agent, la Bibliothèque propose « Lui associer une persona » (un lien vers `/agents/<id>?persona=pick`) et n'associe rien.
+
+## La migration (carte 167, T4)
+
+`debussy instance personas migrate [--json]` (`Personas.migrate`, le Directeur seul : `DIRECTOR` depuis une session) fait passer à la
+distribution chaque agent qui porte encore `[persona]`. Elle ne commite rien (le core ne connaît pas git) et n'a pas de route : c'est un acte
+d'une fois, en CLI, comme le passage de `skills.toml` à `library.toml`.
+
+- **L'ordre pour un agent : la persona, puis la ligne, puis l'agent.** Une interruption laisse donc toujours un état qui se reprend : une
+  relance voit la ligne et n'ôte que le bloc ; un fichier de persona écrit sans sa ligne est repris tel quel s'il a le même contenu et qu'aucun
+  agent ne le tient, sinon le mot suivant (`-2`) est essayé. Jamais de `ravel-3` pour une reprise.
+- **La persona** n'est écrite que si `cast.toml` n'a pas de ligne pour l'agent (une ligne est un choix) et que le bloc a un `name`, un
+  `face` ou une `personality`. Son mot vient de `word_of`. `face` est recopié tel quel.
+- **L'agent** perd la table `[persona]` ; `title` et `description` montent au premier niveau, avant la première table (`identity.without_persona`,
+  pur). Le résultat doit se relire, par `tomllib`, comme « avant, moins `persona`, plus `title` et `description` ».
+- **Ce qu'elle refuse de toucher** : une table en ligne (`persona = { … }`), un titre écrit aux deux niveaux, une description sur plusieurs
+  lignes, un bloc qui a une personnalité ou un visage sans nom. L'agent est rapporté `manual: <pourquoi>`, n'est pas touché, aucune persona
+  n'est écrite pour lui, et les autres continuent. Il l'est encore à chaque relance, tant qu'il n'est pas fait à la main.
+- **Idempotence** : quand aucun agent n'a plus de bloc, le rapport est vide (`nothing to migrate`) et aucun fichier n'est ouvert en écriture.
+- **À lancer après la mise à jour de Debussy, jamais avant** : un Debussy ancien refuse `title` et `description` au premier niveau.
 
 ## La compatibilité
 
