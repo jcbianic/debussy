@@ -7,12 +7,17 @@ of no ledger held: it has none.
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
     pull(url, fresh)              the state of the pull request at `url`, as the module Git keeps it, anew if `fresh`; None when it cannot be said
     clear(key)                    the owner's folder gone, with all it holds
-    serve(key, name, run, cwd)    a server launched, in a process group of its own, at the port the OS gave; the one that lives is given back, never two
+    serve(key, name, run, cwd)    a server launched, in a process group of its own, at the port the OS gave; the one that lives is given back, never two,
+                                  and at most `cap` live under the root (`SERVERS`)
     server(key, name)             its record read and judged now, a transition written as it is read (`Server`)
     stop(key, name, why)          the group of a server (of every server of the key, with no name) told to end, killed after the grace; off with `why`
+    servers()                     the servers that live (`starting`, `up`) under the root, each judged, the oldest first, with their key
+    sweep(now)                    every record judged at `now`: an `up` one past its end of life stopped, a `starting` one too slow failed, a lost one
+                                  cleaned, an orphan that lives with the same start time taken again; the servers that moved, with their key
 
 A server is a record `<root>/<key>/serve/<name>.json`, beside its `.log` and `.rc` (the code its command ended with), no table; each read,
-modify and write is under a `flock` of `<root>/.serve.lock`, and a record is written by a temporary file then `replace` (ADR 0097)."""
+modify and write is under a `flock` of `<root>/.serve.lock`, and a record is written by a temporary file then `replace`; a leader is acted on only when its start time (`ps`) is the one recorded, and the
+addresses a server listens on (`lsof`) are looked at as it comes up, then once a minute at most (ADR 0097)."""
 
 from __future__ import annotations
 
@@ -32,7 +37,7 @@ from pathlib import Path
 
 from debussy import git
 from debussy.git import Pull, Tree, branch_changes
-from debussy.kernel.errors import DomainError, not_found
+from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.worksite import model as m
 from debussy.worksite.model import Changes, Drifted, Place, Record, Server, gap, merged
 
@@ -98,21 +103,30 @@ class Worksites:
             return None
 
     def clear(self, key: str) -> None:
-        """The owner's folder gone, with what it holds (its work folders and what was made in them): its owner is deleted. Nothing
-        when it has none."""
+        """The owner's folder gone, with what it holds (its work folders and what was made in them): its owner is deleted, and its
+        servers that run are stopped first. Nothing when it has none."""
         if self._root is not None:
+            self.stop(key, why="stop")  # what runs ends before its folder goes
             shutil.rmtree(self._root / key, ignore_errors=True)
 
-    def serve(self, key: str, name: str, run: Sequence[str], cwd: str) -> Server:
+    def serve(self, key: str, name: str, run: Sequence[str], cwd: str, cap: int = m.CAP) -> Server:
         """The server `name` of the owner `key` launched: `run` (`{port}` replaced) in `cwd`, in a group of its own, its port asked of the
         OS, its environment `env`'s plus `PORT` and `HOST=127.0.0.1`, its output in the log. One that is `starting` or `up` is given back
-        as it is, never a second; one that is `off` or `failed` is launched anew, its log cut. `not_found` when there is no root or `cwd`."""
+        as it is, never a second; one that is `off` or `failed` is launched anew, its log cut. `not_found` when there is no root or `cwd`;
+        refused `SERVERS`, naming those that live, when `cap` servers already live under the root (counted under the lock: two launches
+        never both take the last place)."""
         if self._root is None:
             raise not_found("WORKSITE", "pas de dossier de travail : aucun serveur à lancer")
         with self._locked():
             files = self._files(key, name)
             if (found := self._judged(files)) and found.state in ("starting", "up"):
                 return self._shown(name, files, found)
+            if len(live := self._live(time.time())) >= cap:
+                raise refused(
+                    "SERVERS",
+                    f"{len(live)}/{cap} serveur{'s' if len(live) > 1 else ''} en cours : "
+                    + ", ".join(m.said(k, n, r.started, time.time()) for k, n, r in live)
+                )
             port = _free_port()
             files.log.write_bytes(b"")
             files.rc.unlink(missing_ok=True)
@@ -160,6 +174,48 @@ class Worksites:
                 out.append(self._shown(n, files, found))
             return out
 
+    def servers(self) -> list[tuple[str, Server]]:
+        """The servers that live (`starting` or `up`) under the root, each judged now (a transition is written as it is read), the oldest
+        first, with the key of its owner. Empty with no root."""
+        if self._root is None:
+            return []
+        with self._locked():
+            return [(k, self._shown(n, self._files(k, n), r)) for k, n, r in self._live(time.time())]
+
+    def sweep(self, now: float) -> list[tuple[str, Server]]:
+        """Every record under the root judged at `now`, by the one rule a read applies: an `up` server past its end of life is stopped
+        (`expired`), a `starting` one that has not answered in time has failed (`timeout`), a record whose leader is gone or is no longer
+        the one recorded is `off` (`lost`), nothing killed on a pid that may be another's, an orphan of a gateway that fell, alive with its
+        start time, is taken again as it is; one that listens beyond the loopback has failed (`exposed`). The servers that moved, with
+        their key, in the order of the records."""
+        if self._root is None:
+            return []
+        moved = []
+        with self._locked():
+            for key, name in self._records():
+                files = self._files(key, name)
+                before = _read(files.record)
+                if before is None or before.state not in ("starting", "up"):
+                    continue
+                after = self._judged(files, now)
+                if after is not None and (after.state, after.why) != (before.state, before.why):
+                    moved.append((key, self._shown(name, files, after)))
+        return moved
+
+    def _records(self) -> list[tuple[str, str]]:
+        """The `(key, name)` of every record under the root, sorted."""
+        assert self._root is not None
+        return sorted((p.parent.parent.name, p.stem) for p in self._root.glob("*/serve/*.json"))
+
+    def _live(self, now: float) -> list[tuple[str, str, Record]]:
+        """The records that are `starting` or `up` once judged at `now`, the oldest launch first. Under the lock."""
+        live = []
+        for key, name in self._records():
+            record = self._judged(self._files(key, name), now)
+            if record is not None and record.state in ("starting", "up"):
+                live.append((key, name, record))
+        return sorted(live, key=lambda x: x[2].started)
+
     @contextmanager
     def _locked(self) -> Iterator[None]:
         """The lock of the root, held for a read-modify-write of any record: two processes (the gateway, a command) do not interleave."""
@@ -177,14 +233,28 @@ class Worksites:
         folder.mkdir(parents=True, exist_ok=True)
         return _Files(folder / f"{name}.json", folder / f"{name}.log", folder / f"{name}.rc")
 
-    def _judged(self, files: _Files) -> Record | None:
-        """The record, judged on what is observed now and written when it moved; the group ended when the judgement asks it."""
+    def _judged(self, files: _Files, now: float | None = None) -> Record | None:
+        """The record, judged on what is observed at `now` (the present by default) and written when it moved; the group ended when the
+        judgement asks it. The leader is the one recorded when its start time is (or, with its command ended and the leader gone, when
+        `ps` finds nobody): else the pid is another's, and nothing is signalled. The addresses it listens on are looked at as it comes up
+        and at most once a minute after (`checked`), when `lsof` can say."""
         found = _read(files.record)
         if found is None or found.state not in ("starting", "up"):
             return found
+        now = time.time() if now is None else now
         code = _code(files.rc)
         alive = _alive(found.pid)
-        record, act = m.judge(found, alive, code, alive and found.state == "starting" and _answers(found.port), time.time(), self._within)
+        start = _lstart(found.pid) if alive else ""
+        same = not found.lstart or start == found.lstart or (not start and code is not None)
+        answers = alive and same and found.state == "starting" and _answers(found.port)
+        due = alive and same and (answers or (found.state == "up" and now - found.checked >= m.CHECK_EVERY))
+        listens = _listening(found.pid) if due else None
+        record, act = m.judge(
+            found, alive, code, answers, now, self._within, same=same, exposed=listens is not None and m.exposed(listens)
+        )
+        if listens is not None and record.state == "up":
+            record = replace(record, checked=now)
+            act = "write" if act == "none" else act
         if act == "stop":
             self._end(found.pid)
         if act != "none":
@@ -251,6 +321,18 @@ def _lstart(pid: int) -> str:
     except OSError, subprocess.SubprocessError:
         return ""
     return done.stdout.strip()
+
+
+def _listening(pgid: int) -> list[str] | None:
+    """The addresses the group listens on, as `lsof -Fn` says them (`n127.0.0.1:5173`); None when `lsof` is not there or does not answer:
+    then nothing is judged, a silent guard being better than a wrong stop."""
+    try:
+        done = subprocess.run(
+            ["lsof", "-nP", "-a", "-g", str(pgid), "-iTCP", "-sTCP:LISTEN", "-Fn"], capture_output=True, text=True, timeout=5
+        )
+    except OSError, subprocess.SubprocessError:
+        return None
+    return done.stdout.splitlines()
 
 
 def _code(rc: Path) -> int | None:

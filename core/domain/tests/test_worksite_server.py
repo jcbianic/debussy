@@ -2,6 +2,7 @@
 First the pure rule, `judge`, transition by transition; then real short processes."""
 
 import os
+import shutil
 import socket
 import sys
 import time
@@ -185,7 +186,7 @@ def test_the_command_is_never_read_by_a_shell(sites, tmp_path):
 def test_stop_without_a_name_stops_every_server_of_the_key_and_no_other(sites, tmp_path):
     run = (sys.executable, "-m", "http.server", "{port}", "--bind", "127.0.0.1")
     for key, name in [("12", "app"), ("12", "docs"), ("13", "app")]:
-        sites.serve(key, name, run, where(tmp_path, key))
+        sites.serve(key, name, run, where(tmp_path, key), cap=3)
     stopped = sites.stop("12", why="verdict")
     assert sorted((s.name, s.state, s.why) for s in stopped) == [("app", "off", "verdict"), ("docs", "off", "verdict")]
     assert sites.server("13", "app").state in ("starting", "up")
@@ -234,3 +235,163 @@ def test_a_worksite_reads_the_drift_of_a_folder_through_the_module_git_and_says_
     d = sites.drift(tmp_path, deposited)
     assert d is not None and (d.gap, d.modified, d.head) == ("modified", 1, git("rev-parse", "--short", "HEAD"))
     assert sites.drift(tmp_path / "nowhere", deposited) is None
+
+
+# --- T3: no process forgotten (ADR 0097): the end of life, a pid reused, a ceiling, the address it listens on
+
+LSOF = shutil.which("lsof")
+HTTP = (sys.executable, "-m", "http.server", "{port}", "--bind", "127.0.0.1")
+
+
+def test_a_server_up_past_its_end_of_life_is_off_expired_and_its_group_is_stopped():
+    up = record(state="up", up=NOW + 2)
+    r, act = m.judge(up, alive=True, rc=None, answers=False, now=m.until(up) + 1)
+    assert (r.state, r.why, act) == ("off", "expired", "stop")
+    assert m.judge(up, alive=True, rc=None, answers=False, now=m.until(up) - 1) == (up, "none")
+
+
+@pytest.mark.parametrize("state", ["starting", "up"])
+def test_a_pid_that_is_no_longer_ours_is_lost_and_nothing_is_stopped(state):
+    r, act = m.judge(record(state=state), alive=True, rc=None, answers=True, now=NOW + 2, same=False)
+    assert (r.state, r.why, act) == ("off", "lost", "write")  # `write`, never `stop`: the group is another's now
+
+
+def test_a_server_that_listens_beyond_the_loopback_has_failed_exposed_and_is_stopped():
+    r, act = m.judge(record(state="up", up=NOW + 1), alive=True, rc=None, answers=False, now=NOW + 2, exposed=True)
+    assert (r.state, r.why, act) == ("failed", "exposed", "stop")
+    r, act = m.judge(record(), alive=True, rc=None, answers=True, now=NOW + 2, exposed=True)
+    assert (r.state, r.why, act) == ("failed", "exposed", "stop")  # caught as it comes up: never up for a read
+
+
+@pytest.mark.parametrize(
+    "lines, out",
+    [
+        (["p4242", "f5", "n*:5173"], True),
+        (["p4242", "f5", "n127.0.0.1:5173"], False),
+        (["p4242", "f5", "n[::1]:5173"], False),
+        (["p4242", "f5", "nlocalhost:5173"], False),
+        (["p4242", "f5", "n192.168.1.2:5173"], True),
+        (["p4242", "f5", "n127.0.0.1:5173", "f6", "n[::]:5173"], True),  # one address out is enough
+        (["p4242", "f5", "n127.0.0.2:80"], False),
+        ([], False),
+    ],
+)
+def test_exposed_reads_lsof_s_addresses(lines, out):
+    assert m.exposed(lines) is out
+
+
+def test_a_server_name_and_its_age_are_said_for_a_refusal():
+    assert m.said("171", "app", NOW, NOW + 34 * 60 + 5) == "171/app (34 min)"
+    assert m.said("171", "app", NOW, NOW + 10) == "171/app (0 min)"
+
+
+def rewrite(tmp_path, key, name, **kw):
+    import json
+
+    path = tmp_path / "sites" / key / "serve" / f"{name}.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), **kw}))
+
+
+def test_a_record_whose_start_time_is_not_the_leader_s_is_lost_and_the_process_lives(sites, tmp_path):
+    sites.serve("12", "app", HTTP, where(tmp_path))
+    pid = pid_of(tmp_path, "12", "app")
+    rewrite(tmp_path, "12", "app", lstart="Thu Jan  1 00:00:00 1970")  # a pid reused: another process holds it now
+    s = sites.server("12", "app")
+    assert (s.state, s.why) == ("off", "lost") and not gone(pid)
+    assert [x.state for x in sites.stop("12")] == ["off"] and not gone(pid)  # nothing is killed on the word of a stale record
+    os.killpg(pid, 9)
+
+
+def test_a_server_that_outlived_its_gateway_is_taken_again_by_a_new_worksite(sites, tmp_path):
+    sites.serve("12", "app", HTTP, where(tmp_path))
+    wait_until(sites, "12", "app", ("up",))
+    after = Worksites(tmp_path / "sites", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2)
+    assert after.server("12", "app").state == "up"
+    assert [(k, s.state) for k, s in after.servers()] == [("12", "up")]
+    after.stop("12")
+
+
+def test_a_sweep_stops_a_server_past_its_end_of_life_and_says_what_moved(sites, tmp_path):
+    sites.serve("12", "app", HTTP, where(tmp_path))
+    wait_until(sites, "12", "app", ("up",))
+    pid = pid_of(tmp_path, "12", "app")
+    assert sites.sweep(time.time() + 60) == []  # nothing moved
+    ((key, s),) = sites.sweep(time.time() + m.LIFETIME + 10)
+    assert (key, s.name, s.state, s.why) == ("12", "app", "off", "expired") and gone(pid)
+    assert sites.servers() == []
+
+
+def test_a_sweep_fails_a_server_that_does_not_answer_and_cleans_a_lost_one(tmp_path):
+    sites = Worksites(tmp_path / "sites", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, within=0.3)
+    sites.serve("12", "app", ("sleep", "60"), where(tmp_path))
+    sites.serve("13", "app", ("sleep", "60"), where(tmp_path, "13"))
+    rewrite(tmp_path, "13", "app", lstart="x")
+    time.sleep(0.5)
+    moved = {(k, s.state, s.why) for k, s in sites.sweep(time.time())}
+    assert moved == {("12", "failed", "timeout"), ("13", "off", "lost")}
+    os.killpg(pid_of(tmp_path, "13", "app"), 9)
+
+
+def test_a_third_server_is_refused_and_the_refusal_names_the_two_that_live(sites, tmp_path):
+    for key in ("12", "13"):
+        sites.serve(key, "app", HTTP, where(tmp_path, key))
+    with pytest.raises(DomainError) as e:
+        sites.serve("14", "app", HTTP, where(tmp_path, "14"))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "SERVERS")
+    assert e.value.why.startswith("2/2 serveurs en cours : 12/app (0 min), 13/app (0 min)")
+    assert sites.server("14", "app") == Server("app")  # nothing was launched
+    assert sites.serve("12", "app", HTTP, where(tmp_path, "12")).state in ("starting", "up")  # the one that lives is given back, even at the cap
+    sites.stop("12")
+    assert sites.serve("14", "app", HTTP, where(tmp_path, "14")).state == "starting"  # a place is free again
+    sites.stop("13")
+    sites.stop("14")
+
+
+def test_the_cap_is_a_parameter_and_a_server_that_failed_holds_no_place(sites, tmp_path):
+    sites.serve("12", "bad", (sys.executable, "-c", "raise SystemExit(1)"), where(tmp_path))
+    wait_until(sites, "12", "bad", ("failed",))
+    sites.serve("13", "app", HTTP, where(tmp_path, "13"), cap=1)
+    with pytest.raises(DomainError) as e:
+        sites.serve("14", "app", HTTP, where(tmp_path, "14"), cap=1)
+    assert e.value.code == "SERVERS" and e.value.why.startswith("1/1 serveur en cours : 13/app")
+    sites.stop("13")
+
+
+def test_servers_lists_the_live_ones_of_every_key_each_judged(sites, tmp_path):
+    for key, name in [("12", "app"), ("13", "docs")]:
+        sites.serve(key, name, HTTP, where(tmp_path, key))
+    sites.serve("14", "bad", (sys.executable, "-c", "raise SystemExit(1)"), where(tmp_path, "14"), cap=3)
+    wait_until(sites, "14", "bad", ("failed",))
+    assert sorted((k, s.name) for k, s in sites.servers()) == [("12", "app"), ("13", "docs")]
+    sites.stop("12")
+    sites.stop("13")
+    assert Worksites(None).servers() == [] and Worksites(None).sweep(NOW) == []
+
+
+def test_clearing_an_owner_stops_what_runs_before_its_folder_goes(sites, tmp_path):
+    sites.serve("12", "app", HTTP, where(tmp_path))
+    pid = pid_of(tmp_path, "12", "app")
+    sites.clear("12")
+    assert gone(pid) and not (tmp_path / "sites" / "12").exists()
+
+
+@pytest.mark.skipif(LSOF is None, reason="lsof is not there: the guard says nothing")
+def test_a_server_that_listens_on_every_address_has_failed_exposed(sites, tmp_path):
+    sites.serve("12", "app", (sys.executable, "-m", "http.server", "{port}", "--bind", "0.0.0.0"), where(tmp_path))
+    pid = pid_of(tmp_path, "12", "app")
+    s = wait_until(sites, "12", "app", ("up", "failed"))
+    assert (s.state, s.why) == ("failed", "exposed") and gone(pid)
+
+
+@pytest.mark.skipif(LSOF is None, reason="lsof is not there: the guard says nothing")
+def test_a_server_on_the_loopback_is_up_and_checked_at_most_once_a_minute(sites, tmp_path):
+    sites.serve("12", "app", HTTP, where(tmp_path))
+    assert wait_until(sites, "12", "app", ("up", "failed")).state == "up"
+    import json
+
+    path = tmp_path / "sites" / "12" / "serve" / "app.json"
+    checked = json.loads(path.read_text())["checked"]
+    assert checked > 0  # read as it came up
+    sites.server("12", "app")
+    assert json.loads(path.read_text())["checked"] == checked  # not again within the minute
+    sites.stop("12")

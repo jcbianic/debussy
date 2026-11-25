@@ -3,6 +3,7 @@
 Place      the owner's folder and its work folder for each repository, in the order the repositories were given
 Server     a process launched on a work folder, as a person reads it: its state (`STATES`), port, times, why it is off or failed, the end of its log
 Record     what the disk keeps of a server; `judge`: its transition, and the act it asks; `argv`, `until`, `shown`
+exposed(lines)  whether a server listens beyond the loopback, from `lsof`'s lines; `said`: a server and its age, for a refusal
 Drifted    how far a work folder is from the commit deposited: its `gap` (`at`, `ahead`, `modified`, `elsewhere`), by `gap(d)`
 Changes    what a branch changed across the clones: the branch found, its files (those of a connected repository named by its id), its commit
 merged(reads)   the `Changes` of the branch read in each clone, the first clone's files unprefixed, the first branch and commit found"""
@@ -18,7 +19,9 @@ from debussy.kernel import clock
 
 STATES = ("off", "starting", "up", "failed")  # a server's state
 START_WITHIN = 60.0  # the seconds a server may take to answer on its port before it has failed (`timeout`)
-LIFETIME = 3600.0  # the seconds from its launch to its end of life (`Server.until`; read by the sweep that stops it, not yet)
+LIFETIME = 3600.0  # the seconds from its launch to its end of life (`Server.until`; the sweep stops a server that is up past it: `expired`)
+CAP = 2  # the servers that live (`starting` or `up`) at once under one root: a third launch is refused
+CHECK_EVERY = 60.0  # the seconds between two looks at the addresses a server listens on
 TAIL = 20  # the lines of the end of its log that a server shows
 GRACE = 5.0  # the seconds a group gets, once told to end, before it is killed
 Act = Literal["none", "write", "stop"]  # what a transition asks: nothing, the record written, the group ended then the record written
@@ -69,8 +72,8 @@ class Server:
 
 @dataclass(frozen=True)
 class Record:
-    """What the disk keeps of a launched server: the process group's leader (`pid`, and its start time `lstart`, recorded and not yet
-    checked), the port asked of the OS, the instants of its launch and of its answer (seconds since the epoch, 0: none), and its end."""
+    """What the disk keeps of a launched server: the process group's leader (`pid`, and its start time `lstart`, which is compared with the
+    process's before anything is done to it), the port asked of the OS, the instants of its launch and of its answer (seconds since the epoch, 0: none), and its end."""
 
     state: str
     port: int
@@ -80,6 +83,7 @@ class Record:
     up: float = 0.0
     why: str = ""
     code: int | None = None
+    checked: float = 0.0  # when the addresses it listens on were last looked at (0: never)
 
 
 @dataclass(frozen=True)
@@ -109,17 +113,52 @@ def until(r: Record) -> float:
     return r.started + LIFETIME
 
 
-def judge(r: Record, alive: bool, rc: int | None, answers: bool, now: float, within: float = START_WITHIN) -> tuple[Record, Act]:
-    """The transition of a record that is `starting` or `up`, given what was observed: whether its group `alive`, the return code its
-    leader wrote when the command ended by itself (`rc`), whether its port `answers`, and `now`. A command that ended is `failed`
-    (`exit`, its code) and its group is ended; a leader gone with no code is `off` (`lost`); a `starting` server whose port answers is
-    `up`, one that has not by `within` seconds is `failed` (`timeout`) and ended. Any other record stays as it is."""
+def exposed(lines: Sequence[str]) -> bool:
+    """Whether a server listens beyond the loopback, from the lines of `lsof -Fn` (`n<address>:<port>` among others): one address that is
+    not 127.x, `::1` or `localhost` is enough."""
+    for line in lines:
+        if line.startswith("n"):
+            host = line[1:].rsplit(":", 1)[0]
+            if not (host.startswith("127.") or host in ("[::1]", "localhost")):
+                return True
+    return False
+
+
+def said(key: str, name: str, started: float, now: float) -> str:
+    """A server as a refusal names it: `171/app (34 min)`, its age in whole minutes."""
+    return f"{key}/{name} ({int(max(0.0, now - started) // 60)} min)"
+
+
+def judge(
+    r: Record,
+    alive: bool,
+    rc: int | None,
+    answers: bool,
+    now: float,
+    within: float = START_WITHIN,
+    *,
+    same: bool = True,
+    exposed: bool = False,
+) -> tuple[Record, Act]:
+    """The transition of a record that is `starting` or `up`, given what was observed: whether its group `alive`, whether the leader is
+    the one recorded (`same`: its start time), the return code its leader wrote when the command ended by itself (`rc`), whether its
+    port `answers`, whether it listens beyond the loopback (`exposed`), and `now`. A leader that is not the one recorded is `off`
+    (`lost`) and nothing is stopped: the pid is another's. A command that ended is `failed` (`exit`, its code) and its group is ended; a
+    leader gone with no code is `off` (`lost`); one that listens out of the loopback is `failed` (`exposed`) and ended; an `up` server
+    past its end of life is `off` (`expired`) and ended; a `starting` server whose port answers is `up`, one that has not by `within`
+    seconds is `failed` (`timeout`) and ended. Any other record stays as it is."""
     if r.state not in ("starting", "up"):
         return r, "none"
+    if not same:
+        return replace(r, state="off", why="lost"), "write"
     if rc is not None:
         return replace(r, state="failed", why="exit", code=rc), "stop"
     if not alive:
         return replace(r, state="off", why="lost"), "write"
+    if exposed:
+        return replace(r, state="failed", why="exposed"), "stop"
+    if r.state == "up" and now >= until(r):
+        return replace(r, state="off", why="expired"), "stop"
     if r.state == "starting":
         if answers:
             return replace(r, state="up", up=now), "write"
