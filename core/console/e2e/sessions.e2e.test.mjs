@@ -5015,6 +5015,35 @@ test("a board of seven agents: five faces and « +1 », a peek with the card, «
   assert.equal(await panel.locator("[data-test=agent-work]").count(), 0);
 });
 
+// For a demo, not a check (E2E_SHOTS, E2E_SHOT_PREFIX = avant | apres): the board's header, a face's peek and its panel, light then dark. It uses only what `next` already
+// draws too, so that the same file is played on both sides of the change.
+test("demo: the header of a board of seven agents, a face's peek and its panel", { ...EACH, skip: !process.env.E2E_SHOTS }, async () => {
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  const lucie = agentNamed("Lucie"), others = ["Ravel", "Satie", "Bizet", "Faure", "Debussy"].map((n) => agentNamed(`${n}-7`));
+  const sept = await boardNamed("Sept", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Sept"\nrecruits = ${JSON.stringify(others)}\n`).replace('handler = "card-handler"', `handler = "${lucie}"`));
+  for (const mode of ["light", "dark"]) {
+    const shot = (view) => page.screenshot({ path: join(process.env.E2E_SHOTS, `${process.env.E2E_SHOT_PREFIX}-${view}-${mode}.png`) });
+    await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui travaille", board: sept, brief: "tiens le run [lent]" }) });
+    await page.goto(`${BASE}/boards/${sept}`);
+    await hydrated();
+    await page.evaluate((m) => { document.documentElement.classList.toggle("dark", m === "dark"); document.documentElement.classList.toggle("light", m === "light"); }, mode);
+    const face = page.locator(".page-head [data-test=board-recruit-pills] [data-test=board-recruit-pill][aria-label^='Parler à Lucie']");
+    await face.waitFor();
+    await page.mouse.move(600, 500);
+    await page.waitForTimeout(1500);   // the state of the faces is read
+    await shot("header");
+    await face.hover();
+    await page.waitForTimeout(1200);   // the peek's work is read on hover
+    await shot("fiche");
+    await face.click();
+    await page.locator("[role=dialog][data-state=open]").waitFor();
+    await page.waitForTimeout(1500);
+    await shot("panneau");
+    await page.keyboard.press("Escape");
+    await page.locator("[role=dialog][data-state=open]").waitFor({ state: "detached" });
+  }
+});
+
 test("the number of a recruit filters the board to its cards: the chip says how many, a reload keeps it, a search narrows it, three ways take it off", EACH, async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   const [claraId, weberId] = ["CLARA", "WEBER"].map((name) => agentNamed(name));   // the system emits their ids
