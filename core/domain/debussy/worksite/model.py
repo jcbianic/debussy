@@ -63,6 +63,7 @@ class Server:
     why: str = ""
     code: int | None = None
     tail: tuple[str, ...] = ()
+    within: int = int(START_WITHIN)  # the seconds it has to answer on its port
 
 
 @dataclass(frozen=True)
@@ -109,10 +110,10 @@ def judge(r: Record, alive: bool, rc: int | None, answers: bool, now: float, wit
     return r, "none"
 
 
-def shown(name: str, r: Record | None, log: str) -> Server:
-    """The server `r` keeps (none: never launched) as a person reads it, with the end of its `log`."""
+def shown(name: str, r: Record | None, log: str, within: float = START_WITHIN) -> Server:
+    """The server `r` keeps (none: never launched) as a person reads it, with the end of its `log` and the seconds it has `within`."""
     if r is None:
-        return Server(name)
+        return Server(name, within=int(within))
     return Server(
         name=name,
         state=r.state,
@@ -123,4 +124,5 @@ def shown(name: str, r: Record | None, log: str) -> Server:
         why=r.why,
         code=r.code,
         tail=tuple(log.splitlines()[-TAIL:]),
+        within=int(within),
     )

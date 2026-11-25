@@ -127,7 +127,7 @@ class Worksites:
         """The server `name` of `key` as it is now: its record read, judged on its process, its port and its code (the transition written
         as it is read, a `timeout` or an exit ending the group), the end of its log. Off, with nothing else, when it was never launched."""
         if self._root is None:
-            return Server(name)
+            return Server(name, within=int(self._within))
         with self._locked():
             files = self._files(key, name)
             return self._shown(name, files, self._judged(files))
@@ -182,7 +182,7 @@ class Worksites:
         return record
 
     def _shown(self, name: str, files: _Files, record: Record | None) -> Server:
-        return m.shown(name, record, _tail(files.log))
+        return m.shown(name, record, _tail(files.log), self._within)
 
     def _end(self, pgid: int) -> None:
         """The group told to end, killed once `grace` is over, and reaped when it is ours."""

@@ -171,6 +171,7 @@ from debussy.card.views import (
     ReviewComment,
     Reviewed,
     Routines,
+    ServerView,
     RoutineState,
     SessionHome,
     Split,
@@ -216,7 +217,7 @@ from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeNode, check_files, with_files
-from debussy.worksite import Changes, Worksites
+from debussy.worksite import Changes, Server, Worksites
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
@@ -292,6 +293,7 @@ class Cards:
         github: Callable[[str, IssueGroupView, bool], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str, bool], Pull | None] | None = None,
         folders: Path | None = None,
+        env: Callable[[], Mapping[str, str]] = lambda: dict(os.environ),
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
@@ -299,11 +301,12 @@ class Cards:
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
         (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
-        (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before)."""
+        (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
+        is launched with (`Work.apart`, ADR 0097)."""
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
-        self._worksite = Worksites(folders, pulls or gh.pull)  # where each card works, apart from the others (ADR 0083)
+        self._worksite = Worksites(folders, pulls or gh.pull, env)  # where each card works, apart from the others (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -652,6 +655,75 @@ class Cards:
             self._worksite.clear(str(i))
         return len(ids)
 
+    def serve(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
+        """The server of the artifact `type` launched on the card's worksite (ADR 0097), the Director's alone: the command its board
+        declares (`run`, in its `cwd` of the repository's work folder) at a port the OS gives, on 127.0.0.1. Refused on a card that is
+        archived, on no board, or whose `type` is no server of its type; `NOT_DEPOSITED` until the agent has deposited it; not found without
+        a worksite or a folder (`SERVER_CWD`). One that is `starting` or `up` is given back, never a second. The module Chantier is
+        called with the lock released."""
+        self._director(caller, "lancer un serveur")
+        c, a, deposited = self._server_of(key, type)
+        if deposited is None:
+            raise refused("NOT_DEPOSITED", f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur")
+        clones = self._boards.repositories(c.board)
+        ids = [r.id for r in clones]
+        place = self._worksite.open(str(c.id), ids)
+        if place is None:
+            raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, aucun serveur ne s'y lance")
+        if a.repository and a.repository not in ids:
+            raise not_found("SERVER_CWD", f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
+        work = Path(place.works[ids.index(a.repository) if a.repository else 0])
+        folder = work / a.cwd if a.cwd else work
+        if not folder.is_dir():
+            raise not_found("SERVER_CWD", f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
+        return self._server_view(a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder)))
+
+    def server(self, key: str, type: str) -> ServerView:
+        """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition
+        (up, failed, lost) is written as it is read; `off` when it was never launched. Reads the disk and the port: never with the lock."""
+        c, a, deposited = self._server_of(key, type, live=False)
+        return self._server_view(a, deposited, self._worksite.server(str(c.id), a.id))
+
+    def stop_server(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
+        """The server of the artifact `type` told to end (the group, then killed after a grace), the Director's alone: `off`, `manual`.
+        A server that is not running stays as it is."""
+        self._director(caller, "arrêter un serveur")
+        c, a, deposited = self._server_of(key, type, live=False)
+        found = self._worksite.stop(str(c.id), a.id)
+        return self._server_view(a, deposited, next((s for s in found if s.name == a.id), Server(a.id)))
+
+    def _server_of(self, key: str, type: str, live: bool = True) -> tuple[CardEntry, ArtifactTypeView, Artifact | None]:
+        """The card, its artifact type `type` (of the form `server`), and the last deposit of it (None: none), read under the lock."""
+        with self._lock:
+            c = self._live(key) if live else self._need(key)
+            if not c.board:
+                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de serveur (son board en déclare les types)")
+            a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
+            if a.form != "server":
+                raise invalid("SERVER", f"« {a.label} » n'est pas un serveur : le board le déclare de la forme {a.form}")
+            held = [x for _, x in sorted(self._held(c.id).items()) if x.deposit.type == a.id]
+        return c, a, held[-1] if held else None
+
+    @staticmethod
+    def _server_view(a: ArtifactTypeView, deposited: Artifact | None, s: Server) -> ServerView:
+        d = deposited.deposit if deposited else None
+        return ServerView(
+            name=s.name,
+            state=s.state,
+            port=s.port,
+            started_at=s.started_at,
+            up_at=s.up_at,
+            until=s.until,
+            why=s.why,
+            code=s.code,
+            tail=list(s.tail),
+            commit=d.commit if d else "",
+            path=d.path if d else "",
+            run=list(a.run),
+            cwd=a.cwd,
+            within=s.within,
+        )
+
     def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """The card put aside by the Director (ADR 0059), and the journal says why: no run starts for it and Card tells its handler
         nothing until `resume` (what it is told is kept and told then, in one message); a run under way finishes, nothing is killed, and
@@ -801,9 +873,13 @@ class Cards:
         url: str = "",
         title: str = "",
         interactive: bool = False,
+        commit: str = "",
+        path: str = "",
     ) -> ArtifactView:
-        """One file, or one link, deposited: a version of its type (see `deposit_set`)."""
-        return self.deposit_set(key, type, [file] if file else [], caller, url=url, title=title, interactive=interactive)[0]
+        """One file, one link or one server, deposited: a version of its type (see `deposit_set`)."""
+        return self.deposit_set(
+            key, type, [file] if file else [], caller, url=url, title=title, interactive=interactive, commit=commit, path=path
+        )[0]
 
     def deposit_set(
         self,
@@ -815,10 +891,12 @@ class Cards:
         url: str = "",
         title: str = "",
         interactive: bool = False,
+        commit: str = "",
+        path: str = "",
     ) -> list[ArtifactView]:
         """`files`, or the link `url`, deposited on the card as artifacts of `type`, which its board declares: one version of that type.
         The type's form says which: a link takes an address (https, `URL_MAX` characters at most) and a title for its line (default:
-        the address), the other forms files. The module Artefact checks them by the form and copies each file into its media (with the
+        the address), a server (ADR 0097) a `commit` it is ready at and a `path` it opens on, no file, the other forms files. The module Artefact checks them by the form and copies each file into its media (with the
         lock released, `Artifacts.prepare`), then all are written, a line in the journal and a row in its table each, or none. A deposit
         replaces nothing; the last version of a type is the one the card shows. `interactive`: the deposit suspends the verdict until it
         is answered, which its type allows (`interactive` optional or always; an always type is interactive with no flag), or it is
@@ -832,11 +910,13 @@ class Cards:
         interactive = self._interactive(a, interactive)
         if a.form == "link" and (files or not url.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
-        if a.form != "link" and (url.strip() or title.strip()):
+        if a.form not in ("link", "server") and (url.strip() or title.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
         owner, added = f"card:{c.id}", []
         with (
-            self._artifacts.prepare(owner, declared_type(a), files, url=url, title=title, interactive=interactive) as ready,
+            self._artifacts.prepare(
+                owner, declared_type(a), files, url=url, title=title, interactive=interactive, commit=commit, path=path
+            ) as ready,
             self._lock,
             self._store.transaction(),
         ):

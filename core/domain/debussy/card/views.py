@@ -136,6 +136,28 @@ class CardView(View):
         )
 
 
+class ServerView(View):
+    """The server of a card for an artifact of the form `server` (ADR 0097), as it is now: `name`, the type's id; `state` (`off`,
+    `starting`, `up`, `failed`) and why it is off or failed (`why`, with the exit `code`); its `port` on 127.0.0.1 and its stamps;
+    `tail`, the last lines of its log; what its last deposit says (`commit`, `path`, empty when none) and what its board declares (`run`,
+    `cwd`); `within`, the seconds it has to answer."""
+
+    name: str
+    state: str
+    port: int = 0
+    started_at: str = ""
+    up_at: str = ""
+    until: str = ""
+    why: str = ""
+    code: int | None = None
+    tail: list[str] = []
+    commit: str = ""
+    path: str = ""
+    run: list[str] = []
+    cwd: str = ""
+    within: int = 60
+
+
 class IssueProjectView(View):
     """An issue's place on a GitHub Project: its title, and the issue's status there (empty: none)."""
 
