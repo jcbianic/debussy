@@ -181,6 +181,13 @@ test("the console opens to the Director's login: its door gives the browser a se
   assert.ok(Math.abs(kept.expires - (Date.now() / 1000 + 24 * 3600)) < 120, "for a day");
 });
 
+test("the door is served on the curtain's scene: the first bytes carry both, and no shell", EACH, async () => {
+  const html = await (await fetch(`${BASE}/login?then=%2Fobservability%2Fsessions`)).text();   // no cookie: the server draws it
+  assert.match(html, /data-test="curtain"/);
+  assert.match(html, /data-test="director-door"/);
+  assert.doesNotMatch(html, /id="rail"/);
+});
+
 test("the door asks the Director's login, and the key no more", EACH, async () => {
   const keyRefused = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
   assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");

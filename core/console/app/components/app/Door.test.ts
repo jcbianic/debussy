@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { nextTick } from "vue";
 import { inLanguage } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
@@ -42,8 +43,39 @@ test("a refused opening is said", async () => {
 test("in English, the door speaks English, its commands untouched", async () => {
   await inLanguage("en", async () => {
     const { find } = await mount(Door, { asks: "key", sending: false, failure: "" });
-    assert.equal(find("[data-test=director-key-input]")!.getAttribute("placeholder"), "Director's key");
-    assert.match(find(".door__hint")!.textContent!, /^The console opens only to the Director, who presents their key for a day: the link that debussy start prints/);
+    assert.equal(find("label")!.textContent, "Director's key");
+    assert.equal(find(".door__hint")!.textContent, "The link from debussy start gives it.");
     assert.equal(find(".door__hint code")!.textContent, "debussy start");
   });
+});
+
+test("every field has a visible label, and the key's hint names `debussy start` alone", async () => {
+  const login = await mount(Door, { asks: "login", sending: false, failure: "" });
+  for (const field of ["director-name", "director-password"]) {
+    const input = login.find(`[data-test=${field}]`) as HTMLInputElement;
+    assert.equal(input.tagName, "INPUT");
+    const label = login.find(`label[for="${input.id}"]`);
+    assert.ok(input.id && label && label.textContent!.trim(), `${field} has no label`);
+      }
+  assert.equal(login.find(".door__hint"), null);   // the login mode has no hint
+  assert.equal(login.find("h1.door__title")!.textContent, "Debussy");   // read by a screen, drawn by the scene's word
+  const key = await mount(Door, { asks: "key", sending: false, failure: "" });
+  const input = key.find("[data-test=director-key-input]") as HTMLInputElement;
+  assert.equal(input.tagName, "INPUT");
+  assert.ok(key.find(`label[for="${input.id}"]`)!.textContent!.trim());
+  assert.equal(key.find(".door__hint code")!.textContent, "debussy start");
+  assert.ok(!key.find(".door__hint")!.textContent!.includes("director password"));
+});
+
+test("the failure is in the cartouche as an alert", async () => {
+  const { find } = await mount(Door, { asks: "login", sending: false, failure: "WRONG_LOGIN: non" });
+  assert.equal(find(".door__error[role=alert]")!.textContent!.includes("WRONG_LOGIN"), true);
+});
+
+test("no text of the door says it protects or secures anything (ADR 0027, D5)", () => {
+  for (const lang of ["fr", "en"]) {
+    const door = JSON.parse(readFileSync(new URL(`../../../i18n/locales/${lang}.json`, import.meta.url), "utf8")).shell.door;
+    assert.equal(door.hintLogin, undefined);
+    for (const text of Object.values<string>(door)) assert.doesNotMatch(text, /prot[èe]g|s[ée]cur|protect|secur/i);
+  }
 });

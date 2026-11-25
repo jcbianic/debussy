@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What every page shows while the console cannot reach its server (a restart, an update, started from the console, the terminal or a
-// session): a moonlit lake, still. `down`: the drawing waits, the page comes back by itself (composables/useReachable.ts);
+// session), and what the Director's door (/login) is drawn on: a moonlit lake. `down`: the drawing waits, the page comes back by itself (composables/useReachable.ts);
 // `failed`: nothing answered for 3 minutes, the scene stops and dims, a cartouche drawn here takes the place of the waiting one (its word
 // is the scene's `<use>`) and the Director may try again, the button having the focus; `up`: the server answers, the scene runs with no entry
 // fade and no delay, the waiting cartouche gives way to the slot, drawn in a cartouche of the door (card 178). Everything the string draws, and moves, is
