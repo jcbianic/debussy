@@ -571,7 +571,7 @@ class World:
         """The cards given a worksite at `root` where servers are launched, in a PATH-only environment, a short grace: its calls watched
         like every adapter (never with the ledger's lock held). The servers still running are stopped when the World closes."""
         sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2)
-        for verb in ("open", "serve", "server", "stop"):
+        for verb in ("open", "serve", "server", "stop", "servers", "sweep"):
             setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
         self.cards._worksite = sites
         self._sites = (sites, root)

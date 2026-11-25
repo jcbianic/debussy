@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Decide, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -34,6 +34,12 @@ run = "python3 -c 'import sys; print(\\"boom\\"); sys.exit(3)'"
 [[types.artifacts]]
 id = "notes"
 label = "Les notes"
+
+[[types.decisions]]
+id = "look"
+label = "Verdict"
+on = ["app"]
+options = [{ id = "ok", label = "Validé", green = true }]
 
 [[states]]
 id = "framing"
@@ -163,3 +169,95 @@ def test_the_drift_of_the_worktree_from_the_deposit_is_read_in_every_state_and_n
     up = waits(card)
     assert up.state == "up" and up.drift is not None and (up.drift.gap, up.drift.ahead) == ("ahead", 1)
     card.cards.stop_server("1", "app")
+
+
+# --- T3: no process forgotten (ADR 0097)
+
+
+def up(card, tmp_path):
+    worktree(card, tmp_path)
+    card.cards.deposit_set("1", "app", [], HANDLER, commit=COMMIT)
+    card.cards.serve("1", "app")
+    assert waits(card).state == "up"
+    return pid_of(tmp_path)
+
+
+def pid_of(tmp_path) -> int:
+    import json
+
+    return int(json.loads((tmp_path / "cards" / "1" / "serve" / "app.json").read_text())["pid"])
+
+
+def gone(pid: int) -> bool:
+    import os
+
+    try:
+        os.killpg(pid, 0)
+    except ProcessLookupError:
+        return True
+    return False
+
+
+def test_a_decision_on_the_card_stops_its_servers(card, tmp_path):
+    pid = up(card, tmp_path)
+    card.cards.decide("1", Decide(decision="look", option="ok"))
+    s = card.cards.server("1", "app")
+    assert (s.state, s.why) == ("off", "verdict") and gone(pid)
+
+
+def test_archiving_the_card_stops_its_servers(card, tmp_path):
+    pid = up(card, tmp_path)
+    card.cards.archive("1")
+    assert (card.cards.server("1", "app").why, gone(pid)) == ("archive", True)
+
+
+def test_purging_the_board_stops_the_servers_of_its_cards(card, tmp_path):
+    pid = up(card, tmp_path)
+    card.cards.purge("self")
+    assert gone(pid) and not (tmp_path / "cards" / "1").exists()
+
+
+def test_the_pass_hands_the_sweep_to_the_chantier_which_stops_a_server_past_its_end_of_life(card, tmp_path):
+    import json
+
+    pid = up(card, tmp_path)
+    record = tmp_path / "cards" / "1" / "serve" / "app.json"
+    old = json.loads(record.read_text())
+    record.write_text(json.dumps({**old, "started": old["started"] - 7200}))
+    card.cards.sweep()  # read from the disk: a read of the server would judge it too
+    kept = json.loads(record.read_text())
+    assert (kept["state"], kept["why"]) == ("off", "expired") and gone(pid)
+
+
+def test_the_servers_that_live_name_their_cards(card, tmp_path):
+    assert card.cards.servers().servers == []
+    up(card, tmp_path)
+    view = card.cards.servers()
+    (one,) = view.servers
+    assert (one.card, one.title, one.type, one.label, one.state) == (1, "Le tri", "app", "L'application", "up")
+    assert one.until and one.started_at
+    card.cards.stop_server("1", "app")
+    assert card.cards.servers().servers == []
+
+
+def test_halting_stops_every_server_with_the_word_stop(card, tmp_path):
+    pid = up(card, tmp_path)
+    halted = card.cards.halt()
+    assert [(x.card, x.state, x.why) for x in halted.servers] == [(1, "off", "stop")] and gone(pid)
+    assert card.cards.server("1", "app").why == "stop"
+    assert card.cards.halt().servers == []
+
+
+def test_a_third_server_in_the_instance_is_refused_and_the_refusal_names_the_two(card, tmp_path):
+    up(card, tmp_path)
+    for n in ("2", "3"):
+        card.cards.create(NewCard(title=f"Autre {n}", board="self"))
+        place = card.sites.open(n, [r.id for r in card.boards.repositories("self")])
+        from pathlib import Path
+
+        Path(place.works[0], "web").mkdir(parents=True, exist_ok=True)
+        card.cards.deposit_set(n, "app", [], Caller("session", f"id-000{n}"), commit=COMMIT)
+    card.cards.serve("2", "app")
+    kind, code = refusal(lambda: card.cards.serve("3", "app"))
+    assert (kind, code) == (Kind.REFUSED, "SERVERS")
+    assert card.cards.server("3", "app").state == "off"

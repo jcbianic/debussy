@@ -90,6 +90,7 @@ from __future__ import annotations
 
 import builtins
 import os
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -174,6 +175,8 @@ from debussy.card.views import (
     Reviewed,
     Routines,
     RoutineState,
+    LiveServer,
+    ServersView,
     ServerView,
     SessionHome,
     Split,
@@ -511,15 +514,20 @@ class Cards:
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
-        Idempotent: the first archiving stays. Nothing is stopped: its assignments and their sessions stay its own."""
+        Idempotent: the first archiving stays. Its assignments and their sessions stay its own and run on; its servers (ADR 0097) are
+        stopped, `archive`, once the archiving is made, the lock released."""
         self._own(key, caller)
         with self._lock, self._store.transaction():
             c = self._need(key)
-            if c.archived_at is None:
+            fresh = c.archived_at is None
+            if fresh:
                 at = self._clock()
                 self._store.archive(c.id, at, at)
                 self._journals.write(Entry(d.owner(c.id), at, caller, "archived", reason.strip(), state=c.state))
-            return self._view(self._need(key))
+            view = self._view(self._need(key))
+        if fresh:
+            self._worksite.stop(str(c.id), why="archive")
+        return view
 
     def unarchive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Back in the default lists and on its board, at the state it was archived at (a stray if its board no longer declares it), and
@@ -696,6 +704,44 @@ class Cards:
         c, a, deposited = self._server_of(key, type, live=False)
         found = self._worksite.stop(str(c.id), a.id)
         return self._server_view(a, deposited, next((s for s in found if s.name == a.id), Server(a.id)), self._drift(c, a, deposited))
+
+    def servers(self) -> ServersView:
+        """The servers that live in the instance, the oldest first, each with its card's number and title and its type's label: what
+        the ceiling counts and what a refusal `SERVERS` is read against. Reads the disk and the ports: never with the lock."""
+        return self._named_servers(self._worksite.servers())
+
+    def halt(self) -> ServersView:
+        """Every server of the instance told to end, `stop` (the gateway going down: `debussy stop`, a restart, an update); the servers
+        that were stopped, as they are. What a gateway that fell leaves is the pass's."""
+        live = {(key, s.name) for key, s in self._worksite.servers()}
+        stopped = [(k, s) for k in dict.fromkeys(k for k, _ in live) for s in self._worksite.stop(k, why="stop") if (k, s.name) in live]
+        return self._named_servers(stopped)
+
+    def _named_servers(self, found: builtins.list[tuple[str, Server]]) -> ServersView:
+        """Servers of the Chantier with the card each serves, read under the lock (a card gone, a type no longer declared, is named by
+        what is left: the number, the type's id)."""
+        out = []
+        for key, s in found:
+            with self._lock:
+                c = self._store.card(d.key(key))
+                label = s.name
+                if c is not None and c.board:
+                    with suppress(DomainError):
+                        label = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), s.name).label
+            out.append(
+                LiveServer(
+                    card=int(key),
+                    title=c.title if c else "",
+                    type=s.name,
+                    label=label,
+                    state=s.state,
+                    port=s.port,
+                    started_at=s.started_at,
+                    until=s.until,
+                    why=s.why,
+                )
+            )
+        return ServersView(servers=out)
 
     def _server_of(self, key: str, type: str, live: bool = True) -> tuple[CardEntry, ArtifactTypeView, Artifact | None]:
         """The card, its artifact type `type` (of the form `server`), and the last deposit of it (None: none), read under the lock."""
@@ -1173,6 +1219,7 @@ class Cards:
             names = keep(c.id, req.files)
             e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, names))
             asked = self._ask(c, req.ask, caller) if req.ask is not None else None
+        self._worksite.stop(str(c.id), why="verdict")  # any decision ends the card's servers: starting one again costs nothing
         taken = j.taken(e, self._names([caller]))
         text = f"Décision, {taken.text}" + (" (verte)" if ok.green else "") + "."
         text += f"\nNote : {note}" if note else ""
@@ -2204,8 +2251,12 @@ class Cards:
             return {d.number(e): e.at for kinds, ids in by_kinds.items() for e in self._journals.last(map(d.owner, ids), kinds).values()}
 
     def sweep(self) -> Released:
-        """The engine's pass (`Pass.run`): what waits is started, what is due is opened and told, board by board. Idempotent."""
-        return self._pass.run(ARCHIVED_PER_PASS)
+        """The engine's pass (`Pass.run`): what waits is started, what is due is opened and told, board by board; then the servers of the
+        instance are swept by the Chantier (ADR 0097), the lock released: one past its end of life is stopped, a lost one cleaned, an
+        orphan of a gateway that fell taken again. Idempotent."""
+        released = self._pass.run(ARCHIVED_PER_PASS)
+        self._worksite.sweep(time.time())
+        return released
 
     def routines(self, board: str) -> Routines:
         """The routines a board declares, each where it is (`RoutineState`), in the board's order: the quota is read, so this is a read

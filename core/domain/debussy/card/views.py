@@ -172,6 +172,28 @@ class ServerView(View):
     drift: DriftView | None = None
 
 
+class LiveServer(View):
+    """A server that lives in the instance, with the card it serves: `card` (its number) and its `title`, `type` (the artifact type's id)
+    and `label`, its `state` (`starting` or `up`), `started_at` and `until` (the end of its life)."""
+
+    card: int
+    title: str
+    type: str
+    label: str
+    state: str
+    port: int = 0
+    started_at: str = ""
+    until: str = ""
+    why: str = ""
+
+
+class ServersView(View):
+    """The servers of the instance, the oldest first (ADR 0097): those that live, which count against the ceiling, or, from `halt`, those
+    that were stopped."""
+
+    servers: list[LiveServer] = []
+
+
 class IssueProjectView(View):
     """An issue's place on a GitHub Project: its title, and the issue's status there (empty: none)."""
 
