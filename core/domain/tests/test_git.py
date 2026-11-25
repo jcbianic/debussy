@@ -16,6 +16,7 @@ from debussy.git import (
     branch_changes,
     changes,
     clone,
+    drift,
     export,
     fetch,
     head,
@@ -352,6 +353,44 @@ def test_a_pin_that_cannot_be_committed_or_git_that_cannot_run_is_refused(pinned
     with pytest.raises(DomainError) as e:
         publish_pin(clone, "0.2.0")
     assert e.value.code == "PIN_NOT_COMMITTED" and "git" in e.value.why
+
+
+# --- the drift of a folder from the commit deposited
+
+
+def test_a_folder_at_the_commit_deposited_has_no_drift_and_one_ahead_or_modified_says_by_how_much(tmp_path):
+    clone, g = a_clone(tmp_path)
+    deposited = g("rev-parse", "HEAD")
+    d = drift(clone, deposited)
+    assert d is not None and (d.head, d.ahead, d.modified) == (g("rev-parse", "--short", "HEAD"), 0, 0)
+    g("commit", "-q", "--allow-empty", "-m", "one")
+    g("commit", "-q", "--allow-empty", "-m", "two")
+    (clone / "a.py").write_text("x\n")  # not tracked
+    (clone / "README").write_text("y\n")
+    d = drift(clone, deposited)
+    assert d is not None and (d.head, d.ahead, d.modified) == (g("rev-parse", "--short", "HEAD"), 2, 2)
+
+
+def test_a_commit_that_is_no_longer_in_the_history_of_the_folder_is_ahead_of_nothing(tmp_path):
+    clone, g = a_clone(tmp_path)
+    g("commit", "-q", "--allow-empty", "-m", "deposited")
+    deposited = g("rev-parse", "HEAD")
+    g("reset", "-q", "--hard", "HEAD~1")  # a rebase that drops it
+    g("commit", "-q", "--allow-empty", "-m", "other")
+    d = drift(clone, deposited)
+    assert d is not None and d.ahead is None and d.modified == 0
+    d = drift(clone, "0123456789abcdef0123456789abcdef01234567")  # a commit git has never heard of
+    assert d is not None and d.ahead is None
+
+
+def test_a_folder_that_is_no_worktree_has_no_drift_even_inside_another_repository(tmp_path, monkeypatch):
+    clone, _ = a_clone(tmp_path)
+    inner = clone / "work"
+    inner.mkdir()
+    assert drift(inner, "abc") is None  # git would answer for the repository around it: it is not this folder's worktree
+    assert drift(tmp_path / "nowhere", "abc") is None
+    monkeypatch.setenv("PATH", "")
+    assert drift(clone, "abc") is None
 
 
 # --- the tree `debussy test` measures
