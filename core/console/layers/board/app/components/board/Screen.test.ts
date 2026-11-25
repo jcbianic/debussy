@@ -39,10 +39,12 @@ test("the screen says the grammar read, each agent's answer and what the board g
   assert.match(find("[data-test=screen-text]")!.textContent!, /name = "Release"/);
 });
 
-test("with no agent missing, Pull is open and emits the pull", async () => {
+test("with nothing to pull, the button says Pull the board, is open and emits the pull", async () => {
   const { find, emitted } = await mounted();
   assert.equal(find("[data-test=screen-blocked]"), null);
-  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, false);
+  const submit = find("button[type=submit]") as HTMLButtonElement;
+  assert.equal(submit.disabled, false);
+  assert.match(submit.textContent!, /^\s*Tirer le board\s*$/);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.pull, [[]]);
 });
@@ -56,7 +58,7 @@ test("an agent to pull shows its grants whole, Bash in clear, its wrong command 
   const wrong = agent.querySelectorAll("[data-test=dependency-wrong]");
   assert.equal(wrong.length, 1);
   assert.match(wrong[0]!.textContent!, /debussy card frobnicate[\s\S]*n'est pas une commande/);
-  assert.equal(find("[data-test=screen-blocked]") !== null, true);
+  assert.equal(find("[data-test=screen-blocked]"), null);
 });
 
 test("the skills and the avatar follow the agents; an unknown skill is shown, reported without blocking", async () => {
@@ -67,12 +69,17 @@ test("the skills and the avatar follow the agents; an unknown skill is shown, re
   assert.match(tdd.textContent!, /inconnu[\s\S]*agent:developer[\s\S]*aucune source branchée[\s\S]*signalé, ne bloque pas/);
 });
 
-test("Pull stays closed while an agent is to pull or unknown, with a way to the agents; an unknown skill alone does not close it", async () => {
+test("the button pulls the board and its dependencies in one gesture: open with an agent to pull and an unknown skill, closed by an unknown agent", async () => {
   const { find, set } = await mounted({ dependencies: tree });
-  assert.equal(find("[data-test=screen-agents-link]")!.getAttribute("href"), "/library?kind=agents");
-  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, true);
-  await set({ screen: { ...screen, dependencies: [...screen.dependencies, node({ word: "ghost", answer: "inconnu", problem: "aucune source branchée n'offre l'agent 'ghost'" })] } });
-  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, true);
-  await set({ screen: { ...screen, dependencies: [...screen.dependencies, tree[4]!] } });
-  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, false);
+  const submit = () => find("button[type=submit]") as HTMLButtonElement;
+  assert.equal(submit().disabled, false);
+  assert.match(submit().textContent!, /Tirer le board et ses 3 dépendances/);
+  assert.equal(find("[data-test=screen-agents-link]"), null);
+  assert.equal(find("[data-test=screen-blocked]"), null);
+  await set({ screen: { ...screen, dependencies: [...screen.dependencies, tree[3]!, tree[4]!] } });  // a skill to pull, an unknown one
+  assert.equal(submit().disabled, false);
+  assert.match(submit().textContent!, /^\s*Tirer le board et sa dépendance\s*$/);
+  await set({ screen: { ...screen, dependencies: [...tree, node({ word: "ghost", answer: "inconnu", problem: "aucune source branchée n'offre l'agent 'ghost'" })] } });
+  assert.equal(submit().disabled, true);
+  assert.match(find("[data-test=screen-blocked]")!.textContent!, /ghost/);
 });

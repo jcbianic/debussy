@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockingAgents, boardScreenBlocked, boardsOrdered, dependencyAnswerKey, dependencyTone, toPull, type BoardDependency, type BoardOffer } from "./boardLibrary.ts";
+import { blockingAgents, boardScreenBlocked, boardsOrdered, dependencyAnswerKey, dependencyTone, pullVersions, toPull, type BoardDependency, type BoardOffer } from "./boardLibrary.ts";
 
 const node = (kind: BoardDependency["kind"], word: string, answer: BoardDependency["answer"]) => ({ kind, word, answer }) as BoardDependency;
 const screen = {
@@ -8,14 +8,20 @@ const screen = {
     node("skill", "manage-card", "à tirer"), node("skill", "tdd", "inconnu"), node("avatar", "vivaldi.png", "à tirer")],
 };
 
-test("an agent to pull or unknown blocks the pull; an unknown skill or avatar does not", () => {
-  assert.deepEqual(blockingAgents(screen).map((n) => n.word), ["developer", "nv44jn"]);
+test("only an unknown agent blocks the pull; one to pull is pulled with the board, an unknown skill or avatar is reported", () => {
+  assert.deepEqual(blockingAgents(screen).map((n) => n.word), ["nv44jn"]);
   assert.equal(boardScreenBlocked(screen), true);
-  assert.equal(boardScreenBlocked({ dependencies: [node("agent", "ravel", "instance"), node("skill", "tdd", "inconnu")] }), false);
+  assert.equal(boardScreenBlocked({ dependencies: [node("agent", "developer", "à tirer"), node("skill", "tdd", "inconnu")] }), false);
 });
 
 test("the nodes to pull are the agents, skills and avatars a source offers", () => {
   assert.deepEqual(toPull(screen).map((n) => n.word), ["developer", "manage-card", "vivaldi.png"]);
+});
+
+test("the versions a pull sends are those the screen read: the board's source, then each source of a node to pull", () => {
+  const at = (word: string, source: string, version: string) => ({ ...node("agent", word, "à tirer"), source, version }) as BoardDependency;
+  const shown = { source: "acme/boards", version: "abc1234", dependencies: [node("agent", "ravel", "instance"), at("critic", "acme/crew", "def5678"), at("tdd", "acme/boards", "abc1234")] };
+  assert.deepEqual(pullVersions(shown), { "acme/boards": "abc1234", "acme/crew": "def5678" });
 });
 
 test("each answer has its words and its tone: an unknown agent is bad, an unknown skill only a warning", () => {
