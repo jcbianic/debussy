@@ -44,7 +44,7 @@ class Copied[V: View]:
         kind: str,
         folder: str,
         parse: Callable[[str], dict[str, Any]],
-        view: type[V],
+        view: Callable[..., V],
         *,
         a: str,
         the: str,
