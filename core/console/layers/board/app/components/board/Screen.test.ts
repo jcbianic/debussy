@@ -46,7 +46,8 @@ test("with nothing to pull, the button says Pull the board, is open and emits th
   assert.equal(submit.disabled, false);
   assert.match(submit.textContent!, /^\s*Tirer le board\s*$/);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(emitted.pull, [[]]);
+  assert.deepEqual(emitted.pull, [[{}]]);
+  assert.equal(find("[data-test=screen-slots]"), null);
 });
 
 test("an agent to pull shows its grants whole, Bash in clear, its wrong command marked, and its source at its version", async () => {
@@ -82,4 +83,27 @@ test("the button pulls the board and its dependencies in one gesture: open with 
   await set({ screen: { ...screen, dependencies: [...tree, node({ word: "ghost", answer: "inconnu", problem: "aucune source branchée n'offre l'agent 'ghost'" })] } });
   assert.equal(submit().disabled, true);
   assert.match(find("[data-test=screen-blocked]")!.textContent!, /ghost/);
+});
+
+test("a field per repository slot, labelled by its role or its id, required: the button stays closed while one is empty or wrong", async () => {
+  const slots = [{ id: "produit", role: "le dépôt du produit", default: true }, { id: "docs", role: "", default: false }];
+  const { find, findAll, emitted } = await mounted({ slots });
+  const fields = findAll("[data-test=screen-slot]");
+  assert.equal(fields.length, 2);
+  assert.deepEqual(fields.map((f) => f.getAttribute("data-label")), ["le dépôt du produit", "docs"]);
+  const submit = () => find("button[type=submit]") as HTMLButtonElement;
+  const type = async (i: number, value: string) => {
+    const input = fields[i]!.querySelector("input")!;
+    input.value = value;
+    input.dispatchEvent(new Event("input"));
+    await new Promise((r) => setTimeout(r));
+  };
+  assert.equal(submit().disabled, true);
+  await type(0, "acme");
+  await type(1, "acme/docs");
+  assert.equal(submit().disabled, true);
+  await type(0, "acme/app");
+  assert.equal(submit().disabled, false);
+  find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.pull, [[{ produit: "acme/app", docs: "acme/docs" }]]);
 });

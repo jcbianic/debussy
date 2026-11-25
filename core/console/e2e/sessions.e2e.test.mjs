@@ -5757,7 +5757,7 @@ test("Library selector: each kind at the same rank, with its count; Boards reach
   }
 });
 
-test("the Library pulls a board and its dependencies in one gesture: its agent, read with Bash in its grants, its skill and its avatar", EACH, async () => {
+test("the Library pulls a board and its dependencies in one gesture: its agent, read with Bash in its grants, its skill and its avatar, its repository named", EACH, async () => {
   // A source acme/templates, a repository of its own that git finds in place of github.com/acme/ (as acme/demo), plugged as the Director does it.
   const templates = join(aside, "github", "acme", "templates");
   const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");   // one pixel
@@ -5766,7 +5766,8 @@ test("the Library pulls a board and its dependencies in one gesture: its agent, 
     // the board of the templates, cut to what this test reads: generic, its team named by words, its steward and its handler the package's
     ["boards/tailles.toml", '[board]\nname = "Tailles"\ndescription = "Trois tailles de carte."\nrecruits = ["developer"]\nsteward = { agents = "board-steward", brief = "Tu es le steward de ce board." }\n\n'
       + '[[states]]\nid = "framing"\nlabel = "Cadrage"\n\n[[states]]\nid = "build"\nlabel = "Construction"\nfrom = ["framing"]\n\n[[states]]\nid = "delivered"\nlabel = "Livrée"\nfrom = ["build"]\nend = "success"\n\n'
-      + '[[types]]\nid = "m"\nlabel = "M"\nhandler = "card-handler"\n'],
+      + '[[types]]\nid = "m"\nlabel = "M"\nhandler = "card-handler"\n\n'
+      + '[[repositories]]\nid = "produit"\nrepository = ""\nrole = "le dépôt du produit"\ndefault = true\n'],   // a slot, named at the pull
     ["agents/developer.toml", developer],
     ["skills/manage-card/SKILL.md", "---\nname: manage-card\ndescription: Tenir sa carte.\n---\n"],
   ]) {
@@ -5789,11 +5790,19 @@ test("the Library pulls a board and its dependencies in one gesture: its agent, 
   assert.deepEqual(await agent.locator("[data-test=dependency-tool]").allInnerTexts(), ["Bash", "Read"]);   // every grant in clear
   const pull = page.locator("[role=dialog] button[type=submit]");
   assert.equal((await pull.innerText()).trim(), "Tirer le board et ses 3 dépendances");   // developer, manage-card, vivaldi.png; tdd is only reported
+  const slot = page.locator("[data-test=screen-slot]", { hasText: "le dépôt du produit" }).locator("input");
+  assert.equal(await pull.isDisabled(), true, "closed while its slot is empty");
+  await slot.fill("acme");
+  assert.equal(await pull.isDisabled(), true, "closed while its slot is no owner/name");
+  await slot.fill("acme/app");
+  assert.equal(await pull.isDisabled(), false);
   await pull.click();
   await page.locator("[data-test=board-screen]").waitFor({ state: "detached" });
   await page.locator("#rail nav a[data-test^=nav-board-]", { hasText: "Tailles" }).waitFor({ timeout: 30_000 });   // the pass registered the board
   const agents = readdirSync(join(instance, "agents")).filter((f) => readFileSync(join(instance, "agents", f), "utf8") === developer);
   assert.equal(agents.length, 1, "agents/ holds the agent, at the text of its source");
+  const board = readdirSync(join(instance, "boards")).map((f) => readFileSync(join(instance, "boards", f), "utf8")).find((t) => t.includes('name = "Tailles"'));
+  assert.match(board, /\[\[repositories\]\]\nid = "produit"\nrepository = "acme\/app"\n/);   // the slot named, the rest as the source wrote it
   assert.deepEqual(readFileSync(join(instance, "avatars", "vivaldi.png")), PNG);
   await page.goto(`${BASE}/library`);
   await hydrated();

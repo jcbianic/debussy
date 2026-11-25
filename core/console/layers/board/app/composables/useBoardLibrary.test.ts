@@ -16,8 +16,18 @@ test("a pull sends the board's version and the version the screen read for each 
   const reads = gateway.to("GET /api/library/boards").length;
   assert.equal(await result.pull(screen), true);
   assert.deepEqual(gateway.to("POST /api/library/boards/tailles/pull")[0]!.body, {
-    source: "acme/templates", version: "abc1234", versions: { "acme/templates": "abc1234", "acme/crew": "def5678" },
+    source: "acme/templates", version: "abc1234", versions: { "acme/templates": "abc1234", "acme/crew": "def5678" }, repositories: {},
   });
   assert.ok(gateway.to("GET /api/library/boards").length > reads);
+  await unmount();
+});
+
+test("a pull sends the repository named in each slot of the screen, trimmed", async () => {
+  gateway.on("GET /api/library/boards", []);
+  gateway.on("POST /api/library/boards/tailles/pull", { word: "tailles", source: "acme/templates", state: "pulled", board: "k7m2qx", update: "" });
+  const { result, unmount } = await mountComposable(() => useBoardLibrary());
+  const slotted = { ...screen, slots: [{ id: "produit", role: "", default: true }] } as BoardPreview;
+  assert.equal(await result.pull(slotted, { produit: " acme/app ", autre: "acme/x" }), true);
+  assert.deepEqual((gateway.to("POST /api/library/boards/tailles/pull")[0]!.body as { repositories: unknown }).repositories, { produit: "acme/app" });
   await unmount();
 });

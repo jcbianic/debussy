@@ -1,6 +1,6 @@
 // What the Library shows of a board a source offers (ADR 0093, D5), without Vue or Nuxt: the gateway's shapes (generated) and the rules of
-// the screen of trust. The brick answers each node of the tree, pulls the whole tree and refuses the pull itself (409 MISSING_AGENT); the console only
-// closes the button, and sends the versions it showed.
+// the screen of trust. The brick answers each node of the tree, pulls the whole tree and refuses the pull itself (409 MISSING_AGENT, 422 SLOT);
+// the console only closes the button, and sends the versions it showed and the repository named in each slot.
 import type { Schemas } from "~/utils/gateway.gen";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
@@ -8,6 +8,7 @@ import type { Tone } from "~/utils/tone";
 export type BoardOffer = Schemas["BoardOffer"];
 export type BoardPreview = Schemas["BoardPreview"];
 export type BoardDependency = Schemas["Dependency"];
+export type RepositorySlot = Schemas["RepositorySlot"];
 
 /** The words a node's answer is said in. */
 const ANSWERS: Record<BoardDependency["answer"], MessageKey> = {
@@ -32,6 +33,14 @@ export const boardScreenBlocked = (screen: Pick<BoardPreview, "dependencies">): 
 /** The version the screen read for each source of the tree, the board's first: what a pull sends, so the brick refuses what moved since. */
 export const pullVersions = (screen: Pick<BoardPreview, "source" | "version" | "dependencies">): Record<string, string> =>
   Object.fromEntries([[screen.source, screen.version], ...toPull(screen).filter((n) => n.source !== screen.source).map((n) => [n.source, n.version])]);
+
+/** A repository as a slot takes it: owner/name, as the brick checks it (`model.REPOSITORY`). */
+const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+export const slotValid = (value: string): boolean => REPOSITORY.test(value.trim());
+/** Whether each repository slot of the board is named owner/name (a board with none is ready as it is). The brick checks them again. */
+export const slotsReady = (slots: readonly RepositorySlot[], values: Readonly<Record<string, string>>): boolean => slots.every((s) => slotValid(values[s.id] ?? ""));
+/** What a slot's field is labelled: its role, else its id. */
+export const slotLabel = (slot: Pick<RepositorySlot, "id" | "role">): string => slot.role || slot.id;
 
 /** The boards a source offers, to pull first, then the pulled; each by its word. */
 export const boardsOrdered = (offers: readonly BoardOffer[]): BoardOffer[] =>

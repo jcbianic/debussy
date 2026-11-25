@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockingAgents, boardScreenBlocked, boardsOrdered, dependencyAnswerKey, dependencyTone, pullVersions, toPull, type BoardDependency, type BoardOffer } from "./boardLibrary.ts";
+import { blockingAgents, boardScreenBlocked, boardsOrdered, dependencyAnswerKey, dependencyTone, pullVersions, slotLabel, slotsReady, slotValid, toPull, type BoardDependency, type BoardOffer } from "./boardLibrary.ts";
 
 const node = (kind: BoardDependency["kind"], word: string, answer: BoardDependency["answer"]) => ({ kind, word, answer }) as BoardDependency;
 const screen = {
@@ -35,4 +35,16 @@ test("each answer has its words and its tone: an unknown agent is bad, an unknow
 test("the boards to pull come before the pulled, by word", () => {
   const offer = (word: string, state: BoardOffer["state"]) => ({ word, state }) as BoardOffer;
   assert.deepEqual(boardsOrdered([offer("b", "pulled"), offer("z", "to_pull"), offer("a", "to_pull")]).map((o) => o.word), ["a", "z", "b"]);
+});
+
+test("a slot takes an owner/name; the slots are ready once each is named so, and a board with none is ready as it is", () => {
+  assert.equal(slotValid("acme/app"), true);
+  assert.equal(slotValid(" acme/app.v2 "), true);
+  for (const wrong of ["", "acme", "acme/", "/app", "acme/app/x", "acme app/x"]) assert.equal(slotValid(wrong), false, wrong);
+  const slots = [{ id: "produit", role: "le produit", default: true }, { id: "docs", role: "", default: false }];
+  assert.equal(slotsReady(slots, {}), false);
+  assert.equal(slotsReady(slots, { produit: "acme/app", docs: "acme" }), false);
+  assert.equal(slotsReady(slots, { produit: "acme/app", docs: "acme/docs" }), true);
+  assert.equal(slotsReady([], {}), true);
+  assert.deepEqual(slots.map(slotLabel), ["le produit", "docs"]);
 });

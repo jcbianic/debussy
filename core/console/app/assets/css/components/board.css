@@ -534,7 +534,7 @@
 .board-tree__problem { color: var(--sk-ink); }
 .board-tree__node .template-screen__grants { margin-top: 4px; padding-left: 10px; border-left: 2px solid var(--sk-line); }
 .board-tree__tool:not(:last-child)::after { content: ","; }
-@media (max-width: 640px) {
-  .board-tree__node .template-screen__grants { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .board-tree__node .template-screen__grants dd + dt { margin-top: 6px; }
+@media (max-width: 640px) {  /* every list of the screen stacked, its own and each agent's: beside its label, a value is cut letter by letter */
+  .board-screen .template-screen__grants { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .board-screen .template-screen__grants dd + dt { margin-top: 6px; }
 }
