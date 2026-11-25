@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -1141,4 +1141,33 @@ test("a config's state is said in words for a label", () => {
   assert.equal(cardStepSaid({ mark: "adjust", pending: true, note: false }, tongue), "à ajuster, en attente d'envoi");
   assert.equal(cardStepSaid({ pending: false, note: false }, tongue), "sans avis");
   assert.equal(cardStepSaid({ pending: false, note: true }, tongue), "sans avis, commentaire en attente");
+});
+
+const walkRow = (pos: number, key: string, keyLabel: string, mark?: "conform" | "adjust", pending = false) => ({ pos, key, keyLabel, where: "x", state: { mark, pending, note: false } });
+const walk = [walkRow(0, "a", "Connexion", "conform"), walkRow(1, "a", "Connexion", undefined, true), walkRow(2, "b", "Éléphant"), walkRow(3, "c", "Carte", "adjust")];
+
+test("the key rows count each key's appraised configs and start at its reference config", () => {
+  const rows = cardCaptureKeyRows(walk);
+  assert.deepEqual(rows.map((r) => [r.n, r.key, r.label, r.pos, r.configs, r.appraised]), [[1, "a", "Connexion", 0, 2, 1], [2, "b", "Éléphant", 2, 1, 0], [3, "c", "Carte", 3, 1, 1]]);
+  assert.deepEqual(rows[0]!.states.map((s) => [s.mark, s.pending]), [["conform", false], [undefined, true]]);
+});
+
+test("the key filter ignores accents and case and matches a number's start", () => {
+  const rows = cardCaptureKeyRows(walk);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "ele").map((r) => r.key), ["b"]);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "CARTE").map((r) => r.key), ["c"]);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "2").map((r) => r.key), ["b"]);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "  ").map((r) => r.key), ["a", "b", "c"]);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "zzz"), []);
+});
+
+test("⇧→ from the last key goes to Tout vu and ⇧← from Tout vu to the last key's reference config", () => {
+  assert.equal(cardCaptureKeyJump(walk, 0, 1), 2, "next key's reference");
+  assert.equal(cardCaptureKeyJump(walk, 1, 1), 2);
+  assert.equal(cardCaptureKeyJump(walk, 3, 1), 4, "Tout vu");
+  assert.equal(cardCaptureKeyJump(walk, 4, -1), 3, "the last key");
+  assert.equal(cardCaptureKeyJump(walk, 4, 1), 4);
+  assert.equal(cardCaptureKeyJump(walk, 1, -1), 0, "a key's other config goes back to its own reference");
+  assert.equal(cardCaptureKeyJump(walk, 0, -1), 0);
+  assert.equal(cardCaptureKeyJump(walk, 3, -1), 2);
 });

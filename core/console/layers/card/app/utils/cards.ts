@@ -122,6 +122,38 @@ export type CardStepRow = { pos: number; key: string; keyLabel: string; where: s
 /** A state said in words, for a label: « conforme, en attente d'envoi ». */
 export const cardStepSaid = (s: CardStepState, { t }: Tongue) => [s.mark === "conform" ? t("card.captures.markConform") : s.mark === "adjust" ? t("card.captures.markAdjust") : t("card.captures.noMark"), s.pending ? t("card.captures.waitingSend") : "", s.note ? t("card.captures.noteWaiting") : ""].filter(Boolean).join(", ");
 
+/** A key of the walk as the list of keys draws it: its number, its label, the place of its first config (the reference), its configs' states and how many are appraised. */
+export type CardCaptureKeyRow = { n: number; key: string; label: string; pos: number; configs: number; appraised: number; states: CardStepState[] };
+export function cardCaptureKeyRows(rows: readonly CardStepRow[]): CardCaptureKeyRow[] {
+  const keys: CardCaptureKeyRow[] = [];
+  for (const r of rows) {
+    const last = keys[keys.length - 1];
+    if (last?.key === r.key) {
+      last.configs++;
+      last.states.push(r.state);
+      if (r.state.mark) last.appraised++;
+    } else keys.push({ n: keys.length + 1, key: r.key, label: r.keyLabel, pos: r.pos, configs: 1, appraised: r.state.mark ? 1 : 0, states: [r.state] });
+  }
+  return keys;
+}
+
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** The keys the filter finds: its text in their label, accents and case ignored, or the start of their number; empty, all. */
+export function cardCaptureKeyMatches(keys: readonly CardCaptureKeyRow[], q: string): CardCaptureKeyRow[] {
+  const needle = plain(q.trim());
+  return needle ? keys.filter((k) => plain(k.label).includes(needle) || String(k.n).startsWith(needle)) : [...keys];
+}
+
+/** Where ⇧← (`by` -1) or ⇧→ (+1) goes from `pos`: the reference config of the previous or next key; past the last key, « Tout vu » (`rows.length`); from « Tout vu », back, the last key. */
+export function cardCaptureKeyJump(rows: readonly CardStepRow[], pos: number, by: 1 | -1): number {
+  const keys = cardCaptureKeyRows(rows);
+  if (!keys.length) return pos;
+  if (pos >= rows.length) return by < 0 ? keys[keys.length - 1]!.pos : rows.length;
+  const at = keys.findIndex((k) => k.key === rows[pos]?.key);
+  if (by < 0) return keys[Math.max(0, pos === keys[at]!.pos ? at - 1 : at)]!.pos;
+  return at + 1 >= keys.length ? rows.length : keys[at + 1]!.pos;
+}
+
 /** The count of the walk: configs by mark (`none`: no mark) and how many have something waiting to be sent. */
 export function cardStepsTally(states: readonly CardStepState[]) {
   const tally = { conform: 0, adjust: 0, none: 0, pending: 0 };
