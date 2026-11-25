@@ -1,6 +1,7 @@
 """`debussy instance agents …` through typer, on the in-memory bricks: the templates Debussy carries, pulled, diffed and checked."""
 
 import json
+import tomllib
 
 import typer
 import typer.main
@@ -117,6 +118,8 @@ def remote(world, tmp_path):
     (root / "agents" / "ravel.toml").write_text(RAVEL)
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"png")
+    (root / "skills" / "tdd").mkdir(parents=True)
+    (root / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
     commit_all(root)
 
     def fetch(url, here):
@@ -126,7 +129,7 @@ def remote(world, tmp_path):
     folder.mkdir(exist_ok=True)
     world.assignments.skills = Library(folder, tmp_path / "rt", fetch=fetch)
     world.assignments.templates = Templates(
-        folder, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, skills=lambda: {"tdd"}, faces=lambda: {"ravel.png"}
+        folder, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, library=world.assignments.skills, faces=lambda: {"ravel.png"}
     )
     world.assignments.skills.add("acme/templates", DIRECTOR)
     return root
@@ -138,15 +141,29 @@ def test_a_pull_from_a_source_shows_the_screen_then_writes_the_text_shown_with_y
     for shown in ("model: opus", "refused tools: webfetch", "skills: tdd", "debussy card show", "avatars/ravel.png", "tu es ravel"):
         assert shown in r.output.lower()
     assert "instance avatars pull --avatar ravel.png" in r.output
+    assert "skills: tdd (to pin @" in r.output  # the skill a plugged source offers: its state and the version a pull pins
     assert not list((world.folder.parent / "agents").glob("*.toml"))
     done = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes")
     assert done.exit_code == 0 and "pulled ravel as " in done.output
     id = done.output.splitlines()[-1].split()[3]
     assert (world.folder.parent / "agents" / f"{id}.toml").read_text() == RAVEL
+    lock = tomllib.loads((world.folder.parent / "library.toml").read_text())
+    assert [s["name"] for s in lock["skill"]] == ["tdd"]  # pinned at the version shown
+    assert len(lock["source"]) == 1  # and no source added
     assert agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes").exit_code == 3
     assert [x.split() for x in agents(world, monkeypatch, "list").output.splitlines() if x.startswith("ravel ")] == [
         ["ravel", "pulled", id, "[acme/templates]"]
     ]
+
+
+def test_the_screen_says_where_to_plug_a_skill_nobody_offers_and_a_pull_plugs_nothing(world, monkeypatch, remote):
+    (remote / "agents" / "ravel.toml").write_text(RAVEL.replace('["tdd"]', '["tdd", "pr"]') + '\n[[requires]]\nsources = ["c/z", "d/w"]\n')
+    commit_all(remote)
+    world.assignments.skills.update("", DIRECTOR)
+    r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates")
+    assert "pr (to plug: c/z or d/w (debussy library source add c/z))" in r.output
+    assert agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes").exit_code == 0
+    assert len(tomllib.loads((world.folder.parent / "library.toml").read_text())["source"]) == 1
 
 
 def test_a_pull_from_a_source_cites_a_command_the_cli_lacks_is_refused_before_any_write(world, monkeypatch, remote, tmp_path):

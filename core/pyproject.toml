@@ -181,7 +181,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.queue.store", "debussy.queue.service", "debussy.queue.runner", "debussy.queue._supervise", "debussy.queue.fake",
     "debussy.account.claude", "debussy.account.provider", "debussy.account.vibe", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
-    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.library.service", "debussy.agent.avatars", "debussy.agent.context", "debussy.agent.documents",
+    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.library.service", "debussy.agent.avatars", "debussy.agent.personas", "debussy.agent.context", "debussy.agent.documents",
     "debussy.git.github", "debussy.git.branch", "debussy.git.repository",
 ]
 
@@ -204,7 +204,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.queue.store", "debussy.queue.service", "debussy.queue.runner", "debussy.queue._supervise", "debussy.queue.fake",
     "debussy.account.claude", "debussy.account.provider", "debussy.account.vibe", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
-    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.library.service", "debussy.agent.avatars", "debussy.agent.context", "debussy.agent.documents",
+    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.library.service", "debussy.agent.avatars", "debussy.agent.personas", "debussy.agent.context", "debussy.agent.documents",
     "debussy.git.github", "debussy.git.branch", "debussy.git.repository",
 ]
 

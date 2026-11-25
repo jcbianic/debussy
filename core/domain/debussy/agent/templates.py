@@ -4,19 +4,23 @@ under a first line `template = "<word>"` (ADR 0076): the Director's act, refused
 `init` nor at start; from then on the file is the agent's alone, and the line is only where it comes from (it is not received and makes
 no version).
 
-    Templates(agents, ids, source=, folder=, runtime=, fetch=, refresh=, skills=, faces=)   over the instance's `agents/` folder (None: no
+    Templates(agents, ids, source=, folder=, runtime=, fetch=, refresh=, library=, faces=)   over the instance's `agents/` folder (None: no
                                   instance), the registry of ids, the folder of templates, the instance's files as read (`Folder`, shared with the
-                                  brick's service), the runtime that keeps the sources' copies, what the catalogue holds (`skills`) and the avatars
+                                  brick's service), the runtime that keeps the sources' copies, the skills' catalogue (`library`: `needs` and `pin`, the port `Skills`) and the avatars
                                   a library offers (`faces`)
+    .origins()                    each agent file of the instance and the word it comes from: its `template` line, else the file of its source
+                                  that its `[[agent]]` line names, None if neither (what names an agent that has no persona)
     .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`), the
                                   package's, then each plugged source's (`source` set; `update`: the version its file moved to there, when it did)
-    .pull(word, caller, source=, version=)  the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it.
+    .pull(word, caller, source=, version=, pins=)  the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it.
                                   With a `source` (a library plugged in), the file of its `agents/<word>.toml` at the version its copy holds, as it is
                                   (no `template` line: its line `[[agent]]` of `library.toml` says where it comes from, ADR 0088, D7). Given the
-                                  `version` the preview showed, REFUSED (MOVED) when the source holds another since: what is written is what was shown
+                                  `version` the preview showed, REFUSED (MOVED) when the source holds another since: what is written is what was shown.
+                                  Given `pins` (`{skill: version}`, as the preview showed them to pin), the skills a plugged source offers are
+                                  pinned first, at those versions (REFUSED MOVED when a copy moved, nothing written then); no source is plugged
     .preview(word, source)        what that pull would write and what it grants, read and checked, written nowhere (`AgentPreview`): INVALID
                                   (BAD_AGENT) for a file that is no TOML, that the grammar refuses (`[[test]]`, a routine) or that carries a
-                                  `template` line; REFUSED (EXISTS) for a template already pulled from that source. Its `commands` carry `wrong`; a pull with one wrong is INVALID (BAD_COMMAND)
+                                  `template` line; REFUSED (EXISTS) for a template already pulled from that source. Its `skills_needed` say each skill's state; its `commands` carry `wrong`; a pull with one wrong is INVALID (BAD_COMMAND)
     .issue()                      a new id for an agent, emitted: never a file's, nor a template's word
     .adopted(stem)                whether the file `stem` is an agent: an id the registry emitted; the others are refused
     .refusal(stem)                why a file is no agent: nothing emitted its id
@@ -35,14 +39,15 @@ from __future__ import annotations
 import builtins
 import json
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
+from typing import Protocol
 
 from debussy.agent import learning
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wrong
 from debussy.agent.model import KIND, checked_role
-from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView, Unfilled
+from debussy.agent.views import AgentPost, AgentPreview, Citation, SkillNeed, TemplateView, Unfilled
 from debussy.ids import Ids, is_issued
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -53,6 +58,15 @@ FOLDER = "agents"  # in a source: `agents/<word>.toml`
 LIMIT = 256 * 1024  # a file of an agent is some KB
 COMMANDS = "cli-commands.json"  # in the runtime: the commands the CLI has, written by `debussy start` ({"thing show": ["--id", …], …})
 UNKNOWN = "non vérifiée : la liste des commandes de la CLI manque, relancez debussy start"
+
+
+class Skills(Protocol):
+    """What a pull asks of the catalogue of skills (`Library` is it): how each skill an agent installs stands, and the pinning of those a
+    plugged source offers."""
+
+    def needs(self, names: Iterable[str], requires: Sequence[Sequence[str]] = ()) -> builtins.list[SkillNeed]: ...
+
+    def pin(self, pins: Mapping[str, str], caller: Caller) -> builtins.list[str]: ...
 
 
 def remember(runtime: Path, known: Mapping[str, Sequence[str]]) -> None:
@@ -90,13 +104,13 @@ class Templates:
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
         upstream: Upstream | None = None,
-        skills: Callable[[], set[str]] = set,
+        library: Skills | None = None,
         faces: Callable[[], set[str]] = set,
     ):
         self._agents, self._ids, self._source = agents, ids, source or PACKAGE
         self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
-        self._skills, self._faces = skills, faces
+        self._library, self._faces = library, faces
         shared = upstream or Upstream(
             agents.parent / FILE if agents is not None else None, self._runtime / "library", fetch=fetch, refresh=refresh
         )
@@ -128,7 +142,7 @@ class Templates:
         )
 
     def list(self) -> builtins.list[TemplateView]:
-        origins = self._origins()  # the instance's files read once, not once per template
+        origins = self.origins()  # the instance's files read once, not once per template
         return [*(self._view(id, origins) for id in self._ids_of_templates()), *self._offered()]
 
     def know(self, known: Mapping[str, Sequence[str]]) -> None:
@@ -139,7 +153,7 @@ class Templates:
         _, text, agent, path = self._load(word, source)
         if made := self._from(source, path):
             raise self._exists(made)
-        face = agent.persona.face or ""
+        face = (agent.persona.face if agent.persona is not None else "") or ""
         missing = bool(face) and not self._has(face)
         name = face.removeprefix("avatars/")
         return AgentPreview(
@@ -153,21 +167,23 @@ class Templates:
             model=agent.model or "",
             effort=agent.effort or "",
             skills=list(agent.skills or ()),
-            missing_skills=[s for s in agent.skills or () if s not in self._skills()],
+            skills_needed=self._library.needs(agent.skills or (), agent.requires or ())
+            if self._library
+            else [SkillNeed(name=n, state="unknown") for n in agent.skills or ()],
             commands=self._marked([(word, w, o) for w, o in cited(text)]),
             face=face,
             face_missing=missing,
             face_offer=name if missing and face.startswith("avatars/") and name in self._faces() else "",
         )
 
-    def pull(self, id: str, caller: Caller, source: str = "", version: str = "") -> TemplateView:
+    def pull(self, id: str, caller: Caller, source: str = "", version: str = "", pins: Mapping[str, str] | None = None) -> TemplateView:
         """The template `id` written as a new agent of the instance, at an id emitted now, not committed, under `template = "<id>"`.
         Refused to a session (the Director's act), when no instance runs and when an agent already comes from it (it is named, and `diff`
         shows the gap); NOT_FOUND for no such template."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur tire un template d'agent (ADR 0032, D6 bis)")
         if source:
-            return self._pull_from(id, source, version)
+            return self._pull_from(id, source, version, pins or {}, caller)
         text = self._text(id)
         if self._agents is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
@@ -245,8 +261,9 @@ class Templates:
             moved[old] = new
         return moved
 
-    def _pull_from(self, word: str, source: str, shown: str) -> TemplateView:
-        """`word` of `source` written as a new agent, the file as the preview shows it, and its line `[[agent]]` written."""
+    def _pull_from(self, word: str, source: str, shown: str, pins: Mapping[str, str], caller: Caller) -> TemplateView:
+        """`word` of `source` written as a new agent, the file as the preview shows it, and its line `[[agent]]` written; the skills `pins`
+        names pinned before, all the checks being done first."""
         self._up.writable()
         version, text, _, path = self._load(word, source)
         if bad := [c for c in self._marked([(word, w, o) for w, o in cited(text)]) if c.wrong]:
@@ -259,6 +276,8 @@ class Templates:
         if made := self._from(source, path):
             raise self._exists(made)
         assert self._agents is not None
+        if pins and self._library is not None:
+            self._library.pin(pins, caller)  # its own checks come before its one write; this agent's are done above
         agent = self.issue()
         self._agents.mkdir(parents=True, exist_ok=True)
         (self._agents / f"{agent}.toml").write_text(text)
@@ -335,7 +354,7 @@ class Templates:
 
     def words(self) -> builtins.list[str]:
         """The words the agents pulled from a source answer to."""
-        return sorted({w for w in self._origins().values() if w})
+        return sorted({w for w in self.origins().values() if w})
 
     def _ids_of_templates(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))
@@ -358,7 +377,7 @@ class Templates:
         made = self._makers(id, origins)
         return TemplateView(id=id, state="pulled" if made else "to_pull", agent=made[0] if made else "")
 
-    def _origins(self) -> dict[str, str | None]:
+    def origins(self) -> dict[str, str | None]:
         """Each agent file of the instance and the template it comes from: its `template` line, else, for an agent pulled from a
         source, the word of the file it was pulled from (`agents/<word>.toml`); None for one that comes from none (or that does not read)."""
         pulled = {p.name: Path(p.path).stem for p in self._up.lines() if not p.own}
@@ -373,7 +392,7 @@ class Templates:
 
     def _makers(self, word: str, origins: Mapping[str, str | None] | None = None) -> builtins.list[str]:
         """The agents of the instance that come from the template `word`, by id (`origins`: the files' as read, else read now)."""
-        return [id for id, w in (self._origins() if origins is None else origins).items() if w == word]
+        return [id for id, w in (self.origins() if origins is None else origins).items() if w == word]
 
     def _one(self, word: str) -> str | None:
         """The agent that comes from the template `word` (None: none does); INVALID when two do, saying to name one by its id."""

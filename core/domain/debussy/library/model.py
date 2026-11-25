@@ -12,7 +12,7 @@ lockfile (committed): the source, the item's path there and the commit it is at,
     slug(source)                the name of the folder a source's copy is kept in
     Line(name, source, path, version, own)    an item pulled, as the lockfile says it
     read(text, kind, check); write(refs, lines, kind, kept)    the lockfile: its sources, in the order they were plugged, and its lines, one
-                                table per `kind` (`[[skill]]`, `[[avatar]]`); `check` is the kind's rule for a name. `write` gives, after
+                                table per `kind` (`[[skill]]`, `[[avatar]]`, `[[persona]]`); `check` is the kind's rule for a name. `write` gives, after
                                 its own, the lines of the other kinds (`kept`, from `others`): a kind writes its table, never another's.
                                 `skills.toml` (LEGACY) is read when there is no `library.toml`
     others(text, kind)          the lines of the kinds but `kind`, unchecked, as the lockfile says them (empty when it does not read)"""
@@ -27,7 +27,7 @@ from dataclasses import dataclass
 
 from debussy.kernel.errors import invalid
 
-KINDS = ("skill", "avatar", "agent", "board", "palette")  # a table each
+KINDS = ("skill", "avatar", "agent", "board", "palette", "persona")  # a table each; a new kind goes last: `write` orders the tables by it
 FILE = "library.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
 LEGACY = "skills.toml"  # its name before ADR 0088: read when FILE is absent, removed at the first write
 PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a repository

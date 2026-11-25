@@ -84,5 +84,9 @@ export function attentionWords(a: Attention, tongue: Tongue, zone: string = loca
       title: t("shell.attention.template_changed.title", { n: a.count, names: a.names.join(", ") }),
       detail: "",
     };
+    case "miscast": return {
+      title: a.names.length ? t("shell.attention.miscast.named", { names: a.names.join(", ") }) : t("shell.attention.miscast.title"),
+      detail: a.why,
+    };
   }
 }

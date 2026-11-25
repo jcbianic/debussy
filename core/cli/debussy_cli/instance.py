@@ -23,6 +23,11 @@ debussy instance rename NAME
 debussy instance agents list|pull|diff|check
     the agent templates Debussy carries and the instance pulls into its agents/ (instance_agents.py)
     the avatars a plugged library offers, pulled into its avatars/ (instance_avatars.py)
+debussy instance personas list|pull|upgrade|keep
+    the personas a plugged library offers, pulled with their avatar, replaced or kept when their source moved; `cast.toml` is never touched
+    (instance_personas.py)
+debussy instance personas migrate [--json]
+    the agents written before the distribution moved to `personas/` and `cast.toml`, without loss and run again with no change (instance_personas.py)
 debussy instance reload [--json]
     what needs no restart, done now and said: the boards' folder synced (registered, adopted, as `debussy board sync` and the engine's
     pass every few seconds do), the agents' files read again (each valid, invalid with why, new or changed against the version
@@ -46,12 +51,13 @@ import typer
 from debussy.instance import About, Created, Reloaded, Shortcuts, chosen_shortcuts
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
-from debussy_cli import instance_agents, instance_avatars, preflight, stack, wiring
+from debussy_cli import instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(help="The instance Debussy runs for: its definition (debussy.toml) and the versions.", no_args_is_help=True)
 app.add_typer(instance_agents.app, name="agents")
 app.add_typer(instance_avatars.app, name="avatars")
+app.add_typer(instance_personas.app, name="personas")
 
 
 @app.command()

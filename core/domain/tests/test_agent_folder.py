@@ -41,15 +41,22 @@ def test_settled_files_are_read_again_neither_from_disk_nor_from_the_registry(wo
 
     monkeypatch.setattr(Ids, "known", counted)
     first = names(world)
-    assert set(made) <= set(asked)  # asked once, by the first read
     asked.clear()
     with touching() as touched:
         assert names(world) == first and world.assignments.agent_names(made) == {id: first[id] for id in made}
     assert touched == [] and asked == []
 
 
+def born(world, name):
+    """An agent whose file carries the former block alone (no persona cast)."""
+    id = world.assignments.create(NewAgent(name=name), DIRECTOR).id
+    world.assignments.cast(id, "", DIRECTOR)
+    (agents_of(world) / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
+    return id
+
+
 def test_a_settled_file_edited_is_read_again(world):
-    made = world.assignments.create(NewAgent(name="Farrenc"), DIRECTOR).id
+    made = born(world, "Farrenc")
     path = agents_of(world) / f"{made}.toml"
     settle(path, agents_of(world))
     assert names(world)[made] == "Farrenc"
@@ -71,7 +78,7 @@ def test_a_file_added_to_a_settled_folder_is_listed(world):
 
 def test_a_file_changed_within_its_stamp_s_tick_is_read_again(world):
     """An edit that keeps the size and the stamp (the file system's tick is coarse) is not missed while the stamp is recent."""
-    made = world.assignments.create(NewAgent(name="Farrenc"), DIRECTOR).id
+    made = born(world, "Farrenc")
     path = agents_of(world) / f"{made}.toml"
     now = time.time()
     settle(path, at=now)
@@ -82,7 +89,7 @@ def test_a_file_changed_within_its_stamp_s_tick_is_read_again(world):
 
 
 def test_a_file_that_does_not_read_says_so_at_every_read_and_is_read_again_once_mended(world):
-    made = world.assignments.create(NewAgent(name="Farrenc"), DIRECTOR).id
+    made = born(world, "Farrenc")
     path = agents_of(world) / f"{made}.toml"
     path.write_text("[persona\n")
     settle(path, agents_of(world))

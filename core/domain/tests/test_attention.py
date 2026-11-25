@@ -7,7 +7,7 @@ import pytest
 
 from debussy import instance
 from debussy.account import Closed
-from debussy.agent import AvatarView, Unfilled
+from debussy.agent import AvatarView, Miscast, PersonaView, Unfilled
 from debussy.instance.attention import Attention, attention
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
@@ -344,6 +344,31 @@ def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
     assert [(u.agent, u.posts) for u in a.unfilled] == [("hr", ["Poste (B)"])]
 
 
+def test_a_cast_that_is_wrong_waits_with_the_personas_in_cause_and_never_for_a_clean_one():
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+
+    def waits(miscast):
+        return attention(
+            instance=i,
+            updatable=False,
+            problem="",
+            changed=[],
+            sessions=[],
+            cycle=Phase(),
+            paused=False,
+            budget_held=False,
+            budget_recomputed=False,
+            queue_held="",
+            update=None,
+            miscast=miscast,
+        )
+
+    assert [a.kind for a in waits(Miscast())] == ["no_session"]
+    [*_, a] = waits(Miscast(orphans=["farrenc"], unknown=["ghost"], doubles=["farrenc"], unreadable="cast.toml : mal écrit"))
+    assert (a.kind, a.tone, a.act, a.names, a.why) == ("miscast", "info", "", ["farrenc", "ghost"], "cast.toml : mal écrit")
+    assert [x.kind for x in waits(Miscast(unknown=["g"]))] == ["no_session", "miscast"]  # after the others: the last of the list
+
+
 def ledger_alert(ledger, reads):
     i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
     return attention(
@@ -418,6 +443,29 @@ def test_avatars_changed_in_their_library_wait_one_line_with_their_count_and_nam
     assert [a.kind for a in waits[-2:]] == ["unfilled", "template_changed"]
     one = waits[-1]
     assert (one.tone, one.count, one.names, one.act) == ("info", 2, ["bach.png", "liszt.jpg"], "library")
+
+
+def test_a_persona_changed_in_its_library_counts_with_the_avatars_in_the_one_line():
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    waits = attention(
+        instance=i,
+        updatable=False,
+        problem="",
+        changed=[],
+        sessions=[],
+        cycle=Phase(),
+        paused=False,
+        budget_held=False,
+        budget_recomputed=False,
+        queue_held="",
+        update=None,
+        avatars=[AvatarView(name="bach.png", source="acme/templates", state="pulled", version="aaaaaaa", update="bbbbbbb")],
+        personas=[
+            PersonaView(word="farrenc", name="Farrenc", state="pulled", source="acme/templates", version="aaaaaaa", update="bbbbbbb")
+        ],
+    )
+    [one] = [a for a in waits if a.kind == "template_changed"]
+    assert (one.count, one.names, one.act) == (2, ["bach.png", "farrenc"], "library")
 
 
 def test_a_closed_quota_waits_for_the_director_as_a_bad_line_and_the_pace_line_goes(world, demo, tmp_path):

@@ -1,6 +1,7 @@
 """A declared role (ADR 0032), pure: its grammar, how one completes another, and what it hands a session (its kit)."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -36,7 +37,7 @@ def test_a_role_declares_its_instructions_skills_tools_model_effort_and_persona(
         disallowed_tools=("WebFetch",),
         model="opus",
         effort="high",
-        persona=Persona("Ravel", "imagery/ravel.png", "Précis, bref."),
+        persona=Persona(name="Ravel", face="imagery/ravel.png", personality="Précis, bref."),
     )
     assert parse_agent("lead", {}, "x") == Agent("lead")  # nothing written: the role below says it all
 
@@ -64,6 +65,32 @@ def test_an_agent_says_its_department_and_it_does_not_change_its_version():
     assert r.kit() == Agent("satie").kit()  # where an agent sits says nothing to Claude Code
 
 
+def test_requires_is_read_and_a_bad_one_is_refused():
+    r = parse_agent("satie", {"requires": [{"sources": ["a/x", " b/y "]}, {"sources": ["c/z"]}]}, "agents/satie.toml")
+    assert r.requires == (("a/x", "b/y"), ("c/z",))
+    bads: list[object] = [
+        [],
+        {"sources": ["a/x"]},
+        [{"sources": []}],
+        [{}],
+        [{"sources": ["a/x"], "version": "1"}],
+        [{"sources": ["./here"]}],
+        [{"sources": [3]}],
+    ]
+    for bad in bads:
+        assert why({"requires": bad}).startswith("agents/lead.toml.requires")
+
+
+def test_requires_makes_no_version_and_is_not_in_the_kit():
+    plain = parse_agent("satie", {"skills": ["tdd"]}, "x")
+    asked = parse_agent("satie", {"skills": ["tdd"], "requires": [{"sources": ["a/x"]}]}, "x")
+    assert asked.kit() == plain.kit()
+    from debussy.agent.model import fingerprint
+
+    assert fingerprint(asked.kept()) == fingerprint(plain.kept())
+    assert asked.kept() == plain.kept()
+
+
 def test_a_reports_to_is_refused_saying_to_remove_it():
     error = why({"reports_to": "ravel"})
     assert ".reports_to" in error and "retirez la clé" in error and "ADR 0071" in error
@@ -75,7 +102,9 @@ def test_a_department_one_file_can_tell_wrong_is_refused():
 
 
 def test_an_agent_is_given_to_a_session_as_a_kit_in_no_harness_s_words():
-    kit = parse_agent("lead", FULL, "x").kit()
+    agent = parse_agent("lead", FULL, "x")
+    assert agent.kit().instructions == "Tu mènes."  # the file's persona is no longer the session's: who plays it is given
+    kit = agent.kit(persona=Persona("ravel", "Ravel", "imagery/ravel.png", "Précis, bref."))
     assert kit == Kit(
         agent="lead",
         instructions="Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes.",
@@ -151,12 +180,12 @@ def test_the_tools_an_agent_expects_at_launch_are_those_it_names_less_those_it_n
 def test_an_agent_kept_reads_back_whole():
     owning = parse_agent("lead", {"owns": ["docs/a/", {"path": "instance:b", "mode": "strict"}]}, "x")
     for a in (Agent("lead"), parse_agent("lead", FULL, "agents/lead.toml"), Agent("x", brief="Bonjour", skills=()), owning):
-        assert Agent.from_kept(a.kept()) == a
+        assert Agent.from_kept(a.kept()) == replace(a, persona=None)  # who plays it is not kept (ADR 0096)
 
 
 def test_an_agent_kept_by_an_earlier_version_reads_with_defaults_and_drops_the_keys_since_removed():
     old = json.dumps({"id": "lead", "model": "opus", "function": "chief", "template": "lead", "persona": {"name": "Ravel"}})
-    assert Agent.from_kept(old) == Agent("lead", model="opus", persona=Persona(name="Ravel"))
+    assert Agent.from_kept(old) == Agent("lead", model="opus")  # the persona it kept is history (ADR 0096)
 
 
 def test_an_agent_keeps_paths_by_a_string_or_a_path_and_a_mode_the_repository_and_shared_unwritten():
@@ -201,23 +230,37 @@ def test_an_agent_kept_before_the_harness_reads_back_with_none():
     assert Agent.from_kept(json.dumps(kept)).harness is None
 
 
-def test_a_persona_may_carry_a_short_title_that_is_not_for_claude_code():
-    r = parse_agent("lead", {"persona": {"name": "Ravel", "title": "  Designer UX/UI "}}, "agents/lead.toml")
-    assert r.persona.title == "Designer UX/UI"
-    assert r.kit() == parse_agent("lead", {"persona": {"name": "Ravel"}}, "x").kit()  # a title says nothing to the session
-    assert parse_agent("lead", {"persona": {"name": "Ravel"}}, "x").persona.title is None
+def test_a_title_may_be_written_at_the_first_level_or_in_the_former_persona_and_is_not_for_claude_code():
+    for table in ({"title": "  Designer UX/UI "}, {"persona": {"name": "Ravel", "title": "  Designer UX/UI "}}):
+        r = parse_agent("lead", table, "agents/lead.toml")
+        assert r.title == "Designer UX/UI" and r.kit() == Agent("lead").kit()  # a title says nothing to the session
+    assert parse_agent("lead", {"persona": {"name": "Ravel"}}, "x").title is None
     for bad in ("", "  ", "deux\nlignes", "T" * 61, 3):
+        assert why({"title": bad}).startswith("agents/lead.toml.title : un titre d'une ligne")
         assert why({"persona": {"title": bad}}).startswith("agents/lead.toml.persona.title : un titre d'une ligne")
 
 
-def test_a_persona_may_carry_a_description_over_several_lines_that_is_not_for_claude_code():
-    r = parse_agent("lead", {"persona": {"name": "Ravel", "description": "  Une ligne.\nUne autre. "}}, "x")
-    assert r.persona.description == "Une ligne.\nUne autre."
-    assert parse_agent("lead", {"persona": {"name": "Ravel"}}, "x").persona.description is None
-    assert parse_agent("lead", {"persona": {"description": "d" * 280}}, "x").persona.description == "d" * 280
-    assert Agent.from_kept(r.kept()).persona.description == "Une ligne.\nUne autre."
+def test_a_description_may_be_written_at_the_first_level_or_in_the_former_persona_over_several_lines():
+    for table in ({"description": "  Une ligne.\nUne autre. "}, {"persona": {"name": "Ravel", "description": "  Une ligne.\nUne autre. "}}):
+        assert parse_agent("lead", table, "x").description == "Une ligne.\nUne autre."
+    assert parse_agent("lead", {"description": "d" * 280}, "x").description == "d" * 280
     for bad in ("", "  ", "d" * 281, 3):
+        assert why({"description": bad}).startswith("agents/lead.toml.description : un texte non vide")
         assert why({"persona": {"description": bad}}).startswith("agents/lead.toml.persona.description : un texte non vide")
+
+
+def test_a_title_written_at_both_places_is_refused_keeping_the_first_level_s():
+    for key in ("title", "description"):
+        message = why({key: "A", "persona": {"name": "Ravel", key: "B"}})
+        assert message.startswith(f"agents/lead.toml.{key} : deux ") and "gardez celui du premier niveau" in message
+
+
+def test_a_kept_agent_has_no_persona_no_title_and_drops_those_an_older_line_kept():
+    b = parse_agent("lead", {"title": "Lead", "description": "Mène.", "model": "opus", "persona": {"name": "Ravel"}}, "x")
+    kept = json.loads(b.kept())
+    assert not {"persona", "title", "description"} & kept.keys()
+    older = json.dumps({**kept, "persona": {"name": "Ravel", "face": "x.png"}, "title": "T"})
+    assert Agent.from_kept(older) == Agent("lead", model="opus")
 
 
 def test_an_unknown_persona_key_is_refused_naming_the_known_ones():
@@ -229,15 +272,14 @@ def test_an_unknown_persona_key_is_refused_naming_the_known_ones():
 def test_title_and_description_make_neither_prompt_nor_kit_nor_version():
     from debussy.agent.model import changed, fingerprint
 
-    base = parse_agent("lead", {"instructions": "Tu mènes.", "persona": {"name": "Ravel", "personality": "Calme."}}, "x")
-    other = parse_agent(
-        "lead",
-        {
-            "instructions": "Tu mènes.",
-            "persona": {"name": "Ravel", "personality": "Calme.", "title": "Lead", "description": "Mène.\nVite."},
-        },
-        "x",
-    )
+    base = parse_agent("lead", {"instructions": "Tu mènes."}, "x")
+    other = parse_agent("lead", {"instructions": "Tu mènes.", "title": "Lead", "description": "Mène.\nVite."}, "x")
     assert (base.prompt(), base.kit()) == (other.prompt(), other.kit())
     assert fingerprint(base.kept()) == fingerprint(other.kept())
     assert changed(base.kept(), other.kept()) == []
+
+
+def test_the_former_block_names_no_word_and_a_persona_of_the_day_says_its_prompt():
+    ravel = Persona("ravel", "Ravel", None, "Précis.")
+    assert Agent("lead", instructions="Tu mènes.").prompt(ravel) == "Tu t'appelles Ravel.\nPrécis.\n\nTu mènes."
+    assert Agent("lead", instructions="Tu mènes.").prompt() == "Tu mènes."

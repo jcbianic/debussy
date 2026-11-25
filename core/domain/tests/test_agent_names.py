@@ -1,14 +1,23 @@
 """What a person reads of an agent: its persona's name, else the word of its template, never its id; two agents of the same name told
 apart by their department, else their template. Worked out once, in Agent, from the files, which are read again only when one changed."""
 
+import subprocess
+import tomllib
+
+import pytest
+
 from conftest import touching
-from debussy.agent import NewAgent
+from debussy import git
+from debussy.agent import Library, NewAgent
+from debussy.agent.templates import Templates
+from debussy.ids import Ids
 from debussy.kernel.caller import DIRECTOR
 
 
 def born(world, text):
     """An agent of the instance, at an emitted id, whose file says `text`."""
     id = world.assignments.create(NewAgent(name="x"), DIRECTOR).id
+    world.assignments.cast(id, "", DIRECTOR)  # born cast; the file's own block is what these tests read
     write(world, id, text)
     return id
 
@@ -53,3 +62,50 @@ def test_the_listing_gives_each_agent_its_shown_name_and_its_post_holders_too(wo
     verdi = born(world, '[persona]\nname = "Verdi"\n')
     listed = {a.id: a for a in world.assignments.agents().agents}
     assert (listed[hr].shown, listed[hr].name, listed[verdi].shown) == ("hr", "", "Verdi")
+
+
+# ------------------------------------------------------------------------------------------------------------ from a source (ADR 0088)
+
+
+@pytest.fixture
+def remote(tmp_path):
+    """A source whose one agent has no persona: nothing in its file names it."""
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "agents").mkdir(parents=True)
+    (root / "agents" / "reviewer.toml").write_text('instructions = "Relis."\n')
+    for args in (["add", "-A"], ["commit", "-q", "-m", "templates"]):
+        subprocess.run(["git", "-C", str(root), *args], check=True)
+    return root
+
+
+@pytest.fixture
+def instance(world, tmp_path, remote):
+    """The instance with the source plugged, played by the local repository."""
+
+    def fetch(url, here):
+        git.clone(f"file://{remote}", here)
+
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+    world.assignments.skills = Library(agents, tmp_path / "rt", fetch=fetch)
+    world.assignments.templates = Templates(agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, faces=set)
+    world.assignments.skills.add("acme/templates", DIRECTOR)
+    world.assignments.templates.know({"agent": []})
+    return world
+
+
+def test_an_agent_pulled_from_a_source_without_a_persona_is_named_by_its_file_there(instance):
+    id = instance.assignments.templates.pull("reviewer", DIRECTOR, source="acme/templates").agent
+    assert instance.assignments.agent_names([id])[id] == "reviewer"
+    assert {a.id: a.shown for a in instance.assignments.agents().agents}[id] == "reviewer"
+
+
+def test_a_line_agent_removed_from_the_library_falls_back_to_unnamed(instance):
+    id = instance.assignments.templates.pull("reviewer", DIRECTOR, source="acme/templates").agent
+    assert instance.assignments.agent_names([id])[id] == "reviewer"
+    lock = instance.folder.parent / "library.toml"
+    data = tomllib.loads(lock.read_text())
+    assert [a["name"] for a in data["agent"]] == [id]
+    lock.write_text("".join(f'[[source]]\nsource = "{s["source"]}"\n' for s in data["source"]))
+    assert instance.assignments.agent_names([id])[id] == "agent sans nom"

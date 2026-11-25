@@ -425,13 +425,56 @@ def test_the_avatars_a_source_offers_are_listed_seen_and_pulled_over_http(world,
     assert client.post("/avatars/pull", json={"avatars": ["bach.png"]}).status_code == 409
 
 
+def test_the_personas_a_source_offers_are_pulled_with_their_avatar_then_replaced_or_kept_over_http(world, demo, tmp_path):
+    client = demo
+    png, farrenc = b"\x89PNG\r\n\x1a\nf", 'name = "Farrenc"\nface = "avatars/farrenc.png"\npersonality = "Rigoureuse."\n'
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "avatars").mkdir(parents=True)
+    (root / "personas").mkdir()
+    (root / "avatars" / "farrenc.png").write_bytes(png)
+    (root / "personas" / "farrenc.toml").write_text(farrenc)
+
+    def commit() -> None:
+        subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], check=True)
+
+    commit()
+    fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
+    world.assignments.personas = type(world.assignments.personas)(
+        world.folder.parent, tmp_path / "rt", names=world.assignments.agent_names, fetch=fetch
+    )
+    client.post("/skills/sources", json={"source": "acme/templates"})
+    [one] = client.get("/personas/offered").json()
+    assert (one["word"], one["state"], one["personality"]) == ("farrenc", "offered", "Rigoureuse.")
+    assert client.get("/personas/farrenc/upstream").text == farrenc and client.get("/personas/ghost/upstream").status_code == 404
+    assert client.post("/personas/pull", json={"words": ["ghost"]}).status_code == 404
+    assert client.post("/personas/pull", json={"words": ["farrenc"], "version": "0000000"}).status_code == 409  # MOVED
+    assert client.post("/personas/pull", json={"words": ["farrenc"]}).json() == ["farrenc"]
+    assert client.get("/avatars/farrenc.png").content == png and not (world.folder.parent / "cast.toml").exists()
+    assert client.post("/personas/pull", json={"words": ["farrenc"]}).status_code == 409  # EXISTS
+    [mine] = client.get("/personas").json()
+    assert (mine["state"], mine["source"], mine["update"]) == ("pulled", "acme/templates", "")
+    assert client.post("/personas/farrenc/keep").status_code == 409  # nothing changed upstream
+    (root / "personas" / "farrenc.toml").write_text(farrenc.replace("Farrenc", "Farrenc II"))
+    commit()
+    client.post("/skills/sources/update", json={"source": ""})
+    [wait] = [a for a in client.get("/instance/upkeep").json()["attention"] if a["kind"] == "template_changed"]
+    assert (wait["count"], wait["names"]) == (1, ["farrenc"])
+    assert client.get("/personas/farrenc/upstream").text.startswith('name = "Farrenc II"')
+    assert client.post("/personas/farrenc/replace").status_code == 204
+    assert client.get("/personas").json()[0]["name"] == "Farrenc II" and not (world.folder.parent / "cast.toml").exists()
+
+
 def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_as_shown_over_http(world, demo, tmp_path):
     client = demo
     from debussy.agent import Avatars, remember_commands
     from debussy.agent.templates import Templates
     from debussy.ids import Ids
 
-    text = 'instructions = "Tu es Ravel. `debussy agent show --id 3`"\nmodel = "opus"\n\n[persona]\nface = "avatars/ravel.png"\n'
+    text = 'instructions = "Tu es Ravel. `debussy agent show --id 3`"\nmodel = "opus"\nskills = ["tdd"]\n\n[persona]\nface = "avatars/ravel.png"\n'
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "agents").mkdir(parents=True)
@@ -439,6 +482,8 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     (root / "agents" / "bad.toml").write_text(text.replace("agent show", "agent shw"))
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"\x89PNG\r\n\x1a\nravel")
+    (root / "skills" / "tdd").mkdir(parents=True)
+    (root / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\n---\nBody\n")
 
     def commit() -> None:
         subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
@@ -450,7 +495,9 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     agents.mkdir(exist_ok=True)
     world.assignments.skills = Library(agents, tmp_path / "rt", fetch=fetch)
     world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
-    world.assignments.templates = Templates(agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, faces=lambda: {"ravel.png"})
+    world.assignments.templates = Templates(
+        agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, library=world.assignments.skills, faces=lambda: {"ravel.png"}
+    )
     remember_commands(tmp_path / "rt", {"agent": [], "agent show": ["--id"]})
     client.post("/skills/sources", json={"source": "acme/templates"})
     offered = [t for t in client.get("/templates").json() if t["source"]]
@@ -469,8 +516,19 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     assert client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": shown["version"]}).status_code == 409
     assert not list(agents.glob("*.toml"))  # MOVED: nothing written
     again = client.get("/templates/ravel/preview", params={"source": "acme/templates"}).json()
-    pulled = client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": again["version"]})
+    [need] = again["skills_needed"]
+    assert (need["name"], need["state"], need["version"]) == ("tdd", "to_pin", again["version"])
+    pins = {"tdd": need["version"]}
+    (root / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\n---\nmoved\n")
+    commit()
+    client.post("/skills/sources/update", json={"source": ""})
+    stale = client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": "", "pins": pins})
+    assert stale.status_code == 409 and not list(agents.glob("*.toml"))  # a skill's copy moved: nothing written
+    again = client.get("/templates/ravel/preview", params={"source": "acme/templates"}).json()
+    pins = {"tdd": again["skills_needed"][0]["version"]}
+    pulled = client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": again["version"], "pins": pins})
     assert pulled.status_code == 200 and pulled.json()["state"] == "pulled"
+    assert [s["name"] for s in client.get("/skills").json() if s["state"] == "pulled"] == ["tdd"]
     assert (agents / f"{pulled.json()['agent']}.toml").read_text() == again["text"]
     assert client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": again["version"]}).status_code == 409
 
@@ -539,3 +597,59 @@ def test_what_the_page_of_an_agent_sends_stays_under_a_bound_as_its_missions_gro
     assert sizes[1] < 8_000 and sizes[1] - sizes[0] < 200  # 95 missions more: no mission is carried, only their count moved
     assert client.get("/agents/ravel/assignments").json()["total"] == 100
     assert len(client.get("/agents/ravel/assignments").json()["assignments"]) == 50
+
+
+def test_the_face_and_the_persona_served_are_those_of_the_persona_of_the_day(world, client):
+    repository = world.folder.parent
+    (repository / "agents").mkdir(exist_ok=True)
+    (repository / "agents" / "lead.toml").write_text('title = "Cheffe"\n')
+    (repository / "personas").mkdir()
+    (repository / "personas" / "farrenc.toml").write_text('name = "Farrenc"\nface = "imagery/f.svg"\n')
+    (repository / "imagery").mkdir()
+    (repository / "imagery" / "f.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    (repository / "cast.toml").write_text('lead = "farrenc"\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    agent = client.get("/agents/lead").json()["agent"]
+    assert (agent["persona"], agent["name"], agent["shown"], agent["face"], agent["title"]) == (
+        "farrenc",
+        "Farrenc",
+        "Farrenc",
+        "imagery/f.svg",
+        "Cheffe",
+    )
+    assert client.get("/agents/lead/face").status_code == 200
+    assert client.get("/assignments/assignment:1/persona").json() == {
+        "id": "lead",
+        "name": "Farrenc",
+        "has_face": True,
+        "title": "Cheffe",
+        "description": "",
+    }
+    (repository / "cast.toml").write_text("")  # dissociated: no persona, no face
+    assert client.get("/agents/lead/face").status_code == 404
+    assert client.get("/assignments/assignment:1/persona").json()["has_face"] is False
+
+
+def test_the_personas_are_written_cast_renamed_and_dropped_by_their_routes(world, client):
+    from debussy.agent import NewAgent
+
+    a = world.assignments.create(NewAgent(name="Alpha"), DIRECTOR).id
+    b = world.assignments.create(NewAgent(name="Beta"), DIRECTOR).id
+    world.assignments.cast(b, "", DIRECTOR)
+    made = client.post("/personas", json={"name": "Farrenc", "personality": "Rigoureuse."})
+    assert made.status_code == 201 and made.json()["word"] == "farrenc"
+    assert client.post("/personas", json={"name": ""}).status_code == 422
+    assert client.put("/personas/farrenc", json={"name": "Farrenc II"}).json()["name"] == "Farrenc II"
+    assert client.put("/personas/ghost", json={"name": "X"}).status_code == 404
+    assert {p["word"] for p in client.get("/personas").json()} >= {"alpha", "farrenc"}
+    cast = client.put(f"/agents/{b}/persona", json={"persona": "farrenc"})
+    assert cast.status_code == 200 and cast.json()["persona"] == "farrenc"
+    assert client.put(f"/agents/{a}/persona", json={"persona": "farrenc"}).status_code == 409  # held by Beta
+    assert client.put("/agents/ghost/persona", json={"persona": ""}).status_code == 404
+    assert client.put(f"/agents/{b}/persona", json={"persona": "ghost"}).status_code == 404
+    assert client.post("/personas/farrenc/rename", json={"to": "alpha"}).status_code == 409
+    renamed = client.post("/personas/farrenc/rename", json={"to": "ravel"})
+    assert renamed.status_code == 200 and renamed.json()["agent"] == b
+    assert client.delete("/personas/ravel").status_code == 409
+    assert client.put(f"/agents/{b}/persona", json={"persona": ""}).json()["persona"] == ""
+    assert client.delete("/personas/ravel").status_code == 204

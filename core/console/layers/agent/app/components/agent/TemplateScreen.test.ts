@@ -7,14 +7,15 @@ import TemplateScreen from "./TemplateScreen.vue";
 const screen = {
   word: "ravel", source: "acme/s", version: "abc1234", text: 'instructions = "Tu es Ravel."\nmodel = "opus"\n',
   model: "opus", effort: "high", allowed_tools: ["Bash(debussy *)", "Read"], disallowed_tools: ["WebFetch"], owns: ["repo:docs"],
-  skills: ["tdd", "pr"], missing_skills: ["pr"],
+  skills: ["tdd", "pr", "ci"],
+  skills_needed: [{ name: "tdd", state: "to_pin", source: "acme/s", version: "abc1234" }, { name: "pr", state: "here", source: "", version: "" }, { name: "ci", state: "unknown", source: "", version: "" }],
   commands: [{ agent: "ravel", command: "debussy agent show", words: ["agent", "show"], options: ["--id"], wrong: "" }],
   face: "avatars/ravel.png", face_missing: true, face_offer: "ravel.png",
 } as AgentPreview;
 
 const mounted = (more: Partial<AgentPreview> = {}) => mount(TemplateScreen, { open: true, screen: { ...screen, ...more }, error: "" });
 
-test("the screen says what the agent grants and asks before the file whole: model, tools, paths, skills (the missing marked), face", async () => {
+test("the screen says what the agent grants and asks before the file whole: model, tools, paths, skills (to pin and unknown marked), face", async () => {
   const { find, findAll } = await mounted();
   const text = find("[data-test=template-screen]")!.textContent!;
   assert.match(text, /ravel[\s\S]*acme\/s[\s\S]*abc1234/);
@@ -22,8 +23,10 @@ test("the screen says what the agent grants and asks before the file whole: mode
   assert.match(text, /Bash\(debussy \*\)[\s\S]*Read/);
   assert.match(text, /WebFetch/);
   assert.match(text, /repo:docs/);
-  assert.equal(findAll("[data-test=screen-skill-missing]").length, 1);
-  assert.match(find("[data-test=screen-skill-missing]")!.textContent!, /pr/);
+  assert.equal(findAll("[data-test=screen-skill-to-pin]").length, 1);
+  assert.match(find("[data-test=screen-skill-to-pin]")!.textContent!, /tdd[\s\S]*à épingler[\s\S]*abc1234/);
+  assert.equal(findAll("[data-test=screen-skill-unknown]").length, 1);
+  assert.match(find("[data-test=screen-skill-unknown]")!.textContent!, /ci[\s\S]*inconnu/);
   assert.match(find("[data-test=screen-text]")!.textContent!, /instructions = "Tu es Ravel\."/);
 });
 
@@ -55,4 +58,28 @@ test("no button for a face the instance holds, nor for one no source offers", as
   const none = await mounted({ face_missing: true, face_offer: "" });
   assert.equal(none.find("[data-test=screen-pull-avatar]"), null);
   assert.match(none.find("[data-test=template-screen]")!.textContent!, /ne l'offre/);
+});
+
+test("once the agent is pulled, the screen offers to cast a persona on it with a link to its page, and Pull is closed; nothing is cast", async () => {
+  const { find, emitted } = await mount(TemplateScreen, { open: true, screen, error: "", pulled: "a1b2c3" });
+  const link = find("[data-test=screen-associate]") as HTMLAnchorElement;
+  assert.match(link.textContent!, /Lui associer une persona/);
+  assert.match(link.getAttribute("href") ?? "", /\/agents\/a1b2c3\?persona=pick/);
+  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, true);
+  assert.equal(emitted.cast, undefined);
+});
+
+test("before any pull, no persona is offered", async () => {
+  const { find } = await mounted();
+  assert.equal(find("[data-test=screen-associate]"), null);
+});
+
+test("a skill to plug has a button per source the agent names, which emits plug(source) and pulls nothing", async () => {
+  const { find, findAll, emitted } = await mounted({ skills_needed: [{ name: "pr", state: "to_plug", source: "", version: "", sources: ["a/x", "b/y"] }] });
+  assert.match(find("[data-test=screen-skill-to-plug]")!.textContent!, /pr[\s\S]*à brancher/);
+  const buttons = findAll("[data-test=screen-plug]") as HTMLButtonElement[];
+  assert.deepEqual(buttons.map((b) => b.textContent!.trim()), ["Brancher a/x", "Brancher b/y"]);
+  buttons[0]!.click();
+  assert.deepEqual(emitted.plug, [["a/x"]]);
+  assert.equal(emitted.pull, undefined);
 });

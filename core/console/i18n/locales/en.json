@@ -559,6 +559,10 @@
       },
       "template_changed": {
         "title": "{n} avatar changed in its source: {names} | {n} avatars changed in their source: {names}"
+      },
+      "miscast": {
+        "title": "The cast of personas needs a look",
+        "named": "The cast of personas needs a look: {names}"
       }
     },
     "curtain": {

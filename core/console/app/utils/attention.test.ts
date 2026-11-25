@@ -80,6 +80,12 @@ test("a changed definition lists its fields, an extension's off and reconfigured
   both(a({ kind: "template_changed", tone: "info", act: "library", count: 1, names: ["a.png"] }),
     ["1 avatar a changé dans sa source : a.png", ""],
     ["1 avatar changed in its source: a.png", ""]);
+  both(a({ kind: "miscast", tone: "info", names: ["farrenc", "ghost"] }),
+    ["La distribution des personas est à revoir : farrenc, ghost", ""],
+    ["The cast of personas needs a look: farrenc, ghost", ""]);
+  both(a({ kind: "miscast", tone: "info", names: [], why: "cast.toml : mal écrit" }),
+    ["La distribution des personas est à revoir", "cast.toml : mal écrit"],
+    ["The cast of personas needs a look", "cast.toml : mal écrit"]);
 });
 
 test("the quota's line counts the cards in line, says when everything resumes, and keeps its former words with none", () => {

@@ -60,7 +60,7 @@ def lockfile(world):
 def test_an_avatar_is_offered_by_a_source_that_holds_no_skill_and_pulled_at_the_same_path(instance, remote):
     a = instance.assignments
     s = a.skills.add("acme/templates", DIRECTOR)  # a source that offers only avatars is accepted
-    assert (s.available, s.offers) == (0, {"skill": 0, "avatar": 2, "agent": 0})
+    assert (s.available, s.offers) == (0, {"skill": 0, "avatar": 2, "agent": 0, "persona": 0})
     assert [(v.name, v.state) for v in a.avatars.list()] == [("bach.png", "offered"), ("liszt.jpg", "offered")]
     assert a.avatars.pull(["bach.png"], DIRECTOR) == ["bach.png"]
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG

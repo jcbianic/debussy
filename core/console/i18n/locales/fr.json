@@ -559,6 +559,10 @@
       },
       "template_changed": {
         "title": "{n} avatar a changé dans sa source : {names} | {n} avatars ont changé dans leur source : {names}"
+      },
+      "miscast": {
+        "title": "La distribution des personas est à revoir",
+        "named": "La distribution des personas est à revoir : {names}"
       }
     },
     "curtain": {

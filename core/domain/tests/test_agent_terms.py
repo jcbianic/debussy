@@ -94,3 +94,20 @@ def test_an_assignment_whose_root_is_not_aside_is_not_paused(world):
     a.tell(AssignmentTell(name="lead-7", text="go", birth=LEAD))
     a.tell(AssignmentTell(name="mid-7", text="go", birth=Birth(role="mid", owner="assignment:1", cwd="/w")))
     assert [a.terms(f"assignment:{n}", r).paused for n, r in ((1, "lead"), (2, "mid"))] == [False, False]
+
+
+def test_a_launch_takes_the_persona_of_the_day_even_for_a_resumed_assignment(world):
+    root = world.folder.parent
+    (root / "personas").mkdir(exist_ok=True)
+    (root / "personas" / "a.toml").write_text('name = "Alma"\npersonality = "Calme."\n')
+    (root / "personas" / "b.toml").write_text('name = "Bruno"\npersonality = "Vif."\n')
+    write(world, 'instructions = "Tu mènes."\n')
+    a = assignments(world)
+    (root / "cast.toml").write_text('lead = "a"\n')
+    tell(a)
+    assert a.terms("assignment:1", "lead").kit.instructions.startswith("Tu t'appelles Alma.\nCalme.")
+    (root / "cast.toml").write_text('lead = "b"\n')
+    assert a.terms("assignment:1", "lead").kit.instructions.startswith("Tu t'appelles Bruno.\nVif.")
+    (root / "cast.toml").write_text("")
+    assert a.terms("assignment:1", "lead").kit.instructions == "Tu mènes."
+    assert [v.number for v in a.agent("lead").versions] == [1]  # the persona is no part of the version

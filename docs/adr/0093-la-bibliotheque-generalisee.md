@@ -64,6 +64,17 @@ et `runtime/skills/plugins` (l'adaptateur Claude, chez Session) restent où ils 
 `debussy library source`, puisqu'une source est commune à toutes les sortes. `skills source` reste une version comme alias caché, qui
 écrit un avis de dépréciation sur stderr ; puis il disparaît. Il n'y a pas de `debussy board pull` : la commande viendra quand un second usage la demandera.
 
+**D10. La sorte `persona`.** *Ajouté le 2026-11-25, carte 167 (ADR 0096).* La brique Agent la déclare à son `wire`, comme l'avatar : le dossier
+`personas/`, un fichier `<mot>.toml` chacune, 64 Kio au plus, **copiée** dans l'instance, sa ligne `[[persona]]` écrite en dernier dans `library.toml`.
+Le module la compte dans `offers` (`{persona: n}`) et en tient une source pour non vide ; la brique vérifie le fichier par la grammaire de
+`persona_of` et tire avec elle l'avatar que son `face` cite, offert par la même source.
+
+**D11. `[[requires]]`, une dépendance limitée.** *Ajouté le 2026-11-25, carte 167.* Un agent dit dans quelles sources chercher ses skills :
+des blocs `[[requires]] sources = [...]` de son fichier. Un bloc est satisfait quand l'une de ses sources est branchée (OU) ; tous les blocs
+doivent l'être (ET). Un skill qu'aucune source branchée n'offre est `to_plug` (avec les sources des blocs non satisfaits, un bouton « Brancher X »
+chacune dans l'aperçu) quand un bloc ne l'est pas, `unknown` sinon. La clé ne porte ni version ni cascade et ne branche jamais rien : brancher
+reste l'acte séparé du Directeur, après lequel l'aperçu est relu et le skill passe à « à épingler ».
+
 ## Ce qui ne change pas
 
 Les skills, avatars et agents se tirent comme avant (l'extraction ne change aucun comportement) ; la page `/library` et ses trois onglets ;
@@ -71,7 +82,7 @@ les templates du paquet restent hors de la Bibliothèque (ADR 0088, D11).
 
 ## Reporté
 
-Les styles, le CSS et les textures tirés ; une portée par board ; un manifeste ; le semver ; le tirage en cascade des dépendances ; la mise
+Les styles, le CSS et les textures tirés ; une portée par board ; un manifeste ; le semver ; le tirage en cascade des dépendances (`[[requires]]` n'en est pas un, D11) ; la mise
 à jour d'un agent ou d'un board déjà tiré (diff, migration) ; une page parente `/library` dans le shell, où chaque couche fournirait l'onglet
 de sa sorte : on l'ouvrira quand une extension voudra sa propre sorte.
 

@@ -56,13 +56,14 @@ def pull(template: Template, source: Source = "", yes: Yes = False, as_json: Jso
     """Copy a template into the instance's agents/. Refused when the file exists. From a source: the screen first, then the pull."""
     d = wiring.debussy()
     d.assignments.templates.know(commands())
-    shown = ""
+    shown, pins = "", {}
     if source:
         preview = d.assignments.templates.preview(template, source)
         _screen(preview, yes)
         shown = preview.version  # what is written is what was shown: a source that moved since refuses
+        pins = {n.name: n.version for n in preview.skills_needed if n.state == "to_pin"}  # pinned at the version shown, plugging no source
     output(
-        d.assignments.templates.pull(template, caller_of(d), source=source, version=shown),
+        d.assignments.templates.pull(template, caller_of(d), source=source, version=shown, pins=pins),
         as_json,
         lambda t: f"pulled {t.id} as {t.agent} (agents/{t.agent}.toml, not committed)",
     )
@@ -118,7 +119,18 @@ def _screen(p: AgentPreview, yes: bool) -> None:
         for c in wrong:
             typer.echo(f"{p.word}: {c.command}: {c.wrong}")
         raise invalid("BAD_COMMAND", f"{len(wrong)} commande(s) citée(s) par {p.word} n'existent pas dans cette CLI : rien n'est tiré")
-    missing = f" (not in the catalogue: {', '.join(p.missing_skills)})" if p.missing_skills else ""
+
+    def say(n: Any) -> str:
+        plug = " or ".join(n.sources) + f" (debussy library source add {n.sources[0]})" if n.sources else ""
+        tail: dict[str, str] = {
+            "here": "",
+            "to_pin": f" (to pin @{n.version})",
+            "to_plug": f" (to plug: {plug})",
+            "unknown": " (unknown: no plugged source offers it)",
+        }
+        return f"{n.name}{tail[n.state]}"
+
+    skills = ", ".join(say(n) for n in p.skills_needed)
     face = (
         f"{p.face}: "
         + (
@@ -137,7 +149,7 @@ def _screen(p: AgentPreview, yes: bool) -> None:
                 f"allowed tools: {', '.join(p.allowed_tools) or 'all'}",
                 f"refused tools: {', '.join(p.disallowed_tools) or 'none'}",
                 f"owns: {', '.join(p.owns) or 'nothing'}",
-                f"skills: {', '.join(p.skills) or 'none'}{missing}",
+                f"skills: {skills or 'none'}",
                 f"commands: {', '.join(dict.fromkeys(c.command for c in p.commands)) or 'none'}",
                 f"face: {face}",
                 "---",

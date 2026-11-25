@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { LibrarySkill } from "../../utils/agentSkills.ts";
 import type { AvatarView } from "../../utils/library.ts";
-import type { AgentListing } from "../../utils/assignments.ts";
+import type { AgentListing, PersonaView } from "../../utils/assignments.ts";
 import LibraryUpdates from "./LibraryUpdates.vue";
 
 const skills = [
@@ -39,4 +39,15 @@ test("each avatar changed in its source shows its two images; replace and keep s
 test("nothing moved says that everything is up to date", async () => {
   const { find } = await mount(LibraryUpdates, { skills: [], avatars: [] });
   assert.match(find("[data-test=library-updates]")!.textContent!, /Tout est à jour/);
+});
+
+const characters = [{ word: "farrenc", name: "Farrenc", face: "", personality: "", agent: "", agent_name: "", state: "pulled", source: "acme/s", version: "aaaaaaa", update: "bbbbbbb" }] as PersonaView[];
+
+test("a persona changed in its source says from which to which version; replace and keep say which persona", async () => {
+  const { find, emitted } = await mount(LibraryUpdates, { skills: [], avatars: [], personas: characters });
+  assert.match(find("[data-test=persona-pending]")!.textContent!, /Farrenc[\s\S]*acme\/s · aaaaaaa → bbbbbbb/);
+  assert.equal(find("[data-test=library-updates]")!.textContent!.includes("Tout est à jour"), false);
+  (find("[data-test=persona-replace]") as HTMLButtonElement).click();
+  (find("[data-test=persona-keep]") as HTMLButtonElement).click();
+  assert.deepEqual([emitted.replacePersona, emitted.keepPersona], [[["farrenc"]], [["farrenc"]]]);
 });

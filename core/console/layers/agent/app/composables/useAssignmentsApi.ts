@@ -2,7 +2,7 @@
 // composables call it; the pages go through them.
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
-import type { AgentAssignments, AgentComparisons, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
+import type { PersonaView, AgentAssignments, AgentComparisons, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -29,6 +29,13 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   annotate: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** The Director writes the agent's role and description (an empty one removes its key); the agent as it is now, 422 when its file cannot be edited so. */
   setTitle: (id: string, title: string, description: string) => gateway<AgentView>(`/api/agents/${encodeURIComponent(id)}/title`, { method: "PUT", body: { title, description } }),
+  /** The personas of the instance, each with who plays it; one agent cast (409 HELD: another plays it; an empty word: none), a persona written, renamed (409 EXISTS) or removed (409 HELD). */
+  personas: () => gateway<PersonaView[]>("/api/personas"),
+  cast: (id: string, persona: string) => gateway<AgentView>(`/api/agents/${encodeURIComponent(id)}/persona`, { method: "PUT", body: { persona } }),
+  createPersona: (body: { name: string; face: string; personality: string }) => gateway<PersonaView>("/api/personas", { method: "POST", body }),
+  writePersona: (word: string, body: { name: string; face: string; personality: string }) => gateway<PersonaView>(`/api/personas/${encodeURIComponent(word)}`, { method: "PUT", body }),
+  renamePersona: (word: string, to: string) => gateway<PersonaView>(`/api/personas/${encodeURIComponent(word)}/rename`, { method: "POST", body: { to } }),
+  dropPersona: (word: string) => gateway<unknown>(`/api/personas/${encodeURIComponent(word)}`, { method: "DELETE" }),
   install: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills`, { method: "POST", body: { skills } }),
   uninstall: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills/remove`, { method: "POST", body: { skills } }),
   /** The libraries plugged in, one plugged in (422: a folder, or one with no skill), unplugged (409: an agent installs one of its skills), their copies read again. */
@@ -43,10 +50,14 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   drop: (skills: string[]) => gateway<string[]>("/api/skills/drop", { method: "POST", body: { skills } }),
   /** The avatars the sources offer and the instance has pulled; some pulled (404: no source offers it, 422: no raster image or over 2 MiB, 409: it is there already): the names. */
   avatars: () => gateway<AvatarView[]>("/api/avatars"),
+  /** The personas the sources offer, each `own`, `pulled` or `offered` with its `update` (the file is read in the copy: shown, never polled); some pulled with their avatar at the version shown (404 a word no source offers, 422 a face the source lacks, 409 it is there or the source moved); one pulled that changed in its source replaced or kept (the cast is never touched; 409 when it did not). */
+  offeredPersonas: () => gateway<PersonaView[]>("/api/personas/offered"),
+  pullPersonas: (words: string[], version = "") => gateway<string[]>("/api/personas/pull", { method: "POST", body: { words, version } }),
+  choosePersona: (word: string, choice: "replace" | "keep") => gateway<unknown>(`/api/personas/${encodeURIComponent(word)}/${choice}`, { method: "POST" }),
   /** The agent templates (the package's and the sources'), what pulling one would write and grant (written nowhere), and the pull of exactly that version (404, 409 MOVED or already pulled, 422 a file no agent or a command the CLI lacks). */
   templates: () => gateway<TemplateView[]>("/api/templates"),
   previewTemplate: (word: string, source: string) => gateway<AgentPreview>(`/api/templates/${encodeURIComponent(word)}/preview`, { query: { source } }),
-  pullTemplate: (word: string, source: string, version: string) => gateway<TemplateView>(`/api/templates/${encodeURIComponent(word)}/pull`, { method: "POST", body: { source, version } }),
+  pullTemplate: (word: string, source: string, version: string, pins: Record<string, string> = {}) => gateway<TemplateView>(`/api/templates/${encodeURIComponent(word)}/pull`, { method: "POST", body: { source, version, pins } }),
   pullAvatars: (avatars: string[]) => gateway<string[]>("/api/avatars/pull", { method: "POST", body: { avatars } }),
   /** An avatar pulled that changed in its source (the Director alone; 409: it did not): the source's image written over the instance's, or kept
    * as it is; the version moves either way. */

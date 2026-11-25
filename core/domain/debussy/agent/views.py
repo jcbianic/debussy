@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validat
 
 from debussy.agent import model as d
 from debussy.agent import rewording
-from debussy.agent.identity import Agent
+from debussy.agent.identity import Agent, Persona
 from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import checked_title
@@ -295,17 +295,23 @@ class AgentView(View):
 
     id: str
     declared_by: list[str]  # `instance` when its file declares it, none otherwise
-    name: str = ""  # its persona's
+    name: str = ""  # the name of its persona of the day
+    persona: str = ""  # the word of the persona `cast.toml` gives it, '' when it has no line (the former block has no word)
     shown: str = ""  # what a person reads of it: its name, else its template's word, never its id (`Assignments.agent_names`)
-    face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
+    face: str = (
+        ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`), its persona's of the day
+    )
     personality: str = ""
-    title: str = ""  # its persona's short line, "" when it writes none: nothing is made up
-    description: str = ""  # its persona's few lines, "" when it writes none
+    title: str = ""  # its short line, "" when it writes none: nothing is made up
+    description: str = ""  # its few lines, "" when it writes none
     instructions: str = ""
     brief: str = ""  # what its session is told first, before the data of its birth
     model: str = ""
     effort: str = ""
     skills: list[str] = []
+    skills_missing: list[
+        str
+    ] = []  # those of `skills` the instance does not hold: neither its own nor pinned, left out of a session at launch
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
     error: str = ""  # why the instance's file does not read: the role is then shown bare
@@ -323,23 +329,29 @@ class AgentView(View):
         assignments: int,
         cost_usd: float,
         shown: str = "",
+        skills_missing: Sequence[str] = (),
+        persona: Persona | None = None,
+        cast: str = "",
     ) -> AgentView:
-        """The role `id` as the instance declares it (None: not declared there)."""
+        """The role `id` as the instance declares it (None: not declared there), played by `persona` (the day's, `cast` its word)."""
         r = instance or Agent(id)
+        p = persona or Persona()
         return cls(
             id=id,
             declared_by=["instance"] if instance is not None else [],
-            name=r.persona.name or "",
+            name=p.name,
+            persona=cast,
             shown=shown,
-            face=r.persona.face or "",
-            personality=r.persona.personality or "",
-            title=r.persona.title or "",
-            description=r.persona.description or "",
+            face=p.face or "",
+            personality=p.personality or "",
+            title=r.title or "",
+            description=r.description or "",
             instructions=(r.instructions or "").strip(),
             brief=(r.brief or "").strip(),
             model=r.model or "",
             effort=r.effort or "",
             skills=list(r.skills or ()),
+            skills_missing=list(skills_missing),
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
             error=error,
@@ -706,6 +718,42 @@ class NewAgent(BaseModel):
     name: str
 
 
+class PersonaView(View):
+    """A persona of the instance (`personas/<word>.toml`, ADR 0096): its `word` (its identity), name, face and personality, and the agent
+    that plays it (`agent`, its id, and `agent_name`, what a person reads; both empty for a free persona). `state` says where it comes from:
+    `own`, `pulled` (with its `source`, `version` and `update`, as an avatar's) or, offered by a library, `offered` (T5)."""
+
+    word: str
+    name: str
+    face: str = ""
+    personality: str = ""
+    agent: str = ""
+    agent_name: str = ""
+    state: str = "own"  # `own`, `pulled` from a library (its line `[[persona]]`) or `offered` by one, not pulled yet
+    source: str = ""
+    version: str = ""  # the short id of the version a pulled persona is at
+    update: str = ""  # the short id of the version its source holds when the file differs there
+
+
+class Migrated(View):
+    """What the migration did of one agent that carried the former `[persona]` (ADR 0096): its `agent` (the id, for the CLI), its `name`, the
+    `word` of its persona (empty when it has none to write) and what was `did`: `persona` (a file written, its line and the agent),
+    `cast` (a file of that word taken again), `agent` (only the block removed), or `manual: <why>` (nothing touched)."""
+
+    agent: str
+    name: str
+    word: str
+    did: str
+
+
+class NewPersona(BaseModel):
+    """What the Director writes of a persona: a name, a face (a relative path of the instance's repository) and a personality."""
+
+    name: str
+    face: str = ""
+    personality: str = ""
+
+
 class AgentCreated(View):
     """An agent born: `id`, the one the system emitted for it (what every command asks for), and its `name`."""
 
@@ -756,10 +804,22 @@ class Citation(View):
     wrong: str = ""  # why this CLI lacks it (a word that is no command, an option it does not take); empty when it has it
 
 
+class SkillNeed(View):
+    """A skill an agent installs, as the catalogue stands to it (ADR 0088): `here` (the instance's, or pinned already), `to_pin` (a plugged
+    source offers it: `source` and `version`, the short id of its copy's commit, say what a pull would pin), `to_plug` (none offers it, and the agent
+    names `sources` to plug, one of which the Director may) or `unknown` (none offers it, nothing to plug)."""
+
+    name: str
+    state: str  # here | to_pin | to_plug | unknown
+    source: str = ""
+    version: str = ""
+    sources: list[str] = []  # for `to_plug`: the sources the agent says to look in, one button each
+
+
 class AgentPreview(View):
     """What the Director reads before a template of a source is pulled (ADR 0088): the file whole (`text`, which a pull writes as it is),
-    then what it grants and asks: the tools allowed and refused, the paths it keeps (`owns`), its model and effort, its skills (`missing_skills`:
-    those the instance's catalogue lacks), the `debussy` commands it cites, and its face, with `face_missing` when the instance has no such
+    then what it grants and asks: the tools allowed and refused, the paths it keeps (`owns`), its model and effort, its skills (`skills_needed`:
+    each as the catalogue stands to it, a `SkillNeed`), the `debussy` commands it cites, and its face, with `face_missing` when the instance has no such
     image and, when a library offers it, `face_offer`, the avatar to pull (the face is never pulled with the agent)."""
 
     word: str
@@ -772,7 +832,7 @@ class AgentPreview(View):
     model: str = ""
     effort: str = ""
     skills: list[str] = []
-    missing_skills: list[str] = []
+    skills_needed: list[SkillNeed] = []
     commands: list[Citation] = []
     face: str = ""
     face_missing: bool = False
@@ -785,6 +845,21 @@ class Unfilled(View):
 
     agent: str
     posts: list[str]
+
+
+class Miscast(View):
+    """What is wrong in the instance's cast (`cast.toml`, ADR 0096), in the words of the personas, never an id: `orphans`, the personas whose
+    line names an agent that is gone; `unknown`, the words of a line that have no file; `doubles`, the personas two agents hold; `unreadable`,
+    why a file does not read (`cast.toml` or a persona's), empty when all read."""
+
+    orphans: list[str] = []
+    unknown: list[str] = []
+    doubles: list[str] = []
+    unreadable: str = ""
+
+    @property
+    def empty(self) -> bool:
+        return not (self.orphans or self.unknown or self.doubles or self.unreadable)
 
 
 class SkillSource(View):

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
 import type { LibrarySkill, SkillSource } from "../utils/agentSkills.ts";
+import type { PersonaView } from "../utils/assignments.ts";
 import type { AvatarView, TemplateView } from "../utils/library.ts";
 import { useLibrary } from "./useLibrary.ts";
 
@@ -12,12 +13,15 @@ const sources = [{ source: "acme/s", commit: "abc1234", available: 1, pulled: 0,
 
 const avatars = [{ name: "bach.png", source: "acme/s", state: "offered", version: "", update: "" }] as AvatarView[];
 
+const personas = [{ word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", personality: "", agent: "", agent_name: "", state: "offered", source: "acme/s", version: "", update: "" }] as PersonaView[];
+
 const templates = [{ id: "hr", state: "to_pull", agent: "", source: "", update: "" }, { id: "ravel", state: "to_pull", agent: "", source: "acme/s", update: "" }] as TemplateView[];
 
 function plays() {
   gateway.on("GET /api/skills", () => catalogue);
   gateway.on("GET /api/skills/sources", () => sources);
   gateway.on("GET /api/avatars", () => avatars);
+  gateway.on("GET /api/personas/offered", () => personas);
   gateway.on("GET /api/templates", () => templates);
 }
 
@@ -29,6 +33,7 @@ test("the page reads the whole catalogue and the libraries once", async () => {
   assert.equal(result.catalogue.value?.[0]?.name, "tdd");
   assert.equal(result.sources.value?.[0]?.commit, "abc1234");
   assert.equal(result.avatars.value?.[0]?.name, "bach.png");
+  assert.equal(result.personas.value?.[0]?.word, "farrenc");
   assert.deepEqual(result.templates.value?.map((t) => t.id), ["hr", "ravel"]);
   await unmount();
 });
@@ -140,9 +145,10 @@ test("an agent is pulled at the version shown, then everything is read again; MO
   });
   const { result, unmount } = await mountComposable(() => useLibrary());
   await settle();
-  assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234"), true);
-  assert.deepEqual(gateway.to("POST /api/templates/ravel/pull")[0]?.body, { source: "acme/s", version: "abc1234" });
+  assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234", { tdd: "abc1234" }), true);
+  assert.deepEqual(gateway.to("POST /api/templates/ravel/pull")[0]?.body, { source: "acme/s", version: "abc1234", pins: { tdd: "abc1234" } });
   assert.equal(gateway.to("GET /api/templates").length, 2);
+  assert.equal(result.pulledAgent.value, "a1");   // the id the screen links to; no persona is cast
   refuse = true;
   assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234"), false);
   assert.match(result.failure.value, /est passée/);
@@ -179,5 +185,20 @@ test("installing a skill on an agent, or uninstalling it, goes to the agent's ro
   assert.equal(await result.uninstall("lead", "tdd"), true);
   assert.deepEqual(gateway.to("POST /api/agents/lead/skills/remove")[0]?.body, { skills: ["tdd"] });
   assert.equal(gateway.to("GET /api/skills").length, 3);
+  await unmount();
+});
+
+test("a persona is pulled, replaced and kept through their routes, then everything is read again", async () => {
+  plays();
+  gateway.on("POST /api/personas/pull", () => ["farrenc"]);
+  gateway.on("POST /api/personas/farrenc/replace", () => null);
+  gateway.on("POST /api/personas/farrenc/keep", () => null);
+  const { result, unmount } = await mountComposable(() => useLibrary());
+  await settle();
+  assert.equal(await result.pullPersonas(["farrenc"]), true);
+  assert.deepEqual(gateway.to("POST /api/personas/pull")[0]?.body, { words: ["farrenc"], version: "" });
+  assert.equal(await result.replacePersona("farrenc"), true);
+  assert.equal(await result.keepPersona("farrenc"), true);
+  assert.equal(gateway.to("GET /api/personas/offered").length, 4, "read once, then after each act");
   await unmount();
 });

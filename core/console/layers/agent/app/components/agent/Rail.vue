@@ -1,12 +1,20 @@
 <script setup lang="ts">
 // An agent's rail: who it presents itself as (its face, its name, its short title, its personality), what it may do (who declares it, its model and
 // effort, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
-// of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when it names none; an image that does not load is not drawn.
-import type { AgentPost, AgentView } from "../../utils/assignments";
+// of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when its persona of the day names none (or it does not load): its initial is drawn then, as the badge does.
+import type { AgentPost, AgentView, PersonaView } from "../../utils/assignments";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 
-const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[]; busy?: boolean; error?: string }>();
-const emit = defineEmits<{ copy: [id: string]; save: [title: string, description: string] }>();
+const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[]; busy?: boolean; error?: string; personas?: PersonaView[]; faces?: string[]; personaBusy?: boolean; personaError?: string }>();
+const emit = defineEmits<{
+  copy: [id: string]; save: [title: string, description: string];
+  cast: [word: string]; write: [word: string, name: string, face: string, personality: string, to: string]; drop: [word: string];
+}>();
+// Who plays the agent is chosen here (ADR 0096): `choosing` opens the choice (the address' `?persona=pick` does), `editing a persona` the form.
+const choosing = defineModel<boolean>("choosing", { default: false });
+const form = ref<{ word: string } | null>(null);
+const formPersona = computed(() => (form.value?.word ? (props.personas ?? []).find((p) => p.word === form.value!.word) ?? null : null));
+const write = (...args: [string, string, string, string, string]) => { emit("write", ...args); form.value = null; };
 // The role and its description are written in place: `editing` is the page's to close once the file is written (it stays open on a refusal).
 const editing = defineModel<boolean>("editing", { default: false });
 const title = ref("");
@@ -19,7 +27,7 @@ const label = useLabel();
 const facts = computed(() => [
   { label: t("agent.rail.declaredBy"), value: props.agent.declared_by.map((w) => (BY[w] ? label(BY[w]) : w)).join(" + ") || t("agent.rail.nobody") },
   { label: t("agent.rail.model"), value: props.agent.model }, { label: t("agent.rail.effort"), value: props.agent.effort },
-  { label: t("agent.rail.skills"), value: props.agent.skills.join(", ") },
+  { label: t("agent.rail.skills"), value: props.agent.skills.map((n) => (props.agent.skills_missing?.includes(n) ? t("agent.rail.skillMissing", { name: n }) : n)).join(", ") },
   { label: t("agent.rail.tools"), value: props.agent.allowed_tools.join(", ") || t("agent.rail.all"), mono: true },
   { label: t("agent.rail.never"), value: props.agent.disallowed_tools.join(", ") || t("agent.rail.none"), mono: true },
 ]);
@@ -30,11 +38,21 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
   <BaseFold name="agent-rail-persona" :title="$t('agent.rail.persona')" icon="i-lucide-user-round">
     <div class="agent-persona" data-test="agent-persona">
       <img v-if="face && !broken" class="agent-face" :src="face" :alt="$t('agent.rail.faceOf', { name: agent.shown })" data-test="agent-face" @error="broken = true">
+      <span v-else class="agent-face agent-face-initial" aria-hidden="true" data-test="agent-initial">{{ agent.shown.charAt(0).toUpperCase() }}</span>
       <template v-if="agent.name || agent.personality">
         <b v-if="agent.name">{{ agent.shown }}</b>
         <p v-if="agent.personality">{{ agent.personality }}</p>
       </template>
       <BaseEmpty v-else-if="!agent.title">{{ $t('agent.rail.noPersona') }}</BaseEmpty>
+      <template v-if="personas">
+        <UButton v-if="!choosing" size="xs" color="neutral" variant="ghost" icon="i-lucide-users-round" :label="$t('agent.persona.change')" data-test="persona-change" @click="choosing = true" />
+        <template v-else>
+          <AgentPersonaForm v-if="form" :persona="formPersona" :faces="faces ?? []" :busy="personaBusy" :error="personaError" @save="write" @drop="(w) => { emit('drop', w); form = null; }" @cancel="form = null" />
+          <AgentPersonaPick v-else :agent="agent.id" :personas="personas" :current="agent.persona" :busy="personaBusy" :error="personaError"
+                            @cast="(w) => emit('cast', w)" @create="form = { word: '' }" @edit="(w) => form = { word: w }" />
+          <UButton v-if="!form" size="xs" color="neutral" variant="ghost" :label="$t('agent.persona.cancel')" data-test="persona-close" @click="choosing = false" />
+        </template>
+      </template>
       <form v-if="editing" class="agent-role-edit" data-test="agent-role-edit" @submit.prevent="emit('save', title, description)">
         <UInput v-model="title" :maxlength="60" :placeholder="$t('agent.rail.rolePlaceholder')" :aria-label="$t('agent.rail.role')" data-test="agent-role-title" />
         <UTextarea v-model="description" data-editor :maxlength="280" :rows="3" :placeholder="$t('agent.rail.descriptionPlaceholder')" :aria-label="$t('agent.rail.roleDescription')" data-test="agent-role-description" />

@@ -34,6 +34,21 @@ POST /skills/pull, /skills/upgrade, /skills/drop            `{skills}` pulled, m
                                                             (409 while an agent installs one); each answers the names it acted on
 POST /skills/write; POST /skills/{name}/own; PUT /skills/{name}    a skill of the instance written from nothing, a pulled one made its own,
                                                             the `SKILL.md` of one of its own edited; each answers the skill as it is now
+PUT  /agents/{id}/persona                                   `{persona}` (a word, "" for none): the Director has a persona play the agent, one line of `cast.toml`
+                                                            written, never a file of the agent or a persona; the agent's view; 404 NO_PERSONA or NO_FILE,
+                                                            409 HELD (another agent plays it, named)
+GET  /personas; POST /personas                              the instance's personas, each with who plays it (`PersonaView`); one created from `{name, face,
+                                                            personality}`, its word drawn from the name (201, 422)
+PUT  /personas/{word}; DELETE /personas/{word}              one rewritten (404 for an unknown word); one removed (204; 409 HELD while an agent plays it)
+POST /personas/{word}/rename                                `{to}`: the file renamed and its line rewritten in one act (409 EXISTS, nothing changed)
+GET  /personas/offered                                      the personas a plugged source offers, with the name and the personality read in its copy, `pulled`
+                                                            or `own` when the instance has that word (`PersonaView`; files read, shown never polled)
+POST /personas/pull                                         `{words, version}` pulls each persona with its avatar, at one version, its lines `[[persona]]` and
+                                                            `[[avatar]]` written and `cast.toml` never opened; each answered by its word (404 a word no source
+                                                            offers, 422 a face the source does not offer, 409 EXISTS or MOVED when `version`, the one shown, moved)
+POST /personas/{word}/replace, /personas/{word}/keep        the Director chooses, as for an avatar: the source's file written over the instance's (its new face
+                                                            pulled) and the line moved, or only the line moved; the cast is left as it is (204; 409 CURRENT)
+GET  /personas/{word}/upstream                              the file as the source holds it, text, to read beside the instance's (404 for a word no source offers)
 GET  /avatars                                               every avatar a source offers and the instance has pulled (`AvatarView`); POST /avatars/pull
                                                             `{avatars}` pulls them, each answered by its name (404 a name no source offers, 422 no raster
                                                             image or over 2 MiB, 409 when `avatars/<name>` is there)
@@ -45,8 +60,9 @@ GET  /templates                                             every agent template
 GET  /templates/{word}/preview?source=                      what pulling it would write and grant (`AgentPreview`: the file whole, the commands cited each
                                                             with `wrong`, the face and the avatar that offers it); written nowhere (404 no such source or
                                                             template, 422 a file no agent, 409 already pulled)
-POST /templates/{word}/pull                                 `{source, version}` pulls exactly what the preview of that `version` showed (409 MOVED when the
-                                                            source holds another since, or already pulled; 422 a command the CLI lacks): the template as it is now
+POST /templates/{word}/pull                                 `{source, version, pins}` pulls exactly what the preview of that `version` showed, and pins the skills
+                                                            of `pins` (`{skill: version}`, those the preview says to pin; no source is plugged) (409 MOVED when
+                                                            the source or a skill's holds another since, or already pulled; 422 a command the CLI lacks)
 POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses (ADR 0088): the library's image written over the instance's and the version
                                                             moved, or only the version moved (204; 409 when the library holds no other image)
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
@@ -100,6 +116,8 @@ from debussy.agent import (
     Installed,
     Learning,
     LibrarySkill,
+    NewPersona,
+    PersonaView,
     Reworded,
     Rewording,
     SkillDetail,
@@ -130,6 +148,14 @@ class Title(BaseModel):
     description: str
 
 
+class Casting(BaseModel):
+    persona: str  # a word, or "" for none
+
+
+class Renaming(BaseModel):
+    to: str
+
+
 class Edit(BaseModel):
     path: str
     text: str
@@ -143,9 +169,15 @@ class AvatarNames(BaseModel):
     avatars: list[str]
 
 
+class PersonaPull(BaseModel):
+    words: list[str]
+    version: str = ""  # the short id of the version the screen showed
+
+
 class TemplatePull(BaseModel):
     source: str
     version: str = ""
+    pins: dict[str, str] = {}  # the skills the preview showed to pin, with the version it showed
 
 
 class SourceRef(BaseModel):
@@ -295,6 +327,51 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def set_agent_title(id: str, body: Title) -> AgentView:
         return bricks().assignments.set_title(id, body.title, body.description, DIRECTOR)
 
+    @r.put("/agents/{id}/persona", response_model=AgentView)
+    def cast_agent(id: str, body: Casting) -> AgentView:
+        return bricks().assignments.cast(id, body.persona, DIRECTOR)
+
+    @r.get("/personas", response_model=list[PersonaView])
+    def list_personas() -> list[PersonaView]:
+        return bricks().assignments.personas.list()
+
+    @r.get("/personas/offered", response_model=list[PersonaView])
+    def offered_personas() -> list[PersonaView]:
+        return bricks().assignments.personas.offered()
+
+    @r.post("/personas/pull", response_model=list[str])
+    def pull_personas(body: PersonaPull) -> list[str]:
+        return bricks().assignments.personas.pull(body.words, DIRECTOR, body.version)
+
+    @r.get("/personas/{word}/upstream", response_class=Response, responses={200: {"content": {"text/plain": {}}}})
+    def persona_upstream(word: str) -> Response:
+        return Response(bricks().assignments.personas.upstream(word), media_type="text/plain; charset=utf-8")
+
+    @r.post("/personas/{word}/replace", status_code=204, response_class=Response)
+    def replace_persona(word: str) -> None:
+        bricks().assignments.personas.replace(word, DIRECTOR)
+
+    @r.post("/personas/{word}/keep", status_code=204, response_class=Response)
+    def keep_persona(word: str) -> None:
+        bricks().assignments.personas.keep(word, DIRECTOR)
+
+    @r.post("/personas", response_model=PersonaView, status_code=201)
+    def create_persona(body: NewPersona) -> PersonaView:
+        return bricks().assignments.personas.write("", body.name, body.face, body.personality, DIRECTOR)
+
+    @r.put("/personas/{word}", response_model=PersonaView)
+    def write_persona(word: str, body: NewPersona) -> PersonaView:
+        return bricks().assignments.personas.write(word, body.name, body.face, body.personality, DIRECTOR)
+
+    @r.post("/personas/{word}/rename", response_model=PersonaView)
+    def rename_persona(word: str, body: Renaming) -> PersonaView:
+        return bricks().assignments.personas.rename(word, body.to, DIRECTOR)
+
+    @r.delete("/personas/{word}", status_code=204, response_class=Response)
+    def drop_persona(word: str) -> Response:
+        bricks().assignments.personas.drop(word, DIRECTOR)
+        return Response(status_code=204)
+
     @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
     def learn(id: str, body: Learning) -> Told:
         return bricks().assignments.learn(id, body, DIRECTOR)
@@ -349,7 +426,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/templates/{word}/pull", response_model=TemplateView)
     def pull_template(word: str, body: TemplatePull) -> TemplateView:
-        return bricks().assignments.templates.pull(word, DIRECTOR, source=body.source, version=body.version)
+        return bricks().assignments.templates.pull(word, DIRECTOR, source=body.source, version=body.version, pins=body.pins)
 
     @r.get("/avatars", response_model=list[AvatarView])
     def list_avatars() -> list[AvatarView]:
