@@ -1054,6 +1054,14 @@ changed, what git says of its tree, the state of its pull requests. A card has o
 it. It holds no git of its own: the worktree in a work folder is its agent's. A module of the domain (ADR 0083). French: *chantier*.
 _Avoid_: Workspace, workplace, sandbox, worktree
 
+**Server** (of a card):
+A process the Worksite launches on a card's work folder when the Director asks, for an artifact whose type's form is `server` (ADR 0097):
+the board declares its command (`run`, split and never read by a shell, `{port}` for the port the OS gives), the agent deposits "ready to
+look at, at this commit" (a `commit` and an optional `path`), the Director launches it from the artifact's page, opens it in a tab, stops it.
+It is not an artifact: the deposit says what is looked at, the server is what runs. Four states: `off`, `starting`, `up`, `failed`.
+It listens on `127.0.0.1` and opens on the other host than the console's. Only the Director launches or stops one. French: *serveur*.
+_Avoid_: Dev server (the console says « serveur »), preview
+
 **Repository**:
 A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0056): an **id** (a word, unique in the board),
 its `owner/name`, a **role** (what is found in it, one line, for the agents) and whether it is the board's default one. The **default

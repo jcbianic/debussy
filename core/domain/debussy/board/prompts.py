@@ -55,6 +55,12 @@ DAG = (
     " contenu. Le verdict n'est demandé que lorsque chaque boîte est traitée et que tes pièces ont été redéposées après le dernier envoi."
 )
 
+SERVER = (
+    "Un serveur n'est pas un fichier : tu y dépose seulement « prêt à regarder, à ce commit » (le commit, et en option le chemin de la page"
+    " où s'ouvre l'application, `/…`). Pousse ce commit, et installe ce que le serveur demande : Debussy ne le fait pas. Le Directeur lance"
+    " lui-même le serveur dans la console, sur le dossier de travail de la carte tel qu'il est, et l'arrête ; tu ne le lances ni ne l'arrêtes."
+)
+
 PROTOTYPE = (
     "Un prototype se dépose comme un seul fichier `.html`, en UTF-8, de 200 Ko au plus : une page autonome (son script et son style"
     " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans requête réseau (ni fetch, ni ressource, ni script"
@@ -254,6 +260,7 @@ def _typed(t: CardType) -> list[str]:
             "captures": " (des captures)",
             "prototype": " (un prototype)",
             "dag": " (un DAG)",
+            "server": " (un serveur)",
         }
         suspends = {
             "optional": " (interactif si tu le déposes avec l'indicateur « interactive » du dépôt : le verdict attend le retour du Directeur)",
@@ -273,6 +280,8 @@ def _typed(t: CardType) -> list[str]:
             lines += [CAPTURES]
         if any(a.form == "prototype" for a in t.artifacts):
             lines += [PROTOTYPE]
+        if any(a.form == "server" for a in t.artifacts):
+            lines += [SERVER]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:

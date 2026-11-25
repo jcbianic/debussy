@@ -85,7 +85,7 @@ whose grammar is this module's:
                                         # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
                                         # prototype (one self-contained HTML page the console plays in an isolated frame),
                                         # dag (a TOML of [[nodes]], boxes joined by their needs, each with its [[nodes.questions]]; always
-                                        # interactive) or link (an https address, a PR, a ticket); see the Card brick
+                                        # interactive), link (an https address, a PR, a ticket) or server (see below); see the Card brick
     optional = false                    # optional: true: a card may never carry it, and no entry may ask for it (a decision's `on` may
                                         # name it: it covers it when deposited, and ignores it when not)
     description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
@@ -106,6 +106,14 @@ whose grammar is this module's:
     default = { device = "desktop", theme = "sombre" }
                                         # optional: the config of reference, a value for an axis (an axis left out takes its first value):
                                         # a capture that names no config is taken in it, and the console opens on it, the others apart
+
+    # A server (form = "server", ADR 0097) is "ready to look at, at this commit": the agent deposits a commit (and a path), the Director
+    # launches the dev server on the card's worktree from the page of the artifact, looks at it in a tab, stops it. Three keys, its own:
+    # run = "pnpm dev --port {port} --host 127.0.0.1"   # required: the command, split like a [[test]]'s and run WITHOUT a shell; `{port}` is
+    #                                                   # the port Debussy asks of the OS (also in PORT): listen on 127.0.0.1:{port}
+    # cwd = "web"                                       # optional: a folder of the repository, relative to its root, never above it
+    # repository = "api"                                # optional: the id of one of the board's [[repositories]] (default: the default one)
+    # `run`, `cwd` and `repository` are refused on any other form.
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -679,6 +687,9 @@ label = "Carte"
 """
 
 
+SERVER_KEYS = ("run", "cwd", "repository")  # an artifact's keys that only the form `server` takes (ADR 0097)
+
+
 class _Reader:
     """Reads a parsed TOML document as a board, refusing the first thing out of the grammar, with its place (`states[2].from`)."""
 
@@ -686,6 +697,7 @@ class _Reader:
         self.template = template  # a board template of the Library: its repository slots admitted (ADR 0093, D5 b)
         self.state_ids: set[str] = set()
         self.artifact_ids: set[str] = set()
+        self.repository_ids: set[str] = set()  # the ids of the board's `[[repositories]]`, read before its types
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
         self.decision_ids: set[str] = set()
         self.paths: dict[str, tuple[Any, Any, str]] = {}  # a type's raw `states` and `from`, and its place, read once the states are
@@ -732,6 +744,7 @@ class _Reader:
         is_self = head.get("self", False)
         if not isinstance(is_self, bool):
             raise self.bad("board.self", f"true ou false, pas {is_self!r}")
+        self.repository_ids = {r.id for r in repositories}
         cards = self.cycle(name, data)
         columns = self.columns(data.get("columns"), cards.states)
         board_steward = (
@@ -1229,21 +1242,26 @@ class _Reader:
     def test_step(self, x: dict[str, Any], at: str) -> TestStep:
         self.keys(x, at, {"id", "run", "cwd", "heavy"})
         id = self.word(x.get("id"), f"{at}.id")
-        text = self.text(x.get("run"), f"{at}.run", required=True)
+        argv = self.argv(x.get("run"), f"{at}.run", "une étape")
+        if argv[:2] == ("debussy", "run"):
+            raise self.bad(f"{at}.run", "une étape lourde se met en file d'elle-même : heavy = true, pas debussy run")
+        return TestStep(id, argv, self.directory(x.get("cwd", ""), f"{at}.cwd"), self.flag(x, "heavy", at))
+
+    def argv(self, value: Any, at: str, what: str) -> tuple[str, ...]:
+        """A command split like a shell would and run WITHOUT one (a test step's, a server's): required; an operator is refused, and says
+        what to do instead."""
+        text = self.text(value, at, required=True)
         try:
             lexer = shlex.shlex(text, posix=True, punctuation_chars=True)  # `make;` is `make` and `;`: an operator is a word of its own
             lexer.whitespace_split = True
             argv = tuple(lexer)
         except ValueError as e:
-            raise self.bad(f"{at}.run", f"la commande ne se découpe pas ({e}) : des guillemets mal fermés ?") from None
+            raise self.bad(at, f"la commande ne se découpe pas ({e}) : des guillemets mal fermés ?") from None
         if operators := sorted(set(argv) & SHELL_OPERATORS):
             raise self.bad(
-                f"{at}.run",
-                f"une étape se lance sans shell : « {operators[0]} » n'y a pas de sens ; un script, ou sh -c '…', ou une étape de plus",
+                at, f"{what} se lance sans shell : « {operators[0]} » n'y a pas de sens ; un script, ou sh -c '…', ou une étape de plus"
             )
-        if argv[:2] == ("debussy", "run"):
-            raise self.bad(f"{at}.run", "une étape lourde se met en file d'elle-même : heavy = true, pas debussy run")
-        return TestStep(id, argv, self.directory(x.get("cwd", ""), f"{at}.cwd"), self.flag(x, "heavy", at))
+        return argv
 
     def directory(self, value: Any, at: str) -> str:
         """A folder of the repository, relative to its root and never above it: normalised, empty for the root itself."""
@@ -1338,7 +1356,9 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill"})
+        self.keys(
+            a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill", *SERVER_KEYS}
+        )
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
@@ -1359,6 +1379,15 @@ class _Reader:
         if axes and form != "captures":
             raise self.bad(f"{at}.axes", "des axes ne se déclarent que sur un artefact de forme captures")
         default = self.default(a["default"], axes, f"{at}.default") if "default" in a else ()
+        if form != "server" and (own := [k for k in SERVER_KEYS if k in a]):
+            raise self.bad(f"{at}.{own[0]}", f"{own[0]} ne se déclare que sur un artefact de forme server")
+        run = self.argv(a.get("run"), f"{at}.run", "un serveur") if form == "server" else ()
+        repository = self.text(a.get("repository", ""), f"{at}.repository") if form == "server" else ""
+        if repository and repository not in self.repository_ids:
+            raise self.bad(
+                f"{at}.repository",
+                f"un dépôt du board ([[repositories]]), pas {repository!r} : {', '.join(sorted(self.repository_ids)) or 'aucun'}",
+            )
         return ArtifactType(
             id,
             self.label(a.get("label"), id, f"{at}.label"),
@@ -1370,6 +1399,9 @@ class _Reader:
             axes=axes,
             default=default,
             skill=self.word(a["skill"], f"{at}.skill") if "skill" in a else "",
+            run=run,
+            cwd=self.directory(a.get("cwd", ""), f"{at}.cwd") if form == "server" else "",
+            repository=repository,
         )
 
     def default(self, value: Any, axes: tuple[tuple[str, tuple[str, ...]], ...], at: str) -> tuple[tuple[str, str], ...]:

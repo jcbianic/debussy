@@ -772,7 +772,21 @@ def seals(lines: Iterable[Entry], words: Words) -> dict[int, tuple[str, ...]]:
 def declared_type(a: ArtifactTypeView) -> ArtifactType:
     """A type of artifact as its board declares it, in the module Artefact's words."""
     axes = tuple((n, tuple(v)) for n, v in a.axes.items())
-    return ArtifactType(a.id, a.label, a.group, a.form, a.optional, a.interactive, a.description, axes, tuple(a.default.items()), a.skill)
+    return ArtifactType(
+        a.id,
+        a.label,
+        a.group,
+        a.form,
+        a.optional,
+        a.interactive,
+        a.description,
+        axes,
+        tuple(a.default.items()),
+        a.skill,
+        run=tuple(a.run),
+        cwd=a.cwd,
+        repository=a.repository,
+    )
 
 
 def _versions(

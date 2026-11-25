@@ -876,6 +876,53 @@
       "summary": "Commentaire de synthèse",
       "summaryPlaceholder": "Un mot d'ensemble sur la revue (facultatif)",
       "send": "Envoyer la revue"
+    },
+    "server": {
+      "label": "Serveur de {name}",
+      "state": {
+        "off": "arrêté",
+        "starting": "démarre",
+        "up": "en ligne",
+        "failed": "échec"
+      },
+      "start": "Lancer",
+      "stop": "Arrêter",
+      "retry": "Relancer",
+      "open": "Ouvrir dans un onglet",
+      "elapsed": "{n} / {within} s",
+      "progress": "Délai pour répondre",
+      "why": {
+        "exit": "exit {code}",
+        "timeout": "{within} s sans réponse",
+        "exposed": "écoute hors boucle locale"
+      },
+      "stopped": {
+        "manual": "manuel",
+        "expired": "1 h",
+        "verdict": "verdict",
+        "archive": "archivage",
+        "stop": "arrêt de Debussy",
+        "lost": "perdu"
+      },
+      "left": "⏱ {n} min",
+      "full": {
+        "count": "{n}/{n} en cours",
+        "stop": "Arrêter le serveur de la carte {card}"
+      },
+      "failed": "Le serveur n'a pas démarré : {reason}.",
+      "log": "Fin du log",
+      "copy": "Copier",
+      "quote": "Citer dans un commentaire",
+      "quoted": "Le serveur ne démarre pas ({reason}) :\n{log}\n",
+      "drift": {
+        "at": "✓ au dépôt",
+        "ahead": "↑ +{n}",
+        "modified": "± {n}",
+        "elsewhere": "≠ autre historique",
+        "title": "déposé {deposited} → dossier {head}"
+      },
+      "copied": "Copié",
+      "copyFailed": "Copie impossible"
     }
   }
 }

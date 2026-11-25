@@ -1772,3 +1772,47 @@ def test_a_parent_type_whose_path_misses_the_state_refuses_the_split_in_french()
     with pytest.raises(DomainError) as e:
         split_board().cards.parent_type(Facts(state="build", type="work"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PATH") and "ne se découpe pas à cet état" in e.value.why
+
+
+# ---- the form `server` (ADR 0097): `run`, `cwd` and `repository`, which no other form takes
+
+SERVER = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "app"\nlabel = "L\'application"\nform = "server"\n'
+
+
+def test_a_server_artifact_declares_its_command_split_without_a_shell_and_keeps_the_port_word():
+    d = grammar.parse(minimal(SERVER + 'run = "pnpm dev --port {port} --host=127.0.0.1:{port}"\ncwd = "web/./app"\n'))
+    [a] = d.cards.types[0].artifacts
+    assert (a.form, a.run, a.cwd, a.repository) == ("server", ("pnpm", "dev", "--port", "{port}", "--host=127.0.0.1:{port}"), "web/app", "")
+    from debussy.cycle import ArtifactTypeView
+
+    v = ArtifactTypeView.of(a)
+    assert (v.run, v.cwd, v.repository) == (["pnpm", "dev", "--port", "{port}", "--host=127.0.0.1:{port}"], "web/app", "")
+    assert "app" in prompts.card_type(d.cards.types[0]) and "serveur" in prompts.card_type(d.cards.types[0])
+
+
+def test_a_server_names_one_of_the_boards_repositories_and_no_other():
+    repos = '[[repositories]]\nid = "api"\nrepository = "acme/api"\ndefault = true\n'
+    ok = grammar.parse(minimal(repos + SERVER + 'run = "make serve"\nrepository = "api"\n'))
+    assert ok.cards.types[0].artifacts[0].repository == "api"
+    assert "artifacts[0].repository" in refused(minimal(repos + SERVER + 'run = "make serve"\nrepository = "web"\n'))
+
+
+@pytest.mark.parametrize(
+    ("extra", "place"),
+    [
+        ("", "run"),  # run is required
+        ('run = ""', "run"),
+        ('run = "make; make"', "run"),  # no shell operators
+        ('run = "make | tee"', "run"),
+        ('run = "make"\ncwd = "../x"', "cwd"),
+        ('run = "make"\ncwd = "/etc"', "cwd"),
+    ],
+)
+def test_a_server_out_of_the_grammar_is_refused_with_its_place(extra, place):
+    assert f"artifacts[0].{place}" in refused(minimal(SERVER + extra + "\n"))
+
+
+@pytest.mark.parametrize("key", ['run = "make"', 'cwd = "web"', 'repository = ""'])
+def test_run_cwd_and_repository_are_refused_on_any_other_form(key):
+    file = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "doc"\n'
+    assert "server" in refused(minimal(file + key + "\n"))

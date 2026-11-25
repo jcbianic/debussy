@@ -89,6 +89,8 @@ ledger."""
 from __future__ import annotations
 
 import builtins
+import os
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -154,6 +156,7 @@ from debussy.card.views import (
     DepositCount,
     Deposited,
     DepositedFile,
+    DriftView,
     FoundCard,
     FoundCards,
     GapView,
@@ -162,6 +165,7 @@ from debussy.card.views import (
     JournalLine,
     Keeper,
     LinkState,
+    LiveServer,
     NewCard,
     PlacedCard,
     Pruned,
@@ -172,6 +176,8 @@ from debussy.card.views import (
     Reviewed,
     Routines,
     RoutineState,
+    ServersView,
+    ServerView,
     SessionHome,
     Split,
     SplitGroup,
@@ -216,7 +222,7 @@ from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeNode, check_files, with_files
-from debussy.worksite import Changes, Worksites
+from debussy.worksite import Changes, Server, Worksites
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
@@ -292,6 +298,7 @@ class Cards:
         github: Callable[[str, IssueGroupView, bool], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str, bool], Pull | None] | None = None,
         folders: Path | None = None,
+        env: Callable[[], Mapping[str, str]] = lambda: dict(os.environ),
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
@@ -299,11 +306,12 @@ class Cards:
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
         (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
-        (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before)."""
+        (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
+        is launched with (`Work.apart`, ADR 0097)."""
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
-        self._worksite = Worksites(folders, pulls or gh.pull)  # where each card works, apart from the others (ADR 0083)
+        self._worksite = Worksites(folders, pulls or gh.pull, env)  # where each card works, apart from the others (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -506,15 +514,20 @@ class Cards:
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
-        Idempotent: the first archiving stays. Nothing is stopped: its assignments and their sessions stay its own."""
+        Idempotent: the first archiving stays. Its assignments and their sessions stay its own and run on; its servers (ADR 0097) are
+        stopped, `archive`, once the archiving is made, the lock released."""
         self._own(key, caller)
         with self._lock, self._store.transaction():
             c = self._need(key)
-            if c.archived_at is None:
+            fresh = c.archived_at is None
+            if fresh:
                 at = self._clock()
                 self._store.archive(c.id, at, at)
                 self._journals.write(Entry(d.owner(c.id), at, caller, "archived", reason.strip(), state=c.state))
-            return self._view(self._need(key))
+            view = self._view(self._need(key))
+        if fresh:
+            self._worksite.stop(str(c.id), why="archive")
+        return view
 
     def unarchive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """Back in the default lists and on its board, at the state it was archived at (a stray if its board no longer declares it), and
@@ -651,6 +664,131 @@ class Cards:
             self._media.clear(i)
             self._worksite.clear(str(i))
         return len(ids)
+
+    def serve(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
+        """The server of the artifact `type` launched on the card's worksite (ADR 0097), the Director's alone: the command its board
+        declares (`run`, in its `cwd` of the repository's work folder) at a port the OS gives, on 127.0.0.1. Refused on a card that is
+        archived, on no board, or whose `type` is no server of its type; `NOT_DEPOSITED` until the agent has deposited it; not found without
+        a worksite or a folder (`SERVER_CWD`). One that is `starting` or `up` is given back, never a second. The module Chantier is
+        called with the lock released."""
+        self._director(caller, "lancer un serveur")
+        c, a, deposited = self._server_of(key, type)
+        if deposited is None:
+            raise refused(
+                "NOT_DEPOSITED",
+                f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur",
+            )
+        clones = self._boards.repositories(c.board)
+        ids = [r.id for r in clones]
+        place = self._worksite.open(str(c.id), ids)
+        if place is None:
+            raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, aucun serveur ne s'y lance")
+        if a.repository and a.repository not in ids:
+            raise not_found("SERVER_CWD", f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
+        work = Path(place.works[ids.index(a.repository) if a.repository else 0])
+        folder = work / a.cwd if a.cwd else work
+        if not folder.is_dir():
+            raise not_found("SERVER_CWD", f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
+        return self._server_view(a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder)), self._drift(c, a, deposited))
+
+    def server(self, key: str, type: str) -> ServerView:
+        """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition
+        (up, failed, lost) is written as it is read; `off` when it was never launched. Reads the disk and the port: never with the lock."""
+        c, a, deposited = self._server_of(key, type, live=False)
+        return self._server_view(a, deposited, self._worksite.server(str(c.id), a.id), self._drift(c, a, deposited))
+
+    def stop_server(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
+        """The server of the artifact `type` told to end (the group, then killed after a grace), the Director's alone: `off`, `manual`.
+        A server that is not running stays as it is."""
+        self._director(caller, "arrêter un serveur")
+        c, a, deposited = self._server_of(key, type, live=False)
+        found = self._worksite.stop(str(c.id), a.id)
+        return self._server_view(a, deposited, next((s for s in found if s.name == a.id), Server(a.id)), self._drift(c, a, deposited))
+
+    def servers(self) -> ServersView:
+        """The servers that live in the instance, the oldest first, each with its card's number and title and its type's label: what
+        the ceiling counts and what a refusal `SERVERS` is read against. Reads the disk and the ports: never with the lock."""
+        return self._named_servers(self._worksite.servers())
+
+    def halt(self) -> ServersView:
+        """Every server of the instance told to end, `stop` (the gateway going down: `debussy stop`, a restart, an update); the servers
+        that were stopped, as they are. What a gateway that fell leaves is the pass's."""
+        live = {(key, s.name) for key, s in self._worksite.servers()}
+        stopped = [(k, s) for k in dict.fromkeys(k for k, _ in live) for s in self._worksite.stop(k, why="stop") if (k, s.name) in live]
+        return self._named_servers(stopped)
+
+    def _named_servers(self, found: builtins.list[tuple[str, Server]]) -> ServersView:
+        """Servers of the Chantier with the card each serves, read under the lock (a card gone, a type no longer declared, is named by
+        what is left: the number, the type's id)."""
+        out = []
+        for key, s in found:
+            with self._lock:
+                c = self._store.card(d.key(key))
+                label = s.name
+                if c is not None and c.board:
+                    with suppress(DomainError):
+                        label = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), s.name).label
+            out.append(
+                LiveServer(
+                    card=int(key),
+                    title=c.title if c else "",
+                    type=s.name,
+                    label=label,
+                    state=s.state,
+                    port=s.port,
+                    started_at=s.started_at,
+                    until=s.until,
+                    why=s.why,
+                )
+            )
+        return ServersView(servers=out)
+
+    def _server_of(self, key: str, type: str, live: bool = True) -> tuple[CardEntry, ArtifactTypeView, Artifact | None]:
+        """The card, its artifact type `type` (of the form `server`), and the last deposit of it (None: none), read under the lock."""
+        with self._lock:
+            c = self._live(key) if live else self._need(key)
+            if not c.board:
+                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de serveur (son board en déclare les types)")
+            a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
+            if a.form != "server":
+                raise invalid("SERVER", f"« {a.label} » n'est pas un serveur : le board le déclare de la forme {a.form}")
+            held = [x for _, x in sorted(self._held(c.id).items()) if x.deposit.type == a.id]
+        return c, a, held[-1] if held else None
+
+    def _drift(self, c: CardEntry, a: ArtifactTypeView, deposited: Artifact | None) -> DriftView | None:
+        """How far the card's worktree (the repository's work folder, its root, not the `cwd`) is from the commit deposited; None with no
+        deposit, no worksite or no worktree there. Read by the module Git: never with the lock."""
+        if deposited is None or not deposited.deposit.commit:
+            return None
+        ids = [r.id for r in self._boards.repositories(c.board)]
+        place = self._worksite.open(str(c.id), ids)
+        if place is None or (a.repository and a.repository not in ids):
+            return None
+        d = self._worksite.drift(Path(place.works[ids.index(a.repository) if a.repository else 0]), deposited.deposit.commit)
+        if d is None:
+            return None
+        return DriftView(gap=d.gap, ahead=d.ahead, modified=d.modified, deposited=deposited.deposit.commit[:7], head=d.head)
+
+    @staticmethod
+    def _server_view(a: ArtifactTypeView, deposited: Artifact | None, s: Server, drift: DriftView | None = None) -> ServerView:
+        d = deposited.deposit if deposited else None
+        return ServerView(
+            name=s.name,
+            state=s.state,
+            port=s.port,
+            started_at=s.started_at,
+            up_at=s.up_at,
+            until=s.until,
+            why=s.why,
+            code=s.code,
+            tail=list(s.tail),
+            commit=d.commit if d else "",
+            path=d.path if d else "",
+            run=list(a.run),
+            cwd=a.cwd,
+            within=s.within,
+            drift=drift,
+        )
 
     def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """The card put aside by the Director (ADR 0059), and the journal says why: no run starts for it and Card tells its handler
@@ -801,9 +939,13 @@ class Cards:
         url: str = "",
         title: str = "",
         interactive: bool = False,
+        commit: str = "",
+        path: str = "",
     ) -> ArtifactView:
-        """One file, or one link, deposited: a version of its type (see `deposit_set`)."""
-        return self.deposit_set(key, type, [file] if file else [], caller, url=url, title=title, interactive=interactive)[0]
+        """One file, one link or one server, deposited: a version of its type (see `deposit_set`)."""
+        return self.deposit_set(
+            key, type, [file] if file else [], caller, url=url, title=title, interactive=interactive, commit=commit, path=path
+        )[0]
 
     def deposit_set(
         self,
@@ -815,10 +957,12 @@ class Cards:
         url: str = "",
         title: str = "",
         interactive: bool = False,
+        commit: str = "",
+        path: str = "",
     ) -> list[ArtifactView]:
         """`files`, or the link `url`, deposited on the card as artifacts of `type`, which its board declares: one version of that type.
         The type's form says which: a link takes an address (https, `URL_MAX` characters at most) and a title for its line (default:
-        the address), the other forms files. The module Artefact checks them by the form and copies each file into its media (with the
+        the address), a server (ADR 0097) a `commit` it is ready at and a `path` it opens on, no file, the other forms files. The module Artefact checks them by the form and copies each file into its media (with the
         lock released, `Artifacts.prepare`), then all are written, a line in the journal and a row in its table each, or none. A deposit
         replaces nothing; the last version of a type is the one the card shows. `interactive`: the deposit suspends the verdict until it
         is answered, which its type allows (`interactive` optional or always; an always type is interactive with no flag), or it is
@@ -832,11 +976,13 @@ class Cards:
         interactive = self._interactive(a, interactive)
         if a.form == "link" and (files or not url.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
-        if a.form != "link" and (url.strip() or title.strip()):
+        if a.form not in ("link", "server") and (url.strip() or title.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
         owner, added = f"card:{c.id}", []
         with (
-            self._artifacts.prepare(owner, declared_type(a), files, url=url, title=title, interactive=interactive) as ready,
+            self._artifacts.prepare(
+                owner, declared_type(a), files, url=url, title=title, interactive=interactive, commit=commit, path=path
+            ) as ready,
             self._lock,
             self._store.transaction(),
         ):
@@ -1073,6 +1219,7 @@ class Cards:
             names = keep(c.id, req.files)
             e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, names))
             asked = self._ask(c, req.ask, caller) if req.ask is not None else None
+        self._worksite.stop(str(c.id), why="verdict")  # any decision ends the card's servers: starting one again costs nothing
         taken = j.taken(e, self._names([caller]))
         text = f"Décision, {taken.text}" + (" (verte)" if ok.green else "") + "."
         text += f"\nNote : {note}" if note else ""
@@ -2104,8 +2251,12 @@ class Cards:
             return {d.number(e): e.at for kinds, ids in by_kinds.items() for e in self._journals.last(map(d.owner, ids), kinds).values()}
 
     def sweep(self) -> Released:
-        """The engine's pass (`Pass.run`): what waits is started, what is due is opened and told, board by board. Idempotent."""
-        return self._pass.run(ARCHIVED_PER_PASS)
+        """The engine's pass (`Pass.run`): what waits is started, what is due is opened and told, board by board; then the servers of the
+        instance are swept by the Chantier (ADR 0097), the lock released: one past its end of life is stopped, a lost one cleaned, an
+        orphan of a gateway that fell taken again. Idempotent."""
+        released = self._pass.run(ARCHIVED_PER_PASS)
+        self._worksite.sweep(time.time())
+        return released
 
     def routines(self, board: str) -> Routines:
         """The routines a board declares, each where it is (`RoutineState`), in the board's order: the quota is read, so this is a read

@@ -85,7 +85,7 @@ test("« Gelées » is the cards put aside, read from the same word of activity 
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
   type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0, questions: 0, answered: 0,
-  versions: ids.length ? [{ n: 1, conform: 0, adjust: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", actor_kind: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [], nodes: [], tally: {}, pruned: false })), commit: "", commit_at: "" }] : [],
+  versions: ids.length ? [{ n: 1, conform: 0, adjust: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", actor_kind: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false })), commit: "", commit_at: "" }] : [],
   ...more,
 });
 const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
@@ -448,7 +448,7 @@ test("only a file has a margin", () => {
 });
 
 test("a link, a prototype, an image and a video take a comment on the whole; a questionnaire, a text, captures and a dag do not", () => {
-  for (const form of ["link", "prototype"]) assert.ok(cardWholeCommentable(form), form);
+  for (const form of ["link", "prototype", "server"]) assert.ok(cardWholeCommentable(form), form);
   assert.ok(cardWholeCommentable("file", { name: "ecran.png" }));
   assert.ok(cardWholeCommentable("file", { name: "demo.mp4" }));
   assert.ok(!cardWholeCommentable("file", { name: "notes.md" }));

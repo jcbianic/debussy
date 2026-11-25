@@ -123,6 +123,7 @@ class ArtifactView(View):
     expect: str = ""
     commit: str = ""
     commit_at: str = ""
+    path: str = ""  # a server: the page its tab opens on
     comments: list[CommentView] = []
     nodes: list[NodeView] = []  # a dag's boxes, by level then in the file's order; those of its last version only
     tally: dict[str, int] = {}  # a dag's boxes by state, every state counted; empty for the other forms
@@ -167,6 +168,7 @@ class ArtifactView(View):
             expect=shot.expect,
             commit=d.commit,
             commit_at=d.commit_at,
+            path=d.path,
             comments=list(comments),
             nodes=nodes,
             tally={s: sum(n.state == s for n in nodes) for s in NODE_STATES} if nodes else {},

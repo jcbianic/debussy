@@ -27,6 +27,7 @@ another brick, an extension):
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 20 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
+    cards.serve("12", "app"); cards.server("12", "app"); cards.stop_server("12", "app")    # a card's server launched, read, stopped: the Director's (ADR 0097)
     cards.pause("12", caller, "le temps de réfléchir"); cards.resume("12", caller)    # put aside by the Director alone, soft; back by its number (ADR 0059)
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
@@ -70,6 +71,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Sequence
 
 from debussy.agent import Assignments
@@ -139,6 +141,8 @@ from debussy.card.views import (
     Reviewed,
     Routines,
     RoutineState,
+    ServersView,
+    ServerView,
     SessionHome,
     Split,
     StateLineView,
@@ -157,6 +161,7 @@ from debussy.git import GH, Gh
 from debussy.kernel.caller import Caller
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.work import Work
 from debussy.session import Sessions
 
 
@@ -197,6 +202,7 @@ def wire(
         github=issues_by(gh),
         pulls=gh.pull,
         folders=settings.runtime / "cards",
+        env=lambda: Work.of(settings).apart(os.environ),
     )
 
 
@@ -265,6 +271,8 @@ __all__ = [
     "Reviewed",
     "RoutineState",
     "Routines",
+    "ServerView",
+    "ServersView",
     "SessionHome",
     "Split",
     "StateLineView",

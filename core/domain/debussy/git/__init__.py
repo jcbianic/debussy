@@ -22,6 +22,9 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
     root(folder)                              the root of the tree a folder is in: where `debussy test` runs
     tree(root)                                what `debussy test` measures of that tree (`Tree`): its commit, whether it is dirty, its base, what
                                               it changed against it and the lines of each tracked file; None when git says nothing
+    drift(root, commit)                       how far a worktree is from the commit deposited (`Drift`: its HEAD, the commits ahead of it, None
+                                              when it is no ancestor, and the lines modified): a light read, no line counted; None when `root`
+                                              is no worktree's root
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
 `git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure), pin.py (the instance's pin, committed and pushed). Nothing else of the core runs `git` or `gh`, nor names a git command to
@@ -34,13 +37,14 @@ from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
 from debussy.git.repository import PULL, blob, changes, clone, export, fetch, head, revision, root, run, tags, update
-from debussy.git.tree import Tree, tree
+from debussy.git.tree import Drift, Tree, drift, tree
 
 __all__ = [
     "GH",
     "PULL",
     "READS",
     "BranchChanges",
+    "Drift",
     "FilePatch",
     "Gh",
     "Issue",
@@ -51,6 +55,7 @@ __all__ = [
     "branch_changes",
     "changes",
     "clone",
+    "drift",
     "export",
     "fetch",
     "head",

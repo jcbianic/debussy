@@ -39,6 +39,7 @@ from debussy.kernel.sqlite import Ledger
 from debussy.queue import FakeExecutor, Pressure, Queue
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions
+from debussy.worksite import Worksites
 
 # The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
 director.SCRYPT = (2**10, 8, 1)
@@ -566,8 +567,22 @@ class World:
         self._made.append(made)
         return made
 
+    def with_servers(self, root: Path) -> Worksites:
+        """The cards given a worksite at `root` where servers are launched, in a PATH-only environment, a short grace: its calls watched
+        like every adapter (never with the ledger's lock held). The servers still running are stopped when the World closes."""
+        sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2)
+        for verb in ("open", "serve", "server", "stop", "servers", "sweep"):
+            setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
+        self.cards._worksite = sites
+        self._sites = (sites, root)
+        return sites
+
     def close(self) -> None:
         """A login a test left under way stopped: its `claude auth login`, a process, would wait for its code until the worker ends."""
+        if found := getattr(self, "_sites", None):
+            sites, root = found
+            for folder in root.glob("*/serve"):
+                sites.stop(folder.parent.name)
         for made in self._made:
             with made._logins:
                 for harness in list(made._pending):

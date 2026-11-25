@@ -3,8 +3,9 @@
 An **artifact** is a file or a link deposited on something it is told of only as an opaque owner, of a **type** whoever declares
 the types gives it (`ArtifactType`: its id, label, category, **form**, whether it is optional or interactive, its axes). A form is one
 of `FORMS`: a file shown as it is, a **questionnaire** (questions, each with its options), a **link** (an https address), **captures**
-(screenshots, each a `Shot` of a key, a side and a config), a **prototype** (one HTML page) or a **dag** (boxes joined by their needs,
-each a small questionnaire: `Node`, `dag`, `graph`, `dag_states`; ADR 0025, D2 quater). What one deposit holds is a `Deposit`;
+(screenshots, each a `Shot` of a key, a side and a config), a **prototype** (one HTML page) a **dag** (boxes joined by their needs,
+each a small questionnaire: `Node`, `dag`, `graph`, `dag_states`; ADR 0025, D2 quater) or a **server** (what is deposited is only "ready to
+look at, at this commit", `served`; the process is the Chantier's, ADR 0097). What one deposit holds is a `Deposit`;
 each form is checked once, when it is deposited, by the rules below (`questionnaire`, `dag`, `manifest` and `configured`, `prototype`,
 `is_image`, `checked_url`), which `Artifacts.prepare` picks by form; a link's source is read from its address, `link_kind`. `applicable` says which questions of a questionnaire are asked,
 given the options chosen; `versions`, how an owner's artifacts make versions of each type, and `shelves`, how they are shown, by
@@ -25,7 +26,7 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid
 from debussy.kernel.text import TITLE_MAX, checked_title
 
-FORMS = ("file", "questionnaire", "link", "captures", "prototype", "dag")  # an artifact type's `form`
+FORMS = ("file", "questionnaire", "link", "captures", "prototype", "dag", "server")  # an artifact type's `form`
 INTERACTIVES = ("never", "optional", "always")  # an artifact type's `interactive`: whether a deposit of it may suspend the verdict
 AXES_MAX = 4  # the most axes a captures artifact declares
 AXIS_VALUES_MAX = 12  # the most values an axis has
@@ -50,6 +51,9 @@ class ArtifactType:
     skill: str = (
         ""  # the recipe (ADR 0067): the name of the skill that knows how to produce and deposit this type; told to whoever deposits it
     )
+    run: tuple[str, ...] = ()  # server only: the command the Director's launch runs, already split; `{port}` is the port asked of the OS
+    cwd: str = ""  # server only: a folder of the repository, relative to its root; empty: the root
+    repository: str = ""  # server only: the id of one of the repositories its declarant gives; empty: the default one
 
     @property
     def answered(self) -> bool:
@@ -151,6 +155,7 @@ class Deposit:
     commit_at: str = ""
     nodes: tuple[Node, ...] = ()  # a dag: its boxes, in the order of its file (its questions are theirs, not `questions`)
     dropped: tuple[str, ...] = ()  # a dag: the boxes its writer drops
+    path: str = ""  # a server: the page the Director's tab opens on (starts with `/`), kept in `content`; `commit` is its version
 
     @property
     def every_question(self) -> tuple[Question, ...]:
@@ -279,6 +284,8 @@ def content(d: Deposit) -> str:
         ]
     if d.dropped:
         found["dropped"] = list(d.dropped)
+    if d.path:
+        found["path"] = d.path
     if d.plan:
         found["plan"] = {
             "axes": {a: list(v) for a, v in d.plan.axes},
@@ -316,6 +323,7 @@ def held(type: str, file: str, url: str, token: str, interactive: bool, text: st
             for n in x.get("nodes", ())
         ),
         dropped=tuple(x.get("dropped", ())),
+        path=x.get("path", ""),
     )
 
 
@@ -679,6 +687,19 @@ def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[s
 
 
 PROTOTYPE_MAX = 200_000  # bytes: a page with everything inline, no library
+
+
+PATH_MAX = 200  # the longest path of a server's deposit
+
+
+def served(commit: str, path: str) -> tuple[str, str]:
+    """What a server's deposit says, checked: the `commit` it is ready at (required, as a manifest's: no space, 100 characters at most) and,
+    optionally, the `path` its page opens on (it starts with `/`, no space, 200 characters at most). Declared, never read (ADR 0018)."""
+    if not _REF.fullmatch(commit):
+        raise invalid("SERVER", "commit : le commit où le travail est prêt à être regardé, sans espace, 100 caractères au plus")
+    if path and (not path.startswith("/") or re.search(r"\s", path) or len(path) > PATH_MAX):
+        raise invalid("SERVER", f"path : la page où s'ouvre l'application, elle commence par /, sans espace, {PATH_MAX} caractères au plus")
+    return commit, path
 
 
 def prototype(name: str, data: bytes) -> None:

@@ -51,6 +51,32 @@ def tree(root: Path) -> Tree | None:
     return Tree(short[0], bool(status.out.strip()), base, changes, lines)
 
 
+@dataclass(frozen=True)
+class Drift:
+    """How far a worktree is from the commit an agent deposited: `head`, the short id of its HEAD; `ahead`, the commits of
+    `commit..HEAD`, None when `commit` is no ancestor of HEAD (a rebased branch, an unknown commit); `modified`, the lines of
+    `status --porcelain`, the files not tracked included."""
+
+    head: str
+    ahead: int | None
+    modified: int
+
+
+def drift(root: Path, commit: str) -> Drift | None:
+    """How far the worktree at `root` is from `commit`; None when git says nothing: `root` is no worktree's root (a folder inside
+    another repository is not its own worktree), no commit, git that cannot run. Raises nothing."""
+    prefix = git("rev-parse", "--show-prefix", folder=root)
+    head = git("rev-parse", "--short", "HEAD", folder=root)
+    status = git("status", "--porcelain", folder=root)
+    if not (prefix.ok and head.ok and status.ok) or prefix.out.strip():
+        return None
+    ahead = None
+    if git("merge-base", "--is-ancestor", commit, "HEAD", folder=root).ok:
+        count = git("rev-list", "--count", f"{commit}..HEAD", folder=root)
+        ahead = int(count.out.strip()) if count.ok and count.out.strip().isdigit() else None
+    return Drift(head.out.strip(), ahead, len([x for x in status.out.splitlines() if x.strip()]))
+
+
 def _count(path: Path) -> int | None:
     """The lines of a text file; None for what is not one: a binary file, a folder (a submodule), a file that is gone."""
     try:

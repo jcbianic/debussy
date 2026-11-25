@@ -136,6 +136,64 @@ class CardView(View):
         )
 
 
+class DriftView(View):
+    """How far the card's worktree is from the commit deposited for a server (ADR 0097): `gap` (`at`, `ahead`, `modified`, `elsewhere`:
+    the one rule is the Chantier's), the commits `ahead` (none when the deposited commit is no longer in the folder's history), the files
+    `modified` (not tracked ones too), the commit `deposited` and the folder's `head`, short ids."""
+
+    gap: str
+    ahead: int | None = None
+    modified: int = 0
+    deposited: str = ""
+    head: str = ""
+
+
+class ServerView(View):
+    """The server of a card for an artifact of the form `server` (ADR 0097), as it is now: `name`, the type's id; `state` (`off`,
+    `starting`, `up`, `failed`) and why it is off or failed (`why`, with the exit `code`); its `port` on 127.0.0.1 and its stamps;
+    `tail`, the last lines of its log; what its last deposit says (`commit`, `path`, empty when none) and what its board declares (`run`,
+    `cwd`); `within`, the seconds it has to answer; `drift`, the worktree against the deposit, whatever the state (it qualifies the folder,
+    not the process), None when git says nothing of it."""
+
+    name: str
+    state: str
+    port: int = 0
+    started_at: str = ""
+    up_at: str = ""
+    until: str = ""
+    why: str = ""
+    code: int | None = None
+    tail: list[str] = []
+    commit: str = ""
+    path: str = ""
+    run: list[str] = []
+    cwd: str = ""
+    within: int = 60
+    drift: DriftView | None = None
+
+
+class LiveServer(View):
+    """A server that lives in the instance, with the card it serves: `card` (its number) and its `title`, `type` (the artifact type's id)
+    and `label`, its `state` (`starting` or `up`), `started_at` and `until` (the end of its life)."""
+
+    card: int
+    title: str
+    type: str
+    label: str
+    state: str
+    port: int = 0
+    started_at: str = ""
+    until: str = ""
+    why: str = ""
+
+
+class ServersView(View):
+    """The servers of the instance, the oldest first (ADR 0097): those that live, which count against the ceiling, or, from `halt`, those
+    that were stopped."""
+
+    servers: list[LiveServer] = []
+
+
 class IssueProjectView(View):
     """An issue's place on a GitHub Project: its title, and the issue's status there (empty: none)."""
 

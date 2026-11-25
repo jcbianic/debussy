@@ -7,9 +7,9 @@ import type { CardArtifact, CardFeedbackItem } from "../../utils/cards";
 import type { Voice } from "~/utils/persona";
 const { shortTime } = useFormat();
 const { t } = useI18n();
-const props = defineProps<{ name: string; who?: Voice; sent?: readonly CardArtifact["comments"][number][]; queued?: readonly (Pick<CardFeedbackItem, "text" | "attached"> & { index: number })[]; seed?: string }>();
+const props = defineProps<{ name: string; who?: Voice; sent?: readonly CardArtifact["comments"][number][]; queued?: readonly (Pick<CardFeedbackItem, "text" | "attached"> & { index: number })[]; seed?: string; opened?: boolean }>();
 const emit = defineEmits<{ add: [text: string, files: File[]]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
-const open = ref(false);
+const open = ref(!!props.opened);   // `opened`: it arrives with its field open, as a quotation asks (card 182)
 function add(text: string, files: File[]) {
   emit("add", text, files);
   open.value = false;

@@ -876,6 +876,53 @@
       "summary": "Summary comment",
       "summaryPlaceholder": "A word on the review as a whole (optional)",
       "send": "Submit review"
+    },
+    "server": {
+      "label": "Server of {name}",
+      "state": {
+        "off": "stopped",
+        "starting": "starting",
+        "up": "online",
+        "failed": "failed"
+      },
+      "start": "Start",
+      "stop": "Stop",
+      "retry": "Start again",
+      "open": "Open in a tab",
+      "elapsed": "{n} / {within} s",
+      "progress": "Time to answer",
+      "why": {
+        "exit": "exit {code}",
+        "timeout": "no answer in {within} s",
+        "exposed": "listening beyond the loopback"
+      },
+      "stopped": {
+        "manual": "manual",
+        "expired": "1 h",
+        "verdict": "verdict",
+        "archive": "archiving",
+        "stop": "Debussy stopped",
+        "lost": "lost"
+      },
+      "left": "⏱ {n} min",
+      "full": {
+        "count": "{n}/{n} running",
+        "stop": "Stop the server of card {card}"
+      },
+      "failed": "The server did not start: {reason}.",
+      "log": "End of the log",
+      "copy": "Copy",
+      "quote": "Quote in a comment",
+      "quoted": "The server does not start ({reason}):\n{log}\n",
+      "drift": {
+        "at": "✓ at the deposit",
+        "ahead": "↑ +{n}",
+        "modified": "± {n}",
+        "elsewhere": "≠ other history",
+        "title": "deposited {deposited} → folder {head}"
+      },
+      "copied": "Copied",
+      "copyFailed": "Copy failed"
     }
   }
 }
