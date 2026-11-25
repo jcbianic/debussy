@@ -18,11 +18,13 @@ from typing import TYPE_CHECKING, Any, cast
 from debussy.kernel.caller import Caller
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.text import clipped_title
 from debussy.session.model import Event, Listed, Message, ModelUsage, Owner, Period, Run, SessionEntry, Working, cut_by_quota
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
+SAID_MAX = 200  # what `states` keeps of a run's last sentence, on one line
 MIN_PREFIX = 4  # a session is addressed by a unique prefix of its uuid from this many characters
 
 # The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of these tables is a
@@ -543,6 +545,7 @@ class SessionStore:
                 tree_cost=trees[r[0]][2],
                 failure=r[9] if r[10] else "",
                 cut_at=(r[13] or "") if cut_by_quota(r[11] or "", r[12] or "", r[10] or "") else "",
+                said="" if r[10] else clipped_title(r[9] or "", SAID_MAX),
             )
             for r in rows
         ]

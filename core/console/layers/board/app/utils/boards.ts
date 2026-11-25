@@ -99,7 +99,7 @@ export type BoardTalks = Schemas["Talks"];
 export interface BoardRecruitTalk { conversation?: string; new?: boolean }
 
 /** How many faces the header draws after the steward, before it folds the others into « +N ». */
-export const BOARD_PILLS = 3;
+export const BOARD_PILLS = 5;
 
 /** The recruits as the header draws them: the steward apart (the head, the holder of its post: its pill, first), the others that fit as
  * faces, and those folded into « +N » (N = recruits - 4 with a steward). The fold is a matter of presentation: the team lists them all. */
@@ -107,6 +107,16 @@ export function boardRecruitPills(recruits: readonly BoardRecruit[], head: strin
   const others = recruits.filter((r) => r.agent !== head);
   return { steward: recruits.find((r) => r.agent === head), shown: others.slice(0, room), more: others.slice(room) };
 }
+
+/** What an agent does on the board (`GET /boards/{id}/recruits/{agent}/work`, card 171): the cards it serves and its sessions there, in the brick's order. */
+export type BoardAgentWork = Schemas["AgentWork"];
+
+/** How many cards the peek lists before « et N autres »: the peek is a glance, the panel holds the rest. */
+export const BOARD_PEEK_CARDS = 5;
+/** The tab a recruit's panel opens on: its conversation when it waits for the Director, what it does otherwise (card 171). */
+export type BoardAgentTab = "work" | "talk";
+export const boardAgentTab = (r: Pick<BoardRecruit, "awaits">): BoardAgentTab => (r.awaits ? "talk" : "work");
+export const boardPeekCards = <C>(cards: readonly C[]) => ({ shown: cards.slice(0, BOARD_PEEK_CARDS), rest: Math.max(0, cards.length - BOARD_PEEK_CARDS) });
 
 /** What an agent is doing on the board: `working` when it has a session at work for it (`Stewards.at_work`, the brick's), else `quiet`;
  * nothing while the board cannot say (`atWork` null: its definition is unreadable, or it is not read here). */

@@ -133,6 +133,13 @@
       "lateText": "après {n} min d'attente du Directeur",
       "posts": "Postes"
     },
+    "peek": {
+      "awaits": "Une conversation vous attend",
+      "more": "et {n} autre | et {n} autres",
+      "reliefs": "Relèves en cours",
+      "page": "Sa page",
+      "talk": "Converser"
+    },
     "recruitPills": {
       "all": "{n} agent | {n} agents",
       "working": "{n} agent au travail sur {all} | {n} agents au travail sur {all}",
@@ -799,6 +806,25 @@
         "toPull": "à tirer",
         "unknown": "inconnu"
       }
+    },
+    "agentPanel": {
+      "label": "Vue du panneau",
+      "work": "En cours",
+      "talk": "Conversation",
+      "close": "Fermer"
+    },
+    "agentWork": {
+      "page": "Sa page",
+      "working": "Au travail",
+      "silent": "Silencieux",
+      "talk": "Conversation",
+      "delegated": "par délégation",
+      "awaits": "à vous",
+      "since": "depuis {for}",
+      "card": "Carte {n}",
+      "empty": "Aucune session en cours sur ce board",
+      "write": "Lui écrire",
+      "elsewhere": "{n} autre ailleurs | {n} autres ailleurs"
     }
   }
 }

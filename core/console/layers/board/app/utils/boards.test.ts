@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardStats, BoardWaiting, BoardConversation, BoardRoutine, BoardState, BoardView, BoardWatch } from "./boards.ts";
-import { boardTabs, boardConversationTitle, boardWatchByCard, boardRecentConversations, boardDrawnConversations, boardStewardTally, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardAgent, boardAgentQuery, boardAgentFilter, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaitingText, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingFold, boardAwaitingLabel, boardWaitSince, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, boardTargetRows, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText, boardStatePath, boardFilterQuery } from "./boards.ts";
+import { boardTabs, boardConversationTitle, boardWatchByCard, boardRecentConversations, boardDrawnConversations, boardStewardTally, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardAgent, boardAgentQuery, boardAgentFilter, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaitingText, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingFold, boardAwaitingLabel, boardWaitSince, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, boardTargetRows, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText, boardStatePath, boardFilterQuery, boardPeekCards, BOARD_PEEK_CARDS, boardAgentTab } from "./boards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -418,16 +418,16 @@ test("« Gérer les boards » closes the boards' section: the page of the boards
 
 const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0 });
 
-test("the header draws the steward apart, then three faces, and folds the rest into +N; without a steward, three faces", () => {
-  const all = ["ravel", "satie", "lucie", "faure", "debussy"].map((a) => recruit(a));
+test("the header draws the steward apart, then five faces, and folds the rest into +N; without a steward, five faces", () => {
+  const all = ["ravel", "satie", "lucie", "faure", "bizet", "cage", "debussy"].map((a) => recruit(a));
   const pills = boardRecruitPills(all, "ravel");
   assert.equal(pills.steward?.agent, "ravel");   // the steward is apart, first
-  assert.deepEqual(pills.shown.map((r) => r.agent), ["satie", "lucie", "faure"]);   // then three faces
-  assert.deepEqual(pills.more.map((r) => r.agent), ["debussy"]);   // N = recruits - 4
+  assert.deepEqual(pills.shown.map((r) => r.agent), ["satie", "lucie", "faure", "bizet", "cage"]);   // then five faces
+  assert.deepEqual(pills.more.map((r) => r.agent), ["debussy"]);   // 7 recruits: N = 1
+  assert.deepEqual(boardRecruitPills(all.slice(0, 6), "ravel").more, []);   // 6 recruits: the steward and five faces, no +N
   const none = boardRecruitPills(all, undefined);
   assert.equal(none.steward, undefined);
-  assert.deepEqual(none.shown.map((r) => r.agent), ["ravel", "satie", "lucie"]);
-  assert.deepEqual(boardRecruitPills(all.slice(0, 4), "ravel").more, []);   // it all fits: no +N
+  assert.deepEqual(none.shown.map((r) => r.agent), ["ravel", "satie", "lucie", "faure", "bizet"]);
   const alone = boardRecruitPills([all[0]!], "ravel");
   assert.deepEqual([alone.steward, alone.shown, alone.more], [all[0], [], []]);   // the steward alone
 });
@@ -454,9 +454,9 @@ test("a recruit's subtitle is its posts, or its department when it holds none, o
   assert.equal(boardRecruitSub({ posts: ["A", "B"], department: "Tech" }), "A, B");
   assert.equal(boardRecruitSub({ posts: [], department: "Design" }), "Design");
   assert.equal(boardRecruitSub({ posts: [], department: "" }), "");
-  const team = ["farrenc", "ravel", "chopin", "cage", "bach"].map((a) => recruit(a));   // not alphabetical: no sort
-  assert.deepEqual(boardRecruitPills(team, "farrenc").shown.map((r) => r.agent), ["ravel", "chopin", "cage"]);
-  assert.deepEqual(boardRecruitPills(team, "farrenc").more.map((r) => r.agent), ["bach"]);
+  const team = ["farrenc", "ravel", "chopin", "cage", "bach", "satie", "lucie", "faure"].map((a) => recruit(a));   // not alphabetical: no sort
+  assert.deepEqual(boardRecruitPills(team, "farrenc").shown.map((r) => r.agent), ["ravel", "chopin", "cage", "bach", "satie"]);
+  assert.deepEqual(boardRecruitPills(team, "farrenc").more.map((r) => r.agent), ["lucie", "faure"]);
 });
 
 test("a board is deleted only once its name is typed exactly", () => {
@@ -560,4 +560,20 @@ test("the page of an end state keeps the state, the search and the agent, and le
 test("the board's page under a filter: the search and the agent it had, none when there is none", () => {
   assert.equal(boardFilterQuery(), "");
   assert.equal(boardFilterQuery(" carte ", "ab12cd"), "?q=carte&agent=ab12cd");
+});
+
+test("boardPeekCards: the peek shows at most five cards, then how many more", () => {
+  const card = (id: number) => ({ id, title: `T${id}`, state: "todo", state_label: "À faire", working: false });
+  const two = boardPeekCards([card(1), card(2)]);
+  assert.deepEqual(two.shown.map((c) => c.id), [1, 2]);
+  assert.equal(two.rest, 0);
+  const seven = boardPeekCards([1, 2, 3, 4, 5, 6, 7].map(card));
+  assert.deepEqual(seven.shown.map((c) => c.id), [1, 2, 3, 4, 5]);
+  assert.equal(seven.rest, 2);
+  assert.equal(BOARD_PEEK_CARDS, 5);
+});
+
+test("boardAgentTab: an agent a conversation waits on opens on « Conversation », any other on « En cours »", () => {
+  assert.equal(boardAgentTab({ awaits: true }), "talk");
+  assert.equal(boardAgentTab({ awaits: false }), "work");
 });

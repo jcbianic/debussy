@@ -802,6 +802,43 @@ class CardListing(View):
     activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
 
 
+class WorkCard(View):
+    """A card an agent serves on a board (`AgentWork`): its number, title and state as the board words it, and whether a session of the agent works on it."""
+
+    id: int
+    title: str
+    state: str
+    state_label: str
+    working: bool
+
+
+class WorkSession(View):
+    """A session an agent holds on a board, not archived (card 171). `kind`: `card`, `post` (a steward's relief) or `talk`; `card` its number
+    (0 when none); `what` the card's title or the post's label, empty for a conversation; `delegated`: it serves by a delegation."""
+
+    session: str
+    kind: Literal["card", "post", "talk"]
+    card: int
+    what: str
+    state_label: str
+    delegated: bool
+    working: bool
+    awaits: bool
+    since: str
+    said: str
+
+
+class AgentWork(View):
+    """What an agent does on a board: the cards it serves (`served`'s, in the order of the first line that cites them), its sessions there
+    (the work first, the conversations last; what works, then the most recent), and `elsewhere`, its sessions held by an assignment off this board."""
+
+    board: str
+    agent: str
+    cards: list[WorkCard] = []
+    sessions: list[WorkSession] = []
+    elsewhere: int = 0
+
+
 class FoundCard(View):
     """A card found by `Cards.search`: what a line of a result shows, without its brief."""
 

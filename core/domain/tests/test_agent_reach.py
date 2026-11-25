@@ -115,3 +115,14 @@ def test_the_session_ids_below_owners_are_those_of_their_reach_read_without_thei
     assert {o: set(ids) for o, ids in got.items()} == wanted and got["ticket:9"] == [] and len(got["ticket:7"]) == 3
     few = len(queries(world, lambda: world.assignments.session_ids(["ticket:7"], 8)))
     assert len(queries(world, lambda: world.assignments.session_ids(["ticket:7", "ticket:8", "ticket:9"], 8))) == few
+
+
+def test_a_reached_assignment_carries_the_thread_it_was_born_with_and_so_does_a_delegation(world):
+    world.assignments.tell(
+        AssignmentTell(name="a", text="x", birth=Birth(role="lead", owner="ticket:x", cwd="/w", thread="stage:todo")), DIRECTOR
+    )
+    world.assignments.tell(
+        AssignmentTell(name="b", text="x", birth=Birth(role="aide", owner=key(world, "a"), cwd="/w", thread="task:3")), DIRECTOR
+    )
+    got = world.assignments.reach(["ticket:x"], 8)["ticket:x"]
+    assert {a.name: a.thread for a in got.assignments} == {"a": "stage:todo", "b": "task:3"}

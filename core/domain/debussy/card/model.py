@@ -670,6 +670,79 @@ def served(links: Iterable[tuple[int, str, bool]]) -> dict[str, tuple[list[int],
     return {agent: (sorted(found), agent in at_work) for agent, found in cards.items()}
 
 
+class Held(Protocol):
+    """An assignment reached below an owner, as the lines of an agent's work read it: `Reached` is one."""
+
+    @property
+    def key(self) -> str: ...
+    @property
+    def parent(self) -> str: ...
+    @property
+    def depth(self) -> int: ...
+    @property
+    def role(self) -> str: ...
+    @property
+    def thread(self) -> str: ...
+    @property
+    def sessions(self) -> Sequence[Lent]: ...
+
+
+@dataclass(frozen=True)
+class WorkLine:
+    """A session of an agent on a board, as the work of the agent reads it (card 171): `kind` is `card` (under a live card), `post`
+    (a steward's relief, `post` its label: the thread it was born with) or `talk` (a conversation); `card` the number, 0 when none."""
+
+    session: str
+    kind: Literal["card", "post", "talk"]
+    card: int
+    post: str
+    delegated: bool
+    working: bool
+    awaits: bool
+    since: str
+    said: str
+
+
+def work_lines(found: Iterable[tuple[str, Sequence[Held]]], agent: str, busy: Callable[[Lent], bool]) -> list[WorkLine]:
+    """The sessions `agent` holds for these owners (`card:<n>` or `board:<id>`, each with every assignment it reaches, of any role, so
+    that a delegation finds its root), not archived. A line under a card is a `card` one, delegated below depth 0; under a board, a thread
+    `talk` is a `talk`, any other a `post`, and a delegation below it takes its root's post. The work first, the conversations last; in
+    each, what works, the most recent, the card's number. A thread is read, a name never."""
+    lines: list[tuple[bool, WorkLine]] = []
+    for owner, reached in found:
+        by_key = {a.key: a for a in reached}
+        for a in reached:
+            if a.role != agent:
+                continue
+            root = a
+            while root.parent and root.parent in by_key:
+                root = by_key[root.parent]
+            ref = owner.partition(":")[2]
+            on_card = owner.startswith("card:")
+            kind: Literal["card", "post", "talk"] = "card" if on_card else "talk" if root.thread == "talk" else "post"
+            for s in (x for x in a.sessions if not getattr(x, "archived", False)):
+                lines.append(
+                    (
+                        kind == "talk",
+                        WorkLine(
+                            session=s.id,
+                            kind=kind,
+                            card=int(ref) if on_card else 0,
+                            post=root.thread if kind == "post" else "",
+                            delegated=a.depth > 0,
+                            working=busy(s),
+                            awaits=bool(getattr(s, "awaits", False)),
+                            since=str(getattr(s, "started_at", "")),
+                            said=str(getattr(s, "said", "")),
+                        ),
+                    )
+                )
+    lines.sort(key=lambda x: (x[1].card, x[1].session))  # a stable base: the card's number
+    lines.sort(key=lambda x: x[1].since, reverse=True)
+    lines.sort(key=lambda x: (x[0], not x[1].working))
+    return [w for _, w in lines]
+
+
 @dataclass(frozen=True)
 class Steward:
     """A board's agent a card is told to (a stage steward, the archivist, a task steward): its name, its title, and the post's `o`."""

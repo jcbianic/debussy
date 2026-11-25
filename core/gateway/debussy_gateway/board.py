@@ -26,6 +26,8 @@ POST   /boards/{id}/recruits/{agent}/conversations   {text, conversation?, new?}
                                      none of the team)
 GET    /boards/{id}/recruits/{agent}/conversations   its conversations about the board, newest first, and `read_only` (declared | real)
 PUT    /boards/{id}/pause           {paused, state?}  the board paused or resumed, or the state (ADR 0048, 0037; an unknown or end state 422), the ledger's
+GET    /boards/{id}/recruits/{agent}/work   what the agent does on the board (card 171): the cards it serves, its sessions there not archived
+                                     (the work first, the conversations last) and those it holds elsewhere; the ledger alone, empty for an agent with no work
 GET    /boards/{id}/stewards         what watches it (card 56): its task stewards and stage stewards (the archivist among them), each with its post read
                                      without drawing, its assignments, the cost of each and of each of its stewards (reliefs included), their last words, the cards each keeps
                                      (the try n of N, since when, whether the Director is asked), the notices a suspended post holds, the cards told and
@@ -100,7 +102,7 @@ from debussy.board import (
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import CardView, Routines, RoutineState, Stewards
+from debussy.card import AgentWork, CardView, Routines, RoutineState, Stewards
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Attachment, Told
 
@@ -208,6 +210,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/steward", response_model=Told)
     def tell_steward(id: str, body: Say) -> Told:
         return bricks().boards.tell(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
+
+    @r.get("/{id}/recruits/{agent}/work", response_model=AgentWork)
+    def agent_work(id: str, agent: str) -> AgentWork:
+        return bricks().cards.agent_work(id, agent)
 
     @r.get("/{id}/stewards", response_model=Stewards)
     def board_stewards(id: str) -> Stewards:

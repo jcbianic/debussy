@@ -2,7 +2,7 @@
 whatever their number, and the same as `find` says of them."""
 
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import SessionState, Start, Tell
+from debussy.session import LaunchTerms, SessionState, Start, Tell
 
 
 def queries(world, act) -> list[str]:
@@ -66,3 +66,30 @@ def test_the_queries_of_states_do_not_depend_on_the_number_of_sessions(world):
     ids += [make(world, f"t{n}", f"ticket:{n + 9}", cost=1.0).id for n in range(6)]
     assert len(queries(world, lambda: world.sessions.states(ids))) == few
     assert len(world.sessions.states(ids)) == 8
+
+
+def test_a_finished_run_says_its_last_sentence_and_the_session_awaits_until_a_message_comes(world):
+    told = world.sessions.tell(Tell(name="s", text="x", owner="ticket:1", role="lead", start=Start(cwd="/w")), DIRECTOR)
+    world.agent.finish(told.run, result="Fini.")
+    world.sessions.sweep()
+    got = world.sessions.states([told.session])[told.session]
+    assert (got.said, got.awaits) == ("Fini.", True)
+    world.sessions.tell(Tell(name="s", text="encore"), DIRECTOR)
+    assert world.sessions.states([told.session])[told.session].awaits is False
+
+
+def test_what_a_session_said_is_one_line_of_200_characters_at_most(world):
+    told = world.sessions.tell(Tell(name="s", text="x", owner="ticket:1", role="lead", start=Start(cwd="/w")), DIRECTOR)
+    world.agent.finish(told.run, result="\n".join(["mot " * 25] * 5))
+    world.sessions.sweep()
+    said = world.sessions.states([told.session])[told.session].said
+    assert "\n" not in said and 0 < len(said) <= 200
+
+
+def test_a_run_that_failed_for_want_of_a_tool_says_nothing(world):
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
+    told = world.sessions.tell(Tell(name="s", text="x", owner="ticket:1", role="lead", start=Start(cwd="/w")), DIRECTOR)
+    world.agent.init(told.run, tools=("Read",), model="opus")
+    world.sessions.sweep()
+    got = world.sessions.states([told.session])[told.session]
+    assert got.failure and got.said == "" and got.awaits is False

@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardStewards } from "../utils/boardStewards";
-import type {BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard, BoardAwaiting} from "../utils/boards";
+import type {BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard, BoardAwaiting, BoardAgentWork} from "../utils/boards";
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -53,6 +53,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A message from the Director to a recruit about this board (read-only, at its place), in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
   recruitTell: (id: string, agent: string, text: string, talk: BoardRecruitTalk = {}) =>
     gateway<BoardTold>(`${at(id)}/recruits/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...talk } }),
+  /** What an agent does on the board: its cards and sessions, from the ledger alone; read while its peek or panel is open. */
+  agentWork: (id: string, agent: string) => gateway<BoardAgentWork>(`${at(id)}/recruits/${encodeURIComponent(agent)}/work`),
   /** The path of the clone of one of the board's repositories (its id) on this machine, absolute; empty: Debussy's, in the instance's runtime. */
   designate: (id: string, path: string, repository: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path, repository } }),
   /** How many of the board's cards may work at once (0: no limit); this machine's, kept by the ledger. */

@@ -9,7 +9,7 @@ const recruit = (agent: string, o: Partial<{ awaits: boolean; posts: string[] }>
 test("the header draws three faces with their state, then « +N »; a face opens the conversation with its agent", async () => {
   const shown = [recruit("satie"), recruit("lucie"), recruit("faure")];
   const { find, findAll, emitted } = await mount(RecruitPills, { shown, more: 1, all: 5, working: 1, atWork: ["satie"] });
-  const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
+  const faces = findAll("[data-test=board-recruit-pills] [data-test=board-recruit-pill]");
   assert.equal(find("[data-test=board-recruit-pills]")!.getAttribute("role"), "group");
   assert.deepEqual(faces.map((f) => f.getAttribute("aria-label")), ["Parler à SATIE (au travail)", "Parler à LUCIE (silencieux)", "Parler à FAURE (silencieux)"]);
   (faces[1] as HTMLElement).click();
@@ -41,4 +41,12 @@ test("« +N » carries the mark of a conversation waiting for the Director when 
   assert.equal(quiet.find("[data-test=board-recruit-more]")!.getAttribute("data-awaits"), null);
   const waiting = await mount(RecruitPills, { shown: [], more: 2, all: 3, working: null, atWork: null, awaiting: true });
   assert.equal(waiting.find("[data-test=board-recruit-more]")!.getAttribute("data-awaits"), "true");
+});
+
+test("a face's peek goes up with its agent, and the work read reaches the face it belongs to", async () => {
+  const work = { board: "flux", agent: "lucie", cards: [{ id: 3, title: "Trois", state: "todo", state_label: "À faire", working: false }], sessions: [], elsewhere: 0 };
+  const { findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie"), recruit("lucie")], more: 0, all: 2, working: null, atWork: null, work });
+  assert.equal(findAll("[data-test=peek-card]").length, 1);
+  (findAll("[data-popover]")[1] as HTMLElement).dispatchEvent(new Event("mouseenter"));
+  assert.deepEqual(emitted.peek, [["lucie"]]);
 });

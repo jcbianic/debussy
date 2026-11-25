@@ -210,3 +210,35 @@ test("retitling annotates the recruit's conversation shown, then reads its conve
   assert.equal(gateway.to(AT).length, before + 1);
   await unmount();
 });
+
+test("showing a recruit opens « Conversation » when a conversation waits for the Director, « En cours » otherwise; talk forces « Conversation »", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("ravel"), { ...recruit("satie"), awaits: true }]);
+  gateway.on(AT, agent([]));
+  gateway.on("GET /api/boards/flux/recruits/ravel/conversations", agent([]));
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
+  await result.ready;
+  assert.equal(gateway.to(AT).length, 0);   // closed: nothing read
+  result.show("ravel");
+  assert.equal(result.tab.value, "work");
+  result.show("satie");
+  assert.equal(result.tab.value, "talk");
+  result.show("ravel");
+  result.talk("ravel");
+  assert.equal(result.tab.value, "talk");
+  assert.equal(result.agent.value, "ravel");
+  await unmount();
+});
+
+test("closing the panel reads the recruits again, so that who waits for the Director is up to date at the next opening", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
+  gateway.on(AT, agent([]));
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
+  await result.ready;
+  result.show("satie");
+  await tick(0);
+  assert.equal(gateway.to("GET /api/boards/flux/recruits").length, 1);
+  result.open.value = false;
+  await tick(0);
+  assert.equal(gateway.to("GET /api/boards/flux/recruits").length, 2);
+  await unmount();
+});

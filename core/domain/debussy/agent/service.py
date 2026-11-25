@@ -1297,6 +1297,7 @@ class Assignments:
                         born_at=a.born_at,
                         parent=a.parent,
                         sessions=tuple(sessions),
+                        thread=a.thread,
                     )
                 )
             result[root] = Reach(direct=tuple(held[root].get(None, ())), assignments=tuple(reached))

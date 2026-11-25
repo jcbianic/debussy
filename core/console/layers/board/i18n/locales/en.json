@@ -133,6 +133,13 @@
       "lateText": "after {n} min waiting for the Director",
       "posts": "Posts"
     },
+    "peek": {
+      "awaits": "A conversation waits for you",
+      "more": "and {n} other | and {n} others",
+      "reliefs": "Reliefs at work",
+      "page": "Its page",
+      "talk": "Talk"
+    },
     "recruitPills": {
       "all": "{n} agent | {n} agents",
       "working": "{n} agent at work out of {all} | {n} agents at work out of {all}",
@@ -799,6 +806,25 @@
         "toPull": "to pull",
         "unknown": "unknown"
       }
+    },
+    "agentPanel": {
+      "label": "Panel view",
+      "work": "At work",
+      "talk": "Conversation",
+      "close": "Close"
+    },
+    "agentWork": {
+      "page": "Its page",
+      "working": "At work",
+      "silent": "Silent",
+      "talk": "Conversation",
+      "delegated": "by delegation",
+      "awaits": "your turn",
+      "since": "for {for}",
+      "card": "Card {n}",
+      "empty": "No session running on this board",
+      "write": "Write to it",
+      "elsewhere": "{n} other elsewhere | {n} others elsewhere"
     }
   }
 }
