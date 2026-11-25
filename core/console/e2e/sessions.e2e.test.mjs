@@ -238,6 +238,64 @@ test("the door with no gateway behind it: the scene says it does not answer, nev
   await context.close();
 });
 
+// Frame by frame, from the moment it is called: is the scene there, is the page asked for there (its title)? Neither at once would be a bare page.
+const watchFrames = (target) => target.addInitScript(() => {
+  window.__frames = [];
+  window.__watch = () => {
+    const scene = !!document.querySelector("[data-test=curtain]"), title = !!document.querySelector("h1.page-title");
+    window.__frames.push({ scene, title });
+    requestAnimationFrame(window.__watch);
+  };
+});
+
+test("the door gives way to the page asked for: the scene fades over it, no frame is bare, and the scene ends detached", EACH, async () => {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const door = await context.newPage();
+  try {
+    await watchFrames(door);
+    await door.goto(`${BASE}/login?then=%2Fobservability%2Fsessions`);
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await door.fill("[data-test=director-name]", "jc");
+    await door.fill("[data-test=director-password]", "un mot de passe");
+    await door.evaluate(() => { window.__frames = []; window.__watch(); });
+    await door.click("[data-test=director-give]");
+    await door.waitForURL(/\/observability\/sessions$/);
+    await door.locator("h1.page-title").waitFor();
+    await door.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
+    const frames = await door.evaluate(() => window.__frames);
+    assert.ok(frames.every((f) => f.scene || f.title), `a frame had neither the scene nor the title: ${JSON.stringify(frames)}`);
+    assert.ok(frames.some((f) => f.scene && f.title), "the scene faded over the page already drawn");
+  } finally {
+    await context.close();
+  }
+});
+
+test("a session that ends on a page leads to the door on the scene, and the door leads back to that page", EACH, async () => {
+  const { context, page: open } = await visitor();
+  try {
+    await open.goto(`${BASE}/observability/sessions`);
+    await open.locator("h1.page-title").waitFor();
+    await open.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await context.clearCookies({ name: cookie.split("=")[0] });
+    await open.evaluate(() => window.useNuxtApp().$router.push("/observability/assignments"));   // a read of the shell: refused, the session is over
+    await open.waitForURL(/\/login\?then=/, { timeout: 40_000 });
+    await open.locator("[data-test=director-door]").waitFor();
+    await open.locator("#rail").waitFor({ state: "detached", timeout: 5_000 });   // the console fades out under the scene: the door has no shell
+    await open.fill("[data-test=director-name]", "jc");
+    await open.fill("[data-test=director-password]", "un mot de passe");
+    await open.evaluate(() => { window.__frames = []; const watch = () => { window.__frames.push({ scene: !!document.querySelector("[data-test=curtain]"), title: !!document.querySelector("h1.page-title") }); requestAnimationFrame(watch); }; watch(); });
+    await open.click("[data-test=director-give]");
+    await open.waitForURL(/\/observability\/assignments$/);
+    await open.locator("h1.page-title").waitFor();
+    await open.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
+    const frames = await open.evaluate(() => window.__frames);
+    assert.ok(frames.every((f) => f.scene || f.title), `a frame had neither the scene nor the title: ${JSON.stringify(frames)}`);
+  } finally {
+    await context.close();
+  }
+});
+
 test("the instance's language is the page's for a browser with no cookie, a cookie keeps its own, and a reload changes it without a restart", EACH, async () => {
   const file = join(instance, "debussy.toml");
   const written = readFileSync(file, "utf8");

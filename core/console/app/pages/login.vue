@@ -4,7 +4,7 @@
 // then the page that was asked for. Drawn on the curtain's scene (card 178). Outside the shell: its header and sidebar read the gateway, which answers nobody else.
 import type { Schemas } from "~/utils/gateway.gen";
 
-definePageMeta({ layout: false });
+definePageMeta({ layout: "door" });
 const { t } = useI18n();
 useHead({ title: () => t("shell.door.tab") });
 useAppearance();   // the palette and the style remembered, as the shell would set them

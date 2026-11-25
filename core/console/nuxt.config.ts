@@ -75,6 +75,11 @@ export default defineNuxtConfig({
     ],
   },
   // The tab's title and its favicon are the instance's: the layout sets them (its titleTemplate, the favicon under the same key).
-  app: { head: { link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }] } },
+  // The door leaves for the console: a layout transition (layouts/door.vue is the door's layout; a transition plays only if the branch that leaves
+  // was drawn inside one). Not `out-in`: the scene, fixed, fades over the page already drawn (`.curtain-leave-*`, components/curtain.css).
+  app: {
+    head: { link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }] },
+    layoutTransition: { name: "curtain" },
+  },
   devtools: { enabled: false },
 });
