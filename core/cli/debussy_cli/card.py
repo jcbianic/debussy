@@ -58,9 +58,11 @@
     debussy card artifact --id N --type T --show [--json]
         the last version of the type T as it was deposited: the text of each file (a header per file when there are several), where a
         capture is kept, the address of a link; refused with --file or --url
-    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] [--interactive] [--json]
-        the file F, or the https address U (a pull request, a ticket; X its title), deposited on the card as an artifact of type T (its
-        board declares it, and its form says which): a file is kept by Debussy, an address stays in the journal, which says it.
+    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] | --commit C [--path P] [--interactive] [--json]
+        the file F, or the https address U (a pull request, a ticket; X its title), or the commit C (a server: "ready to look at, at this
+        commit", P the page it opens on, `/…`), deposited on the card as an artifact of type T (its board declares it, and its form says
+        which): a file is kept by Debussy, an address stays in the journal, which says it. A server is deposited with neither file nor
+        address; Debussy launches none, the Director does, in the console.
         --interactive: the deposit suspends the verdict until it is answered (exit 2 for a type its board does not declare interactive)
     debussy card links --id N [--json]
         what GitHub says now of the links deposited on the card (open, merged, closed; none when it cannot say): read on demand
@@ -796,6 +798,8 @@ def artifact(
     ] = None,
     url: Annotated[str, typer.Option("--url", help="The https address to deposit, for a type that is a link.")] = "",
     title: Annotated[str, typer.Option("--title", help="The title of a link, on one line (default: its address).")] = "",
+    commit: Annotated[str, typer.Option("--commit", help="For a type that is a server: the commit the work is ready to be looked at.")] = "",
+    path: Annotated[str, typer.Option("--path", help="For a server, with --commit: the page the application opens on (`/…`).")] = "",
     interactive: Annotated[
         bool,
         typer.Option(
@@ -808,18 +812,22 @@ def artifact(
     ] = False,
     as_json: Json = False,
 ) -> None:
-    """Deposit files, or a link, on a card, as one version of an artifact type its board declares; or --show the last one as deposited."""
+    """Deposit files, a link or a server's commit on a card, as one version of an artifact type its board declares; or --show the last one as deposited."""
     if show:
-        if file or url or title:
-            raise invalid("ARTIFACT", "--show lit ce qui est déposé : sans --file, --url ni --title")
+        if file or url or title or commit or path:
+            raise invalid("ARTIFACT", "--show lit ce qui est déposé : sans --file, --url, --title, --commit ni --path")
         if not type:
             raise invalid("ARTIFACT", "--show : donnez --type")
         output(wiring.debussy().cards.deposited(_needed(id), type), as_json, deposited_text)
         return
-    if not type or not (file or url):
-        raise invalid("ARTIFACT", "give --type, and --file or --url")
+    if not type or not (file or url or commit or path):
+        raise invalid("ARTIFACT", "give --type, and --file, --url or --commit")
+    if (commit or path) and (file or url):
+        raise invalid("ARTIFACT", "--commit and --path say a server's deposit: with neither --file nor --url")
     debussy = wiring.debussy()
-    for a in debussy.cards.deposit_set(_needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive):
+    for a in debussy.cards.deposit_set(
+        _needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive, commit=commit, path=path
+    ):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
 
 

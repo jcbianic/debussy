@@ -1376,3 +1376,46 @@ def test_relations_says_off_handler_on_the_line_of_a_party_that_wrote_outside_on
     assert [m["lateral"] for m in json.loads(cli("card", "relations", "--id", "1", "--json").output)["messages"] if m["kind"] == "message"][
         -2:
     ] == [True, True]
+
+
+SERVED = """
+[board]
+name = "Serveur"
+
+[[states]]
+id = "draft"
+
+[[types]]
+id = "card"
+
+[[types.artifacts]]
+id = "app"
+label = "L'application"
+form = "server"
+run = "python3 -m http.server {port} --bind 127.0.0.1"
+
+[[types.artifacts]]
+id = "notes"
+label = "Les notes"
+"""
+
+
+def test_a_server_is_deposited_with_a_commit_and_a_path_and_no_file_or_address(world, tmp_path, cli):
+    """ADR 0097: the agent says "ready to look at, at this commit"; there is no command that launches a server."""
+    world.define("served", SERVED)
+    cli("card", "create", "--title", "T", "--board", "served")
+    deposit = lambda *a: cli("card", "artifact", "--id", "1", "--type", "app", *a)  # noqa: E731
+    r = deposit("--commit", "0123abc", "--path", "/panier")
+    assert r.exit_code == 0 and "deposited" in r.output and "app" in r.output
+    assert world.cards.server("1", "app").commit == "0123abc" and world.cards.server("1", "app").path == "/panier"
+    assert json.loads(deposit("--commit", "0123abd", "--json").output)["path"] == ""
+    f = tmp_path / "x.html"
+    f.write_text("x")
+    assert deposit("--commit", "0123abc", "--file", str(f)).exit_code == 2  # a server has no file...
+    assert deposit("--commit", "0123abc", "--url", "https://x.org").exit_code == 2  # ...nor address
+    assert deposit("--file", str(f)).exit_code == 2
+    assert deposit("--path", "/x").exit_code == 2  # a path is told with a commit
+    assert deposit("--commit", "a b").exit_code == 2
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--file", str(f), "--commit", "abc1234").exit_code == 2
+    assert cli("card", "artifact", "--id", "1", "--type", "app", "--show", "--commit", "abc1234").exit_code == 2
+    assert cli("card", "serve", "--id", "1", "--type", "app").exit_code == 2  # no such command: only the Director launches, in the console
