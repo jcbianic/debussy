@@ -16,7 +16,7 @@ const left = (s: CardLiveServer) => cardServerLeft(s.until, props.now ?? Date.no
     <span v-for="s in servers" :key="`${s.card}/${s.type}`" class="srv__other">
       <NuxtLink :to="cardPath({ id: s.card })" data-test="server-full-card">#{{ s.card }} {{ s.title }}</NuxtLink>
       <span v-if="left(s)" class="mono" data-test="server-full-left">{{ t("card.server.left", { n: left(s)!.min }) }}</span>
-      <UButton type="button" size="xs" color="neutral" variant="outline" square icon="i-lucide-square" :disabled="busy" :aria-label="t('card.server.full.stop', { card: s.card })" data-test="server-full-stop" @click="emit('stop', s.card, s.type)" />
+      <UButton type="button" size="xs" color="neutral" variant="outline" square :disabled="busy" :aria-label="t('card.server.full.stop', { card: s.card })" data-test="server-full-stop" @click="emit('stop', s.card, s.type)"><span class="srv__square" aria-hidden="true" /></UButton>
     </span>
   </BaseNotice>
 </template>

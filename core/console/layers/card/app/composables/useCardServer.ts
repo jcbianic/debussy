@@ -6,7 +6,7 @@ import type { CardLiveServer, CardServerState } from "../utils/cards";
 /** `shown`: whether the page is a server's (nothing is read otherwise). */
 export function useCardServer(id: () => string, type: () => string, shown: () => boolean) {
   const api = useCardsApi();
-  const { busy, failure, run } = useAct();
+  const { busy, failure: refusal, run } = useAct();
   const held: { data?: Ref<CardServerState | null | undefined> } = {};
   const asyncData = useAsyncData(
     () => `card-server-${id()}-${type()}`,
@@ -20,6 +20,8 @@ export function useCardServer(id: () => string, type: () => string, shown: () =>
   usePolling(refresh, { key: () => `card-server-${id()}-${type()}:up`, ms: 15000, during: () => shown() && period() === 15000, outside: true });
   /** The servers that live, once a launch was refused at the ceiling (`SERVERS`): empty otherwise. Nothing relaunches by itself. */
   const full = ref<CardLiveServer[]>([]);
+  /** What a refusal says, but at the ceiling: the list of servers above says it, a raw error beside it would say it twice. */
+  const failure = computed(() => (full.value.length ? "" : refusal.value));
   const refused = (e: unknown) => (e as { data?: { code?: string } } | null)?.data?.code === "SERVERS";
   const start = () => run(async () => {
     try { data.value = await api.serve(id(), type()); full.value = []; } catch (e) {

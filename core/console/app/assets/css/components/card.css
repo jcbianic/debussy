@@ -1099,6 +1099,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .srv__fact { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .srv__fact[data-tone="bad"] { color: var(--sk-bad); }
 .srv__fact[data-tone="warn"] { color: var(--sk-warn); }
+.srv__square { width: 9px; height: 9px; flex: none; border-radius: 2px; background: currentColor; }   /* ■: filled, an outline reads as an empty box */
 .srv__other { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; }
 .srv__progress { width: 96px; height: 4px; appearance: none; border: 0; border-radius: 2px; background: var(--sk-line); overflow: hidden; }
 .srv__progress::-webkit-progress-bar { background: var(--sk-line); }

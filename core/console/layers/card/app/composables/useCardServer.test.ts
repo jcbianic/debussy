@@ -77,7 +77,7 @@ test("a launch refused at the ceiling reads the servers that live, and ■ stops
   await settle();
   assert.equal(result.full.value.length, 0);
   assert.equal(await result.start(), false);
-  assert.match(result.failure.value, /2\/2 serveurs/);
+  assert.equal(result.failure.value, "", "the ceiling is said by the list of servers alone, never by a raw error above it");
   assert.deepEqual(result.full.value.map((s) => s.card), [171, 176]);
   assert.equal(await result.stopOther(171, "app"), true);
   assert.deepEqual(result.full.value.map((s) => s.card), [176]);

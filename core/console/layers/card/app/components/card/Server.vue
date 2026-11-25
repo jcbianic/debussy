@@ -46,7 +46,7 @@ const quoted = computed(() => t("card.server.quoted", { reason: reason.value, lo
           <progress class="srv__progress" :value="elapsed" :max="server.within" :aria-label="t('card.server.progress')" data-test="server-progress" />
         </template>
         <span v-if="left" class="srv__fact mono" :data-tone="left.soon ? 'warn' : undefined" data-test="server-left">{{ t("card.server.left", { n: left.min }) }}</span>
-        <span v-if="stopped" class="srv__fact" data-test="server-stopped"><UIcon name="i-lucide-square" class="icon-s" />{{ stopped }}</span>
+        <span v-if="stopped" class="srv__fact" data-test="server-stopped"><span class="srv__square" aria-hidden="true" />{{ stopped }}</span>
         <span v-if="state === 'failed'" class="srv__fact" data-tone="bad" data-test="server-reason">{{ reason }}</span>
       </span>
       <BasePill v-if="badge && drift" class="srv__drift" outline :tone="badge.tone" :title="gapTitle" :aria-label="gapTitle" data-test="server-drift">{{ gapLabel }}</BasePill>

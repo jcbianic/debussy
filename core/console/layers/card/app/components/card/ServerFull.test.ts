@@ -27,3 +27,8 @@ test("while an act goes the ■ wait", async () => {
   const { findAll } = await mount(ServerFull, { servers, now: NOW, busy: true });
   assert.ok(findAll("[data-test=server-full-stop]").every((b) => b.hasAttribute("disabled")));
 });
+
+test("■ is a filled square, not the outline of an icon that reads as an empty box", async () => {
+  const { findAll } = await mount(ServerFull, { servers, now: NOW });
+  assert.ok(findAll("[data-test=server-full-stop]").every((b) => b.querySelector(".srv__square") && !b.querySelector(".i-lucide-square")));
+});

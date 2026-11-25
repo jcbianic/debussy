@@ -24,6 +24,7 @@ test("off: the state, the declared command in a dashed frame, a button that laun
 test("off after a stop of the Director's says so", async () => {
   const { find } = await mounted("off", { why: "manual" });
   assert.match(text(find("[data-test=server-stopped]"))!, /manuel/);
+  assert.ok(find("[data-test=server-stopped] .srv__square") && !find("[data-test=server-stopped] .i-lucide-square"), "a filled ■, not a box that looks ticked-off");
 });
 
 test("starting: where it listens, how long it has been, a progress bar and the last line of the log; the button stops", async () => {
