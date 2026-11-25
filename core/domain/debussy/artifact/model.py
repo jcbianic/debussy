@@ -53,7 +53,7 @@ class ArtifactType:
     )
     run: tuple[str, ...] = ()  # server only: the command the Director's launch runs, already split; `{port}` is the port asked of the OS
     cwd: str = ""  # server only: a folder of the repository, relative to its root; empty: the root
-    repository: str = ""  # server only: the id of one of the board's repositories; empty: the default one
+    repository: str = ""  # server only: the id of one of the repositories its declarant gives; empty: the default one
 
     @property
     def answered(self) -> bool:

@@ -25,6 +25,7 @@ TOUCHING = {
     "/sessions/{}/trace": "what its runs did, read from their streams: the console reads it only while a run goes",
     "/host": "the machine read now (ADR 0019): /proc, every 10 s",
     "/queue/jobs/{}/output": "what a job wrote, read from its file by its end, bounded to 1 MiB: every 2 s while the pane is open on a running job, else when the job is chosen or its state changes",
+    "/cards/{}/servers/{}": "l'état d'un serveur : son fichier lu, son processus et son port sondés ; toutes les 2 s tant qu'il démarre, toutes les 15 s tant qu'il tourne",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
 }
 
@@ -94,11 +95,13 @@ def polled_routes() -> set[str]:
     return {routes[api][method] for api, method in calls}
 
 
-def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo):
+def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, tmp_path):
     world.define(  # its cards have an handler: a card's tree is read from it
         "b",
-        '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\nhandler = "card-handler"\n',
+        '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\nhandler = "card-handler"\n'
+        '[[types.artifacts]]\nid = "app"\nform = "server"\nrun = "true"\n',  # a card's server: its state is read from a file, a process and a port
     )
+    world.with_servers(tmp_path / "servers")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     agent = world.folder.parent / "agents" / "card-handler.toml"
     agent.write_text('[persona]\nname = "Mozart"\n')  # a persona to read: the label of its sessions
@@ -109,7 +112,7 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo):
     world.assignments.tell(AssignmentTell(name="talk-1", text="salut", birth=Birth(role="card-handler", owner="director", thread="talk")))
     session = world.sessions.tell(Tell(name="s", text="salut", start=Start(cwd="/w"))).session
     job = world.queue.submit(["make"], "/w", DIRECTOR)
-    ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session, "jobs": str(job.id), "recruits": "card-handler"}
+    ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session, "jobs": str(job.id), "recruits": "card-handler", "servers": "app"}
     polled = polled_routes()
     assert len(polled) >= 15 and set(TOUCHING) <= polled, sorted(set(TOUCHING) - polled)
     touched = {}

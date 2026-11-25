@@ -798,7 +798,9 @@ def artifact(
     ] = None,
     url: Annotated[str, typer.Option("--url", help="The https address to deposit, for a type that is a link.")] = "",
     title: Annotated[str, typer.Option("--title", help="The title of a link, on one line (default: its address).")] = "",
-    commit: Annotated[str, typer.Option("--commit", help="For a type that is a server: the commit the work is ready to be looked at.")] = "",
+    commit: Annotated[
+        str, typer.Option("--commit", help="For a type that is a server: the commit the work is ready to be looked at.")
+    ] = "",
     path: Annotated[str, typer.Option("--path", help="For a server, with --commit: the page the application opens on (`/…`).")] = "",
     interactive: Annotated[
         bool,

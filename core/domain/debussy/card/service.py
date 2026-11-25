@@ -89,6 +89,7 @@ ledger."""
 from __future__ import annotations
 
 import builtins
+import os
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -171,8 +172,8 @@ from debussy.card.views import (
     ReviewComment,
     Reviewed,
     Routines,
-    ServerView,
     RoutineState,
+    ServerView,
     SessionHome,
     Split,
     SplitGroup,
@@ -664,7 +665,10 @@ class Cards:
         self._director(caller, "lancer un serveur")
         c, a, deposited = self._server_of(key, type)
         if deposited is None:
-            raise refused("NOT_DEPOSITED", f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur")
+            raise refused(
+                "NOT_DEPOSITED",
+                f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur",
+            )
         clones = self._boards.repositories(c.board)
         ids = [r.id for r in clones]
         place = self._worksite.open(str(c.id), ids)

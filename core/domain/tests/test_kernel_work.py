@@ -117,5 +117,8 @@ def test_a_server_carries_no_debussy_variable_and_finds_no_launcher(tmp_path):
     env = work.apart(base)
     assert not [k for k in env if k.startswith("DEBUSSY_")] and "VIRTUAL_ENV" not in env
     assert env["HOME"] == "/home/x"
-    assert env["PATH"].split(os.pathsep) == ["/usr/bin", "/x/.venv/bin"]  # neither the launcher nor the virtualenv's bin; no launcher written
+    assert env["PATH"].split(os.pathsep) == [
+        "/usr/bin",
+        "/x/.venv/bin",
+    ]  # neither the launcher nor the virtualenv's bin; no launcher written
     assert not (s.runtime / "bin").exists() and work.apart({}) == {}

@@ -1,7 +1,6 @@
 """The server of a card (ADR 0097): the Director launches, reads and stops a server on the card's worksite, for an artifact of the form
 `server` whose deposit says "ready to look at, at this commit". Through `Cards`, on an in-memory ledger, real short processes."""
 
-import sys
 import time
 
 import pytest
@@ -12,7 +11,7 @@ from debussy.kernel.errors import DomainError, Kind
 
 HANDLER = Caller("session", "id-0001")
 COMMIT = "0123456789abcdef"
-BOARD = f"""
+BOARD = """
 [board]
 name = "Auto"
 
@@ -23,7 +22,7 @@ id = "work"
 id = "app"
 label = "L'application"
 form = "server"
-run = "python3 -m http.server {{port}} --bind 127.0.0.1"
+run = "python3 -m http.server {port} --bind 127.0.0.1"
 cwd = "web"
 
 [[types.artifacts]]

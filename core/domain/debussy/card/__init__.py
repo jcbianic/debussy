@@ -123,9 +123,9 @@ from debussy.card.views import (
     CardLinks,
     CardListing,
     CardRelations,
+    CardsOnBoard,
     CardSplit,
     CardView,
-    CardsOnBoard,
     Comment,
     Commented,
     Decide,
@@ -139,17 +139,17 @@ from debussy.card.views import (
     Released,
     ReviewComment,
     Reviewed,
-    RoutineState,
     Routines,
+    RoutineState,
     ServerView,
     SessionHome,
     Split,
     StateLineView,
     Stewards,
     SubCard,
-    TimeSplit,
     Timeline,
     TimelineRow,
+    TimeSplit,
     TurnsView,
     WaitingCards,
     Write,
@@ -158,9 +158,9 @@ from debussy.card.views import (
 from debussy.cycle import Cycles
 from debussy.git import GH, Gh
 from debussy.kernel.caller import Caller
-from debussy.kernel.work import Work
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.work import Work
 from debussy.session import Sessions
 
 

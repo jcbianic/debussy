@@ -26,7 +26,7 @@ import socket
 import subprocess
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -37,7 +37,11 @@ from debussy.worksite import model as m
 from debussy.worksite.model import Changes, Place, Record, Server, merged
 
 _WORD = re.compile(r"[A-Za-z0-9_.-]+")
-_LEADER = ["/bin/sh", "-c", '"$@"; echo $? > "$0"']  # the command is positional words, never read by the shell; `$0` is the file of its code
+_LEADER = [
+    "/bin/sh",
+    "-c",
+    '"$@"; echo $? > "$0"',
+]  # the command is positional words, never read by the shell; `$0` is the file of its code
 _TAIL_BYTES = 64 * 1024  # how much of the end of a log is read for its last lines
 
 
@@ -218,10 +222,8 @@ def _answers(port: int) -> bool:
 
 def _alive(pgid: int) -> bool:
     """Whether the group exists. A leader that is our child and has ended is reaped here, so that it is no zombie keeping the group alive."""
-    try:
+    with suppress(ChildProcessError):
         os.waitpid(pgid, os.WNOHANG)
-    except ChildProcessError:
-        pass
     try:
         os.killpg(pgid, 0)
     except ProcessLookupError:
@@ -232,17 +234,15 @@ def _alive(pgid: int) -> bool:
 
 
 def _signal(pgid: int, sig: int) -> None:
-    try:
+    with suppress(ProcessLookupError, PermissionError):
         os.killpg(pgid, sig)
-    except (ProcessLookupError, PermissionError):
-        pass
 
 
 def _lstart(pid: int) -> str:
     """The start time `ps` gives a process: recorded at the launch, so that a later pid reused can be told from this one."""
     try:
         done = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return ""
     return done.stdout.strip()
 
@@ -250,14 +250,14 @@ def _lstart(pid: int) -> str:
 def _code(rc: Path) -> int | None:
     try:
         return int(rc.read_text().strip())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 
 def _read(path: Path) -> Record | None:
     try:
         return Record(**json.loads(path.read_text()))
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         return None
 
 

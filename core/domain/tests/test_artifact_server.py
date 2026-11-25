@@ -3,12 +3,11 @@ path; the process is not an artifact. The rule `served`, the deposit through `pr
 
 import pytest
 
-from debussy.artifact import ArtifactType
+from debussy.artifact import Artifacts, ArtifactType
 from debussy.artifact import model as m
 from debussy.artifact.model import Deposit, served
-from debussy.kernel.errors import DomainError, Kind
-from debussy.artifact import Artifacts
 from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.errors import DomainError, Kind
 from debussy.schema import open_ledger
 
 AT, OWNER, COMMIT = "2026-11-14T10:00:00Z", "ticket:12", "0123456789abcdef"
@@ -40,6 +39,7 @@ def kind_of(f):
     with pytest.raises(DomainError) as e:
         f()
     return e.value.kind, e.value.code
+
 
 APP = ArtifactType("app", "L'application", form="server", run=("pnpm", "dev", "--port", "{port}"), cwd="web", repository="")
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.kernel.errors import Kind
+from debussy.kernel.errors import DomainError, Kind
 from debussy.worksite import Server, Worksites
 from debussy.worksite import model as m
 
@@ -142,7 +142,9 @@ def test_a_command_that_exits_is_a_failure_with_its_code_and_the_end_of_its_log(
     sites.serve("12", "app", run, where(tmp_path))
     s = wait_until(sites, "12", "app", ("failed",))
     assert (s.state, s.why, s.code) == ("failed", "exit", 1) and "boom" in s.tail
-    again = sites.serve("12", "app", (sys.executable, "-c", "print('second')"), where(tmp_path))  # a failed one is launched anew, its log cut
+    again = sites.serve(
+        "12", "app", (sys.executable, "-c", "print('second')"), where(tmp_path)
+    )  # a failed one is launched anew, its log cut
     assert again.state == "starting"
     assert "boom" not in wait_until(sites, "12", "app", ("failed",)).tail
 
@@ -192,7 +194,7 @@ def test_stop_without_a_name_stops_every_server_of_the_key_and_no_other(sites, t
 
 def test_an_unknown_server_is_off_and_a_missing_folder_is_not_found(sites, tmp_path):
     assert sites.server("12", "app") == Server("app")
-    with pytest.raises(Exception) as e:
+    with pytest.raises(DomainError) as e:
         sites.serve("12", "app", ("true",), str(tmp_path / "nowhere"))
-    assert getattr(e.value, "kind", None) == Kind.NOT_FOUND
+    assert e.value.kind == Kind.NOT_FOUND
     assert Worksites(None).server("12", "app") == Server("app") and Worksites(None).stop("12") == []

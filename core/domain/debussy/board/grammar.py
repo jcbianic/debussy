@@ -1356,7 +1356,9 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill", *SERVER_KEYS})
+        self.keys(
+            a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill", *SERVER_KEYS}
+        )
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
@@ -1382,7 +1384,10 @@ class _Reader:
         run = self.argv(a.get("run"), f"{at}.run", "un serveur") if form == "server" else ()
         repository = self.text(a.get("repository", ""), f"{at}.repository") if form == "server" else ""
         if repository and repository not in self.repository_ids:
-            raise self.bad(f"{at}.repository", f"un dépôt du board ([[repositories]]), pas {repository!r} : {', '.join(sorted(self.repository_ids)) or 'aucun'}")
+            raise self.bad(
+                f"{at}.repository",
+                f"un dépôt du board ([[repositories]]), pas {repository!r} : {', '.join(sorted(self.repository_ids)) or 'aucun'}",
+            )
         return ArtifactType(
             id,
             self.label(a.get("label"), id, f"{at}.label"),

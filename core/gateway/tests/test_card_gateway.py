@@ -916,7 +916,22 @@ def test_a_card_s_server_is_launched_read_and_stopped_over_http(client, world, t
     world.cards.deposit_set("1", "app", [], Caller("session", "x"), commit="0123abc", path="/panier")
     read = client.get("/cards/1/servers/app")
     assert read.status_code == 200
-    assert {"name", "state", "port", "started_at", "up_at", "until", "why", "code", "tail", "commit", "path", "run", "cwd", "within"} <= read.json().keys()
+    assert {
+        "name",
+        "state",
+        "port",
+        "started_at",
+        "up_at",
+        "until",
+        "why",
+        "code",
+        "tail",
+        "commit",
+        "path",
+        "run",
+        "cwd",
+        "within",
+    } <= read.json().keys()
     assert (read.json()["state"], read.json()["commit"], read.json()["path"], read.json()["within"]) == ("off", "0123abc", "/panier", 60)
     started = client.post("/cards/1/servers/app")
     assert started.status_code == 200 and started.json()["state"] == "starting" and started.json()["port"] > 0
