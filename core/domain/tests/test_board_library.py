@@ -53,6 +53,20 @@ TEAM = FLOW.replace('name = "Flux"', 'name = "Équipe"\nrecruits = ["developer"]
     'handler = ["ravel", "hr"]', 'handler = "card-handler"\n\n[[types.artifacts]]\nid = "plan"\nskill = "planning"'
 )
 FOREIGN = FLOW.replace('name = "Flux"', 'name = "Ailleurs"\nrecruits = ["nv44jn"]')
+SLOTTED = (
+    FLOW.replace('name = "Flux"', 'name = "Produit"')
+    + """
+[[repositories]]
+id = "docs"
+repository = "acme/docs"
+
+[[repositories]]
+id = "produit"
+repository = ""
+role = "le dépôt du produit"
+default = true
+"""
+)
 DEVELOPER = """instructions = "Tu développes. Lance `debussy card show --id 3`."
 allowed_tools = ["Bash", "Read"]
 disallowed_tools = ["WebFetch"]
@@ -75,7 +89,15 @@ def remote(tmp_path):
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "boards").mkdir(parents=True)
-    for word, text in (("flux", FLOW), ("besoin", NEEDY), ("fantome", GHOST), ("casse", BROKEN), ("equipe", TEAM), ("ailleurs", FOREIGN)):
+    for word, text in (
+        ("flux", FLOW),
+        ("besoin", NEEDY),
+        ("fantome", GHOST),
+        ("casse", BROKEN),
+        ("equipe", TEAM),
+        ("ailleurs", FOREIGN),
+        ("produit", SLOTTED),
+    ):
         (root / "boards" / f"{word}.toml").write_text(text)
     (root / "agents").mkdir()
     (root / "agents" / "reviewer.toml").write_text(CRITIC)
@@ -126,7 +148,7 @@ def refusal(fn):
 
 def test_a_source_offers_its_boards_by_word_to_pull(lab):
     offered = lab.boards.offered()
-    assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux"]
+    assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux", "produit"]
     assert [(o.source, o.state, o.board, o.update) for o in offered if o.word == "flux"] == [("acme/boards", "to_pull", "", "")]
 
 
@@ -392,3 +414,56 @@ def test_a_pull_broken_at_the_board_writes_only_the_board_the_second_time(lab, m
     lines = tomllib.loads(now["library.toml"].decode())
     assert [len(lines[k]) for k in ("skill", "agent", "board")] == [1, 1, 1] and lines["board"][0]["name"] == made.board
     assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "EXISTS")
+
+
+# ------------------------------------------------------------------------------------------------------------- the repository slots
+
+
+def test_the_screen_reads_the_file_as_a_template_and_shows_its_slots(lab):
+    p = lab.boards.preview("produit", "acme/boards")
+    assert [(s.id, s.role, s.default) for s in p.slots] == [("produit", "le dépôt du produit", True)]
+    assert lab.boards.preview("flux", "acme/boards").slots == []
+
+
+def test_a_pull_writes_the_repository_named_in_its_slot_and_the_board_works_there_by_default(lab):
+    shown = lab.boards.preview("produit", "acme/boards")
+    made = lab.boards.pull("produit", DIRECTOR, "acme/boards", shown.version, repositories={"produit": "acme/app"})
+    text = (lab.folder / f"{made.board}.toml").read_text()
+    assert text == SLOTTED.replace('repository = ""', 'repository = "acme/app"')
+    lab.boards.sync()
+    assert [(r.id, r.repository, r.default) for r in lab.boards.repositories(made.board)] == [
+        ("produit", "acme/app", True),
+        ("docs", "acme/docs", False),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("given", "named"),
+    [({}, "produit"), ({"produit": "acme"}, "produit"), ({"produit": "acme/app", "autre": "acme/x"}, "autre")],
+)
+def test_a_slot_left_empty_or_wrong_or_an_unknown_key_is_refused_and_nothing_is_written(lab, given, named):
+    before = written(lab)
+    with pytest.raises(DomainError) as e:
+        lab.boards.pull("produit", DIRECTOR, "acme/boards", repositories=given)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "SLOT") and named in e.value.why
+    assert written(lab) == before
+
+
+def test_a_slot_on_a_board_with_none_is_refused_and_a_board_with_none_pulls_on_the_product(lab):
+    before = written(lab)
+    assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards", repositories={"produit": "acme/app"})) == (
+        Kind.INVALID,
+        "SLOT",
+    )
+    assert written(lab) == before
+    made = lab.boards.pull("equipe", DIRECTOR, "acme/boards")
+    lab.boards.sync()
+    assert [(r.repository, r.default) for r in lab.boards.repositories(made.board)] == [("acme/produit", True)]
+
+
+def test_a_text_filled_that_no_longer_reads_is_refused_before_anything_is_written(lab):
+    before = written(lab)
+    with pytest.raises(DomainError) as e:  # the slot named as the other repository: twice the same
+        lab.boards.pull("produit", DIRECTOR, "acme/boards", repositories={"produit": "acme/docs"})
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEFINITION") and "acme/docs est déclaré deux fois" in e.value.why
+    assert written(lab) == before

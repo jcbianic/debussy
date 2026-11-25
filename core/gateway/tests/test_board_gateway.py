@@ -463,6 +463,9 @@ def test_the_library_serves_the_boards_a_source_offers_its_screen_and_the_pull_o
     (root / "boards").mkdir(parents=True)
     (root / "boards" / "flux.toml").write_text(FLOW)
     (root / "boards" / "casse.toml").write_text('[board]\nname = "Cassé"\n')
+    (root / "boards" / "produit.toml").write_text(
+        FLOW + '[[repositories]]\nid = "produit"\nrepository = ""\nrole = "le produit"\ndefault = true\n'
+    )
     (root / "boards" / "besoin.toml").write_text(FLOW.replace('id = "card"', 'id = "card"\nhandler = "inconnu-de-tous"'))
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "boards"], check=True)
@@ -480,7 +483,7 @@ def test_the_library_serves_the_boards_a_source_offers_its_screen_and_the_pull_o
     up.declare("board", check=lambda name: name, only="Director").plug(parse_source("acme/boards"), DIRECTOR)
     client = gateway(dataclasses.replace(world.debussy, boards=boards))
 
-    assert sorted(o["word"] for o in client.get("/library/boards").json()) == ["besoin", "casse", "flux"]
+    assert sorted(o["word"] for o in client.get("/library/boards").json()) == ["besoin", "casse", "flux", "produit"]
     shown = client.get("/library/boards/flux/preview", params={"source": "acme/boards"})
     assert shown.status_code == 200 and shown.json()["name"] == "Flux" and shown.json()["text"] == FLOW
     assert client.get("/library/boards/casse/preview", params={"source": "acme/boards"}).status_code == 422
@@ -495,3 +498,9 @@ def test_the_library_serves_the_boards_a_source_offers_its_screen_and_the_pull_o
     assert (
         done.status_code == 200 and is_issued(done.json()["board"]) and (world.folder / f"{done.json()['board']}.toml").read_text() == FLOW
     )
+    shown = client.get("/library/boards/produit/preview", params={"source": "acme/boards"}).json()
+    assert shown["slots"] == [{"id": "produit", "role": "le produit", "default": True}]
+    wrong = client.post("/library/boards/produit/pull", json={"source": "acme/boards", "repositories": {"produit": "acme"}})
+    assert wrong.status_code == 422 and wrong.json()["code"] == "SLOT"
+    named = client.post("/library/boards/produit/pull", json={"source": "acme/boards", "repositories": {"produit": "acme/app"}})
+    assert named.status_code == 200 and 'repository = "acme/app"' in (world.folder / f"{named.json()['board']}.toml").read_text()

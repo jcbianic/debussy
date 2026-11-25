@@ -14,7 +14,7 @@ from collections.abc import Callable
 from debussy.agent import AgentPreview
 from debussy.board import grammar
 from debussy.board.definition import Definition
-from debussy.board.views import BoardPreview, Dependency, PostAnswer, RoutineView, TestStepView
+from debussy.board.views import BoardPreview, Dependency, PostAnswer, RepositorySlot, RoutineView, TestStepView
 
 Ask = Callable[[str], Dependency]
 Face = Callable[[AgentPreview], Dependency]
@@ -41,6 +41,7 @@ def screen(word: str, source: str, version: str, text: str, x: Definition, agent
         tests=[TestStepView.of(t) for t in x.tests],
         routines=[RoutineView.of(r) for r in x.routines],
         dependencies=tree(x, answered, skill, avatar),
+        slots=[RepositorySlot(id=r.id, role=r.role, default=r.default) for r in x.repositories if not r.repository],
     )
 
 

@@ -276,12 +276,22 @@ class Boards:
         NO_BOARD); INVALID (DEFINITION) for a file the grammar refuses, the agents not checked."""
         return self._load(word, source)[3]
 
-    def pull(self, word: str, caller: Caller, source: str, version: str = "", versions: Mapping[str, str] = {}) -> BoardOffer:
+    def pull(
+        self,
+        word: str,
+        caller: Caller,
+        source: str,
+        version: str = "",
+        versions: Mapping[str, str] = {},
+        repositories: Mapping[str, str] = {},
+    ) -> BoardOffer:
         """The board `word` of `source` pulled with its tree (ADR 0093, D5 c). The tree is computed again here, never taken from the
         caller, and checked whole before anything is written: refused to a session (DIRECTOR), when the board or a node to pull is at
         another version than the one given for its source (`version` for the board's, else `versions`, by source: MOVED), for a board
         already pulled (EXISTS), an unknown agent (MISSING_AGENT, saying why), a word two agents come from (BAD_AGENT) and a command
-        an agent to pull cites that the CLI lacks (BAD_COMMAND). Then written from the bottom up through the verbs of Agent: the
+        an agent to pull cites that the CLI lacks (BAD_COMMAND), for a repository slot `repositories` (a slot's id to its owner/name)
+        leaves empty, names wrong, or a key no slot has (INVALID SLOT, naming it), and for a text filled that no longer reads as a board
+        (INVALID DEFINITION). A board with no slot works on the instance's Product. Then written from the bottom up through the verbs of Agent: the
         skills to pull, the avatars, each agent, then `boards/<id>.toml` at an id emitted now, byte for byte, and its line `[[board]]`
         (the whole commit). What the instance has already answers `instance` and is not written again: a pull broken halfway is
         done again and writes only what is left; an unknown skill or avatar is reported and blocks nothing."""
@@ -307,6 +317,7 @@ class Boards:
         agents = [n for n in tree if n.kind == "agent"]
         if bad := [f"{n.word} : {c.command} ({c.wrong})" for n in agents if n.grants for c in n.grants.commands if c.wrong]:
             raise invalid("BAD_COMMAND", f"des commandes citées n'existent pas dans cette CLI, rien n'est tiré : {' ; '.join(bad)}")
+        text = _filled(text, [s.id for s in shown.slots], repositories)
         if skills := [n.word for n in tree if n.kind == "skill"]:
             self._agents.skills.pull(skills, caller)
         if faces := [n.word for n in tree if n.kind == "avatar"]:
@@ -343,7 +354,7 @@ class Boards:
             text = data.decode()
         except UnicodeDecodeError:
             raise invalid("DEFINITION", f"{source} : {path} n'est pas du texte UTF-8") from None
-        x = grammar.parse(text)  # the agents are answered apart, in the screen
+        x = grammar.parse(text, template=True)  # the agents are answered apart, in the screen; its slots are named at the pull
         shown = screens.screen(word, source, version[:SHORT], text, x, self._answer, self._skill_answers(), self._face)
         return version, path, text, shown
 
@@ -1583,6 +1594,19 @@ def _moved(source: str, shown: str, now: str) -> DomainError:
         "MOVED",
         f"{source} est passée de {shown} à {now} depuis l'écran : ce qui a été montré n'est plus ce que la source tient, rien n'est tiré",
     )
+
+
+def _filled(text: str, slots: Sequence[str], values: Mapping[str, str]) -> str:
+    """The text of a board template with its repository slots (`slots`, their ids) named by `values`, read again as a board of the instance
+    (ADR 0093, D5 b). INVALID SLOT for a slot left empty or named wrong and for a key no slot has; INVALID DEFINITION when it no longer reads."""
+    if unknown := [k for k in values if k not in slots]:
+        raise invalid("SLOT", f"le board n'a pas d'emplacement de dépôt {unknown[0]!r} ; ses emplacements : {', '.join(slots) or 'aucun'}")
+    for id in slots:
+        if not d.REPOSITORY.fullmatch(values.get(id, "").strip()):
+            raise invalid("SLOT", f"l'emplacement {id!r} attend un dépôt owner/name, pas {values.get(id, '')!r} : rien n'est tiré")
+    filled = grammar.slots_filled(text, {k: v.strip() for k, v in values.items()})
+    grammar.parse(filled)
+    return filled
 
 
 def _is_self(text: str) -> bool:

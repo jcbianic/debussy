@@ -760,10 +760,20 @@ class BoardOffer(View):
     update: str = ""
 
 
+class RepositorySlot(View):
+    """A repository slot of a board template (ADR 0093, D5 b): a `[[repositories]]` table whose `repository` is empty, named at the pull:
+    its `id`, its `role` (what the console asks for) and whether it is the board's `default` repository."""
+
+    id: str
+    role: str = ""
+    default: bool = False
+
+
 class BoardPreview(View):
     """The screen of trust of a board a library offers, written nowhere: its file whole (`text`) at `version`, its grammar read (name,
     states, types), each post's answer, the tree of what it depends on (`dependencies`: its agents, then their skills, then their
-    avatars, each once), and what it grants, as written: its `[[test]]` steps and its routines."""
+    avatars, each once), its repository `slots`, which the pull asks to name, and what it grants, as written: its `[[test]]` steps and
+    its routines."""
 
     word: str
     source: str
@@ -776,3 +786,4 @@ class BoardPreview(View):
     tests: list[TestStepView]
     routines: list[RoutineView]
     dependencies: list[Dependency] = []
+    slots: list[RepositorySlot] = []
