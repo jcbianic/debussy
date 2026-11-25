@@ -7,10 +7,11 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
     sites.tree(path)                             # what git says of a tree now
     sites.pull(url, fresh)                       # the state of a pull request, kept a minute by the module Git, anew if `fresh`
     sites.clear("12")                            # the owner's folder gone
+    sites.serve("12", "app", run, cwd)           # a server launched on a work folder (`Server`), its port the OS's; `server` reads it, `stop` ends it
 
-Behind it: model.py (`Place`, `Changes`, pure), service.py (`Worksites`, on the disk and the module Git)."""
+Behind it: model.py (`Place`, `Changes`, `Server`, `Record`, `judge`: pure), service.py (`Worksites`, on the disk and the module Git)."""
 
-from debussy.worksite.model import Changes
+from debussy.worksite.model import Changes, Server
 from debussy.worksite.service import Worksites
 
-__all__ = ["Changes", "Worksites"]
+__all__ = ["Changes", "Server", "Worksites"]

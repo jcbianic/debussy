@@ -99,3 +99,23 @@ def test_the_work_carries_no_virtualenv_of_the_debussy_that_launches_it(tmp_path
         "/i/.venv/bin",
         "/usr/bin",
     ]  # no VIRTUAL_ENV: no entry is a venv's
+
+
+def test_a_server_carries_no_debussy_variable_and_finds_no_launcher(tmp_path):
+    """ADR 0097: a server the gateway launches would, with a `debussy` on its PATH, be the Director: stricter than `env`, which keeps who
+    asks and the settings that name no Data."""
+    s = an_instance(tmp_path)
+    work = Work.of(s)
+    base = {
+        **dict.fromkeys(CONTEXT, "/the/instance"),
+        "DEBUSSY_SESSION_ID": "s-1",
+        "DEBUSSY_CLAUDE": "/bin/claude",
+        "HOME": "/home/x",
+        "VIRTUAL_ENV": "/i/.venv",
+        "PATH": os.pathsep.join(["/i/.venv/bin", "/usr/bin", str(s.runtime / "bin"), "/x/.venv/bin"]),
+    }
+    env = work.apart(base)
+    assert not [k for k in env if k.startswith("DEBUSSY_")] and "VIRTUAL_ENV" not in env
+    assert env["HOME"] == "/home/x"
+    assert env["PATH"].split(os.pathsep) == ["/usr/bin", "/x/.venv/bin"]  # neither the launcher nor the virtualenv's bin; no launcher written
+    assert not (s.runtime / "bin").exists() and work.apart({}) == {}

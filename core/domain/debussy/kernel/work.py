@@ -8,7 +8,8 @@ reached through the launcher, `<Data>/bin/debussy`, first on the work's PATH: it
 beside its interpreter) with the instance's context, resolved.
 
     work = Work.of(settings)     # the instance's context, read once from the settings
-    work.env(os.environ)         # an environment for the work: its context out, the launcher first on its PATH (written if it must be)"""
+    work.env(os.environ)         # an environment for the work: its context out, the launcher first on its PATH (written if it must be)
+    work.apart(os.environ)       # one for a card's server: no `DEBUSSY_*` at all, no launcher, nothing written"""
 
 from __future__ import annotations
 
@@ -57,6 +58,17 @@ class Work:
         venv = f"{base['VIRTUAL_ENV']}/bin" if base.get("VIRTUAL_ENV") else None
         rest = [p for p in base["PATH"].split(os.pathsep) if p not in (here, venv)] if base.get("PATH") else []
         return {**{k: v for k, v in base.items() if k not in CONTEXT}, "PATH": os.pathsep.join([here, *rest])}
+
+    def apart(self, base: Mapping[str, str]) -> dict[str, str]:
+        """`base` for a process that is no agent's work, a server of a card (ADR 0097): no variable `DEBUSSY_*` at all, none of `CONTEXT`,
+        and a PATH with neither the launcher's folder nor the `bin` of the virtualenv `base` names. Stricter than `env`, which keeps who
+        asks and gives the launcher: a server launched from the gateway that ran `debussy` would be the Director. Nothing is written."""
+        here = str(self.bin)
+        venv = f"{base['VIRTUAL_ENV']}/bin" if base.get("VIRTUAL_ENV") else None
+        env = {k: v for k, v in base.items() if k not in CONTEXT and not k.startswith("DEBUSSY_")}
+        if "PATH" in env:
+            env["PATH"] = os.pathsep.join(p for p in env["PATH"].split(os.pathsep) if p not in (here, venv))
+        return env
 
     def launcher(self) -> str:
         """The launcher's text: a shell script that sets the instance's context, then runs Debussy with its arguments."""
