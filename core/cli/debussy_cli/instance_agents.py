@@ -32,7 +32,7 @@ from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(help="The agent templates Debussy carries, which the instance pulls into its agents/.", no_args_is_help=True)
 
-Template = Annotated[str, typer.Option("--template", help="The template's word (hr, board-steward…).")]
+Template = Annotated[str, typer.Option("--template", help="The template's word (archivist, board-steward…).")]
 Source = Annotated[str, typer.Option("--source", help="A library plugged in: pull its `agents/<template>.toml`, after the screen.")]
 Yes = Annotated[bool, typer.Option("--yes", help="Confirm the screen without asking (no terminal to ask on).")]
 

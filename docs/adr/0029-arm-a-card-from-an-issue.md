@@ -101,3 +101,8 @@ main ni jeton gardé ; `IssueView.projects` le porte, `IssueListing.statuses` di
 **Amendement (ADR 0056).** Un groupe d'issues nomme le dépôt qu'il lit : l'id d'un dépôt du board, ou, vide, son dépôt par défaut (un rôle, pas
 un id : si le fichier renomme le défaut, le groupe le suit). Un groupe d'avant garde sa lecture. Un groupe dont le dépôt a quitté le fichier est
 refusé à la lecture, pas lu ailleurs. `card issues` et `card arm` ne changent pas : le groupe porte le dépôt, et une carte armée garde `owner/name#N`.
+
+**Amendement (2026-11-25, carte 168).** Une carte peut naître d'un agent comme d'une issue : `cards.learns` garde l'agent, fixé à la
+naissance, comme `origin` garde l'issue. C'est la carte d'un apprentissage (*Learning card*), et seulement sur le board `self`
+(`Boards.own`). Une seule carte ouverte par agent : la suivante est refusée `LEARNING`, sur le modèle de `ARMED` ; une carte terminée
+par son board ou archivée n'est plus ouverte.
