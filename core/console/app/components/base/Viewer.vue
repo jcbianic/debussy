@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // A frame to look at images: zoom by steps and, when there are several, a step to the
-// previous or the next one. Keys: ← → step, + - 0 zoom. It knows nothing of what it shows: the default slot draws the
+// previous or the next one. Keys: ← → step, ⇧← ⇧→ jump (a larger step, told to its user as `jump`), + - 0 zoom. It knows nothing of what it shows: the default slot draws the
 // stage and is given the zoom (`data-zoom` on the frame sizes every `img` in it), `bar` adds its own controls to the bar. A step is told
 // to its user (`step`), who holds which one is shown. With `autofocus` the frame takes the focus on opening, so the arrows work at once.
 // Full screen (`v-model:full`, local when nobody binds it): the whole frame covers the window (`data-full`) and the document asks the browser for
 // its full screen, so what is drawn over the page (the palette, the discussion) stays visible; a browser with no such API (iPhone) leaves the CSS alone, and Escape leaves.
 
 const props = withDefaults(defineProps<{ count?: number; index?: number; autofocus?: boolean }>(), { count: 0, index: 0, autofocus: false });
-const emit = defineEmits<{ step: [by: 1 | -1] }>();
+const emit = defineEmits<{ step: [by: 1 | -1]; jump: [by: 1 | -1] }>();
 
 const full = defineModel<boolean>("full", { default: false });
 const zoom = ref<number>(VIEWER_ZOOM_DEFAULT);
@@ -36,8 +36,8 @@ onBeforeUnmount(() => {
 });
 function onKey(e: KeyboardEvent) {
   if ((e.target as HTMLElement).closest("textarea,input")) return;
-  if (e.key === "ArrowRight") emit("step", 1);
-  else if (e.key === "ArrowLeft") emit("step", -1);
+  if (e.key === "ArrowRight") emit(e.shiftKey ? "jump" : "step", 1);
+  else if (e.key === "ArrowLeft") emit(e.shiftKey ? "jump" : "step", -1);
   else if (e.key === "+" || e.key === "=") zoom.value = viewerZoomed(zoom.value, 1);
   else if (e.key === "-") zoom.value = viewerZoomed(zoom.value, -1);
   else if (e.key === "0") zoom.value = viewerZoomed(zoom.value, 0);
