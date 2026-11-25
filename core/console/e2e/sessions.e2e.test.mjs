@@ -4,7 +4,7 @@ import { test, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import zlib from "node:zlib";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5755,6 +5755,49 @@ test("Library selector: each kind at the same rank, with its count; Boards reach
     rmSync(join(instance, "library.toml"), { force: true });
     rmSync(copy, { recursive: true, force: true });
   }
+});
+
+test("the Library pulls a board and its dependencies in one gesture: its agent, read with Bash in its grants, its skill and its avatar", EACH, async () => {
+  // A source acme/templates, a repository of its own that git finds in place of github.com/acme/ (as acme/demo), plugged as the Director does it.
+  const templates = join(aside, "github", "acme", "templates");
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");   // one pixel
+  const developer = 'instructions = "Tu développes. Lis ta carte : `debussy card show --id 3`."\nallowed_tools = ["Bash", "Read"]\nskills = ["manage-card", "tdd"]\n\n[persona]\nname = "Developer"\nface = "avatars/vivaldi.png"\n';
+  for (const [path, text] of [
+    // the board of the templates, cut to what this test reads: generic, its team named by words, its steward and its handler the package's
+    ["boards/tailles.toml", '[board]\nname = "Tailles"\ndescription = "Trois tailles de carte."\nrecruits = ["developer"]\nsteward = { agents = "board-steward", brief = "Tu es le steward de ce board." }\n\n'
+      + '[[states]]\nid = "framing"\nlabel = "Cadrage"\n\n[[states]]\nid = "build"\nlabel = "Construction"\nfrom = ["framing"]\n\n[[states]]\nid = "delivered"\nlabel = "Livrée"\nfrom = ["build"]\nend = "success"\n\n'
+      + '[[types]]\nid = "m"\nlabel = "M"\nhandler = "card-handler"\n'],
+    ["agents/developer.toml", developer],
+    ["skills/manage-card/SKILL.md", "---\nname: manage-card\ndescription: Tenir sa carte.\n---\n"],
+  ]) {
+    mkdirSync(dirname(join(templates, path)), { recursive: true });
+    writeFileSync(join(templates, path), text);
+  }
+  mkdirSync(join(templates, "avatars"));
+  writeFileSync(join(templates, "avatars", "vivaldi.png"), PNG);
+  execFileSync("git", ["init", "-q", "-b", "main", templates]);
+  execFileSync("git", ["add", "."], { cwd: templates });
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: templates });
+  const plugged = debussy("library", "source", "add", "--source", "acme/templates");
+  assert.equal(plugged.status, 0, plugged.stderr);
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
+  await page.goto(`${BASE}/library/boards`);
+  await hydrated();
+  await page.locator("[data-test=library-board]", { hasText: "tailles" }).locator("[data-test=library-board-open]").click();
+  const agent = page.locator("[data-test=dependency][data-kind=agent]", { hasText: "developer" });
+  await agent.waitFor();
+  assert.deepEqual(await agent.locator("[data-test=dependency-tool]").allInnerTexts(), ["Bash", "Read"]);   // every grant in clear
+  const pull = page.locator("[role=dialog] button[type=submit]");
+  assert.equal((await pull.innerText()).trim(), "Tirer le board et ses 3 dépendances");   // developer, manage-card, vivaldi.png; tdd is only reported
+  await pull.click();
+  await page.locator("[data-test=board-screen]").waitFor({ state: "detached" });
+  await page.locator("#rail nav a[data-test^=nav-board-]", { hasText: "Tailles" }).waitFor({ timeout: 30_000 });   // the pass registered the board
+  const agents = readdirSync(join(instance, "agents")).filter((f) => readFileSync(join(instance, "agents", f), "utf8") === developer);
+  assert.equal(agents.length, 1, "agents/ holds the agent, at the text of its source");
+  assert.deepEqual(readFileSync(join(instance, "avatars", "vivaldi.png")), PNG);
+  await page.goto(`${BASE}/library`);
+  await hydrated();
+  assert.match(await page.locator("[data-test=skills-row]", { hasText: "manage-card" }).innerText(), /tiré · \w{7}/);
 });
 
 // Every test before has run its pages: none left an error in the browser's console (the stop below closes them).
