@@ -8,7 +8,7 @@
 // not editable; what is missing is said. It is drawn in a BaseViewer (zoom, full
 // screen, `v-model:full`, the page's `f`). The configs are walked one after the other (`steps`: the keys in their order, a key's reference config first), then
 // « Tout vu », the summary before the review goes (`CaptureSeen`): a feedback goes on to the next config, ← → and the bar's segments, ‹ ›, the keys and the pills go
-// anywhere (`go`), « n / N » counts the configs and the review; the bar (`CaptureProgress`) is docked at the foot. The brick pairs the sides and gives the
+// anywhere (`go`), ⇧← ⇧→ jump to the previous or next key's reference config (`cardCaptureKeyJump`), « n / N » counts the configs and the review; the bar (`CaptureProgress`) is docked at the foot. The brick pairs the sides and gives the
 // commits: this only draws, and adds what waits in the buffer to the mark a proof carries without redoing « the last one counts ».
 import type { CardFeedbackItem, CardMark, CardProof, CardShelf, CardStepRow, CardVersion } from "../../utils/cards";
 type Draft = { artifact: number; text: string; files?: File[] };
@@ -124,7 +124,7 @@ const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).
 </script>
 
 <template>
-  <BaseViewer v-model:full="full" class="card-captures" data-test="card-captures" :count="steps.length + 1" :index="pos" @step="step">
+  <BaseViewer v-model:full="full" class="card-captures" data-test="card-captures" :count="steps.length + 1" :index="pos" @step="step" @jump="(by) => go(cardCaptureKeyJump(rows, pos, by))">
     <template #bar>
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
