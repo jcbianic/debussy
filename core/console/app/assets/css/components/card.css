@@ -474,7 +474,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 /* Full screen: the keys, the configs and the bar stay at the top, the shots are the stage that scrolls (the sweep's grip is sticky to it), the feedback and the queue stay at the foot. */
 .card-captures[data-full] > .card-shots { flex: 1; min-height: 200px; overflow: auto; align-content: start; }
 .card-captures[data-full] .card-shot__stage { max-height: none; overflow: visible; }
-.card-captures[data-full] > :is(.card-feedback, .card-queue) { flex: none; }
+.card-captures[data-full] > :is(.card-feedback, .card-progress) { flex: none; }
 .card-captures__why { color: var(--sk-ink2); font-size: 12.5px; }
 /* The sweep: the stage scrolls; the frame in it is as wide as the images (the zoom widens the frame, the images fill it), carries the curtain and the pointer. */
 .card-sweep { grid-column: 1 / -1; border-radius: 0 0 var(--sk-radius) var(--sk-radius); border: 1px solid var(--sk-line); background: var(--sk-raised); }
@@ -499,7 +499,53 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-config__mark { color: var(--sk-mk); }
 .card-config[data-pending] { border-style: dashed; }
 .card-config[data-pending]::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-accent); }
-.card-queue { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--sk-ink2); font-size: 13px; }
+.card-feedback__then { margin: 0; color: var(--sk-ink3); font-size: 12.5px; text-align: right; }
+.card-captures__just { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
+.card-captures__back { padding: 0; border: 0; background: none; color: var(--sk-human); font: inherit; text-decoration: underline; cursor: pointer; }
+/* The walk's bar, docked at the foot of the viewer while it is there: opaque, so that what scrolls under it is hidden. */
+.card-progress { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px -16px -14px; padding: 10px 16px; border-top: 1px solid var(--sk-line2); background: var(--sk-docked); box-shadow: 0 -12px 24px -18px var(--sk-shadow); font-size: 13px; color: var(--sk-ink2); }
+.card-progress__nav { display: inline-flex; align-items: center; gap: 6px; }
+.card-progress__where { display: inline-flex; flex-direction: column; min-width: 128px; line-height: 1.25; }
+.card-progress__where b { color: var(--sk-ink); }
+.card-progress__where small { max-width: 180px; overflow: hidden; color: var(--sk-ink3); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+.card-progress__track { display: flex; flex: 1 1 300px; flex-direction: column; gap: 4px; min-width: 0; }
+.card-progress__steps { display: flex; gap: 12px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.card-progress__group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.card-progress__group:not(:last-child) { flex: 1; }
+.card-progress__key { overflow: hidden; color: var(--sk-ink3); font: 600 10px/1 var(--sk-font-mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
+.card-progress__segs { display: flex; gap: 3px; }
+.card-progress__tally [data-mark]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--sk-mk); }
+.card-progress__wait { color: var(--sk-ink); }
+.card-progress__finish { margin-left: auto; }
+.card-seg { position: relative; flex: 1; min-width: 18px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.card-seg::before { content: ""; position: absolute; inset: 7px 0; border: 1.5px solid var(--sk-line2); border-radius: 4px; background: var(--sk-sunk); }
+.card-seg[data-mark]::before { border-color: var(--sk-mk); background: var(--sk-mk); }
+.card-seg[data-pending]::before { border-style: dashed; border-color: var(--sk-mk, var(--sk-accent)); background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sk-mk, var(--sk-accent)) 70%, transparent) 0 3px, transparent 3px 6px); }
+.card-seg[aria-current="step"]::before { inset: 3px 0; box-shadow: 0 0 0 2px var(--sk-docked), 0 0 0 4px var(--sk-human); }
+.card-seg:hover::before { border-color: var(--sk-ink2); }
+.card-seg--end { flex: none; width: 26px; color: var(--sk-ink3); }
+.card-seg--end::before { border-radius: 99px; }
+.card-seg--end > * { position: relative; }
+.card-seg--end[aria-current="step"] { color: var(--sk-human); }
+@media (max-width: 640px) {
+  .card-progress { gap: 8px 10px; }
+  .card-progress__track { order: 3; flex-basis: 100%; }
+  .card-progress__finish { order: 2; }
+  .card-progress__where { min-width: 0; }
+}
+/* « Tout vu »: the configs with their state before the review goes. */
+.card-seen { display: flex; flex-direction: column; gap: 10px; max-width: 78ch; padding: 14px 16px; border: 1px solid var(--sk-line); border-left: 4px solid var(--sk-ok); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.card-seen__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.card-seen__title > :first-child { color: var(--sk-ok); }
+.card-seen__lead { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-seen__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: 10px; }
+.card-seen__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 10px; }
+.card-seen__list li + li { border-top: 1px solid var(--sk-line); }
+.card-seen__list [data-mark] { color: var(--sk-mk); font-weight: 600; }
+.card-seen__where { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card-seen__none { color: var(--sk-ink3); }
+.card-seen__send { display: flex; flex-direction: column; gap: 8px; }
+.card-seen__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--sk-ink2); font-size: 13px; }
 .card-feedback__acts { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 .card-feedback__acts > * { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .card-feedback__acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .card-feedback__acts > * { justify-content: center; padding-inline: 6px; } }

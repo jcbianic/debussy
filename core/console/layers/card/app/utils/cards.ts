@@ -95,6 +95,39 @@ export function cardCaptureKeys(proofs: readonly CardProof[]): CardCaptureKey[] 
   return keys;
 }
 
+/** One stop of the walk through the captures: a config of a key. */
+export type CardCaptureStep = { key: CardCaptureKey; proof: CardProof };
+/** The order of the walk: the keys in their order and, in a key, the config of reference then the others, as the pills show them. */
+export function cardCaptureSteps(keys: readonly CardCaptureKey[]): CardCaptureStep[] {
+  return keys.flatMap((key) => {
+    const reference = key.proofs.find((p) => p.reference) ?? key.proofs[0];
+    return [reference, ...key.proofs.filter((p) => p !== reference)].flatMap((proof) => (proof ? [{ key, proof }] : []));
+  });
+}
+
+/** What a config will be once the review is sent: `mark` is the latest mark that waits (`waiting`, in the order it was added), else the
+ *  proof's own, as the brick says it (the console does not redo « the last one counts »); `pending` says that mark waits, `note` that a text does. */
+export type CardStepState = { mark?: CardMark | null; pending: boolean; note: boolean };
+export function cardStepState(proof: Pick<CardProof, "mark">, waiting: readonly CardFeedbackItem[]): CardStepState {
+  const waits = [...waiting].reverse().find((i) => i.mark);
+  return { mark: waits?.mark ?? proof.mark ?? undefined, pending: !!waits, note: waiting.some((i) => !i.mark) };
+}
+
+/** A stop of the walk as the bar and « Tout vu » draw it: its place in the walk, its key, the config said and its state. */
+export type CardStepRow = { pos: number; key: string; keyLabel: string; where: string; state: CardStepState };
+/** A state said in words, for a label: « conforme, en attente d'envoi ». */
+export const cardStepSaid = (s: CardStepState, { t }: Tongue) => [s.mark === "conform" ? t("card.captures.markConform") : s.mark === "adjust" ? t("card.captures.markAdjust") : t("card.captures.noMark"), s.pending ? t("card.captures.waitingSend") : "", s.note ? t("card.captures.noteWaiting") : ""].filter(Boolean).join(", ");
+
+/** The count of the walk: configs by mark (`none`: no mark) and how many have something waiting to be sent. */
+export function cardStepsTally(states: readonly CardStepState[]) {
+  const tally = { conform: 0, adjust: 0, none: 0, pending: 0 };
+  for (const s of states) {
+    tally[s.mark ?? "none"]++;
+    if (s.pending || s.note) tally.pending++;
+  }
+  return tally;
+}
+
 /** Where a pointer at `x` puts the sweep's curtain: a per cent of the frame, rounded and kept in 0–100 (50 for a frame with no width). */
 export function cardSweepAt(x: number, rect: { left: number; width: number }): number {
   if (rect.width <= 0) return 50;
