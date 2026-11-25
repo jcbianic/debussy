@@ -5,10 +5,10 @@
 // (`recentre`); Shift+click or Shift+Enter on a bubble asks to join its conversation (`join`, the session of its latest run: nothing for the Director or a party with no run, and no choice nor centre either); a click on the breadcrumb recentres too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
 // first closes the joined conversation (`joined`, whose bubble is marked `data-joined`), then lets go of a choice. The keys are caught on the graph while the focus is in it, none on the page (ADR 0031). It draws what it is
 // given and reads nothing: the page reads, the dashboard holds the choice, the centre and the panel. Nothing moves for good: the active one has a fixed ring and a dashed line, and rings three times when it starts.
-// The centre has four rings on the circle, Artefacts (8 o'clock), MCP (9), Tools (10) and Skills (11); a delegate that is chosen has small ones at its own (MCP at 8). A click
+// The centre has four rings on the circle, Artefacts (8 o'clock), MCP (9), Tools (10) and Skills (11); every delegation (and the owner on top) has small ones outside the star, at equal angles around it, placed once by the layout (`placeRings` in cardRings.ts: Artefacts always shown, the three instruments when it is chosen; the text of each ring is where the layout says, `ring.label`); the label of the chosen one moves inside the star, on a ground. A click
 // unfolds one (`unfold`, one at a time), its pills come in a column on the left (`pill` asks for one); Escape goes by notches: the pill, the ring, the
 // chosen agent, then up. What the rings hold (`instruments`, by party) is read by the page, after the agents are drawn.
-// Artefacts on the circle at 8 o'clock (a delegate's: right under its MCP; a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
+// Artefacts on the circle at 8 o'clock (a delegate's: with its own, outside the star; a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
 // ring, then the number goes up; a click on its pills asks for the type's tab (`artifact`).
 // The replay: given the card as it stood at `at` (ms), the bubbles slide to their place when the arc closes and a newcomer grows from nothing;
 // each run begun between two times sends a spark from who set it off and a wave from its bubble. All of that is brief and stops by itself:
@@ -263,10 +263,10 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <g class="card-rel__pop">
             <circle :r="g.r" />
             <path :d="ICON[g.kind]" :transform="`translate(${-g.r * 0.4} ${-g.r * 0.4}) scale(${(g.r * 0.8) / 24})`" />
-            <text v-if="g.mini" class="card-rel__mlbl" :text-anchor="g.kind === 'artifacts' ? 'start' : 'end'" :x="g.kind === 'artifacts' ? g.r + 5 : -g.r - 5" y="4">{{ word(g.kind) }}<tspan class="card-rel__l3" dx="4" :data-tone="g.bad ? 'bad' : undefined">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
+            <text v-if="g.mini" class="card-rel__mlbl" :text-anchor="g.label.anchor" :x="g.label.dx.toFixed(1)" :y="g.label.dy.toFixed(1)">{{ layout.compact ? "" : word(g.kind) }}<tspan class="card-rel__l3" :dx="layout.compact ? 0 : 4" :data-tone="g.bad ? 'bad' : undefined">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
             <template v-else>
-              <text class="card-rel__l1" :text-anchor="g.kind === 'artifacts' ? 'start' : 'end'" :x="g.kind === 'artifacts' ? g.r + 8 : -g.r - 8" y="-3">{{ word(g.kind) }} {{ g.isOpen ? "▾" : "▸" }}</text>
-              <text v-if="!layout.compact" class="card-rel__l3" :text-anchor="g.kind === 'artifacts' ? 'start' : 'end'" :x="g.kind === 'artifacts' ? g.r + 8 : -g.r - 8" y="12" :data-tone="g.bad ? 'bad' : undefined">{{ g.summary }}</text>
+              <text class="card-rel__l1" :text-anchor="g.label.anchor" :x="g.label.dx" :y="g.label.dy">{{ word(g.kind) }} {{ g.isOpen ? "▾" : "▸" }}</text>
+              <text v-if="!layout.compact" class="card-rel__l3" :text-anchor="g.label.anchor" :x="g.label.dx" :y="g.label.dy + 15" :data-tone="g.bad ? 'bad' : undefined">{{ g.summary }}</text>
             </template>
           </g>
         </g>
@@ -311,7 +311,11 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <g v-if="b.slot === 'top' && b.key !== DIRECTOR" class="card-rel__up" :transform="`translate(${b.r + 44} 0)`" data-test="relations-up" @click.stop="emit('up')" @dblclick.stop><rect x="-38" y="-9" width="76" height="18" rx="9" /><text>{{ t("card.relations.up") }}</text></g>
           <g v-if="b.badge" class="card-rel__badge" :transform="`translate(${(-b.r * 0.5).toFixed(1)} ${(-b.r - 8).toFixed(1)})`"><rect :x="-(b.badge.length * 3 + 12)" y="-9" :width="b.badge.length * 6 + 24" height="18" rx="9" /><text data-test="relations-sessions">{{ b.badge }}</text></g>
           <template v-if="b.lines.length">
-            <template v-if="b.label.side === 'right'">
+            <template v-if="b.label.side === 'inside' && b.label.place">
+              <rect class="card-rel__lblbg" :x="(b.label.box.x - b.x - 4).toFixed(1)" :y="(b.label.box.y - b.y - 2).toFixed(1)" :width="b.label.box.w + 8" :height="b.label.box.h + 4" rx="4" data-test="relations-label-inside" />
+              <text v-for="(line, k) in b.lines" :key="k" :class="`card-rel__l${k + 1}`" :text-anchor="b.label.place.anchor" :x="b.label.place.dx.toFixed(1)" :y="(b.label.place.dy + k * 14).toFixed(1)">{{ line }}<tspan v-if="!k && b.mark" dx="6" :class="b.state === 'running' ? 'card-rel__live' : 'card-rel__l3'">{{ b.mark }}</tspan></text>
+            </template>
+            <template v-else-if="b.label.side === 'right'">
               <text v-for="(line, k) in b.lines" :key="k" :class="`card-rel__l${k + 1}`" :x="b.r + 10" :y="((k - (b.lines.length - 1) / 2) * 14 + 4).toFixed(1)">{{ line }}<tspan v-if="!k && b.mark" dx="6" :class="b.state === 'running' ? 'card-rel__live' : 'card-rel__l3'">{{ b.mark }}</tspan></text>
             </template>
             <template v-else>

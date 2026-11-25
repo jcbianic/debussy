@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
 import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardDeposits, cardArtifactRows, cardArtifactsSummary, cardPartySession } from "./cardRelations.ts";
-import type { CardInstrumentRow, CardRingKind } from "./cardRelations.ts";
+import type { CardInstrumentRow, CardRelationsRead, CardRelationsRing, CardRingKind } from "./cardRelations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -232,17 +232,6 @@ test("the rings of the centre sit on the same circle as the others, MCP at 9 o'c
   assert.equal(overlap([...l.nodes, ...l.rings.map((g) => ({ x: g.x, y: g.y, r: g.r }))]), false);
 });
 
-test("a chosen delegate has its three mini rings, Tools and Skills at its own 10 and 11 o'clock and MCP at 8; the Director and the centre have none", () => {
-  const l = cardRelationsLayout(card(3), "assignment:1", 900, "assignment:3");
-  const minis = l.rings.filter((g) => g.mini && g.kind !== "artifacts");
-  assert.deepEqual(minis.map((g) => [g.who, g.kind]), [["assignment:3", "tools"], ["assignment:3", "skills"], ["assignment:3", "mcp"]]);
-  const at = l.nodes.find((n) => n.key === "assignment:3")!;
-  assert.ok(minis[2]!.y > at.y, "8 o'clock is below the bubble's middle");
-  assert.ok(minis.every((g) => Math.hypot(g.x - at.x, g.y - at.y) > at.r && g.x < at.x), "to its left");
-  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "director").rings.filter((g) => g.mini && g.kind !== "artifacts").length, 0);
-  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "assignment:1").rings.filter((g) => g.mini && g.kind !== "artifacts").length, 0);
-});
-
 test("a ring says what it holds: how many tools and calls, none, unreadable, or that it is being read", () => {
   assert.equal(cardInstrumentsSummary(instruments({ tools: [instruments().tools[0]!] }), "tools", FR_TONGUE), "1 outil · 5 appels");
   assert.equal(cardInstrumentsSummary(instruments(), "tools", FR_TONGUE), "2 outils · 7 appels");
@@ -468,27 +457,126 @@ test("the frieze draws the deposits apart from the messages: a deposit is no tra
   assert.deepEqual(z.deposits.map((d) => d.key), ["assignment:2", "assignment:1", "assignment:1", "assignment:2"]);
 });
 
-test("every mission has an Artefacts ring: the centre's on the circle at 8 o'clock, 30° below MCP; a delegate's right under its MCP; the Director has none", () => {
+// ---- the rings of the delegations (card 179): outside the star, at equal angles, touching nothing, and still when the choice moves
+
+/** A card with long names (as « Clara Schumann · pour Bach »), one agent at work, one bubble stacked (two missions) and a deposit. */
+function crowded(n: number) {
+  const r = card(n);
+  const names = ["Clara Schumann · pour Bach", "Chopin · pour Bach", "Farrenc · pour Bach", "Vivaldi · pour Bach", "Ravel · pour Bach", "Satie · pour Bach"];
+  r.parties.slice(2).forEach((p, i) => { Object.assign(p, { name: names[i % names.length]!, persona: i % 2 ? "Reviewer" : "", cost_usd: [2.3, 0.7, 3.5, 0, 1.2, 0.4][i % 6]! + i }); });
+  const first = r.parties[2] as unknown as { missions: unknown[]; sessions: number; states: unknown[] };
+  if (n > 1) { first.missions = [mission("assignment:2", "a"), mission("assignment:98", "b")]; first.sessions = 5; }
+  if (n > 3) (r.parties[5] as unknown as { states: unknown[] }).states = [{ at: T(0), state: "running" }];
+  return r;
+}
+/** The same card seen from the delegation `assignment:2`: its owner (the handler) is on top and holds rings, `n` delegations of its own on the right. */
+function deep(n: number) {
+  const r = crowded(n + 1);
+  for (let i = 3; i < n + 3; i++) r.exchanges.push(exchange("assignment:2", `assignment:${i}`, [`m${i - 1}`]) as never);
+  return r;
+}
+
+type Rect = { x: number; y: number; w: number; h: number };
+type Disc = { x: number; y: number; r: number };
+const GAP = 0;
+const hitsDisc = (a: Disc, b: Disc) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + GAP;
+const hitsBox = (c: Disc, b: Rect) => Math.hypot(Math.max(b.x - c.x, 0, c.x - (b.x + b.w)), Math.max(b.y - c.y, 0, c.y - (b.y + b.h))) < c.r + GAP;
+const hitsBoxes = (a: Rect, b: Rect) => a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
+
+/** What touches in a state of the star, as sentences: « Outils de d3 ✕ libellé de d2 (n=4, choisi d3, 900) ». */
+function clashes(r: CardRelationsRead, centre: string, width: number, n: number, selected: string | null): string[] {
+  const l = cardRelationsLayout(r, centre, width, selected), out: string[] = [], where = `n=${n}, choisi ${selected ? (r.parties.find((p) => p.key === selected)!.name.split(" ")[0]) : "aucun"}, ${width}`;
+  const name = (k: string) => r.parties.find((p) => p.key === k)!.name.split(" ")[0]!;
+  const word = { tools: "Outils", skills: "Skills", mcp: "MCP", artifacts: "Artefacts" };
+  const minis = l.rings.filter((g) => g.mini), all = l.rings;
+  const ringName = (g: CardRelationsRing) => `${word[g.kind]} de ${name(g.who)}`;
+  const boxes = l.nodes.filter((x) => x.label.lines > 0).map((x) => ({ name: `libellé de ${name(x.key)}`, box: x.label.box, who: x.key }));
+  for (const m of minis) {
+    const q = l.nodes.find((x) => x.key === m.who)!;
+    if (Math.hypot(m.x, m.y) <= Math.hypot(q.x, q.y)) out.push(`${ringName(m)} du côté intérieur (${where})`);
+    for (const x of l.nodes) if (hitsDisc(m, x)) out.push(`${ringName(m)} ✕ bulle de ${name(x.key)} (${where})`);
+    for (const g of all) if (g !== m && hitsDisc(m, g)) out.push(`${ringName(m)} ✕ ${ringName(g)}${g.mini ? "" : " (centre)"} (${where})`);
+    for (const b of boxes) if (hitsBox(m, b.box)) out.push(`${ringName(m)} ✕ ${b.name} (${where})`);
+    // its label: against bubbles, rings and every other box
+    const lab = { ...m.label.box };
+    for (const x of l.nodes) if (hitsBox(x, lab)) out.push(`libellé de ${ringName(m)} ✕ bulle de ${name(x.key)} (${where})`);
+    for (const g of all) if (hitsBox(g, lab)) out.push(`libellé de ${ringName(m)} ✕ ${ringName(g)} (${where})`);
+    for (const b of boxes) if (hitsBoxes(lab, b.box)) out.push(`libellé de ${ringName(m)} ✕ ${b.name} (${where})`);
+    for (const g of all) if (g !== m && hitsBoxes(lab, g.label.box)) out.push(`libellé de ${ringName(m)} ✕ libellé de ${ringName(g)} (${where})`);
+    // inside the frame
+    const [vx, vy, vw, vh] = l.viewBox;
+    for (const b of [{ x: m.x - m.r, y: m.y - m.r, w: 2 * m.r, h: 2 * m.r }, lab]) if (b.x < vx || b.y < vy || b.x + b.w > vx + vw || b.y + b.h > vy + vh) out.push(`${ringName(m)} coupé par le bord (${where})`);
+  }
+  // equal distance and equal angles, around each bubble that has its four rings (chosen: with its three instruments)
+  if (!l.compact) for (const q of l.nodes) {
+    const mine = minis.filter((m) => m.who === q.key);
+    if (mine.length < 4) continue;
+    const d = mine.map((m) => Math.hypot(m.x - q.x, m.y - q.y)), a = mine.map((m) => (Math.atan2(m.y - q.y, m.x - q.x) * 180) / Math.PI).sort((p, s) => p - s);
+    if (Math.max(...d) - Math.min(...d) > 0.5) out.push(`anneaux de ${name(q.key)} pas sur un même cercle (${where})`);
+    const steps = a.slice(1).map((v, i) => v - a[i]!);
+    if (Math.max(...steps) - Math.min(...steps) > 0.5) out.push(`anneaux de ${name(q.key)} pas à angles égaux (${where})`);
+  }
+  // an unfolded list: neither its head nor its pills under a mini ring
+  const rows = cardInstrumentRows(instruments(), "tools", FR_TONGUE);
+  for (const g of all) {
+    const tray = cardRelationsTray(l, { who: g.who, kind: g.kind }, rows, "Outils de card-42 et de la suite");
+    const pieces: Rect[] = [{ x: tray.head.x, y: tray.head.y - 14, w: 200, h: 18 }, ...tray.rows.map((row) => ({ x: row.x, y: row.y - 14, w: row.w, h: 28 }))];
+    for (const m of minis) for (const p of pieces) if (hitsBox(m, p)) out.push(`${ringName(m)} ✕ liste dépliée de ${ringName(g)} (${where})`);
+  }
+  return out;
+}
+
+test("the rings of a delegation are outside the star, equally spaced, and touch no bubble, ring, label or list, with any of 1 to 6 delegations chosen in turn or none", () => {
+  const found: string[] = [];
+  for (const width of [900, 500]) for (let n = 1; n <= 6; n++) {
+    const r = crowded(n);
+    for (const selected of [null, ...r.parties.slice(2).map((p) => p.key)]) found.push(...clashes(r, "assignment:1", width, n, selected));
+  }
+  // seen from a delegation, the one on top (its owner) has rings too
+  for (let n = 1; n <= 4; n++) {
+    const r = deep(n);
+    for (const selected of [null, "assignment:1", ...Array.from({ length: n }, (_, i) => `assignment:${i + 3}`)]) for (const width of [900, 500]) found.push(...clashes(r, "assignment:2", width, n, selected));
+  }
+  assert.deepEqual(found, []);
+});
+
+test("the Artefacts ring and the frame of a delegation stay where they are whether it is chosen, another is, or none is", () => {
+  for (const width of [900, 500]) for (let n = 1; n <= 6; n++) {
+    const r = crowded(n), keys = r.parties.slice(2).map((p) => p.key);
+    const at = (selected: string | null) => { const l = cardRelationsLayout(r, "assignment:1", width, selected); return { view: l.viewBox, art: Object.fromEntries(l.rings.filter((g) => g.kind === "artifacts").map((g) => [g.who, [g.x, g.y]])) }; };
+    const none = at(null);
+    for (const k of keys) assert.deepEqual(at(k), none, `n=${n}, ${k} chosen`);
+  }
+});
+
+test("a chosen delegation's label moves inside the star on a ground, and the others' keep their name alone; with 7 and 20 delegations nothing breaks", () => {
+  const r = crowded(4), l = cardRelationsLayout(r, "assignment:1", 900, "assignment:3");
+  const sides = Object.fromEntries(l.nodes.map((x) => [x.key, [x.label.side, x.label.lines]]));
+  assert.equal(sides["assignment:3"]![0], "inside");
+  assert.ok(l.nodes.filter((x) => x.slot === "right" && x.key !== "assignment:3").every((x) => x.label.lines <= 1));
+  assert.ok(Math.hypot(l.nodes.find((x) => x.key === "assignment:3")!.label.box.x, 0) >= 0);
+  for (const n of [7, 20]) {
+    const crowd = cardRelationsLayout(crowded(n), "assignment:1", 900, "assignment:4");
+    for (const g of crowd.rings) assert.ok([g.x, g.y, g.r, g.label.box.x, g.label.box.y].every(Number.isFinite), `n=${n}`);
+    assert.ok(crowd.viewBox.every(Number.isFinite));
+  }
+});
+
+test("a chosen delegate has its three mini rings; the Director and the centre have none", () => {
+  const l = cardRelationsLayout(card(3), "assignment:1", 900, "assignment:3");
+  assert.deepEqual(l.rings.filter((g) => g.mini && g.kind !== "artifacts").map((g) => [g.who, g.kind]), [["assignment:3", "tools"], ["assignment:3", "skills"], ["assignment:3", "mcp"]]);
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "director").rings.filter((g) => g.mini && g.kind !== "artifacts").length, 0);
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "assignment:1").rings.filter((g) => g.mini && g.kind !== "artifacts").length, 0);
+});
+
+test("every mission has an Artefacts ring, the centre's on the circle at 8 o'clock; the Director has none; compact keeps its own angles", () => {
   const rings = cardRelationsLayout(card(2), "assignment:1", 900).rings.filter((g) => g.kind === "artifacts");
   assert.deepEqual(rings.map((g) => [g.who, g.mini]), [["assignment:1", false], ["assignment:2", true], ["assignment:3", true]]);
-  for (const compact of [false, true]) {
-    for (const [n, selected] of [[2, null], [3, "assignment:3"], [5, null], [5, "assignment:2"], [8, null], [8, "assignment:9"], [20, null]] as [number, string | null][]) {
-      const l = cardRelationsLayout(card(n), "assignment:1", compact ? 500 : 900, selected);
-      for (const who of l.nodes.map((x) => x.key)) {
-        const art = l.rings.find((g) => g.who === who && g.kind === "artifacts");
-        if (!art) continue;
-        const where = `${who}, n=${n}, compact: ${compact}`;
-        if (!art.mini) {
-          assert.ok(Math.abs(Math.hypot(art.x, art.y) - l.radius) <= 1, `Artefacts on the circle (${where})`);
-          assert.ok(Math.abs((Math.atan2(art.y, art.x) * 180) / Math.PI - 150) < 0.5, `Artefacts at 8 o'clock (${where})`);
-        } else if (n > 5) continue;   // the delegates' mini rings already touch bubbles on a loaded arc: another card
-        const mcp = l.rings.find((g) => g.who === who && g.kind === "mcp");
-        if (mcp && art.mini) assert.ok(art.y > mcp.y && Math.abs(art.x - mcp.x) < mcp.r + art.r, `Artefacts under MCP (${where})`);
-        if (mcp && !art.mini) assert.ok(Math.abs(Math.hypot(art.x - mcp.x, art.y - mcp.y) - 2 * l.radius * Math.sin(Math.PI / 12)) < 1, `Artefacts 30° from MCP (${where})`);
-        for (const x of l.nodes.filter((o) => o.key !== who || art.mini)) assert.ok(Math.hypot(art.x - x.x, art.y - x.y) > art.r + x.r, `Artefacts of ${who} clear of ${x.key} (${where})`);
-        for (const g of l.rings.filter((o) => o !== art)) assert.ok(Math.hypot(art.x - g.x, art.y - g.y) > art.r + g.r, `Artefacts of ${who} clear of the ${g.kind} ring of ${g.who} (${where})`);
-      }
-    }
+  for (const width of [900, 500]) {
+    const l = cardRelationsLayout(card(3), "assignment:1", width);
+    const art = l.rings.find((g) => g.who === "assignment:1" && g.kind === "artifacts")!;
+    assert.ok(Math.abs(Math.hypot(art.x, art.y) - l.radius) <= 1 && Math.abs((Math.atan2(art.y, art.x) * 180) / Math.PI - 150) < 0.5);
+    assert.ok(l.rings.every((g) => [g.label.dx, g.label.dy, g.label.box.w].every(Number.isFinite) && g.label.box.w > 0), `every ring says where its label is (width ${width})`);
   }
 });
 

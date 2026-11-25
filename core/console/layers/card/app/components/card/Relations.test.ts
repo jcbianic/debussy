@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Relations from "./Relations.vue";
-import { cardRelationsAt } from "../../utils/cardRelations.ts";
+import { cardRelationsAt, cardRelationsLayout } from "../../utils/cardRelations.ts";
 const cardRelationsAtFor = (r: ReturnType<typeof card>, min: number) => cardRelationsAt(r, Date.parse(`2026-11-19T10:${String(min).padStart(2, "0")}:00Z`), "assignment:2");
 
 const { card, message, T, mission, instruments, servers, deposit, artifact } = relationsFixture;
@@ -227,6 +227,21 @@ test("an agent that is chosen shows its two mini rings, clickable even when empt
   click(ring(find, "assignment:3", "tools"));
   assert.deepEqual(emitted.unfold!.map((a) => a[0]), [{ who: "assignment:3", kind: "skills" }, { who: "assignment:3", kind: "tools" }]);
   assert.equal(emitted.select, undefined);
+});
+
+test("the label of a ring is where the layout says, and the chosen delegate's own label moves inside the star on a ground", async () => {
+  const layout = cardRelationsLayout(card(3), "assignment:1", 0, "assignment:3");
+  const { find, findAll } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: "assignment:3", instruments: all });
+  for (const g of layout.rings.filter((x) => x.mini)) {
+    const text = ring(find, g.who, g.kind)!.querySelector("text")!;
+    assert.equal(text.getAttribute("text-anchor"), g.label.anchor, `${g.who} ${g.kind}`);
+    assert.equal(Number(text.getAttribute("x")), Number(g.label.dx.toFixed(1)));
+  }
+  const inside = findAll("[data-test=relations-label-inside]");
+  assert.equal(inside.length, 1, "one label moved inside");
+  assert.ok(nodes(find, "assignment:3")!.contains(inside[0]!));
+  const none = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null, instruments: all });
+  assert.equal(none.findAll("[data-test=relations-label-inside]").length, 0);
 });
 
 test("an open ring unfolds a column on the left: a pill per tool, a pill per command under Bash, a click on a pill asks for it", async () => {

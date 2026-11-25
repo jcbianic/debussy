@@ -6,6 +6,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 import { hour, minutes, usd, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { DIRECTOR, roleHue, roleHues } from "../../../../app/utils/role.ts";
+import { EST, RM, placeRings, textWidth, trayColumn, type Anchor, type Box, type Obstacle, type Placed, type RingSubject, type RingsPlaced } from "./cardRings.ts";
 
 export type CardRelationsRead = Schemas["CardRelations"];
 export type CardRelationParty = Schemas["RelationParty"];
@@ -101,21 +102,24 @@ export function cardRelationsLegend(r: CardRelationsRead, centre: string, { t }:
 
 const RADIUS = 262, RADIUS_COMPACT = 215, ARC_FROM = -60, ARC_TO = 90, STEP_MAX = (ARC_TO - ARC_FROM) / 5, COMPACT_BELOW = 600;
 const rad = (deg: number) => (deg * Math.PI) / 180;
-export type CardLabelSide = "centre" | "top" | "right" | "below";
-export interface CardRelationsNode { key: string; slot: "centre" | "top" | "right"; x: number; y: number; r: number; label: { side: CardLabelSide; lines: number } }
+export type CardLabelSide = "centre" | "top" | "right" | "below" | "inside";
+/** A bubble's label: where it sits, on how many lines, its box as it is drawn in the state now (an estimate), and, moved `inside` the star's
+ * circle (the sub-agent chosen), where its first line starts. */
+export interface CardRelationsLabel { side: CardLabelSide; lines: number; box: Box; place?: { dx: number; dy: number; anchor: Anchor } }
+export interface CardRelationsNode { key: string; slot: "centre" | "top" | "right"; x: number; y: number; r: number; label: CardRelationsLabel }
 export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: number; y2: number; width: number; live: boolean; lateral: boolean }
 /** What a ring holds: tools, skills or the calls of MCP servers. */
 export type CardInstrumentKind = "tools" | "skills" | "mcp";
 /** The rings of a bubble: the instruments' three, and Artefacts, which is read in the relations and is no instrument. */
 export type CardRingKind = CardInstrumentKind | "artifacts";
-/** A ring (Tools, Skills): at the centre, or a mini one beside the delegate chosen; `who` is the party it speaks of. */
-export interface CardRelationsRing { who: string; kind: CardRingKind; x: number; y: number; r: number; mini: boolean }
+/** A ring (Tools, Skills): at the centre, or a mini one beside a delegate; `who` is the party it speaks of; `label` is where its text is. */
+export interface CardRelationsRing { who: string; kind: CardRingKind; x: number; y: number; r: number; mini: boolean; label: Placed }
 /** The ring that is unfolded (one at a time). */
 export interface CardRingOpen { who: string; kind: CardRingKind }
 export interface CardRelationsLayout { nodes: CardRelationsNode[]; edges: CardRelationsEdge[]; rings: CardRelationsRing[]; step: number; radius: number; compact: boolean; viewBox: [number, number, number, number] }
 
 /** How a label sits: beside the bubble on the right of the circle, under it past 4 o'clock; on as many lines (3 to 0) as the room allows. */
-function labelPlace(slot: CardRelationsNode["slot"], angle: number, step: number, compact = false): CardRelationsNode["label"] {
+function labelPlace(slot: CardRelationsNode["slot"], angle: number, step: number, compact = false): { side: CardLabelSide; lines: number } {
   if (slot !== "right") return { side: slot, lines: 3 };
   if (angle >= 45) return { side: "below", lines: Math.min(compact ? 1 : 2, step >= 15 || !step ? 2 : step >= 11 ? 1 : 0) };
   const room = step ? RADIUS * rad(step) * Math.cos(rad(angle)) : 99;
@@ -123,8 +127,34 @@ function labelPlace(slot: CardRelationsNode["slot"], angle: number, step: number
   return { side: "right", lines: compact ? Math.min(1, lines) : lines };   // on a narrow stage the name alone, in a larger type
 }
 
+/** The box of a bubble's label on `lines` lines, estimated from the text the party gives (never measured): the room of what changes live is
+ * reserved (« ● actif », the third line), so that the box does not move when it changes. Nothing for a label with no line. */
+function labelBox(n: { slot: CardRelationsNode["slot"]; x: number; y: number; r: number; label: { side: CardLabelSide } }, p: CardRelationParty | undefined, lines: number, compact: boolean): Box {
+  const f = compact ? 17 / 12.5 : 1, ascent = 11 * f, pitch = EST.line;
+  if (n.slot === "centre") return { x: -125, y: n.r + 6, w: 250, h: 36 };
+  const persona = p ? cardPartyPersona(p) || p.role : "";
+  const first = n.slot === "top" ? (p?.key === DIRECTOR ? textWidth(9, EST.bold) : textWidth((p?.name.length ?? 0) + 3 + persona.length, EST.bold))
+    : textWidth(p?.name.length ?? 0, EST.bold) * f + textWidth(EST.mark, EST.mono) * f + 6;
+  const second = n.slot === "top" ? textWidth(EST.second, EST.regular) : textWidth(persona.length, EST.regular) * f;
+  const third = n.slot === "top" ? textWidth(8, EST.mono) : textWidth(EST.third, EST.mono) * f;
+  const w = Math.max(...[first, second, third].slice(0, lines)) + 2;
+  const h = (lines - 1) * pitch + ascent + 5;
+  if (n.label.side === "top") return { x: n.x - w / 2, y: n.y - n.r - 10 - (lines - 1) * pitch - ascent, w, h };
+  if (n.label.side === "below") return { x: n.x - w / 2, y: n.y + n.r + 15 - ascent, w, h: h + 7 };   // 15 at rest, 22 while it runs
+  return { x: n.x + n.r + 9, y: n.y + 4 - ((lines - 1) / 2) * pitch - ascent, w, h };
+}
+
+/** The label of a centre ring, beside it: Artefacts on the right of its ring, the others on the left. */
+function centreLabel(kind: CardRingKind, g: { x: number; y: number; r: number }, compact: boolean): Placed {
+  const start = kind === "artifacts", dx = start ? g.r + 8 : -g.r - 8, w = Math.max(textWidth(EST.words[kind] + 2, EST.bold), compact ? 0 : textWidth(EST.summary, EST.mono));
+  return { dx, dy: -3, anchor: start ? "start" : "end", box: { x: g.x + (start ? dx : dx - w), y: g.y - 14, w, h: compact ? 18 : 30 } };
+}
+
+let remembered: { key: string; placed: RingsPlaced } | null = null;
+
 /** The star around `centre`, for a drawing `width` px wide (narrower than 600: the compact one). The step between two bubbles is 30° up to
- * 6, then the arc closes so that all fit between 1 and 6 o'clock, and the bubbles shrink if the chord runs short. */
+ * 6, then the arc closes so that all fit between 1 and 6 o'clock, and the bubbles shrink if the chord runs short. The rings of the
+ * delegations are placed by `placeRings`, never according to `selected`: uniform outside the star on desktop, adjusted near the axis in compact. */
 export function cardRelationsLayout(r: CardRelationsRead, centre: string, width: number, selected: string | null = null): CardRelationsLayout {
   const { top, right } = cardRelationsAround(r, centre);
   const compact = width > 0 && width < COMPACT_BELOW, R = compact ? RADIUS_COMPACT : RADIUS;
@@ -135,12 +165,15 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
   const step = n > 1 ? Math.min(STEP_MAX, (ARC_TO - ARC_FROM) / (n - 1)) : 0;
   const biggest = Math.max(1, ...right.map(radius));
   const shrink = n > 1 ? Math.min(1, (2 * R * Math.sin(rad(step) / 2) - 8) / (2 * biggest)) : 1;
-  const nodes: CardRelationsNode[] = [{ key: centre, slot: "centre", x: 0, y: 0, r: compact ? 40 : 44, label: labelPlace("centre", 0, 0) }];
-  if (top) nodes.push({ key: top.key, slot: "top", ...on(-90), r: radius(top), label: labelPlace("top", -90, 0) });
-  right.forEach((p, i) => {
-    const angle = ARC_FROM + i * step;
-    nodes.push({ key: p.key, slot: "right", ...on(angle), r: radius(p) * shrink, label: labelPlace("right", angle, step, compact) });
-  });
+  const nodes: CardRelationsNode[] = [];
+  const add = (key: string, slot: CardRelationsNode["slot"], at: { x: number; y: number }, r0: number, angle: number, steps: number) => {
+    const p = party(r, key), node = { key, slot, ...at, r: r0, label: { ...labelPlace(slot, angle, steps, compact), box: { x: 0, y: 0, w: 0, h: 0 } } };
+    node.label.box = labelBox(node, p, node.label.lines, compact);
+    nodes.push(node);
+  };
+  add(centre, "centre", { x: 0, y: 0 }, compact ? 40 : 44, 0, 0);
+  if (top) add(top.key, "top", on(-90), radius(top), -90, 0);
+  right.forEach((p, i) => { const angle = ARC_FROM + i * step; add(p.key, "right", on(angle), radius(p) * shrink, angle, step); });
   const volume = (k: string) => { const c = cardExchangeCounts(r, centre, k); return c.down + c.up; };
   const busiest = Math.max(1, ...nodes.slice(1).map((p) => volume(p.key)));
   const rim = (a: CardRelationsNode, b: CardRelationsNode) => {
@@ -153,27 +186,73 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
     live: cardPartyState(party(r, p.key) ?? ({ states: [] } as never)) === "running" || (centreRuns && p.slot === "top"),
     lateral: (exchangeOf(r, centre, p.key)?.lateral ?? 0) > 0,
   }));
-  // MCP at 9 o'clock, Tools at 10 and Skills at 11 on the same circle; the delegate chosen has small ones at its own 10 and 11, and MCP at 8.
-  const KINDS: [CardInstrumentKind, number][] = [["tools", -150], ["skills", -120], ["mcp", -180]];
-  const rings: CardRelationsRing[] = KINDS.map(([kind, a]) => ({ who: centre, kind, ...on(a), r: compact ? 28 : 30, mini: false }));
-  const chosen = nodes.find((n) => n.slot !== "centre" && n.key === selected && n.key !== DIRECTOR);
-  if (chosen) for (const [kind, a] of [["tools", -150], ["skills", -120], ["mcp", 150]] as [CardInstrumentKind, number][]) rings.push({ who: chosen.key, kind, x: chosen.x + (chosen.r + 24) * Math.cos(rad(a)), y: chosen.y + (chosen.r + 24) * Math.sin(rad(a)), r: 16, mini: true });
-  // Artefacts of every mission: the centre's on the circle at 8 o'clock, one notch (30°) after MCP; a delegate's straight under where its MCP is (8 o'clock local).
-  for (const n of nodes) {
-    if (party(r, n.key)?.kind !== "assignment") continue;
-    if (n.slot === "centre") { rings.push({ who: n.key, kind: "artifacts", ...on(150), r: compact ? 28 : 30, mini: false }); continue; }
-    const ring = 16;
-    const under = { x: n.x + (n.r + 24) * Math.cos(rad(150)), y: n.y + (n.r + 24) * Math.sin(rad(150)) + 2 * ring + 4 };
-    // Straight under, or the nearest place beside that is clear of every bubble (a crowded arc leaves little room).
-    const free = (x: number) => nodes.every((o) => Math.hypot(x - o.x, under.y - o.y) > ring + o.r + 2);
-    const at = { x: [0, 8, -8, 16, -16, 24, -24].map((d) => under.x + d).find(free) ?? under.x, y: under.y };
-    rings.push({ who: n.key, kind: "artifacts", ...at, r: ring, mini: true });
+  // The centre's rings on the circle: MCP at 9 o'clock, Tools at 10, Skills at 11 and Artefacts at 8.
+  const rings: CardRelationsRing[] = [];
+  const ringR = compact ? 28 : 30;
+  const circle = (kind: CardRingKind, a: number, who: string) => { const at = on(a), g = { ...at, r: ringR }; rings.push({ who, kind, ...at, r: ringR, mini: false, label: centreLabel(kind, g, compact) }); };
+  for (const [kind, a] of [["tools", -150], ["skills", -120], ["mcp", -180]] as [CardInstrumentKind, number][]) circle(kind, a, centre);
+  if (party(r, centre)?.kind === "assignment") circle("artifacts", 150, centre);
+  const chosen = nodes.find((x) => x.slot !== "centre" && x.key === selected && x.key !== DIRECTOR);
+  const ringed = nodes.filter((x) => x.slot !== "centre" && x.key !== DIRECTOR);
+  // What a ring and a label of a bubble must not touch: the discs and what is pinned to them, the labels of the star's centre and of
+  // the Director, its rings and their labels, the links.
+  let placed: RingsPlaced;
+  {
+    const fixed: Obstacle[] = [], column = trayColumn(compact);
+    for (const x of nodes) {
+      const p = party(r, x.key), d = x.r * 0.74;
+      fixed.push({ t: "c", x: x.x, y: x.y, r: x.r + (p && cardPartyState(p) === "running" ? 5 : 0) + (x.slot === "centre" ? 7 : 0), who: x.key });
+      for (let k = 1; k <= Math.max(0, Math.min(2, (p?.missions ?? []).length - 1)); k++) fixed.push({ t: "c", x: x.x - 5 * k, y: x.y + 5 * k, r: x.r, who: x.key });
+      if (p?.entered) fixed.push({ t: "c", x: x.x + d, y: x.y - d, r: 9, who: x.key });
+      if (p && cardPartyState(p) === "done") fixed.push({ t: "c", x: x.x + d, y: x.y + d, r: 8, who: x.key });
+      // the badge of sessions: « 5 sessions », or « 2 missions · 5 sessions » for a stacked bubble (the room of the figure is kept, not the badge's absence)
+      const badge = p && (p.missions ?? []).length > 1 ? EST.badgeLong : p && p.sessions > 1 ? EST.badge : 0;
+      if (badge) { const w = badge * 6 + 24; fixed.push({ t: "r", x: x.x - 0.5 * x.r - w / 2, y: x.y - x.r - 17, w, h: 18, who: x.key }); }
+      if (x.slot === "top" && x.key !== DIRECTOR) fixed.push({ t: "r", x: x.x + x.r + 44 - 38, y: x.y - 9, w: 76, h: 18, who: x.key });
+      if ((x.slot === "centre" || x.key === DIRECTOR) && x.label.lines) fixed.push({ t: "r", ...x.label.box, who: x.key, label: true });
+    }
+    for (const g of rings) { fixed.push({ t: "c", x: g.x, y: g.y, r: g.r }, { t: "r", ...g.label.box }); }
+    for (const [i, e] of edges.entries()) fixed.push({ t: "s", ...e, w: e.width + 2, who: nodes[i + 1]!.key });
+    const subjects: RingSubject[] = ringed.map((x) => ({
+      key: x.key, x: x.x, y: x.y, r: x.r, full: x.label.lines ? x.label.box : null,
+      short: x.label.lines ? (x.slot === "top" ? x.label.box : labelBox(x, party(r, x.key), 1, compact)) : null,   // the top label stays on its 3 lines
+    }));
+    const sizes = Object.fromEntries(subjects.map((s) => [s.key, s.full ? { w: s.full.w, h: s.full.h } : undefined]));
+    const key = JSON.stringify([R, subjects, fixed]);
+    if (remembered?.key !== key) remembered = { key, placed: placeRings(R, subjects, sizes, fixed, { x: column.x, y: -1000, w: column.w, h: 3000 }, compact) };
+    placed = remembered.placed;
   }
-  const [x0, top0, x1, bottom0] = compact ? [-295, -290, 395, 300] : [-515, -340, 590, 345];
-  let y0 = top0, y1 = bottom0;
+  // The frame is read before the choice moves any label, so that it does not change with it.
+  const [fx0, top0, fx1, bottom0] = compact ? [-295, -290, 395, 300] : [-515, -340, 590, 345];
+  let y0 = top0, y1 = bottom0, x0 = fx0, x1 = fx1;
   for (const p of nodes) {
     y1 = Math.max(y1, p.y + p.r + (p.slot === "centre" ? 70 : p.label.side === "below" ? 60 : 26));
     y0 = Math.min(y0, p.y - p.r - (p.slot === "top" ? 56 : 14));
+  }
+  if (placed.extent) { x0 = Math.min(x0, placed.extent.x); y0 = Math.min(y0, placed.extent.y); x1 = Math.max(x1, placed.extent.x + placed.extent.w); y1 = Math.max(y1, placed.extent.y + placed.extent.h); }
+  {
+    // With a bubble chosen the others keep their name; on desktop its label is moved inside the star's circle.
+    for (const x of nodes) {
+      if (compact || x.slot !== "right" || x.key === chosen?.key || !chosen || x.label.lines < 2) continue;
+      x.label = { ...x.label, lines: 1, box: labelBox(x, party(r, x.key), 1, compact) };
+    }
+    const moved = !compact && chosen && placed.inside[chosen.key];
+    if (chosen && moved && chosen.label.lines) {
+      const f = 11, anchor = moved.anchor, bx = moved.box;
+      chosen.label = { ...chosen.label, side: "inside", box: bx, place: { dx: (anchor === "end" ? bx.x + bx.w - 1 : anchor === "start" ? bx.x + 1 : bx.x + bx.w / 2) - chosen.x, dy: bx.y + f - chosen.y, anchor } };
+    }
+    for (const x of ringed) {
+      const set = placed.sets[x.key] ?? [];
+      const mine = x.key === chosen?.key;
+      for (const kind of ["tools", "skills", "mcp"] as CardInstrumentKind[]) {
+        const m = set.find((s) => s.kind === kind);
+        if (mine && m) rings.push({ who: x.key, kind, x: m.x, y: m.y, r: RM, mini: true, label: m.label });
+      }
+    }
+    for (const x of ringed) {
+      const m = (placed.sets[x.key] ?? []).find((s) => s.kind === "artifacts");
+      if (m && party(r, x.key)?.kind === "assignment") rings.push({ who: x.key, kind: "artifacts", x: m.x, y: m.y, r: RM, mini: true, label: m.label });
+    }
   }
   return { nodes, edges, rings, step, radius: R, compact, viewBox: [x0, y0, x1 - x0, y1 - y0] };
 }
@@ -354,7 +433,7 @@ export interface CardRelationsTray { head: { label: string; x: number; y: number
 /** The column of an open ring, on the left: its head, then its pills from top to bottom, the commands of Bash indented. A delegate's column
  * starts at its own height. Nothing open: no rows. `bottom` is the lowest pill, for the drawing to leave room. */
 export function cardRelationsTray(layout: CardRelationsLayout, open: CardRingOpen | null, rows: CardInstrumentRow[], head: string): CardRelationsTray {
-  const x0 = layout.compact ? -285 : -505, w = layout.compact ? 210 : 240;
+  const { x: x0, w } = trayColumn(layout.compact);
   if (!open) return { head: { label: "", x: x0, y: 0 }, rows: [], bottom: 0 };
   const anchor = layout.nodes.find((n) => n.key === open.who && n.slot !== "centre");
   const art = layout.rings.find((g) => g.kind === "artifacts" && !g.mini);   // compact: the column starts under the centre's Artefacts ring
