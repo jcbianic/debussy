@@ -39,9 +39,11 @@ POST   /cards/{id}/title                        {title}  its title becomes `titl
 POST   /cards/{id}/type                         {to}  its type becomes `to`, one of its board's whose path holds its state; 409 otherwise
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
+GET    /cards/servers                           the servers that live in the instance (at most 2), each with its card and its type, the oldest first (ADR 0097): read on a refusal
+                                                 `SERVERS` and after a stop, never polled
 GET    /cards/{id}/servers/{type}               the server of an artifact of the form `server` as it is now (off, starting, up, failed; ADR 0097): its file read, its process and its port
                                                  probed (a read of its own, polled while it starts or runs); 422 for a type that is no server
-POST   /cards/{id}/servers/{type}               launch it on the card's worktree (the Director's, never a session's); 409 NOT_DEPOSITED until the agent deposits a commit; 404 SERVER_CWD
+POST   /cards/{id}/servers/{type}               launch it on the card's worktree (the Director's, never a session's); 409 NOT_DEPOSITED until the agent deposits a commit, 409 SERVERS when 2 servers already live (the refusal names them); 404 SERVER_CWD
 DELETE /cards/{id}/servers/{type}               stop it: its process group ended, off with the reason `manual`
 POST   /cards/{id}/pause                        {reason?}  put aside: nothing started or told for it until it resumes; 409 on an archived card
 POST   /cards/{id}/resume                       back at work: its handler told what was kept, in one message; 409 on an archived card
@@ -106,6 +108,7 @@ from debussy.card import (
     RecapView,
     ReviewComment,
     Reviewed,
+    ServersView,
     ServerView,
     SessionHome,
     Timeline,
@@ -178,6 +181,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/search", response_model=FoundCards)  # before `/{id}`
     def search_cards(q: str = "", limit: int = Query(8, ge=1, le=50)) -> FoundCards:
         return bricks().cards.search(q, limit)
+
+    @r.get("/servers", response_model=ServersView)  # before `/{id}`
+    def card_servers() -> ServersView:
+        return bricks().cards.servers()
 
     @r.post("", response_model=CardView, status_code=201)
     def create_card(body: NewCard) -> CardView:

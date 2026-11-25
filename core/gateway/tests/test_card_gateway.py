@@ -950,3 +950,43 @@ def test_a_card_s_server_refusals_are_404_409_and_422(client, world, tmp_path):
     world.cards.deposit_set("1", "app", [], Caller("session", "x"), commit="0123abc")
     assert client.post("/cards/1/servers/app").status_code == 200  # deposited: launched in the worktree's root
     assert client.delete("/cards/1/servers/app").status_code == 200
+
+
+def test_the_servers_of_the_instance_are_listed_and_a_third_launch_is_a_409_naming_the_two(client, world, tmp_path):
+    world.define("served", SERVED)
+    sites = world.with_servers(tmp_path / "cards")
+    assert client.get("/cards/servers").json() == {"servers": []}  # declared before `/{id}`, not read as a card
+    for n in "123":
+        world.cards.create(NewCard(title=f"Carte {n}", board="served"))
+        assert sites.open(n, [r.id for r in world.boards.repositories("served")])
+        world.cards.deposit_set(n, "app", [], Caller("session", f"id-000{n}"), commit="0123abc")
+    assert client.post("/cards/1/servers/app").status_code == 200
+    assert client.post("/cards/2/servers/app").status_code == 200
+    refused = client.post("/cards/3/servers/app")
+    assert (refused.status_code, refused.json()["code"]) == (409, "SERVERS")
+    assert "1/app" in refused.json()["detail"] and "2/app" in refused.json()["detail"]
+    listed = client.get("/cards/servers").json()["servers"]
+    assert [(s["card"], s["title"], s["type"], s["label"]) for s in listed] == [
+        (1, "Carte 1", "app", "L'application"),
+        (2, "Carte 2", "app", "L'application"),
+    ]
+    assert client.delete("/cards/1/servers/app").status_code == 200  # the one of another card, stopped from here
+    assert [s["card"] for s in client.get("/cards/servers").json()["servers"]] == [2]
+    client.delete("/cards/2/servers/app")
+
+
+def test_the_gateway_going_down_stops_every_server(world, tmp_path):
+    from starlette.testclient import TestClient
+
+    from debussy_gateway.app import create_app
+
+    world.define("served", SERVED)
+    sites = world.with_servers(tmp_path / "cards")
+    world.cards.create(NewCard(title="T", board="served"))
+    assert sites.open("1", [r.id for r in world.boards.repositories("served")])
+    world.cards.deposit_set("1", "app", [], Caller("session", "x"), commit="0123abc")
+    with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0)):
+        assert world.cards.serve("1", "app").state == "starting"
+        assert [s.card for s in world.cards.servers().servers] == [1]
+    assert world.cards.servers().servers == []  # `debussy stop`, a restart, an update: the lifespan ends, nothing runs on
+    assert world.cards.server("1", "app").why == "stop"

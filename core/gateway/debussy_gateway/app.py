@@ -118,6 +118,7 @@ def create_app(
         yield
         for task in tasks:
             task.cancel()
+        await asyncio.to_thread(bricks().cards.halt)  # `debussy stop`, a restart and an update end the gateway here: no server outlives it (ADR 0097)
         recorder.flush()  # the minute under way is written now: the cancelled task is not awaited
 
     # no OpenAPI served (`/openapi.json`, `/docs`, `/redoc`): nothing reads it; the contract is `debussy_gateway.openapi`, for the console's types
