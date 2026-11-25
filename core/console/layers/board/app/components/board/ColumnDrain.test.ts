@@ -46,3 +46,8 @@ test("a drain not read yet draws nothing", async () => {
   const { find } = await mount(ColumnDrain, { drain: undefined, label: "Construction" });
   assert.equal(find("[data-test=column-drain]"), null);
 });
+
+test("its tooltip sets back the one-line look Nuxt UI gives a tip: the bubble class is asked for", async () => {
+  const { find } = await mount(ColumnDrain, props());
+  assert.equal(find("[data-ui-content]")!.getAttribute("data-ui-content"), "column-drain__bubble");
+});

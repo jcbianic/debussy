@@ -10,7 +10,7 @@ const said = computed(() => (props.drain ? boardDrain(props.drain, props.label, 
 </script>
 
 <template>
-  <UTooltip v-if="said" :content="{ side: 'bottom', align: 'end' }">
+  <UTooltip v-if="said" :content="{ side: 'bottom', align: 'end' }" :ui="{ content: 'column-drain__bubble' }">
     <span class="column-drain num" tabindex="0" role="img" :aria-label="said.label" :data-unknown="said.unknown || undefined" data-test="column-drain">
       <UIcon name="i-lucide-hourglass" class="icon-s" aria-hidden="true" /><span>{{ said.value }}</span>
     </span>

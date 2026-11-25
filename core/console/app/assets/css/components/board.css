@@ -177,12 +177,13 @@
 .board-talks__full { padding: 0 6px; border: 1px solid var(--sk-warn); border-radius: var(--sk-round); color: var(--sk-warn); font-size: 11px; }
 .board-talks__tag { display: inline-flex; align-items: center; color: var(--sk-ink2); }
 
-/* A column's drain (card 175, ADR 0078 D11), in its head beside the limit: a quiet figure, not a control, a line on hover and focus; its tooltip (UTooltip, in a portal) says what it rests on. */
-.column-drain { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid transparent; border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 12px; white-space: nowrap; cursor: help; }
+/* A column's drain (card 175, ADR 0078 D11), in its head beside the limit: a quiet figure, not a control, a line on hover and focus; its tooltip (UTooltip, in a portal, so `__bubble` sets back what Nuxt UI gives a one-line tip) says what it rests on. Its line-height keeps the head's height. */
+.column-drain { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; line-height: 1.25; border: 1px solid transparent; border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 12px; white-space: nowrap; cursor: help; }
 .column-drain:hover, .column-drain:focus-visible { border-color: var(--sk-line2); color: var(--sk-ink); }
 .column-drain .icon-s { color: var(--sk-ink3); }
 .column-drain[data-unknown] { color: var(--sk-ink3); }
-.column-drain__tip { max-width: min(260px, calc(100vw - 32px)); padding: 8px 10px; color: var(--sk-ink2); font-size: 12px; line-height: 1.45; white-space: normal; text-align: left; }
+.column-drain__bubble { display: block; width: max-content; max-width: min(260px, calc(100vw - 32px)); height: auto; padding: 8px 10px; border: 1px solid var(--sk-line2); border-radius: 8px; background: var(--sk-float); box-shadow: 0 10px 28px -12px var(--sk-shadow); color: var(--sk-ink2); user-select: text; }
+.column-drain__tip { font-size: 12px; line-height: 1.45; white-space: normal; text-align: left; }
 .column-drain__tip b { display: block; margin-bottom: 2px; color: var(--sk-ink); font-weight: 600; }
 .column-drain__tip small { display: block; margin-top: 4px; color: var(--sk-ink3); font-size: 11.5px; }
 
