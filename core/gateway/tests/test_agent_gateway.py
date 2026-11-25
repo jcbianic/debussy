@@ -81,22 +81,38 @@ def test_an_agent_unknown_malformed_or_whose_face_leaves_the_repository_is_refus
     assert client.get("/agents/lead/face").status_code == 422
 
 
-def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agents_page(world, client):
+SELF = '[board]\nname = "Auto"\nself = true\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[states]]\nid = "framing"\n'
+
+
+def test_the_director_makes_an_agent_learn_a_card_of_the_own_board_is_born(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\n')
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    assert client.post("/agents/lead/learn", json={"among": "all"}).status_code == 409  # no board `self`
+    world.define("own", SELF)
     r = client.post("/agents/lead/learn", json={"among": "all"})
-    assert r.status_code == 201 and r.json()["name"] == "hr-1"
-    world.assignments.propose('instructions = "Tu testes."\n', "Il oubliait les tests.", Caller("session", r.json()["session"]))
+    assert r.status_code == 201
+    assert (r.json()["board"], r.json()["learns"], r.json()["learns_name"], r.json()["title"]) == (
+        "own",
+        "lead",
+        "lead",
+        "Apprendre : lead",
+    )
+    assert client.post("/agents/lead/learn", json={"among": "all"}).status_code == 409  # one is open
+    assert client.post("/agents/lead/learn", json={"among": "version", "last": 0}).status_code == 422
+    assert client.post("/agents/ghost/learn", json={}).status_code == 404
+
+
+def test_a_learning_proposes_and_its_proposal_is_shown_on_the_agents_page(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\n')
+    told = world.assignments.tell(AssignmentTell(name="hr-1", text="x", birth=Birth(role="hr", owner="agent:lead")))
+    world.assignments.propose('instructions = "Tu testes."\n', "Il oubliait les tests.", Caller("session", told.session))
     d = client.get("/agents/lead").json()
     assert [x["owner"] for x in d["learnings"]] == ["agent:lead"]
     [p] = d["proposals"]
     assert (p["assignment_name"], p["changes"], p["version"], p["decision"]) == ("hr", ["instructions"], True, "")
     assert '+instructions = "Tu testes."' in p["diff"] and p["session"]["name"] == "hr-1"
-    assert client.post("/agents/lead/learn", json={"among": "version", "last": 0}).status_code == 422
-    assert client.post("/agents/ghost/learn", json={}).status_code == 404
-    (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes vite."\n')
-    assert client.post("/agents/lead/learn", json={}).status_code == 409  # nothing born of its version now
 
 
 def test_an_agents_page_counts_the_comparison_and_its_route_gives_it(world, client):
@@ -131,7 +147,9 @@ def test_the_director_accepts_a_proposal_its_file_written_or_refuses_it(world, c
     agents.mkdir(exist_ok=True)
     (agents / "lead.toml").write_text('instructions = "Tu mènes."\n')
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
-    hr = Caller("session", client.post("/agents/lead/learn", json={"among": "all"}).json()["session"])
+    hr = Caller(
+        "session", world.assignments.tell(AssignmentTell(name="hr-1", text="x", birth=Birth(role="hr", owner="agent:lead"))).session
+    )
     first = world.assignments.propose('instructions = "Tu testes."\n', "Les tests.", hr)
     second = world.assignments.propose('instructions = "Tu relis."\n', "La relecture.", hr)
     r = client.post(f"/agents/lead/proposals/{second.id}/refuse")

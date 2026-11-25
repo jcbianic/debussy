@@ -72,7 +72,8 @@ PUT  /agents/{id}/title                                     the Director writes 
                                                             its key (404 for an agent with no file, 422 for a value or a file that cannot be edited so)
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
-                                                            (ADR 0042, D8): a learning born; 409 when there is nothing to read
+                                                            (ADR 0042, D8): what it opens is another brick's (`learning_router`);
+                                                            404 an unknown agent; 409 nothing to read, or a refusal of what opens
 POST /agents/rewordings                                     the Director has a draft reworded by an agent (ADR 0081): an assignment owned by
                                                             `reword:<surface>`, one session each; 409 paused, 422 a blank draft or a bad surface
 GET  /agents/rewordings/{session}                           its proposal (working, held, done, failed): the ledger alone, polled while it works;
@@ -114,7 +115,6 @@ from debussy.agent import (
     DocumentList,
     DocumentRead,
     Installed,
-    Learning,
     LibrarySkill,
     NewPersona,
     PersonaView,
@@ -372,10 +372,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def drop_persona(word: str) -> Response:
         bricks().assignments.personas.drop(word, DIRECTOR)
         return Response(status_code=204)
-
-    @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
-    def learn(id: str, body: Learning) -> Told:
-        return bricks().assignments.learn(id, body, DIRECTOR)
 
     @r.post("/agents/rewordings", response_model=Told, status_code=201)
     def reword(body: Rewording) -> Told:

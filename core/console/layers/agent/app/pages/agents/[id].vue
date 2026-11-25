@@ -24,7 +24,7 @@ const { ready, data, error, refresh: refreshPage } = useAgent(id);
 const missions = useAgentMissions(id, computed(() => tab.value === "assignments"));
 const delegations = useAgentDelegations(id, computed(() => tab.value === "delegations"));
 const refresh = async () => { await refreshPage(); await Promise.all([missions.reload(), delegations.reload()]); };   // the light answer and the tab open; one not open is read again when it is
-const learning = useAgentLearning(id, async () => { await refresh(); showTab("learning"); });
+const learning = useAgentLearning(id);
 const decision = useAgentDecision(id, refresh);
 const role = useAgentTitle(id, refresh);
 const editingRole = ref(false);

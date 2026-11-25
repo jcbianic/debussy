@@ -248,26 +248,52 @@ def learnt(world):
     return world
 
 
-def test_learn_starts_a_learning_of_the_agent_on_the_assignments_the_director_chooses(world, cli):
+SELF = """
+[board]
+name = "Auto-amélioration"
+self = true
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+"""
+
+
+def hr_of(world, id="lead"):
+    """A learning born as the path `hr` once did (before card 168): what `propose`, `accept` and `refuse` still read, until the path goes."""
+    return world.assignments.tell(AssignmentTell(name="hr-1", text="x", birth=Birth(role="hr", owner=f"agent:{id}")))
+
+
+def test_learn_opens_a_card_of_the_own_board_on_the_assignments_the_director_chooses(world, cli):
     learnt(world)
+    world.define("own", SELF)
     r = cli("agent", "learn", "--name", "lead", "--among", "last", "--last", "1")
-    assert (r.exit_code, r.output) == (0, "learning hr-1 started\n")
-    brief = world.sessions.get("hr-1").messages[0].body
-    assert "ses 1 dernières affectations" in brief and "lead-7" in brief
+    assert (r.exit_code, r.output) == (0, "learning card 1 « Apprendre : lead » on Auto-amélioration\n")
+    assert "ses 1 dernières affectations" in world.cards.get("1").card.brief
+    shown = cli("card", "show", "--id", "1").output
+    assert "learns lead (lead)" in shown
+    assert cli("agent", "learn", "--name", "lead", "--among", "all").exit_code == 3  # one is open
     assert cli("agent", "learn", "--name", "lead", "--among", "some").exit_code == 2
     assert cli("agent", "learn").exit_code == 2
 
 
-def test_learn_is_refused_inside_a_session(world, cli):
+def test_learn_is_refused_without_an_own_board_and_inside_a_session(world, cli):
     learnt(world)
+    r = cli("agent", "learn", "--name", "lead")
+    assert r.exit_code == 3 and "self = true" in r.output
+    world.define("own", SELF)
     lead = world.sessions.get("lead-7").session.id
     r = cli("agent", "learn", "--name", "lead", env={"DEBUSSY_SESSION_ID": lead})
     assert r.exit_code == 3 and "seul le Directeur" in r.output
+    assert world.cards.list().cards == []
 
 
 def test_propose_reads_the_file_on_stdin_or_from_a_path_inside_a_learning_and_show_prints_it(world, cli, tmp_path):
     learnt(world)
-    cli("agent", "learn", "--name", "lead", "--among", "all")
+    hr_of(world)
     hr = {"DEBUSSY_SESSION_ID": world.sessions.get("hr-1").session.id}
     r = cli("agent", "propose", "--file", "-", "--why", "Il oubliait les tests.", env=hr, input='instructions = "Tu testes."\n')
     assert r.exit_code == 0, r.output
@@ -293,7 +319,7 @@ def test_propose_is_refused_outside_a_learning_and_says_what_is_missing(world, c
 
 def test_accept_writes_the_agents_file_and_refuse_writes_nothing_the_directors_acts(world, cli):
     learnt(world)
-    cli("agent", "learn", "--name", "lead", "--among", "all")
+    hr_of(world)
     hr = {"DEBUSSY_SESSION_ID": world.sessions.get("hr-1").session.id}
     for text in ('instructions = "Tu testes."\n', 'instructions = "Tu relis."\n'):
         assert cli("agent", "propose", "--file", "-", "--why", "x", env=hr, input=text).exit_code == 0

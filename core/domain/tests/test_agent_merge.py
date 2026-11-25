@@ -3,7 +3,7 @@ transaction, and the source's file goes. Through `Assignments`, on the world's l
 
 import pytest
 
-from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Learning
+from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -107,7 +107,7 @@ def test_a_source_with_no_file_is_allowed(world):
 def test_decided_proposals_and_learnings_follow_the_agent(world):
     files(world, SRC, DST, "hr")
     rest(world, born(world, "w-1"))
-    world.assignments.learn(SRC, Learning(among="last", last=5))
+    world.assignments.birth("learning", Birth(role="hr", owner=f"agent:{SRC}"))
     learning = world.assignments.owned(f"agent:{SRC}").assignments[0]
     world.ledger.db.execute(
         "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why, decision, decided_at) VALUES (?, ?, 't', 'f', 'w', 'refused', 't')",
@@ -275,7 +275,7 @@ def test_a_post_src_holds_is_refused_and_listed(world):
 def test_an_undecided_proposal_is_refused_and_numbered(world):
     files(world, SRC, DST, "hr")
     rest(world, born(world, "w-1"))
-    world.assignments.learn(SRC, Learning(among="last", last=5))
+    world.assignments.birth("learning", Birth(role="hr", owner=f"agent:{SRC}"))
     learning = world.assignments.owned(f"agent:{SRC}").assignments[0]
     world.ledger.db.execute(
         "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why) VALUES (?, ?, 't', 'f', 'w')", (SRC, learning.id)

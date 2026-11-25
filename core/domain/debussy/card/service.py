@@ -3,6 +3,8 @@ its verbs:
 
   create(req, caller)           a new card: its title, brief, board and first state; the journal's first line says who created it;
                                 its board's handler started for it, if the board gives one
+  learn(agent, req, caller)     an agent made to learn: a card of the instance's own board, `learning_brief` its brief, the agent kept on it;
+                                one open per agent (ADR 0042, D8)
   arm(req, caller)              a new card armed from an issue of one of its board's groups: its title and text the issue's, which
                                 it keeps; an issue arms one card not archived at most
   armable(board, group)         the issues of one of a board's groups, read on GitHub now, each with the card armed from it
@@ -95,7 +97,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, Learning, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
@@ -362,6 +364,23 @@ class Cards:
         ref = d.issue_ref(source.repository, found.number)
         title = clipped_title(found.title) or ref
         return self._add(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref), req.type, caller)
+
+    def learn(self, agent: str, req: Learning, caller: Caller = DIRECTOR) -> CardView:
+        """The agent `agent` made to learn from the assignments `req` chooses (ADR 0042, D8): a card of the instance's own board
+        (`Boards.own`), at the type it is born in, asked by the Director, its brief `Assignments.learning_brief` (data only), its handler
+        started, the agent kept on it (`learns`). The Director's act alone; refused without a board `self` (NO_SELF_BOARD) and while a
+        card of that agent's learning is open (LEARNING); the refusals of `learning_brief` pass as they are (UNKNOWN, NOTHING)."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
+        if not (board := self._boards.own()):
+            raise refused(
+                "NO_SELF_BOARD",
+                "l'instance n'a pas de board self : un apprentissage est une carte de ce board ; "
+                "déclarez `self = true` dans le `boards/<id>.toml` d'un board",
+            )
+        brief = self._agents.learning_brief(agent, req)
+        title = clipped_title(f"Apprendre : {self._agents.agent_names([agent])[agent]}")
+        return self._add(CardEntry(title, "", brief=brief, board=board, requester=caller, learns=agent), "", caller)
 
     def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
         self._own(key, caller)
@@ -1684,7 +1703,8 @@ class Cards:
             found = self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, limit=limit, offset=offset, by=by)
             total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids)
             names, boards = self._names(c.requester for c in found), self._board_names([*(c.board for c in found), board])
-        shown = CardListing(cards=[self._card(c, names, boards) for c in found], total=total)
+        learned = self._learned(found)
+        shown = CardListing(cards=[self._card(c, names, boards, learned) for c in found], total=total)
         if board:
             shown.board_name, shown.state_label = boards[board], label
         if activity:
@@ -1927,10 +1947,10 @@ class Cards:
         awaited = {c.id: cycles.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: cycles.cards.waiting(facts[c.id]) for c in found}
         spoke = self._spoke(found, facts, cycles) if cycles.cards.watched else {}
-        boards = self._board_names([board])
+        boards, learned = self._board_names([board]), self._learned(found)
         placed = {
             c.id: PlacedCard(
-                card=self._card(c, names, boards),
+                card=self._card(c, names, boards, learned),
                 title_provisional=j.provisional(titles.get(f"card:{c.id}")),
                 activity=self._activity(
                     c,
@@ -2831,6 +2851,8 @@ class Cards:
         cycles = None
         if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
             raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
+        if c.learns and (other := self._learning_open(c.learns)):
+            raise refused("LEARNING", f"une carte d'apprentissage de cet agent est ouverte : la carte {other}")
         if c.board:
             cycles = self._cycle_for(c.board)
             t = cycles.cards.type(type.strip())
@@ -2905,11 +2927,29 @@ class Cards:
                 found[id] = id
         return found
 
-    def _card(self, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None) -> CardView:
-        return CardView.of(c, names, boards if boards is not None else self._board_names([c.board]))
+    def _card(
+        self, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None, agents: Mapping[str, str] | None = None
+    ) -> CardView:
+        return CardView.of(c, names, boards if boards is not None else self._board_names([c.board]), agents or self._learned([c]))
+
+    def _learned(self, found: Iterable[CardEntry]) -> dict[str, str]:
+        """The names of the agents the cards make learn, once for all of them (the lock is not held); no ask when none does."""
+        ids = {c.learns for c in found if c.learns}
+        return self._agents.agent_names(ids) if ids else {}
 
     def _view(self, c: CardEntry) -> CardView:
         return self._card(c, self._names([c.requester]))
+
+    def _learning_open(self, agent: str) -> int:
+        """The number of a card not archived that makes `agent` learn and has not ended (its board says so; one that does not read
+        counts as open), 0 when none; inside the caller's transaction."""
+        for c in self._store.learning(agent):
+            try:
+                if not self._cycle_for(c.board).cards.outcome(c.state):
+                    return c.id
+            except DomainError:
+                return c.id
+        return 0
 
     @staticmethod
     def _handed(c: CardEntry, key: Sequence[str] | None, off: Mapping[str, str]) -> str:

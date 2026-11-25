@@ -1,6 +1,6 @@
 # ADR 0042 — L'agent est une identité ; il tient des postes, qui lui donnent des affectations
 
-**Statut** : accepté (2026-11-10) ; amendé par l'ADR 0071 (D7, D10 : plus de `reports_to`, plus d'arbre ni de constellation) ; amendé par l'ADR 0096 (D2 : l'affectation ne garde plus la persona) ; amendé par l'ADR 0091 (D10 : une page Agents à une seule vue ; D1 : la clé `[persona] title`) ; amendé par l'ADR 0067 (D1 : plus de complément `[agents.<id>]` ; D4 : plus de fonction de l'agent, le type d'un poste se lit à la clé qui le déclare) ; amendé le 2026-11-10 (D2 : ce qui fait une version ; ce qui n'est pas décidé : la priorité
+**Statut** : accepté (2026-11-10) ; amendé le 2026-11-24, carte 168 (D8 : un apprentissage est une carte du board self) ; amendé par l'ADR 0071 (D7, D10 : plus de `reports_to`, plus d'arbre ni de constellation) ; amendé par l'ADR 0096 (D2 : l'affectation ne garde plus la persona) ; amendé par l'ADR 0091 (D10 : une page Agents à une seule vue ; D1 : la clé `[persona] title`) ; amendé par l'ADR 0067 (D1 : plus de complément `[agents.<id>]` ; D4 : plus de fonction de l'agent, le type d'un poste se lit à la clé qui le déclare) ; amendé le 2026-11-10 (D2 : ce qui fait une version ; ce qui n'est pas décidé : la priorité
 par fonction, le seuil lu au lancement d'un run ; ce qui suit, 8 : la piste d'un agent RH), avec le Directeur. Tranché avec le Directeur, question par question, dans l'exploration
 `docs/research/agents-identites-et-organisation.md` (ses mots : « une identité, ce serait un nom et un visage […], un set de
 permissions, des instructions, et puis un type d'affectation » ; « ce qu'on a défini préalablement comme agent serait une affectation
@@ -105,10 +105,12 @@ Master. Celle des **agents** est la ligne de leurs départements : `reports_to` 
 peut **déléguer** (aux agents sous lui), et rien d'autre pour l'instant. Un agent qui tient des postes sur deux boards a un chef par
 poste, et un seul dans sa ligne. Le **département** est une étiquette sur l'agent, qui groupe l'organisation pour le Directeur.
 
-**D8. L'agent n'apprend que si le Directeur le lui demande.** Il n'a aucune mémoire d'une affectation à l'autre (ADR 0028 D1). Le
-Directeur seul, depuis la page de l'agent, lui demande de relire celles de ses affectations qu'il choisit (depuis sa version, les
-dernières, toutes) : une affectation de l'agent les lit et propose une nouvelle version de son fichier, une décision du Directeur.
-Ni l'agent au-dessus, ni un rythme ne le lancent.
+**D8 (amendée le 2026-11-24, carte 168). L'agent n'apprend que si le Directeur le lui demande, et sa leçon est une carte du board de
+l'instance.** Il n'a aucune mémoire d'une affectation à l'autre (ADR 0028 D1). Le Directeur seul, depuis la page de l'agent ou
+`debussy agent learn`, choisit les affectations à relire (depuis sa version, les dernières, toutes) ; sa demande ouvre une carte du board
+self, à son nom, au type d'accueil du board, son brief ces affectations et leurs versions, des données (`Cards.learn`, `cards.learns`).
+Le handler propose au cadrage le diff de `agents/<id>.toml` ; la leçon entre par la PR que le Directeur fusionne. Une seule carte
+d'apprentissage ouverte par agent ; sans board self, refus. Ni l'agent au-dessus, ni un rythme ne la lancent.
 
 **D9. Les agents d'un poste se comparent sur les affectations de ce poste**, à travail égal : leur issue, leur coût (celui de l'arbre de
 leurs sessions, délégations comprises : un orchestrateur qui délègue beaucoup ne doit pas paraître bon marché), leur durée, les

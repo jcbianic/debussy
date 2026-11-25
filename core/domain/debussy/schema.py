@@ -187,6 +187,7 @@ MIGRATIONS: tuple[str, ...] = (
     queue.SCHEMA_V12,  # 97. jobs_owner: the jobs of a card's sessions read by an index, for its timeline (card 108)
     journal.SCHEMA_V3,  # 98. journal_kind: the lines of some kinds read by an index, a page filtered by kind (ADR 0070, D3; card 116)
     agent.SCHEMA_V12,  # 99. assignments.outcome: how a conversation was closed, done or dropped (ADR 0092, card 125)
+    card.SCHEMA_V22,  # 100. cards.learns: the agent a card makes learn, fixed at its birth (card 168)
 )
 
 

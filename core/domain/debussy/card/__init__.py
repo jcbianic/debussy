@@ -10,6 +10,8 @@ another brick, an extension):
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
     cards.demand("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
                                                                        # decision may carry it (`Decide.ask`), a new card too (`NewCard.ask`): the board judges the entry
+    cards.learn("lead", Learning(among="all"), caller)               # an agent made to learn: a card of the instance's own board, `learning_brief` its brief,
+                                                                       # the agent kept (`learns`, ADR 0042, D8); one open at a time, refused without a board `self`
     cards.arm(Arm(board="self", group="backlog", issue=12), caller)    # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all); ids=[3, 5]: only those numbers
     cards.search("#99", limit=8)                   # what a palette or a mention proposes: the cards of every board by number, title or brief (case and accents ignored), the exact number first, the archived last; the ledger alone
@@ -54,7 +56,7 @@ another brick, an extension):
     wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's handler is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V21               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V22               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -96,6 +98,7 @@ from debussy.card.store import (
     SCHEMA_V19,
     SCHEMA_V20,
     SCHEMA_V21,
+    SCHEMA_V22,
 )
 from debussy.card.views import (
     AgentWork,
@@ -222,6 +225,7 @@ __all__ = [
     "SCHEMA_V20",
     "SCHEMA_V21",
     "AgentWork",
+    "SCHEMA_V22",
     "Answer",
     "Answered",
     "Answers",

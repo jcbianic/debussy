@@ -191,12 +191,12 @@
       "discuss": "En discuter avec le steward",
       "discussHint": "Rien n'est modifié ; une décision devient une demande suivie à part.",
       "learn": "Apprendre de ses missions",
-      "learnHint": "L'agent RH relit ses missions et propose un changement."
+      "learnHint": "Ouvre un suivi dans l'instance : un agent y relit ses missions et propose un changement."
     },
     "learn": {
       "title": "Apprendre de ses missions",
-      "submit": "Lancer",
-      "help": "L'agent RH relit les missions choisies et propose une nouvelle version de son fichier. Rien ne change sans vous : la proposition attend votre décision.",
+      "submit": "Ouvrir",
+      "help": "Votre demande ouvre un suivi dans l'instance, où vous êtes mené : un agent y relit les missions choisies et propose une nouvelle version du fichier. Rien ne change sans votre décision.",
       "among": "Les missions à relire",
       "howMany": "Combien",
       "howManyHelp": "les plus récentes, de 1 à 100",

@@ -60,7 +60,7 @@ def brief(id: str, name: str, file: str, chosen: Sequence[tuple[d.Listed, int]],
     if file.strip():
         lines += ["```toml", file.rstrip("\n"), "```"]
     else:
-        lines += ["L'instance ne lui écrit pas de fichier : il est générique, sans instructions. Ton fichier le déclarera."]
+        lines += ["L'instance ne lui écrit pas de fichier : il est générique, sans instructions."]
     lines += ["", f"## Les affectations à relire ({len(chosen)})", ""]
     for a, version in chosen[:SHOWN]:
         e = a.entry

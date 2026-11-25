@@ -1,6 +1,7 @@
 """service: `Assignments`, the deep module of the Agent brick. Its table and the sessions it starts sit behind its verbs:
 
-  learn(id, req, caller)     the Director asks an agent to learn from the assignments `req` chooses: a learning born (`learning.py`)
+  learning_brief(id, req)    what a learning of an agent is told: its file now and the assignments `req` chooses (`learning.py`);
+                             what is opened of it is a brick above's (ADR 0042, D8)
   converse(id, text, caller) the Director talks with an agent, in its conversations (`talk-<id>`…): an assignment of its role owned by the
                              Director, working in the instance's repository (ADR 0050); the Director's act, not while paused
   propose(file, why, caller) a learning's session proposes the file of the agent it studies, kept for the Director to decide
@@ -449,13 +450,10 @@ class Assignments:
             a = self._resolve(name.strip(), birth, role, caller, launch, kept)
             return self._view(a)
 
-    def learn(self, id: str, req: Learning, caller: Caller = DIRECTOR) -> Told:
-        """The agent `id` asked to learn from its assignments (ADR 0042, D8): a learning born, an assignment of `hr` owned by
-        `agent:<id>`, in the instance's folder, its first session told what the agent is now and the assignments `req` chooses. The
-        Director's act alone: refused to a session (neither the agent above nor a rhythm launch it). Refused when there is nothing
-        to read; NOT_FOUND for an agent nobody declares and no assignment plays."""
-        if caller.kind != "director":
-            raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
+    def learning_brief(self, id: str, req: Learning) -> str:
+        """What a learning of the agent `id` is told (ADR 0042, D8): its file now and the assignments `req` chooses, with their versions,
+        as data only. INVALID for a bad id; NOT_FOUND for an agent nobody declares and no assignment plays; refused (NOTHING) when
+        there is nothing to read. The ledger is read under the lock, the files outside it."""
         d.checked_agent(id)
         with self._lock:
             held = self._store.listed(role=id, archived=None)
@@ -470,15 +468,7 @@ class Assignments:
                 f"aucune affectation de {id!r} à relire"
                 + (" n'est née de sa version d'aujourd'hui : relisez les dernières, ou toutes" if held else ""),
             )
-        brief = learning.brief(id, self._persona_name(id), self._file(id), chosen, req.among, req.last)
-        birth = Birth(
-            role=learning.HR,
-            owner=learning.owner(id),
-            title=f"Apprendre : {self._persona_name(id)}",
-            cwd=str(self._agents.parent) if self._agents is not None else "",
-            brief=brief,
-        )
-        return self.tell(AssignmentTell(birth=birth), caller)
+        return learning.brief(id, self._persona_name(id), self._file(id), chosen, req.among, req.last)
 
     def reword(self, req: Rewording, caller: Caller = DIRECTOR) -> Told:
         """A draft the Director asks an agent to reword (ADR 0081): an assignment of the agent the word `reword` names (its file, else the

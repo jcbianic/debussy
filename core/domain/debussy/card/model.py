@@ -100,6 +100,7 @@ class CardEntry:
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
     brief_files: str = ""  # the names its media keeps the files of its brief under, one per line (ADR 0080), fixed at birth
+    learns: str = ""  # the agent it makes learn (ADR 0042, D8), the id, fixed at birth; empty: none
 
 
 @dataclass(frozen=True)

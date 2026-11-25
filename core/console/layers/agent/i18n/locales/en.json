@@ -191,12 +191,12 @@
       "discuss": "Discuss with the steward",
       "discussHint": "Nothing is changed; a decision becomes a request followed apart.",
       "learn": "Learn from its missions",
-      "learnHint": "The HR agent reads its missions again and proposes a change."
+      "learnHint": "Opens a follow-up in the instance: an agent reads its missions again and proposes a change there."
     },
     "learn": {
       "title": "Learn from its missions",
-      "submit": "Launch",
-      "help": "The HR agent reads the chosen missions again and proposes a new version of its file. Nothing changes without you: the proposal waits for your decision.",
+      "submit": "Open",
+      "help": "Your request opens a follow-up in the instance, where you are led: an agent reads the chosen missions again and proposes a new version of the file. Nothing changes without your decision.",
       "among": "The missions to read again",
       "howMany": "How many",
       "howManyHelp": "the most recent, from 1 to 100",

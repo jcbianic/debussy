@@ -63,6 +63,7 @@
       }
     },
     "rail": {
+      "learns": "Makes {name} learn",
       "jobs": {
         "list": "Live jobs of the card",
         "queued": "queued #{place} · {span}"

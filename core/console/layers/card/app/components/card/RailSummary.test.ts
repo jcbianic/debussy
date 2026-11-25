@@ -23,6 +23,15 @@ test("it says what the card does and since when, where it is on its course, and 
   assert.equal(find("[data-test=rail-action]"), null);   // nothing waits for the Director
 });
 
+test("a card that makes an agent learn says which, and its name leads to the agent's page; any other says nothing", async () => {
+  const learns = detail("running", { card: { id: 1, archived_at: null, state: "build", learns: "e3vfdd", learns_name: "Bach" } as never });
+  const { find } = await mount(RailSummary, { detail: learns, links: {}, now: NOW });
+  assert.match(find("[data-test=card-learns]")!.textContent!, /Fait apprendre\s*Bach/);
+  assert.match(find("[data-test=card-learns] a")!.getAttribute("href")!, /\/e3vfdd$/);
+  const plain = await mount(RailSummary, { detail: detail("running", { card: { id: 1, archived_at: null, state: "build", learns: "", learns_name: "" } as never }), links: {}, now: NOW });
+  assert.equal(plain.find("[data-test=card-learns]"), null);
+});
+
 test("what it awaits is said, and its gesture opens the tab where it is decided and unfolds the verdict band", async () => {
   const awaits = detail("awaits", { awaited: [{ label: "Verdict de cadrage", deposits: [{ type: "framing" }] }] as never, groups: [{ label: "", types: [{ type: "framing", label: "Le cadrage", form: "file", count: 1, open: 0, versions: [] }] }] as never });
   const { find, emitted } = await mount(RailSummary, { detail: awaits, links: {}, now: NOW });

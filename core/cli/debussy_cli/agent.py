@@ -32,7 +32,7 @@
         its own cost and its delegations' (by agent delegated to: how many, cost, mean, share);
         how many runs its resolved assignments took: mean, median and a bar per number of runs
     debussy agent learn --name ID [--among version|last|all] [--last N] [--json]
-        the Director asks an agent to learn from its assignments: a learning born, an assignment of `hr` that reads them
+        the Director asks an agent to learn from its assignments: what it opens, and where it is followed, is learning.py's
     debussy agent talk --id ID [--steward] [--conversation N] [--new] [--json] TEXT…
         the Director says something to any agent declared, in one of its conversations (by default the newest not archived), which
         acts in the instance's repository with its own tools; prints `<outcome> <name> run <n>`. With --steward, to the instance's
@@ -55,7 +55,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import typer
 
@@ -73,16 +73,16 @@ from debussy.agent import (
     AssignmentView,
     Delegation,
     DocumentList,
-    Learning,
     NewAgent,
     Tallied,
 )
 from debussy.kernel.errors import invalid
-from debussy_cli import skill, wiring
+from debussy_cli import learning, skill, wiring
 from debussy_cli.common import Json, caller_of, duration, guarded, named, output, read_text
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 agents.add_typer(skill.agent_skill, name="skill")
+agents.command("learn")(learning.learn)
 app = typer.Typer(help="Assignments: a role held for an owner, played by sessions. List them, read one.", no_args_is_help=True)
 
 Name = Annotated[str, typer.Option("--name", "--id", help="An assignment: its name, or its key (assignment:3).")]
@@ -460,27 +460,6 @@ def proposal(p: AgentProposal) -> str:
     return f"proposal {p.id}  by {p.assignment_name} ({p.assignment})  {p.proposed_at}  {makes}  {DECIDED[p.decision]}" + "".join(
         f"\n  {x}" for x in (f"! {p.error}" if p.error else "", *p.why.splitlines()) if x
     )
-
-
-@agents.command("learn")
-@guarded
-def learn(
-    name: AgentId = "",
-    among: Annotated[
-        Literal["version", "last", "all"],
-        typer.Option(help="Which assignments it reads: those born of its version now, the last ones (--last), or all."),
-    ] = "version",
-    last: Annotated[int, typer.Option(min=1, max=100, help="How many of the last ones.")] = 5,
-    as_json: Json = False,
-) -> None:
-    """Ask an agent to learn from its assignments (ADR 0042, D8): a learning is born, an assignment of `hr` owned by the agent, which
-    reads the assignments chosen and proposes a new version of its file for the Director to accept or refuse. The Director's act:
-    refused inside a session."""
-    if not name.strip():
-        raise invalid("AGENT", "donnez un agent : --name <id>")
-    debussy = wiring.debussy()
-    told = debussy.assignments.learn(name.strip(), Learning(among=among, last=last), caller_of(debussy))
-    output(told, as_json, lambda t: f"learning {t.name} {t.outcome}")
 
 
 @agents.command("talk")

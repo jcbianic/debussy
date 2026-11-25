@@ -67,8 +67,8 @@ Its interface is this package, and nothing else may be imported from outside the
     PostWork(scope=, post=, holders=[PostHolder(…)], owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
                               a post's work as a brick above says it: what the agents of the post compare on
 
-    assignments.learn("lead", Learning(among="last", last=5))   # the Director asks an agent to learn from its assignments (ADR 0042,
-                                  # D8): a learning born, an assignment of `hr` owned by `agent:lead`, told what lead is and what it did
+    assignments.learning_brief("lead", Learning(among="last", last=5))   # what a learning of an agent is told (ADR 0042, D8): its file now and the
+                                  # assignments chosen, data only; what is opened of it is a brick above's
     assignments.reword(Rewording(draft="…", surface="brief-form", about="ticket:7"))   # the Director asks an agent to reword a draft (ADR 0081):
                                   # an assignment of the agent `reword` names, owned by `reword:brief-form`, archived by `report` once its run ended
     assignments.reworded(session)   # its proposal: working, held, done with its text, failed with why (the ledger alone)
