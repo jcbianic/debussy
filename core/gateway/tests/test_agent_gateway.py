@@ -425,6 +425,49 @@ def test_the_avatars_a_source_offers_are_listed_seen_and_pulled_over_http(world,
     assert client.post("/avatars/pull", json={"avatars": ["bach.png"]}).status_code == 409
 
 
+def test_the_personas_a_source_offers_are_pulled_with_their_avatar_then_replaced_or_kept_over_http(world, demo, tmp_path):
+    client = demo
+    png, farrenc = b"\x89PNG\r\n\x1a\nf", 'name = "Farrenc"\nface = "avatars/farrenc.png"\npersonality = "Rigoureuse."\n'
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "avatars").mkdir(parents=True)
+    (root / "personas").mkdir()
+    (root / "avatars" / "farrenc.png").write_bytes(png)
+    (root / "personas" / "farrenc.toml").write_text(farrenc)
+
+    def commit() -> None:
+        subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], check=True)
+
+    commit()
+    fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
+    world.assignments.personas = type(world.assignments.personas)(
+        world.folder.parent, tmp_path / "rt", names=world.assignments.agent_names, fetch=fetch
+    )
+    client.post("/skills/sources", json={"source": "acme/templates"})
+    [one] = client.get("/personas/offered").json()
+    assert (one["word"], one["state"], one["personality"]) == ("farrenc", "offered", "Rigoureuse.")
+    assert client.get("/personas/farrenc/upstream").text == farrenc and client.get("/personas/ghost/upstream").status_code == 404
+    assert client.post("/personas/pull", json={"words": ["ghost"]}).status_code == 404
+    assert client.post("/personas/pull", json={"words": ["farrenc"], "version": "0000000"}).status_code == 409  # MOVED
+    assert client.post("/personas/pull", json={"words": ["farrenc"]}).json() == ["farrenc"]
+    assert client.get("/avatars/farrenc.png").content == png and not (world.folder.parent / "cast.toml").exists()
+    assert client.post("/personas/pull", json={"words": ["farrenc"]}).status_code == 409  # EXISTS
+    [mine] = client.get("/personas").json()
+    assert (mine["state"], mine["source"], mine["update"]) == ("pulled", "acme/templates", "")
+    assert client.post("/personas/farrenc/keep").status_code == 409  # nothing changed upstream
+    (root / "personas" / "farrenc.toml").write_text(farrenc.replace("Farrenc", "Farrenc II"))
+    commit()
+    client.post("/skills/sources/update", json={"source": ""})
+    [wait] = [a for a in client.get("/instance/upkeep").json()["attention"] if a["kind"] == "template_changed"]
+    assert (wait["count"], wait["names"]) == (1, ["farrenc"])
+    assert client.get("/personas/farrenc/upstream").text.startswith('name = "Farrenc II"')
+    assert client.post("/personas/farrenc/replace").status_code == 204
+    assert client.get("/personas").json()[0]["name"] == "Farrenc II" and not (world.folder.parent / "cast.toml").exists()
+
+
 def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_as_shown_over_http(world, demo, tmp_path):
     client = demo
     from debussy.agent import Avatars, remember_commands

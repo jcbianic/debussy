@@ -2,7 +2,7 @@
 // and again after each act. The sources' usage (« Utilisés »: it reads the sessions' streams) is read on demand, `readUsage`, by the tab that
 // shows it, and again after each act once it has been. A refusal of the brick stays in `failure`.
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
-import type { AgentListing } from "../utils/assignments";
+import type { AgentListing, PersonaView } from "../utils/assignments";
 import type { LibrarySkill, SkillDetail, SkillSource } from "../utils/agentSkills";
 
 export function useLibrary() {
@@ -21,9 +21,11 @@ export function useLibrary() {
 
   const avatars = useAsyncData<AvatarView[]>("library-avatars", () => api.avatars(), { server: false, lazy: true });
 
+  const personas = useAsyncData<PersonaView[]>("library-personas", () => api.offeredPersonas(), { server: false, lazy: true });
+
   const templates = useAsyncData<TemplateView[]>("library-templates", () => api.templates(), { server: false, lazy: true });
 
-  const again = () => Promise.all([catalogue.refresh(), sources.refresh(), avatars.refresh(), templates.refresh(), ...(asked ? [usage.refresh()] : [])]);
+  const again = () => Promise.all([catalogue.refresh(), sources.refresh(), avatars.refresh(), personas.refresh(), templates.refresh(), ...(asked ? [usage.refresh()] : [])]);
   /** Returns true when the act went through. */
   async function act(fn: () => Promise<unknown>): Promise<boolean> {
     if (!(await run(fn))) return false;
@@ -47,7 +49,7 @@ export function useLibrary() {
   }
 
   return {
-    catalogue: catalogue.data, sources: sources.data, agents: agents.data, usage: usage.data, reading, readUsage, avatars: avatars.data, templates: templates.data, preview,
+    catalogue: catalogue.data, sources: sources.data, agents: agents.data, usage: usage.data, reading, readUsage, avatars: avatars.data, personas: personas.data, templates: templates.data, preview,
     /** The agent the last pull made, by its id (the screen offers to cast a persona on it; nothing is cast): empty until a pull went through. */
     pulledAgent,
     pullAgent: (word: string, source: string, version: string, pins: Record<string, string> = {}) =>
@@ -59,6 +61,10 @@ export function useLibrary() {
     uninstall: (agent: string, name: string) => act(() => api.uninstall(agent, [name])),
     pull: (names: string[]) => act(() => api.pull(names)),
     pullAvatars: (names: string[]) => act(() => api.pullAvatars(names)),
+    /** A persona is pulled with its avatar, at one version; nothing of the cast is written. */
+    pullPersonas: (words: string[]) => act(() => api.pullPersonas(words)),
+    replacePersona: (word: string) => act(() => api.choosePersona(word, "replace")),
+    keepPersona: (word: string) => act(() => api.choosePersona(word, "keep")),
     upgrade: (names: string[]) => act(() => api.upgrade(names)),
     replace: (name: string) => act(() => api.chooseAvatar(name, "replace")),
     keep: (name: string) => act(() => api.chooseAvatar(name, "keep")),

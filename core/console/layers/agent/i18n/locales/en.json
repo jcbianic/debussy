@@ -334,14 +334,17 @@
       "kindAvatars": "Avatars ({n})",
       "kindAgents": "Agents ({n})",
       "kind": "Which kind",
-      "moreKinds": "Other kinds"
+      "moreKinds": "Other kinds",
+      "kindPersonas": "Personas ({n})",
+      "updatesPersonas": "Personas changed in their source: replace your file or keep it. The cast does not move."
     },
     "library": {
       "skills": "{n} skill | {n} skills",
       "avatars": "{n} avatar | {n} avatars",
       "agents": "{n} agent | {n} agents",
       "unplug": "Unplug",
-      "noSource": "No source plugged in."
+      "noSource": "No source plugged in.",
+      "personas": "{n} persona | {n} personas"
     },
     "skillPage": {
       "reading": "Reading the skill…",
@@ -449,12 +452,13 @@
       "pull": "Pull {what}",
       "close": "Close without pulling anything",
       "pullFrom": "Pull from {source}",
-      "help": "A Git repository: “owner/repo” or its address; or one of its folders: “owner/repo/folder”, or its GitHub address (…/tree/main/folder). Each SKILL.md it holds is a skill it offers, each image of its avatars/ folder an avatar; nothing is given to an agent at this step.",
+      "help": "A Git repository: “owner/repo” or its address; or one of its folders: “owner/repo/folder”, or its GitHub address (…/tree/main/folder). Each SKILL.md it holds is a skill it offers, each image of its avatars/ folder an avatar, each file of its personas/ folder a persona; nothing is given to an agent at this step.",
       "placeholder": "owner/repo, owner/repo/folder, or https://…",
       "library": "The source",
       "pulledHelp": "Pulling a skill or an avatar pins it to its version in library.toml; you can pull others later.",
       "nothing": "It offers nothing the instance does not already have.",
-      "agents": "The agents it offers are seen and pulled from the catalogue (kind Agents), after their screen."
+      "agents": "The agents it offers are seen and pulled from the catalogue (kind Agents), after their screen.",
+      "withAvatar": "with its avatar"
     },
     "persona": {
       "change": "Change persona",
@@ -475,6 +479,14 @@
       "pulledNote": "A persona pulled from a source: « Replace » will overwrite your changes.",
       "free": "free",
       "associate": "Cast a persona on it"
+    },
+    "libraryPersonas": {
+      "pulled": "Pulled",
+      "own": "The instance's",
+      "offered": "To pull",
+      "moved": "changed in its source",
+      "personality": "Personality",
+      "none": "No persona: plug a source that offers some."
     }
   }
 }

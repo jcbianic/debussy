@@ -4,7 +4,7 @@
 onze décisions ci-dessous (D9 à D11 et le remplacement de D6 viennent de la correction du Directeur après validation, le 2026-11-22). **Étend** l'ADR 0077 (tirer, épingler, faire sien : aux avatars et aux agents d'un dépôt, plus seulement aux
 skills). **Amende** l'ADR 0067, D4 (un agent tiré d'un dépôt ne porte pas de ligne `template`, sa provenance est sa ligne du lockfile) et
 l'ADR 0076 (la provenance d'un agent tiré d'un dépôt n'est plus un mot dans son fichier). Amendé (D12, 2026-11-24, carte 167) : le tirage d'un
-agent épingle les skills qu'une source branchée offre.
+agent épingle les skills qu'une source branchée offre ; (D3, D4, 2026-11-25, carte 167, T5) la sorte `persona`, tirée avec son avatar.
 
 ## Le contexte
 
@@ -26,10 +26,14 @@ s'exécuterait dans la console, le risque que le cadrage a déjà écarté pour 
 
 **D3. Le lockfile s'appelle `library.toml`.** Une table par sorte : `[[source]]`, `[[skill]]`, `[[avatar]]`, `[[agent]]`. L'ancien
 `skills.toml` est encore lu pendant une version, puis migré à la première écriture (`library.toml` l'emporte si les deux existent).
+*Amendé le 2026-11-25, carte 167 (ADR 0096) :* `[[persona]]` entre dans la liste, **en dernier** (les tables d'un fichier existant ne bougent pas). Une
+persona se tire **avec son avatar**, chacun avec sa ligne, à la même version, alors que l'agent, lui, ne tire jamais son visage (D6 ne change pas).
 
 **D4. La ligne d'un template se comporte comme celle d'un skill fait sien.** Elle dit d'où vient le fichier (`source`, `path`, `version`)
 et sert de point de départ pour repérer une mise à jour (ADR 0077, D3). Elle survit au débranchement de la source, et le fichier de
-l'instance reste la référence : Debussy n'y touche jamais de lui-même.
+l'instance reste la référence : Debussy n'y touche jamais de lui-même. *Étendu le 2026-11-25, carte 167 (ADR 0096) :* la même règle vaut pour un
+choix de l'instance, qui n'est jamais écrit dans un fichier tiré ; un tirage ne crée donc aucune ligne de `cast.toml`, et « Remplacer » ou « Garder » une
+persona ne l'ouvre pas.
 
 **D5. Garder un avatar avance la version de sa ligne, sans toucher au fichier.** Sinon le signal ne s'éteindrait jamais. Ce n'est pas
 « ignorer une version », que l'ADR 0077 écarte pour les skills : la version d'une ligne d'avatar dit la dernière version amont que le

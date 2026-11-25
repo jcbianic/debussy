@@ -334,14 +334,17 @@
       "kindAvatars": "Avatars ({n})",
       "kindAgents": "Agents ({n})",
       "kind": "Quelle sorte",
-      "moreKinds": "Autres sortes"
+      "moreKinds": "Autres sortes",
+      "kindPersonas": "Personas ({n})",
+      "updatesPersonas": "Personas changées dans leur source : remplacez votre fichier ou gardez-le. La distribution ne bouge pas."
     },
     "library": {
       "skills": "{n} skill | {n} skills",
       "avatars": "{n} avatar | {n} avatars",
       "agents": "{n} agent | {n} agents",
       "unplug": "Débrancher",
-      "noSource": "Aucune source branchée."
+      "noSource": "Aucune source branchée.",
+      "personas": "{n} persona | {n} personas"
     },
     "skillPage": {
       "reading": "Lecture du skill…",
@@ -449,12 +452,13 @@
       "pull": "Tirer {what}",
       "close": "Fermer sans rien tirer",
       "pullFrom": "Tirer de {source}",
-      "help": "Un dépôt Git : « owner/repo » ou son adresse ; ou l'un de ses dossiers : « owner/repo/dossier », ou son adresse GitHub (…/tree/main/dossier). Chaque SKILL.md qu'il contient est un skill qu'il propose, chaque image de son dossier avatars/ un avatar ; rien n'est donné à un agent à cette étape.",
+      "help": "Un dépôt Git : « owner/repo » ou son adresse ; ou l'un de ses dossiers : « owner/repo/dossier », ou son adresse GitHub (…/tree/main/dossier). Chaque SKILL.md qu'il contient est un skill qu'il propose, chaque image de son dossier avatars/ un avatar, chaque fichier de son dossier personas/ une persona ; rien n'est donné à un agent à cette étape.",
       "placeholder": "owner/repo, owner/repo/dossier, ou https://…",
       "library": "La source",
       "pulledHelp": "Tirer un skill ou un avatar l'inscrit à sa version dans library.toml ; vous pourrez en tirer d'autres plus tard.",
       "nothing": "Elle ne propose rien que l'instance n'ait déjà.",
-      "agents": "Les agents qu'elle propose se voient et se tirent depuis le catalogue (sorte Agents), après leur écran de confiance."
+      "agents": "Les agents qu'elle propose se voient et se tirent depuis le catalogue (sorte Agents), après leur écran de confiance.",
+      "withAvatar": "avec son avatar"
     },
     "persona": {
       "change": "Changer de persona",
@@ -475,6 +479,14 @@
       "pulledNote": "Une persona tirée d'une source : « Remplacer » écrasera vos changements.",
       "free": "libre",
       "associate": "Lui associer une persona"
+    },
+    "libraryPersonas": {
+      "pulled": "Tirée",
+      "own": "De l'instance",
+      "offered": "À tirer",
+      "moved": "a changé dans sa source",
+      "personality": "Personnalité",
+      "none": "Aucune persona : branchez une source qui en offre."
     }
   }
 }

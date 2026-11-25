@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { PersonaView } from "../../utils/assignments.ts";
 import PersonaPick from "./PersonaPick.vue";
 
-const p = (word: string, name: string, agent = "", agent_name = ""): PersonaView => ({ word, name, face: "", personality: "", agent, agent_name });
+const p = (word: string, name: string, agent = "", agent_name = ""): PersonaView => ({ word, name, face: "", personality: "", agent, agent_name, state: "own", source: "", version: "", update: "" });
 const personas = [p("farrenc", "Farrenc", "lead", "Farrenc"), p("clara", "Clara"), p("ravel", "Ravel", "other", "Ravel-le-chef")];
 
 test("it offers the current persona, the free ones and none; a persona another agent plays is dimmed with that agent's name and cannot be chosen", async () => {

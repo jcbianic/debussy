@@ -41,6 +41,14 @@ GET  /personas; POST /personas                              the instance's perso
                                                             personality}`, its word drawn from the name (201, 422)
 PUT  /personas/{word}; DELETE /personas/{word}              one rewritten (404 for an unknown word); one removed (204; 409 HELD while an agent plays it)
 POST /personas/{word}/rename                                `{to}`: the file renamed and its line rewritten in one act (409 EXISTS, nothing changed)
+GET  /personas/offered                                      the personas a plugged source offers, with the name and the personality read in its copy, `pulled`
+                                                            or `own` when the instance has that word (`PersonaView`; files read, shown never polled)
+POST /personas/pull                                         `{words, version}` pulls each persona with its avatar, at one version, its lines `[[persona]]` and
+                                                            `[[avatar]]` written and `cast.toml` never opened; each answered by its word (404 a word no source
+                                                            offers, 422 a face the source does not offer, 409 EXISTS or MOVED when `version`, the one shown, moved)
+POST /personas/{word}/replace, /personas/{word}/keep        the Director chooses, as for an avatar: the source's file written over the instance's (its new face
+                                                            pulled) and the line moved, or only the line moved; the cast is left as it is (204; 409 CURRENT)
+GET  /personas/{word}/upstream                              the file as the source holds it, text, to read beside the instance's (404 for a word no source offers)
 GET  /avatars                                               every avatar a source offers and the instance has pulled (`AvatarView`); POST /avatars/pull
                                                             `{avatars}` pulls them, each answered by its name (404 a name no source offers, 422 no raster
                                                             image or over 2 MiB, 409 when `avatars/<name>` is there)
@@ -159,6 +167,11 @@ class Names(BaseModel):
 
 class AvatarNames(BaseModel):
     avatars: list[str]
+
+
+class PersonaPull(BaseModel):
+    words: list[str]
+    version: str = ""  # the short id of the version the screen showed
 
 
 class TemplatePull(BaseModel):
@@ -321,6 +334,26 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/personas", response_model=list[PersonaView])
     def list_personas() -> list[PersonaView]:
         return bricks().assignments.personas.list()
+
+    @r.get("/personas/offered", response_model=list[PersonaView])
+    def offered_personas() -> list[PersonaView]:
+        return bricks().assignments.personas.offered()
+
+    @r.post("/personas/pull", response_model=list[str])
+    def pull_personas(body: PersonaPull) -> list[str]:
+        return bricks().assignments.personas.pull(body.words, DIRECTOR, body.version)
+
+    @r.get("/personas/{word}/upstream", response_class=Response, responses={200: {"content": {"text/plain": {}}}})
+    def persona_upstream(word: str) -> Response:
+        return Response(bricks().assignments.personas.upstream(word), media_type="text/plain; charset=utf-8")
+
+    @r.post("/personas/{word}/replace", status_code=204, response_class=Response)
+    def replace_persona(word: str) -> None:
+        bricks().assignments.personas.replace(word, DIRECTOR)
+
+    @r.post("/personas/{word}/keep", status_code=204, response_class=Response)
+    def keep_persona(word: str) -> None:
+        bricks().assignments.personas.keep(word, DIRECTOR)
 
     @r.post("/personas", response_model=PersonaView, status_code=201)
     def create_persona(body: NewPersona) -> PersonaView:

@@ -720,7 +720,8 @@ class NewAgent(BaseModel):
 
 class PersonaView(View):
     """A persona of the instance (`personas/<word>.toml`, ADR 0096): its `word` (its identity), name, face and personality, and the agent
-    that plays it (`agent`, its id, and `agent_name`, what a person reads; both empty for a free persona)."""
+    that plays it (`agent`, its id, and `agent_name`, what a person reads; both empty for a free persona). `state` says where it comes from:
+    `own`, `pulled` (with its `source`, `version` and `update`, as an avatar's) or, offered by a library, `offered` (T5)."""
 
     word: str
     name: str
@@ -728,6 +729,10 @@ class PersonaView(View):
     personality: str = ""
     agent: str = ""
     agent_name: str = ""
+    state: str = "own"  # `own`, `pulled` from a library (its line `[[persona]]`) or `offered` by one, not pulled yet
+    source: str = ""
+    version: str = ""  # the short id of the version a pulled persona is at
+    update: str = ""  # the short id of the version its source holds when the file differs there
 
 
 class Migrated(View):

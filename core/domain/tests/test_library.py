@@ -35,6 +35,27 @@ def test_an_avatar_pulled_during_a_skill_download_leaves_both_lines(tmp_path: Pa
     assert [p.name for p in avatars.lines()] == ["moon.png"]
 
 
+def test_a_persona_table_is_read_and_written_and_the_others_keep_their_order_and_bytes(tmp_path: Path) -> None:
+    up = _up(tmp_path)
+    palette = '[[palette]]\nname = "dusk"\nsource = "o/r"\npath = "palettes/dusk.toml"\nversion = "' + "b" * 40 + '"\n'
+    avatar = '[[avatar]]\nname = "moon.png"\nsource = "o/r"\npath = "x/moon.png"\nversion = "' + "a" * 40 + '"\n'
+    (tmp_path / "library.toml").write_text(f'[[source]]\nsource = "o/r"\n\n{avatar}\n{palette}')
+    before = (tmp_path / "library.toml").read_text()
+    personas = _open(up, "persona")
+    personas.edit(lambda refs, lines: (refs, [*lines, _line("farrenc")]))
+    text = (tmp_path / "library.toml").read_text()
+    assert [p.name for p in personas.lines()] == ["farrenc"]
+    assert avatar in text and palette in text
+    _open(up, "skill").edit(lambda refs, lines: (refs, [*lines, _line("tdd")]))  # the others follow it, in the order of the kinds
+    text = (tmp_path / "library.toml").read_text()
+    assert (
+        text.index("[[skill]]") < text.index("[[avatar]]") < text.index("[[palette]]") < text.index("[[persona]]")
+    )  # a new kind goes last
+    _open(up, "skill").edit(lambda refs, lines: (refs, []))
+    personas.edit(lambda refs, lines: (refs, []))
+    assert (tmp_path / "library.toml").read_text().strip() == before.strip()
+
+
 def test_a_table_no_kind_names_survives_a_write(tmp_path: Path) -> None:
     up = _up(tmp_path)
     (tmp_path / "library.toml").write_text('[[futur]]\nname = "x"\nrang = 3\n\n[[source]]\nsource = "o/r"\n')

@@ -77,6 +77,32 @@ fichier d'agent, un avatar ni `library.toml`.
 - Une persona tirée peut être modifiée ici : c'est un écart volontaire que « Remplacer » écrasera ; le formulaire le dit.
 - Après le tirage d'un agent, la Bibliothèque propose « Lui associer une persona » (un lien vers `/agents/<id>?persona=pick`) et n'associe rien.
 
+## La sorte `persona` de la Bibliothèque (carte 167, T5)
+
+Une source offre des personas dans son dossier `personas/` (un fichier `<mot>.toml` chacune). La brique Agent déclare la sorte (ADR 0093, D2 :
+le mot est un `KIND` du module, la sorte est **copiée**, 64 Kio au plus) et `Personas` la tire, avec les mêmes verbes que l'avatar.
+
+- **Voir avant de tirer.** `Personas.offered()` lit dans la copie de la source le nom et la personnalité de chaque persona : la personnalité
+  entre dans la consigne d'un agent, elle se lit donc avant le tirage. C'est l'écran de confiance d'une persona, sans verbe d'aperçu.
+- **Tirer avec son avatar.** `Personas.pull(mots, appelant, version)` vérifie chaque fichier par la grammaire de `persona_of`. Son `face` doit
+  être `avatars/<fichier>` offert par **la même source** (sinon `BAD_PERSONA`, rien n'est tiré) et une image raster. Le fichier s'écrit à
+  `personas/<mot>.toml` (`EXISTS` s'il est là : rien n'est écrasé), l'avatar s'il manque à l'instance (celui de l'instance est gardé s'il y
+  est), puis les lignes `[[persona]]` et `[[avatar]]`, **à la même version**. Une `version` donnée (celle de l'écran) qui a bougé donne `MOVED`.
+  Toutes les vérifications passent avant la première écriture.
+- **`cast.toml` n'est jamais ouvert** par le tirage, par « Remplacer » ni par « Garder » : la règle de cet ADR (aucun choix de l'instance n'est
+  écrit dans un fichier tiré) a pour pendant qu'un tirage n'écrit aucune ligne de distribution. Une persona tirée est libre jusqu'à ce que le
+  Directeur l'associe.
+- **Remplacer / Garder.** Comme pour un avatar : « Remplacer » écrit le fichier de la source sur celui de l'instance (le nouveau `face`, s'il
+  manque, est tiré à la même version) et avance la ligne ; « Garder » avance la ligne et laisse le fichier. La distribution est intacte
+  octet pour octet, et le nouveau nom s'affiche partout à la lecture suivante.
+- **Renommer, retirer.** Renommer une persona tirée déplace le `name` de sa ligne (le `path` dans la source ne change pas) ; la retirer retire
+  sa ligne, l'avatar reste. `PersonaView` dit `state` (`own`, `pulled`, `offered`), `source`, `version` et `update`.
+- **Le signal** « la source a bougé » d'une persona tirée passe par l'item `template_changed` de l'attention, dont `names` compte aussi les
+  personas (leurs mots).
+- Côté surface : `GET /personas/offered`, `POST /personas/pull`, `POST /personas/{mot}/replace|keep`, `GET /personas/{mot}/upstream` ;
+  `debussy instance personas list|pull|upgrade|keep` ; la sorte Personas du catalogue, l'onglet Mises à jour et la boîte « Brancher une
+  source » de la page Bibliothèque.
+
 ## La migration (carte 167, T4)
 
 `debussy instance personas migrate [--json]` (`Personas.migrate`, le Directeur seul : `DIRECTOR` depuis une session) fait passer à la

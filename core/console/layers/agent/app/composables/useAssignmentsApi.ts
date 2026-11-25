@@ -50,6 +50,10 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   drop: (skills: string[]) => gateway<string[]>("/api/skills/drop", { method: "POST", body: { skills } }),
   /** The avatars the sources offer and the instance has pulled; some pulled (404: no source offers it, 422: no raster image or over 2 MiB, 409: it is there already): the names. */
   avatars: () => gateway<AvatarView[]>("/api/avatars"),
+  /** The personas the sources offer, each `own`, `pulled` or `offered` with its `update` (the file is read in the copy: shown, never polled); some pulled with their avatar at the version shown (404 a word no source offers, 422 a face the source lacks, 409 it is there or the source moved); one pulled that changed in its source replaced or kept (the cast is never touched; 409 when it did not). */
+  offeredPersonas: () => gateway<PersonaView[]>("/api/personas/offered"),
+  pullPersonas: (words: string[], version = "") => gateway<string[]>("/api/personas/pull", { method: "POST", body: { words, version } }),
+  choosePersona: (word: string, choice: "replace" | "keep") => gateway<unknown>(`/api/personas/${encodeURIComponent(word)}/${choice}`, { method: "POST" }),
   /** The agent templates (the package's and the sources'), what pulling one would write and grant (written nowhere), and the pull of exactly that version (404, 409 MOVED or already pulled, 422 a file no agent or a command the CLI lacks). */
   templates: () => gateway<TemplateView[]>("/api/templates"),
   previewTemplate: (word: string, source: string) => gateway<AgentPreview>(`/api/templates/${encodeURIComponent(word)}/preview`, { query: { source } }),

@@ -217,6 +217,7 @@ class Assignments:
             home,
             names=lambda ids: self.agent_names(ids),
             has_file=lambda id: agents is not None and (agents / f"{id}.toml").is_file(),
+            upstream=upstream,
         )  # who plays each agent: `cast.toml` and `personas/` (ADR 0096)
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock

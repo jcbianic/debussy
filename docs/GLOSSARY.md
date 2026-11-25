@@ -371,7 +371,7 @@ French: *agent*.
 _Avoid_: Role (the former word, ADR 0067), identity, worker, bot, subagent (Claude Code's)
 
 **Persona**:
-Who plays an **agent**: a name, a face (an **avatar**) and a personality, in one file of the instance, `personas/<word>.toml`, whose identity is its word, never an emitted id (ADR 0096, ADR 0076). One agent at a time. An agent plays no persona of its own file any more: the persona of the day is the one the **distribution** gives it, at each display and each launch, whatever its assignments were born under. An agent with none is shown by its title, its template's word, or « agent sans nom », and speaks without « Tu t'appelles » nor personality. French: *persona*.
+Who plays an **agent**: a name, a face (an **avatar**) and a personality, in one file of the instance, `personas/<word>.toml`, whose identity is its word, never an emitted id (ADR 0096, ADR 0076). One agent at a time. An agent plays no persona of its own file any more: the persona of the day is the one the **distribution** gives it, at each display and each launch, whatever its assignments were born under. An agent with none is shown by its title, its template's word, or « agent sans nom », and speaks without « Tu t'appelles » nor personality. A persona can be **pulled** from a **source** (its line `[[persona]]` of `library.toml`), with its avatar, at the same version; the pull writes nothing in the distribution, and « Replace » or « Keep » on an update leaves it as it is (ADR 0096). French: *persona*.
 _Avoid_: Role, character, identity, profile
 
 **Distribution** (*distribution*):
@@ -382,7 +382,7 @@ _Avoid_: Casting, binding, assignment (an agent's work, ADR 0042)
 The instance's: everything it owes to the outside, written in `library.toml` (committed; `skills.toml` is read one more version, then migrated).
 It is made of **sources** and of **pulled lines**, and a **kind** is declared by whoever owns the thing (ADR 0093). A **source** is a Git repository (`owner/repo`), or one folder of it
 (`owner/repo/<folder>`, on its default branch), that the instance plugs in: it offers, it gives nothing. A **pulled line** is one thing
-taken from a source at a commit, a `[[skill]]`, an `[[avatar]]` or an `[[agent]]`, with its source, its path there and its `version`; the
+taken from a source at a commit, a `[[skill]]`, an `[[avatar]]`, an `[[agent]]` or a `[[persona]]`, with its source, its path there and its `version`; the
 file is downloaded into the runtime, or, for an avatar or an agent, written in the instance. **Upstream** is the mechanism that keeps the
 copies of the sources, the lines and their versions; it is a module of its own, `debussy.library`, which names no brick (ADR 0093). An **update** is a newer version of what a line pulled, which the Director reads and
 applies, in the **Library** page of the console (`/library`: a Catalogue by kind, the Sources, the Updates; the console says *Source* for a plugged

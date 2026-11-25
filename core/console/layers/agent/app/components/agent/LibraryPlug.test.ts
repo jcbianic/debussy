@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { LibrarySkill } from "../../utils/agentSkills.ts";
+import type { PersonaView } from "../../utils/assignments.ts";
 import type { AvatarView, TemplateView } from "../../utils/library.ts";
 import LibraryPlug from "./LibraryPlug.vue";
 
@@ -28,7 +29,7 @@ test("once plugged, the skills it offers are picked and pulled; none picked clos
   await nextTick();
   assert.match(find("button[type=submit]")!.textContent!, /Tirer 1 skill/);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(emitted.pull, [[["xlsx"], []]]);
+  assert.deepEqual(emitted.pull, [[["xlsx"], [], []]]);
 });
 
 test("a library that offers nothing new, and a refusal, are said", async () => {
@@ -50,7 +51,7 @@ test("a source that offers only avatars proposes their images, ticked beside the
   await nextTick();
   assert.match(find("button[type=submit]")!.textContent!, /Tirer 1 skill · 1 avatar/);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(emitted.pull, [[["pdf"], ["liszt.jpg"]]]);
+  assert.deepEqual(emitted.pull, [[["pdf"], ["liszt.jpg"], []]]);
 });
 
 test("a source offering avatars alone is not said to offer nothing", async () => {
@@ -66,4 +67,27 @@ test("the agents a source offers are listed there, led to the catalogue, with no
   assert.match(findAll("[data-test=library-plug-agent]")[0]!.textContent!, /ravel/);
   assert.equal(findAll("[data-test=library-plug-agent] input").length, 0);
   assert.match(find("[data-test=library-plug-agents]")!.textContent!, /catalogue/);
+});
+
+const characters = [
+  { word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", personality: "", agent: "", agent_name: "", state: "offered", source: "acme/s", version: "", update: "" },
+  { word: "clara", name: "Clara", face: "", personality: "", agent: "", agent_name: "", state: "offered", source: "acme/s", version: "", update: "" },
+] as PersonaView[];
+
+test("a source that offers personas proposes them ticked beside the rest, each with its avatar, and sends their words", async () => {
+  const { find, findAll, emitted } = await mount(LibraryPlug, { open: true, plugged: "acme/s", offered: [], avatars: [], personas: characters, source: "acme/s", error: "" });
+  assert.match(findAll("[data-test=library-plug-persona]")[0]!.textContent!, /Farrenc[\s\S]*avec son avatar/);
+  assert.equal(findAll("[data-test=library-plug-persona] img")[0]!.getAttribute("src"), "/api/avatars/farrenc.png/upstream");
+  (findAll("[data-test=library-plug-persona] input")[1] as HTMLInputElement).click();
+  await nextTick();
+  assert.match(find("button[type=submit]")!.textContent!, /Tirer 1 persona/);
+  find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.pull, [[[], [], ["clara"]]]);
+});
+
+test("a source offering personas alone is not said to offer nothing", async () => {
+  const said = () => document.body.textContent!.split("ne propose rien").length;
+  const before = said();
+  await mount(LibraryPlug, { open: true, plugged: "acme/s", offered: [], avatars: [], personas: characters, error: "" });
+  assert.equal(said(), before);
 });

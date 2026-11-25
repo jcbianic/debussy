@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { PersonaView } from "../../utils/assignments.ts";
+import LibraryPersonas from "./LibraryPersonas.vue";
+
+const personas = [
+  { word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", personality: "Rigoureuse.", agent: "", agent_name: "", state: "pulled", source: "acme/s", version: "abc1234", update: "" },
+  { word: "clara", name: "Clara", face: "avatars/clara.png", personality: "Vive.", agent: "", agent_name: "", state: "offered", source: "acme/s", version: "", update: "" },
+  { word: "poulenc", name: "Poulenc", face: "", personality: "", agent: "", agent_name: "", state: "pulled", source: "acme/s", version: "abc1234", update: "def5678" },
+] as PersonaView[];
+
+test("each persona is shown by its face (the instance's when pulled, the source's while offered), its name, its state and its source", async () => {
+  const { findAll } = await mount(LibraryPersonas, { personas });
+  const [farrenc, clara, poulenc] = findAll("[data-test=library-persona]");
+  assert.equal(farrenc!.querySelector("img")!.getAttribute("src"), "/api/avatars/farrenc.png");
+  assert.equal(clara!.querySelector("img")!.getAttribute("src"), "/api/avatars/clara.png/upstream");
+  assert.equal(poulenc!.querySelector("img"), null, "no face, no image");
+  assert.match(farrenc!.textContent!, /Farrenc[\s\S]*Tirée[\s\S]*acme\/s/);
+  assert.match(clara!.textContent!, /Clara[\s\S]*À tirer[\s\S]*acme\/s/);
+  assert.ok(poulenc!.querySelector("[data-test=library-persona-update]"), "a changed file says so, the choice being in the updates");
+  assert.equal(farrenc!.querySelector("[data-test=library-persona-update]"), null);
+});
+
+test("the personality is readable before the pull, folded", async () => {
+  const { findAll } = await mount(LibraryPersonas, { personas });
+  const clara = findAll("[data-test=library-persona]")[1]!;
+  assert.match(clara.querySelector("[data-test=library-persona-personality]")!.textContent!, /Vive\./);
+  assert.equal(findAll("[data-test=library-persona]")[2]!.querySelector("[data-test=library-persona-personality]"), null);
+});
+
+test("only an offered persona is pulled, from here, by its word", async () => {
+  const { findAll, emitted } = await mount(LibraryPersonas, { personas });
+  assert.equal(findAll("[data-test=library-persona-pull]").length, 1);
+  (findAll("[data-test=library-persona-pull]")[0] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.pull, [["clara"]]);
+});
+
+test("no persona says how to get some", async () => {
+  const { find } = await mount(LibraryPersonas, { personas: [] });
+  assert.match(find("[data-test=library-personas]")!.textContent!, /Aucune persona/);
+});

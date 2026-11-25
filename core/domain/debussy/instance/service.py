@@ -152,6 +152,7 @@ class Keeper:
             update=self._runtime.last(),
             unfilled=self._upkeep.unfilled(),
             avatars=self._upkeep.avatars(),
+            personas=self._upkeep.personas(),
             miscast=self._upkeep.miscast(),
             ledger=runs.ledger,
             reads=runs.reads,

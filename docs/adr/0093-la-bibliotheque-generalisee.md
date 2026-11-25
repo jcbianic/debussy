@@ -64,6 +64,11 @@ et `runtime/skills/plugins` (l'adaptateur Claude, chez Session) restent où ils 
 `debussy library source`, puisqu'une source est commune à toutes les sortes. `skills source` reste une version comme alias caché, qui
 écrit un avis de dépréciation sur stderr ; puis il disparaît. Il n'y a pas de `debussy board pull` : la commande viendra quand un second usage la demandera.
 
+**D10. La sorte `persona`.** *Ajouté le 2026-11-25, carte 167 (ADR 0096).* La brique Agent la déclare à son `wire`, comme l'avatar : le dossier
+`personas/`, un fichier `<mot>.toml` chacune, 64 Kio au plus, **copiée** dans l'instance, sa ligne `[[persona]]` écrite en dernier dans `library.toml`.
+Le module la compte dans `offers` (`{persona: n}`) et en tient une source pour non vide ; la brique vérifie le fichier par la grammaire de
+`persona_of` et tire avec elle l'avatar que son `face` cite, offert par la même source.
+
 ## Ce qui ne change pas
 
 Les skills, avatars et agents se tirent comme avant (l'extraction ne change aucun comportement) ; la page `/library` et ses trois onglets ;

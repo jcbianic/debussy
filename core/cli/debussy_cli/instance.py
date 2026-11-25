@@ -23,6 +23,9 @@ debussy instance rename NAME
 debussy instance agents list|pull|diff|check
     the agent templates Debussy carries and the instance pulls into its agents/ (instance_agents.py)
     the avatars a plugged library offers, pulled into its avatars/ (instance_avatars.py)
+debussy instance personas list|pull|upgrade|keep
+    the personas a plugged library offers, pulled with their avatar, replaced or kept when their source moved; `cast.toml` is never touched
+    (instance_personas.py)
 debussy instance personas migrate [--json]
     the agents written before the distribution moved to `personas/` and `cast.toml`, without loss and run again with no change (instance_personas.py)
 debussy instance reload [--json]

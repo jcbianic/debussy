@@ -40,7 +40,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
-from debussy.agent import avatars, context, templates
+from debussy.agent import avatars, context, personas, templates
 from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, set_skills, skills_of
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillNeed, SkillSource
@@ -124,6 +124,7 @@ class Library:
             shared = Upstream(agents.parent / FILE if agents is not None else None, runtime / "library", fetch=fetch, refresh=refresh)
             avatars.declared(shared)
             templates.declared(shared)
+            personas.declared(shared)
         self._up = shared.declare(
             "skill",
             check=checked_skill,
