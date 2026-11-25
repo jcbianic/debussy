@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 from debussy.kernel.clock import instant, seconds, shifted
 
@@ -167,4 +168,36 @@ def stays(cards: Sequence[Sequence[Span]], states: Sequence[str], targets: Mappi
                 over=None if limit is None or not nets else sum(n > limit for n in nets),
             )
         )
+    return out
+
+
+@dataclass(frozen=True)
+class Drain:
+    """What a column that asks for it would take to empty (card 175, ADR 0078 D11): its `cards` standing in it now, its `exits` over the
+    30 days before now, and `seconds`, the cards over the exits per second, None under `DRAIN_MIN` exits (0 for an empty column)."""
+
+    column: str
+    cards: int
+    exits: int
+    seconds: int | None = None
+
+
+DRAIN_MIN = 5
+
+
+def drains(
+    cards: Sequence[Sequence[Span]], columns: Sequence[tuple[str, Sequence[str]]], stock: Mapping[str, int], now: str
+) -> list[Drain]:
+    """The drain of each of `columns` (its id and its states), over the spans of each card and the `stock` of cards in each. An exit is a
+    span in the column that a move to a state outside it closed within [now - 30 d, now): a move inside the column is none, nor is the
+    last span of a card. A column with no card is 0 s; under `DRAIN_MIN` exits, None; else the stock's share of the 30 days."""
+    since = shifted(now, -MONTH)
+    out = []
+    for column, states in columns:
+        held = set(states)
+        exits = sum(
+            1 for phases in cards for p, after in pairwise(phases) if p.state in held and after.state not in held and since <= p.end < now
+        )
+        n = stock.get(column, 0)
+        out.append(Drain(column, n, exits, 0 if n == 0 else None if exits < DRAIN_MIN else n * MONTH // exits))
     return out

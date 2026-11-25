@@ -66,6 +66,7 @@ whose grammar is this module's:
     id = "work"                         # when given, every state is in exactly one column
     label = "Travail"
     states = ["doing", "review"]
+    drain = true                        # optional: its header says how long it would take to empty it (cards in it over its exits of 30 days)
 
     [[types]]                           # the board's card types (none: the board takes no card); a card has one, the first by default,
     id = "idea"                         # which framing may change while the card's state is on the new type's path
@@ -1321,7 +1322,7 @@ class _Reader:
         seen: dict[str, str] = {}
         for i, c in enumerate(self.tables(value, "columns")):
             at = f"columns[{i}]"
-            self.keys(c, at, {"id", "label", "states"})
+            self.keys(c, at, {"id", "label", "states", "drain"})
             id = self.word(c.get("id"), f"{at}.id")
             held = tuple(
                 self.ref(x, f"{at}.states", self.state_ids, "un état du board") for x in self.items(c.get("states"), f"{at}.states")
@@ -1330,7 +1331,7 @@ class _Reader:
                 if x in seen:
                     raise self.bad(f"{at}.states", f"{x} est déjà dans la colonne {seen[x]}")
                 seen[x] = id
-            cols.append(Column(id, self.label(c.get("label"), id, f"{at}.label"), held))
+            cols.append(Column(id, self.label(c.get("label"), id, f"{at}.label"), held, self.flag(c, "drain", at)))
         self.unique([c.id for c in cols], "columns")
         if missing := [s.id for s in states if s.id not in seen]:
             raise self.bad("columns", f"chaque état est dans une colonne : {', '.join(missing)} n'est dans aucune")

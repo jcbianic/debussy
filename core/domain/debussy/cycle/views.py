@@ -96,10 +96,11 @@ class ColumnView(View):
     id: str
     label: str
     states: list[str]
+    drain: bool = False  # the column shows the time it would take to empty it (card 175)
 
     @classmethod
     def of(cls, c: d.Column) -> ColumnView:
-        return cls(id=c.id, label=c.label, states=list(c.states))
+        return cls(id=c.id, label=c.label, states=list(c.states), drain=c.drain)
 
 
 class ArtifactTypeView(View):

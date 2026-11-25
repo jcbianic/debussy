@@ -142,6 +142,7 @@ from debussy.card.views import (
     CardsOnBoard,
     CardSplit,
     CardView,
+    ColumnDrain,
     Comment,
     Commented,
     CostFamily,
@@ -1527,9 +1528,10 @@ class Cards:
         cycles, now = self._cycle_for(board), self._clock()
         since = shifted(now, -st.MONTH)
         with self._lock:
-            recent = [
-                c for c in self._store.listed(board=board, archived=None) if (c.state_at or c.created_at) >= shifted(now, -2 * st.MONTH)
-            ]
+            every = self._store.listed(board=board, archived=None)
+            mothers = set(self._store.children(c.id for c in every))  # a parent card counts for none of its sub-cards' work (ADR 0069)
+            recent = [c for c in every if (c.state_at or c.created_at) >= shifted(now, -2 * st.MONTH) and c.id not in mothers]
+            standing = Counter(c.state for c in every if c.archived_at is None and c.id not in mothers)  # whatever its age
             owners = [d.owner(c.id) for c in recent]
             journals, deposits = self._journals.of_each(owners), self._artifacts.of_each(owners)  # every card's at once, not one by one
             read = [(c, journals[d.owner(c.id)], deposits[d.owner(c.id)]) for c in recent]
@@ -1542,12 +1544,15 @@ class Cards:
         rows = st.stays(phases, [x.id for x in states], limits, now)
         label = {x.id: x.label for x in states}
         name = self._board_names([board]).get(board, board)
+        asked = [(col.id, col.states) for col in cycles.columns if col.drain]
+        stock = {col: sum(standing[s] for s in held) for col, held in asked}
         return BoardStays(
             board=board,
             board_name=name,
             since=since,
             until=now,
             states=[StateStays.of(r, label[r.state]) for r in rows],
+            drains=[ColumnDrain.of(x) for x in st.drains(phases, asked, stock, now)],
         )
 
     def _missed(self, cards: Sequence[CardEntry], cycles: Cycles | None) -> dict[int, builtins.list[str]]:
@@ -1823,6 +1828,7 @@ class Cards:
             CardColumn(
                 id=col.id,
                 label=col.label,
+                drain=col.drain,
                 states=[
                     CardsAtState(
                         state=s,

@@ -322,6 +322,7 @@ class Column:
     id: str
     label: str
     states: tuple[str, ...]
+    drain: bool = False  # the console draws the time it would take to empty it (card 175)
 
 
 def brief(a: ArtifactType) -> str:

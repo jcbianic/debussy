@@ -141,6 +141,17 @@ def test_the_stays_of_a_board_are_served_state_by_state(client, world):
     assert client.get("/cards/board/ghost/stays").status_code == 404
 
 
+def test_the_stays_serve_the_drain_of_the_columns_that_ask_for_it(client, world):
+    world.define(
+        "auto",
+        AUTO.replace('id = "review"', 'id = "review"', 1)
+        + '[[columns]]\nid = "review"\nstates = ["review"]\ndrain = true\n\n[[columns]]\nid = "delivered"\nstates = ["delivered"]\n',
+    )
+    got = client.get("/cards/board/auto/stays").json()
+    assert got["drains"] == [{"column": "review", "cards": 0, "exits": 0, "seconds": 0}]
+    assert [c["drain"] for c in client.get("/cards/board/auto").json()["columns"]] == [True, False]
+
+
 def test_the_targets_of_a_card_and_the_medians_of_a_type_are_served(client, world):
     world.define("auto", AUTO + "[targets]\ncost = { work = 2.0 }\n")
     client.post("/cards", json={"title": "T", "board": "auto"})
