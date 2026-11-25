@@ -338,3 +338,8 @@ test("the drain slot is drawn in the head of the columns that ask for it, before
   const end = [...find("[data-test=board-column-todo] .columns__head-end")!.children].map((e) => e.className);
   assert.deepEqual(end.slice(0, 2), ["slot-drain", "slot-limit"]);
 });
+
+test("a column's title carries its full name as a tooltip, for when its head cuts it short beside the drain and the limit", async () => {
+  const { find } = await mount(Columns, props());
+  assert.equal(find("[data-test=board-column-todo] header b")!.getAttribute("title"), "À faire");
+});

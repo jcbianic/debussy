@@ -46,7 +46,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
                    :folded="splitFolded(folds, b.split.parent)" @fold="emit('foldSplit', b.split.parent, !splitFolded(folds, b.split.parent))" />
     <section v-for="col in columns" :key="col.id" class="columns__column" :data-test="`board-column-${col.id}`">
       <header class="columns__head">
-        <b>{{ col.label }}</b>
+        <b :title="col.label">{{ col.label }}</b>
         <span class="columns__head-end"><slot v-if="col.drain" name="drain" :column="col" /><slot v-if="col.states.length === 1" name="limit" :state="col.states[0]!.state" /><NuxtLink v-if="stateTo && col.states.length === 1 && col.states[0]!.end && col.states[0]!.total > 0" :to="stateTo(col.states[0]!.state)" class="columns__see-all" :data-test="`board-state-all-${col.states[0]!.state}`">{{ $t('shell.columns.seeAll', { n: col.states[0]!.total }) }}</NuxtLink><span v-else class="num">{{ col.count }}</span></span>
       </header>
       <BaseSplitGroup v-for="g in groupsOf(col)" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ board, id: g.parent })" :tone="toneOf(g.parent)">

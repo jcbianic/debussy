@@ -399,7 +399,11 @@
 .stage-mark small { color: var(--sk-ink2); font-size: inherit; }
 .stage-mark .persona__face--s { flex: none; width: 18px; height: 18px; font-size: 10px; }
 .columns__head, .columns__head-end, .columns__state-head { flex-wrap: wrap; row-gap: 4px; }
-.columns__head-end { justify-content: flex-end; max-width: 100%; }
+.columns__head-end { flex: none; justify-content: flex-end; max-width: 100%; }
+/* A column's head stays on one line while its end (drain, limit, count) fits beside six characters of the title: the title gives way, cut with an ellipsis (its full name is the tooltip); only a wider end (a stage mark) wraps. */
+.columns__head > b { flex: 1 1 0; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Whatever its end holds (a drain, a limit chip, a stage mark: 24 px at most), a head is as tall as the tallest of them, so the cards of every column start at the same height. */
+.columns__head { min-height: 24px; }
 
 /* BoardStewardsPanel: the panel of a steward or a routine, the same slide-over as the Steward's, 480 px, the whole screen on a phone. */
 .stewards-panel { max-width: min(480px, 100vw); }
