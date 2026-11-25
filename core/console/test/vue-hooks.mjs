@@ -16,9 +16,10 @@ function generated(file) {
 }
 
 /** The composables a presenter may call: they have no effect (they only read the locale and bind the reader's zone and language; `emitConsoleEvent` tells the layers that listen, if any, and acts on nothing;
- * `useSidebarClaim` only writes the shell's state, which a test reads in test/nuxt.ts's `states`). A presenter's test
+ * `useSidebarClaim` only writes the shell's state, which a test reads in test/nuxt.ts's `states`; `trackCardTextSelection` only reads the browser's
+ * selection and listens on `document`, as a presenter such as base/Viewer.vue does). A presenter's test
  * gets them as Nuxt would auto-import them, from the composables' maps. */
-export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "emitConsoleEvent", "useSidebarClaim"]);
+export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "emitConsoleEvent", "useSidebarClaim", "trackCardTextSelection"]);
 
 let maps;
 /** What a .vue may name without importing it: the values of Vue and of the utils, and the components of the console; and Vue's

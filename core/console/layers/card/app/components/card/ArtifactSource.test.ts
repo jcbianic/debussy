@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { FRAMING } from "../../../test/fixtures.ts";
 import ArtifactSource from "./ArtifactSource.vue";
+import { select, textIn, unselect } from "../../../../../test/selection.ts";
 
 const LINES = ["# Cadrage", "", "- un", "- deux"];
 const sent = { text: "Pourquoi deux ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", validated: false, line: 4, anchor: "- deux" };
@@ -103,7 +104,6 @@ const write = async (find: (s: string) => Element | null, text: string) => {
 };
 const MD = ["# Cadrage", "", "Un para", "graphe.", "", "- un", "- deux"];
 const blocks = (findAll: (s: string) => Element[]) => findAll("[data-view=formatted] [data-test=source-row]");
-const plusOf = (el: Element) => el.querySelector("[data-test=source-add]")!;
 
 test("shift-click on a second « + » marks a range of lines, and the comment carries line and end_line", async () => {
   const { find, findAll, emitted } = await mount(ArtifactSource, of());
@@ -164,59 +164,49 @@ test("a note shows under the unit that holds its last line, the same in both vie
   assert.equal(asSource.find("[data-test=source-notes]")!.textContent, para.nextElementSibling!.textContent);
 });
 
-test("in the Formatted view each block and item has its « + », and the comment is emitted with the lines it takes", async () => {
-  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
-  assert.deepEqual(blocks(findAll).map((b) => [b.getAttribute("data-from"), b.getAttribute("data-to")]), [["1", "1"], ["3", "4"], ["6", "6"], ["7", "7"]]);
-  await click(plusOf(blocks(findAll)[1]!));
-  await shiftClick(plusOf(blocks(findAll)[3]!));
-  assert.equal(find("[data-test=source-span]")!.textContent, "lignes 3–7");
-  await write(find, "Du para à la fin.");
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Du para à la fin." }]]);
-});
-
 test("a file with no margin has no « + » in either view: its numbers are read, none is a gesture", async () => {
   for (const formatted of [false, true]) {
     const bare = await mount(ArtifactSource, of({ form: "link", lines: MD, formatted }));
     assert.equal(bare.find("[data-test=source-add]"), null);
     assert.equal(bare.find("[data-test=source-n]"), null);
     assert.equal(bare.find("[data-test=source-hint]"), null);
+    assert.equal(bare.findAll(".source__n").length, formatted ? 0 : 7, "the Source view reads its numbers, the Formatted one has none");
     assert.equal(bare.findAll("[data-test=source-row]").length, formatted ? 4 : 7);
     bare.unmount();
   }
 });
 
-test("both views are the same table: a gutter that says each unit's lines, a « + » on each, the same hint; only the unit's content differs", async () => {
+test("the Formatted view has no gutter and its own hint; the Source view keeps its numbers, its « + » and its hint", async () => {
   const lines = await mount(ArtifactSource, of({ lines: MD }));
   const doc = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
   assert.deepEqual(lines.findAll("[data-test=source-n]").map((n) => n.textContent!.trim()), ["1", "2", "3", "4", "5", "6", "7"]);
-  assert.deepEqual(doc.findAll("[data-test=source-n]").map((n) => n.textContent!.trim()), ["1", "3–4", "6", "7"]);
-  assert.equal(doc.findAll("[data-test=source-add]").length, 4);
-  assert.equal(doc.find("[data-test=source-add]")!.getAttribute("aria-label"), "Commenter la ligne 1");
-  assert.equal(doc.findAll("[data-test=source-add]")[1]!.getAttribute("aria-label"), "Commenter les lignes 3 à 4");
-  assert.equal(lines.find("[data-test=source-hint]")!.textContent, doc.find("[data-test=source-hint]")!.textContent);
-  assert.equal(doc.find("[data-test=source-row] h3")!.textContent, "Cadrage");   // a block drawn as markdown beside its number
+  assert.equal(lines.findAll("[data-test=source-add]").length, 7);
+  assert.equal(doc.findAll("[data-test=source-n]").length, 0);
+  assert.equal(doc.findAll("[data-test=source-add]").length, 0);
+  assert.equal(doc.find(".source__n"), null);
+  assert.deepEqual(blocks(doc.findAll).map((b) => [b.getAttribute("data-from"), b.getAttribute("data-to")]), [["1", "1"], ["3", "4"], ["6", "6"], ["7", "7"]]);
+  assert.match(lines.find("[data-test=source-hint]")!.textContent!, /cliquez sur \+/);
+  assert.equal(doc.find("[data-test=source-hint]")!.textContent, "Sélectionnez un passage pour le commenter");
+  assert.equal(doc.find("[data-test=source-row] h3")!.textContent, "Cadrage");
   assert.equal(doc.findAll("[data-test=source-row] ul li").length, 2);
-  assert.equal((doc.find("[data-test=source]") as HTMLElement).style.getPropertyValue("--sk-source-digits"), "3");
+  assert.equal((lines.find("[data-test=source]") as HTMLElement).style.getPropertyValue("--sk-source-digits"), "3");
+  assert.equal((doc.find("[data-test=source]") as HTMLElement).style.getPropertyValue("--sk-source-digits"), "");
   lines.unmount();
   doc.unmount();
 });
 
-test("in the Formatted view a number marks its block, shift-click a range, and a drag from a « + » marks the blocks it goes over and opens the field", async () => {
-  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
-  const number = (i: number) => blocks(findAll)[i]!.querySelector("[data-test=source-n]");
-  await click(number(1));
-  assert.deepEqual(findAll("[data-range]").map((b) => b.getAttribute("data-from")), ["3"]);
-  await shiftClick(number(2));
-  assert.deepEqual(findAll("[data-range]").map((b) => b.getAttribute("data-from")), ["3", "6"]);
-  assert.equal(find("[data-test=source-composer]"), null, "a number points, it opens nothing");
-  await click(number(2));
-  await press(plusOf(blocks(findAll)[0]!), "pointerdown");
-  await press(blocks(findAll)[2]!.querySelector("li")!, "pointerover");
-  await press(blocks(findAll)[2]!, "pointerup");
-  assert.equal(find("[data-test=review-form-head]")!.textContent, "Commenter les lignes 1 à 6");
-  assert.equal(blocks(findAll)[2]!.nextElementSibling?.querySelector("[data-test=source-composer]") !== null, true, "the field under the range's last block");
-  await write(find, "Le début.");
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 1, end_line: 6, quote: "# Cadrage", text: "Le début." }]]);
+test("an address #L4 brings the Formatted view to the block 3–4", async () => {
+  const seen: string[] = [];
+  const proto = Element.prototype as unknown as { scrollIntoView?: () => void };
+  const old = proto.scrollIntoView;
+  Object.defineProperty(proto, "scrollIntoView", { configurable: true, writable: true, value: function (this: Element) { seen.push(this.id); } });
+  const hash = location.hash;
+  location.hash = "#L4";
+  const { unmount } = await mount(ArtifactSource, of({ lines: MD, formatted: true }));
+  location.hash = hash;
+  proto.scrollIntoView = old;
+  assert.deepEqual(seen, ["L3"]);
+  unmount();
 });
 
 test("a click on a number marks its line, shift-click on another marks the range, and a « + » inside it opens the field on it all", async () => {
@@ -257,4 +247,108 @@ test("a pending comment is drawn as a review's, « En attente », and is edited 
   await tick();
   assert.deepEqual(emitted.amend, [[1, "À reprendre, vite.", undefined]]);
   assert.equal(find("[data-test=review-note-editing]"), null);
+});
+
+// Selecting text: a button « Commenter » near the end of the selection, in both views.
+const ask = (find: (s: string) => Element | null) => find("[data-test=source-ask]") as HTMLButtonElement | null;
+const SEL = ["# Cadrage", "", "Un para", "graphe.", "", "- un", "- deux", "- trois"];
+const cellOf = (findAll: (s: string) => Element[], from: string) => findAll("[data-view=formatted] [data-test=source-row]").find((b) => b.getAttribute("data-from") === from)!;
+
+test("a selection from the middle of a paragraph to a list item offers « Commenter les lignes 3 à 7 », and a click opens the field under that item", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  assert.equal(ask(find), null);
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 3, textIn(cellOf(findAll, "7"), "deux"), 2);
+  const button = ask(find)!;
+  assert.ok(button, "the button appears");
+  assert.match(button.textContent!, /Commenter/);
+  assert.equal(button.getAttribute("aria-label"), "Commenter les lignes 3 à 7");
+  assert.equal(find("[data-test=source-composer]"), null, "a selection alone opens nothing");
+  assert.equal(cellOf(findAll, "3").hasAttribute("data-range"), true);
+  assert.equal(cellOf(findAll, "7").contains(button), true, "the button sits in the last block touched");
+  await click(button);
+  assert.ok(find("[data-test=source-composer]"));
+  assert.equal(cellOf(findAll, "7").nextElementSibling!.contains(find("[data-test=source-composer]")), true);
+  assert.equal(ask(find), null, "the button goes once used");
+  await write(find, "Du para à l'item.");
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Du para à l'item." }]]);
+});
+
+test("the next block taken at offset 0 by a triple-click is not taken", async () => {
+  const { find, findAll } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  await select(textIn(cellOf(findAll, "1"), "Cadrage"), 0, textIn(cellOf(findAll, "3"), "Un para"), 0);
+  assert.equal(ask(find)!.getAttribute("aria-label"), "Commenter la ligne 1");
+});
+
+test("in the Source view the selection of lines 2 to 4 gives line 2, end_line 4", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: ["a", "bb", "cc", "dd", "e"] }));
+  await select(textIn(rows(findAll)[1]!, "bb"), 0, textIn(rows(findAll)[3]!, "dd"), 2);
+  await click(ask(find));
+  await write(find, "Trois lignes.");
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 2, end_line: 4, quote: "bb", text: "Trois lignes." }]]);
+});
+
+test("Escape, or a selection that ends, takes the button away", async () => {
+  const { find, findAll } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 0, textIn(cellOf(findAll, "3"), "graphe"), 3);
+  assert.ok(ask(find));
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(ask(find), null);
+  assert.equal(cellOf(findAll, "3").hasAttribute("data-range"), false);
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 0, textIn(cellOf(findAll, "3"), "Un para"), 2);
+  assert.ok(ask(find));
+  await unselect();
+  assert.equal(ask(find), null);
+});
+
+test("a selection outside the table, or in a thread, offers nothing, and neither does a file with no margin", async () => {
+  const outside = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  await select(outside.find(".source__name")!.firstChild!, 0, outside.find(".source__name")!.firstChild!, 3);
+  assert.equal(ask(outside.find), null);
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [{ ...sent, line: 4, anchor: "graphe." }] };
+  const thread = await mount(ArtifactSource, of({ deposit, lines: SEL, formatted: true }));
+  const note = thread.find("[data-test=source-note-sent]")!;
+  await select(note.firstChild!, 0, note.lastChild!, 1);
+  assert.equal(ask(thread.find), null);
+  const bare = await mount(ArtifactSource, of({ form: "link", lines: SEL, formatted: true }));
+  await select(textIn(cellOf(bare.findAll, "3"), "Un para"), 0, textIn(cellOf(bare.findAll, "3"), "graphe"), 3);
+  assert.equal(ask(bare.find), null);
+});
+
+test("the button's pointerdown is default-prevented, so the selection survives until the click", async () => {
+  const { find, findAll } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 0, textIn(cellOf(findAll, "3"), "graphe"), 3);
+  const down = new Event("pointerdown", { bubbles: true, cancelable: true });
+  ask(find)!.dispatchEvent(down);
+  assert.equal(down.defaultPrevented, true);
+});
+
+test("a mouse press on the table hides the button until the pointer is up; a touch press then pointercancel does not lock it", async () => {
+  const { find, findAll } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  const table = find("[data-view=formatted] .source__table, .source__table")!;
+  const press = (type: string, pointerType: string) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { pointerType, button: 0 }); (type === "pointerdown" ? cellOf(findAll, "3") : document).dispatchEvent(e); };
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 0, textIn(cellOf(findAll, "3"), "graphe"), 3);
+  press("pointerdown", "mouse");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(ask(find), null, "hidden while the mouse is down");
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 0, textIn(cellOf(findAll, "6"), "un"), 1);
+  assert.equal(ask(find), null, "nothing recomputed until the pointer is up");
+  press("pointerup", "mouse");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(ask(find)!.getAttribute("aria-label"), "Commenter les lignes 3 à 6");
+  assert.ok(table);
+  await unselect();
+  press("pointerdown", "touch");
+  press("pointercancel", "touch");
+  await select(textIn(cellOf(findAll, "7"), "deux"), 0, textIn(cellOf(findAll, "7"), "deux"), 2);
+  assert.ok(ask(find), "a long touch press is not blocked");
+});
+
+test("the − and + of the field adjust a range opened by selection", async () => {
+  const { find, findAll } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 0, textIn(cellOf(findAll, "6"), "un"), 1);
+  await click(ask(find));
+  assert.equal(find("[data-test=source-span]")!.textContent, "lignes 3–6");
+  await click(find("[data-test=source-grow]"));
+  assert.equal(find("[data-test=source-span]")!.textContent, "lignes 3–7");
 });

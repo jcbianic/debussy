@@ -449,6 +449,8 @@
       "span": "Lignes marquées",
       "shrink": "Une unité de moins",
       "grow": "Une unité de plus",
+      "ask": "Commenter",
+      "hintSelect": "Sélectionnez un passage pour le commenter",
       "hint": "Survolez et cliquez sur + · Maj+clic ou glisser pour une plage",
       "waiting": "{n} en attente | {n} en attente"
     },

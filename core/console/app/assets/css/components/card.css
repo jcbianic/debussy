@@ -682,17 +682,18 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
    the markdown, its number on the block's first line). Hovering a unit shows a blue square « + » astride its number (always shown on a touch
    screen); a number points, and the units marked are tinted yellow, their gutter more; the threads and the field are inserted in line, under
    their unit, on the file's quiet ground. The Source and the Formatted views are the same table: only the unit's content differs. */
-.source { --sk-source-gutter: max(52px, calc(var(--sk-source-digits, 3) * 7.3px + 24px)); align-self: stretch; margin: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
-.source__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
+.source { --sk-source-gutter: max(52px, calc(var(--sk-source-digits, 3) * 7.3px + 24px)); align-self: stretch; margin: 0; position: relative; overflow: visible; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.source__head { border-radius: var(--sk-radius) var(--sk-radius) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
 .source__name { color: var(--sk-ink); font-size: 12px; font-weight: 600; }
 .source__hint { margin-left: auto; color: var(--sk-ink3); font-size: 12px; }
 .source__table { overflow-x: auto; }
 .source__table--md { padding: 10px 0 4px; }
+.source__table--md .source__row { display: block; }
 .source__row { display: grid; grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr); align-items: baseline; }   /* the number on the first line of its unit, whatever its size */
 .source__cell { min-width: 0; }
 .source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); white-space: pre; }
 .source__table--lines .source__cell code { display: block; padding: 0 12px 0 22px; font: inherit; }
-.source__table--md .source__cell { padding: 0 20px 0 22px; font-size: 14.5px; line-height: 1.65; }   /* a block's own margins are its cell's padding: the number stays on its first line */
+.source__table--md .source__cell { padding: 0 12px; font-size: 14.5px; line-height: 1.65; }   /* a block's own margins are its cell's padding: the number stays on its first line */
 .source__table--md .source__cell:has(> .md > :is(p, pre, blockquote, .md__table, hr, [data-end])) { padding-bottom: 10px; }
 .source__table--md .source__cell:has(> .md > :is(h3, h4, h5, h6)) { padding-block: 16px 4px; }
 .source__table--md .source__row:first-child .source__cell { padding-top: 0; }
@@ -705,9 +706,13 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .source__row[data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 10%, var(--sk-raised)); }
 .source__row[data-kind="hunk"] { color: var(--sk-ink3); }
 .source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
-.source__row[data-range] { background: linear-gradient(to right, color-mix(in oklch, var(--sk-tint-yellow) 38%, transparent) var(--sk-source-gutter), color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent) var(--sk-source-gutter)); }
+.source__table--lines .source__row[data-range] { background: linear-gradient(to right, color-mix(in oklch, var(--sk-tint-yellow) 38%, transparent) var(--sk-source-gutter), color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent) var(--sk-source-gutter)); }
+.source__table--md .source__row[data-range] { background: color-mix(in oklch, var(--sk-tint-yellow) 30%, transparent); }
 .source__row[data-range] .source__n { color: var(--sk-ink); }
 .source__add { position: absolute; top: 0; right: -11px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: var(--sk-info); color: var(--sk-tint-on); font-size: 14px; cursor: pointer; opacity: 0; transform: scale(.85); transition: opacity .1s, transform .1s; }
+.source__ask { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 7px; border: 0; border-radius: 8px; background: var(--sk-info); color: var(--sk-tint-on); font: 500 12.5px/1 var(--sk-font-ui); white-space: nowrap; cursor: pointer; transform: translateX(-50%); user-select: none; box-shadow: var(--sk-elevation); }
+.source__ask b { font: 500 11.5px var(--sk-font-mono); opacity: .85; }
+.source__ask:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 .source__add:hover { transform: scale(1); }
 .source__row:hover .source__add, .source__add:focus-visible { opacity: 1; }
 @media (hover: none) { .source__add { opacity: 1; } }
