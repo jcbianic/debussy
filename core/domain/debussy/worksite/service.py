@@ -125,7 +125,7 @@ class Worksites:
                 raise refused(
                     "SERVERS",
                     f"{len(live)}/{cap} serveur{'s' if len(live) > 1 else ''} en cours : "
-                    + ", ".join(m.said(k, n, r.started, time.time()) for k, n, r in live)
+                    + ", ".join(m.said(k, n, r.started, time.time()) for k, n, r in live),
                 )
             port = _free_port()
             files.log.write_bytes(b"")
@@ -249,9 +249,7 @@ class Worksites:
         answers = alive and same and found.state == "starting" and _answers(found.port)
         due = alive and same and (answers or (found.state == "up" and now - found.checked >= m.CHECK_EVERY))
         listens = _listening(found.pid) if due else None
-        record, act = m.judge(
-            found, alive, code, answers, now, self._within, same=same, exposed=listens is not None and m.exposed(listens)
-        )
+        record, act = m.judge(found, alive, code, answers, now, self._within, same=same, exposed=listens is not None and m.exposed(listens))
         if listens is not None and record.state == "up":
             record = replace(record, checked=now)
             act = "write" if act == "none" else act

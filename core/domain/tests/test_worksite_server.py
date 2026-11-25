@@ -264,7 +264,7 @@ def test_a_server_that_listens_beyond_the_loopback_has_failed_exposed_and_is_sto
 
 
 @pytest.mark.parametrize(
-    "lines, out",
+    ("lines", "out"),
     [
         (["p4242", "f5", "n*:5173"], True),
         (["p4242", "f5", "n127.0.0.1:5173"], False),
@@ -340,7 +340,10 @@ def test_a_third_server_is_refused_and_the_refusal_names_the_two_that_live(sites
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "SERVERS")
     assert e.value.why.startswith("2/2 serveurs en cours : 12/app (0 min), 13/app (0 min)")
     assert sites.server("14", "app") == Server("app")  # nothing was launched
-    assert sites.serve("12", "app", HTTP, where(tmp_path, "12")).state in ("starting", "up")  # the one that lives is given back, even at the cap
+    assert sites.serve("12", "app", HTTP, where(tmp_path, "12")).state in (
+        "starting",
+        "up",
+    )  # the one that lives is given back, even at the cap
     sites.stop("12")
     assert sites.serve("14", "app", HTTP, where(tmp_path, "14")).state == "starting"  # a place is free again
     sites.stop("13")
