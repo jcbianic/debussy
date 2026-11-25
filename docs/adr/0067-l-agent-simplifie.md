@@ -81,3 +81,8 @@ Le même mouvement vaut pour `docs/examples/*.toml` et le board `meta` du core.
 Le format de l'agent perd `[persona]` et gagne `title` et `description` au premier niveau (hors version, hors kit). Le nom, le visage et la
 personnalité sont ceux d'une persona (`personas/<mot>.toml`) que `cast.toml` associe à l'agent. L'ancien bloc `[persona]` est lu encore une
 version, là où `cast.toml` n'a pas de ligne.
+
+## Amendement (ADR 0093, D11, carte 167, 2026-11-25)
+
+Le format de l'agent gagne `[[requires]]` : des blocs `sources = ["owner/repo", …]` qui disent où chercher ses skills. Hors version
+(`model.VERSIONED`) et hors kit, comme `template` et `department` ; l'assignation ne la garde pas (`GONE`).

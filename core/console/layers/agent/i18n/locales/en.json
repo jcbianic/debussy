@@ -436,6 +436,8 @@
       "skills": "Skills",
       "skillToPin": "{name}: to pin ({version})",
       "skillUnknown": "{name}: unknown",
+      "skillToPlug": "{name}: to plug",
+      "plug": "Plug {source}",
       "commands": "Commands cited",
       "wrong": "wrong: {why}",
       "face": "Face",

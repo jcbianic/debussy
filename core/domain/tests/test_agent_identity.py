@@ -65,6 +65,32 @@ def test_an_agent_says_its_department_and_it_does_not_change_its_version():
     assert r.kit() == Agent("satie").kit()  # where an agent sits says nothing to Claude Code
 
 
+def test_requires_is_read_and_a_bad_one_is_refused():
+    r = parse_agent("satie", {"requires": [{"sources": ["a/x", " b/y "]}, {"sources": ["c/z"]}]}, "agents/satie.toml")
+    assert r.requires == (("a/x", "b/y"), ("c/z",))
+    bads: list[object] = [
+        [],
+        {"sources": ["a/x"]},
+        [{"sources": []}],
+        [{}],
+        [{"sources": ["a/x"], "version": "1"}],
+        [{"sources": ["./here"]}],
+        [{"sources": [3]}],
+    ]
+    for bad in bads:
+        assert why({"requires": bad}).startswith("agents/lead.toml.requires")
+
+
+def test_requires_makes_no_version_and_is_not_in_the_kit():
+    plain = parse_agent("satie", {"skills": ["tdd"]}, "x")
+    asked = parse_agent("satie", {"skills": ["tdd"], "requires": [{"sources": ["a/x"]}]}, "x")
+    assert asked.kit() == plain.kit()
+    from debussy.agent.model import fingerprint
+
+    assert fingerprint(asked.kept()) == fingerprint(plain.kept())
+    assert asked.kept() == plain.kept()
+
+
 def test_a_reports_to_is_refused_saying_to_remove_it():
     error = why({"reports_to": "ravel"})
     assert ".reports_to" in error and "retirez la clé" in error and "ADR 0071" in error

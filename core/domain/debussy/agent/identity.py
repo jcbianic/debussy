@@ -16,6 +16,9 @@ refused:
     template = "hr"                          # the word of the template it was copied from (ADR 0076): where it comes from, not received, no part of its version
     owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0068)
 
+    [[requires]]                             # where to look for its skills: one of `sources` (OR), every block (AND); no version, no cascade,
+    sources = ["acme/skills", "b/skills"]    # nothing plugged by a pull (ADR 0093); no part of its version nor of its kit
+
     title = "Designer UX/UI"                 # a short line for the Director, never for the session (60 characters at most)
     description = "…"                        # a few lines for the Director, never for the session (280 at most)
 
@@ -54,6 +57,7 @@ from typing import Any
 
 from debussy.agent.model import KIND, checked_role
 from debussy.kernel.errors import DomainError, invalid
+from debussy.library import parse_source
 from debussy.session import Kit
 
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
@@ -71,6 +75,7 @@ NAME_MAX = 60
 DESCRIPTION_MAX = 280  # the persona's description, a few lines for the Director
 PERSONA_KEYS = ("name", "face", "personality", "title", "description")  # the keys of the former `[persona]`, said once
 GONE = (
+    "requires",
     "persona",
     "title",
     "description",
@@ -128,6 +133,9 @@ class Agent:
     effort: str | None = None
     harness: str | None = None  # the CLI of agent its sessions run on (`HARNESSES`); None: Claude Code (ADR 0090, D5). Makes no version
     department: str | None = None
+    requires: tuple[tuple[str, ...], ...] | None = (
+        None  # where to look for its skills: blocks of sources, ANDed, each ORed. No version, no kit
+    )
     owns: tuple[Kept, ...] | None = None  # the documents it keeps, alone to write them (ADR 0068)
     brief: str | None = None  # what its session is told first, before the data of its birth
     title: str | None = None  # a short line for the Director, never for the session (not in the kit, not in the version)
@@ -300,7 +308,21 @@ def parse(id: str, table: Any, where: str) -> Agent:
     if former := next((k for k in FORMER_KEYS if k in table), None):
         raise bad(f".{former}", FORMER_KEYS[former])
     template_of(table, where)  # a bad word is refused here too
-    known = {"instructions", "brief", "model", "effort", "harness", "owns", "persona", "template", "title", "description", *LISTS, *LINE}
+    known = {
+        "instructions",
+        "brief",
+        "model",
+        "effort",
+        "harness",
+        "owns",
+        "persona",
+        "template",
+        "title",
+        "description",
+        "requires",
+        *LISTS,
+        *LINE,
+    }
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
 
@@ -324,6 +346,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
+    requires = _requires(table["requires"], bad) if "requires" in table else None
     block = _persona(table.get("persona", {}), bad)
     title, description = _lines(table, bad)
     return Agent(
@@ -338,6 +361,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         harness=harness,
         department=department,
         owns=owns,
+        requires=requires,
         title=title,
         description=description,
         persona=block if any((block.name, block.face, block.personality)) else None,
@@ -364,6 +388,28 @@ def _lines(table: dict[str, Any], bad: Callable[[str, str], DomainError]) -> tup
         kept = value if value is not None else old.get(key)
         found.append(kept.strip() if isinstance(kept, str) and kept.strip() else None)
     return found[0], found[1]
+
+
+def _requires(value: Any, bad: Callable[[str, str], DomainError]) -> tuple[tuple[str, ...], ...]:
+    """The blocks of sources an agent's skills are looked for in: a non-empty list of tables with `sources` alone, a non-empty list of
+    references `parse_source` reads (that the source exists is not checked)."""
+    if not isinstance(value, list) or not value:
+        raise bad(".requires", 'une liste non vide de tables est attendue : [[requires]] sources = ["owner/repo"]')
+    blocks = []
+    for n, item in enumerate(value):
+        at = f".requires[{n}]"
+        if not isinstance(item, dict):
+            raise bad(at, 'une table est attendue : sources = ["owner/repo"]')
+        if unknown := sorted(set(item) - {"sources"}):
+            raise bad(f"{at}.{unknown[0]}", "clé inconnue ; un bloc ne connaît que sources")
+        sources = item.get("sources")
+        if not isinstance(sources, list) or not sources or not all(isinstance(x, str) for x in sources):
+            raise bad(f"{at}.sources", "une liste non vide de sources est attendue")
+        try:
+            blocks.append(tuple(parse_source(x).ref for x in sources))
+        except DomainError as e:
+            raise bad(f"{at}.sources", e.why) from None
+    return tuple(blocks)
 
 
 def _owns(value: Any, bad: Callable[[str, str], DomainError]) -> tuple[Kept, ...]:

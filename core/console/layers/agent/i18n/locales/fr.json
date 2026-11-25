@@ -436,6 +436,8 @@
       "skills": "Skills",
       "skillToPin": "{name} : à épingler ({version})",
       "skillUnknown": "{name} : inconnu",
+      "skillToPlug": "{name} : à brancher",
+      "plug": "Brancher {source}",
       "commands": "Commandes citées",
       "wrong": "fausse : {why}",
       "face": "Visage",

@@ -493,3 +493,36 @@ def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both
     with pytest.raises(DomainError) as e:
         t.resolve("ravel")
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT") and first in e.value.why and second in e.value.why
+
+
+@pytest.mark.parametrize(
+    ("requires", "state", "sources"),
+    [
+        ((("a/x", "b/y"),), "to_plug", ["a/x", "b/y"]),  # OR inside a block, none plugged
+        ((("acme/templates", "b/y"), ("c/z",)), "to_plug", ["c/z"]),  # AND between blocks: only the unsatisfied one
+        ((("acme/templates",),), "unknown", []),  # every block satisfied, the skill still absent
+        ((), "unknown", []),  # nothing said
+    ],
+)
+def test_a_missing_skill_is_to_plug_where_a_block_is_unsatisfied(instance, requires, state, sources):
+    [pr] = instance.assignments.skills.needs(["pr"], requires)
+    assert (pr.state, pr.sources) == (state, sources)
+
+
+def test_a_skill_a_plugged_source_offers_is_to_pin_whatever_requires_says(instance):
+    tdd, pr = instance.assignments.skills.needs(["tdd", "pr"], (("c/z",),))
+    assert (tdd.state, tdd.sources) == ("to_pin", [])
+    assert (pr.state, pr.sources) == ("to_plug", ["c/z"])
+
+
+def test_pull_with_skills_to_plug_succeeds_and_plugs_nothing(instance, remote):
+    text = (remote / "agents" / "ravel.toml").read_text() + '\n[[requires]]\nsources = ["c/z"]\n'
+    (remote / "agents" / "ravel.toml").write_text(text)
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    t = instance.assignments.templates
+    shown = t.preview("ravel", "acme/templates")
+    assert [(n.name, n.state, n.sources) for n in shown.skills_needed] == [("tdd", "to_pin", []), ("pr", "to_plug", ["c/z"])]
+    before = lock(instance)["source"]
+    t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version)
+    assert lock(instance)["source"] == before

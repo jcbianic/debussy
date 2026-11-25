@@ -119,10 +119,18 @@ def _screen(p: AgentPreview, yes: bool) -> None:
         for c in wrong:
             typer.echo(f"{p.word}: {c.command}: {c.wrong}")
         raise invalid("BAD_COMMAND", f"{len(wrong)} commande(s) citée(s) par {p.word} n'existent pas dans cette CLI : rien n'est tiré")
-    skills = ", ".join(
-        n.name + {"here": "", "to_pin": f" (to pin @{n.version})", "unknown": " (unknown: no plugged source offers it)"}[n.state]
-        for n in p.skills_needed
-    )
+
+    def say(n: Any) -> str:
+        plug = " or ".join(n.sources) + f" (debussy library source add {n.sources[0]})" if n.sources else ""
+        tail: dict[str, str] = {
+            "here": "",
+            "to_pin": f" (to pin @{n.version})",
+            "to_plug": f" (to plug: {plug})",
+            "unknown": " (unknown: no plugged source offers it)",
+        }
+        return f"{n.name}{tail[n.state]}"
+
+    skills = ", ".join(say(n) for n in p.skills_needed)
     face = (
         f"{p.face}: "
         + (

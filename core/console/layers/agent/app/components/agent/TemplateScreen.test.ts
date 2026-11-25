@@ -73,3 +73,13 @@ test("before any pull, no persona is offered", async () => {
   const { find } = await mounted();
   assert.equal(find("[data-test=screen-associate]"), null);
 });
+
+test("a skill to plug has a button per source the agent names, which emits plug(source) and pulls nothing", async () => {
+  const { find, findAll, emitted } = await mounted({ skills_needed: [{ name: "pr", state: "to_plug", source: "", version: "", sources: ["a/x", "b/y"] }] });
+  assert.match(find("[data-test=screen-skill-to-plug]")!.textContent!, /pr[\s\S]*à brancher/);
+  const buttons = findAll("[data-test=screen-plug]") as HTMLButtonElement[];
+  assert.deepEqual(buttons.map((b) => b.textContent!.trim()), ["Brancher a/x", "Brancher b/y"]);
+  buttons[0]!.click();
+  assert.deepEqual(emitted.plug, [["a/x"]]);
+  assert.equal(emitted.pull, undefined);
+});

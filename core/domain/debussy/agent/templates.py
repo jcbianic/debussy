@@ -64,7 +64,7 @@ class Skills(Protocol):
     """What a pull asks of the catalogue of skills (`Library` is it): how each skill an agent installs stands, and the pinning of those a
     plugged source offers."""
 
-    def needs(self, names: Iterable[str]) -> builtins.list[SkillNeed]: ...
+    def needs(self, names: Iterable[str], requires: Sequence[Sequence[str]] = ()) -> builtins.list[SkillNeed]: ...
 
     def pin(self, pins: Mapping[str, str], caller: Caller) -> builtins.list[str]: ...
 
@@ -167,7 +167,7 @@ class Templates:
             model=agent.model or "",
             effort=agent.effort or "",
             skills=list(agent.skills or ()),
-            skills_needed=self._library.needs(agent.skills or ())
+            skills_needed=self._library.needs(agent.skills or (), agent.requires or ())
             if self._library
             else [SkillNeed(name=n, state="unknown") for n in agent.skills or ()],
             commands=self._marked([(word, w, o) for w, o in cited(text)]),

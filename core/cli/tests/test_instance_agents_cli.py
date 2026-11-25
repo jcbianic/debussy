@@ -156,6 +156,16 @@ def test_a_pull_from_a_source_shows_the_screen_then_writes_the_text_shown_with_y
     ]
 
 
+def test_the_screen_says_where_to_plug_a_skill_nobody_offers_and_a_pull_plugs_nothing(world, monkeypatch, remote):
+    (remote / "agents" / "ravel.toml").write_text(RAVEL.replace('["tdd"]', '["tdd", "pr"]') + '\n[[requires]]\nsources = ["c/z", "d/w"]\n')
+    commit_all(remote)
+    world.assignments.skills.update("", DIRECTOR)
+    r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates")
+    assert "pr (to plug: c/z or d/w (debussy library source add c/z))" in r.output
+    assert agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes").exit_code == 0
+    assert len(tomllib.loads((world.folder.parent / "library.toml").read_text())["source"]) == 1
+
+
 def test_a_pull_from_a_source_cites_a_command_the_cli_lacks_is_refused_before_any_write(world, monkeypatch, remote, tmp_path):
     (remote / "agents" / "ravel.toml").write_text(RAVEL.replace("card show", "card shw"))
     commit_all(remote)

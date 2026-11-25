@@ -806,12 +806,14 @@ class Citation(View):
 
 class SkillNeed(View):
     """A skill an agent installs, as the catalogue stands to it (ADR 0088): `here` (the instance's, or pinned already), `to_pin` (a plugged
-    source offers it: `source` and `version`, the short id of its copy's commit, say what a pull would pin) or `unknown` (none offers it)."""
+    source offers it: `source` and `version`, the short id of its copy's commit, say what a pull would pin), `to_plug` (none offers it, and the agent
+    names `sources` to plug, one of which the Director may) or `unknown` (none offers it, nothing to plug)."""
 
     name: str
-    state: str  # here | to_pin | unknown
+    state: str  # here | to_pin | to_plug | unknown
     source: str = ""
     version: str = ""
+    sources: list[str] = []  # for `to_plug`: the sources the agent says to look in, one button each
 
 
 class AgentPreview(View):
