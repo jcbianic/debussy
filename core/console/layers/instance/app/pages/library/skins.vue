@@ -1,0 +1,53 @@
+<script setup lang="ts">
+// Orchestrator: the Skins of the Library (ADR 0093, D3 and D12), a shelf of the page Library that this layer declares (`library` in its meta: the
+// Library's selector offers it, counting the palettes and the styles the sources offer, naming no brick). Two kinds side by side, each its list and
+// its screen of trust: a palette (colours) or a style (a base and typed values) offered is seen first (written nowhere), then pulled at the version
+// shown; a pulled one is chosen in the appearance. Read when shown, never polled: useInstancePalettes and useInstanceStyles alone read and act.
+import type { PaletteOffer } from "../../utils/palettes";
+import type { StyleOffer } from "../../utils/styles";
+
+definePageMeta({
+  crumbs: [{ label: tk("instance.skins.parent"), to: "/library" }, { label: tk("instance.skins.kind") }],
+  library: { label: tk("instance.skins.kind"), order: 110, kinds: { palette: tk("instance.palettes.count"), style: tk("instance.styles.count") } },
+});
+const { t } = useI18n();
+
+/** One kind of the shelf: its offers, the one on its screen of trust, and the acts that open it and pull it. */
+function shelf<O extends { word: string; source: string; version: string }>(lib: ReturnType<typeof useInstanceCopied<O>>) {
+  const screen = shallowRef<O | null>(null);
+  const screening = ref(false);
+  const see = async (word: string, source: string) => { const shown = await lib.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };
+  const pull = async () => { if (screen.value && await lib.pull(screen.value.word, screen.value.source, screen.value.version)) screening.value = false; };
+  return { lib, screen, screening, see, pull };
+}
+const palettes = shelf<PaletteOffer>(useInstancePalettes());
+const styles = shelf<StyleOffer>(useInstanceStyles());
+const { screen: paletteScreen, screening: paletteScreening } = palettes;
+const { screen: styleScreen, screening: styleScreening } = styles;
+useHead({ title: () => t("instance.skins.kind") });
+</script>
+
+<template>
+  <AppPage>
+    <template #title>{{ t("instance.skins.kind") }}</template>
+    <template #actions>
+      <UButton to="/library" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('instance.skins.back')" data-test="library-back" />
+    </template>
+    <div class="library-skins">
+      <section class="library-skins__kind" aria-labelledby="skins-palettes" data-test="skins-palettes">
+        <h2 id="skins-palettes">{{ t("instance.palettes.kind") }}</h2>
+        <BaseNotice v-if="palettes.lib.failure.value && !paletteScreening" tone="bad" icon="i-lucide-circle-alert" data-test="library-palettes-error">{{ palettes.lib.failure.value }}</BaseNotice>
+        <InstanceLibraryPalettes v-if="palettes.lib.offers.value" :offers="palettes.lib.offers.value" :busy="palettes.lib.busy.value" @open="palettes.see" />
+        <BaseEmpty v-else>{{ t("instance.palettes.reading") }}</BaseEmpty>
+      </section>
+      <section class="library-skins__kind" aria-labelledby="skins-styles" data-test="skins-styles">
+        <h2 id="skins-styles">{{ t("instance.styles.kind") }}</h2>
+        <BaseNotice v-if="styles.lib.failure.value && !styleScreening" tone="bad" icon="i-lucide-circle-alert" data-test="library-styles-error">{{ styles.lib.failure.value }}</BaseNotice>
+        <InstanceLibraryStyles v-if="styles.lib.offers.value" :offers="styles.lib.offers.value" :busy="styles.lib.busy.value" @open="styles.see" />
+        <BaseEmpty v-else>{{ t("instance.styles.reading") }}</BaseEmpty>
+      </section>
+    </div>
+    <InstancePaletteScreen v-model:open="paletteScreening" :screen="paletteScreen" :busy="palettes.lib.busy.value" :error="paletteScreening ? palettes.lib.failure.value : ''" @pull="palettes.pull" />
+    <InstanceStyleScreen v-model:open="styleScreening" :screen="styleScreen" :busy="styles.lib.busy.value" :error="styleScreening ? styles.lib.failure.value : ''" @pull="styles.pull" />
+  </AppPage>
+</template>

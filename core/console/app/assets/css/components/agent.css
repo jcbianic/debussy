@@ -146,8 +146,10 @@
 .skills-folder { margin: 6px 0 2px; }
 .skills-folder .fold__title { font-family: var(--sk-font-mono); font-size: 12px; overflow-wrap: anywhere; }
 .skills-folder .fold__head { flex-wrap: wrap; row-gap: 4px; }
-/* The page's three tabs, counts included, are wider than a phone: the bar scrolls sideways instead of widening the page. */
-.library-tabs { max-width: 100%; overflow-x: auto; flex-shrink: 0; }
+/* The page's three tabs and its kinds (one per layer that declares one), counts included, are wider than a phone: each bar scrolls sideways
+   instead of widening the page, a kind's label kept on one line. */
+.library-tabs, .library-kinds { max-width: 100%; overflow-x: auto; flex-shrink: 0; }
+.library-kinds button { white-space: nowrap; }
 .skills-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--sk-line); border-radius: var(--sk-radius); }
 .skill-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; }
 .skill-page__main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }

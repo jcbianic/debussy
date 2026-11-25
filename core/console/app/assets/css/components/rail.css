@@ -50,8 +50,11 @@
 .rail__foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--sk-rail-line); }
 
 /* The appearance's panel, opened above its button (outside the sidebar: Nuxt UI mounts it at the root). */
-.appearance { display: grid; gap: 6px; padding: 12px 14px 14px; }
+.appearance { display: grid; gap: 6px; padding: 12px 14px 14px; max-width: calc(100vw - 16px); }
 .appearance__label { font: 600 11px var(--sk-font-label); color: var(--sk-ink2); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
-.appearance .segmented { display: flex; }
-.appearance .segmented button { flex: 1; }
+/* The choices go to the line rather than out of the screen (the palettes and the styles pulled from the Library add to the console's six):
+   the lines between them are the group's ground, seen through the gaps, across as along. */
+.appearance .segmented { display: flex; flex-wrap: wrap; gap: var(--sk-stroke); background: var(--sk-line2); }
+.appearance .segmented button { flex: 1 1 auto; }
+.appearance .segmented button + button { border-left: 0; }
 .appearance__label ~ .appearance__label { margin-top: 6px; }

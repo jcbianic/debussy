@@ -312,7 +312,7 @@
       "kindAvatars": "Avatars ({n})",
       "kindAgents": "Agents ({n})",
       "kind": "Quelle sorte",
-      "moreKinds": "Autres sortes",
+      "kindOther": "{label} ({n})",
       "kindPersonas": "Personas ({n})",
       "updatesPersonas": "Personas changées dans leur source : remplacez votre fichier ou gardez-le. La distribution ne bouge pas."
     },

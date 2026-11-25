@@ -4,7 +4,7 @@ import { test, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import zlib from "node:zlib";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5930,6 +5930,160 @@ test("the page Library, reached from the sidebar: a skill written in skills/, op
   await page.click("button[type=submit]:has-text('Supprimer son dossier')");
   await page.waitForURL(/\/library$/);
   assert.equal(existsSync(join(instance, "skills", "relecture")), false);
+});
+
+test("Library selector: each kind at the same rank, with its count; Boards reached by the keyboard; a source says its boards in words", EACH, async () => {
+  // A source plugged by hand, as `plug` leaves it: its line in library.toml, its copy in the runtime (a repository at a commit), offering a board.
+  const copy = join(tmp, "runtime", "library", "sources", "acme--templates");
+  mkdirSync(join(copy, "boards"), { recursive: true });
+  writeFileSync(join(copy, "boards/tailles.toml"), '[board]\nname = "Tailles"\n');
+  execFileSync("git", ["init", "-q", copy]);
+  execFileSync("git", ["add", "."], { cwd: copy });
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: copy });
+  writeFileSync(join(instance, "library.toml"), '[[source]]\nsource = "acme/templates"\n');
+  try {
+    await page.goto(`${BASE}/library`);
+    await hydrated();
+    const kinds = page.locator("[data-test=library-kind] button");
+    const boards = kinds.filter({ hasText: /^Boards \(1\)$/ });
+    await boards.waitFor();
+    assert.deepEqual((await kinds.allInnerTexts()).slice(0, 4), ["Skills (0)", "Avatars (0)", "Agents (0)", "Boards (1)"]);   // in one row, the three first
+    assert.equal(await page.locator("[data-test=library-kind-links]").count(), 0);   // the row « Autres sortes » is gone
+    await kinds.filter({ hasText: /^Agents/ }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await boards.evaluate((b) => b === document.activeElement), true, "Tab reaches Boards");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/library\/boards$/);
+    await page.goto(`${BASE}/library?tab=sources`);
+    assert.match(await page.locator("[data-test=library-source]").innerText(), /acme\/templates · @\w+ · 1 board\b/);
+  } finally {
+    rmSync(join(instance, "library.toml"), { force: true });
+    rmSync(copy, { recursive: true, force: true });
+  }
+});
+
+test("the Library's skins: a palette and a style pulled from /library/skins are chosen in Appearance and dress <html>; a style that no longer reads is offered no more", EACH, async () => {
+  // A source acme/templates, a repository git finds in place of github.com/acme/ (as acme/demo), offering a palette and a style, plugged as the
+  // Director does it. The palette gives the colours of Estampe (every token, both modes); the style is Partition's, its corners and its depth changed.
+  const templates = join(aside, "github", "acme", "templates");
+  const TOKENS = JSON.parse(execFileSync("uv", ["run", "python", "-c", "import json; from debussy.instance.palette import TOKENS; print(json.dumps(TOKENS))"], { cwd: core, encoding: "utf8" }));
+  const estampe = readFileSync(join(consoleDir, "app/assets/css/theme/palettes/estampe.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const tokens = (dark) => Object.fromEntries([...(new RegExp(`^html${dark ? "\\.dark" : ""}\\[data-palette="estampe"\\]\\s*\\{([^}]*)\\}`, "m").exec(estampe)?.[1] ?? "").matchAll(/--sk-([a-z0-9-]+)\s*:\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
+  const light = tokens(false), dark = { ...light, ...tokens(true) };
+  const rows = (mode) => TOKENS.map((k) => `${k} = "${mode[k]}"\n`).join("");
+  const palette = `name = "Aube"\n[light]\n${rows(light)}[dark]\n${rows(dark)}`;
+  const style = 'name = "Sobre"\nbase = "partition"\nradius = 4\npanel-radius = 4\nelevation = "flat"\ntexture = "grid"\ntexture-size = 20\n';
+  for (const [path, text] of [["palettes/aube.toml", palette], ["styles/sobre.toml", style]]) {
+    mkdirSync(dirname(join(templates, path)), { recursive: true });
+    writeFileSync(join(templates, path), text);
+  }
+  execFileSync("git", ["init", "-q", "-b", "main", templates]);
+  execFileSync("git", ["add", "."], { cwd: templates });
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "skins"], { cwd: templates });
+  const plugged = debussy("library", "source", "add", "--source", "acme/templates");
+  assert.equal(plugged.status, 0, plugged.stderr);
+  const dataset = (key) => page.evaluate((k) => document.documentElement.dataset[k], key);
+  const appearance = async (group) => {
+    if (!(await page.locator(`[data-test=appearance-${group}]`).isVisible())) await page.locator("#rail [data-test=appearance]").click();
+    return page.locator(`[data-test=appearance-${group}]`);
+  };
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
+  try {
+    await page.goto(`${BASE}/library`);
+    await hydrated();
+    const kinds = page.locator("[data-test=library-kind] button");
+    await kinds.filter({ hasText: /^Skins \(2\)$/ }).waitFor();   // its palette and its style
+    assert.equal(await kinds.filter({ hasText: /^Palettes/ }).count(), 0);
+    await page.goto(`${BASE}/library/palettes`);   // the old address leads to the shelf
+    await page.waitForURL(/\/library\/skins$/);
+    await hydrated();
+    for (const [kind, word, title] of [["palette", "aube", "Aube"], ["style", "sobre", "Sobre"]]) {
+      const row = page.locator(`[data-test=library-${kind}]`, { hasText: title });
+      await row.locator(`[data-test=library-${kind}-open]`).click();
+      await page.locator(`[data-test=${kind}-screen]`).waitFor();
+      await page.locator("[role=dialog] button[type=submit]").click();
+      await page.locator(`[data-test=${kind}-screen]`).waitFor({ state: "detached" });
+      await row.locator(`[data-test=library-${kind}-open]`).waitFor({ state: "detached" });   // pulled: nothing more to pull
+      assert.ok(existsSync(join(instance, `${kind}s`, `${word}.toml`)), `${kind}s/${word}.toml is written`);
+    }
+    await (await appearance("palette")).getByRole("button", { name: "Aube" }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.palette === "library:aube");
+    await (await appearance("style")).getByRole("button", { name: "Sobre" }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.style === "partition");   // its base dresses it, its values over it
+    const radius = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sk-radius").trim());
+    assert.equal(await radius(), "4px");
+    await page.keyboard.press("Escape");
+    await page.reload();   // the server's render has both from the first byte
+    await page.locator("#rail").waitFor();
+    assert.equal(await dataset("palette"), "library:aube");
+    assert.equal(await dataset("style"), "partition");
+    assert.equal(await radius(), "4px");
+    // The style's file no longer reads: it is offered no more, and the cookie that names it falls back to the default style.
+    writeFileSync(join(instance, "styles", "sobre.toml"), style.replace("radius = 4\n", "radius = 99\n"));
+    await page.reload();
+    await page.locator("#rail").waitFor();
+    assert.equal(await dataset("style"), "orbite");
+    assert.notEqual(await radius(), "4px");
+    const styles = await appearance("style");
+    assert.equal(await styles.getByRole("button", { name: "Sobre" }).count(), 0);
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.context().addCookies(["debussy-palette", "debussy-style"].map((name) => ({ name, value: "orbite", url: BASE })));   // the next tests begin from the default
+    debussy("library", "source", "remove", "--source", "acme/templates");
+    for (const path of [join(instance, "palettes"), join(instance, "styles"), templates]) rmSync(path, { recursive: true, force: true });
+  }
+});
+
+test("the Library pulls a board and its dependencies in one gesture: its agent, read with Bash in its grants, its skill and its avatar, its repository named", EACH, async () => {
+  // A source acme/templates, a repository of its own that git finds in place of github.com/acme/ (as acme/demo), plugged as the Director does it.
+  const templates = join(aside, "github", "acme", "templates");
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");   // one pixel
+  const developer = 'instructions = "Tu développes. Lis ta carte : `debussy card show --id 3`."\nallowed_tools = ["Bash", "Read"]\nskills = ["manage-card", "tdd"]\n\n[persona]\nname = "Developer"\nface = "avatars/vivaldi.png"\n';
+  for (const [path, text] of [
+    // the board of the templates, cut to what this test reads: generic, its team named by words, its steward and its handler the package's
+    ["boards/tailles.toml", '[board]\nname = "Tailles"\ndescription = "Trois tailles de carte."\nrecruits = ["developer"]\nsteward = { agents = "board-steward", brief = "Tu es le steward de ce board." }\n\n'
+      + '[[states]]\nid = "framing"\nlabel = "Cadrage"\n\n[[states]]\nid = "build"\nlabel = "Construction"\nfrom = ["framing"]\n\n[[states]]\nid = "delivered"\nlabel = "Livrée"\nfrom = ["build"]\nend = "success"\n\n'
+      + '[[types]]\nid = "m"\nlabel = "M"\nhandler = "card-handler"\n\n'
+      + '[[repositories]]\nid = "produit"\nrepository = ""\nrole = "le dépôt du produit"\ndefault = true\n'],   // a slot, named at the pull
+    ["agents/developer.toml", developer],
+    ["skills/manage-card/SKILL.md", "---\nname: manage-card\ndescription: Tenir sa carte.\n---\n"],
+  ]) {
+    mkdirSync(dirname(join(templates, path)), { recursive: true });
+    writeFileSync(join(templates, path), text);
+  }
+  mkdirSync(join(templates, "avatars"));
+  writeFileSync(join(templates, "avatars", "vivaldi.png"), PNG);
+  execFileSync("git", ["init", "-q", "-b", "main", templates]);
+  execFileSync("git", ["add", "."], { cwd: templates });
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: templates });
+  const plugged = debussy("library", "source", "add", "--source", "acme/templates");
+  assert.equal(plugged.status, 0, plugged.stderr);
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
+  await page.goto(`${BASE}/library/boards`);
+  await hydrated();
+  await page.locator("[data-test=library-board]", { hasText: "tailles" }).locator("[data-test=library-board-open]").click();
+  const agent = page.locator("[data-test=dependency][data-kind=agent]", { hasText: "developer" });
+  await agent.waitFor();
+  assert.deepEqual(await agent.locator("[data-test=dependency-tool]").allInnerTexts(), ["Bash", "Read"]);   // every grant in clear
+  const pull = page.locator("[role=dialog] button[type=submit]");
+  assert.equal((await pull.innerText()).trim(), "Tirer le board et ses 3 dépendances");   // developer, manage-card, vivaldi.png; tdd is only reported
+  const slot = page.locator("[data-test=screen-slot]", { hasText: "le dépôt du produit" }).locator("input");
+  assert.equal(await pull.isDisabled(), true, "closed while its slot is empty");
+  await slot.fill("acme");
+  assert.equal(await pull.isDisabled(), true, "closed while its slot is no owner/name");
+  await slot.fill("acme/app");
+  assert.equal(await pull.isDisabled(), false);
+  await pull.click();
+  await page.locator("[data-test=board-screen]").waitFor({ state: "detached" });
+  await page.locator("#rail nav a[data-test^=nav-board-]", { hasText: "Tailles" }).waitFor({ timeout: 30_000 });   // the pass registered the board
+  const agents = readdirSync(join(instance, "agents")).filter((f) => readFileSync(join(instance, "agents", f), "utf8") === developer);
+  assert.equal(agents.length, 1, "agents/ holds the agent, at the text of its source");
+  const board = readdirSync(join(instance, "boards")).map((f) => readFileSync(join(instance, "boards", f), "utf8")).find((t) => t.includes('name = "Tailles"'));
+  assert.match(board, /\[\[repositories\]\]\nid = "produit"\nrepository = "acme\/app"\n/);   // the slot named, the rest as the source wrote it
+  assert.deepEqual(readFileSync(join(instance, "avatars", "vivaldi.png")), PNG);
+  await page.goto(`${BASE}/library`);
+  await hydrated();
+  assert.match(await page.locator("[data-test=skills-row]", { hasText: "manage-card" }).innerText(), /tiré · \w{7}/);
 });
 
 // Every test before has run its pages: none left an error in the browser's console (the stop below closes them).

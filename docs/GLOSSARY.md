@@ -61,8 +61,14 @@ _Avoid_: Dashboard, back office, UI
 **Palette** and **Style**:
 The two things the console's appearance is made of, chosen apart. A **palette** is the colours (light and dark, each readable); a **style** is
 the rest: fonts, radii, density, textures. Any palette goes with any style; a browser with no choice has Orbite and the dark mode. The
-console's own, or pulled into the instance as data (`palettes/<word>.toml`, colour tokens only, no CSS: ADR 0093). Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
-_Avoid_: Skin, theme
+console's own, or pulled into the instance as data (`palettes/<word>.toml`, colour tokens only, no CSS: ADR 0093); a style is pulled as data
+too (`styles/<word>.toml`, bounded values on a console style, no CSS). Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
+_Avoid_: Theme
+
+**Skin**:
+The Library's shelf that gathers the palettes and the styles a source offers; once pulled, they are choices in the Appearance page. Not a
+kind: the palette and the style are each one, chosen apart (ADR 0093). French: *skin*.
+_Avoid_: Theme, look (a board's icon and colour)
 
 **Shortcut**:
 A key with its modifiers (`meta+k`), or two keys one after the other (`g s`), that does one of the console's commands: go to a page,
@@ -399,7 +405,7 @@ _Avoid_: Pin (for a pulled line: its `version` is the commit it was pulled at, a
 
 **Kind** (of what a library pulls):
 What the library module can pull without knowing its meaning: a folder of the source (`skills/`, `avatars/`, `agents/`, `boards/`,
-`palettes/`), a form, a rule for the name, a size limit, a check and a mode, **pinned** (downloaded into the runtime, never read by an
+`palettes/`, `styles/`), a form, a rule for the name, a size limit, a check and a mode, **pinned** (downloaded into the runtime, never read by an
 agent: the skill) or **copied** (written in the instance). The brick that owns the thing declares its kind; the module returns checked
 content, the owner writes the file, the module writes the line. A version is the whole commit; there is no manifest (ADR 0093).
 French: *sorte*.
@@ -1050,6 +1056,18 @@ repository** is the one a board's cards move forward first and the one meant whe
 any, else the instance's **Product**. The others are its **connected repositories**: a card's handler is told where each one's clone is, and its diff reads the branch `card-<n>` in each clone that is there. The former `[board] repository = "owner/name"` is
 read as the default repository alone, and said to be migrated. French: *dépôt*, *dépôt par défaut*, *dépôt connecté*.
 _Avoid_: Project, module (a repository of the instance's Product is not a repository of a board's), source
+
+**Board template**:
+A board's file that names nothing of one instance, offered by a source: its team by words (`developer`), never by ids, and its repositories
+as **repository slots**. Not a new format and no manifest; pulled with its whole tree of agents, skills and avatars, it becomes a board of
+the instance, with an id of its own (ADR 0093). French: *template de board*.
+_Avoid_: Preset (a board's pace settings), blueprint, manifest
+
+**Repository slot**:
+A repository a board template leaves empty (`repository = ""`), which the Director names when pulling it: the pull's only setting. A board
+of the instance never has one; a template with none gives a board that works on the instance's **Product** (ADR 0093). French:
+*emplacement de dépôt*.
+_Avoid_: Placeholder, variable, parameter
 
 **Definition**:
 The text of a board's file, read whole and checked whole: a mistake is refused with its place. The ledger keeps the board's **active

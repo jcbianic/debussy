@@ -153,3 +153,8 @@
 .instance-extension[data-state="failed"] .instance-extension__why { color: var(--sk-bad); }
 .instance-extension__ask { display: grid; gap: 8px; }
 .instance-extension__sugg { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The Skins of the Library (pages/library/skins.vue): its two kinds, the palettes then the styles, each under its heading. */
+.library-skins { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.library-skins__kind { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.library-skins__kind > h2 { margin: 0; color: var(--sk-ink2); font-family: var(--sk-font-label); font-size: 12px; font-weight: 600; letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }

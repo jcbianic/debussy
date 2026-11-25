@@ -239,8 +239,7 @@
     },
     "palettes": {
       "kind": "Palettes",
-      "parent": "Library",
-      "back": "Back to the Library",
+      "count": "{n} palette | {n} palettes",
       "reading": "Reading the palettes…",
       "pulled": "Pulled",
       "offered": "To pull",
@@ -254,6 +253,27 @@
       "light": "Light mode",
       "dark": "Dark mode",
       "dataOnly": "A palette is colours only: no CSS and no style is pulled. Once pulled, it is chosen in Appearance."
+    },
+    "styles": {
+      "kind": "Styles",
+      "count": "{n} style | {n} styles",
+      "reading": "Reading the styles…",
+      "pulled": "Pulled",
+      "offered": "To pull",
+      "moved": "the source moved",
+      "on": "on {base}",
+      "open": "See and pull",
+      "none": "No style: plug a source that offers some.",
+      "screenTitle": "Pull the style {word}",
+      "pull": "Pull",
+      "from": "{word} · {source} · {version}",
+      "name": "Name",
+      "dataOnly": "A style is bounded values over one of the console's styles: no CSS is pulled. Once pulled, it is chosen in Appearance."
+    },
+    "skins": {
+      "kind": "Skins",
+      "parent": "Library",
+      "back": "Back to the Library"
     }
   }
 }

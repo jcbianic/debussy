@@ -314,14 +314,15 @@ def derived_id(repository: str) -> str:
     return word or "depot"
 
 
-def parse(text: str, agents: Collection[str] | None = None) -> Definition:
+def parse(text: str, agents: Collection[str] | None = None, *, template: bool = False) -> Definition:
     """A board from the text of its file, checked whole, or the first mistake refused with where it is. `agents`: the ids of the agents
-    the instance declares; the agents its posts take checked declared by it; None: not checked (an adopted definition)."""
+    the instance declares; the agents its posts take checked declared by it; None: not checked (an adopted definition). `template`: the
+    file is read as a board template of the Library (ADR 0093, D5 b), its repository slots admitted (`repository = ""`), which the pull fills."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise invalid("DEFINITION", f"TOML illisible : {e}") from None
-    x = _Reader().board(data)
+    x = _Reader(template).board(data)
     if agents is not None:
         held(x, agents)
     return x
@@ -372,6 +373,32 @@ def describe(text: str, changes: Mapping[str, str]) -> str:
     """The file `text` with the keys of its `[board]` table set to `changes` (a key to its text; an empty text removes the key, which
     goes back to its default), the rest of the file as it was. A key the table lacks is added at its end."""
     return _board_keys(text, {k: v or None for k, v in changes.items()})
+
+
+def slots_filled(text: str, values: Mapping[str, str]) -> str:
+    """The file `text` of a board template with `repository = "<owner/name>"` written in the `[[repositories]]` table of each slot `values`
+    names (its id to its repository), the rest of the file byte for byte: a comment, another table and a brief that says `repository = ""`
+    as well stay as they were. Unchecked: the pull reads the text filled again, as any board's."""
+    if not values:
+        return text
+    ids = [str(t.get("id")) for t in tomllib.loads(text).get("repositories", []) if isinstance(t, dict)]
+    lines = text.splitlines(keepends=True)
+    seen, inside, quote = 0, False, None  # the `[[repositories]]` tables met so far; whether the line is in the last of them
+    for n, line in enumerate(lines):
+        head = line.strip()
+        if quote is None and head.startswith("["):
+            inside = head.split("#")[0].replace(" ", "") == "[[repositories]]"
+            seen += inside
+            continue
+        if quote is None and inside and ids[seen - 1] in values and (m := _SLOT.match(line)):
+            lines[n] = f"{m[1]}{json.dumps(values[ids[seen - 1]], ensure_ascii=False)}{line[m.end() :]}"
+        for mark in ('"""', "'''"):
+            if line.count(mark) % 2:
+                quote = None if quote == mark else quote or mark
+    return "".join(lines)
+
+
+_SLOT = re.compile(r'(\s*repository\s*=\s*)"\s*"')  # a slot's line: an empty repository
 
 
 def team(text: str, recruits: Sequence[str]) -> str:
@@ -654,7 +681,8 @@ label = "Carte"
 class _Reader:
     """Reads a parsed TOML document as a board, refusing the first thing out of the grammar, with its place (`states[2].from`)."""
 
-    def __init__(self) -> None:
+    def __init__(self, template: bool = False) -> None:
+        self.template = template  # a board template of the Library: its repository slots admitted (ADR 0093, D5 b)
         self.state_ids: set[str] = set()
         self.artifact_ids: set[str] = set()
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
@@ -769,7 +797,7 @@ class _Reader:
             return (Repository(derived_id(former), former, "", True),)
         found = tuple(self.connected(x, f"repositories[{i}]") for i, x in enumerate(raw))
         self.unique([r.id for r in found], "repositories")
-        self.unique([r.repository for r in found], "repositories")
+        self.unique([r.repository for r in found if r.repository], "repositories")  # slots, empty, are no repository twice
         if found and sum(r.default for r in found) != 1:
             raise self.bad("repositories", "un dépôt, et un seul, est par défaut (default = true)")
         return found
@@ -777,8 +805,10 @@ class _Reader:
     def connected(self, x: dict[str, Any], at: str) -> Repository:
         self.keys(x, at, {"id", "repository", "role", "default"})
         repository = self.repository(x.get("repository"), f"{at}.repository")
-        if not repository:
-            raise self.bad(f"{at}.repository", "un dépôt, owner/name, est attendu")
+        if not repository and not self.template:  # a slot, `repository = ""`, named at the pull (the key absent is refused above)
+            raise self.bad(
+                f"{at}.repository", "un dépôt, owner/name, est attendu ; un emplacement vide ne vit que dans un template de la Bibliothèque"
+            )
         return Repository(
             self.word(x.get("id"), f"{at}.id"), repository, self.text(x.get("role", ""), f"{at}.role"), self.flag(x, "default", at)
         )
