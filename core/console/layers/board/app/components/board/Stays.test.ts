@@ -11,7 +11,7 @@ const state = (id: string, label: string, over: Partial<BoardStays["states"][num
 });
 const stays: BoardStays = {
   board: "abc123", board_name: "Flux", since: "2026-10-23T00:00:00Z", until: "2026-11-22T00:00:00Z",
-  states: [state("framing", "Cadrage"), state("go", "Go", { entries: 0, returns: 0, ...none }), state("build", "Build", { target_s: 5000, over: 4 })],
+  states: [state("framing", "Cadrage"), state("go", "Go", { entries: 0, returns: 0, ...none }), state("build", "Build", { target_s: 5000, over: 4 })], drains: [],
 };
 const first = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
 

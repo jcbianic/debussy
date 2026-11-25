@@ -598,6 +598,10 @@ _Avoid_: Objective, SLA, KPI, budget (the budget is Session's ceiling on spendin
 The time a card spends in a state, from the move that brings it in to the move that takes it out. An **entry** is one such stay that a move has closed (a card still in its state, or archived in it, has no entry yet); a **return** is an entry into a state the card has already been in. The **net** stay is the work and the system time, less the Director's wait and the pause (the one definition, a target's too); the **raw** stay is all of it. A board reads its stays state by state over the last 30 days, against the 30 before and against the state's target (ADR 0078, D11). French: *séjour*, *entrée*, *retour*, séjour *net* and *brut*.
 _Avoid_: Dwell, duration (a card's lead is its whole life), residence
 
+**Drain**:
+The time a column would take to empty at its recent pace: the cards in it (not archived, no parent card) divided by its **exits** per day over the last 30 days, an exit being a move out of the column, not between its states. The column's file asks for it with `drain = true`; the console shows it in the column's head in whole days (« ≈ 12 j », « < 1 j »), « 0 j » for an empty column, « — » under 5 exits, never a figure from noise. It ignores arrivals and returns, so it is optimistic; a change of capacity is not reflected. Read once when the board opens, from its stays (ADR 0078, D11). French: *vidage*.
+_Avoid_: Backlog age, ETA, forecast, burn-down
+
 **Trend**:
 The repository's figures read week after week on the final measurements of the board's cards that ended in success, in the order they ended, at no extra run: a card's last `debussy test` runs on its pull request merged with `next`, so its final measurement is `next` after the merge (ADR 0072). Observed, not enforced, for 4 weeks after it is shown. French: *tendance*.
 _Avoid_: History, score, evolution

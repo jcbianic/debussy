@@ -5,7 +5,7 @@
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
 // to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. In its header, which stays at the top, its team: its
 // Steward first (its crowned face, name and state, a post's board having none; `s`), then five faces with their state and « +N » that opens the whole team
-// (`e`), where an agent is recruited; every click on an agent (the faces of a tile too) goes through `openAgent`, every click on a post through `openPost`; a tile's pills lead where `cardTabPath` says. In the head of each watched state of the columns its watch mark
+// (`e`), where an agent is recruited; every click on an agent (the faces of a tile too) goes through `openAgent`, every click on a post through `openPost`; a tile's pills lead where `cardTabPath` says. In the head of a column that asks for it (`drain = true`), the time it would take to empty (`useBoardDrains`, read once). In the head of each watched state of the columns its watch mark
 // (its stage steward's face and state; a state with no stage steward shows none); a click on a steward, a mark, a row of the Veille or a stalled card's keeper opens its panel (BoardStewardsPanel), where one
 // converses with its session. What waits for a verdict is taken on the card's page: a tile's « Trancher » and the header's pill lead there. In the rail, which folds to give its width back to the columns,
 // its Veille (the guard, the states watched, the routines it opens cards by: when, what holds them), where its
@@ -55,6 +55,8 @@ const journalOpen = ref(false);   // the rail's journal, folded: up to 500 lines
 const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, kinds: () => kinds.value, poll: true, shown: () => tab.value === "journal" || journalOpen.value });
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const now = useNow();
+// The drain of the columns that ask for it, read once when the board opens (the stays replay every journal): none when no column asks.
+const drained = useBoardDrains(id, () => columns.value.some((c) => c.drain));
 // Where a line leads: a card's line to its page on this board, a deposit to its file; one read serves the tab and the fold.
 const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : "");
 /** Where a number of the glance leads: a card to its page on this board; a board, the page itself. */
@@ -167,6 +169,9 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
                    :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent)" @relaunch="b.relaunch" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
+        <template #drain="{ column }">
+          <BoardColumnDrain :drain="drained.drains.value.find((d) => d.column === column.id)" :label="column.label" />
+        </template>
         <template #limit="{ state }">
           <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :face="markFace(state)" :presence="markPresence(state)" @open="openPost" />
           <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />

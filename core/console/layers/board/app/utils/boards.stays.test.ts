@@ -8,7 +8,7 @@ const state = (over: Partial<BoardStays["states"][number]> = {}): BoardStays["st
   state: "build", label: "Build", entries: 12, returns: 3, net_median_s: 4800, net_p90_s: 9000, net_median_before_s: 11100, raw_median_s: 8000, wait_share: 0.4,
   target_s: null, over: null, ...over,
 });
-const stays = (...states: BoardStays["states"]): BoardStays => ({ board: "abc123", board_name: "Flux", since: "2026-10-23T00:00:00Z", until: "2026-11-22T00:00:00Z", states });
+const stays = (...states: BoardStays["states"]): BoardStays => ({ board: "abc123", board_name: "Flux", since: "2026-10-23T00:00:00Z", until: "2026-11-22T00:00:00Z", states, drains: [] });
 const row = (over: Partial<BoardStays["states"][number]> = {}) => boardStayRows(stays(state(over)), FR)[0]!;
 
 test("the rows keep the order the brick gave, one per state", () => {
