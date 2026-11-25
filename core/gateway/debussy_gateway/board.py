@@ -54,8 +54,10 @@ GET    /library/boards               the boards the plugged libraries offer (`Bo
                                      a read of the copies, the console reads it when it shows it, never polled
 GET    /library/boards/{word}/preview?source=   the screen of trust (`BoardPreview`: the file whole, its states and types, each post's answer,
                                      the `[[test]]` steps and routines as written); written nowhere; 404 NO_SOURCE | NO_BOARD, 422 DEFINITION
-POST   /library/boards/{word}/pull   {source, version}  pulls exactly what the preview of that `version` showed, at an emitted id (201 not used: 200);
-                                     409 MOVED, MISSING_AGENT or EXISTS
+POST   /library/boards/{word}/pull   {source, version, versions}  pulls the board with its tree, exactly what the preview showed: `version`
+                                     the board's, `versions` each source's the screen read; the tree checked whole, then written from the
+                                     bottom up (skills, avatars, agents, the board, at an emitted id; 201 not used: 200); 409 MOVED,
+                                     MISSING_AGENT or EXISTS, 422 BAD_AGENT or BAD_COMMAND, nothing written
 
 A card is put on a board by `POST /cards` and moved by `POST /cards/{id}/state`: its board admits the move, or 409 says why (422
 for a state it does not declare; 409 UNREADABLE while its definition no longer reads)."""
@@ -127,6 +129,7 @@ class Switch(BaseModel):
 class BoardPull(BaseModel):
     source: str
     version: str = ""
+    versions: dict[str, str] = {}  # the version the screen showed for each source of the tree, by source
 
 
 class Relieve(BaseModel):
@@ -289,6 +292,6 @@ def library_router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{word}/pull", response_model=BoardOffer)
     def pull_board(word: str, body: BoardPull) -> BoardOffer:
-        return bricks().boards.pull(word, DIRECTOR, body.source, body.version)
+        return bricks().boards.pull(word, DIRECTOR, body.source, body.version, body.versions)
 
     return r

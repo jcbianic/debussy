@@ -1,6 +1,7 @@
 """The kind `board` of the library (ADR 0093, D5): a source offers `boards/<word>.toml`; `Boards.offered` lists them, `preview` builds the
-screen of trust (written nowhere) and `pull` writes the file as shown, at an id emitted now, with its line `[[board]]`. Through the interface,
-on a local repository that plays the source."""
+screen of trust (written nowhere) and `pull` checks the whole tree again, then writes it from the bottom up: the skills, the avatars, the
+agents, then the board's file as shown, at an id emitted now, with its line `[[board]]`. Through the interface, on a local repository that
+plays the source."""
 
 import subprocess
 import tomllib
@@ -93,7 +94,10 @@ def lab(world, tmp_path, remote):
     instance = world.folder.parent
     (instance / "agents").mkdir(exist_ok=True)
     (instance / "agents" / "ravel.toml").write_text('[persona]\nname = "Ravel"\n')
-    up = Upstream(instance / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{remote}", here))
+    world.remotes = {}  # another source than `acme/boards`, by its address: a repository of its own
+    up = Upstream(
+        instance / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{world.remotes.get(url, remote)}", here)
+    )
     world.registry.lenient = False  # a word nothing emitted is no agent
     world.registry.adopt(["ravel"], "agent")
     world.up = up
@@ -178,12 +182,6 @@ def test_a_pull_is_refused_to_a_session_twice_and_when_the_source_moved(lab, rem
     assert not any(lab.folder.glob("*.toml"))
     lab.boards.pull("flux", DIRECTOR, "acme/boards", lab.boards.preview("flux", "acme/boards").version)
     assert refusal(lambda: lab.boards.pull("flux", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "EXISTS")
-
-
-def test_a_board_with_a_post_to_pull_or_unknown_is_refused_and_nothing_is_written(lab):
-    assert refusal(lambda: lab.boards.pull("besoin", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "MISSING_AGENT")
-    assert refusal(lambda: lab.boards.pull("fantome", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "MISSING_AGENT")
-    assert not any(lab.folder.glob("*.toml"))
 
 
 def test_update_is_filled_only_when_the_boards_file_changed_in_its_source(lab, remote):
@@ -272,3 +270,125 @@ def test_the_tree_writes_nothing(lab):
     lab.boards.preview("equipe", "acme/boards")
     lab.boards.preview("ailleurs", "acme/boards")
     assert written(lab) == before
+
+
+# ---------------------------------------------------------------------------------------------------------------- pulling the tree
+
+
+def versions(p) -> dict[str, str]:
+    """What the console sends: the version the screen showed for each source of the tree."""
+    return {p.source: p.version, **{n.source: n.version for n in p.dependencies if n.answer == "à tirer"}}
+
+
+def recorded(lab, monkeypatch) -> list[str]:
+    """The verbs of Agent and the write of the board's file, in the order a pull calls them."""
+    calls: list[str] = []
+
+    def spy(name, verb):
+        def called(*a, **k):
+            calls.append(name)
+            return verb(*a, **k)
+
+        return called
+
+    for name, owner in (("skills", lab.assignments.skills), ("avatars", lab.assignments.avatars), ("agent", lab.assignments.templates)):
+        monkeypatch.setattr(owner, "pull", spy(name, owner.pull))
+    monkeypatch.setattr(BoardFiles, "write", spy("board", BoardFiles.write))
+    return calls
+
+
+def test_a_pull_writes_the_tree_from_the_bottom_up_through_the_verbs_of_agent(lab, monkeypatch):
+    shown = lab.boards.preview("equipe", "acme/boards")
+    calls = recorded(lab, monkeypatch)
+    made = lab.boards.pull("equipe", DIRECTOR, "acme/boards", shown.version, versions(shown))
+    assert calls == ["skills", "avatars", "agent", "board"]
+    root = lab.folder.parent
+    lines = tomllib.loads((root / "library.toml").read_text())
+    assert [s["name"] for s in lines["skill"]] == ["manage-card"]  # tdd: unknown, reported, not pulled
+    assert (root / "avatars" / "vivaldi.png").read_bytes() == b"png"
+    (agent,) = lines["agent"]
+    assert (agent["source"], agent["path"]) == ("acme/boards", "agents/developer.toml")
+    assert (root / "agents" / f"{agent['name']}.toml").read_text() == DEVELOPER
+    assert [b["name"] for b in lines["board"]] == [made.board]
+    assert (lab.folder / f"{made.board}.toml").read_text() == TEAM
+
+
+def test_a_board_whose_post_a_source_offers_is_pulled_with_its_agent(lab):
+    made = lab.boards.pull("besoin", DIRECTOR, "acme/boards")
+    assert made.state == "pulled"
+    assert [a["path"] for a in tomllib.loads((lab.folder.parent / "library.toml").read_text())["agent"]] == ["agents/reviewer.toml"]
+
+
+def test_an_unknown_agent_is_refused_by_its_word_and_nothing_is_written(lab):
+    before = written(lab)
+    with pytest.raises(DomainError) as e:
+        lab.boards.pull("ailleurs", DIRECTOR, "acme/boards")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "MISSING_AGENT") and "nv44jn" in e.value.why
+    assert "tirez-les d'abord" not in e.value.why
+    assert refusal(lambda: lab.boards.pull("fantome", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "MISSING_AGENT")
+    assert written(lab) == before
+
+
+def test_a_word_two_agents_come_from_is_refused_and_nothing_is_written(lab):
+    agents = lab.folder.parent / "agents"
+    for id in ("k7m2qx", "p3n8wd"):
+        (agents / f"{id}.toml").write_text('template = "card-handler"\n[persona]\nname = "Main"\n')
+    lab.registry.adopt(["k7m2qx", "p3n8wd"], "agent")
+    before = written(lab)
+    assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_AGENT")
+    assert written(lab) == before
+
+
+def test_an_agent_whose_source_moved_since_the_screen_is_refused_and_nothing_is_written(lab, remote, tmp_path):
+    crew = tmp_path / "crew"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(crew)], check=True)
+    (crew / "agents").mkdir()
+    (crew / "agents" / "critic.toml").write_text(CRITIC)
+    commit_all(crew)
+    lab.remotes["https://github.com/acme/crew"] = crew
+    lab.lib.plug(parse_source("acme/crew"), DIRECTOR)
+    (remote / "boards" / "critique.toml").write_text(FLOW.replace('["ravel", "hr"]', '["critic"]'))
+    commit_all(remote)
+    lab.lib.refresh("acme/boards", DIRECTOR)
+    shown = lab.boards.preview("critique", "acme/boards")
+    assert [(n.word, n.source) for n in shown.dependencies if n.answer == "à tirer"] == [("critic", "acme/crew")]
+    (crew / "agents" / "critic.toml").write_text(CRITIC + "# autre\n")
+    commit_all(crew)
+    lab.lib.refresh("acme/crew", DIRECTOR)
+    before = written(lab)
+    assert refusal(lambda: lab.boards.pull("critique", DIRECTOR, "acme/boards", shown.version, versions(shown))) == (
+        Kind.REFUSED,
+        "MOVED",
+    )
+    assert written(lab) == before
+
+
+def test_an_agent_that_cites_a_command_the_cli_lacks_is_refused_and_nothing_is_written(lab, remote):
+    (remote / "agents" / "developer.toml").write_text(DEVELOPER.replace("debussy card show --id 3", "debussy card frobnicate"))
+    commit_all(remote)
+    lab.lib.refresh("acme/boards", DIRECTOR)
+    before = written(lab)
+    assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_COMMAND")
+    assert written(lab) == before
+
+
+def test_a_pull_broken_at_the_board_writes_only_the_board_the_second_time(lab, monkeypatch):
+    def broken(self, *a):
+        raise OSError("disque plein")
+
+    with monkeypatch.context() as m:
+        m.setattr(BoardFiles, "write", broken)
+        with pytest.raises(OSError, match="disque plein"):
+            lab.boards.pull("equipe", DIRECTOR, "acme/boards")
+    after = written(lab)
+    assert {"avatars/vivaldi.png"} <= set(after) and any(p.startswith("agents/") and p != "agents/ravel.toml" for p in after)
+    calls = recorded(lab, monkeypatch)
+    made = lab.boards.pull("equipe", DIRECTOR, "acme/boards")
+    assert calls == ["board"]
+    now = written(lab)
+    assert {p: b for p, b in now.items() if p.startswith(("agents/", "avatars/"))} == {
+        p: b for p, b in after.items() if p.startswith(("agents/", "avatars/"))
+    }
+    lines = tomllib.loads(now["library.toml"].decode())
+    assert [len(lines[k]) for k in ("skill", "agent", "board")] == [1, 1, 1] and lines["board"][0]["name"] == made.board
+    assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "EXISTS")

@@ -5,8 +5,7 @@ answers for each agent its posts take, and the tree of what it depends on, put i
                                                     (`Dependency`, `needed_by` left empty), `avatar(grants)` the node of an agent's face
     tree(x, agent, skill, avatar)                   the nodes, one per word: the agents its posts and its team take, then the skills its
                                                     artifacts and its agents to pull name, then those agents' avatars; only an agent to
-                                                    pull is developed (one the instance has, or generic, has its dependencies already)
-    missing(view)                                   the posts a pull would leave without an agent: `à tirer` or `inconnu`"""
+                                                    pull is developed (one the instance has, or generic, has its dependencies already)"""
 
 from __future__ import annotations
 
@@ -75,7 +74,3 @@ def tree(x: Definition, agent: Ask, skill: Ask, avatar: Face) -> list[Dependency
             nodes[key] = skill(key[1])
     order = {"agent": 0, "skill": 1, "avatar": 2}
     return [nodes[k].model_copy(update={"needed_by": places}) for k, places in sorted(cited.items(), key=lambda c: order[c[0][0]])]
-
-
-def missing(view: BoardPreview) -> list[PostAnswer]:
-    return [p for p in view.posts if p.answer in ("à tirer", "inconnu")]

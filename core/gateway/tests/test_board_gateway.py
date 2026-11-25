@@ -485,9 +485,13 @@ def test_the_library_serves_the_boards_a_source_offers_its_screen_and_the_pull_o
     assert shown.status_code == 200 and shown.json()["name"] == "Flux" and shown.json()["text"] == FLOW
     assert client.get("/library/boards/casse/preview", params={"source": "acme/boards"}).status_code == 422
     assert client.get("/library/boards/nope/preview", params={"source": "acme/boards"}).status_code == 404
-    assert client.post("/library/boards/besoin/pull", json={"source": "acme/boards"}).status_code == 409  # MISSING_AGENT
+    lacking = client.post("/library/boards/besoin/pull", json={"source": "acme/boards"})
+    assert lacking.status_code == 409 and lacking.json()["code"] == "MISSING_AGENT" and "inconnu-de-tous" in lacking.json()["detail"]
     assert client.post("/library/boards/flux/pull", json={"source": "acme/boards", "version": "0000000"}).status_code == 409  # MOVED
-    done = client.post("/library/boards/flux/pull", json={"source": "acme/boards", "version": shown.json()["version"]})
+    version = shown.json()["version"]
+    done = client.post(
+        "/library/boards/flux/pull", json={"source": "acme/boards", "version": version, "versions": {"acme/boards": version}}
+    )
     assert (
         done.status_code == 200 and is_issued(done.json()["board"]) and (world.folder / f"{done.json()['board']}.toml").read_text() == FLOW
     )
