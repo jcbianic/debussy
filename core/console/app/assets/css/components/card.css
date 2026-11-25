@@ -548,7 +548,10 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-seen__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--sk-ink2); font-size: 13px; }
 .card-feedback__acts { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 .card-feedback__acts > * { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 640px) { .card-feedback__acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .card-feedback__acts > * { justify-content: center; padding-inline: 6px; } }
+/* On a phone the two marks share a row and « Ajouter à la revue », the longest label, has the next one: nothing is cut. */
+@media (max-width: 640px) { .card-feedback__acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .card-feedback__acts > * { justify-content: center; padding-inline: 6px; } .card-feedback__acts > :last-child { grid-column: 1 / -1; } }
+/* Across the screen the floating « + » would sit over the bar's right end (the finish button, the last segments): the bar keeps clear of it, as the card's foot does. */
+@media (max-width: 1100px) { .card-progress { padding-right: var(--sk-fab-clear); } }
 @media (max-width: 900px) { .card-shots { grid-template-columns: minmax(0, 1fr); } }
 
 /* CardTimeline: the journal told as time, as the V4 drew it. Three parts: the work full (the accent), the Director's wait hatched
