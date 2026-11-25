@@ -422,7 +422,7 @@ const press = (find: (s: string) => Element | null, key: string) => find("[data-
 
 test("the walk goes key by key, the reference config first, and ends on a step « Revue »", async () => {
   const { find, findAll } = await mount(Captures, props);
-  assert.match(where(find), /Config 1 \/ 3\s*Le board · mobile · dark/);
+  assert.match(where(find), /Config 1 \/ 3\s*1\/3\s*Le board · mobile · dark/);
   assert.deepEqual(findAll(".card-progress__key").map((k) => k.textContent), ["Le board", "La page d'une carte", "Revue"]);
   assert.equal(findAll("[data-test=card-progress] .card-seg").length, 4, "three configs and the review");
   assert.ok(find("[data-test=card-queue]") === null, "the old foot is gone");
@@ -490,7 +490,7 @@ test("← → walk the configs through the viewer's step, then « Tout vu », an
   press(find, "ArrowRight");
   press(find, "ArrowRight");
   await Promise.resolve();
-  assert.match(where(find), /Config 3 \/ 3\s*La page d'une carte/);
+  assert.match(where(find), /Config 3 \/ 3\s*3\/3\s*La page d'une carte/);
   press(find, "ArrowRight");
   press(find, "ArrowRight");
   await Promise.resolve();
@@ -532,4 +532,9 @@ test("the bar marks the configs: the sent ones full, the waiting ones hatched, t
   assert.equal(find("[data-test=card-seg-1]")!.getAttribute("data-mark"), "adjust");
   assert.equal(find("[data-test=card-seg-1]")!.getAttribute("data-pending"), "true");
   assert.equal(find("[data-test=card-seg-0]")!.getAttribute("aria-current"), "step");
+});
+
+test("the config shown is named above the shots, for a phone whose bar says only « 1/4 »", async () => {
+  const { find } = await mount(Captures, props);
+  assert.match(find("[data-test=card-config-name]")!.textContent!, /^1\/3 · mobile · dark$/);
 });

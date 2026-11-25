@@ -25,8 +25,8 @@ const said = (r: CardStepRow) => `${r.pos + 1}. ${r.keyLabel} · ${r.where} — 
     <span class="card-progress__nav">
       <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-left" :aria-label="t('card.captures.previous')" :disabled="pos <= 0" data-test="card-progress-prev" @click="emit('go', pos - 1)" />
       <span class="card-progress__where" data-test="card-progress-where">
-        <template v-if="seen"><b>{{ t("card.captures.seen") }}</b></template>
-        <template v-else><b class="num">{{ t("card.captures.config", { n: pos + 1, of: rows.length }) }}</b><small>{{ here?.keyLabel }} · {{ here?.where }}</small></template>
+        <template v-if="seen"><b><span class="card-progress__long">{{ t("card.captures.seen") }}</span><span class="card-progress__short">{{ t("card.captures.seenShort") }}</span></b></template>
+        <template v-else><b class="num"><span class="card-progress__long">{{ t("card.captures.config", { n: pos + 1, of: rows.length }) }}</span><span class="card-progress__short" data-test="card-progress-short">{{ t("card.captures.configShort", { n: pos + 1, of: rows.length }) }}</span></b><small>{{ here?.keyLabel }} · {{ here?.where }}</small></template>
       </span>
       <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-chevron-right" :aria-label="pos === rows.length - 1 ? t('card.captures.seen') : t('card.captures.nextConfig')" :disabled="seen" data-test="card-progress-next" @click="emit('go', pos + 1)" />
     </span>
