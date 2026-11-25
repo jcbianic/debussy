@@ -1,19 +1,21 @@
 import type { Learning } from "../utils/assignments";
 
 // Ask an agent to learn from its assignments (ADR 0042, D8), from its page: the dialog open or not, the Director's choice, the sending.
-// Once a learning is born, the page reads the agent again (`done`) to show it. A refusal of the brick stays in `failure`.
-export function useAgentLearning(id: Ref<string>, done: () => Promise<unknown>) {
+// Once the request is accepted, it opens a page to follow (`made`, the gateway's answer) and the Director is led there. A refusal of
+// the brick stays in `failure`, the dialog open.
+export function useAgentLearning(id: Ref<string>) {
   const api = useAssignmentsApi();
   const form = ref<Required<Learning>>(emptyLearning());
   const open = ref(false);
   const { busy, failure, run } = useAct();
 
-  /** Returns true when the learning is born. */
+  /** Returns true when the learning is opened and the Director led to it. */
   async function submit(): Promise<boolean> {
-    if (!(await run(() => api.learn(id.value, toLearningRequest(form.value))))) return false;
+    let made: Awaited<ReturnType<typeof api.learn>> | undefined;
+    if (!(await run(async () => { made = await api.learn(id.value, toLearningRequest(form.value)); }))) return false;
     open.value = false;
     form.value = emptyLearning();
-    await done();
+    if (made) await navigateTo(cardPath(made));
     return true;
   }
 

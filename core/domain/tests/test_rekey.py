@@ -61,8 +61,6 @@ def old_ledger(path):
         "INSERT INTO sessions (id, name, started_at, owner_kind, owner_ref, requester_kind, status, role) VALUES ('s9', 'x', ?, 'assignment', '9', 'director', 'done', 'tester')",
         (AT,),
     )
-    run("INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why) VALUES ('developer', 1, ?, 'f', 'w')", (AT,))
-    run("INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why) VALUES ('tester', 1, ?, 'f', 'w')", (AT,))
     run(
         "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key) VALUES ('s1', 'c', '/', 'queued', ?, 1, 'alpha')",
         (AT,),
@@ -140,7 +138,6 @@ def test_every_board_and_agent_the_ledger_cites_gets_an_emitted_id_and_the_ledge
         "",
         new[("agent", "tester")],
     ]
-    assert one("SELECT agent FROM agent_proposals ORDER BY id") == [dev, new[("agent", "tester")]]
     assert one("SELECT thread FROM assignments ORDER BY id") == ["steward", "task:1", f"about:{dev}", "talk"]
     assert one("SELECT owner_ref FROM assignments WHERE owner_kind = 'agent'") == [
         new[("agent", "reviewer")]
@@ -250,7 +247,6 @@ def test_a_failing_rekey_leaves_the_file_at_its_version_and_replays(tmp_path):
 # What each TEXT column of the migrated schema is to the rekey: translated, history (a fact of the past, kept word for word) or
 # without an id. A column that arrives and is none of these fails the guard: name it here, and translate it in `REKEYED` if it cites one.
 TRANSLATED = {
-    "agent_proposals": "agent",
     "artifacts": "owner_ref",
     "assignments": "role owner_ref thread",
     "board_capacity": "board",
@@ -270,7 +266,6 @@ TRANSLATED = {
     "sessions": "role owner_ref",
 }
 HISTORY = {
-    "agent_proposals": "file why base",
     "artifacts": "actor_ref name file url token content",
     "assignments": "name requester_ref title brief args kit agent cwd",
     "boards": "name definition requester_ref",
@@ -287,7 +282,6 @@ HISTORY = {
 }
 WITHOUT_ID = {
     "account": "expected seen seen_at",
-    "agent_proposals": "proposed_at decision decided_at",
     "artifacts": "owner_kind at actor_kind type commit_sha commit_at",
     "assignments": "born_at owner_kind requester_kind model effort outcome",
     "board_issue_groups": "id label state assignee milestone status repository",
@@ -302,7 +296,7 @@ WITHOUT_ID = {
     "card_off": "what since",
     "card_told": "kind key",
     "card_watch": "watcher",  # emptied: the task stewards are born again at the next stop
-    "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files",
+    "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns",  # learns: an emitted agent id, born after the rekey: none was ever old
     "debussy_engine": "root version commit_id at",  # the Debussy that serves the ledger: a path, a version, a commit (card 77)
     "events": "at actor_kind verb outcome",
     "host_samples": "at",

@@ -448,7 +448,7 @@ def test_a_discussion_is_a_subject_named_for_the_agent_told_the_brief_the_fiche_
     first = prompts(world)[-1]
     assert first.startswith("L'instance « Démo », c'est son dépôt")
     assert "« Léa » (lead)" in first and "Tu mènes." in first and "debussy agent show --id lead" in first
-    assert "carte du board conservatorium" in first and first.endswith("Que penses-tu de ses consignes ?")
+    assert first.endswith("Que penses-tu de ses consignes ?")
 
 
 def test_the_next_message_goes_to_the_same_thread_new_opens_another_and_one_is_named_even_archived(world, lead):
@@ -498,13 +498,12 @@ def test_a_discussion_needs_an_instance(world):
     assert e.value.code == "NO_INSTANCE"
 
 
-def test_the_discussion_is_told_to_edit_nothing_and_to_ask_for_an_evolution_as_a_card_of_the_conservatorium_board(world, lead):
+def test_the_discussion_is_told_to_edit_nothing_and_to_ask_for_an_evolution_as_a_card(world, lead):
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]
     told = first[first.index("Le Directeur discute avec toi") :].split("\n\n---\n\n")[0]
     assert "Tu ne modifies rien" in told and "agents/lead.toml" in told and "ni un autre fichier du dépôt" in told
-    assert "une carte du board conservatorium" in told and "diff voulu de `agents/lead.toml`" in told
-    assert "pas par toi" in told  # the card is carried out later, by another
+    assert "diff voulu de `agents/lead.toml`" in told
     assert "debussy " not in told  # the core names no command to an agent: it says what, not how
     assert first.index(told) < first.index("« Léa » (lead)")  # the brief of the thread, then the fiche
 
@@ -516,3 +515,19 @@ def test_a_discussion_is_found_by_its_thread_about_the_agent_not_by_its_name(wor
     world.ledger.db.execute("UPDATE assignments SET name = 'other' WHERE name = 'agent-lead'")
     assert lead.discuss("lead", "deux", DIRECTOR).outcome != "started"
     assert [d.name for d in world.assignments.agent("lead").discussions] == ["other"]
+
+
+def test_the_discussion_names_the_instance_s_own_board(world, lead):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
+    lead.reload()
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    first = prompts(world)[-1]
+    assert "devient une carte du board « Deux » (`deux`)" in first and "pas par toi" in first and "conservatorium" not in first
+
+
+def test_without_an_own_board_the_discussion_says_there_is_none(world, lead):
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    first = prompts(world)[-1]
+    assert "L'instance n'a pas de board self" in first and "ne peut pas encore devenir une carte" in first
+    assert "conservatorium" not in first

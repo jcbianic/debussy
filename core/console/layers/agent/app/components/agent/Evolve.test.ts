@@ -16,7 +16,7 @@ test("the menu says each way to make an agent evolve, its label then its help, a
   assert.match(text(find("[data-test=agent-evolve]")), /Faire évoluer/);
   const entry = (sel: string) => [text(find(`${sel} b`)), text(find(`${sel} small`))];
   assert.deepEqual(entry("[data-test=agent-evolve-discuss]"), ["En discuter avec le steward", "Rien n'est modifié ; une décision devient une demande suivie à part."]);
-  assert.deepEqual(entry("[data-test=agent-evolve-learn]"), ["Apprendre de ses missions", "L'agent RH relit ses missions et propose un changement."]);
+  assert.deepEqual(entry("[data-test=agent-evolve-learn]"), ["Apprendre de ses missions", "Ouvre un suivi dans l'instance : un agent y relit ses missions et propose un changement."]);
 });
 
 test("an entry emits its choice and closes the menu, so that the panel or dialog opened over it is not under it", async () => {

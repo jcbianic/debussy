@@ -10,7 +10,7 @@ from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
 
 BOARDS = {"livraison": "b4n8vz", "poste-master-livraison": "c5q7wm"}
-AGENTS = {"ravel": "k7m2qx", "satie": "p3d9ra", "hr": "w2x4yz", "ghost": "r8s6tq"}
+AGENTS = {"ravel": "k7m2qx", "satie": "p3d9ra", "archivist": "w2x4yz", "ghost": "r8s6tq"}
 
 TOML = """# L'instance de démonstration.
 [instance]
@@ -52,7 +52,7 @@ def instance_(world, tmp_path):
     (here / FILE).write_text(TOML)
     (here / "CLAUDE.md").write_text("Le board livraison est tenu par ravel.\nRien ici.\n")
     (here / "agents").mkdir()
-    for name in ("ravel", "satie", "hr"):
+    for name in ("ravel", "satie", "archivist"):
         (here / "agents" / f"{name}.toml").write_text(f'[persona]\nname = "{name}"\npersonality = "Parle à ravel."\n')
     (here / "agents" / "idle.toml").write_text('[persona]\nname = "idle"\n')
     world.folder.mkdir(parents=True, exist_ok=True)
@@ -83,9 +83,9 @@ def test_a_debussy_toml_that_still_says_the_former_key_is_translated_all_the_sam
 def test_the_step_rewrites_the_files_and_keeps_their_comments(world, instance_):
     keeper, here, _state = instance_
     done = keeper.rekey()
-    assert (done.boards, done.agents, done.restart) == (2, 4, True)  # ravel, satie, hr and idle (an id emitted)
+    assert (done.boards, done.agents, done.restart) == (2, 4, True)  # ravel, satie, archivist and idle (an id emitted)
     assert {p.stem for p in (here / "agents").glob("*.toml")} >= {"k7m2qx", "p3d9ra", "w2x4yz"}
-    assert (here / "agents" / "w2x4yz.toml").read_text().startswith('template = "hr"\n[persona]')
+    assert (here / "agents" / "w2x4yz.toml").read_text().startswith('template = "archivist"\n[persona]')
     board = (world.folder / "b4n8vz.toml").read_text()
     assert board == BOARD.replace("ravel = 2", "k7m2qx = 2").replace('agents = "satie"', 'agents = "p3d9ra"')
     assert (world.folder / "c5q7wm.toml").read_text() == POSTE.replace("steward:livraison", "steward:b4n8vz")

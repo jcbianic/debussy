@@ -32,6 +32,9 @@ const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
       <small v-if="detail.activity.since">{{ tileSince(detail.activity, now, tongue) }}</small>
     </p>
     <p v-if="sub" class="rail-summary__sub" data-test="rail-sub">{{ sub }}</p>
+    <p v-if="detail.card.learns" class="rail-summary__sub" data-test="card-learns">
+      <i18n-t keypath="card.rail.learns" tag="span"><template #name><NuxtLink :to="agentPath(detail.card.learns)"><b>{{ detail.card.learns_name }}</b></NuxtLink></template></i18n-t>
+    </p>
     <ul v-if="jobs.length" class="rail-jobs" :aria-label="t('card.rail.jobs.list')" data-test="rail-jobs">
       <li v-for="j in jobs" :key="j.job.id">
         <NuxtLink :to="jobPath(j.job.id)" :data-long="j.long" data-test="rail-job">

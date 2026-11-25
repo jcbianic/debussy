@@ -1945,6 +1945,16 @@ def test_a_board_is_self_when_its_file_says_so(world):
     assert [b.is_self for b in mine(world)] == [True, False]
 
 
+def test_the_instance_s_own_board_is_the_one_whose_file_says_self(world):
+    assert world.boards.own() == ""
+    world.define("b", TWO)
+    assert world.boards.own() == ""
+    world.define("a", SELF)
+    assert world.boards.own() == "a"
+    world.outdate("a", SELF + OLD[len(TWO) :])  # its active definition no longer reads
+    assert world.boards.own() == ""
+
+
 def test_self_must_be_true_or_false(world):
     assert kind_of(lambda: world.boards.check(TWO.replace('name = "Deux"', 'name = "Deux"\nself = "oui"')))[0] == Kind.INVALID
 

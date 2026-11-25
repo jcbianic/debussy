@@ -78,7 +78,7 @@ test("the menu Evolve speaks English", async () => {
     const { find } = await mount(Evolve);
     assert.match(find("[data-test=agent-evolve]")!.textContent!, /Evolve/);
     assert.match(find("[data-test=agent-evolve-discuss]")!.textContent!, /Discuss with the steward[\s\S]*Nothing is changed; a decision becomes a request followed apart\./);
-    assert.match(find("[data-test=agent-evolve-learn]")!.textContent!, /Learn from its missions[\s\S]*The HR agent reads its missions again and proposes a change\./);
+    assert.match(find("[data-test=agent-evolve-learn]")!.textContent!, /Learn from its missions[\s\S]*Opens a follow-up in the instance: an agent reads its missions again and proposes a change there\./);
   });
 });
 

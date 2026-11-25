@@ -245,6 +245,10 @@ session's **DAG**. When one of its runs ends (done, failed or lost, not stopped 
 session that delegated is woken to go on. A session whose tree's root works for something of a brick above (`<kind>:<ref>`) creates no sub-session by name (`FREE_SESSION`, card 131): it delegates through its brick; the Director's sessions and theirs do. French: *sous-session*.
 _Avoid_: Subagent (Claude Code's native subagent is a step inside a run: no name, never woken, never archived), child, worker
 
+**Learning card**:
+A card of the instance's own board (`self = true`) born from an agent instead of an issue, when the Director asks that agent to learn from its assignments: `cards.learns` keeps the agent, fixed at birth, and the brief carries what the learning is told. One open card per agent (`LEARNING`). Its handler leads the change to a pull request the Director merges; the core proposes and decides nothing. French: *carte d'apprentissage*. See ADR 0029 (amended), ADR 0042 D8.
+_Avoid_: Proposal, learning (the former `hr` path)
+
 **Link**:
 What a sub-session, or a session drawn under another by a brick above, and the session it hangs from said to each other: every message from one to the other, both ways, in order and word for word,
 with the results of the sub-session's runs. French: *lien*.
@@ -419,7 +423,7 @@ _Avoid_: Theme (the palette's and the style's, in the console), set, pack, album
 
 **Agent template**:
 A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the
-agent it makes (`hr`, `instance-steward`, `instance`, `board-steward`, `card-handler`, `stage-steward`,
+agent it makes (`instance-steward`, `instance`, `board-steward`, `card-handler`, `stage-steward`,
 `archivist`), so that a pulled file is read like any other. It names the commands it needs, the instance owning them from then on. It is
 not an agent, is no layer of one and has no post: once copied, the agent keeps only its word, `template`, as a provenance with no version, and
 no resolution at loading (ADR 0032, 0042, 0067, amended by 0076). French: *template d'agent*.
@@ -433,14 +437,14 @@ create --name`). French: *tirer*.
 _Avoid_: Install, apply, import
 
 **Template** (an agent file's `template`):
-The word of the **agent template** an agent's file was copied from, written at the top of the file by the pull (`template = "hr"`): its
+The word of the **agent template** an agent's file was copied from, written at the top of the file by the pull (`template = "archivist"`): its
 provenance, no version, which the agent never receives and which is none of its version. It is how the core finds the agent a post of its own
-defaults to (`board-steward`, `instance-steward`, `hr`, `instance`, `card-handler`): a reference that is a template's word means the agent
+defaults to (`board-steward`, `instance-steward`, `instance`, `card-handler`): a reference that is a template's word means the agent
 whose `template` it is, or the generic agent if none is. `function` stays refused (ADR 0076, amending 0067, D4). French: *modèle (`template`)*.
 _Avoid_: Function (refused), role, version
 
 **Generic agent**:
-The agent a post gets when no file declares its id: no instruction, every tool Claude Code has (`hr` included). The instance's
+The agent a post gets when no file declares its id: no instruction, every tool Claude Code has. The instance's
 attention says which posts are served by it and which template to pull. French: *agent générique*.
 _Avoid_: Bare agent, default agent
 

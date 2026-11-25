@@ -67,8 +67,8 @@ Its interface is this package, and nothing else may be imported from outside the
     PostWork(scope=, post=, holders=[PostHolder(…)], owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
                               a post's work as a brick above says it: what the agents of the post compare on
 
-    assignments.learn("lead", Learning(among="last", last=5))   # the Director asks an agent to learn from its assignments (ADR 0042,
-                                  # D8): a learning born, an assignment of `hr` owned by `agent:lead`, told what lead is and what it did
+    assignments.learning_brief("lead", Learning(among="last", last=5))   # what a learning of an agent is told (ADR 0042, D8): its file now and the
+                                  # assignments chosen, data only; what is opened of it is a brick above's
     assignments.reword(Rewording(draft="…", surface="brief-form", about="ticket:7"))   # the Director asks an agent to reword a draft (ADR 0081):
                                   # an assignment of the agent `reword` names, owned by `reword:brief-form`, archived by `report` once its run ended
     assignments.reworded(session)   # its proposal: working, held, done with its text, failed with why (the ledger alone)
@@ -76,25 +76,22 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # assignment of its role owned by `director`, `talk-air`, `talk-air.2`…, in the instance's repository;
                                   # read in `agent("air").conversations`
     assignments.merge("jb8egn", "e3vfdd", DIRECTOR, apply=True)   # the Director merges an agent into another: its assignments, their sessions,
-                                  # its threads about it and its decided proposals take the other's id in one transaction, its open threads put aside
+                                  # its threads about it take the other's id in one transaction, its open threads put aside
                                   # first (`archive`), its file deleted after; the id stays in the registry and `assignments.agent` keeps the provenance
-    assignments.propose(file, why, caller)   # the learning's session proposes lead's file whole, and why: kept for the Director, and
-                                  # shown on lead's page (`agent(id).proposals`) against its file now
-    assignments.decide("lead", 3, accept=True)   # the Director's decision: accepted, `agents/lead.toml` written (not committed)
 
     An agent is read from a file when its id was emitted (the registry holds it) or, until the ids are migrated, when it is a word; a file at the
     form of an emitted id that nothing emitted is refused, with its reason, in `agents()`; on a ledger new on this machine the files at that form
     are adopted (ADR 0076, D7).
 
     wire(ledger, settings, sessions, labels=, posts=, works=)   the brick on the ledger, starting its sessions through Session,
-                              the instance's agents in its `agents/` (the core declares none; `hr` is a template),
+                              the instance's agents in its `agents/` (the core declares none),
                               the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V12      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V13      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
-learning.py (the agent that learns for another, what it is told, what its proposal changes), templates.py (the templates of `templates/`: the files
+learning.py (what a learning is told: the assignments chosen, the agent's file now), templates.py (the templates of `templates/`: the files
 the package carries, what the instance pulls of them). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
@@ -122,6 +119,7 @@ from debussy.agent.store import (
     SCHEMA_V10,
     SCHEMA_V11,
     SCHEMA_V12,
+    SCHEMA_V13,
 )
 from debussy.agent.templates import remember as remember_commands
 from debussy.agent.views import (
@@ -135,7 +133,6 @@ from debussy.agent.views import (
     AgentPersona,
     AgentPost,
     AgentPreview,
-    AgentProposal,
     AgentRecruit,
     AgentView,
     AssignmentDetail,
@@ -232,6 +229,7 @@ __all__ = [
     "SCHEMA_V10",
     "SCHEMA_V11",
     "SCHEMA_V12",
+    "SCHEMA_V13",
     "Agent",
     "AgentAssignments",
     "AgentComparisons",
@@ -243,7 +241,6 @@ __all__ = [
     "AgentPersona",
     "AgentPost",
     "AgentPreview",
-    "AgentProposal",
     "AgentRecruit",
     "AgentView",
     "AssignmentDetail",

@@ -104,10 +104,14 @@ class CardView(View):
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
     brief_files: list[FileRef] = []  # the files it was created with (ADR 0080), served by `Cards.attachment`
+    learns: str = ""  # the agent it makes learn (ADR 0042, D8), its id; empty: none
+    learns_name: str = ""  # that agent's name, what a person reads (its id when it has none)
 
     @classmethod
-    def of(cls, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None) -> CardView:
-        """`names`: the names of the sessions among its parties (`Sessions.names`); `boards`: the boards' names, by id."""
+    def of(
+        cls, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None, agents: Mapping[str, str] | None = None
+    ) -> CardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`); `boards`: the boards' names, by id; `agents`: the agents' names, by id."""
         return cls(
             id=c.id,
             title=c.title,
@@ -127,6 +131,8 @@ class CardView(View):
             routine=c.routine,
             parent=c.parent,
             brief_files=brief_files(c),
+            learns=c.learns,
+            learns_name=(agents or {}).get(c.learns) or c.learns,
         )
 
 

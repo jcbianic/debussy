@@ -79,7 +79,7 @@ ligne `for` sans que le reste du fichier bouge.
 retiré `function` et `template` des fichiers d'agent ; le cadrage, validé un jour plus tard, les remettait. On tranche : `function` ne
 revient pas, la D2 de 0067 tient (le type d'un poste se lit à la clé qui le déclare). `template = "<mot>"` revient seul, **sans version** :
 il dit de quel modèle le fichier a été copié, l'agent ne le reçoit pas et il ne compte pas dans sa version. Ce que le cadrage attendait de
-la fonction passe par lui : trouver l'agent par défaut d'un poste du core (`board-steward`, `instance-steward`, `hr`, `instance`,
+la fonction passe par lui : trouver l'agent par défaut d'un poste du core (`board-steward`, `instance-steward`, `instance`,
 `card-handler`). Ces défauts sont des mots de modèle, donc du vocabulaire (D3). Une référence d'agent (un poste, `[instance] steward`,
 `[archive] agent`, un défaut du core) se résout ainsi : l'id d'un agent qui a un fichier est cet agent ; un mot de modèle est l'agent dont le
 `template` est ce mot, ou, à défaut, l'agent générique servi sous ce mot ; deux agents du même modèle, nommés par le mot, sont INVALID et

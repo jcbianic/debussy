@@ -16,7 +16,6 @@
       "windowAll": "Costs: all",
       "comparison": "Comparison",
       "instructions": "Instructions",
-      "learning": "Learning",
       "learn": "Learn from its missions"
     },
     "tab": {
@@ -27,8 +26,7 @@
       "documents": "Documents · {n}",
       "costs": "Costs",
       "comparison": "Comparison · {n}",
-      "instructions": "Instructions",
-      "learning": "Learning · {n}"
+      "instructions": "Instructions"
     },
     "tabHint": {
       "assignments": "each with the version of the agent it was born of",
@@ -38,8 +36,7 @@
       "documents": "the documents the agent keeps: read them, edit them, ask it about them",
       "costs": "what one of its sessions costs: mean, median, histogram, evolution",
       "comparison": "the agents of each of its posts, compared on the post's missions",
-      "instructions": "what the agent is, added to Claude Code's system prompt",
-      "learning": "what its reviews proposed, against its file today"
+      "instructions": "what the agent is, added to Claude Code's system prompt"
     },
     "among": {
       "version": "Since its version",
@@ -51,23 +48,6 @@
       "d30": "30 days",
       "d90": "90 days",
       "all": "All"
-    },
-    "changed": {
-      "instructions": "instructions",
-      "skills": "skills",
-      "allowed_tools": "allowed tools",
-      "disallowed_tools": "disallowed tools"
-    },
-    "proposal": {
-      "newVersion": "New version: {changes}",
-      "sameVersion": "Same version: neither its instructions nor its permissions change",
-      "accepted": "accepted",
-      "refused": "refused",
-      "waiting": "waiting for the Director",
-      "title": "Proposal {id}",
-      "written": "Its file is written in the instance's repository: commit it. Its next missions are born of it.",
-      "accept": "Accept",
-      "refuse": "Refuse"
     },
     "outcome": {
       "success": "{n} succeeded | {n} succeeded",
@@ -191,16 +171,15 @@
       "discuss": "Discuss with the steward",
       "discussHint": "Nothing is changed; a decision becomes a request followed apart.",
       "learn": "Learn from its missions",
-      "learnHint": "The HR agent reads its missions again and proposes a change."
+      "learnHint": "Opens a follow-up in the instance: an agent reads its missions again and proposes a change there."
     },
     "learn": {
       "title": "Learn from its missions",
-      "submit": "Launch",
-      "help": "The HR agent reads the chosen missions again and proposes a new version of its file. Nothing changes without you: the proposal waits for your decision.",
+      "submit": "Open",
+      "help": "Your request opens a follow-up in the instance, where you are led: an agent reads the chosen missions again and proposes a new version of the file. Nothing changes without your decision.",
       "among": "The missions to read again",
       "howMany": "How many",
-      "howManyHelp": "the most recent, from 1 to 100",
-      "reviews": "Reviews"
+      "howManyHelp": "the most recent, from 1 to 100"
     },
     "rail": {
       "persona": "Persona",
@@ -272,7 +251,6 @@
       "noAssignmentYet": "No mission has played it yet.",
       "noVersion": "No version yet: a version is born with an mission.",
       "noComparison": "Nothing to compare: it holds no handler post.",
-      "noProposal": "No proposal: « Evolve › Learn from its missions » has the HR agent read its missions again, and it proposes one.",
       "noInstructions": "No instruction: Claude Code as it is.",
       "conversation": "Conversation with {name}",
       "discussion": "With the steward · about {name}",

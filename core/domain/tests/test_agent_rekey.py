@@ -19,11 +19,11 @@ def test_a_file_is_renamed_to_its_new_id_and_keeps_its_text(world):
 
 
 def test_a_file_of_a_templates_word_says_where_it_comes_from(world):
-    (folder(world) / "hr.toml").write_text('[persona]\nname = "RH"\n')
-    (folder(world) / "other.toml").write_text('template = "hr"\n[persona]\nname = "Autre"\n')
-    world.assignments.rekey({"hr": "k7m2qx", "other": "p3d9ra"})
-    assert (folder(world) / "k7m2qx.toml").read_text() == 'template = "hr"\n[persona]\nname = "RH"\n'
-    assert (folder(world) / "p3d9ra.toml").read_text() == 'template = "hr"\n[persona]\nname = "Autre"\n'  # not said twice
+    (folder(world) / "archivist.toml").write_text('[persona]\nname = "RH"\n')
+    (folder(world) / "other.toml").write_text('template = "archivist"\n[persona]\nname = "Autre"\n')
+    world.assignments.rekey({"archivist": "k7m2qx", "other": "p3d9ra"})
+    assert (folder(world) / "k7m2qx.toml").read_text() == 'template = "archivist"\n[persona]\nname = "RH"\n'
+    assert (folder(world) / "p3d9ra.toml").read_text() == 'template = "archivist"\n[persona]\nname = "Autre"\n'  # not said twice
 
 
 def test_a_file_the_ledger_never_cited_is_given_an_emitted_id(world):
@@ -37,11 +37,11 @@ def test_a_file_the_ledger_never_cited_is_given_an_emitted_id(world):
 
 
 def test_rekeying_twice_changes_nothing(world):
-    (folder(world) / "hr.toml").write_text('[persona]\nname = "RH"\n')
+    (folder(world) / "archivist.toml").write_text('[persona]\nname = "RH"\n')
     (folder(world) / "idle.toml").write_text('[persona]\nname = "Idle"\n')
-    first = world.assignments.rekey({"hr": "k7m2qx"})
+    first = world.assignments.rekey({"archivist": "k7m2qx"})
     files = {f.name: f.read_text() for f in folder(world).glob("*.toml")}
-    assert world.assignments.rekey({"hr": "k7m2qx"}) == {}
+    assert world.assignments.rekey({"archivist": "k7m2qx"}) == {}
     assert {f.name: f.read_text() for f in folder(world).glob("*.toml")} == files and "k7m2qx" in first.values()
 
 

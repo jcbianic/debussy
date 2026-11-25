@@ -11,6 +11,8 @@ POST   /cards                                   {title?, brief?, board?, state?,
                                                  (422 for neither); the files are kept with the brief and told to its handler (422 FILES past the bounds)
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
+POST   /agents/{id}/learn                       {among?, last?}  a card of the instance's own board that makes the agent learn (201, `learning_router`);
+                                                 404 UNKNOWN; 409 NOTHING, NO_SELF_BOARD, LEARNING
 GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its activity;
                                                  `turns`: its capacity, who works and who waits for a place
 GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a steward), or nothing
@@ -66,6 +68,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from debussy.agent import Learning
 from debussy.artifact import ArtifactSource
 from debussy.build import Debussy
 from debussy.card import (
@@ -335,5 +338,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/relaunch", response_model=Told)
     def relaunch_card(id: str) -> Told:
         return bricks().cards.relaunch(id, DIRECTOR)
+
+    return r
+
+
+def learning_router(bricks: Callable[[], Debussy]) -> APIRouter:
+    """`POST /agents/{id}/learn`, the one route of an agent's address that Card serves (ADR 0042, D8): `agent.py` names no brick above Agent."""
+    r = APIRouter(tags=["cards"])
+
+    @r.post("/agents/{id}/learn", response_model=CardView, status_code=201)
+    def learn(id: str, body: Learning) -> CardView:
+        """A card of the instance's own board, born to make the agent learn from the assignments the body chooses: 404 an unknown agent;
+        409 nothing to read, no own board (NO_SELF_BOARD) or one of this agent's learning still open (LEARNING)."""
+        return bricks().cards.learn(id, body, DIRECTOR)
 
     return r

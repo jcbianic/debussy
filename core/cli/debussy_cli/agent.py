@@ -15,8 +15,7 @@
     debussy agent personas [--json]
         the personas of the instance: the word `--persona` takes, the name, and the agent that plays it
     debussy agent show --name ID [--json]
-        an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions,
-        its learnings and what they proposed
+        an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions
     debussy agent assignments --name ID [--among own|given|received] [--limit N] [--offset N] [--json]
         a page of an agent's assignments (own), of the delegations they gave (given) or of its own that are delegations (received),
         newest first, each with the version of the agent it was born of (0 for given: another agent's); the total
@@ -32,7 +31,7 @@
         its own cost and its delegations' (by agent delegated to: how many, cost, mean, share);
         how many runs its resolved assignments took: mean, median and a bar per number of runs
     debussy agent learn --name ID [--among version|last|all] [--last N] [--json]
-        the Director asks an agent to learn from its assignments: a learning born, an assignment of `hr` that reads them
+        the Director asks an agent to learn from its assignments: what it opens, and where it is followed, is learning.py's
     debussy agent talk --id ID [--steward] [--conversation N] [--new] [--json] TEXT…
         the Director says something to any agent declared, in one of its conversations (by default the newest not archived), which
         acts in the instance's repository with its own tools; prints `<outcome> <name> run <n>`. With --steward, to the instance's
@@ -40,12 +39,8 @@
         archived); a new thread is told the agent's fiche. The steward edits nothing: an evolution decided there is asked of the
         instance, in a request, not edited there
     debussy agent merge --id SRC --into DST [--yes] [--json]
-        the Director's: the agent SRC goes under DST, its assignments, sessions, decided proposals and learnings with it, its file
+        the Director's: the agent SRC goes under DST, its assignments and sessions with it, its file
         deleted; the id SRC stays in the registry. Without --yes, only the plan (exit 2); not undone
-    debussy agent propose --file PATH|- --why TEXT [--json]
-        inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
-    debussy agent accept|refuse --name ID --proposal N [--json]
-        the Director's decision on a proposal: accepted, `agents/<id>.toml` is written in the instance's repository (to commit)
 
 An assignment is its name or its key (`--name assignment:3`). It is spoken to through the brick of its owner, which makes it born when it has
 to."""
@@ -53,9 +48,7 @@ to."""
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import typer
 
@@ -67,22 +60,21 @@ from debussy.agent import (
     AgentDetail,
     AgentListing,
     AgentMerge,
-    AgentProposal,
     AssignmentDetail,
     AssignmentListing,
     AssignmentView,
     Delegation,
     DocumentList,
-    Learning,
     NewAgent,
     Tallied,
 )
 from debussy.kernel.errors import invalid
-from debussy_cli import skill, wiring
-from debussy_cli.common import Json, caller_of, duration, guarded, named, output, read_text
+from debussy_cli import learning, skill, wiring
+from debussy_cli.common import Json, caller_of, duration, guarded, named, output
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 agents.add_typer(skill.agent_skill, name="skill")
+agents.command("learn")(learning.learn)
 app = typer.Typer(help="Assignments: a role held for an owner, played by sessions. List them, read one.", no_args_is_help=True)
 
 Name = Annotated[str, typer.Option("--name", "--id", help="An assignment: its name, or its key (assignment:3).")]
@@ -193,7 +185,7 @@ def merge_text(m: AgentMerge) -> str:
     head = "merged" if m.applied else "would merge"
     lines = [
         f"{head} {m.source} « {m.source_name} » into {m.into} « {m.into_name} »: {len(m.assignments)} assignment(s), "
-        f"{m.sessions} session(s), {m.proposals} proposal(s)"
+        f"{m.sessions} session(s)"
     ]
     lines += [f"  put aside: {line(a)}" for a in m.retired]
     lines += [f"  moves as it is: {line(a)}" for a in m.open]
@@ -209,7 +201,7 @@ def merge_agent(
     yes: Annotated[bool, typer.Option("--yes", help="Merge for good: without it, only show the plan.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Merge an agent into another: its assignments, sessions, decided proposals and learnings go under --into, its file is deleted.
+    """Merge an agent into another: its assignments and sessions go under --into, its file is deleted.
     Not undone: without --yes it shows the plan and stops. The Director's: a session is refused."""
     debussy = wiring.debussy()
     if not id or not into:
@@ -292,8 +284,6 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             f"  since {v.since}  {v.fingerprint}"
             for v in d.versions
         ]
-        lines += [line(x, "learning") for x in d.learnings]
-        lines += [proposal(p) for p in d.proposals]
         return "\n".join(lines)
 
     output(debussy.assignments.agent(name.strip()), as_json, text)
@@ -451,38 +441,6 @@ def compare_agent(name: AgentId = "", as_json: Json = False) -> None:
     output(wiring.debussy().assignments.compared(name.strip()), as_json, text)
 
 
-DECIDED = {"": "waiting for the Director", "accepted": "accepted", "refused": "refused"}
-
-
-def proposal(p: AgentProposal) -> str:
-    """A proposal on a line: by which learning, what it changes of the agent's version, the Director's decision; then why."""
-    makes = f"a new version: {', '.join(p.changes)}" if p.version else "the same version"
-    return f"proposal {p.id}  by {p.assignment_name} ({p.assignment})  {p.proposed_at}  {makes}  {DECIDED[p.decision]}" + "".join(
-        f"\n  {x}" for x in (f"! {p.error}" if p.error else "", *p.why.splitlines()) if x
-    )
-
-
-@agents.command("learn")
-@guarded
-def learn(
-    name: AgentId = "",
-    among: Annotated[
-        Literal["version", "last", "all"],
-        typer.Option(help="Which assignments it reads: those born of its version now, the last ones (--last), or all."),
-    ] = "version",
-    last: Annotated[int, typer.Option(min=1, max=100, help="How many of the last ones.")] = 5,
-    as_json: Json = False,
-) -> None:
-    """Ask an agent to learn from its assignments (ADR 0042, D8): a learning is born, an assignment of `hr` owned by the agent, which
-    reads the assignments chosen and proposes a new version of its file for the Director to accept or refuse. The Director's act:
-    refused inside a session."""
-    if not name.strip():
-        raise invalid("AGENT", "donnez un agent : --name <id>")
-    debussy = wiring.debussy()
-    told = debussy.assignments.learn(name.strip(), Learning(among=among, last=last), caller_of(debussy))
-    output(told, as_json, lambda t: f"learning {t.name} {t.outcome}")
-
-
 @agents.command("talk")
 @guarded
 def talk(
@@ -503,45 +461,3 @@ def talk(
     say = debussy.instance.discuss if steward else debussy.assignments.converse
     told = say(name.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
-
-
-@agents.command("propose")
-@guarded
-def propose(
-    file: Annotated[str, typer.Option(help="The agent's file as it would be, whole: a path, or - to read it on stdin.")] = "",
-    why: Annotated[str, typer.Option(help="What it changes and why, citing the assignments each lesson comes from.")] = "",
-    as_json: Json = False,
-) -> None:
-    """Inside a learning: propose the file of the agent it studies (`agents/<id>.toml`), whole, as it would be, and why. Kept and shown
-    on the agent's page against its file now, saying whether it makes a new version; refused when it does not read as an agent."""
-    if not file:
-        raise invalid("FILE", "donnez le fichier proposé : --file <chemin>, ou --file - pour le lire sur l'entrée")
-    text = sys.stdin.read() if file == "-" else read_text(Path(file))
-    debussy = wiring.debussy()
-    output(debussy.assignments.propose(text, why, caller_of(debussy)), as_json, proposal)
-
-
-Proposal = Annotated[int, typer.Option("--proposal", help="The proposal, by its number (`debussy agent show` lists them).")]
-
-
-def _decide(name: str, number: int, accept: bool, as_json: bool) -> None:
-    if not name.strip() or not number:
-        raise invalid("PROPOSAL", "donnez un agent et une proposition : --name <id> --proposal <n>")
-    debussy = wiring.debussy()
-    output(debussy.assignments.decide(name.strip(), number, accept, caller_of(debussy)), as_json, proposal)
-
-
-@agents.command("accept")
-@guarded
-def accept(name: AgentId = "", number: Proposal = 0, as_json: Json = False) -> None:
-    """Accept a proposal (ADR 0042, D8): its file is written as `agents/<id>.toml` in the instance's repository, which commits it; the
-    agent's next assignment is born of it. The Director's act: refused inside a session, and when the file changed since it was
-    proposed."""
-    _decide(name, number, True, as_json)
-
-
-@agents.command("refuse")
-@guarded
-def refuse(name: AgentId = "", number: Proposal = 0, as_json: Json = False) -> None:
-    """Refuse a proposal: nothing is written. The Director's act."""
-    _decide(name, number, False, as_json)

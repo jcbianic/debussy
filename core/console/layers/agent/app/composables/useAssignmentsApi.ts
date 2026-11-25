@@ -2,7 +2,7 @@
 // composables call it; the pages go through them.
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
-import type { PersonaView, AgentAssignments, AgentComparisons, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
+import type { PersonaView, AgentAssignments, AgentComparisons, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AssignmentListing, Learning } from "../utils/assignments";
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -70,8 +70,8 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   documents: (id: string) => gateway<DocumentList>(`/api/agents/${encodeURIComponent(id)}/documents`),
   document: (id: string, path: string) => gateway<DocumentRead>(`/api/agents/${encodeURIComponent(id)}/documents/read`, { query: { path } }),
   editDocument: (id: string, path: string, text: string) => gateway<DocumentRead>(`/api/agents/${encodeURIComponent(id)}/documents`, { method: "PUT", body: { path, text } }),
-  /** The Director asks it to learn from the assignments `body` chooses: a learning born (409: nothing to read). */
-  learn: (id: string, body: Learning) => gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/learn`, { method: "POST", body }),
+  /** The Director asks it to learn from the assignments `body` chooses: what it opens, followed on its own page (404: unknown agent; 409: nothing to read, or a refusal of what it opens). */
+  learn: (id: string, body: Learning) => gateway<Schemas["CardView"]>(`/api/agents/${encodeURIComponent(id)}/learn`, { method: "POST", body }),
   /** A message from the Director to the agent, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
   talk: (id: string, text: string, talk: AgentTalk = {}, files: { name: string; data: string }[] = []) =>
     gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/conversations`, { method: "POST", body: { text, files, ...talk } }),
@@ -82,8 +82,4 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   conversation: (session: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(session)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
   conversationTrace: (session: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(session)}/trace`),
-  /** The Director's decision on a proposal: accepted (its file written in the instance's repository) or refused (409: decided, or the
-   * file changed since it was proposed). */
-  decide: (id: string, proposal: number, accept: boolean) =>
-    gateway<AgentProposal>(`/api/agents/${encodeURIComponent(id)}/proposals/${proposal}/${accept ? "accept" : "refuse"}`, { method: "POST" }),
 });

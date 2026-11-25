@@ -11,7 +11,7 @@ GET  /assignments/{key}/persona                                  who speaks in a
 GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its
                                                             assignments and what they cost: a read of files, which the console reads once
 GET  /agents/{id}                                           one agent: its identity, its assignments each with its version, its versions,
-                                                            how many posts it holds compare (`counts`), its learnings and what they proposed:
+                                                            how many posts it holds compare (`counts`):
                                                             a read of its file, which the console reads once
 GET  /agents/{id}/comparisons                               the agents of each post it holds compared on the post's assignments (the work of the
                                                             posts is read: the console reads it when its tab is shown, never polled)
@@ -72,7 +72,8 @@ PUT  /agents/{id}/title                                     the Director writes 
                                                             its key (404 for an agent with no file, 422 for a value or a file that cannot be edited so)
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
-                                                            (ADR 0042, D8): a learning born; 409 when there is nothing to read
+                                                            (ADR 0042, D8): what it opens is another brick's (`learning_router`);
+                                                            404 an unknown agent; 409 nothing to read, or a refusal of what opens
 POST /agents/rewordings                                     the Director has a draft reworded by an agent (ADR 0081): an assignment owned by
                                                             `reword:<surface>`, one session each; 409 paused, 422 a blank draft or a bad surface
 GET  /agents/rewordings/{session}                           its proposal (working, held, done, failed): the ledger alone, polled while it works;
@@ -80,9 +81,6 @@ GET  /agents/rewordings/{session}                           its proposal (workin
 POST /agents/{id}/conversations                             the Director says something to the agent, in one of its conversations
                                                             (ADR 0050): the newest not archived, the one `conversation` names, or a
                                                             `new` one; its page lists them (`conversations`); 404 when unknown, 409 paused
-POST /agents/{id}/proposals/{n}/accept                      the Director accepts a proposal: `agents/<id>.toml` written in the instance's
-                                                            repository; 409 when decided, or the file changed since it was proposed
-POST /agents/{id}/proposals/{n}/refuse                      the Director refuses it: nothing written
 GET  /agents/{id}/face                                      the image its persona names, in the instance's repository; 404 when it names
                                                             none or there is none, 422 when it names no image or a file outside
 
@@ -105,7 +103,6 @@ from debussy.agent import (
     AgentListing,
     AgentPersona,
     AgentPreview,
-    AgentProposal,
     AgentView,
     AssignmentDetail,
     AssignmentListing,
@@ -114,7 +111,6 @@ from debussy.agent import (
     DocumentList,
     DocumentRead,
     Installed,
-    Learning,
     LibrarySkill,
     NewPersona,
     PersonaView,
@@ -373,10 +369,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         bricks().assignments.personas.drop(word, DIRECTOR)
         return Response(status_code=204)
 
-    @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
-    def learn(id: str, body: Learning) -> Told:
-        return bricks().assignments.learn(id, body, DIRECTOR)
-
     @r.post("/agents/rewordings", response_model=Told, status_code=201)
     def reword(body: Rewording) -> Told:
         return bricks().assignments.reword(body, DIRECTOR)
@@ -401,14 +393,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def discuss(id: str, body: Talk) -> Told:
         """A message to the instance's steward ABOUT the agent (`conversations` speaks to the agent itself), in one of its threads."""
         return bricks().instance.discuss(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
-
-    @r.post("/agents/{id}/proposals/{n}/accept", response_model=AgentProposal)
-    def accept_proposal(id: str, n: int) -> AgentProposal:
-        return bricks().assignments.decide(id, n, True, DIRECTOR)
-
-    @r.post("/agents/{id}/proposals/{n}/refuse", response_model=AgentProposal)
-    def refuse_proposal(id: str, n: int) -> AgentProposal:
-        return bricks().assignments.decide(id, n, False, DIRECTOR)
 
     @r.get("/agents/{id}/face", response_class=FileResponse, responses={200: {"content": {"image/*": {}}}})
     def agent_face(id: str) -> FileResponse:

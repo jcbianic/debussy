@@ -35,6 +35,7 @@ another brick, an extension):
     boards.designate("livraison", "/srv/livraison", caller)    # where its default repository's clone is on this machine
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
     boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
+    boards.own()                                 # the id of the instance's own board, the one whose file says `self = true`, "" when none does (card 168)
     rules = boards.rules("livraison")            # what is its own, its active definition read once (`Rules`): its name, its icon, its routines
     rules.cards.handler("idea"); rules.cards.stage("review"); rules.cards.watch()    # (`Posts`) what its posts give: a handler,
                                                  # a stage steward, a task steward, each an agent drawn and its brief

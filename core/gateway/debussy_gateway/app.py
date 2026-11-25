@@ -53,6 +53,7 @@ ROUTERS = (
     board.library_router,
     instance.palettes_router,
     card.router,
+    card.learning_router,
     journal.router,
     host.router,
     queue.router,

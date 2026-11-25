@@ -329,6 +329,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
         ]
         if c.issue:
             lines.append(f"armed from {c.issue}  {c.issue_url}")
+        if c.learns:
+            lines.append(f"learns {c.learns_name} ({c.learns})")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
         if d.targets:

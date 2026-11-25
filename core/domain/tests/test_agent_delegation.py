@@ -58,13 +58,13 @@ def test_an_agent_declared_nowhere_is_refused_saying_which_are_known(line):
     ravel = playing(line, "ravel")
     kind, code, why = kind_of(lambda: line.assignments.delegate(Delegation(to="nobody", text="x"), ravel))
     assert (kind, code) == (Kind.REFUSED, "UNKNOWN_AGENT")
-    assert "nobody" in why and all(known in why for known in ("faure", "hr", "poulenc", "ravel", "satie"))
+    assert "nobody" in why and all(known in why for known in ("faure", "archivist", "poulenc", "ravel", "satie"))
     assert line.assignments.list(owner=line.assignments.get("ravel-7").assignment.key).total == 0
 
 
 def test_an_agent_a_template_alone_gives_is_delegated_to(line):
-    told = line.assignments.delegate(Delegation(to="hr", text="x"), playing(line, "ravel"))  # no file for it: the package's template
-    assert told.outcome == "started" and line.assignments.get(told.name).assignment.role == "hr"
+    told = line.assignments.delegate(Delegation(to="archivist", text="x"), playing(line, "ravel"))  # no file for it: the package's template
+    assert told.outcome == "started" and line.assignments.get(told.name).assignment.role == "archivist"
 
 
 def test_an_agent_already_in_the_chain_is_refused_showing_the_chain_itself_included(line):

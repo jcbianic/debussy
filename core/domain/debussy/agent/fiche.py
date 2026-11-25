@@ -1,6 +1,6 @@
 """fiche: what the instance's steward is told about an agent when the Director opens a discussion about it (pure). Built by the Agent
-brick, which knows the agent: its file whole, its model, effort and tools, its place, its versions and what they cost, its latest assignments,
-and what waits (the proposals and learnings open). Bounded; `debussy agent show` gives the rest."""
+brick, which knows the agent: its file whole, its model, effort and tools, its place, its versions and what they cost, its latest assignments.
+Bounded; `debussy agent show` gives the rest."""
 
 from __future__ import annotations
 
@@ -42,17 +42,5 @@ def brief(detail: AgentDetail, latest: Sequence[AgentAssignment] = ()) -> str:
         )
     if total > SHOWN:
         lines.append(f"- et {total - SHOWN} autres, plus anciennes")
-    open_proposals = [p for p in detail.proposals if not p.decision]
-    learning = [x for x in detail.learnings if not x.archived]
-    lines += ["", "## Ce qui attend", ""]
-    lines.append(
-        "- propositions ouvertes : "
-        + ", ".join(f"n°{p.id} ({p.why.splitlines()[0][:80] if p.why else 'sans raison'})" for p in open_proposals[:SHOWN])
-        if open_proposals
-        else "- aucune proposition ouverte"
-    )
-    lines.append(
-        "- apprentissages en cours : " + ", ".join(x.name for x in learning[:SHOWN]) if learning else "- aucun apprentissage en cours"
-    )
     lines += ["", f"Le reste (versions, coûts, délégations) : `debussy agent show --id {a.id}`."]
     return "\n".join(lines)

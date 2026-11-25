@@ -67,7 +67,7 @@ before(async () => {
   // the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
   writeFileSync(join(instance, "boards", `${SELF}.toml`),
-    '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
+    '[board]\nname = "Auto-amélioration"\nself = true\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
     + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'
 );
   writeFileSync(join(instance, "boards", `${DRAFT}.toml`), "[board]\nname = 'sans états'\n");
@@ -3331,19 +3331,17 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Steward holds no handler post
   await page.waitForURL(/view=comparison/);
   await page.getByText("Rien à comparer").waitFor();
-  // « Apprendre » (a command too): the Director chooses which assignments the agent RH reads; a learning is born, shown in its view
+  // « Apprendre » (a command too): the Director chooses which assignments are read again; a card of the instance's own board is born, which
+  // the Director is led to, its rail saying which agent it makes learn, whose page that leads to
   await page.keyboard.press("l");
   await page.click("[data-test=agent-learn-among] button:has-text('Toutes')");
-  await page.click("button[type=submit]:has-text('Lancer')");
-  await page.waitForURL(/view=learning/);
-  await page.locator("[data-test=agent-learnings] [data-test=assignment-row]").first().waitFor();
-  // what it learns from, by the agent RH: its mission by its title, then its label (card 87b), its name an address no longer shown
-  assert.match(await page.locator("[data-test=agent-learnings]").innerText(), /Apprendre : board-steward\s+hr · /);
-  // the learning is an assignment of the agent hr: its session says who speaks in it by its persona, not by a role
-  await page.goto(`${BASE}/observability/sessions/hr-1`);
-  await page.locator("[data-test=meta]").waitFor();
-  await page.locator("[data-test=meta] span", { hasText: /^hr$/ }).waitFor();   // its own line, read once the session is, so after it
-  assert.doesNotMatch(await page.locator("[data-test=meta]").innerText(), /rôle/);   // never a role
+  await page.click("button[type=submit]:has-text('Ouvrir')");
+  await page.waitForURL(/\/cards\/\d+$/);
+  const learns = page.locator("[data-test=card-learns]");
+  await learns.waitFor();
+  assert.match(await learns.innerText(), /Fait apprendre\s+\S/);
+  await learns.locator("a").click();
+  await page.waitForURL(/\/agents\/board-steward/);
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", EACH, async () => {
@@ -4838,7 +4836,7 @@ test("an agent's page names whom each action talks to: « Converser » and « Fa
   await page.locator("[data-test=agent-evolve]").click();
   const items = page.locator("[data-test=agent-evolve-items]");
   await items.getByText("Rien n'est modifié ; une décision devient une demande suivie à part.").waitFor();
-  await items.getByText("L'agent RH relit ses missions et propose un changement.").waitFor();
+  await items.getByText("Ouvre un suivi dans l'instance : un agent y relit ses missions et propose un changement.").waitFor();
   await items.getByRole("menuitem", { name: /En discuter avec le steward/ }).click();
   await panel.getByText("Avec le steward · à propos de AIR").waitFor();
   await page.keyboard.press("Escape");

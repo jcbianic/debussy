@@ -56,13 +56,8 @@
 .agent-version { padding-left: 16px; color: var(--sk-ink2); }
 .agent-count { color: var(--sk-ink2); font-size: 12px; }
 
-/* An agent learns from its assignments (ADR 0042, D8): the dialog that launches it, what its learnings proposed. */
+/* An agent learns from its assignments (ADR 0042, D8): the dialog that launches it. */
 .agent-learn-help { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
-.agent-proposals { margin: 0 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
-.agent-proposal { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
-.agent-proposal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.agent-proposal-head .agent-title { display: inline; }
-.agent-proposal-acts { display: flex; gap: 8px; }
 
 /* AgentDelegations: the delegations an agent's assignments gave, then those it received, a table each under its heading. */
 .agent-delegations { display: flex; flex-direction: column; gap: 8px; }

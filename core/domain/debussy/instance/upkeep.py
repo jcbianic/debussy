@@ -168,7 +168,17 @@ VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau
 Ne corrige rien dans l'état de Debussy. Si la définition de l'instance ou un board en est la cause, corrige son fichier et dis-le. Conclus en une ligne par board : « ok », ou ce qui casse et ce que le Directeur doit décider. Aucun board : dis-le simplement."""
 
 
-DISCUSSION = """Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fait bien ou mal, ce qu'il faudrait lui changer. Tu ne modifies rien : ni `agents/{id}.toml`, ni un autre fichier du dépôt. Une évolution décidée avec le Directeur devient une carte du board conservatorium, énoncée avec le diff voulu de `agents/{id}.toml` ; elle sera exécutée plus tard, pas par toi. La fiche ci-dessous est celle de la naissance de ce fil : relis l'agent, au pointeur qui la clôt, avant de conclure."""
+DISCUSSION = """Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fait bien ou mal, ce qu'il faudrait lui changer. Tu ne modifies rien : ni `agents/{id}.toml`, ni un autre fichier du dépôt. {evolution} La fiche ci-dessous est celle de la naissance de ce fil : relis l'agent, au pointeur qui la clôt, avant de conclure."""
+
+EVOLUTION = "Une évolution décidée avec le Directeur devient une carte du board « {name} » (`{board}`), énoncée avec le diff voulu de `agents/{id}.toml` ; elle sera exécutée plus tard, pas par toi."
+NO_OWN_BOARD = "L'instance n'a pas de board self (aucun `boards/<id>.toml` ne dit `self = true`) : une évolution décidée avec le Directeur ne peut pas encore devenir une carte ; énonce-la au Directeur avec le diff voulu de `agents/{id}.toml`."
+
+
+def discussion(agent: str, board: tuple[str, str] | None) -> str:
+    """What a discussion about `agent` is for, pure: an evolution becomes a card of the instance's own board `(id, name)`, or, with none, is
+    said to the Director."""
+    said = EVOLUTION.format(id=agent, board=board[0], name=board[1]) if board else NO_OWN_BOARD.format(id=agent)
+    return DISCUSSION.format(id=agent, evolution=said)
 
 
 def brief(i: Instance, runtime: Path) -> str:
@@ -318,10 +328,12 @@ class Upkeep:
         i = self._need()
         detail = self._agents.agent(agent)  # NOT_FOUND `UNKNOWN`
         steward = self._steward(i, caller)
+        own = self._boards.own() if self._boards is not None else ""
+        board = (own, self._boards.rules(own).name) if own and self._boards is not None else None
         told = "\n\n---\n\n".join(
             (
                 brief(i, self._folder),
-                DISCUSSION.format(id=agent),
+                discussion(agent, board),
                 agent_fiche(detail, self._agents.agent_assignments(agent, "own", limit=10).assignments),
             )
         )

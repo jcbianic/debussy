@@ -68,7 +68,7 @@ pytest_plugins = ["cli_harness", "gateway_harness"]
 class FixtureIds(Ids):
     """The registry of the suite's World. A fixture names its boards and agents by readable words (`ravel`, `lead`) that nothing emitted:
     the first time one is asked about, it is inscribed (`adopt`, ADR 0076) as the kind asked, as `define` does for a board. An id at the
-    form of an emitted one with a digit in it (`k7m2qx`; `keeper` is a word that fits the form) is left as it is, and so is a template's word (`hr`) unless a file of the instance's `agents/` bears it
+    form of an emitted one with a digit in it (`k7m2qx`; `keeper` is a word that fits the form) is left as it is, and so is a template's word (`archivist`) unless a file of the instance's `agents/` bears it
     (a fixture's agent of that name); so that what they stand for is still tested. A test of
     the refusal of a hand-written file asks a plain `Ids` over a ledger of its own."""
 

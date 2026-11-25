@@ -205,6 +205,12 @@ SCHEMA_V21 = """
     ALTER TABLE cards ADD COLUMN brief_files TEXT NOT NULL DEFAULT '';
 """
 
+# The agent a card makes learn (ADR 0042, D8; card 168), fixed at creation; empty for any other. What finds the learning of an agent.
+SCHEMA_V22 = """
+    ALTER TABLE cards ADD COLUMN learns TEXT NOT NULL DEFAULT '';
+    CREATE INDEX cards_learns ON cards(learns) WHERE learns != '';
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
@@ -255,8 +261,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -272,6 +278,7 @@ class CardStore:
                 c.routine,
                 c.parent,
                 c.brief_files,
+                c.learns,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
@@ -280,7 +287,7 @@ class CardStore:
         """The names the media keeps the files of a card's brief under, written once, as the card is born (ADR 0080)."""
         self._db.execute("UPDATE cards SET brief_files=? WHERE id=?", ("\n".join(names), id))
 
-    # `parent != 0` and `issue != ''` in the reads below are the WHERE of the partial indexes `cards_parent` and `cards_issue`, word for word:
+    # `parent != 0`, `issue != ''` and `learns != ''` in the reads below are the WHERE of the partial indexes `cards_parent`, `cards_issue` and `cards_learns`, word for word:
     # without them SQLite cannot know that a bound value is not the one the index leaves out, and scans every card.
     def sub_states(self, parents: Iterable[int]) -> dict[int, list[tuple[int, str]]]:
         """Of each of `parents`, its sub-cards not archived, in order, each with its state (a parent with none is left out)."""
@@ -389,6 +396,11 @@ class CardStore:
             for r in self._db.execute(sql, refs):
                 found.setdefault(r["issue"], r["id"])
         return found
+
+    def learning(self, agent: str) -> list[CardEntry]:
+        """The cards not archived that make `agent` learn, in order (`learns != ''` is the WHERE of the partial index `cards_learns`)."""
+        sql = "SELECT * FROM cards WHERE archived_at IS NULL AND learns != '' AND learns=? ORDER BY id"
+        return [_card(r) for r in self._db.execute(sql, (agent,))]
 
     def last_routines(self, board: str) -> dict[str, CardEntry]:
         """The newest card each routine of the board opened, archived ones too: a routine's id -> its card."""
@@ -506,4 +518,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         routine=r["routine"],
         parent=r["parent"],
         brief_files=r["brief_files"],
+        learns=r["learns"],
     )
