@@ -18,6 +18,9 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.palettes(); keeper.preview_palette(word, source); keeper.pull_palette(word, source, version)
                                               # the kind `palette` of the library (ADR 0093, D3): the palettes pulled and offered, a screen written
                                               # nowhere, and the file copied under `palettes/<word>.toml`; the Director's alone
+    keeper.styles(); keeper.preview_style(word, source); keeper.pull_style(word, source, version)
+                                              # the kind `style` (ADR 0093, D10), the same way under `styles/<word>.toml`: a base and
+                                              # typed, bounded values, no CSS
     keeper.icon()                             # the file of the instance's icon
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
@@ -34,7 +37,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # `entries(folder)` counts what it holds,
                                               # `inside_checkout(folder, settings)` says where `create` refuses
 
-Behind it: palette.py (a palette's grammar, pure), palettes.py (its files and its pull), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
+Behind it: palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), service.py (`Keeper`)."""
 
@@ -54,6 +57,7 @@ from debussy.instance.scaffold import in_checkout as _in_checkout
 from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, chosen_shortcuts
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
+from debussy.instance.style import StyleView
 from debussy.instance.upkeep import FUNCTIONS, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import debussy_version
@@ -134,6 +138,7 @@ __all__ = [
     "PaletteView",
     "Reloaded",
     "Shortcuts",
+    "StyleView",
     "UpkeepState",
     "chosen_shortcuts",
     "create",

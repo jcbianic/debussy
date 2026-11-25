@@ -51,6 +51,7 @@ ROUTERS = (
     board.router,
     board.library_router,
     instance.palettes_router,
+    instance.styles_router,
     card.router,
     journal.router,
     host.router,

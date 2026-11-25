@@ -46,6 +46,9 @@ GET  /palettes            [PaletteView]: the palettes the instance pulled and th
 GET  /palettes/{word}/preview?source=   the screen of a palette of that source, written nowhere; 422 `BAD_PALETTE` (naming the key and the mode)
                         for a file that is no palette, 404 NO_SOURCE | NO_PALETTE
 POST /palettes/{word}/pull {source, version}   the file copied as `palettes/<word>.toml` and its line kept; 409 MOVED | EXISTS
+GET  /styles, GET /styles/{word}/preview?source=, POST /styles/{word}/pull {source, version}
+                        the kind `style` the same way (ADR 0093, D10), [StyleView] with its `base` and its `values`; 422 `BAD_STYLE`
+                        (naming the key) for a file that is no style, 404 NO_SOURCE | NO_STYLE, 409 MOVED | EXISTS
 POST /instance/update {version}
                         ask the `debussy start` that runs to update Debussy and run again on the new code (202): a checkout pulled and
                         synced, an installed Debussy moved to `version` of its channel (default: the last), its pin rewritten and
@@ -62,7 +65,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ConsoleCommand, PaletteView, Reloaded, Shortcuts, UpkeepState
+from debussy.instance import About, ConsoleCommand, PaletteView, Reloaded, Shortcuts, StyleView, UpkeepState
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
@@ -89,7 +92,7 @@ class SayShortcuts(Say):
     commands: list[ConsoleCommand] = Field(default_factory=list)  # the console's commands and their own keys
 
 
-class PalettePull(BaseModel):
+class LibraryPull(BaseModel):
     source: str
     version: str = ""  # the short id the screen showed; the pull is refused (MOVED) when the source holds another
 
@@ -176,7 +179,25 @@ def palettes_router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().instance.preview_palette(word, source)
 
     @r.post("/{word}/pull", response_model=PaletteView)
-    def pull_palette(word: str, body: PalettePull) -> PaletteView:
+    def pull_palette(word: str, body: LibraryPull) -> PaletteView:
         return bricks().instance.pull_palette(word, body.source, body.version)
+
+    return r
+
+
+def styles_router(bricks: Callable[[], Debussy]) -> APIRouter:
+    r = APIRouter(prefix="/styles", tags=["library"])
+
+    @r.get("", response_model=list[StyleView])
+    def styles() -> list[StyleView]:
+        return bricks().instance.styles()
+
+    @r.get("/{word}/preview", response_model=StyleView)
+    def preview_style(word: str, source: str) -> StyleView:
+        return bricks().instance.preview_style(word, source)
+
+    @r.post("/{word}/pull", response_model=StyleView)
+    def pull_style(word: str, body: LibraryPull) -> StyleView:
+        return bricks().instance.pull_style(word, body.source, body.version)
 
     return r

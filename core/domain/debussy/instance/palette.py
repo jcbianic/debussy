@@ -5,7 +5,7 @@ refused, with the key and the mode it is in; `docked` must be opaque in both mod
 
     parse(text)             (name, light, dark) read from a file, INVALID `BAD_PALETTE` for what is not a palette
     is_color(value)         whether a value is a colour the grammar admits
-    checked_word(word)      a word of a palette (the file's stem); INVALID `BAD_PALETTE` otherwise
+    fields(text)            the same, as the fields of a `PaletteView`
     PaletteView             what the Director reads of a palette: its tokens by mode, its source, and whether its source moved"""
 
 from __future__ import annotations
@@ -32,8 +32,6 @@ TOKENS = (
     "tint-red", "tint-orange", "tint-yellow", "tint-green", "tint-teal", "tint-blue", "tint-violet", "tint-pink", "tint-on",
     "family", "family-2",
 )  # fmt: skip  # the colours a palette gives, in each mode
-WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
-LIMIT = 16 * 1024
 
 _NUM = r"[+-]?(?:\d+\.?\d*|\.\d+)"
 _HEX = re.compile(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
@@ -55,12 +53,6 @@ def is_opaque(value: str) -> bool:
         return len(digits) in (3, 6) or digits[-1 if len(digits) == 4 else -2 :].lower() in ("f", "ff")
     alpha = (_FUNC.fullmatch(value) or {"alpha": None})["alpha"]
     return alpha is None or float(alpha.rstrip("%")) / (100 if alpha.endswith("%") else 1) >= 1
-
-
-def checked_word(word: str) -> str:
-    if not WORD.fullmatch(word):
-        raise invalid("BAD_PALETTE", f"{word!r} n'est pas un mot de palette (minuscules, chiffres, - et _, sans dossier)")
-    return word
 
 
 def parse(text: str) -> tuple[str, dict[str, str], dict[str, str]]:
@@ -98,6 +90,11 @@ def parse(text: str) -> tuple[str, dict[str, str], dict[str, str]]:
             raise invalid("BAD_PALETTE", f"docked ({mode}) : une couleur opaque est attendue, pas {given['docked']!r}")
         modes.append({k: given[k] for k in TOKENS})
     return name, modes[0], modes[1]
+
+
+def fields(text: str) -> dict[str, object]:
+    name, light, dark = parse(text)
+    return {"name": name, "light": light, "dark": dark}
 
 
 class PaletteView(View):
