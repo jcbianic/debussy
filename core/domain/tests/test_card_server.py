@@ -143,7 +143,9 @@ def test_the_drift_of_the_worktree_from_the_deposit_is_read_in_every_state_and_n
     def git(*a):
         return subprocess.run(
             ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@e.org", "-c", "commit.gpgsign=false", *a],
-            check=True, capture_output=True, text=True,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
 
     git("init", "-q", "-b", "main")
