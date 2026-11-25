@@ -59,6 +59,6 @@ const done = (k: CardCaptureKeyRow) => t("card.captures.keysDone", { a: k.apprai
       </li>
       <li v-if="!matches.length" class="card-keys__none" data-test="card-keys-none">{{ t("card.captures.keysNone", { q: q.trim() }) }}</li>
     </ol>
-    <p class="card-keys__foot"><kbd>↑</kbd><kbd>↓</kbd> {{ t("card.captures.keysChoose") }} · <kbd>↵</kbd> {{ t("card.captures.keysOpen") }} · <kbd>Esc</kbd> {{ t("card.captures.keysClose") }}</p>
+    <p class="card-keys__foot"><kbd>↑</kbd><kbd>↓</kbd> {{ t("card.captures.keysChoose") }} · <kbd>↵</kbd> {{ t("card.captures.keysOpen") }} · <kbd>{{ t("card.captures.keysEscape") }}</kbd> {{ t("card.captures.keysClose") }}</p>
   </div>
 </template>

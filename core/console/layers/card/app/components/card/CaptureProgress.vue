@@ -24,12 +24,12 @@ const said = (r: CardStepRow) => `${r.pos + 1}. ${r.keyLabel} · ${r.where} — 
 const listing = ref(false);
 const track = ref<HTMLElement | null>(null);
 const listButton = ref<{ $el?: HTMLElement } | null>(null);
-/** Said to the CSS: how far the track is hidden on each side (`--fl`, `--fr`), which its mask fades. */
+/** Said to the CSS: how far the track is hidden on each side (`--sk-fade-l`, `--sk-fade-r`), which its mask fades. */
 function fade() {
   const el = track.value;
   if (!el) return;
-  el.style.setProperty("--fl", el.scrollLeft > 2 ? "28px" : "0px");
-  el.style.setProperty("--fr", el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? "28px" : "0px");
+  el.style.setProperty("--sk-fade-l", el.scrollLeft > 2 ? "28px" : "0px");
+  el.style.setProperty("--sk-fade-r", el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? "28px" : "0px");
 }
 function current() {
   track.value?.querySelector<HTMLElement>('[aria-current="step"]')?.scrollIntoView?.({ inline: "nearest", block: "nearest" });

@@ -503,47 +503,46 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-feedback__then { margin: 0; color: var(--sk-ink3); font-size: 12.5px; text-align: right; }
 .card-captures__just { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
 .card-captures__back { padding: 0; border: 0; background: none; color: var(--sk-human); font: inherit; text-decoration: underline; cursor: pointer; }
-/* The walk's bar, docked at the foot of the viewer while it is there: opaque, so that what scrolls under it is hidden. */
-.card-progress { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 -14px; padding: 10px 16px; border-top: 1px solid var(--sk-line2); background: var(--sk-docked); box-shadow: 0 -12px 24px -18px var(--sk-shadow); font-size: 13px; color: var(--sk-ink2); }
+/* The walk's bar, docked at the foot of the viewer while it is there: opaque, so that what scrolls under it is hidden. One row at every width: the track scrolls. */
+.card-progress { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; margin: 4px 0 -14px; padding: 6px 16px; border-top: 1px solid var(--sk-line2); background: var(--sk-docked); box-shadow: 0 -12px 24px -18px var(--sk-shadow); font-size: 13px; color: var(--sk-ink2); }
 /* It bleeds over the viewer's own side padding in full screen only: elsewhere the panel has none, and a negative margin would make it scroll sideways. */
 .card-captures[data-full] .card-progress { margin: auto -16px -14px; }   /* auto on top: with little above it (« Tout vu »), the bar stays at the screen's foot */
-.card-progress__nav { display: inline-flex; align-items: center; gap: 6px; }
-.card-progress__where { display: inline-flex; flex-direction: column; min-width: 128px; line-height: 1.25; }
+.card-progress__nav { display: inline-flex; flex: none; align-items: center; gap: 0; }
+.card-progress__pos { min-width: 50px; color: var(--sk-ink); font-weight: 600; text-align: center; }
+.card-progress__where { display: flex; flex: 0 1 170px; flex-direction: column; min-width: 0; line-height: 1.25; }
+.card-progress__where b, .card-progress__where small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .card-progress__where b { color: var(--sk-ink); }
-.card-progress__where small { max-width: 180px; overflow: hidden; color: var(--sk-ink3); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
-.card-progress__track { display: flex; flex: 1 1 300px; flex-direction: column; gap: 4px; min-width: 0; }
-.card-progress__steps { display: flex; gap: 12px; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.card-progress__group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.card-progress__group:not(:last-child) { flex: 1; }
-.card-progress__key { overflow: hidden; color: var(--sk-ink3); font: 600 10px/1 var(--sk-font-mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
-.card-progress__segs { display: flex; gap: 3px; }
+.card-progress__where small { color: var(--sk-ink3); font-size: 11.5px; }
+/* The padding keeps the current step's ring from being cut; --sk-fade-l and --sk-fade-r (set on scroll) fade the edge that hides segments. */
+.card-progress__track { --sk-fade-l: 0px; --sk-fade-r: 0px; flex: 1 1 0; min-width: 60px; padding: 4px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, var(--sk-docked) var(--sk-fade-l), var(--sk-docked) calc(100% - var(--sk-fade-r)), transparent); }
+.card-progress__track::-webkit-scrollbar { display: none; }
+.card-progress__steps { display: flex; gap: 8px; width: max-content; min-width: 100%; margin: 0; padding: 0; list-style: none; }
+.card-progress__group { display: flex; flex: 1 0 auto; gap: 2px; }
+.card-progress__group--end { flex: none; }
+.card-progress__tally { display: flex; flex: none; gap: 10px; font-size: 12.5px; white-space: nowrap; }
 .card-progress__tally [data-mark]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--sk-mk); }
 .card-progress__wait { color: var(--sk-ink); }
-.card-progress__finish { margin-left: auto; }
-.card-seg { position: relative; flex: 1; min-width: 18px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
-.card-seg::before { content: ""; position: absolute; inset: 7px 0; border: 1.5px solid var(--sk-line2); border-radius: 4px; background: var(--sk-sunk); }
+.card-progress__finish { flex: none; }
+.card-seg { position: relative; flex: 1 0 14px; max-width: 64px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.card-seg::before { content: ""; position: absolute; inset: 7px 0; box-sizing: border-box; border: 1.5px solid var(--sk-line2); border-radius: 4px; background: var(--sk-sunk); }
 .card-seg[data-mark]::before { border-color: var(--sk-mk); background: var(--sk-mk); }
 .card-seg[data-pending]::before { border-style: dashed; border-color: var(--sk-mk, var(--sk-accent)); background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sk-mk, var(--sk-accent)) 70%, transparent) 0 3px, transparent 3px 6px); }
 .card-seg[aria-current="step"]::before { inset: 3px 0; box-shadow: 0 0 0 2px var(--sk-docked), 0 0 0 4px var(--sk-human); }
 .card-seg:hover::before { border-color: var(--sk-ink2); }
-.card-seg--end { flex: none; width: 26px; color: var(--sk-ink3); }
+.card-seg--end { flex: none; width: 24px; color: var(--sk-ink3); }
 .card-seg--end::before { border-radius: 99px; }
 .card-seg--end > * { position: relative; }
 .card-seg--end[aria-current="step"] { color: var(--sk-human); }
-/* The short words (« 1/4 », « Vu ») are for a phone, where the bar is one row: ‹ 1/4 › the segments « Terminer 0 ». */
-.card-progress__short, .card-captures__config { display: none; }
+.card-captures__config { display: none; }
+@container console (max-width: 1050px) { .card-progress__tally { display: none; } }
 @media (max-width: 640px) {
-  .card-progress { flex-wrap: nowrap; gap: 6px 8px; padding-block: 6px; padding-left: 8px; }
-  .card-progress__long, .card-progress__where small, .card-progress__key, .card-progress__tally, .card-progress__count, .card-progress .card-review-finish__label { display: none; }
-  .card-progress__short { display: inline; }
-  .card-progress__where { min-width: 0; }
-  .card-progress__track { flex: 1 1 0; padding: 4px; overflow-x: auto; scrollbar-width: none; }   /* the padding keeps the current step's ring from being cut */
-  .card-progress__steps { gap: 6px; width: max-content; }
-  .card-progress__group:not(:last-child) { flex: none; }
-  .card-progress__segs { gap: 2px; }
-  .card-progress__finish { margin-left: 0; flex: none; }
+  .card-progress { gap: 4px; padding: 4px 8px; }
+  .card-progress__where, .card-progress .card-review-finish__label { display: none; }
+  .card-progress__pos { min-width: 40px; font-size: 12.5px; }
+  .card-progress__steps { gap: 6px; }
+  .card-progress__group { flex: none; }
   .card-progress__finish [class*="chevron"] { display: none; }
-  .card-seg { flex: none; width: 14px; min-width: 0; }   /* a step is fixed, the track scrolls when there are more than it holds */
+  .card-seg { flex: none; width: 13px; max-width: none; min-width: 0; }   /* a step is fixed, the track scrolls when there are more than it holds */
   .card-seg--end { width: 22px; }
   .card-captures__config { display: block; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
   /* The shots go to the screen's edges (the page's side padding is theirs to use), and the options of a question wrap instead of running on. */
@@ -574,6 +573,33 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 /* Across the screen the floating « + » would sit over the bar's right end (the finish button, the last segments): the bar keeps clear of it, as the card's foot does. */
 @media (max-width: 1100px) { .card-progress { padding-right: var(--sk-fab-clear); } }
 @media (max-width: 900px) { .card-shots { grid-template-columns: minmax(0, 1fr); } }
+
+/* The list of the keys, opened from the bar: a popover above its button, a sheet at the foot of the screen under 640 px (as the queue layer's job panel, the one
+   content, no second component). A row: its number, its name, appraised/configs and a dot per config (the mark; dashed when it waits). */
+.card-keys { display: flex; flex-direction: column; width: min(380px, 92vw); max-height: min(62vh, 520px); color: var(--sk-ink); }
+.card-keys__head { display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 6px; border-bottom: 1px solid var(--sk-line); }
+.card-keys__title { display: flex; align-items: baseline; justify-content: space-between; }
+.card-keys__title h3 { margin: 0; font-size: 13px; }
+.card-keys__title small { color: var(--sk-ink3); font-size: 12px; }
+.card-keys__rows { flex: 1; min-height: 0; margin: 0; padding: 4px; overflow: auto; list-style: none; }
+.card-keys__row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-keys__row:hover, .card-keys__row[data-active] { background: var(--sk-sunk); }
+.card-keys__row[aria-current="true"] { box-shadow: inset 3px 0 0 var(--sk-human); }
+.card-keys__n { color: var(--sk-ink3); font-size: 12px; text-align: right; }
+.card-keys__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card-keys__count { color: var(--sk-ink3); font-size: 12px; }
+.card-keys__count[data-done] { color: var(--sk-ok); }
+.card-keys__dots { display: inline-flex; gap: 3px; }
+.card-keys__dots i { width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--sk-line2); border-radius: 50%; }
+.card-keys__dots i[data-mark] { border-color: var(--sk-mk); background: var(--sk-mk); }
+.card-keys__dots i[data-pending] { border-style: dashed; border-color: var(--sk-mk, var(--sk-accent)); background: none; }
+.card-keys__none { padding: 14px; color: var(--sk-ink3); font-size: 13px; list-style: none; }
+.card-keys__foot { margin: 0; padding: 6px 10px; border-top: 1px solid var(--sk-line); color: var(--sk-ink3); font-size: 11.5px; }
+.card-keys__foot kbd { margin-inline: 1px; }
+@media (max-width: 640px) {
+  [data-reka-popper-content-wrapper]:has(> * > .card-keys), [data-reka-popper-content-wrapper]:has(> .card-keys) { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; min-width: 0 !important; width: 100% !important; }
+  .card-keys { width: 100%; max-height: 78vh; border-radius: 16px 16px 0 0; }
+}
 
 /* CardTimeline: the journal told as time, as the V4 drew it. Three parts: the work full (the accent), the Director's wait hatched
    (his colour), the system dotted. Where the time went, in a box; then the frieze of the states, a node each on a line, a bar as long

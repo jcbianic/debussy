@@ -587,6 +587,7 @@
       "keysNone": "No key contains “{q}”.",
       "keysChoose": "choose",
       "keysOpen": "open",
+      "keysEscape": "Esc",
       "keysClose": "close",
       "keysDone": "{a} of {n} configs appraised",
       "seenBefore": "before it is sent"
