@@ -75,7 +75,7 @@ test("a launch refused at the ceiling reads the servers that live, and ■ stops
   gateway.on("DELETE /api/cards/171/servers/app", () => { lives = lives.filter((s) => s.card !== 171); return server("off", { why: "manual" }); });
   const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app", () => true));
   await settle();
-  assert.deepEqual(result.full.value, []);
+  assert.equal(result.full.value.length, 0);
   assert.equal(await result.start(), false);
   assert.match(result.failure.value, /2\/2 serveurs/);
   assert.deepEqual(result.full.value.map((s) => s.card), [171, 176]);
@@ -98,6 +98,6 @@ test("another refusal does not read the servers, and a launch that goes through 
   assert.equal(result.full.value.length, 1);
   gateway.on("POST /api/cards/1/servers/app", () => server("starting"));
   await result.start();
-  assert.deepEqual(result.full.value, []);
+  assert.equal(result.full.value.length, 0);
   await unmount();
 });
