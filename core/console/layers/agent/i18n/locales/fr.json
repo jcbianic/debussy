@@ -413,6 +413,13 @@
       "manage": "Les sources et les mises à jour se gèrent sur la page {link}."
     },
     "libraryAvatars": {
+      "crumb": "Fil d'Ariane",
+      "collections": "Collections",
+      "open": "Ouvrir la collection {name}",
+      "count": "{n} avatar | {n} avatars",
+      "loose": "Hors collection",
+      "allPulled": "tous déjà tirés",
+      "pullCollection": "Tirer la collection ({n})",
       "pulled": "Tiré",
       "offered": "À tirer",
       "moved": "a changé dans sa source",

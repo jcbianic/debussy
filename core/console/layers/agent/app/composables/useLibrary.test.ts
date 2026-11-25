@@ -202,3 +202,13 @@ test("a persona is pulled, replaced and kept through their routes, then everythi
   assert.equal(gateway.to("GET /api/personas/offered").length, 4, "read once, then after each act");
   await unmount();
 });
+
+test("a collection is pulled by its name alone, the brick adding what the instance lacks", async () => {
+  plays();
+  gateway.on("POST /api/avatars/pull", () => ["liszt.png"]);
+  const { result, unmount } = await mountComposable(() => useLibrary());
+  await settle();
+  assert.equal(await result.pullCollection("musiciens"), true);
+  assert.deepEqual(gateway.to("POST /api/avatars/pull").at(-1)?.body, { avatars: [], collection: "musiciens" });
+  await unmount();
+});

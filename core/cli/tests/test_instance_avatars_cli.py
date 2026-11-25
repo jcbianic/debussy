@@ -36,7 +36,7 @@ def remote(world, tmp_path):
 def test_avatars_are_listed_and_pulled_and_the_refusals_have_their_codes(cli, world, remote):
     assert cli("skills", "source", "add", "--source", "acme/templates").exit_code == 0
     r = cli("instance", "avatars", "list")
-    assert [line.split()[:2] for line in r.output.splitlines()] == [["bach.png", "offered"], ["logo.svg", "offered"]]
+    assert [line.split()[:3] for line in r.output.splitlines()] == [["bach.png", "-", "offered"], ["logo.svg", "-", "offered"]]
     assert cli("instance", "avatars", "pull", "--avatar", "nope.png").exit_code == 1
     assert cli("instance", "avatars", "pull", "--avatar", "logo.svg").exit_code == 2  # no raster image
     assert cli("instance", "avatars", "pull", "--avatar", "bach.png").output.strip() == "pulled: bach.png"
@@ -44,6 +44,30 @@ def test_avatars_are_listed_and_pulled_and_the_refusals_have_their_codes(cli, wo
     assert cli("instance", "avatars", "pull", "--avatar", "bach.png").exit_code == 3  # there already
     listed = json.loads(cli("instance", "avatars", "list", "--json").output)
     assert (listed[0]["name"], listed[0]["state"]) == ("bach.png", "pulled")
+
+
+def test_a_collection_is_listed_filtered_and_pulled_whole(cli, world, remote):
+    (remote / "avatars" / "musiciens").mkdir()
+    for n in ("ravel.png", "chopin.png"):
+        (remote / "avatars" / "musiciens" / n).write_bytes(b"png")
+    commit(remote)
+    assert cli("skills", "source", "add", "--source", "acme/templates").exit_code == 0
+    r = cli("instance", "avatars", "list", "--collection", "musiciens")
+    assert [line.split()[:3] for line in r.output.splitlines()] == [
+        ["chopin.png", "musiciens", "offered"],
+        ["ravel.png", "musiciens", "offered"],
+    ]
+    assert cli("instance", "avatars", "pull").exit_code == 2  # neither an avatar nor a collection
+    assert cli("instance", "avatars", "pull", "--collection", "robots").exit_code == 1
+    assert cli("instance", "avatars", "pull", "--collection", "musiciens").output.strip() == "pulled: chopin.png, ravel.png"
+    assert (world.folder.parent / "avatars" / "ravel.png").read_bytes() == b"png"
+    assert cli("instance", "avatars", "pull", "--collection", "musiciens").output.strip() == "nothing to pull: the instance has them all"
+    (remote / "avatars" / "bach.png").rename(remote / "avatars" / "musiciens" / "bach.png")
+    (remote / "avatars" / "robots").mkdir()
+    (remote / "avatars" / "robots" / "bach.png").write_bytes(b"png")
+    commit(remote)
+    cli("skills", "source", "update")
+    assert cli("instance", "avatars", "pull", "--collection", "musiciens").exit_code == 3  # ambiguous
 
 
 def test_a_session_may_not_pull_an_avatar(cli, world, remote, spawn):
