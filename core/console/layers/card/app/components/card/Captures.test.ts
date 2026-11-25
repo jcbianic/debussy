@@ -178,7 +178,6 @@ test("the bar counts the configs by what the review will say: the marks sent, th
   shelf.versions[0]!.proofs[0]!.mark = "conform";
   const { find, set } = await mount(Captures, { ...props, shelf });
   assert.equal(find("[data-test=card-tally]")!.textContent!.replace(/\s+/g, " ").trim(), "1 conforme · 0 à ajuster · 2 sans avis");
-  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^2 commentaires en attente/);
   await set({ pending: [{ artifact: 22, type: "screens", version: 1, text: "", mark: "adjust" }, { artifact: 23, type: "screens", version: 1, text: "Mot." }] });
   assert.equal(find("[data-test=card-tally]")!.textContent!.replace(/\s+/g, " ").trim(), "0 conforme · 1 à ajuster · 2 sans avis · 2 en attente d'envoi", "a waiting mark replaces the sent one");
   assert.equal(find("[data-test=card-config-0]")!.getAttribute("data-mark"), "adjust", "the pill says it too");
@@ -188,7 +187,6 @@ test("the bar counts the configs by what the review will say: the marks sent, th
 
 test("the footer counts the buffer and names whom it sends to; empty, it cannot send", async () => {
   const { find, set } = await mount(Captures, { ...props, count: 3, to: "Vivaldi" });
-  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^3\b/);
   assert.equal(find("[data-test=review-finish-count]")!.textContent, "3");
   assert.equal(lead(find), "3 commentaires en attente, envoyés ensemble à Vivaldi.");
   assert.equal(sendButton(find).disabled, false);
@@ -401,7 +399,7 @@ test("in full screen the keys still step, « n / N » follows, the footer keeps 
   assert.equal(find("[data-test=card-captures]")!.hasAttribute("data-full"), false);
   assert.equal(find("[data-test=viewer-count]")!.textContent, "3 / 4");
   assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mode"), shown);
-  assert.match(find("[data-test=card-feedback-count]")!.textContent!, /2 commentaires/);
+  assert.equal(find("[data-test=review-finish-count]")!.textContent, "2");
 });
 
 test("a file dropped on a config's note goes with its item in the buffer", async () => {
@@ -417,13 +415,14 @@ test("a file dropped on a config's note goes with its item in the buffer", async
   assert.deepEqual([...(emitted.buffer![0]![0] as { files: File[] }).files], [photo]);
 });
 
-const where = (find: (s: string) => Element | null) => find("[data-test=card-progress-where]")!.textContent!;
+const where = (find: (s: string) => Element | null) => `${find("[data-test=card-progress-pos]")!.textContent} ${find("[data-test=card-progress-where]")!.textContent}`;   // « 2/3 Le board… »
 const press = (find: (s: string) => Element | null, key: string) => find("[data-test=card-captures]")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
 
 test("the walk goes key by key, the reference config first, and ends on a step « Revue »", async () => {
   const { find, findAll } = await mount(Captures, props);
-  assert.match(where(find), /Config 1 \/ 3\s*1\/3\s*Le board · mobile · dark/);
-  assert.deepEqual(findAll(".card-progress__key").map((k) => k.textContent), ["Le board", "La page d'une carte", "Revue"]);
+  assert.match(where(find), /^1\/3 Le board\s*mobile · dark/);
+  assert.equal(find("[data-test=card-progress-pos]")!.textContent, "1/3");
+  assert.equal(find(".card-progress__key"), null, "no label over the groups");
   assert.equal(findAll("[data-test=card-progress] .card-seg").length, 4, "three configs and the review");
   assert.ok(find("[data-test=card-queue]") === null, "the old foot is gone");
 });
@@ -443,7 +442,7 @@ test("a feedback on the last config arrives on « Tout vu », which lists the co
   await Promise.resolve();
   click(find("[data-test=card-mark-conform]"));   // config 2 of 3: on to the third
   await Promise.resolve();
-  assert.match(where(find), /Config 3 \/ 3/);
+  assert.match(where(find), /^3\/3 /);
   assert.equal(emitted.buffer!.length, 1);
   click(find("[data-test=card-progress-next]"));   // the third has nothing to mark: › to the end
   await Promise.resolve();
@@ -457,7 +456,7 @@ test("a feedback on the last config arrives on « Tout vu », which lists the co
   click(find("[data-test=card-seen-review-0]"));
   await Promise.resolve();
   assert.ok(find("[data-test=card-seen]") === null);
-  assert.match(where(find), /Config 1 \/ 3/);
+  assert.match(where(find), /^1\/3 /);
 });
 
 test("« Revenir » after a feedback goes back to the config it left; the line disappears with the next move", async () => {
@@ -467,7 +466,7 @@ test("« Revenir » after a feedback goes back to the config it left; the line d
   assert.match(find("[data-test=card-just]")!.textContent!, /À ajuster : Le board · mobile · dark ajouté à la revue\./);
   click(find("[data-test=card-back]"));
   await Promise.resolve();
-  assert.match(where(find), /Config 1 \/ 3/);
+  assert.match(where(find), /^1\/3 /);
   assert.ok(find("[data-test=card-just]") === null);
 });
 
@@ -490,7 +489,7 @@ test("← → walk the configs through the viewer's step, then « Tout vu », an
   press(find, "ArrowRight");
   press(find, "ArrowRight");
   await Promise.resolve();
-  assert.match(where(find), /Config 3 \/ 3\s*3\/3\s*La page d'une carte/);
+  assert.match(where(find), /^3\/3 La page d'une carte/);
   press(find, "ArrowRight");
   press(find, "ArrowRight");
   await Promise.resolve();
@@ -498,28 +497,28 @@ test("← → walk the configs through the viewer's step, then « Tout vu », an
   assert.equal(find("[data-test=viewer-count]")!.textContent, "4 / 4");
   press(find, "ArrowLeft");
   await Promise.resolve();
-  assert.match(where(find), /Config 3 \/ 3/);
+  assert.match(where(find), /^3\/3 /);
   press(find, "ArrowLeft");
   press(find, "ArrowLeft");
   press(find, "ArrowLeft");
   await Promise.resolve();
-  assert.match(where(find), /Config 1 \/ 3/, "and no further back than the first");
+  assert.match(where(find), /^1\/3 /, "and no further back than the first");
 });
 
 test("a key goes to its first config, a pill and a segment to theirs, ‹ back by one", async () => {
   const { find } = await mount(Captures, props);
   click(find("[data-test=card-key-card]"));
   await Promise.resolve();
-  assert.match(where(find), /Config 3 \/ 3/);
+  assert.match(where(find), /^3\/3 /);
   click(find("[data-test=card-progress-prev]"));
   await Promise.resolve();
-  assert.match(where(find), /Config 2 \/ 3/);
+  assert.match(where(find), /^2\/3 /);
   click(find("[data-test=card-seg-0]"));
   await Promise.resolve();
-  assert.match(where(find), /Config 1 \/ 3/);
+  assert.match(where(find), /^1\/3 /);
   click(find("[data-test=card-config-1]"));
   await Promise.resolve();
-  assert.match(where(find), /Config 2 \/ 3/);
+  assert.match(where(find), /^2\/3 /);
 });
 
 test("the bar marks the configs: the sent ones full, the waiting ones hatched, the one shown current", async () => {
@@ -537,4 +536,20 @@ test("the bar marks the configs: the sent ones full, the waiting ones hatched, t
 test("the config shown is named above the shots, for a phone whose bar says only « 1/4 »", async () => {
   const { find } = await mount(Captures, props);
   assert.match(find("[data-test=card-config-name]")!.textContent!, /^1\/3 · mobile · dark$/);
+});
+
+test("⇧→ and ⇧← jump from key to key, on its reference config, through Tout vu at the end", async () => {
+  const { find } = await mount(Captures, props);
+  const shift = (key: string) => find("[data-test=card-captures]")!.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: true, bubbles: true }));
+  const pos = () => find("[data-test=card-progress-pos]")!.textContent;
+  assert.equal(pos(), "1/3");
+  shift("ArrowRight");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(pos(), "3/3", "the second key");
+  shift("ArrowRight");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(pos(), "✓/3", "Tout vu");
+  shift("ArrowLeft");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(pos(), "3/3", "the last key");
 });
