@@ -480,6 +480,9 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 /* The sweep: the stage scrolls; the frame in it is as wide as the images (the zoom widens the frame, the images fill it), carries the curtain and the pointer. */
 .card-sweep { grid-column: 1 / -1; border-radius: 0 0 var(--sk-radius) var(--sk-radius); border: 1px solid var(--sk-line); background: var(--sk-raised); }
 .card-sweep__frame { position: relative; display: grid; touch-action: pan-x pan-y; cursor: ew-resize; user-select: none; }
+.viewer[data-zoom="25"] .card-sweep__frame { width: 25%; }
+.viewer[data-zoom="50"] .card-sweep__frame { width: 50%; }
+.viewer[data-zoom="75"] .card-sweep__frame { width: 75%; }
 .viewer[data-zoom="150"] .card-sweep__frame { width: 150%; }
 .viewer[data-zoom="200"] .card-sweep__frame { width: 200%; }
 .viewer[data-zoom="300"] .card-sweep__frame { width: 300%; }

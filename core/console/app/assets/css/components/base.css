@@ -429,6 +429,9 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; background: var(--sk-surface); }
 html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .viewer img { display: block; width: 100%; max-width: none; height: auto; }
+.viewer[data-zoom="25"] img { width: 25%; }
+.viewer[data-zoom="50"] img { width: 50%; }
+.viewer[data-zoom="75"] img { width: 75%; }
 .viewer[data-zoom="150"] img { width: 150%; }
 .viewer[data-zoom="200"] img { width: 200%; }
 .viewer[data-zoom="300"] img { width: 300%; }

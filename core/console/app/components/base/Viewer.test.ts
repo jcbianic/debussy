@@ -33,7 +33,17 @@ test("zoom steps in and out with the buttons and the keys, goes back to 100 %, a
   click(find("[data-test=viewer-zoom-level]"));
   await Promise.resolve();
   assert.equal(level(), "100 %");
-  assert.equal((find("[data-test=viewer-zoom-out]") as HTMLButtonElement).disabled, true);
+  assert.equal((find("[data-test=viewer-zoom-out]") as HTMLButtonElement).disabled, false);
+});
+
+test("zoom out goes below 100 % down to 25 %, where the out button stops", async () => {
+  const { find } = await mount(Viewer);
+  const out = () => find("[data-test=viewer-zoom-out]") as HTMLButtonElement;
+  for (let i = 0; i < 3; i++) { click(out()); await Promise.resolve(); }
+  assert.equal(find("[data-test=viewer-zoom-level]")!.textContent, "25 %");
+  assert.equal(find("[data-test=viewer]")!.getAttribute("data-zoom"), "25");
+  assert.equal(out().disabled, true);
+  assert.equal((find("[data-test=viewer-zoom-in]") as HTMLButtonElement).disabled, false);
 });
 
 test("a key typed in a field is left to the field", async () => {
