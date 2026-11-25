@@ -2,7 +2,7 @@
 // The steps of a set of questions, drawn wherever a questionnaire is: the questions asked one by one (previous, next, « n / N »), then a recap.
 // The Director composes a draft here: an option, a free text (« Autre… », which is an answer on its own: no option, a note), or an option
 // with a note. A click on an option moves on to the next question (the last one opens the recap); a text typed with no option chosen
-// chooses « Autre… », and « Valider » moves on. Nothing leaves before the recap: one `send` carries every answer, once all the questions have
+// chooses « Autre… »; the footer's button moves on (« Suivant », « Récapitulatif » on the last question or when the question was reached from the recap: it is named for where it leads). Nothing leaves before the recap: one `send` carries every answer, once all the questions have
 // one, and the closing word (empty if none) with the files that go with the send (one list, the closing composer's). Once every question asked has an answer, it is read only (`doneLabel`); « Modifier mes réponses »
 // reopens the steps, the only way to send again. `locked`: the questions are read and nothing is answered or sent (a box of a dag that waits for another). The drafts (`v-model:drafts`, those of one container, by question) and the wider contexts
 // unfolded (`v-model:contexts`, keys of `deposit` and question) are the parent's to keep; a question with no draft starts from the answer it
@@ -87,7 +87,7 @@ const shownAnswer = (id: string) => {
 };
 const nextLabel = computed(() => {
   const compact = props.compact;
-  const last = step.value === steps.value.length - 1;
+  const last = step.value === steps.value.length - 1 || fromRecap.value;
   return compact ? (last ? t("card.steps.reviewCompact") : t("card.steps.nextCompact", { n: step.value + 2, of: steps.value.length })) : last ? t("card.steps.recap") : t("card.steps.next");
 });
 const goto = (i: number) => { fromRecap.value = false; step.value = i; };
@@ -144,7 +144,6 @@ function send() {
         :placeholder="draftOf(shown.id).other ? t('card.steps.otherPlaceholder') : t('card.steps.notePlaceholder')" :disabled="locked" :data-test="`card-answer-note-${shown.id}`"
         @update:model-value="(v: string) => type(shown!.id, v)" @submit="draftOf(shown!.id).other && answered(shown!.id) && advance()"
       />
-      <UButton v-if="draftOf(shown.id).other" size="sm" color="primary" :label="t('card.steps.validate')" :disabled="!answered(shown.id)" :data-test="`card-answer-validate-${shown.id}`" @click="advance" />
     </article>
     <article v-else class="card-question" data-test="card-recap">
       <h3>{{ t("card.steps.yours") }}</h3>
@@ -160,7 +159,7 @@ function send() {
     <div class="card-steps">
       <UButton size="sm" color="neutral" variant="outline" 
         :label="compact ? t('card.steps.previousCompact') : t('card.steps.previous')" :disabled="step === 0" data-test="card-prev" @click="step--" />
-      <UButton v-if="!recap" size="sm" color="neutral" variant="outline" :label="nextLabel" data-test="card-next" @click="step++" />
+      <UButton v-if="!recap" size="sm" color="neutral" variant="outline" :label="nextLabel" data-test="card-next" @click="advance" />
       <UButton v-else-if="!locked" size="sm" color="primary" :label="sendLabel" :disabled="!complete" :loading="busy" data-test="card-send" @click="send" />
       <UButton v-if="editing" size="sm" color="neutral" variant="ghost" :label="t('card.cancel')" data-test="card-cancel" @click="cancel" />
     </div>

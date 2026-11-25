@@ -437,7 +437,7 @@ def test_a_line_comment_and_the_source_it_counts_on(client, world, tmp_path):
     assert client.get("/cards/1/artifacts/99/source").status_code == 404
     whole = client.post("/cards/1/comments", json={"artifact": n, "line": 0, "text": "Dans l'ensemble."})
     assert whole.status_code == 200 and whole.json()["count"] == 1
-    assert client.post("/cards/1/comments", json={"artifact": n, "validated": True}).status_code == 422  # a verdict is a capture's
+    assert client.post("/cards/1/comments", json={"artifact": n, "mark": "conform"}).status_code == 422  # a mark is a capture's
     ok = client.post("/cards/1/comments", json={"artifact": n, "line": 2, "text": "Pourquoi ?"})
     assert ok.status_code == 200 and "ligne 2" in ok.json()["text"]
     [demo] = [a for a in client.get("/cards/1").json()["artifacts"] if a["id"] == n]
@@ -492,14 +492,21 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
         None,
     )
     assert client.post("/cards/1/comments", json={"artifact": 99, "text": "x"}).status_code == 404
-    batch = client.post("/cards/1/comments", json=[{"artifact": shot.id, "validated": True}, {"artifact": shot.id, "text": "Vu"}])
+    batch = client.post("/cards/1/comments", json=[{"artifact": shot.id, "mark": "conform"}, {"artifact": shot.id, "text": "Vu"}])
     assert batch.status_code == 200 and batch.json()["count"] == 2
     assert (
-        client.post("/cards/1/comments", json=[{"artifact": shot.id, "validated": True}, {"artifact": 99, "text": "x"}]).status_code == 404
+        client.post("/cards/1/comments", json=[{"artifact": shot.id, "mark": "conform"}, {"artifact": 99, "text": "x"}]).status_code == 404
     )
-    assert client.post("/cards/1/comments", json=[{"artifact": shot.id}]).status_code == 422  # neither a text nor a verdict
+    assert client.post("/cards/1/comments", json=[{"artifact": shot.id}]).status_code == 422  # neither a text nor a mark
+    old = client.post("/cards/1/comments", json={"artifact": shot.id, "validated": True})
+    assert old.status_code == 422 and "mark" in old.text  # the old key points to its replacement
+    assert client.post("/cards/1/comments", json={"artifact": shot.id, "mark": "foo"}).status_code == 422
     [version] = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens")["versions"]
-    assert version["validated"] == 1 and version["proofs"][0]["validated"] and len(version["proofs"][0]["before"]["comments"]) == 3
+    assert (
+        (version["conform"], version["adjust"]) == (1, 0)
+        and version["proofs"][0]["mark"] == "conform"
+        and len(version["proofs"][0]["before"]["comments"]) == 3
+    )
 
 
 def test_a_card_without_a_branch_has_an_empty_diff_whatever_its_sessions_edited(client, world):

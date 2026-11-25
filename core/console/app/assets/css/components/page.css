@@ -41,6 +41,15 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-head="line"] .page-head__main > .meta { flex-wrap: nowrap; margin: 0; white-space: nowrap; }
 .page[data-head="line"] .page-title { flex: 0 1 auto; min-width: 0; overflow: visible; }
 .page[data-head="line"] .page-head__actions { flex-wrap: nowrap; max-width: none; overflow-x: visible; }
+/* On a phone the actions (pills, buttons) would take the whole row and leave the title 24 px: they share it, and scroll when they are too wide; the title gives way, it does not run under them. */
+@media (max-width: 640px) {
+  .page[data-head="line"] .page-head__main { flex: 1 1 0; min-width: 0; }
+  .page[data-head="line"] .page-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page[data-head="line"] .page-head__main > .meta { overflow: hidden; }
+  .page[data-head="line"] .page-head__lead { flex: none; }
+  .page[data-head="line"] .page-head__actions { flex: 0 1 auto; min-width: 0; max-width: 44%; overflow-x: auto; scrollbar-width: none; }
+  .page[data-head="line"] .page-head__main > .meta > :not(:first-child) { display: none; }
+}
 /* A header with tools (`tools` slot) has two levels: the title and the actions, then, in `.page-head__below` and full width, the description and the
    tools. Compact, it keeps its first level only (the page puts what must stay there, `.page-head__compact`, which shows only then); its actions do not
    scroll sideways, a menu opens out of them. */

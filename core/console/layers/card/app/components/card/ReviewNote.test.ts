@@ -49,3 +49,34 @@ test("« Supprimer » emits the deletion", async () => {
   await tick();
   assert.deepEqual(emitted.discard, [[]]);
 });
+
+test("a mark is said with its icon before the text, and a text-less one says the mark alone", async () => {
+  const { find, set } = await mount(ReviewNote, { who: JC, text: "Trop sombre.", mark: "adjust", pending: true });
+  assert.equal(find(".card-thread__mark")!.getAttribute("data-mark"), "adjust");
+  assert.equal(find(".card-thread__text")!.textContent!.replace(/\s+/g, " ").trim(), "à ajuster · Trop sombre.");
+  await set({ text: "", mark: "conform" });
+  assert.equal(find(".card-thread__text")!.textContent!.trim(), "conforme");
+  assert.equal(find(".card-thread__mark")!.getAttribute("data-mark"), "conform");
+});
+
+test("all the text of a comment that carries a mark can be removed by editing it; one with no mark needs a text", async () => {
+  const { find, emitted, set } = await mount(ReviewNote, { who: JC, text: "Avant.", mark: "conform", pending: true });
+  (find("[data-test=review-note-edit]") as HTMLElement).click();
+  await tick();
+  const field = find("[data-test=review-note-editing] textarea") as HTMLTextAreaElement;
+  field.value = "";
+  field.dispatchEvent(new Event("input"));
+  await tick();
+  assert.equal((find("[data-test=review-note-save]") as HTMLButtonElement).disabled, false);
+  (find("[data-test=review-note-save]") as HTMLElement).click();
+  await tick();
+  assert.deepEqual(emitted.amend, [["", undefined]]);
+  await set({ mark: undefined, text: "Autre." });
+  (find("[data-test=review-note-edit]") as HTMLElement).click();
+  await tick();
+  const bare = find("[data-test=review-note-editing] textarea") as HTMLTextAreaElement;
+  bare.value = "";
+  bare.dispatchEvent(new Event("input"));
+  await tick();
+  assert.equal((find("[data-test=review-note-save]") as HTMLButtonElement).disabled, true);
+});

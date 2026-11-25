@@ -14,8 +14,8 @@ watch(() => props.sending, (now, was) => { if (was && !now && !props.failure) { 
 
 <template>
   <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <UButton color="success" icon="i-lucide-message-square-check" trailing-icon="i-lucide-chevron-down" :block="block" :disabled="!count" class="card-review-finish" data-test="review-finish">
-      {{ t("card.review.finish") }} <span class="card-review-finish__n num" data-test="review-finish-count">{{ count }}</span>
+    <UButton color="success" icon="i-lucide-message-square-check" trailing-icon="i-lucide-chevron-down" :block="block" :disabled="!count" :aria-label="`${t('card.review.finish')} ${count}`" class="card-review-finish" data-test="review-finish">
+      <span class="card-review-finish__label">{{ t("card.review.finish") }}</span> <span class="card-review-finish__n num" data-test="review-finish-count">{{ count }}</span>
     </UButton>
     <template #content>
       <form class="card-review-pop" :aria-label="t('card.review.finishTitle')" data-test="review-finish-pop" @submit.prevent="send">

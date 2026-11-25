@@ -70,7 +70,7 @@ test("a refusal keeps the box open with its reason", async () => {
 });
 
 test("a comment on a box goes up to the buffer with its box, its place and the dag's deposit, and a box with comments says how many", async () => {
-  const said = { text: "Sans bruit.", validated: false, line: 0, anchor: "", at: "2026-11-20T09:30:00", actor: "director", actor_name: "Directeur" };
+  const said = { id: 1, text: "Sans bruit.", mark: null, line: 0, anchor: "", at: "2026-11-20T09:30:00", actor: "director", actor_name: "Directeur" };
   const nodes = DAG_NODES.map((n) => (n.id === "canal" ? { ...n, comments: [said] } : n));
   const { find, emitted } = await mount(Dag, props({ nodes, box: "canal" }));
   const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;

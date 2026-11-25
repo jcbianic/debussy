@@ -10,6 +10,7 @@ events of the owner's journal, ADR 0060 D2) is handed in as these views, built b
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from typing import Literal
 
 from debussy.artifact.model import NODE_STATES, Artifact, Node, NodeState, Question, Shot, Version, applicable
 from debussy.kernel.caller import key, shown
@@ -55,13 +56,18 @@ class QuestionView(View):
     answer: AnswerView | None = None
 
 
+Mark = Literal["conform", "adjust"]  # the Director's appreciation of a capture's key and config at a commit: the one definition
+
+
 class CommentView(View):
-    """A comment on an artifact: its text (empty on a bare verdict), whether it validates the capture's key and config, the line of the
+    """A comment on an artifact: its place in the journal (`id`, which orders them), its text (empty on a bare mark), its mark (None:
+    none; a line written before marks as `validated` reads `conform`), the line of the
     file it is made on (`end_line`: the last of a range, `line` for one line, 0 with none) and the text of the first line when it was
     (`line` 0: the artifact as a whole), when and by whom."""
 
+    id: int
     text: str
-    validated: bool = False
+    mark: Mark | None = None
     line: int = 0
     end_line: int = 0
     anchor: str = ""
@@ -218,14 +224,15 @@ def node_views(
 
 class ProofView(View):
     """What a version proves, for one key in one config: the key's label (the description of its latest capture) and what to expect of
-    it, its config (`axis=value,…`), the last capture of each side (None: missing), and whether the Director validated it at this commit."""
+    it, its config (`axis=value,…`), the last capture of each side (None: missing), and the Director's last mark of it at this commit
+    (None: none)."""
 
     key: str
     label: str
     expect: str
     config: str = ""
     reference: bool = False  # its config is the type's config of reference: the one a page opens on, the others apart
-    validated: bool = False
+    mark: Mark | None = None
     before: ArtifactView | None = None
     after: ArtifactView | None = None
 
@@ -234,7 +241,7 @@ def proofs(v: Version, deposits: Sequence[ArtifactView], reference: str = "") ->
     """What a version's captures prove (`deposits`, its artifacts as shown), key by key and config by config, with the last capture of
     each side. A plan from before (its manifest's, the last of the version that has one) asks first (what it asks and nothing shows is
     missing); the keys the captures bring follow, in the order they came, each labelled and told what to expect by its latest capture. A
-    key and config are validated when a capture of theirs, on either side, holds a verdict. `reference` is the type's config of
+    key and config hold the last mark given on a capture of theirs, on either side, in the order of the journal (`CommentView.id`). `reference` is the type's config of
     reference: the proofs taken in it say so."""
     plan = next((a.deposit.plan for a in reversed(v.artifacts) if a.deposit.plan), None)
     last = {(d.key, d.config, d.side): d for d in deposits if d.side}
@@ -242,7 +249,11 @@ def proofs(v: Version, deposits: Sequence[ArtifactView], reference: str = "") ->
     asked = [(k.id, c, k.label, k.expect) for k in plan.keys for c in k.configs] if plan else []
     seen = {(k, c) for k, c, _, _ in asked}
     asked += [(k, c, d.description, d.expect) for (k, c), d in latest.items() if (k, c) not in seen]
-    validated = {(d.key, d.config) for d in deposits if d.side and any(c.validated for c in d.comments)}
+    marked: dict[tuple[str, str], CommentView] = {}
+    for d in deposits:
+        for c in d.comments:
+            if d.side and c.mark and ((d.key, d.config) not in marked or c.id > marked[(d.key, d.config)].id):
+                marked[(d.key, d.config)] = c
     return [
         ProofView(
             key=k,
@@ -250,7 +261,7 @@ def proofs(v: Version, deposits: Sequence[ArtifactView], reference: str = "") ->
             expect=expect,
             config=c,
             reference=c == reference,
-            validated=(k, c) in validated,
+            mark=m.mark if (m := marked.get((k, c))) else None,
             before=last.get((k, c, "before")),
             after=last.get((k, c, "after")),
         )

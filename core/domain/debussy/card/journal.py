@@ -52,6 +52,7 @@ from debussy.artifact import (
     ArtifactType,
     ArtifactView,
     CommentView,
+    Mark,
     NodeState,
     Version,
     applicable,
@@ -244,7 +245,7 @@ def commented(
     actor: Caller,
     text: str,
     artifact: int,
-    validated: bool,
+    mark: Mark | None,
     state: str,
     line: int = 0,
     anchor: str = "",
@@ -253,7 +254,8 @@ def commented(
     end: int = 0,
     name: str = "",
 ) -> Entry:
-    """The line of a comment on an artifact (its kind: `comment`): `text` (empty on a bare verdict), `validated` its verdict;
+    """The line of a comment on an artifact (its kind: `comment`): `text` (empty on a bare mark), `mark` its mark (`conform` or `adjust`; the key is absent with none, and a line
+    written before as `validated: "1"` reads `conform`);
     `artifact`, its line; `line`, the line of its file the comment is made on (0: the artifact as a whole) and `anchor` that line's
     text, which keeps the comment readable when the file is pruned; `end`, the last line of a range (written only when it is past
     `line`); `box`, the box of a dag it is made on. On a line it reads like the diff's, `name:line : comment` or `name:line-end : comment`,
@@ -261,7 +263,7 @@ def commented(
     data = {
         "artifact": str(artifact),
         **({"box": box} if box else {}),
-        **({"validated": "1"} if validated else {}),
+        **({"mark": mark} if mark else {}),
         **({"line": str(line), "anchor": anchor} if line else {}),
         **({"end_line": str(end)} if end > line > 0 else {}),
         **attached(files),
@@ -288,6 +290,23 @@ def source_lines(text: str) -> list[str]:
 def line_said(name: str, line: int, anchor: str, text: str, end: int = 0) -> str:
     """What the handler is told of a comment on a line, or a range of lines, of a file (the anchor is the first line's)."""
     return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)} (« {anchor} ») : « {text} »"
+
+
+ADJUST_NOTE = (
+    "À ajuster : ces écrans ne tiennent pas l'attendu ou la note. Redéposer au nouveau commit ouvre une nouvelle version ; "
+    "un dépôt partiel y laisse manquer les écrans conformes. Ce n'est pas un verdict : la carte ne bouge pas."
+)  # what the handler is told once, at the end of a message that holds an `adjust`: a statement, no order (ADR 0017, A12)
+
+
+def mark_said(key: str, config: str, commit: str, mark: Mark | None, expect: str, text: str) -> str:
+    """What the handler is told of a comment on a capture: its key and config, its commit, its mark (an `adjust` says what was expected,
+    when the capture says) and the text."""
+    said = {"conform": "conforme", "adjust": "à ajuster"}.get(mark or "", "")
+    if mark == "adjust" and expect:
+        said += f" — attendu : « {expect} »"
+    words = ", ".join(w for w in (said, f"« {text} »" if text else "") if w)
+    where = " · ".join(w for w in (key, config) if w)
+    return f"{where} ({commit[:7] or 'sans commit'}) : {words}"
 
 
 def whole_said(name: str, url: str, text: str) -> str:
@@ -586,6 +605,14 @@ class Notes:
     )  # each of those boxes: its comments, how far its last send went, the version that took it
 
 
+def _mark(data: Mapping[str, str]) -> Mark | None:
+    """The mark a comment's line says: `mark`, else `conform` for a line written before marks (`validated`), else none."""
+    given = data.get("mark")
+    if given == "adjust":
+        return "adjust"
+    return "conform" if given == "conform" or data.get("validated") else None
+
+
 def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str], working: bool = False) -> Notes:
     found = list(lines)
     comments: dict[int, list[CommentView]] = {}
@@ -594,7 +621,8 @@ def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[
         if e.kind == "comment" and "artifact" in e.data:
             said = CommentView(
                 text=e.data.get("comment", e.text),
-                validated=bool(e.data.get("validated")),
+                id=e.id or 0,
+                mark=_mark(e.data),
                 line=int(e.data.get("line", 0)),
                 end_line=int(e.data.get("end_line") or e.data.get("line") or 0),
                 anchor=e.data.get("anchor", ""),
@@ -765,7 +793,8 @@ def _versions(
                 commit_at=first.commit_at,
                 decision=taken(lines[v.closed], names) if v.closed else None,
                 proofs=proven,
-                validated=sum(p.validated for p in proven),
+                conform=sum(p.mark == "conform" for p in proven),
+                adjust=sum(p.mark == "adjust" for p in proven),
             )
         )
     return out

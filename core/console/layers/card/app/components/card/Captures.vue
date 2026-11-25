@@ -3,16 +3,20 @@
 // or an arrow apart, the configs of the key chosen, and its two sides: side by side, swept (a curtain grabbed on the image and slid over
 // both, its place kept from one key to the next) or, between commits, the same key and config of two versions. Each side carries a band of
 // its own colour with its ref (the commit or the branch it was taken from). The key and the config stay when the version changes. The
-// Director's feedback (validate a key and config, comment a config) is written here and put in the card's feedback buffer (`buffer`), whose count and send button the footer keeps (`count`, `to`, `send`); what was sent is shown,
+// Director's feedback on a key and config (👍 conform, 👎 adjust, or a text alone) is written here and put in the card's feedback buffer (`buffer`) in one click, what waits there for
+// the config shown being given back (`pending`); the bar keeps the walk's tally, the buffer's count and the send button (`count`, `to`, `send`); what was sent is shown,
 // not editable; what is missing is said. It is drawn in a BaseViewer (zoom, full
-// screen, `v-model:full`, the page's `f`; « n / N » and ← → from key to key). The brick pairs the sides and gives the commits: this only draws.
-import type { CardFeedbackItem, CardProof, CardShelf, CardVersion } from "../../utils/cards";
-type Draft = { artifact: number; validated: boolean; text: string; files?: File[] };
+// screen, `v-model:full`, the page's `f`). The configs are walked one after the other (`steps`: the keys in their order, a key's reference config first), then
+// « Tout vu », the summary before the review goes (`CaptureSeen`): a feedback goes on to the next config, ← → and the bar's segments, ‹ ›, the keys and the pills go
+// anywhere (`go`), « n / N » counts the configs and the review; the bar (`CaptureProgress`) is docked at the foot. The brick pairs the sides and gives the
+// commits: this only draws, and adds what waits in the buffer to the mark a proof carries without redoing « the last one counts ».
+import type { CardFeedbackItem, CardMark, CardProof, CardShelf, CardStepRow, CardVersion } from "../../utils/cards";
+type Draft = { artifact: number; text: string; files?: File[] };
 const { t } = useI18n();
 const tongue = useTongue();
 const { shortTime } = useFormat();
 
-const props = defineProps<{ shelf: CardShelf; card: number; count: number; to: string; busy: boolean; failure: string }>();
+const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; count: number; to: string; busy: boolean; failure: string; pending?: readonly CardFeedbackItem[] }>(), { pending: () => [] });
 const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; send: [summary: string] }>();
 
 type Mode = "side" | "sweep" | "commits";
@@ -65,16 +69,25 @@ function grab(e: PointerEvent) {
   place(e);
 }
 function slide(e: PointerEvent) { if (dragging.value) place(e); }
-function pick(k: string) { key.value = k; config.value = null; }
-function step(by: 1 | -1) {
-  const i = keys.value.findIndex((k) => k.key === open.value?.key);
-  const next = keys.value[(i + by + keys.value.length) % keys.value.length];
-  if (next) pick(next.key);
+const steps = computed(() => cardCaptureSteps(keys.value));
+const seen = ref(false);   // « Tout vu », the step after the last config
+const posOf = (p?: CardProof) => Math.max(0, steps.value.findIndex((s) => s.proof === p));
+const pos = computed(() => (seen.value ? steps.value.length : posOf(proof.value)));
+const just = ref<{ what: string; where: string } | null>(null);   // what the last feedback was and where it was put, until the next move
+/** Goes to a step of the walk: a config, or, past the last, « Tout vu ». */
+function go(at: number) {
+  just.value = null;
+  const to = Math.min(Math.max(at, 0), steps.value.length);
+  seen.value = to >= steps.value.length;
+  const next = steps.value[to];
+  if (next) { key.value = next.key.key; config.value = next.proof.config; }
 }
+const pick = (k: string) => go(steps.value.findIndex((s) => s.key.key === k));
+const step = (by: 1 | -1) => go(pos.value + by);
 const draftId = (p: CardProof) => `${p.key}|${p.config}`;
 const target = (p?: CardProof) => (p?.after ?? p?.before)?.id;
-const draft = computed(() => (proof.value && queue.value[draftId(proof.value)]) || { artifact: 0, validated: false, text: "" });
-const writable = computed(() => !!draft.value.artifact && (draft.value.validated || !!draft.value.text.trim()));
+const draft = computed(() => (proof.value && queue.value[draftId(proof.value)]) || { artifact: 0, text: "" });
+const writable = computed(() => !!draft.value.artifact && !!draft.value.text.trim());   // the text alone; a mark needs only the config
 /** Changes the draft of the proof shown: the queue holds a draft for each key and config touched. */
 function patch(more: Partial<Draft>) {
   const p = proof.value;
@@ -82,20 +95,36 @@ function patch(more: Partial<Draft>) {
   if (!p || !artifact) return;
   queue.value = { ...queue.value, [draftId(p)]: { ...draft.value, artifact, ...more } };
 }
-/** The draft of the proof shown put in the buffer, quoting the key and config it is on. */
-function buffer() {
+/** The draft of the proof shown put in the buffer with its mark, if any, quoting the key and config it is on; the draft is emptied. */
+function buffer(mark?: CardMark) {
   const p = proof.value;
-  if (!p || !writable.value) return;
+  const artifact = target(p);
+  if (!p || !artifact || (!mark && !writable.value)) return;
   const d = draft.value;
-  emit("buffer", { artifact: d.artifact, type: props.shelf.type, version: current.value?.n ?? 0, quote: `${p.label} · ${cardConfigText(p.config, tongue.value)}`, text: d.text.trim(), validated: d.validated, ...(d.files?.length ? { files: d.files } : {}) });
+  emit("buffer", { artifact, type: props.shelf.type, version: current.value?.n ?? 0, quote: `${p.label} · ${cardConfigText(p.config, tongue.value)}`, text: d.text.trim(), ...(mark ? { mark } : {}), ...(d.files?.length ? { files: d.files } : {}) });
   const { [draftId(p)]: _done, ...rest } = queue.value;
   queue.value = rest;
+  const where = stepWhere(posOf(p));
+  go(posOf(p) + 1);
+  just.value = { what: mark === "conform" ? t("card.captures.conform") : mark === "adjust" ? t("card.captures.adjust") : t("card.captures.comment"), where };
 }
+const MARKS = { conform: { icon: "i-lucide-thumbs-up" }, adjust: { icon: "i-lucide-thumbs-down" } } as const;
+const markWord = (m: CardMark) => (m === "conform" ? t("card.captures.markConform") : t("card.captures.markAdjust"));
+const markHere = (m: CardMark) => (m === "conform" ? t("card.captures.conformHere") : t("card.captures.adjustHere"));
+/** What waits in the buffer for a proof of the version shown: its items, on the artifact its draft targets. */
+const waiting = (p?: CardProof) => (p ? props.pending.filter((i) => i.type === props.shelf.type && i.version === current.value?.n && i.artifact === target(p)) : []);
+const waitingHere = computed(() => waiting(proof.value));
+const wordOf = (mark: CardMark, text: string) => [markWord(mark), text].filter(Boolean).join(" · ");
+const stepWhere = (i: number) => { const x = steps.value[i]; return x ? `${x.key.label} · ${cardConfigText(x.proof.config, tongue.value)}` : t("card.captures.thenSeen"); };
+const stateOf = (p: CardProof) => cardStepState(p, waiting(p));
+const rows = computed<CardStepRow[]>(() => steps.value.map((x, i) => ({ pos: i, key: x.key.key, keyLabel: x.key.label, where: cardConfigText(x.proof.config, tongue.value), state: stateOf(x.proof) })));
+const tally = computed(() => cardStepsTally(rows.value.map((r) => r.state)));
 const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.comments ?? []).map((c) => ({ ...c, side: s.label }))));
+const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).map((c) => c.id)));   // the mark that counts is the last one in the journal's order: the others are replaced
 </script>
 
 <template>
-  <BaseViewer v-model:full="full" class="card-captures" data-test="card-captures" :count="keys.length" :index="keys.findIndex((k) => k.key === open?.key)" @step="step">
+  <BaseViewer v-model:full="full" class="card-captures" data-test="card-captures" :count="steps.length + 1" :index="pos" @step="step">
     <template #bar>
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
@@ -112,17 +141,19 @@ const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.com
     <template v-else>
       <nav class="card-captures__keys" :aria-label="t('card.captures.keys')">
         <button
-          v-for="k in keys" :key="k.key" type="button" class="card-key" :aria-pressed="k.key === open?.key" :data-complete="paired(k) === k.proofs.length || undefined" :data-test="`card-key-${k.key}`" @click="pick(k.key)"
+          v-for="k in keys" :key="k.key" type="button" class="card-key" :aria-pressed="!seen && k.key === open?.key" :data-complete="paired(k) === k.proofs.length || undefined" :data-test="`card-key-${k.key}`" @click="pick(k.key)"
         >{{ k.label }} <small class="num">{{ paired(k) }}/{{ k.proofs.length }}</small></button>
       </nav>
 
+      <template v-if="!seen">
+      <p v-if="proof" class="card-captures__config num" data-test="card-config-name">{{ t("card.captures.configShort", { n: pos + 1, of: steps.length }) }} · {{ cardConfigText(proof.config, tongue) }}</p>
       <p v-if="open?.expect" class="card-captures__expect" data-test="card-expect"><UIcon name="i-lucide-eye" /> <span><b>{{ t("card.captures.expect") }}</b> : {{ open.expect }}</span></p>
 
       <div v-if="reference && apart.length" class="card-captures__configs" role="group" :aria-label="t('card.captures.configs')">
-        <button type="button" class="card-config" :aria-pressed="reference.config === proof?.config" :data-missing="!(reference.before && reference.after) || undefined" :data-validated="reference.validated || undefined" data-test="card-config-0" @click="config = reference.config">{{ cardConfigText(reference.config, tongue) }}</button>
+        <button type="button" class="card-config" :aria-pressed="reference.config === proof?.config" :data-missing="!(reference.before && reference.after) || undefined" :data-mark="stateOf(reference).mark ?? undefined" :data-pending="waiting(reference).length || undefined" data-test="card-config-0" @click="go(posOf(reference))"><UIcon v-if="stateOf(reference).mark" :name="MARKS[stateOf(reference).mark!].icon" class="card-config__mark icon-s" />{{ cardConfigText(reference.config, tongue) }}</button>
         <details class="card-captures__apart" :open="proof !== reference || undefined" data-test="card-configs-apart">
           <summary>{{ t("card.captures.otherConfigs", { n: apart.length }) }}</summary>
-          <button v-for="(p, i) in apart" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-validated="p.validated || undefined" :data-test="`card-config-${i + 1}`" @click="config = p.config">{{ cardConfigText(p.config, tongue) }}</button>
+          <button v-for="(p, i) in apart" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-mark="stateOf(p).mark ?? undefined" :data-pending="waiting(p).length || undefined" :data-test="`card-config-${i + 1}`" @click="go(posOf(p))"><UIcon v-if="stateOf(p).mark" :name="MARKS[stateOf(p).mark!].icon" class="card-config__mark icon-s" />{{ cardConfigText(p.config, tongue) }}</button>
         </details>
       </div>
 
@@ -151,22 +182,24 @@ const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.com
       </div>
 
       <section v-if="proof" class="card-feedback" data-test="card-feedback">
-        <p v-if="proof.validated" class="card-feedback__done" data-test="card-validated"><UIcon name="i-lucide-check" /> {{ t("card.captures.validatedHere") }}</p>
+        <p v-if="proof.mark" class="card-feedback__done" :data-mark="proof.mark" data-test="card-marked"><UIcon :name="MARKS[proof.mark].icon" /> {{ markHere(proof.mark) }}</p>
         <blockquote v-if="sent.length" class="card-comments" data-test="card-comments">
-          <p v-for="(c, i) in sent" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — {{ c.validated ? t("card.captures.validated") : "" }}{{ c.validated && c.text ? " · " : "" }}{{ c.text }}</p>
+          <p v-for="c in sent" :key="c.id" class="card-line__note" :data-superseded="(c.mark && c.id !== lastMark) || undefined" :title="c.mark && c.id !== lastMark ? t('card.captures.replaced') : undefined"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — <span v-if="c.mark" class="card-line__mark" :data-mark="c.mark"><UIcon :name="MARKS[c.mark].icon" class="icon-s" /> {{ markWord(c.mark) }}</span>{{ c.mark && c.text ? " · " : "" }}{{ c.text }}</p>
         </blockquote>
-        <div class="card-comments__new">
-          <BaseComposer surface="capture" :about="`card:${card}`" :model-value="draft.text" :files="draft.files ?? []" mode="form" :placeholder="t('card.captures.note')" data-test="card-note" @update:model-value="patch({ text: $event })" @update:files="patch({ files: $event ?? [] })" @submit="buffer()" />
-          <UButton size="sm" :label="draft.validated ? t('card.captures.approved') : t('card.captures.approve')" :variant="draft.validated ? 'solid' : 'outline'" :aria-pressed="draft.validated" :disabled="!target(proof)" data-test="card-validate" @click="patch({ validated: !draft.validated })" />
-          <UButton size="sm" :label="t('card.captures.buffer')" :disabled="!writable" data-test="card-buffer-add" @click="buffer" />
+        <p v-if="waitingHere.length" class="card-feedback__waiting" data-test="card-waiting"><span class="card-thread__pending">{{ t("card.review.pending") }}</span> {{ waitingHere.map((i) => (i.mark ? wordOf(i.mark, i.text) : i.text)).join(" ; ") }}</p>
+        <BaseComposer surface="capture" :about="`card:${card}`" :model-value="draft.text" :files="draft.files ?? []" mode="form" :placeholder="t('card.captures.note')" data-test="card-note" @update:model-value="patch({ text: $event })" @update:files="patch({ files: $event ?? [] })" @submit="buffer()" />
+        <div class="card-feedback__acts" role="group" :aria-label="t('card.captures.acts')" data-test="card-acts">
+          <UButton size="sm" color="success" variant="outline" icon="i-lucide-thumbs-up" data-mark="conform" :label="t('card.captures.conform')" :disabled="!target(proof)" data-test="card-mark-conform" @click="buffer('conform')" />
+          <UButton size="sm" color="warning" variant="outline" icon="i-lucide-thumbs-down" data-mark="adjust" :label="t('card.captures.adjust')" :disabled="!target(proof)" data-test="card-mark-adjust" @click="buffer('adjust')" />
+          <UButton size="sm" color="neutral" variant="outline" :label="t('card.captures.buffer')" :disabled="!writable" data-test="card-buffer-add" @click="buffer()" />
         </div>
+        <p class="card-feedback__then" data-test="card-then">{{ t("card.captures.then", { next: stepWhere(pos + 1) }) }}</p>
       </section>
-      <footer class="card-queue" data-test="card-queue">
-        <span data-test="card-validated-count">{{ t("card.captures.validatedCount", { n: current?.validated ?? 0, of: current?.proofs.length ?? 0 }) }}</span>
-        <span data-test="card-feedback-count">{{ t("card.captures.feedback", { n: count }) }}</span>
-        <CardReviewFinish :count="count" :to="to" :sending="busy" :failure="failure" @send="(summary) => emit('send', summary)" />
-      </footer>
+      </template>
+      <CardCaptureSeen v-else :rows="rows" :tally="tally" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @send="(summary) => emit('send', summary)" />
+      <p v-if="just" class="card-captures__just" role="status" data-test="card-just">{{ t("card.captures.added", just) }} <button type="button" class="card-captures__back" data-test="card-back" @click="go(pos - 1)">{{ t("card.captures.back") }}</button></p>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
+      <CardCaptureProgress :rows="rows" :pos="pos" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @send="(summary) => emit('send', summary)" />
     </template>
   </BaseViewer>
 </template>

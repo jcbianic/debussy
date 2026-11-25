@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -85,7 +85,7 @@ test("« Gelées » is the cards put aside, read from the same word of activity 
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
   type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0, questions: 0, answered: 0,
-  versions: ids.length ? [{ n: 1, validated: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", actor_kind: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [], nodes: [], tally: {}, pruned: false })), commit: "", commit_at: "" }] : [],
+  versions: ids.length ? [{ n: 1, conform: 0, adjust: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", actor_kind: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [], nodes: [], tally: {}, pruned: false })), commit: "", commit_at: "" }] : [],
   ...more,
 });
 const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
@@ -108,7 +108,7 @@ test("a card's page opens on what waits for the Director, else on what was depos
 });
 
 test("a prototype with no answer opens the page on the prototype, and an answer awaited puts it before a verdict awaited", () => {
-  const proto = (decision: boolean) => shelf("proto", [4], { form: "prototype", versions: [{ n: 1, validated: 0, proofs: [], commit: "", commit_at: "", decision: decision ? ({} as never) : null, deposits: shelf("proto", [4]).versions[0]!.deposits }] });
+  const proto = (decision: boolean) => shelf("proto", [4], { form: "prototype", versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: decision ? ({} as never) : null, deposits: shelf("proto", [4]).versions[0]!.deposits }] });
   assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(false))), "proto");
   assert.equal(cardDefaultTab(groups(shelf("framing", [3]), proto(true))), "proto");   // deposited last, as before
   assert.equal(cardDefaultTab(groups(shelf("demo", [7]), shelf("framing", [3], { awaited: true }), proto(false))), "proto");
@@ -151,7 +151,7 @@ test("a type the board refuses says why, and where a card stands is said in word
 });
 
 test("a version's proofs are grouped by key in the plan's order, a config is read as words, and the zoom steps stop at its ends", () => {
-  const p = (key: string, config: string, both: boolean) => ({ key, label: key, expect: "e", config, reference: false, validated: false, before: both ? ({ id: 1 } as never) : null, after: both ? ({ id: 2 } as never) : null });
+  const p = (key: string, config: string, both: boolean) => ({ key, label: key, expect: "e", config, reference: false, mark: null, before: both ? ({ id: 1 } as never) : null, after: both ? ({ id: 2 } as never) : null });
   const proofs = [p("a", "d=m,t=dark", true), p("b", "", false), p("a", "d=x,t=light", false)];
   const keys = cardCaptureKeys(proofs);
   assert.deepEqual(keys.map((k) => [k.key, k.proofs.length]), [["a", 2], ["b", 1]]);
@@ -1014,6 +1014,33 @@ test("the feedback buffer is read back whole, none if it is not a list", () => {
   assert.equal(cardFeedbackStore("42"), "debussy:card:42:feedback");
 });
 
+test("an item kept before marks as `validated: true` is read `mark: conform`, an item with a mark keeps it, none stays none", () => {
+  const [old, kept, bare, no] = cardFeedbackRead(JSON.stringify([fbItem(1, { validated: true }), fbItem(2, { mark: "adjust" }), fbItem(3), fbItem(4, { validated: false })]));
+  assert.equal(old!.mark, "conform");
+  assert.equal(kept!.mark, "adjust");
+  assert.equal(bare!.mark, undefined);
+  assert.equal(no!.mark, undefined);
+  assert.equal("validated" in old!, false);
+});
+
+test("a second mark on the same capture replaces the first: a bare item goes, one with a text keeps its text and loses its mark", () => {
+  const bare = fbItem(7, { text: "", mark: "conform" });
+  const worded = fbItem(7, { text: "Trop sombre.", mark: "adjust" });
+  const elsewhere = fbItem(8, { text: "", mark: "conform" });
+  assert.deepEqual(cardFeedbackAdded([bare, elsewhere], fbItem(7, { text: "", mark: "adjust" })), [elsewhere, fbItem(7, { text: "", mark: "adjust" })]);
+  const [kept, next] = cardFeedbackAdded([worded], fbItem(7, { text: "", mark: "conform" }));
+  assert.deepEqual([kept, next], [fbItem(7, { text: "Trop sombre." }), fbItem(7, { text: "", mark: "conform" })]);
+  assert.equal("mark" in kept!, false);
+  const files = [new File(["x"], "a.png")];
+  assert.equal(cardFeedbackAdded([fbItem(7, { text: "", mark: "conform", files })], fbItem(7, { text: "", mark: "adjust" })).length, 2, "a file is a content: the item stays");
+});
+
+test("an item with no mark is added as it is, and a mark replaces nothing on another capture or another item", () => {
+  const worded = fbItem(7, { text: "Note." });
+  assert.deepEqual(cardFeedbackAdded([fbItem(7, { text: "", mark: "conform" })], worded), [fbItem(7, { text: "", mark: "conform" }), worded]);
+  assert.deepEqual(cardFeedbackAdded([worded], fbItem(9, { text: "", mark: "adjust" })), [worded, fbItem(9, { text: "", mark: "adjust" })]);
+});
+
 test("the feedback is grouped by artifact version in the card's order, each item in the order it was made, what is gone last", () => {
   const groups = [{ types: [fbShelf("framing", [{ n: 1, deposits: [{ id: 1 }] }]), fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
   const made = [fbItem(5, { type: "demo", text: "a" }), fbItem(1, { text: "b" }), fbItem(9, { text: "c" }), fbItem(5, { type: "demo", text: "d" }), fbItem(6, { type: "demo", text: "e" })];
@@ -1027,11 +1054,11 @@ test("an item is marked newer, pruned, gone or lost; the last two but pruned and
   const groups = [{ types: [fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }, { id: 4, pruned: true }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
   const rows = cardFeedbackGroups([fbItem(5, { type: "demo" }), fbItem(4, { type: "demo" }), fbItem(6, { type: "demo" }), fbItem(9), fbItem(6, { type: "demo", attached: ["a.png"] })], groups).flatMap((g) => g.rows);
   const by = (i: number) => rows.find((r) => r.index === i)!;
-  assert.deepEqual([by(0).marks, by(0).sendable], [["newer"], true]);
-  assert.deepEqual([by(1).marks, by(1).sendable], [["pruned", "newer"], false]);
-  assert.deepEqual([by(2).marks, by(2).sendable], [[], true]);
-  assert.deepEqual([by(3).marks, by(3).sendable], [["gone"], false]);
-  assert.deepEqual([by(4).marks, by(4).sendable], [["lost"], true]);
+  assert.deepEqual([by(0).flags, by(0).sendable], [["newer"], true]);
+  assert.deepEqual([by(1).flags, by(1).sendable], [["pruned", "newer"], false]);
+  assert.deepEqual([by(2).flags, by(2).sendable], [[], true]);
+  assert.deepEqual([by(3).flags, by(3).sendable], [["gone"], false]);
+  assert.deepEqual([by(4).flags, by(4).sendable], [["lost"], true]);
 });
 
 test("the send is addressed to the handler, else the author of the artifact, else nobody", () => {
@@ -1085,4 +1112,33 @@ test("the page of a state: the address gives its state, search, agent, page and 
   assert.deepEqual(cardStateListQuery("flux", l), { board: "flux", state: "done", q: "carte", agent: "ab12cd", limit: 25, offset: 50 });
   assert.deepEqual(cardStateList({ state: "done", page: "-2", size: "7" }), { state: "done", q: "", agent: "", page: 1, size: 50 });
   assert.deepEqual(cardStateListQuery("flux", cardStateList({ state: "done" })), { board: "flux", state: "done", limit: 50, offset: 0 });
+});
+
+const stepProof = (key: string, config: string, reference: boolean, mark: "conform" | "adjust" | null = null) => ({ key, label: key.toUpperCase(), expect: "", config, reference, mark, before: null, after: null });
+
+test("the walk goes key by key, each key's reference config first and the others in their order", () => {
+  const keys = cardCaptureKeys([stepProof("a", "x=2", false), stepProof("a", "x=1", true), stepProof("a", "x=3", false), stepProof("b", "y=1", false)]);
+  const steps = cardCaptureSteps(keys);
+  assert.deepEqual(steps.map((s) => `${s.key.key}:${s.proof.config}`), ["a:x=1", "a:x=2", "a:x=3", "b:y=1"], "no reference: the first stands in");
+});
+
+test("a config's state is its latest mark waiting to be sent, else the proof's, and says what waits", () => {
+  const p = stepProof("a", "", true, "conform");
+  const item = (mark?: "conform" | "adjust", text = "") => ({ artifact: 1, type: "s", version: 1, text, ...(mark ? { mark } : {}) });
+  assert.deepEqual(cardStepState(p, []), { mark: "conform", pending: false, note: false });
+  assert.deepEqual(cardStepState(p, [item("adjust"), item("conform")]), { mark: "conform", pending: true, note: false }, "the last waiting mark wins");
+  assert.deepEqual(cardStepState(p, [item("adjust"), item(undefined, "mot")]), { mark: "adjust", pending: true, note: true });
+  assert.deepEqual(cardStepState(stepProof("a", "", true), [item(undefined, "mot")]), { mark: undefined, pending: false, note: true }, "a text alone leaves the sent mark, none here");
+});
+
+test("the tally counts conform, adjust and none, and how many configs wait to be sent", () => {
+  const states = [{ mark: "conform" as const, pending: true, note: false }, { mark: "adjust" as const, pending: false, note: false }, { pending: false, note: true }, { pending: false, note: false }];
+  assert.deepEqual(cardStepsTally(states), { conform: 1, adjust: 1, none: 2, pending: 2 });
+});
+
+test("a config's state is said in words for a label", () => {
+  const tongue = tongueOf("fr");
+  assert.equal(cardStepSaid({ mark: "adjust", pending: true, note: false }, tongue), "à ajuster, en attente d'envoi");
+  assert.equal(cardStepSaid({ pending: false, note: false }, tongue), "sans avis");
+  assert.equal(cardStepSaid({ pending: false, note: true }, tongue), "sans avis, commentaire en attente");
 });

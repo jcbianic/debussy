@@ -33,6 +33,18 @@ test("an item is added, amended and discarded, and the buffer is kept for the ca
   await unmount();
 });
 
+test("a second mark on the same capture replaces the first in the buffer, and the kept buffer says so", async () => {
+  fresh();
+  const { result, unmount } = await mountComposable(() => use("5"));
+  result.add(item({ text: "", mark: "conform" }));
+  result.add(item({ text: "Trop sombre.", mark: "adjust" }));
+  assert.deepEqual(result.items.value.map((i) => [i.text, i.mark]), [["Trop sombre.", "adjust"]]);
+  result.add(item({ text: "", mark: "conform" }));
+  assert.deepEqual(result.items.value.map((i) => [i.text, i.mark]), [["Trop sombre.", undefined], ["", "conform"]]);
+  assert.equal(JSON.parse(store.get(cardFeedbackStore("5"))!).length, 2);
+  await unmount();
+});
+
 test("two mounts on the same card read the same buffer, and it comes back after a remount", async () => {
   fresh();
   const a = await mountComposable(() => use("2"));
@@ -54,7 +66,7 @@ test("files are not kept, only their names: read back without them, the item is 
   assert.deepEqual(JSON.parse(store.get(cardFeedbackStore("3"))!), [{ artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", attached: ["photo.png"] }]);
   await first.unmount();
   const again = await mountComposable(() => use("3"));
-  assert.deepEqual(again.result.rows.value[0]!.rows[0]!.marks, ["lost"]);
+  assert.deepEqual(again.result.rows.value[0]!.rows[0]!.flags, ["lost"]);
   await again.unmount();
 });
 

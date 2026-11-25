@@ -51,7 +51,9 @@ test("a note alone is an answer: « Autre… », no option", async () => {
   const { find, emitted } = await mount(QuestionSteps, base);
   await click(find("[data-test=card-next]"));
   await type(find("[data-test=card-answer-note-tri]"), "Autre chose");
-  await click(find("[data-test=card-answer-validate-tri]"));
+  assert.equal(find("[data-test=card-answer-validate-tri]"), null);
+  assert.equal(find("[data-test=card-next]")!.textContent, "Récapitulatif");   // the last question: named for where it leads
+  await click(find("[data-test=card-next]"));
   assert.equal(progress(find), "Récapitulatif");
   await click(find("[data-test=card-send]"));
   const [answers] = emitted.send![0]! as [{ question: string; option: string; note: string }[]];

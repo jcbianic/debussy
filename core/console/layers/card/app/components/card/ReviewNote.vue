@@ -6,7 +6,7 @@
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
-const props = defineProps<{ who: Voice; text: string; pending?: boolean; at?: string; span?: string; files?: readonly string[]; validated?: boolean }>();
+const props = defineProps<{ who: Voice; text: string; pending?: boolean; at?: string; span?: string; files?: readonly string[]; mark?: "conform" | "adjust" }>();
 const emit = defineEmits<{ amend: [text: string, files?: File[]]; discard: [] }>();
 const menu = ref(false);
 const editing = ref(false);
@@ -16,10 +16,11 @@ const initial = computed(() => props.who.name.trim().charAt(0).toUpperCase() || 
 function edit() { menu.value = false; draft.value = props.text; attached.value = []; editing.value = true; }
 function save() {
   const text = draft.value.trim();
-  if (!text) return;
+  if (!text && !props.mark) return;   // a comment that carries a mark may lose all its words
   emit("amend", text, attached.value.length ? attached.value : undefined);   // no file chosen: the comment keeps those it had
   editing.value = false;
 }
+const markWord = computed(() => (props.mark === "conform" ? t("card.captures.markConform") : t("card.captures.markAdjust")));
 function drop() { menu.value = false; emit("discard"); }
 </script>
 
@@ -49,13 +50,13 @@ function drop() { menu.value = false; emit("discard"); }
         <div class="card-review-form__foot">
           <span class="card-review-form__acts">
             <UButton type="button" size="sm" color="neutral" variant="outline" :label="t('card.cancel')" data-test="review-note-cancel" @click="editing = false" />
-            <UButton type="submit" size="sm" color="success" :label="t('card.review.update')" :disabled="!draft.trim()" data-test="review-note-save" />
+            <UButton type="submit" size="sm" color="success" :label="t('card.review.update')" :disabled="!draft.trim() && !mark" data-test="review-note-save" />
           </span>
         </div>
       </form>
       <template v-else>
         <p class="card-thread__text">
-          <b v-if="validated" class="card-thread__validated">{{ t("card.captures.validated") }}</b>{{ validated && text ? " · " : "" }}{{ text }}
+          <b v-if="mark" class="card-thread__mark" :data-mark="mark"><UIcon :name="mark === 'conform' ? 'i-lucide-thumbs-up' : 'i-lucide-thumbs-down'" class="icon-s" /> {{ markWord }}</b>{{ mark && text ? " · " : "" }}{{ text }}
         </p>
         <small v-if="files?.length" class="card-thread__files" data-test="review-note-files"><UIcon name="i-lucide-paperclip" class="icon-s" />{{ files.join(", ") }}</small>
       </template>

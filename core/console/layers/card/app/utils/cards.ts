@@ -77,8 +77,9 @@ export type CardAnswer = { artifact: number; question: string; option: string; n
 export type CardAnswers = Omit<Schemas["Answers"], "files"> & { files?: File[] };   // its files go as uploads (`useCardsApi`)
 
 export type CardProof = Schemas["ProofView"];
-/** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; end_line?: number; box?: string; files?: File[] };
+/** A piece of the Director's feedback on a capture (its line in the journal): a text, a mark (`conform` or `adjust`), or both. */
+export type CardMark = "conform" | "adjust";
+export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; files?: File[] };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -92,6 +93,39 @@ export function cardCaptureKeys(proofs: readonly CardProof[]): CardCaptureKey[] 
     else keys.push({ key: p.key, label: p.label, expect: p.expect, proofs: [p] });
   }
   return keys;
+}
+
+/** One stop of the walk through the captures: a config of a key. */
+export type CardCaptureStep = { key: CardCaptureKey; proof: CardProof };
+/** The order of the walk: the keys in their order and, in a key, the config of reference then the others, as the pills show them. */
+export function cardCaptureSteps(keys: readonly CardCaptureKey[]): CardCaptureStep[] {
+  return keys.flatMap((key) => {
+    const reference = key.proofs.find((p) => p.reference) ?? key.proofs[0];
+    return [reference, ...key.proofs.filter((p) => p !== reference)].flatMap((proof) => (proof ? [{ key, proof }] : []));
+  });
+}
+
+/** What a config will be once the review is sent: `mark` is the latest mark that waits (`waiting`, in the order it was added), else the
+ *  proof's own, as the brick says it (the console does not redo « the last one counts »); `pending` says that mark waits, `note` that a text does. */
+export type CardStepState = { mark?: CardMark | null; pending: boolean; note: boolean };
+export function cardStepState(proof: Pick<CardProof, "mark">, waiting: readonly CardFeedbackItem[]): CardStepState {
+  const waits = [...waiting].reverse().find((i) => i.mark);
+  return { mark: waits?.mark ?? proof.mark ?? undefined, pending: !!waits, note: waiting.some((i) => !i.mark) };
+}
+
+/** A stop of the walk as the bar and « Tout vu » draw it: its place in the walk, its key, the config said and its state. */
+export type CardStepRow = { pos: number; key: string; keyLabel: string; where: string; state: CardStepState };
+/** A state said in words, for a label: « conforme, en attente d'envoi ». */
+export const cardStepSaid = (s: CardStepState, { t }: Tongue) => [s.mark === "conform" ? t("card.captures.markConform") : s.mark === "adjust" ? t("card.captures.markAdjust") : t("card.captures.noMark"), s.pending ? t("card.captures.waitingSend") : "", s.note ? t("card.captures.noteWaiting") : ""].filter(Boolean).join(", ");
+
+/** The count of the walk: configs by mark (`none`: no mark) and how many have something waiting to be sent. */
+export function cardStepsTally(states: readonly CardStepState[]) {
+  const tally = { conform: 0, adjust: 0, none: 0, pending: 0 };
+  for (const s of states) {
+    tally[s.mark ?? "none"]++;
+    if (s.pending || s.note) tally.pending++;
+  }
+  return tally;
 }
 
 /** Where a pointer at `x` puts the sweep's curtain: a per cent of the frame, rounded and kept in 0–100 (50 for a frame with no width). */
@@ -1022,21 +1056,35 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
   try {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
-    return list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))));
+    const kept = list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))));
+    return kept.map(({ validated, ...c }: CardFeedbackItem & { validated?: boolean }) => (validated && !c.mark ? { ...c, mark: "conform" as const } : c));
   } catch {
     return [];
   }
 }
 
-/** The words of the marks that say no more than their word (`newer` says its version: it is said by `card.feedback.newer`). */
-export const CARD_FEEDBACK_MARKS: Readonly<Record<string, MessageKey>> = { pruned: tk("card.feedback.mark.pruned"), gone: tk("card.feedback.mark.gone"), lost: tk("card.feedback.mark.lost") };
+/** The buffer with `item` added. A capture holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
+ *  already holds on that capture, whose item goes if it said nothing else (no text, no file) and else keeps its words and loses its mark. */
+export function cardFeedbackAdded(items: readonly CardFeedbackItem[], item: CardFeedbackItem): CardFeedbackItem[] {
+  if (!item.mark) return [...items, item];
+  const kept = items.flatMap((i): CardFeedbackItem[] => {
+    if (i.artifact !== item.artifact || !i.mark) return [i];
+    if (!i.text.trim() && !i.files?.length && !i.attached?.length) return [];
+    const { mark: _replaced, ...words } = i;
+    return [words];
+  });
+  return [...kept, item];
+}
+
+/** The words of the flags that say no more than their word (`newer` says its version: it is said by `card.feedback.newer`). */
+export const CARD_FEEDBACK_FLAGS: Readonly<Record<string, MessageKey>> = { pruned: tk("card.feedback.flag.pruned"), gone: tk("card.feedback.flag.gone"), lost: tk("card.feedback.flag.lost") };
 
 /** What an item is marked with: `newer` (its version is not the latest: it is still sent), `pruned` (its file was dropped) or `gone` (its artifact is no longer on the card): the last two are left out of the send; `lost` (its files did not survive a reload: it is sent without them). */
-export type CardFeedbackMark = "newer" | "pruned" | "gone" | "lost";
-export type CardFeedbackRow = { index: number; item: CardFeedbackItem; marks: CardFeedbackMark[]; sendable: boolean };
+export type CardFeedbackFlag = "newer" | "pruned" | "gone" | "lost";
+export type CardFeedbackRow = { index: number; item: CardFeedbackItem; flags: CardFeedbackFlag[]; sendable: boolean };
 export type CardFeedbackGroup = { type: string; label: string; version: number; latest: number; rows: CardFeedbackRow[] };
 
-/** The buffer's items grouped by artifact version, in the order of the card's shelves then of the versions (what is gone last), each item in the order it was made, each with its marks. */
+/** The buffer's items grouped by artifact version, in the order of the card's shelves then of the versions (what is gone last), each item in the order it was made, each with its flags. */
 export function cardFeedbackGroups(items: readonly CardFeedbackItem[], groups: readonly { types: readonly CardShelf[] }[]): CardFeedbackGroup[] {
   const shelves = groups.flatMap((g) => g.types);
   const out = new Map<string, CardFeedbackGroup & { order: number }>();
@@ -1045,13 +1093,13 @@ export function cardFeedbackGroups(items: readonly CardFeedbackItem[], groups: r
     const shelf = shelves[at];
     const version = shelf?.versions.find((v) => v.deposits.some((d) => d.id === item.artifact));
     const deposit = version?.deposits.find((d) => d.id === item.artifact);
-    const marks: CardFeedbackMark[] = [];
+    const flags: CardFeedbackFlag[] = [];
     const latest = shelf?.versions.at(-1)?.n ?? item.version;
-    if (!shelf || !deposit) marks.push("gone");
-    else if (deposit.pruned) marks.push("pruned");
-    if (version && version.n !== latest) marks.push("newer");
-    if (item.attached?.length && !item.files?.length) marks.push("lost");
-    const row: CardFeedbackRow = { index, item, marks, sendable: !marks.includes("gone") && !marks.includes("pruned") };
+    if (!shelf || !deposit) flags.push("gone");
+    else if (deposit.pruned) flags.push("pruned");
+    if (version && version.n !== latest) flags.push("newer");
+    if (item.attached?.length && !item.files?.length) flags.push("lost");
+    const row: CardFeedbackRow = { index, item, flags, sendable: !flags.includes("gone") && !flags.includes("pruned") };
     const n = version?.n ?? item.version;
     const key = `${shelf?.type ?? item.type}:${n}:${shelf ? "" : "gone"}`;
     const group = out.get(key) ?? { type: shelf?.type ?? item.type, label: shelf?.label ?? item.type, version: n, latest, rows: [], order: shelf ? at : shelves.length };
