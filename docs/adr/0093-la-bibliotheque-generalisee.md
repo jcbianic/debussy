@@ -1,7 +1,8 @@
 # ADR 0093 — La bibliothèque généralisée : un module, des sortes déclarées par leur propriétaire, le board et la palette tirés
 
-**Statut** : proposé (2026-11-23), carte 127 de l'instance medicis, cadrage validé par le Directeur (Go), en attente de sa confirmation
-pour les neuf décisions ci-dessous. **Amende** l'ADR 0077 (l'amont n'est plus dans la brique Agent, et le lockfile n'a qu'un verrou) et
+**Statut** : proposé (2026-11-23), amendé le 2026-11-24 (carte 166). Carte 127 de l'instance medicis, cadrage validé par le Directeur
+(Go), en attente de sa confirmation pour les dix décisions ci-dessous. La carte 166 (cadrage validé) réécrit D5, ajoute D10 et retouche D3,
+« Reporté » et « Les mots ». **Amende** l'ADR 0077 (l'amont n'est plus dans la brique Agent, et le lockfile n'a qu'un verrou) et
 l'ADR 0088 (D8 : les commandes de source passent sous `debussy library` ; les sortes sont déclarées, plus codées ; `runtime/skills/` devient
 `runtime/library/`). Laisse intactes les décisions de 0077 et 0088 qui ne sont pas citées ici.
 
@@ -26,28 +27,55 @@ palette). La brique qui possède la chose déclare sa sorte à son `wire`. Le mo
 (il sait où et sous quel nom, avec quel id émis) ; le module inscrit la ligne. Le module ne connaît ni skill, ni board, ni palette.
 
 **D3. Pas de manifeste ; la version est le commit entier.** La convention de dossiers (`skills/`, `avatars/`, `agents/`, `boards/`,
-`palettes/`) en tient lieu : une source n'a rien à écrire pour offrir. La `version` d'une ligne est le commit de 40 caractères, pas un semver.
+`palettes/`, `styles/`) en tient lieu : une source n'a rien à écrire pour offrir. La `version` d'une ligne est le commit de 40 caractères, pas un semver.
 Une source annonce ce qu'elle offre par sorte (`offers` : `{sorte: n}`) ; elle est refusée quand aucune sorte déclarée n'y trouve rien.
 
 **D4. Portée : l'instance seule.** Ce qui est tiré l'est pour l'instance, jamais pour un board. Un board d'une source cite ses agents par
 leur mot (`agent = "critic"`), et un agent tiré d'une source répond à ce mot, bien qu'il n'ait pas de ligne `template` (ADR 0088, D7) : la
 résolution lit aussi ses lignes `[[agent]]` ; deux agents pour un même mot restent `BAD_AGENT`.
 
-**D5. Le board est une sorte copiée.** `boards/<mot>.toml`, 256 Kio au plus, vérifié par la grammaire du board sans ses agents. L'écran de
-confiance montre la grammaire validée, les états et les types, chaque poste avec sa réponse (`instance`, `générique`, `à tirer` avec sa
-source, ou `inconnu`), et, tels qu'ils sont écrits, les `[[test]]` et les routines : ce que le board exécutera, que le Directeur accorde en
-tirant. Rien n'est refusé pour cela. En revanche le tirage est refusé (`MISSING_AGENT`) tant qu'un poste cite un agent que l'instance ne
-déclare pas, car `sync` laisserait le fichier de côté ; le mot d'un template du paquet passe (agent générique). Rien n'est tiré en
-cascade. Le board reçoit un id émis (ADR 0076), son fichier est identique octet pour octet à celui de la source, et sa ligne `[[board]]`
-porte le commit. Une pastille « la source a bougé » signale un changement de son fichier dans la source ; il n'y a ni diff ni migration des
-cartes en cours (reporté). Tirer est l'acte du Directeur seul.
+**D5. Le board est une sorte copiée ; un template de board se tire avec tout son arbre.** `boards/<mot>.toml`, 256 Kio au plus, vérifié
+par la grammaire du board sans ses agents. Tirer est l'acte du Directeur seul.
+
+- **a. Le template de board.** Un template de board est un fichier de board qui ne cite rien de propre à une instance : ses postes et ses
+  recrues désignent leurs agents par des mots (`agent = "developer"`), jamais par des ids émis. Ce n'est pas un nouveau format, la grammaire
+  du board le lit déjà, et il n'y a pas de manifeste. Les briefs et les `[[test]]` restent du texte libre : aucune règle n'y voit un id ou
+  un dépôt cité, seuls la discipline de la source et l'écran de confiance en protègent.
+- **b. L'emplacement de dépôt.** Une table `[[repositories]]` dont `repository = ""` est un emplacement de dépôt. Elle n'est admise qu'à
+  la lecture d'un template, par l'écran de confiance et par le tirage ; partout ailleurs elle est refusée. C'est le seul réglage du
+  tirage : le Directeur nomme un dépôt `owner/name` pour chaque emplacement.
+  - Le tirage écrit ces valeurs dans le texte du fichier, garde le reste octet pour octet, puis relit le fichier : s'il ne se lit plus,
+    il est refusé.
+  - Un template sans emplacement donne un board qui travaille sur le Produit de l'instance.
+  - Un board de l'instance n'a jamais d'emplacement vide.
+- **c. L'arbre se calcule.** Personne ne l'écrit.
+  - Le board apporte les mots de ses postes et de ses recrues, et le `skill` de ses artefacts.
+  - Un agent à tirer apporte ses skills et son avatar.
+  - Chaque nœud reçoit une réponse : `instance` (l'instance l'a déjà), `générique` (le mot d'un template d'agent du paquet, que l'instance
+    n'a pas : l'agent générique le sert), `à tirer` (avec sa source et sa version) ou `inconnu` (avec sa raison). Un mot est servi par
+    l'agent de l'instance s'il existe, sinon par celui d'une source, sinon par l'agent générique.
+  - L'écran de confiance montre, comme avant, la grammaire validée, les états et les types, les `[[test]]` et les routines tels qu'ils
+    sont écrits. Il montre en plus les droits entiers de chaque agent à tirer, agent par agent et sans résumé : outils accordés et
+    refusés, chemins gardés, commandes citées. C'est le pouvoir que le Directeur accorde en tirant.
+- **d. Le tirage prend l'arbre en un seul geste.**
+  - Tout est vérifié d'abord, et rien n'est écrit si une vérification échoue : `MOVED` pour une source qui a bougé depuis l'écran,
+    `BAD_COMMAND` pour une commande citée qui n'existe pas, `MISSING_AGENT` pour un agent inconnu (qu'aucune source n'offre, par exemple
+    l'id d'une autre instance), `BAD_AGENT` pour un mot que serviraient deux agents, et un emplacement de dépôt resté sans valeur.
+  - Puis tout est écrit de bas en haut : les skills, les avatars, les agents, enfin le board.
+  - Chaque étape est idempotente : tirer de nouveau un arbre déjà tiré en partie ne réécrit rien de ce qui est là. Une panne au milieu
+    laisse des dépendances utilisables et visibles, jamais un board orphelin.
+  - Un skill ou un avatar inconnu est signalé, sans bloquer le tirage.
+  - Board orchestre la cascade par les verbes de tirage qu'Agent expose, et ne touche aucun fichier d'Agent.
+- **e. Ce qui ne change pas.** Le board reçoit un id émis au tirage (ADR 0076) ; son fichier est celui de la source, octet pour octet hors
+  les valeurs des emplacements ; sa ligne `[[board]]` porte le commit. Une pastille « la source a bougé » signale un changement de son
+  fichier dans la source ; il n'y a ni diff ni migration des cartes en cours (reporté).
 
 **D6. La palette est une sorte copiée, en données seulement.** `palettes/<mot>.toml`, deux tables `[light]` et `[dark]` qui donnent les
 jetons couleur `--sk-*`. Chaque valeur est vérifiée comme une couleur : `#rgb`, `#rrggbb`, `#rrggbbaa` ou `rgb()` ; `url(…)`, `var(…)` et
 tout le reste sont refusés (`BAD_PALETTE`, qui nomme la clé et le mode). Chaque jeton est présent dans les deux modes, et `docked` est
 opaque (ADR de l'apparence : ce qui est fixé en pied de page cache ce qui défile dessous). Les jetons composés (`accent-fill`, `glow`,
 `aura-a`, `aura-b`, `texture`, `float`, `cast`) sont des dégradés, des ombres ou des `var()`, pas des couleurs : la console les calcule
-depuis les jetons couleur. Aucun CSS n'est tiré, ni style, ni texture, et la palette n'a pas d'id émis. Un test garde que les jetons de la
+depuis les jetons couleur. Aucun CSS n'est tiré (le style est une autre sorte, D10), et la palette n'a pas d'id émis. Un test garde que les jetons de la
 palette Orbite sont exactement les jetons couleur et les jetons composés. Seule une pastille signale que la source a bougé.
 
 **D7. Un seul verrou sur `library.toml`.** Toute écriture passe par `edit(kind, change)` : elle prend un `fcntl.flock` sur
@@ -64,6 +92,14 @@ et `runtime/skills/plugins` (l'adaptateur Claude, chez Session) restent où ils 
 `debussy library source`, puisqu'une source est commune à toutes les sortes. `skills source` reste une version comme alias caché, qui
 écrit un avis de dépréciation sur stderr ; puis il disparaît. Il n'y a pas de `debussy board pull` : la commande viendra quand un second usage la demandera.
 
+**D10. Le style est une sorte copiée, en données seulement.** `styles/<mot>.toml` donne une `base`, l'un des styles de la console, et des
+valeurs prises dans une liste blanche, chacune typée et bornée : les polices (nommées parmi celles que la console connaît), les rayons, la
+taille, la graisse et la casse des titres, la densité, l'élévation, le verre, la texture et sa taille. Aucune chaîne CSS n'est admise : une
+clé inconnue ou une valeur hors de ses bornes est refusée (`BAD_STYLE`, qui nomme la clé). La console vérifie de nouveau les valeurs avant
+de les écrire sur `<html>`. Un style tiré devient le choix `library:<mot>` dans Apparence. Comme la palette, il n'a pas d'id émis, et
+seule une pastille signale que la source a bougé. *Skin* n'est pas une sorte : c'est le rayon de la Bibliothèque qui regroupe les palettes
+et les styles.
+
 ## Ce qui ne change pas
 
 Les skills, avatars et agents se tirent comme avant (l'extraction ne change aucun comportement) ; la page `/library` et ses trois onglets ;
@@ -71,8 +107,8 @@ les templates du paquet restent hors de la Bibliothèque (ADR 0088, D11).
 
 ## Reporté
 
-Les styles, le CSS et les textures tirés ; une portée par board ; un manifeste ; le semver ; le tirage en cascade des dépendances ; la mise
-à jour d'un agent ou d'un board déjà tiré (diff, migration) ; une page parente `/library` dans le shell, où chaque couche fournirait l'onglet
+Le choix, au tirage, de l'agent qui sert un mot ; un CSS libre, des images ou des polices venues d'une source ; la vérification des
+contrastes ; une portée par board ; un manifeste ; le semver ; la mise à jour d'un agent ou d'un board déjà tiré (diff, migration) ; une page parente `/library` dans le shell, où chaque couche fournirait l'onglet
 de sa sorte : on l'ouvrira quand une extension voudra sa propre sorte.
 
 ## Les mots
@@ -80,3 +116,8 @@ de sa sorte : on l'ouvrira quand une extension voudra sa propre sorte.
 - **Sorte** (*kind*) : ce que le module sait tirer, déclaré par la brique qui la possède (D2).
 - **Amont** (`Upstream`) : le module, qui garde les copies des sources, les copies tirées, le lockfile et les versions.
 - **Palette** : les couleurs de la console, en clair et en sombre ; elle peut être tirée dans l'instance, en données (D6).
+- **Template de board** : un fichier de board qui ne cite rien de propre à une instance, son équipe désignée par des mots (D5 a).
+- **Emplacement de dépôt** : une table `[[repositories]]` laissée vide dans un template de board, remplie par le Directeur au tirage (D5 b).
+- **Skin** : le rayon de la Bibliothèque qui regroupe les palettes et les styles ; ce n'est pas une sorte (D10).
+- **Style** : le reste de l'apparence de la console (polices, rayons, densité, textures) ; il peut être tiré dans l'instance, en données
+  bornées, sans CSS (D10).
