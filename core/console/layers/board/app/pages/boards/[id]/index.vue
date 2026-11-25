@@ -4,7 +4,7 @@
 // created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
 // to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. In its header, which stays at the top, its team: its
-// Steward first (its crowned face, name and state, a post's board having none; `s`), then three faces with their state and « +N » that opens the whole team
+// Steward first (its crowned face, name and state, a post's board having none; `s`), then five faces with their state and « +N » that opens the whole team
 // (`e`), where an agent is recruited; every click on an agent (the faces of a tile too) goes through `openAgent`, every click on a post through `openPost`; a tile's pills lead where `cardTabPath` says. In the head of each watched state of the columns its watch mark
 // (its stage steward's face and state; a state with no stage steward shows none); a click on a steward, a mark, a row of the Veille or a stalled card's keeper opens its panel (BoardStewardsPanel), where one
 // converses with its session. What waits for a verdict is taken on the card's page: a tile's « Trancher » and the header's pill lead there. In the rail, which folds to give its width back to the columns,

@@ -99,7 +99,7 @@ export type BoardTalks = Schemas["Talks"];
 export interface BoardRecruitTalk { conversation?: string; new?: boolean }
 
 /** How many faces the header draws after the steward, before it folds the others into « +N ». */
-export const BOARD_PILLS = 3;
+export const BOARD_PILLS = 5;
 
 /** The recruits as the header draws them: the steward apart (the head, the holder of its post: its pill, first), the others that fit as
  * faces, and those folded into « +N » (N = recruits - 4 with a steward). The fold is a matter of presentation: the team lists them all. */

@@ -4896,7 +4896,7 @@ test("« Converser » on an agent's badge of the Agents page opens its conversat
   await page.keyboard.press("Escape");
 });
 
-test("a board's team is in its header: the steward's pill, three faces with their state, +N for the others, all in the team behind it; a face converses with its agent", EACH, async () => {
+test("a board's team is in its header: the steward's pill, five faces with their state, +N for the others, all in the team behind it; a face converses with its agent", EACH, async () => {
   // the agents that hold its posts: a click on a face opens the conversation with it (ADR 0050), its page is one click away in the team
   mkdirSync(join(instance, "agents"), { recursive: true });
   const [ravelId, satieId, lucieId, faureId, bizetId] = ["RAVEL", "SATIE", "lucie", "faure", "bizet"].map((name) => agentNamed(name));   // the system emits their ids
@@ -4910,14 +4910,14 @@ test("a board's team is in its header: the steward's pill, three faces with thei
   await hydrated();
   const pills = page.locator(".page-head [data-test=board-recruit-pills]");
   await pills.waitFor();
-  // five recruits: the steward's pill (first), then three faces, then « +1 »
+  // five recruits: the steward's pill (first), then four faces, and « ··· » (nothing folded)
   const faces = pills.locator("> [data-test=board-recruit-pill]");
   await faces.first().waitFor();
   const labels = await faces.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-  assert.equal(labels.length, 3);
+  assert.equal(labels.length, 4);
   assert.match(labels[0], /^Parler à SATIE \((au travail|silencieux)\)$/);   // a face says whom it talks to and its state, in two words
   assert.equal(await page.locator(".page-head [data-test=board-steward-pill]").count(), 1);
-  assert.equal((await pills.locator("[data-test=board-recruit-more] .recruit-more__rest").innerText()).trim(), "+1");
+  assert.equal((await pills.locator("[data-test=board-recruit-more] .recruit-more__rest").innerText()).trim(), "···");
   assert.equal(await page.locator("[data-test=talk-button]").count(), 0);   // no separate « Converser » beside a face
   assert.equal(await page.locator("[data-test=page-rail] [data-test=board-recruit]").count(), 0);   // the rail lists none: the team is behind « +N »
   // « +N » opens the whole team, the steward first and crowned, each with its page

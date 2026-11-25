@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The recruits that follow the steward in a board's page header, after its pill: three round faces, each with its state, then « +N » that opens the whole
+// The recruits that follow the steward in a board's page header, after its pill: five round faces, each with its state, then « +N » that opens the whole
 // team (the `team` slot, drawn in the popover; `open` is its state, which the page also opens by a key). Compact or narrow, CSS keeps « +N » alone: its
 // count is then how many of the whole team (`all`) are at work (`working`: none while the board cannot say, then the team's size). Presenter: it emits whom to talk to.
 import type { BoardRecruit } from "../../utils/boards";

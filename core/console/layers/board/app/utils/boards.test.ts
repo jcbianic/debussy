@@ -418,16 +418,16 @@ test("« Gérer les boards » closes the boards' section: the page of the boards
 
 const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], department: "", working: false, awaits: false, has_face: false, cards: 0, reliefs: 0 });
 
-test("the header draws the steward apart, then three faces, and folds the rest into +N; without a steward, three faces", () => {
-  const all = ["ravel", "satie", "lucie", "faure", "debussy"].map((a) => recruit(a));
+test("the header draws the steward apart, then five faces, and folds the rest into +N; without a steward, five faces", () => {
+  const all = ["ravel", "satie", "lucie", "faure", "bizet", "cage", "debussy"].map((a) => recruit(a));
   const pills = boardRecruitPills(all, "ravel");
   assert.equal(pills.steward?.agent, "ravel");   // the steward is apart, first
-  assert.deepEqual(pills.shown.map((r) => r.agent), ["satie", "lucie", "faure"]);   // then three faces
-  assert.deepEqual(pills.more.map((r) => r.agent), ["debussy"]);   // N = recruits - 4
+  assert.deepEqual(pills.shown.map((r) => r.agent), ["satie", "lucie", "faure", "bizet", "cage"]);   // then five faces
+  assert.deepEqual(pills.more.map((r) => r.agent), ["debussy"]);   // 7 recruits: N = 1
+  assert.deepEqual(boardRecruitPills(all.slice(0, 6), "ravel").more, []);   // 6 recruits: the steward and five faces, no +N
   const none = boardRecruitPills(all, undefined);
   assert.equal(none.steward, undefined);
-  assert.deepEqual(none.shown.map((r) => r.agent), ["ravel", "satie", "lucie"]);
-  assert.deepEqual(boardRecruitPills(all.slice(0, 4), "ravel").more, []);   // it all fits: no +N
+  assert.deepEqual(none.shown.map((r) => r.agent), ["ravel", "satie", "lucie", "faure", "bizet"]);
   const alone = boardRecruitPills([all[0]!], "ravel");
   assert.deepEqual([alone.steward, alone.shown, alone.more], [all[0], [], []]);   // the steward alone
 });
@@ -454,9 +454,9 @@ test("a recruit's subtitle is its posts, or its department when it holds none, o
   assert.equal(boardRecruitSub({ posts: ["A", "B"], department: "Tech" }), "A, B");
   assert.equal(boardRecruitSub({ posts: [], department: "Design" }), "Design");
   assert.equal(boardRecruitSub({ posts: [], department: "" }), "");
-  const team = ["farrenc", "ravel", "chopin", "cage", "bach"].map((a) => recruit(a));   // not alphabetical: no sort
-  assert.deepEqual(boardRecruitPills(team, "farrenc").shown.map((r) => r.agent), ["ravel", "chopin", "cage"]);
-  assert.deepEqual(boardRecruitPills(team, "farrenc").more.map((r) => r.agent), ["bach"]);
+  const team = ["farrenc", "ravel", "chopin", "cage", "bach", "satie", "lucie", "faure"].map((a) => recruit(a));   // not alphabetical: no sort
+  assert.deepEqual(boardRecruitPills(team, "farrenc").shown.map((r) => r.agent), ["ravel", "chopin", "cage", "bach", "satie"]);
+  assert.deepEqual(boardRecruitPills(team, "farrenc").more.map((r) => r.agent), ["lucie", "faure"]);
 });
 
 test("a board is deleted only once its name is typed exactly", () => {
