@@ -898,12 +898,18 @@
       "stopped": {
         "manual": "manual"
       },
-      "online": "Online, open it in a tab:",
       "failed": "The server did not start: {reason}.",
       "log": "End of the log",
       "copy": "Copy",
       "quote": "Quote in a comment",
       "quoted": "The server does not start ({reason}):\n{log}\n",
+      "drift": {
+        "at": "✓ at the deposit",
+        "ahead": "↑ +{n}",
+        "modified": "± {n}",
+        "elsewhere": "≠ other history",
+        "title": "deposited {deposited} → folder {head}"
+      },
       "copied": "Copied",
       "copyFailed": "Copy failed"
     }

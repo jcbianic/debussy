@@ -898,12 +898,18 @@
       "stopped": {
         "manual": "manuel"
       },
-      "online": "En ligne, ouvrez-le dans un onglet :",
       "failed": "Le serveur n'a pas démarré : {reason}.",
       "log": "Fin du log",
       "copy": "Copier",
       "quote": "Citer dans un commentaire",
       "quoted": "Le serveur ne démarre pas ({reason}) :\n{log}\n",
+      "drift": {
+        "at": "✓ au dépôt",
+        "ahead": "↑ +{n}",
+        "modified": "± {n}",
+        "elsewhere": "≠ autre historique",
+        "title": "déposé {deposited} → dossier {head}"
+      },
       "copied": "Copié",
       "copyFailed": "Copie impossible"
     }

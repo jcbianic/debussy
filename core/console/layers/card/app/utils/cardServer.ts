@@ -10,3 +10,8 @@ export const cardServerUrl = (hostname: string, port: number, path: string): str
 /** Milliseconds between two reads of a server in `state`: 2 s while it starts, 15 s while it runs, none when it is off or failed (the
  * console rests: nothing changes without an act of the Director). */
 export const cardServerPeriod = (state: string | undefined): number => (state === "starting" ? 2000 : state === "up" ? 15000 : 0);
+
+/** What the badge of a server says of its folder: the gap's key (the Chantier's word), its tone (only `at` is ok) and its number (the
+ * commits ahead, the files modified, else 0); none without a drift. The words are the page's, by key. */
+export const cardServerBadge = (drift: { gap: string; ahead?: number | null; modified: number } | null | undefined): { key: string; tone: "ok" | "warn"; n: number } | null =>
+  drift ? { key: drift.gap, tone: drift.gap === "at" ? "ok" : "warn", n: drift.gap === "ahead" ? (drift.ahead ?? 0) : drift.gap === "modified" ? drift.modified : 0 } : null;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Server from "./Server.vue";
 
-const server = (state: string, more: Record<string, unknown> = {}) => ({ name: "app", state, port: 51734, started_at: "2026-11-25T10:00:00Z", up_at: "", until: "", why: "", code: null, tail: [], commit: "abc1234", path: "", run: ["pnpm", "dev", "--port", "{port}"], cwd: "web", within: 60, ...more });
+const server = (state: string, more: Record<string, unknown> = {}) => ({ name: "app", state, port: 51734, started_at: "2026-11-25T10:00:00Z", up_at: "", until: "", why: "", code: null, tail: [], commit: "abc1234", path: "", run: ["pnpm", "dev", "--port", "{port}"], cwd: "web", within: 60, drift: null, ...more });
 const NOW = Date.parse("2026-11-25T10:00:18Z");
 const url = "http://localhost:51734";
 const mounted = (state: string, more: Record<string, unknown> = {}, props: Record<string, unknown> = {}) => mount(Server, { server: server(state, more), type: "L'application", url, now: NOW, ...props });
@@ -50,8 +50,49 @@ test("up: the link to open it in a tab, on the other host, and the address in th
   assert.match(text(find("[data-test=server-state]"))!, /en ligne/);
   const open = find("[data-test=server-open]") as HTMLAnchorElement;
   assert.deepEqual([open.getAttribute("href"), open.getAttribute("target"), open.getAttribute("rel")], [url, "_blank", "noopener noreferrer"]);
-  assert.match(text(find("[data-test=server-online]"))!, /localhost:51734/);
-  assert.equal(find("iframe"), null, "the frame comes with the next ticket");
+});
+
+const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups";
+
+test("up: the application in a frame on the other host, sandboxed, sending no referrer; the console's host never in its address", async () => {
+  const { find } = await mounted("up", {}, { url: "http://localhost:51734/panier" });
+  const frame = find("iframe") as HTMLIFrameElement;
+  assert.equal(frame.getAttribute("src"), "http://localhost:51734/panier");
+  assert.equal(frame.getAttribute("sandbox"), SANDBOX);
+  assert.equal(frame.getAttribute("referrerpolicy"), "no-referrer");
+  assert.ok(frame.getAttribute("title"));
+  assert.ok(!/127\.0\.0\.1/.test(frame.getAttribute("src")!), "the console is on 127.0.0.1: never the frame");
+});
+
+test("the frame exists in no other state: a stop makes it disappear", async () => {
+  for (const state of ["off", "starting", "failed"]) assert.equal((await mounted(state)).find("iframe"), null, state);
+});
+
+const drift = (gap: string, ahead: number | null, modified: number) => ({ gap, ahead, modified, deposited: "a1b2c3d", head: "f4e5d6c" });
+
+test("the drift badge is drawn in every state, with its tone and its tooltip", async () => {
+  const cases: [string, number | null, number, string, string, RegExp][] = [
+    ["at", 0, 0, "ok", "", /^✓ au dépôt$/],
+    ["ahead", 3, 0, "warn", "", /^↑ \+3$/],
+    ["modified", 3, 4, "warn", "", /^± 4$/],
+    ["elsewhere", null, 0, "warn", "", /^≠ autre historique$/],
+  ];
+  for (const state of ["off", "starting", "up", "failed"]) {
+    for (const [gap, ahead, modified, tone, , label] of cases) {
+      const { find } = await mounted(state, { drift: drift(gap, ahead, modified) });
+      const badge = find("[data-test=server-drift]") as HTMLElement;
+      assert.ok(badge, `${state} ${gap}`);
+      assert.match(text(badge)!, label);
+      assert.equal(badge.getAttribute("data-tone"), tone);
+      assert.equal(badge.hasAttribute("data-outline"), true);
+      assert.equal(badge.getAttribute("title"), "déposé a1b2c3d → dossier f4e5d6c");
+    }
+  }
+});
+
+test("without a drift there is no badge", async () => {
+  assert.equal((await mounted("up", { drift: null })).find("[data-test=server-drift]"), null);
+  assert.equal((await mounted("off")).find("[data-test=server-drift]"), null);
 });
 
 test("failed: an alert with the reason, the last 20 lines of the log, copy and quote, and a button that starts again", async () => {

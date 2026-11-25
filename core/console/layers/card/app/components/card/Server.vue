@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A card's server (ADR 0097), drawn: a bar (its state, where it listens, how long it has been starting, the way to open it in a tab, and one
 // button that is always at the end) over a frame that says what the state means: what would run (off), the last line of the log
-// (starting), the application's address (up; the frame itself comes later), the failure and the end of the log (failed). It reads nothing and
+// (starting), the application's address (up: the application itself, in a sandboxed frame on the other host than the console's), the failure and the end of the log (failed). It reads nothing and
 // launches nothing: the page does, from the events. The state is announced in a polite region, a failure by its notice (an alert).
 import type { CardServerState } from "../../utils/cards";
+import { cardServerBadge } from "../../utils/cardServer.ts";
 
 const { t } = useI18n();
 const props = defineProps<{ server: CardServerState; type: string; url: string; busy?: boolean; failure?: string; now?: number }>();
@@ -18,6 +19,12 @@ const elapsed = computed(() => Math.min(props.server.within, Math.max(0, Math.fl
 const reason = computed(() => (props.server.why === "exit" ? t("card.server.why.exit", { code: props.server.code ?? "?" }) : props.server.why === "timeout" ? t("card.server.why.timeout", { within: props.server.within }) : props.server.why));
 const stopped = computed(() => (state.value === "off" && props.server.why === "manual" ? t("card.server.stopped.manual") : ""));
 const log = computed(() => props.server.tail.join("\n"));
+/** The gap of the folder from the deposit, drawn in every state: it qualifies the folder, not the process. */
+const badge = computed(() => cardServerBadge(props.server.drift));
+const drift = computed(() => props.server.drift);
+const n = computed(() => badge.value?.n ?? 0);
+const gapLabel = computed(() => ({ at: t("card.server.drift.at"), ahead: t("card.server.drift.ahead", { n: n.value }), modified: t("card.server.drift.modified", { n: n.value }), elsewhere: t("card.server.drift.elsewhere") })[badge.value?.key ?? "at"] ?? "");
+const gapTitle = computed(() => t("card.server.drift.title", { deposited: drift.value?.deposited ?? "", head: drift.value?.head ?? "" }));
 /** What « Citer » hands the comment on the whole: the reason and the last five lines of the log, indented as a quotation. */
 const quoted = computed(() => t("card.server.quoted", { reason: reason.value, log: props.server.tail.slice(-5).map((l) => `    ${l}`).join("\n") }));
 </script>
@@ -37,6 +44,7 @@ const quoted = computed(() => t("card.server.quoted", { reason: reason.value, lo
         <span v-if="stopped" class="srv__fact" data-test="server-stopped"><UIcon name="i-lucide-square" class="icon-s" />{{ stopped }}</span>
         <span v-if="state === 'failed'" class="srv__fact" data-tone="bad" data-test="server-reason">{{ reason }}</span>
       </span>
+      <BasePill v-if="badge && drift" class="srv__drift" outline :tone="badge.tone" :title="gapTitle" :aria-label="gapTitle" data-test="server-drift">{{ gapLabel }}</BasePill>
       <span class="srv__end">
         <UButton v-if="state === 'up'" :href="url" target="_blank" rel="noopener noreferrer" size="sm" color="neutral" variant="ghost" trailing-icon="i-lucide-external-link" :label="t('card.server.open')" data-test="server-open" />
         <UButton type="button" size="sm" :color="running ? 'neutral' : 'primary'" :variant="running ? 'outline' : 'solid'" :loading="busy" :label="action" data-test="server-act" @click="running ? emit('stop') : emit('start')" />
@@ -52,10 +60,7 @@ const quoted = computed(() => t("card.server.quoted", { reason: reason.value, lo
       <div v-else-if="state === 'starting'" class="srv__idle" data-test="server-live">
         <span class="srv__live">{{ server.tail.at(-1) ?? "" }}</span>
       </div>
-      <div v-else-if="state === 'up'" class="srv__idle" data-test="server-online">
-        <span>{{ t("card.server.online") }}</span>
-        <a class="mono" :href="url" target="_blank" rel="noopener noreferrer">{{ url }}</a>
-      </div>
+      <iframe v-else-if="state === 'up'" class="srv__frame" :src="url" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer" :title="t('card.server.label', { name: type })" data-test="server-frame" />
       <div v-else class="srv__fail" data-test="server-failed">
         <BaseNotice tone="bad" icon="i-lucide-circle-alert">{{ t("card.server.failed", { reason }) }}</BaseNotice>
         <pre class="srv__log" tabindex="0" :aria-label="t('card.server.log')" data-test="server-log">{{ log }}</pre>

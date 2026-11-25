@@ -1102,13 +1102,18 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .srv__progress::-webkit-progress-bar { background: var(--sk-line); }
 .srv__progress::-webkit-progress-value { background: var(--sk-accent-fill); }
 .srv__progress::-moz-progress-bar { background: var(--sk-accent-fill); }
+.srv__drift { margin-left: auto; }
+.srv__drift + .srv__end { margin-left: 0; }
 .srv__end { display: inline-flex; align-items: center; gap: 8px 12px; margin-left: auto; }
+/* Narrow: the way to the tab comes first on the bar, the button stays at its end (the bar wraps). */
+@media (max-width: 640px) { .srv__end { display: contents; } .srv__end > a { order: -1; } .srv__end > button { margin-left: auto; } }
 .srv__stage { display: flex; flex: 1; min-height: 480px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); overflow: hidden; }
 .srv__stage > * { flex: 1; min-width: 0; }
 .srv__idle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin: 14px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
 .srv__idle code { padding: 2px 8px; border-radius: 6px; background: var(--sk-sunk); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; }
 .srv__idle small { color: var(--sk-ink3); font-size: 12px; }
 .srv__live { max-width: 90%; overflow: hidden; color: var(--sk-ink3); font: 12px var(--sk-font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.srv__frame { flex: 1; width: 100%; min-height: 480px; border: 0; background: Canvas; color-scheme: light; }
 .srv__fail { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; }
 .srv__log { flex: 1; min-height: 0; max-height: 380px; margin: 0; padding: 12px 14px; overflow: auto; border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink); font: 12px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .srv__acts { display: flex; flex-wrap: wrap; gap: 6px; }
