@@ -142,3 +142,16 @@ test("it takes the focus on opening when asked, so the arrows work without a cli
   const other = await mount(Viewer);
   assert.ok(document.activeElement !== other.find("[data-test=viewer]"));
 });
+
+test("Shift+arrow emits jump, an arrow alone still emits step", async () => {
+  const { find, emitted } = await mount(Viewer, { count: 3, index: 1 });
+  const root = find("[data-test=viewer]");
+  const shifted = (k: string) => root!.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey: true, bubbles: true }));
+  shifted("ArrowRight");
+  shifted("ArrowLeft");
+  assert.deepEqual(emitted.jump, [[1], [-1]]);
+  assert.equal(emitted.step, undefined, "Shift+arrow is no step");
+  key(root, "ArrowRight");
+  assert.deepEqual(emitted.step, [[1]]);
+  assert.deepEqual(emitted.jump, [[1], [-1]]);
+});
