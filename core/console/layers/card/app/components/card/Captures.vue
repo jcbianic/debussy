@@ -146,6 +146,7 @@ const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).
       </nav>
 
       <template v-if="!seen">
+      <p v-if="proof" class="card-captures__config num" data-test="card-config-name">{{ t("card.captures.configShort", { n: pos + 1, of: steps.length }) }} · {{ cardConfigText(proof.config, tongue) }}</p>
       <p v-if="open?.expect" class="card-captures__expect" data-test="card-expect"><UIcon name="i-lucide-eye" /> <span><b>{{ t("card.captures.expect") }}</b> : {{ open.expect }}</span></p>
 
       <div v-if="reference && apart.length" class="card-captures__configs" role="group" :aria-label="t('card.captures.configs')">

@@ -13,7 +13,7 @@ const props = { rows, pos: 1, count: 2, to: "Vivaldi", busy: false, failure: "" 
 
 test("the bar says where one is, groups the segments by key, ends on the review, and marks each config's state", async () => {
   const { find, findAll } = await mount(CaptureProgress, props);
-  assert.match(find("[data-test=card-progress-where]")!.textContent!, /Config 2 \/ 3\s*Le board · desktop · light/);
+  assert.match(find("[data-test=card-progress-where]")!.textContent!, /Config 2 \/ 3\s*2\/3\s*Le board · desktop · light/);
   assert.deepEqual(findAll(".card-progress__key").map((k) => k.textContent), ["Le board", "La carte", "Revue"]);
   assert.equal(find("[data-test=card-seg-0]")!.getAttribute("data-mark"), "conform");
   assert.equal(find("[data-test=card-seg-0]")!.getAttribute("data-pending"), null, "sent: full");
@@ -57,4 +57,14 @@ test("the send of the review goes up with its summary", async () => {
   find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(emitted.send, [[""]]);
+});
+
+test("on a phone the bar is one row of short words: « 2/3 » beside the long « Config 2 / 3 », « Vu » beside « Tout vu », the review button's label apart from its count", async () => {
+  const { find } = await mount(CaptureProgress, props);
+  assert.equal(find("[data-test=card-progress-short]")!.textContent, "2/3");
+  assert.equal(find(".card-progress__long")!.textContent, "Config 2 / 3");
+  assert.equal(find("[data-test=review-finish] .card-review-finish__label")!.textContent, "Terminer la revue");
+  assert.equal(find("[data-test=review-finish]")!.getAttribute("aria-label"), "Terminer la revue 2");
+  const seen = await mount(CaptureProgress, { ...props, pos: 3 });
+  assert.equal(seen.find(".card-progress__short")!.textContent, "Vu");
 });
