@@ -455,6 +455,26 @@
       "pulledHelp": "Tirer un skill ou un avatar l'inscrit à sa version dans library.toml ; vous pourrez en tirer d'autres plus tard.",
       "nothing": "Elle ne propose rien que l'instance n'ait déjà.",
       "agents": "Les agents qu'elle propose se voient et se tirent depuis le catalogue (sorte Agents), après leur écran de confiance."
+    },
+    "persona": {
+      "change": "Changer de persona",
+      "none": "Aucune",
+      "current": "Actuelle",
+      "heldBy": "jouée par {name}",
+      "create": "Créer une persona",
+      "edit": "Modifier",
+      "drop": "Retirer",
+      "name": "Nom",
+      "word": "Mot",
+      "face": "Visage",
+      "noFace": "Aucun visage",
+      "personality": "Personnalité",
+      "personalityPlaceholder": "Comment elle parle, ce qu'elle soigne…",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "pulledNote": "Une persona tirée d'une source : « Remplacer » écrasera vos changements.",
+      "free": "libre",
+      "associate": "Lui associer une persona"
     }
   }
 }

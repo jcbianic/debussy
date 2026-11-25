@@ -2,7 +2,7 @@
 // composables call it; the pages go through them.
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
-import type { AgentAssignments, AgentComparisons, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
+import type { PersonaView, AgentAssignments, AgentComparisons, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -29,6 +29,13 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   annotate: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** The Director writes the agent's role and description (an empty one removes its key); the agent as it is now, 422 when its file cannot be edited so. */
   setTitle: (id: string, title: string, description: string) => gateway<AgentView>(`/api/agents/${encodeURIComponent(id)}/title`, { method: "PUT", body: { title, description } }),
+  /** The personas of the instance, each with who plays it; one agent cast (409 HELD: another plays it; an empty word: none), a persona written, renamed (409 EXISTS) or removed (409 HELD). */
+  personas: () => gateway<PersonaView[]>("/api/personas"),
+  cast: (id: string, persona: string) => gateway<AgentView>(`/api/agents/${encodeURIComponent(id)}/persona`, { method: "PUT", body: { persona } }),
+  createPersona: (body: { name: string; face: string; personality: string }) => gateway<PersonaView>("/api/personas", { method: "POST", body }),
+  writePersona: (word: string, body: { name: string; face: string; personality: string }) => gateway<PersonaView>(`/api/personas/${encodeURIComponent(word)}`, { method: "PUT", body }),
+  renamePersona: (word: string, to: string) => gateway<PersonaView>(`/api/personas/${encodeURIComponent(word)}/rename`, { method: "POST", body: { to } }),
+  dropPersona: (word: string) => gateway<unknown>(`/api/personas/${encodeURIComponent(word)}`, { method: "DELETE" }),
   install: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills`, { method: "POST", body: { skills } }),
   uninstall: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills/remove`, { method: "POST", body: { skills } }),
   /** The libraries plugged in, one plugged in (422: a folder, or one with no skill), unplugged (409: an agent installs one of its skills), their copies read again. */

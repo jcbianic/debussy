@@ -184,3 +184,5 @@ et on ne retrouve plus l'une en relisant le nom de l'autre (D8).
 
 Une persona (`personas/<mot>.toml`) a un mot, comme un template, pas un id émis : son identité est le nom de son fichier, que le Directeur
 choisit, et `cast.toml` la cite par ce mot. Seul l'agent, qui change de mains, garde un id émis, et c'est lui que la ligne de `cast.toml` nomme.
+
+Un agent né par son nom (`create`) reçoit une persona de ce nom : son fichier est vide, la persona est `personas/<mot>.toml`, et `cast.toml` les associe (carte 167, T3).

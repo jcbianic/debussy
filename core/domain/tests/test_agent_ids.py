@@ -26,7 +26,8 @@ def agents_of(world):
 def test_an_agent_created_by_its_name_has_an_emitted_id_and_a_file_with_its_persona_alone(world):
     made = world.assignments.create(NewAgent(name="Farrenc"), DIRECTOR)
     assert is_issued(made.id) and len(made.id) == 6 and world.registry.known(made.id, "agent")
-    assert tomllib.loads((agents_of(world) / f"{made.id}.toml").read_text()) == {"persona": {"name": "Farrenc"}}
+    assert tomllib.loads((agents_of(world) / f"{made.id}.toml").read_text()) == {}
+    assert (world.folder.parent / "personas" / "farrenc.toml").is_file()
     [listed] = world.assignments.agents().agents
     assert (listed.id, listed.name, listed.error) == (made.id, "Farrenc", "")
 

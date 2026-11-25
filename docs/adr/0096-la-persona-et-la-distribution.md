@@ -58,6 +58,25 @@ entrent.
 **D10. Ce que l'attention de l'instance dit.** Une sorte `miscast`, ton `info`, sans acte : les personas en cause (jamais un id) et, pour un
 fichier illisible, la raison.
 
+## Les verbes (carte 167, T3)
+
+Le Directeur seul écrit (`DIRECTOR` pour tout autre appelant), et `Personas` est le seul écrivain de `cast.toml` et de `personas/` : jamais un
+fichier d'agent, un avatar ni `library.toml`.
+
+- **Associer, changer, dissocier** (`Assignments.cast`, `PUT /agents/{id}/persona`, `debussy agent cast --persona MOT | --none`) : une seule
+  clé de `cast.toml` est remplacée, ajoutée ou retirée, le reste du fichier intact octet pour octet (`set_cast`, vérifié par `tomllib` comme
+  `set_skills`). Refusé `HELD` quand un autre agent, qui a un fichier, joue déjà la persona (il est nommé) ; `NO_PERSONA`, `NO_FILE`.
+- **Renommer** (`POST /personas/{mot}/rename`) est un seul acte : le nouveau fichier, puis la ligne, puis le retrait de l'ancien ; si la ligne
+  échoue, le nouveau fichier est retiré. Vers un mot pris : `EXISTS`, rien ne bouge.
+- **Retirer** une persona qu'un agent joue est refusé `HELD`, avec le nom de l'agent. Une persona libre se retire.
+- **Écrire** (`POST` et `PUT /personas`) : un mot vide crée la persona, son mot tiré du nom (`word_of`, `-2` sur un doublon) ; le fichier est
+  vérifié par la grammaire de `persona_of` avant d'être écrit.
+- **Deux processus** écrivent ces fichiers (la gateway et une CLI) : chaque lecture-modification-écriture est sous un `flock` du runtime
+  (`cast.lock`) et s'écrit par un fichier temporaire.
+- **`create(name)`** écrit `agents/<id>.toml` vide, une persona de ce nom et sa ligne : un seul acte, dans des fichiers de l'instance, aucun tiré.
+- Une persona tirée peut être modifiée ici : c'est un écart volontaire que « Remplacer » écrasera ; le formulaire le dit.
+- Après le tirage d'un agent, la Bibliothèque propose « Lui associer une persona » (un lien vers `/agents/<id>?persona=pick`) et n'associe rien.
+
 ## La compatibilité
 
 Un Debussy ancien refuse `title` et `description` au premier niveau d'un agent : on migre après la mise à jour de Debussy, jamais avant,

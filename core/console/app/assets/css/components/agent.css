@@ -20,6 +20,10 @@
 .agent-persona p { margin: 0; color: var(--sk-ink2); line-height: 1.5; white-space: pre-line; }
 .agent-role-edit { display: flex; flex-direction: column; gap: 8px; }
 .agent-role-edit__acts { display: flex; gap: 8px; }
+.agent-persona-pick { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.agent-persona-pick__row { display: flex; align-items: center; gap: 8px; }
+.agent-persona-pick__row[data-held] { opacity: 0.55; }
+.agent-persona-pick__row[data-current] b { color: var(--sk-ink); }
 .agent-face { width: 96px; height: 96px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); object-fit: cover; }
 
 /* An agent's page: its instructions, as long as they are, in a readable measure. */

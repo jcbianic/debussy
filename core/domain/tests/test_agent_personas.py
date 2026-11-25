@@ -17,6 +17,7 @@ def root(world):
 
 def agent(world, text="", name="x"):
     id = world.assignments.create(NewAgent(name=name), DIRECTOR).id
+    world.assignments.cast(id, "", DIRECTOR)
     (root(world) / "agents" / f"{id}.toml").write_text(text)
     return id
 

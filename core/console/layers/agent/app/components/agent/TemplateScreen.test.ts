@@ -59,3 +59,17 @@ test("no button for a face the instance holds, nor for one no source offers", as
   assert.equal(none.find("[data-test=screen-pull-avatar]"), null);
   assert.match(none.find("[data-test=template-screen]")!.textContent!, /ne l'offre/);
 });
+
+test("once the agent is pulled, the screen offers to cast a persona on it with a link to its page, and Pull is closed; nothing is cast", async () => {
+  const { find, emitted } = await mount(TemplateScreen, { open: true, screen, error: "", pulled: "a1b2c3" });
+  const link = find("[data-test=screen-associate]") as HTMLAnchorElement;
+  assert.match(link.textContent!, /Lui associer une persona/);
+  assert.match(link.getAttribute("href") ?? "", /\/agents\/a1b2c3\?persona=pick/);
+  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, true);
+  assert.equal(emitted.cast, undefined);
+});
+
+test("before any pull, no persona is offered", async () => {
+  const { find } = await mounted();
+  assert.equal(find("[data-test=screen-associate]"), null);
+});

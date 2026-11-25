@@ -213,7 +213,10 @@ class Assignments:
             upstream=upstream,
         )  # the avatars pulled from the libraries (ADR 0088)
         self.personas = Personas(
-            agents.parent if agents is not None else None
+            agents.parent if agents is not None else None,
+            home,
+            names=lambda ids: self.agent_names(ids),
+            has_file=lambda id: agents is not None and (agents / f"{id}.toml").is_file(),
         )  # who plays each agent: `cast.toml` and `personas/` (ADR 0096)
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
@@ -833,8 +836,8 @@ class Assignments:
         return self._folder.stems()
 
     def create(self, req: NewAgent, caller: Caller = DIRECTOR) -> AgentCreated:
-        """An agent born by its name (ADR 0076): its id is emitted now and its file, `agents/<id>.toml`, written with its persona's name
-        alone, not committed; two agents may bear the same name. INVALID for a name that is empty, on several lines or too long; REFUSED
+        """An agent born by its name (ADR 0076): its id is emitted now and its file, `agents/<id>.toml`, written empty and a persona of its name
+        cast on it (`cast.toml`), not committed; two agents may bear the same name. INVALID for a name that is empty, on several lines or too long; REFUSED
         `NO_INSTANCE` where no instance holds files."""
         name = req.name.strip()
         if not name or "\n" in name or len(name) > identity.NAME_MAX:
@@ -843,8 +846,16 @@ class Assignments:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
         id = self.templates.issue()  # the id is the registry's, never the caller's
         self._agents.mkdir(parents=True, exist_ok=True)
-        (self._agents / f"{id}.toml").write_text(f"[persona]\nname = {json.dumps(name, ensure_ascii=False)}\n")
+        (self._agents / f"{id}.toml").write_text("")
+        persona = self.personas.write("", name, "", "", DIRECTOR)  # part of the birth, whoever asks
+        self.personas.cast(id, persona.word, DIRECTOR)
         return AgentCreated(id=id, name=name)
+
+    def cast(self, id: str, word: str, caller: Caller) -> AgentView:
+        """The Director has the persona `word` play the agent `id`, or none with an empty word: one line of `cast.toml`, never the agent's
+        file nor a persona's (`Personas.cast`: HELD, NO_PERSONA, NO_FILE, DIRECTOR). Answers the agent as `agents` lists it."""
+        self.personas.cast(id, word, caller)
+        return next(a for a in self.agents().agents if a.id == id)
 
     def agents(self) -> AgentListing:
         """Every agent the instance declares, or an assignment plays, by id: the instance's declaration (a file that does not read says why), with how many assignments have it and what they cost.

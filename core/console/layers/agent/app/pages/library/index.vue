@@ -26,7 +26,7 @@ const templates = computed(() => skills.templates.value ?? []);
 const screen = ref<AgentPreview | null>(null);
 const screening = ref(false);
 const see = async (word: string, source: string) => { const shown = await skills.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };
-const pullAgent = async () => { if (screen.value && await skills.pullAgent(screen.value.word, screen.value.source, screen.value.version, screenPins(screen.value))) screening.value = false; };
+const pullAgent = async () => { if (screen.value) await skills.pullAgent(screen.value.word, screen.value.source, screen.value.version, screenPins(screen.value)); };   // the screen stays open: it offers the persona (the Director casts it, never the library)
 const pullFace = async (name: string) => { if (screen.value && await skills.pullAvatars([name])) screen.value = (await skills.preview(screen.value.word, screen.value.source)) ?? screen.value; };
 // The kinds that other layers bring (a page under /library/ that declares one): links beside the selector, the shell reading them from the router.
 const kindLinks = useLibraryKinds();
@@ -79,6 +79,6 @@ useHead({ title: () => t("agent.libraryPage.title") });
       <AgentLibraryUpdates v-else :skills="skillUpdates(catalogue)" :avatars="avatarUpdates(avatars)" :agents="skills.agents.value" :busy="skills.busy.value" @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" />
     </template>
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
-    <AgentTemplateScreen v-model:open="screening" :screen="screen" :busy="skills.busy.value" :error="screening ? skills.failure.value : ''" @pull="pullAgent" @avatar="pullFace" />
+    <AgentTemplateScreen v-model:open="screening" :screen="screen" :pulled="skills.pulledAgent.value" :busy="skills.busy.value" :error="screening ? skills.failure.value : ''" @pull="pullAgent" @avatar="pullFace" />
   </AppPage>
 </template>

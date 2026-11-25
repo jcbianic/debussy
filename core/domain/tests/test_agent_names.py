@@ -17,6 +17,7 @@ from debussy.kernel.caller import DIRECTOR
 def born(world, text):
     """An agent of the instance, at an emitted id, whose file says `text`."""
     id = world.assignments.create(NewAgent(name="x"), DIRECTOR).id
+    world.assignments.cast(id, "", DIRECTOR)  # born cast; the file's own block is what these tests read
     write(world, id, text)
     return id
 

@@ -2,11 +2,19 @@
 // An agent's rail: who it presents itself as (its face, its name, its short title, its personality), what it may do (who declares it, its model and
 // effort, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
 // of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when its persona of the day names none (or it does not load): its initial is drawn then, as the badge does.
-import type { AgentPost, AgentView } from "../../utils/assignments";
+import type { AgentPost, AgentView, PersonaView } from "../../utils/assignments";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 
-const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[]; busy?: boolean; error?: string }>();
-const emit = defineEmits<{ copy: [id: string]; save: [title: string, description: string] }>();
+const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[]; busy?: boolean; error?: string; personas?: PersonaView[]; faces?: string[]; personaBusy?: boolean; personaError?: string }>();
+const emit = defineEmits<{
+  copy: [id: string]; save: [title: string, description: string];
+  cast: [word: string]; write: [word: string, name: string, face: string, personality: string, to: string]; drop: [word: string];
+}>();
+// Who plays the agent is chosen here (ADR 0096): `choosing` opens the choice (the address' `?persona=pick` does), `editing a persona` the form.
+const choosing = defineModel<boolean>("choosing", { default: false });
+const form = ref<{ word: string } | null>(null);
+const formPersona = computed(() => (form.value?.word ? (props.personas ?? []).find((p) => p.word === form.value!.word) ?? null : null));
+const write = (...args: [string, string, string, string, string]) => { emit("write", ...args); form.value = null; };
 // The role and its description are written in place: `editing` is the page's to close once the file is written (it stays open on a refusal).
 const editing = defineModel<boolean>("editing", { default: false });
 const title = ref("");
@@ -36,6 +44,15 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
         <p v-if="agent.personality">{{ agent.personality }}</p>
       </template>
       <BaseEmpty v-else-if="!agent.title">{{ $t('agent.rail.noPersona') }}</BaseEmpty>
+      <template v-if="personas">
+        <UButton v-if="!choosing" size="xs" color="neutral" variant="ghost" icon="i-lucide-users-round" :label="$t('agent.persona.change')" data-test="persona-change" @click="choosing = true" />
+        <template v-else>
+          <AgentPersonaForm v-if="form" :persona="formPersona" :faces="faces ?? []" :busy="personaBusy" :error="personaError" @save="write" @drop="(w) => { emit('drop', w); form = null; }" @cancel="form = null" />
+          <AgentPersonaPick v-else :agent="agent.id" :personas="personas" :current="agent.persona" :busy="personaBusy" :error="personaError"
+                            @cast="(w) => emit('cast', w)" @create="form = { word: '' }" @edit="(w) => form = { word: w }" />
+          <UButton v-if="!form" size="xs" color="neutral" variant="ghost" :label="$t('agent.persona.cancel')" data-test="persona-close" @click="choosing = false" />
+        </template>
+      </template>
       <form v-if="editing" class="agent-role-edit" data-test="agent-role-edit" @submit.prevent="emit('save', title, description)">
         <UInput v-model="title" :maxlength="60" :placeholder="$t('agent.rail.rolePlaceholder')" :aria-label="$t('agent.rail.role')" data-test="agent-role-title" />
         <UTextarea v-model="description" data-editor :maxlength="280" :rows="3" :placeholder="$t('agent.rail.descriptionPlaceholder')" :aria-label="$t('agent.rail.roleDescription')" data-test="agent-role-description" />

@@ -8,7 +8,8 @@ from debussy.session import Start, Tell
 
 def agent(world, persona):
     id = world.assignments.create(NewAgent(name="x"), DIRECTOR).id
-    (world.folder.parent / "agents" / f"{id}.toml").write_text(f'[persona]\nname = "{persona}"\n')
+    world.assignments.cast(id, "", DIRECTOR)
+    world.assignments.cast(id, world.assignments.personas.write("", persona, "", "", DIRECTOR).word, DIRECTOR)
     return id
 
 
@@ -31,7 +32,7 @@ def test_the_label_follows_a_rename_of_the_board_or_the_persona_and_the_name_doe
     board = world.add_board("lb", "landing", "done", name="Debussy")
     verdi = agent(world, "Verdi")
     s = born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lb-landing")
-    (world.folder.parent / "agents" / f"{verdi}.toml").write_text('[persona]\nname = "Satie"\n')
+    world.assignments.personas.write("verdi", "Satie", "", "", DIRECTOR)
     world.define(
         "lb",
         '[board]\nname = "Atelier"\n' + '[[states]]\nid = "landing"\n[[states]]\nid = "done"\n[[types]]\nid = "card"\nlabel = "Carte"\n',

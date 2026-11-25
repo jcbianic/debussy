@@ -718,6 +718,26 @@ class NewAgent(BaseModel):
     name: str
 
 
+class PersonaView(View):
+    """A persona of the instance (`personas/<word>.toml`, ADR 0096): its `word` (its identity), name, face and personality, and the agent
+    that plays it (`agent`, its id, and `agent_name`, what a person reads; both empty for a free persona)."""
+
+    word: str
+    name: str
+    face: str = ""
+    personality: str = ""
+    agent: str = ""
+    agent_name: str = ""
+
+
+class NewPersona(BaseModel):
+    """What the Director writes of a persona: a name, a face (a relative path of the instance's repository) and a personality."""
+
+    name: str
+    face: str = ""
+    personality: str = ""
+
+
 class AgentCreated(View):
     """An agent born: `id`, the one the system emitted for it (what every command asks for), and its `name`."""
 

@@ -585,3 +585,28 @@ def test_the_face_and_the_persona_served_are_those_of_the_persona_of_the_day(wor
     (repository / "cast.toml").write_text("")  # dissociated: no persona, no face
     assert client.get("/agents/lead/face").status_code == 404
     assert client.get("/assignments/assignment:1/persona").json()["has_face"] is False
+
+
+def test_the_personas_are_written_cast_renamed_and_dropped_by_their_routes(world, client):
+    from debussy.agent import NewAgent
+
+    a = world.assignments.create(NewAgent(name="Alpha"), DIRECTOR).id
+    b = world.assignments.create(NewAgent(name="Beta"), DIRECTOR).id
+    world.assignments.cast(b, "", DIRECTOR)
+    made = client.post("/personas", json={"name": "Farrenc", "personality": "Rigoureuse."})
+    assert made.status_code == 201 and made.json()["word"] == "farrenc"
+    assert client.post("/personas", json={"name": ""}).status_code == 422
+    assert client.put("/personas/farrenc", json={"name": "Farrenc II"}).json()["name"] == "Farrenc II"
+    assert client.put("/personas/ghost", json={"name": "X"}).status_code == 404
+    assert {p["word"] for p in client.get("/personas").json()} >= {"alpha", "farrenc"}
+    cast = client.put(f"/agents/{b}/persona", json={"persona": "farrenc"})
+    assert cast.status_code == 200 and cast.json()["persona"] == "farrenc"
+    assert client.put(f"/agents/{a}/persona", json={"persona": "farrenc"}).status_code == 409  # held by Beta
+    assert client.put("/agents/ghost/persona", json={"persona": ""}).status_code == 404
+    assert client.put(f"/agents/{b}/persona", json={"persona": "ghost"}).status_code == 404
+    assert client.post("/personas/farrenc/rename", json={"to": "alpha"}).status_code == 409
+    renamed = client.post("/personas/farrenc/rename", json={"to": "ravel"})
+    assert renamed.status_code == 200 and renamed.json()["agent"] == b
+    assert client.delete("/personas/ravel").status_code == 409
+    assert client.put(f"/agents/{b}/persona", json={"persona": ""}).json()["persona"] == ""
+    assert client.delete("/personas/ravel").status_code == 204

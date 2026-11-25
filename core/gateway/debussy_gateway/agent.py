@@ -34,6 +34,13 @@ POST /skills/pull, /skills/upgrade, /skills/drop            `{skills}` pulled, m
                                                             (409 while an agent installs one); each answers the names it acted on
 POST /skills/write; POST /skills/{name}/own; PUT /skills/{name}    a skill of the instance written from nothing, a pulled one made its own,
                                                             the `SKILL.md` of one of its own edited; each answers the skill as it is now
+PUT  /agents/{id}/persona                                   `{persona}` (a word, "" for none): the Director has a persona play the agent, one line of `cast.toml`
+                                                            written, never a file of the agent or a persona; the agent's view; 404 NO_PERSONA or NO_FILE,
+                                                            409 HELD (another agent plays it, named)
+GET  /personas; POST /personas                              the instance's personas, each with who plays it (`PersonaView`); one created from `{name, face,
+                                                            personality}`, its word drawn from the name (201, 422)
+PUT  /personas/{word}; DELETE /personas/{word}              one rewritten (404 for an unknown word); one removed (204; 409 HELD while an agent plays it)
+POST /personas/{word}/rename                                `{to}`: the file renamed and its line rewritten in one act (409 EXISTS, nothing changed)
 GET  /avatars                                               every avatar a source offers and the instance has pulled (`AvatarView`); POST /avatars/pull
                                                             `{avatars}` pulls them, each answered by its name (404 a name no source offers, 422 no raster
                                                             image or over 2 MiB, 409 when `avatars/<name>` is there)
@@ -101,6 +108,8 @@ from debussy.agent import (
     Installed,
     Learning,
     LibrarySkill,
+    NewPersona,
+    PersonaView,
     Reworded,
     Rewording,
     SkillDetail,
@@ -129,6 +138,14 @@ class Closing(BaseModel):
 class Title(BaseModel):
     title: str
     description: str
+
+
+class Casting(BaseModel):
+    persona: str  # a word, or "" for none
+
+
+class Renaming(BaseModel):
+    to: str
 
 
 class Edit(BaseModel):
@@ -296,6 +313,31 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/agents/{id}/title", response_model=AgentView)
     def set_agent_title(id: str, body: Title) -> AgentView:
         return bricks().assignments.set_title(id, body.title, body.description, DIRECTOR)
+
+    @r.put("/agents/{id}/persona", response_model=AgentView)
+    def cast_agent(id: str, body: Casting) -> AgentView:
+        return bricks().assignments.cast(id, body.persona, DIRECTOR)
+
+    @r.get("/personas", response_model=list[PersonaView])
+    def list_personas() -> list[PersonaView]:
+        return bricks().assignments.personas.list()
+
+    @r.post("/personas", response_model=PersonaView, status_code=201)
+    def create_persona(body: NewPersona) -> PersonaView:
+        return bricks().assignments.personas.write("", body.name, body.face, body.personality, DIRECTOR)
+
+    @r.put("/personas/{word}", response_model=PersonaView)
+    def write_persona(word: str, body: NewPersona) -> PersonaView:
+        return bricks().assignments.personas.write(word, body.name, body.face, body.personality, DIRECTOR)
+
+    @r.post("/personas/{word}/rename", response_model=PersonaView)
+    def rename_persona(word: str, body: Renaming) -> PersonaView:
+        return bricks().assignments.personas.rename(word, body.to, DIRECTOR)
+
+    @r.delete("/personas/{word}", status_code=204, response_class=Response)
+    def drop_persona(word: str) -> Response:
+        bricks().assignments.personas.drop(word, DIRECTOR)
+        return Response(status_code=204)
 
     @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
     def learn(id: str, body: Learning) -> Told:

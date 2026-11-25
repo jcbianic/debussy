@@ -111,3 +111,21 @@ test("an agent without a role is given one from « Ajouter un rôle »; the refu
   assert.equal((find("[data-test=agent-role-title]") as HTMLInputElement).value, "");
   assert.equal(find("[data-test=agent-role-error]")!.textContent!.trim(), "persona.title : 60 caractères au plus");
 });
+
+test("with the instance's personas, the persona fold offers to change it: the choice opens, casting is emitted, and the form opens to create", async () => {
+  const personas = [{ word: "clara", name: "Clara", face: "", personality: "", agent: "", agent_name: "" }];
+  const { find, emitted } = await mount(Rail, { agent: agent({ persona: "" }), face: null, posts: [], personas, faces: [] });
+  assert.equal(find("[data-test=persona-pick]"), null);
+  (find("[data-test=persona-change]") as HTMLElement).click();
+  await nextTick();
+  (find("[data-test=persona-clara] [data-test=persona-choose]") as HTMLElement).click();
+  assert.deepEqual(emitted.cast, [["clara"]]);
+  (find("[data-test=persona-create]") as HTMLElement).click();
+  await nextTick();
+  assert.ok(find("[data-test=persona-form]"));
+});
+
+test("without the personas read, the persona fold offers no change", async () => {
+  const { find } = await mount(Rail, { agent: agent({}), face: null, posts: [] });
+  assert.equal(find("[data-test=persona-change]"), null);
+});

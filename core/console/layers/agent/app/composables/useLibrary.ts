@@ -30,6 +30,7 @@ export function useLibrary() {
     await again();
     return true;
   }
+  const pulledAgent = ref("");
   /** Writes a skill of the instance; returns it, or null when the brick refused (its why in `failure`). */
   async function write(name: string, description: string): Promise<SkillDetail | null> {
     let made: SkillDetail | null = null;
@@ -40,13 +41,17 @@ export function useLibrary() {
   /** What pulling the agent would write and grant, read and written nowhere; null when the brick refused (its why in `failure`). */
   async function preview(word: string, source: string): Promise<AgentPreview | null> {
     let shown: AgentPreview | null = null;
+    pulledAgent.value = "";
     await run(async () => { shown = await api.previewTemplate(word, source); });
     return shown;
   }
 
   return {
     catalogue: catalogue.data, sources: sources.data, agents: agents.data, usage: usage.data, reading, readUsage, avatars: avatars.data, templates: templates.data, preview,
-    pullAgent: (word: string, source: string, version: string, pins: Record<string, string> = {}) => act(() => api.pullTemplate(word, source, version, pins)), busy, failure, write,
+    /** The agent the last pull made, by its id (the screen offers to cast a persona on it; nothing is cast): empty until a pull went through. */
+    pulledAgent,
+    pullAgent: (word: string, source: string, version: string, pins: Record<string, string> = {}) =>
+      act(async () => { pulledAgent.value = (await api.pullTemplate(word, source, version, pins)).agent; }), busy, failure, write,
     plug: (source: string) => act(() => api.plug(source)),
     unplug: (source: string) => act(() => api.unplug(source)),
     check: () => act(() => api.refreshSources()),

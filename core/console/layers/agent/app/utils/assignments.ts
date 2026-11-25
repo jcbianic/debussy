@@ -10,6 +10,7 @@ export type AssignmentView = Schemas["AssignmentView"];
 export type AssignmentListing = Schemas["AssignmentListing"];
 export type AgentListing = Schemas["AgentListing"];
 export type AgentView = AgentListing["agents"][number];   // a view nested in the listing: the schema has no name of its own for it in the console's use
+export type PersonaView = Schemas["PersonaView"];
 export type AgentDetail = Schemas["AgentDetail"];
 export type AgentPost = Schemas["AgentPost"];
 export type AgentCosts = Schemas["AgentCosts"];

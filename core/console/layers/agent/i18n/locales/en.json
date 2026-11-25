@@ -455,6 +455,26 @@
       "pulledHelp": "Pulling a skill or an avatar pins it to its version in library.toml; you can pull others later.",
       "nothing": "It offers nothing the instance does not already have.",
       "agents": "The agents it offers are seen and pulled from the catalogue (kind Agents), after their screen."
+    },
+    "persona": {
+      "change": "Change persona",
+      "none": "None",
+      "current": "Current",
+      "heldBy": "played by {name}",
+      "create": "Create a persona",
+      "edit": "Edit",
+      "drop": "Remove",
+      "name": "Name",
+      "word": "Word",
+      "face": "Face",
+      "noFace": "No face",
+      "personality": "Personality",
+      "personalityPlaceholder": "How it speaks, what it looks after…",
+      "save": "Save",
+      "cancel": "Cancel",
+      "pulledNote": "A persona pulled from a source: « Replace » will overwrite your changes.",
+      "free": "free",
+      "associate": "Cast a persona on it"
     }
   }
 }

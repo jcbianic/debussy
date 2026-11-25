@@ -29,6 +29,14 @@ const decision = useAgentDecision(id, refresh);
 const role = useAgentTitle(id, refresh);
 const editingRole = ref(false);
 const saveRole = async (title: string, description: string) => { if (await role.save(title, description)) editingRole.value = false; };
+const persona = useAgentPersona(id, refresh);
+const choosing = ref(route.query.persona === "pick");   // `?persona=pick`: the library offers to cast one on an agent it just pulled
+onMounted(() => { void persona.load(); });
+// A written persona is the form's: a changed word is renamed first (the file and the line, one act), then the persona is written under its word.
+const writePersona = async (word: string, name: string, face: string, personality: string, to: string) => {
+  if (to && !(await persona.rename(word, to))) return;
+  await persona.write(to || word, name, face, personality);
+};
 const talk = useAgentConversation(data, refresh);
 const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
@@ -114,7 +122,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <BaseMarkdown v-if="data.agent.instructions" :text="data.agent.instructions" class="agent-instructions" data-test="agent-instructions" />
       <BaseEmpty v-else>{{ $t('agent.page.noInstructions') }}</BaseEmpty>
     </template>
-    <template #rail><AgentRail v-model:editing="editingRole" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" @copy="copy" @save="saveRole" /></template>
+    <template #rail><AgentRail v-model:editing="editingRole" v-model:choosing="choosing" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" :personas="persona.personas.value" :faces="persona.faces.value" :persona-busy="persona.busy.value" :persona-error="persona.failure.value" @copy="copy" @save="saveRole" @cast="persona.cast" @write="writePersona" @drop="persona.drop" /></template>
     <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="$t('agent.page.conversation', { name: data.agent.name || data.agent.id })" :conversations="talk.conversations.value" :session="talk.session.value"
                  :persona="agentFace" :agent-to="agentPath(data.agent.id)" :retitle-failure="talk.retitling.failure.value"
                  :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value || talk.retitling.busy.value" :failure="talk.telling.failure.value"
