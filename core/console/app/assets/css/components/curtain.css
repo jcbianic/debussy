@@ -2,7 +2,7 @@
    window: the scene (utils/curtain.ts, assets/brand/clair-de-lune.svg.txt, written by scripts/curtain/) is 480 x 432 pixels of its own, drawn
    at a whole scale and cropped around the moon, never stretched. This file holds what the scene does not: the scale, the cartouche, the states. The cold-start template (no JS) draws the same.
    Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: theme/curtain.css. */
-.curtain, .curtain-failed {
+.curtain, .curtain-failed, .curtain-door {
   --sk-curtain-lag: 300ms;
   /* The scale: the smallest whole number of pixels per pixel of the scene that covers the window, 2 at least. */
   /* stylelint-disable-next-line declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
@@ -14,7 +14,7 @@
   background: var(--sk-curtain-night); color: var(--sk-curtain-status); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   animation: curtain-in 200ms linear var(--sk-curtain-lag) backwards;
 }
-@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed { --sk-px: 3px; } }
+@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed, .curtain-door { --sk-px: 3px; } }
 .curtain-leave-active { transition: opacity 200ms ease; }
 .curtain-leave-to { opacity: 0; }
 
@@ -100,6 +100,10 @@
 .curtain-host[data-state="failed"] .curtain * { animation-play-state: paused; }
 .curtain-host[data-state="failed"] .curtain__world { opacity: 0.45; }
 .curtain-host[data-state="failed"] .curtain .curtain__cartouche { display: none; }
+/* Up (the door, card 178): the server answers, so the scene arrives whole: no entry fade, no delay; the slot's cartouche takes the waiting one's place. */
+.curtain-host[data-state="up"] .curtain { animation: none; --sk-curtain-lag: 0s; }
+.curtain-host[data-state="up"] .curtain .curtain__cartouche { display: none; }
+.curtain__cartouche.curtain-door { position: fixed; z-index: 1001; justify-items: stretch; text-align: start; width: min(calc(100vw - 32px), calc(19rem + 18 * var(--sk-px))); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
 .curtain__cartouche.curtain-failed { position: fixed; z-index: 1001; gap: calc(3 * var(--sk-px)); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
 .curtain-failed .curtain__word { margin-bottom: 0; }
 .curtain-failed .curtain__retry { background: var(--sk-curtain-word); color: var(--sk-curtain-night); }

@@ -2,11 +2,12 @@
 // What every page shows while the console cannot reach its server (a restart, an update, started from the console, the terminal or a
 // session): a moonlit lake, still. `down`: the drawing waits, the page comes back by itself (composables/useReachable.ts);
 // `failed`: nothing answered for 3 minutes, the scene stops and dims, a cartouche drawn here takes the place of the waiting one (its word
-// is the scene's `<use>`) and the Director may try again, the button having the focus. Everything the string draws, and moves, is
+// is the scene's `<use>`) and the Director may try again, the button having the focus; `up`: the server answers, the scene runs with no entry
+// fade and no delay, the waiting cartouche gives way to the slot, drawn in a cartouche of the door (card 178). Everything the string draws, and moves, is
 // utils/curtain.ts and assets/css/components/curtain.css (the layout's cold-start template draws the same, without Vue).
 import scene from "../../assets/brand/clair-de-lune.svg.txt?raw";
 
-const props = defineProps<{ state: "down" | "failed" }>();
+const props = defineProps<{ state: "up" | "down" | "failed" }>();
 defineEmits<{ retry: [] }>();
 const { t } = useI18n();
 const html = computed(() => curtainHtml(scene, { status: t('shell.curtain.restarting'), slow: t('shell.curtain.slow') }));
@@ -23,6 +24,7 @@ watch(() => props.state, async (state) => {
   <div class="curtain-host" :data-state="state">
     <!-- eslint-disable-next-line vue/no-v-html -- our own drawing, escaped by curtainHtml -->
     <div class="curtain-host__drawing" v-html="html" />
+    <div v-if="state === 'up'" class="curtain__cartouche curtain-door"><slot /></div>
     <div v-if="state === 'failed'" ref="failed" class="curtain__cartouche curtain-failed" data-test="curtain-failed">
       <svg class="curtain__word" viewBox="0 0 34 8" aria-hidden="true"><use href="#curtain-word" /></svg>
       <p role="alert">{{ t('shell.curtain.failed') }}</p>

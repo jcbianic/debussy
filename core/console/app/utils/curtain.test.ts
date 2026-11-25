@@ -101,5 +101,19 @@ test("the slow line grows the cartouche by a line, 8 s after the delay, and the 
   assert.match(css, /@keyframes curtain-grow\s*{[^}]*max-height:\s*0/);
   assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain \.curtain__cartouche\s*{[^}]*display:\s*none/);
   assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain__world\s*{[^}]*opacity:\s*0\.45/);
-  assert.match(css, /\.curtain,\s*\.curtain-failed\s*{[^}]*--sk-px/);
+  assert.match(css, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door\s*{[^}]*--sk-px/);
+});
+
+test("up: the entry fade and its delay are cancelled, the waiting cartouche gives way to the door, the scene neither pauses nor dims", () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(flat, /\.curtain-host\[data-state="up"\] \.curtain\s*{[^}]*animation:\s*none/);
+  assert.match(flat, /\.curtain-host\[data-state="up"\] \.curtain\s*{[^}]*--sk-curtain-lag:\s*0s/);
+  assert.match(flat, /\.curtain-host\[data-state="up"\] \.curtain \.curtain__cartouche\s*{[^}]*display:\s*none/);
+  assert.match(flat, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door\s*{[^}]*--sk-px/);
+  assert.match(flat, /\.curtain-door\s*{[^}]*width:\s*min\(calc\(100vw - 32px\), calc\(19rem \+ 18 \* var\(--sk-px\)\)\)/);
+  for (const r of rules(css)) {
+    if (/data-state="up"/.test(r.selector)) {
+      assert.ok(!/animation-play-state|opacity/.test(r.body), `up neither pauses nor dims: ${r.selector}`);
+    }
+  }
 });
