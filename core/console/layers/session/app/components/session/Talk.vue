@@ -19,7 +19,7 @@ defineEmits<{ tell: []; pick: [name: string]; begin: []; retitle: [title: string
 <template>
   <USlideover v-model:open="open" :title="title" :ui="{ content: 'talk' }">
     <template #content="{ close }">
-      <SessionTalkPane v-model:message="message" v-model:files="files" v-bind="$props" @tell="$emit('tell')" @pick="$emit('pick', $event)" @begin="$emit('begin')" @retitle="$emit('retitle', $event)" @dismiss="close" />
+      <SessionTalkPane v-bind="$props" v-model:message="message" v-model:files="files" @tell="$emit('tell')" @pick="$emit('pick', $event)" @begin="$emit('begin')" @retitle="$emit('retitle', $event)" @dismiss="close" />
     </template>
   </USlideover>
 </template>
