@@ -528,22 +528,22 @@ function clashes(r: CardRelationsRead, centre: string, width: number, n: number,
 
 test("the rings of a delegation are outside the star, equally spaced, and touch no bubble, ring, label or list, with any of 1 to 6 delegations chosen in turn or none", () => {
   const found: string[] = [];
-  for (const width of [900]) for (let n = 1; n <= 6; n++) {
+  for (const width of [900, 500]) for (let n = 1; n <= 6; n++) {
     const r = crowded(n);
     for (const selected of [null, ...r.parties.slice(2).map((p) => p.key)]) found.push(...clashes(r, "assignment:1", width, n, selected));
   }
   // seen from a delegation, the one on top (its owner) has rings too
   for (let n = 1; n <= 4; n++) {
     const r = deep(n);
-    for (const selected of [null, "assignment:1", ...Array.from({ length: n }, (_, i) => `assignment:${i + 3}`)]) found.push(...clashes(r, "assignment:2", 900, n, selected));
+    for (const selected of [null, "assignment:1", ...Array.from({ length: n }, (_, i) => `assignment:${i + 3}`)]) for (const width of [900, 500]) found.push(...clashes(r, "assignment:2", width, n, selected));
   }
   assert.deepEqual(found, []);
 });
 
 test("the Artefacts ring and the frame of a delegation stay where they are whether it is chosen, another is, or none is", () => {
-  for (let n = 1; n <= 6; n++) {
+  for (const width of [900, 500]) for (let n = 1; n <= 6; n++) {
     const r = crowded(n), keys = r.parties.slice(2).map((p) => p.key);
-    const at = (selected: string | null) => { const l = cardRelationsLayout(r, "assignment:1", 900, selected); return { view: l.viewBox, art: Object.fromEntries(l.rings.filter((g) => g.kind === "artifacts").map((g) => [g.who, [g.x, g.y]])) }; };
+    const at = (selected: string | null) => { const l = cardRelationsLayout(r, "assignment:1", width, selected); return { view: l.viewBox, art: Object.fromEntries(l.rings.filter((g) => g.kind === "artifacts").map((g) => [g.who, [g.x, g.y]])) }; };
     const none = at(null);
     for (const k of keys) assert.deepEqual(at(k), none, `n=${n}, ${k} chosen`);
   }

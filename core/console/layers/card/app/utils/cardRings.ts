@@ -114,7 +114,9 @@ function labelAt(m: { x: number; y: number; a: number }, w: number, opt: number)
     ? { dx: px - m.x, dy: py - 3 - m.y, anchor: "middle", box: { x: px - w / 2, y: py - h, w, h } }
     : { dx: px - m.x, dy: py + 11 - m.y, anchor: "middle", box: { x: px - w / 2, y: py, w, h } };
 }
-const ringWidth = (kind: CardRingKind) => textWidth(EST.words[kind] + EST.count, EST.ring);
+const ringWidth = (kind: CardRingKind, compact = false) => (compact ? textWidth(EST.count + 2, EST.ring) : textWidth(EST.words[kind] + EST.count, EST.ring));   // compact: « 28 ▸ »
+// compact: the circle's radius is the bubble's + one of these, and two rings of a bubble are a chord of 38 px apart at least, found by 3° steps
+const EXTRAS_COMPACT = [26, 34, 44, 56, 70, 86, 104], CHORD = 38, TURN = 3;
 
 /** The chosen bubble's label on the inner side, whole inside the star's circle: the first place, turning from the side opposite to the star's
  * outside, that touches no disc, box or link; the least bad if none. */
@@ -138,39 +140,68 @@ function movedLabel(q: RingSubject, size: { w: number; h: number }, obstacles: O
   return best!.p;
 }
 
+/** Compact: the four rings of a bubble on the circle of radius `d` around it, each at the free angle nearest the axis (the star's outside), two
+ * rings a chord of `CHORD` apart at least; the arc may jump over what is in the way. Artefacts first, one notch and a half before the axis, then
+ * the others. Null when a ring finds no place on this circle. */
+function nearAxis(q: RingSubject, d: number, theta: number, forArtifacts: Obstacle[], forInstruments: Obstacle[], placed: RingSpot[]): Spotted[] | null {
+  const notch = deg(2 * Math.asin(Math.min(1, CHORD / 2 / d))), home = Math.hypot(q.x, q.y), got: Spotted[] = [];
+  const at = (a: number) => ({ a, x: q.x + d * Math.cos(rad(a)), y: q.y + d * Math.sin(rad(a)) });
+  const turns = Array.from({ length: 360 / TURN }, (_, i) => -180 + i * TURN);
+  for (const kind of KINDS) {
+    const aim = kind === "artifacts" ? theta - 1.5 * notch : theta, obs = kind === "artifacts" ? forArtifacts : forInstruments;
+    const free = turns.map((t) => at(theta + t)).filter((m) => Math.hypot(m.x, m.y) > home + 1)
+      .sort((a, b) => Math.abs(angleGap(a.a, aim)) - Math.abs(angleGap(b.a, aim)));
+    const hit = free.find((m) => got.every((o) => Math.hypot(o.x - m.x, o.y - m.y) >= CHORD)
+      && !placed.some((o) => cc(m, o, RM, RM)) && !clash([{ ...m, label: null }], obs, []).hard);
+    if (!hit) return null;
+    got.push({ kind, ...hit, label: null as never });
+  }
+  return got;
+}
+const angleGap = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
+
 /** The sets of rings of every bubble, and the label of those that are moved inside. `sizes` is the whole label's box of each bubble (nothing for
  * a bubble with no label). */
-export function placeRings(R: number, subjects: RingSubject[], sizes: Record<string, { w: number; h: number } | undefined>, fixed: Obstacle[], column: Box): RingsPlaced {
+export function placeRings(R: number, subjects: RingSubject[], sizes: Record<string, { w: number; h: number } | undefined>, fixed: Obstacle[], column: Box, compact = false): RingsPlaced {
   const wall: Obstacle[] = [...fixed, { t: "r", ...column }];
   const boxes = (pick: (s: RingSubject) => Box | null, except = ""): Obstacle[] => subjects.flatMap((s) => { const b = s.key === except ? null : pick(s); return b ? [{ t: "r" as const, ...b, who: s.key, label: true }] : []; });
   // a bubble's label moved inside: read from the scene with the other labels as they are when it is chosen
   const inside: RingsPlaced["inside"] = {};
   for (const s of subjects) {
     const size = sizes[s.key];
-    inside[s.key] = size ? movedLabel(s, size, [...wall, ...boxes((o) => o.short, s.key)], R) : null;
+    inside[s.key] = size && !compact ? movedLabel(s, size, [...wall, ...boxes((o) => o.short, s.key)], R) : null;
   }
   const moved = (except = ""): Obstacle[] => subjects.flatMap((s) => { const b = inside[s.key]?.box; return b && s.key !== except ? [{ t: "r" as const, ...b, who: s.key, label: true }] : []; });
   // the Artefacts ring shows with nobody chosen as with somebody: it avoids every shape a label takes
   const forArtifacts = [...wall, ...boxes((s) => s.full), ...boxes((s) => s.short), ...moved()];
-  const many = subjects.length > 6, extras = many ? EXTRAS.filter((_, i) => i % 3 === 0) : EXTRAS;
+  const many = subjects.length > 6, extras = compact ? EXTRAS_COMPACT : many ? EXTRAS.filter((_, i) => i % 3 === 0) : EXTRAS;
   const byAngle = subjects.slice().sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x));
   let pick: { unclean: number; sets: Record<string, RingSpot[]> } | null = null;
   for (const order of many ? [byAngle] : [byAngle, byAngle.slice().reverse()]) {
-    const sets: Record<string, RingSpot[]> = {}, placed: RingSpot[] = [];
-    let unclean = 0;
-    for (const q of order) {
+    const sets: Record<string, RingSpot[]> = {};
+    const dirty = new Set<string>();
+    // compact: any bubble may be the chosen one, so each set is placed again against the others' as they stand (a first sweep has only the earlier ones)
+    for (const q of compact ? [...order, ...order, ...order] : order) {
+      const placed = Object.entries(sets).filter(([k]) => k !== q.key).flatMap(([, v]) => v);
+
       // the chosen one's instruments: the others' labels are names, its own label is inside
-      const forInstruments = [...wall, ...boxes((s) => s.short, q.key), ...moved().filter((o) => o.who === q.key)];
+      const forInstruments = [...wall, ...boxes((s) => s.short, q.key), ...moved().filter((o) => o.who === q.key), ...(compact ? boxes((s) => s.full).filter((o) => o.who === q.key) : [])];   // compact: its own label stays
       const theta = deg(Math.atan2(q.y, q.x));
       // Only the chosen bubble's instruments are ever drawn, with every Artefacts: an instrument avoids the Artefacts of the others, never their instruments
       const against = (kind: CardRingKind) => (kind === "artifacts" ? placed : placed.filter((m) => m.kind === "artifacts"));
       let best: { v: number; clean: boolean; cand: RingSpot[] } | null = null;
-      for (const extra of extras) for (const seq of ORDERS) {
-        const d = q.r + extra, beta = deg(Math.acos(Math.max(-1, -d / (2 * R)))), step = (2 * beta) / (KINDS.length + 1), a0 = theta - beta;
-        const bare = seq.map((kind, i): Spotted => {
-          const a = a0 + (i + 1) * step;
-          return { kind, a, x: q.x + d * Math.cos(rad(a)), y: q.y + d * Math.sin(rad(a)), label: null as never };
-        });
+      for (const extra of extras) for (const seq of compact ? [KINDS] : ORDERS) {
+        const d = q.r + extra;
+        let bare: Spotted[] | null;
+        if (compact) bare = nearAxis(q, d, theta, forArtifacts, forInstruments, placed);
+        else {
+          const beta = deg(Math.acos(Math.max(-1, -d / (2 * R)))), step = (2 * beta) / (KINDS.length + 1), a0 = theta - beta;
+          bare = seq.map((kind, i): Spotted => {
+            const a = a0 + (i + 1) * step;
+            return { kind, a, x: q.x + d * Math.cos(rad(a)), y: q.y + d * Math.sin(rad(a)), label: null as never };
+          });
+        }
+        if (!bare) { if (!best) best = { v: 1e9, clean: false, cand: [] }; continue; }
         const rings = bare.map((m) => ({ ...m, obs: m.kind === "artifacts" ? forArtifacts : forInstruments }));
         const body = rings.map((m, i) => clash([{ x: m.x, y: m.y, label: null }], m.obs, [...against(m.kind), ...rings.slice(0, i), ...rings.slice(i + 1).map((x) => ({ x: x.x, y: x.y, label: null }))]));
         let done: Spotted[] = [], v = 0;
@@ -182,7 +213,7 @@ export function placeRings(R: number, subjects: RingSubject[], sizes: Record<str
             if (i === rings.length) return got;
             const m = rings[i]!, later = rings.slice(i + 1).map((x) => ({ x: x.x, y: x.y, label: null }));
             for (let opt = 0; opt < OPTS.length && budget > 0; opt++) {
-              const t = { ...m, label: labelAt(m, ringWidth(m.kind), opt) }, c = clash([t], m.obs, [...against(m.kind), ...got, ...later]);
+              const t = { ...m, label: labelAt(m, ringWidth(m.kind, compact), opt) }, c = clash([t], m.obs, [...against(m.kind), ...got, ...later]);
               budget--;
               if (c.hard || c.soft) continue;
               const rest = dfs(i + 1, [...got, t]);
@@ -196,9 +227,9 @@ export function placeRings(R: number, subjects: RingSubject[], sizes: Record<str
           for (const [i, m] of rings.entries()) {
             const rest = rings.slice(i + 1).map((x) => ({ x: x.x, y: x.y, label: null }));
             let b = null as { v: number; t: Spotted } | null;
-            if (body[i]!.hard) b = { v: body[i]!.hard * 1000 + body[i]!.soft * 100, t: { ...m, label: labelAt(m, ringWidth(m.kind), 0) } };
+            if (body[i]!.hard) b = { v: body[i]!.hard * 1000 + body[i]!.soft * 100, t: { ...m, label: labelAt(m, ringWidth(m.kind, compact), 0) } };
             for (let opt = 0; !body[i]!.hard && opt < OPTS.length; opt++) {
-              const t = { ...m, label: labelAt(m, ringWidth(m.kind), opt) }, c = clash([t], m.obs, [...against(m.kind), ...done, ...rest]), sc = c.hard * 1000 + c.soft * 100;
+              const t = { ...m, label: labelAt(m, ringWidth(m.kind, compact), opt) }, c = clash([t], m.obs, [...against(m.kind), ...done, ...rest]), sc = c.hard * 1000 + c.soft * 100;
               if (!b || sc < b.v) b = { v: sc, t };
               if (!sc) break;
             }
@@ -209,10 +240,10 @@ export function placeRings(R: number, subjects: RingSubject[], sizes: Record<str
         if (!best || v + extra / 100 < best.v) best = { v: v + extra / 100, clean: !v, cand: done };
         if (!v) break;
       }
-      if (!best!.clean) unclean++;
+      if (best!.clean) dirty.delete(q.key); else dirty.add(q.key);
       sets[q.key] = best!.cand.map(({ kind, x, y, label }) => ({ kind, x, y, label }));
-      placed.push(...sets[q.key]!);
     }
+    const unclean = dirty.size;
     if (!pick || unclean < pick.unclean) pick = { unclean, sets };
     if (!unclean) break;
   }

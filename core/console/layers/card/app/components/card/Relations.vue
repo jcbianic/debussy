@@ -263,7 +263,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <g class="card-rel__pop">
             <circle :r="g.r" />
             <path :d="ICON[g.kind]" :transform="`translate(${-g.r * 0.4} ${-g.r * 0.4}) scale(${(g.r * 0.8) / 24})`" />
-            <text v-if="g.mini" class="card-rel__mlbl" :text-anchor="g.label.anchor" :x="g.label.dx.toFixed(1)" :y="g.label.dy.toFixed(1)">{{ word(g.kind) }}<tspan class="card-rel__l3" dx="4" :data-tone="g.bad ? 'bad' : undefined">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
+            <text v-if="g.mini" class="card-rel__mlbl" :text-anchor="g.label.anchor" :x="g.label.dx.toFixed(1)" :y="g.label.dy.toFixed(1)">{{ layout.compact ? "" : word(g.kind) }}<tspan class="card-rel__l3" :dx="layout.compact ? 0 : 4" :data-tone="g.bad ? 'bad' : undefined">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
             <template v-else>
               <text class="card-rel__l1" :text-anchor="g.label.anchor" :x="g.label.dx" :y="g.label.dy">{{ word(g.kind) }} {{ g.isOpen ? "▾" : "▸" }}</text>
               <text v-if="!layout.compact" class="card-rel__l3" :text-anchor="g.label.anchor" :x="g.label.dx" :y="g.label.dy + 15" :data-tone="g.bad ? 'bad' : undefined">{{ g.summary }}</text>
