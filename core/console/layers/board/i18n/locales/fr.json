@@ -779,10 +779,22 @@
       "name": "Nom",
       "states": "États",
       "types": "Types",
-      "posts": "Postes",
       "emptyList": "aucun",
-      "blocked": "Un agent manque : le board ne peut pas être tiré tant que l'instance ne le déclare pas. Rien n'est tiré en cascade.",
+      "blocked": "Un agent manque : le board ne peut pas être tiré tant que l'instance ne le déclare pas. Rien n'est encore tiré en cascade.",
       "agentsLink": "Voir les agents de la Bibliothèque",
+      "dependencies": "Ce dont il dépend",
+      "kinds": {
+        "agent": "Agents ({n})",
+        "skill": "Skills ({n})",
+        "avatar": "Avatars ({n})"
+      },
+      "neededBy": "cité par",
+      "notBlocking": "signalé, ne bloque pas",
+      "allowed": "Outils accordés",
+      "denied": "Outils refusés",
+      "owns": "Chemins gardés",
+      "commands": "Commandes citées",
+      "model": "Modèle",
       "grants": "Ce que ce board accorde",
       "tests": "Étapes de test (lancées dans le dépôt)",
       "routines": "Routines (ouvrent des cartes d'elles-mêmes)",
@@ -791,7 +803,7 @@
       "every": "toutes les {n} min",
       "file": "Le fichier, tel qu'il sera écrit",
       "answer": {
-        "instance": "agent de l'instance",
+        "instance": "dans l'instance",
         "generic": "agent générique",
         "toPull": "à tirer",
         "unknown": "inconnu"

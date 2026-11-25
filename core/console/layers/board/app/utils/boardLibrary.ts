@@ -1,29 +1,37 @@
 // What the Library shows of a board a source offers (ADR 0093, D5), without Vue or Nuxt: the gateway's shapes (generated) and the rules of
-// the screen of trust. The brick decides what is missing and refuses the pull itself (409 MISSING_AGENT); the console only closes the button.
+// the screen of trust. The brick answers each node of the tree and refuses the pull itself (409 MISSING_AGENT); the console only closes the button.
 import type { Schemas } from "~/utils/gateway.gen";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import type { Tone } from "~/utils/tone";
 
 export type BoardOffer = Schemas["BoardOffer"];
 export type BoardPreview = Schemas["BoardPreview"];
-export type BoardPostAnswer = Schemas["PostAnswer"];
+export type BoardDependency = Schemas["Dependency"];
 
-/** The words a post's answer is said in. */
-const ANSWERS: Record<BoardPostAnswer["answer"], MessageKey> = {
+/** The words a node's answer is said in. */
+const ANSWERS: Record<BoardDependency["answer"], MessageKey> = {
   instance: tk("board.library.answer.instance"),
   "générique": tk("board.library.answer.generic"),
   "à tirer": tk("board.library.answer.toPull"),
   inconnu: tk("board.library.answer.unknown"),
 };
-export const postAnswerKey = (p: Pick<BoardPostAnswer, "answer">): MessageKey => ANSWERS[p.answer];
+export const dependencyAnswerKey = (n: Pick<BoardDependency, "answer">): MessageKey => ANSWERS[n.answer];
 
-/** The posts whose agent the instance lacks: one a library offers (to pull first) or one nobody knows. */
-export const missingAgents = (screen: Pick<BoardPreview, "posts">): BoardPostAnswer[] => screen.posts.filter((p) => p.answer === "à tirer" || p.answer === "inconnu");
+/** The tone of a node's pill: an unknown agent blocks (bad); an unknown skill or avatar is only reported (warn), as one to pull is. */
+export const dependencyTone = (n: Pick<BoardDependency, "kind" | "answer">): Tone =>
+  n.answer === "inconnu" ? (n.kind === "agent" ? "bad" : "warn") : n.answer === "à tirer" ? "warn" : n.answer === "instance" ? "ok" : "neutral";
+
+/** The nodes a source offers and the instance lacks: agents, skills and avatars. */
+export const toPull = (screen: Pick<BoardPreview, "dependencies">): BoardDependency[] => screen.dependencies.filter((n) => n.answer === "à tirer");
+/** The agents the instance lacks: one a source offers (to pull first) or one nobody knows. */
+export const blockingAgents = (screen: Pick<BoardPreview, "dependencies">): BoardDependency[] =>
+  screen.dependencies.filter((n) => n.kind === "agent" && (n.answer === "à tirer" || n.answer === "inconnu"));
 /** Whether the screen forbids the pull: an agent is missing. The brick refuses it as well. */
-export const boardScreenBlocked = (screen: Pick<BoardPreview, "posts">): boolean => missingAgents(screen).length > 0;
+export const boardScreenBlocked = (screen: Pick<BoardPreview, "dependencies">): boolean => blockingAgents(screen).length > 0;
 
 /** The boards a source offers, to pull first, then the pulled; each by its word. */
 export const boardsOrdered = (offers: readonly BoardOffer[]): BoardOffer[] =>
   [...offers].sort((a, b) => Number(a.state === "pulled") - Number(b.state === "pulled") || a.word.localeCompare(b.word));
 
-/** Where the agents of the Library are, for a post to pull. */
+/** Where the agents of the Library are, for an agent to pull. */
 export const AGENTS_LIBRARY = "/library?kind=agents";

@@ -779,10 +779,22 @@
       "name": "Name",
       "states": "States",
       "types": "Types",
-      "posts": "Posts",
       "emptyList": "none",
-      "blocked": "An agent is missing: the board cannot be pulled until the instance declares it. Nothing is pulled in cascade.",
+      "blocked": "An agent is missing: the board cannot be pulled until the instance declares it. Nothing is pulled in cascade yet.",
       "agentsLink": "See the Library's agents",
+      "dependencies": "What it depends on",
+      "kinds": {
+        "agent": "Agents ({n})",
+        "skill": "Skills ({n})",
+        "avatar": "Avatars ({n})"
+      },
+      "neededBy": "cited by",
+      "notBlocking": "reported, does not block",
+      "allowed": "Tools allowed",
+      "denied": "Tools refused",
+      "owns": "Paths kept",
+      "commands": "Commands cited",
+      "model": "Model",
       "grants": "What this board grants",
       "tests": "Test steps (run in the repository)",
       "routines": "Routines (open cards by themselves)",
@@ -791,7 +803,7 @@
       "every": "every {n} min",
       "file": "The file, as it will be written",
       "answer": {
-        "instance": "the instance's agent",
+        "instance": "in the instance",
         "generic": "generic agent",
         "toPull": "to pull",
         "unknown": "unknown"

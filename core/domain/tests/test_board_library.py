@@ -9,8 +9,7 @@ from pathlib import Path
 import pytest
 
 from debussy import git
-from debussy.agent import Library
-from debussy.agent.avatars import Avatars
+from debussy.agent import Avatars, Library
 from debussy.agent.templates import Templates
 from debussy.board import BoardFiles, Boards
 from debussy.kernel.caller import DIRECTOR, Caller

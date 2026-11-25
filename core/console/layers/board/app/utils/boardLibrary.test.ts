@@ -1,15 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardScreenBlocked, boardsOrdered, missingAgents, postAnswerKey, type BoardOffer, type BoardPreview } from "./boardLibrary.ts";
+import { blockingAgents, boardScreenBlocked, boardsOrdered, dependencyAnswerKey, dependencyTone, toPull, type BoardDependency, type BoardOffer } from "./boardLibrary.ts";
 
-const post = (place: string, answer: BoardPreview["posts"][number]["answer"]) => ({ place, agent: place, answer, source: "" }) as BoardPreview["posts"][number];
+const node = (kind: BoardDependency["kind"], word: string, answer: BoardDependency["answer"]) => ({ kind, word, answer }) as BoardDependency;
+const screen = {
+  dependencies: [node("agent", "ravel", "instance"), node("agent", "hr", "générique"), node("agent", "developer", "à tirer"), node("agent", "nv44jn", "inconnu"),
+    node("skill", "manage-card", "à tirer"), node("skill", "tdd", "inconnu"), node("avatar", "vivaldi.png", "à tirer")],
+};
 
-test("an agent a library offers or nobody knows is missing, and the pull is closed while one is", () => {
-  const screen = { posts: [post("dev", "instance"), post("qa", "générique"), post("ux", "à tirer"), post("ops", "inconnu")] };
-  assert.deepEqual(missingAgents(screen).map((p) => p.place), ["ux", "ops"]);
+test("an agent to pull or unknown blocks the pull; an unknown skill or avatar does not", () => {
+  assert.deepEqual(blockingAgents(screen).map((n) => n.word), ["developer", "nv44jn"]);
   assert.equal(boardScreenBlocked(screen), true);
-  assert.equal(boardScreenBlocked({ posts: [post("dev", "instance"), post("qa", "générique")] }), false);
-  assert.equal(postAnswerKey(post("ux", "à tirer")), "board.library.answer.toPull");
+  assert.equal(boardScreenBlocked({ dependencies: [node("agent", "ravel", "instance"), node("skill", "tdd", "inconnu")] }), false);
+});
+
+test("the nodes to pull are the agents, skills and avatars a source offers", () => {
+  assert.deepEqual(toPull(screen).map((n) => n.word), ["developer", "manage-card", "vivaldi.png"]);
+});
+
+test("each answer has its words and its tone: an unknown agent is bad, an unknown skill only a warning", () => {
+  assert.equal(dependencyAnswerKey(node("skill", "tdd", "à tirer")), "board.library.answer.toPull");
+  assert.equal(dependencyTone(node("agent", "nv44jn", "inconnu")), "bad");
+  assert.equal(dependencyTone(node("skill", "tdd", "inconnu")), "warn");
+  assert.equal(dependencyTone(node("agent", "developer", "à tirer")), "warn");
+  assert.equal(dependencyTone(node("agent", "ravel", "instance")), "ok");
 });
 
 test("the boards to pull come before the pulled, by word", () => {
