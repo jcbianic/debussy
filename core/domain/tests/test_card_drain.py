@@ -2,9 +2,15 @@
 cards not archived standing in it), its exits over the 30 days before the read and the time it would take to empty it at that pace.
 Through the interface, on an in-memory ledger, the clock held still. The read is made on 1 December 2026."""
 
+import itertools
+
 import pytest
 
+from debussy.board import SetCapacity
 from debussy.card import NewCard, Split, SubCard
+from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.clock import shifted
+from debussy.session import Start, Tell
 
 HEAD = """
 [board]
@@ -54,6 +60,7 @@ id = "ends"
 states = ["done", "dropped"]
 """
 
+RUNS = itertools.count(1)
 NOW = "2026-12-01T00:00:00Z"
 DAY = 86400
 
@@ -84,6 +91,22 @@ def in_build(w, entered, left=None, to="validation"):
     move(w, n, "build", entered)
     if left:
         move(w, n, to, left)
+    return n
+
+
+def worked(w, n, start, hours=1):
+    """A run of one of the card's sessions that begins at `start` (a stamp) and lasts `hours`: the work the drain reads."""
+    w.at = start
+    run = w.sessions.tell(Tell(name=f"w{n}-{next(RUNS)}", text="Travaille.", start=Start(owner=f"card:{n}")), DIRECTOR).run
+    w.at = shifted(start, hours * 3600)
+    w.agent.finish(run)
+    w.sessions.sweep()
+
+
+def passage(w, day, hours=6, work=1, to="validation"):
+    """A card that enters build on `day` at 00:00, works `work` h in it, and leaves `hours` h after (a pass of `hours` h)."""
+    n = in_build(w, at(day), at(day, hours), to=to)
+    worked(w, n, at(day, 1), work)
     return n
 
 
@@ -145,16 +168,17 @@ def test_an_exit_at_exactly_30_days_counts_and_a_second_before_does_not(w):
     assert n != m
 
 
-def test_under_5_exits_the_estimate_is_none_and_at_5_it_is_stock_times_30_days_over_exits(w):
+def test_under_5_exits_the_estimate_and_the_median_are_none_and_at_5_it_is_cards_times_the_median_over_the_places(w):
     for i in range(3):
         in_build(w, at(2, i))
-    for i in range(4):
-        in_build(w, at(2, i), at(10, i))
+    for d in range(3, 7):
+        passage(w, d, work=2)
     got = drains(w)["build"]
-    assert (got.cards, got.exits, got.seconds) == (3, 4, None)
-    in_build(w, at(2, 5), at(10, 5))
+    assert (got.cards, got.exits, got.seconds, got.median) == (3, 4, None, None)
+    passage(w, 7, work=2)
     got = drains(w)["build"]
-    assert (got.cards, got.exits, got.seconds) == (3, 5, 3 * 30 * DAY // 5)  # 18 days
+    assert (got.cards, got.exits, got.median) == (3, 5, 2 * 3600)
+    assert (got.places, got.seconds) == (3, 2 * 3600)  # no limit: every card works at once, the drain is one median
 
 
 def test_an_empty_column_is_zero_even_under_5_exits_and_nothing_to_count_otherwise_none(w):
@@ -169,8 +193,8 @@ def test_the_stock_counts_a_card_that_has_not_moved_for_90_days(w):
     for i in range(5):
         in_build(w, at(2, i), at(10, i))
     got = drains(w)["build"]
-    assert (got.cards, got.exits) == (1, 5)
-    assert got.seconds == 30 * DAY // 5
+    assert (got.cards, got.exits, got.places) == (1, 5, 1)
+    assert got.seconds == 0  # no run: the passes took no work
 
 
 def test_a_parent_card_counts_neither_in_the_stock_nor_in_the_exits_and_its_sub_cards_do(w):
@@ -189,3 +213,91 @@ def test_a_parent_card_counts_neither_in_the_stock_nor_in_the_exits_and_its_sub_
 
 def test_the_drain_of_a_column_the_board_no_longer_has_breaks_nothing(w):
     assert drains(w)["build"].cards == 0
+
+
+def five_passes(w, hours=6, work=1, standing=4):
+    for d in range(2, 7):
+        passage(w, d, hours, work)
+    return [in_build(w, at(8, i)) for i in range(standing)]
+
+
+def test_the_median_is_the_work_of_a_pass_not_its_time_in_the_column(w):
+    five_passes(w)  # each pass lasts 6 h, of which one hour a session worked
+    got = drains(w)["build"]
+    assert (got.exits, got.median, got.places, got.seconds) == (5, 3600, 4, 3600)  # 4 cards, 4 places: one median
+
+
+def test_the_places_are_the_least_of_the_cards_the_column_s_capacity_and_the_board_s(w):
+    five_passes(w)
+    assert drains(w)["build"].places == 4
+    w.boards.set_capacity("d", SetCapacity(value=3, state="build"))
+    assert drains(w)["build"].places == 3
+    w.boards.set_capacity("d", SetCapacity(value=1))
+    got = drains(w)["build"]
+    assert (got.places, got.seconds) == (1, 4 * 3600)  # the board holds one card at work: 4 cards one after the other
+    w.boards.set_capacity("d", SetCapacity(value=0))
+    w.boards.set_capacity("d", SetCapacity(value=9, state="build"))
+    assert drains(w)["build"].places == 4  # never more places than cards
+
+
+def test_a_column_of_several_states_has_the_sum_of_their_capacities_and_none_when_one_has_no_limit(w):
+    w.define("d", HEAD + COLUMNS.replace("drain = true", "").replace('id = "ship"', 'id = "ship"\ndrain = true'))
+    for d in range(2, 7):
+        n = in_build(w, at(d), at(d, 1))  # the pass of the column: validation then landing, then out
+        move(w, n, "landing", at(d, 2))
+        move(w, n, "build", at(d, 6))
+        worked(w, n, at(d, 3), 1)
+    for i in range(6):
+        n = born(w, at(8, i))
+        move(w, n, "validation", at(8, i))
+    w.boards.set_capacity("d", SetCapacity(value=1, state="validation"))
+    w.boards.set_capacity("d", SetCapacity(value=2, state="landing"))
+    assert drains(w)["ship"].places == 3
+    w.boards.set_capacity("d", SetCapacity(value=0, state="landing"))
+    assert drains(w)["ship"].places == 6  # landing has no limit: the column has none, the cards are the places
+
+
+def test_a_pass_over_two_states_of_the_column_counts_once_with_its_work_added(w):
+    w.define("d", HEAD + COLUMNS.replace("drain = true", "").replace('id = "ship"', 'id = "ship"\ndrain = true'))
+    for d in range(2, 7):
+        n = born(w, at(d))
+        move(w, n, "validation", at(d, 1))
+        worked(w, n, at(d, 2), 1)
+        move(w, n, "landing", at(d, 4))
+        worked(w, n, at(d, 5), 2)
+        move(w, n, "build", at(d, 8))
+    got = drains(w)["ship"]
+    assert (got.exits, got.median) == (5, 3 * 3600)
+
+
+def test_the_stays_read_the_work_only_of_the_cards_that_left_the_column_within_the_window(w, monkeypatch):
+    inside = [passage(w, d) for d in range(2, 8)]  # six cards out of build within the 30 days
+    old = in_build(w, at(1, month=9), at(2, month=9))  # out of it long before the window
+    worked(w, old, at(1, 1, month=9))
+    standing = in_build(w, at(9))  # still in it
+    worked(w, standing, at(9, 1))
+    read = []
+    tree = w.sessions.tree
+
+    def spy(sid, *a, **k):
+        read.append(sid)
+        return tree(sid, *a, **k)
+
+    monkeypatch.setattr(w.sessions, "tree", spy)
+    drains(w)
+    ids = {s.id for n in inside for s in w.sessions.find(owner=f"card:{n}", archived=None)}
+    assert set(read) == ids
+
+
+def test_a_board_with_no_drain_column_reads_no_session(world, monkeypatch):
+    world.define("d", HEAD + COLUMNS.replace("drain = true", ""))
+    for d in range(2, 8):
+        passage(world, d)
+
+    def boom(*a, **k):
+        raise AssertionError("a session was read")
+
+    for verb in ("tree", "find", "get", "names"):
+        monkeypatch.setattr(world.sessions, verb, boom)
+    world.at = NOW
+    assert world.cards.stays("d").drains == []

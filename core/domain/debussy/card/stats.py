@@ -114,6 +114,7 @@ class Span:
     end: str
     net: int
     wait: int
+    active: int = 0  # `Split.active`: read from the runs, so only for the cards the drain asks
 
 
 @dataclass(frozen=True)
@@ -174,30 +175,54 @@ def stays(cards: Sequence[Sequence[Span]], states: Sequence[str], targets: Mappi
 @dataclass(frozen=True)
 class Drain:
     """What a column that asks for it would take to empty (card 175, ADR 0078 D11): its `cards` standing in it now, its `exits` over the
-    30 days before now, and `seconds`, the cards over the exits per second, None under `DRAIN_MIN` exits (0 for an empty column)."""
+    30 days before now, the `median` of the active time (`Span.active`) of those passes, the `places` where cards work at once, and
+    `seconds`, the cards times the median over the places; None under `DRAIN_MIN` exits (0 for an empty column)."""
 
     column: str
     cards: int
     exits: int
+    places: int = 0
+    median: int | None = None
     seconds: int | None = None
 
 
 DRAIN_MIN = 5
 
 
-def drains(
-    cards: Sequence[Sequence[Span]], columns: Sequence[tuple[str, Sequence[str]]], stock: Mapping[str, int], now: str
-) -> list[Drain]:
-    """The drain of each of `columns` (its id and its states), over the spans of each card and the `stock` of cards in each. An exit is a
-    span in the column that a move to a state outside it closed within [now - 30 d, now): a move inside the column is none, nor is the
-    last span of a card. A column with no card is 0 s; under `DRAIN_MIN` exits, None; else the stock's share of the 30 days."""
+def passages(phases: Sequence[Span], held: set[str], now: str) -> list[int]:
+    """The active time of each pass of a card through the states `held`, closed within [now - 30 d, now): a pass is the run of
+    consecutive phases in them, closed by a move to a state outside, so the last phase of a card is none."""
     since = shifted(now, -MONTH)
+    out, active = [], 0
+    for p, after in pairwise(phases):
+        if p.state in held:
+            active += p.active
+            if after.state not in held:
+                if since <= p.end < now:
+                    out.append(active)
+                active = 0
+        else:
+            active = 0
+    return out
+
+
+def drains(
+    cards: Sequence[Sequence[Span]],
+    columns: Sequence[tuple[str, Sequence[str]]],
+    stock: Mapping[str, int],
+    now: str,
+    limits: Mapping[str, int] | None = None,
+) -> list[Drain]:
+    """The drain of each of `columns` (its id and its states), over the spans of each card and the `stock` of cards in each. An exit is
+    a pass (`passages`); `limits` gives each column's places at most, 0 or none: no limit. A column with no card is 0 s; under
+    `DRAIN_MIN` exits, None; else the cards times the median of the passes' active time, over the places: the least of the cards and
+    the limit."""
     out = []
     for column, states in columns:
-        held = set(states)
-        exits = sum(
-            1 for phases in cards for p, after in pairwise(phases) if p.state in held and after.state not in held and since <= p.end < now
-        )
-        n = stock.get(column, 0)
-        out.append(Drain(column, n, exits, 0 if n == 0 else None if exits < DRAIN_MIN else n * MONTH // exits))
+        spent = [t for phases in cards for t in passages(phases, set(states), now)]
+        n, limit = stock.get(column, 0), (limits or {}).get(column, 0)
+        places = min(n, limit) if limit else n
+        median = _median(spent) if len(spent) >= DRAIN_MIN else None
+        seconds = 0 if n == 0 else None if median is None else round(n * median / places)
+        out.append(Drain(column, n, len(spent), places, None if median is None else round(median), seconds))
     return out

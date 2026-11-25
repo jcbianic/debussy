@@ -994,17 +994,21 @@ class StateStays(View):
 
 
 class ColumnDrain(View):
-    """The time a column would take to empty at its pace of the last 30 days (card 175, ADR 0078 D11): its `cards` (not archived, no parent
-    card), its `exits` over the window, and `seconds`, the cards over the exits per second, None under 5 exits (0 for an empty column)."""
+    """The time a column would take to empty (card 175, ADR 0078 D11): its `cards` (not archived, no parent card), its `exits` over the
+    last 30 days, the `median` of the active time of those passes (the work of its sessions, not the wait for the Director or a place),
+    the `places` where cards work at once, and `seconds`, the cards times the median over the places, None under 5 exits (0 for an
+    empty column). A floor, not a forecast."""
 
     column: str
     cards: int
     exits: int
+    places: int
+    median: int | None = None
     seconds: int | None = None
 
     @classmethod
     def of(cls, x: st.Drain) -> ColumnDrain:
-        return cls(column=x.column, cards=x.cards, exits=x.exits, seconds=x.seconds)
+        return cls(column=x.column, cards=x.cards, exits=x.exits, places=x.places, median=x.median, seconds=x.seconds)
 
 
 class BoardStays(View):

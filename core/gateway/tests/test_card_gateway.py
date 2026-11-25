@@ -148,7 +148,7 @@ def test_the_stays_serve_the_drain_of_the_columns_that_ask_for_it(client, world)
         + '[[columns]]\nid = "review"\nstates = ["review"]\ndrain = true\n\n[[columns]]\nid = "delivered"\nstates = ["delivered"]\n',
     )
     got = client.get("/cards/board/auto/stays").json()
-    assert got["drains"] == [{"column": "review", "cards": 0, "exits": 0, "seconds": 0}]
+    assert got["drains"] == [{"column": "review", "cards": 0, "exits": 0, "places": 0, "median": None, "seconds": 0}]
     assert [c["drain"] for c in client.get("/cards/board/auto").json()["columns"]] == [True, False]
 
 
