@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -1112,4 +1112,33 @@ test("the page of a state: the address gives its state, search, agent, page and 
   assert.deepEqual(cardStateListQuery("flux", l), { board: "flux", state: "done", q: "carte", agent: "ab12cd", limit: 25, offset: 50 });
   assert.deepEqual(cardStateList({ state: "done", page: "-2", size: "7" }), { state: "done", q: "", agent: "", page: 1, size: 50 });
   assert.deepEqual(cardStateListQuery("flux", cardStateList({ state: "done" })), { board: "flux", state: "done", limit: 50, offset: 0 });
+});
+
+const stepProof = (key: string, config: string, reference: boolean, mark: "conform" | "adjust" | null = null) => ({ key, label: key.toUpperCase(), expect: "", config, reference, mark, before: null, after: null });
+
+test("the walk goes key by key, each key's reference config first and the others in their order", () => {
+  const keys = cardCaptureKeys([stepProof("a", "x=2", false), stepProof("a", "x=1", true), stepProof("a", "x=3", false), stepProof("b", "y=1", false)]);
+  const steps = cardCaptureSteps(keys);
+  assert.deepEqual(steps.map((s) => `${s.key.key}:${s.proof.config}`), ["a:x=1", "a:x=2", "a:x=3", "b:y=1"], "no reference: the first stands in");
+});
+
+test("a config's state is its latest mark waiting to be sent, else the proof's, and says what waits", () => {
+  const p = stepProof("a", "", true, "conform");
+  const item = (mark?: "conform" | "adjust", text = "") => ({ artifact: 1, type: "s", version: 1, text, ...(mark ? { mark } : {}) });
+  assert.deepEqual(cardStepState(p, []), { mark: "conform", pending: false, note: false });
+  assert.deepEqual(cardStepState(p, [item("adjust"), item("conform")]), { mark: "conform", pending: true, note: false }, "the last waiting mark wins");
+  assert.deepEqual(cardStepState(p, [item("adjust"), item(undefined, "mot")]), { mark: "adjust", pending: true, note: true });
+  assert.deepEqual(cardStepState(stepProof("a", "", true), [item(undefined, "mot")]), { mark: undefined, pending: false, note: true }, "a text alone leaves the sent mark, none here");
+});
+
+test("the tally counts conform, adjust and none, and how many configs wait to be sent", () => {
+  const states = [{ mark: "conform" as const, pending: true, note: false }, { mark: "adjust" as const, pending: false, note: false }, { pending: false, note: true }, { pending: false, note: false }];
+  assert.deepEqual(cardStepsTally(states), { conform: 1, adjust: 1, none: 2, pending: 2 });
+});
+
+test("a config's state is said in words for a label", () => {
+  const tongue = tongueOf("fr");
+  assert.equal(cardStepSaid({ mark: "adjust", pending: true, note: false }, tongue), "à ajuster, en attente d'envoi");
+  assert.equal(cardStepSaid({ pending: false, note: false }, tongue), "sans avis");
+  assert.equal(cardStepSaid({ pending: false, note: true }, tongue), "sans avis, commentaire en attente");
 });
