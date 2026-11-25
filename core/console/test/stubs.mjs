@@ -28,10 +28,10 @@ export const UTooltip = element("UTooltip", "span", ["text", "content", "disable
 export const UKbd = element("UKbd", "kbd", ["value"], (p) => ({ textContent: p.value }));
 export const UFormField = element("UFormField", "label", ["label"], (p) => ({ "data-label": p.label }));
 export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert", textContent: p.title }));
-/** A popover drawn open: its trigger (default slot) then its content. */
+/** A popover drawn open: its trigger (default slot) then its content. A pointer entering or leaving it opens or closes it (the hover mode's). */
 export const UPopover = defineComponent({
-  name: "UPopover", props: ["open", "content"], emits: ["update:open"],
-  setup: (p, { slots }) => () => h("div", { "data-popover": "", "data-open": p.open ? "" : undefined }, [slots.default?.(), slots.content?.()]),
+  name: "UPopover", props: ["open", "content", "mode"], emits: ["update:open"],
+  setup: (p, { slots, emit }) => () => h("div", { "data-popover": "", "data-open": p.open ? "" : undefined, onMouseenter: () => emit("update:open", true), onMouseleave: () => emit("update:open", false) }, [slots.default?.(), slots.content?.()]),
 });
 /** A dialog drawn open: its trigger (default slot) then its body, or its whole content. */
 export const UModal = defineComponent({

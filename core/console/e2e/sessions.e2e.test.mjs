@@ -4931,6 +4931,12 @@ test("a board's team is in its header: the steward's pill, five faces with their
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-85-equipe.png"), clip: { x: 330, y: 40, width: 700, height: 420 } });   // for a demo, not a check
   await page.keyboard.press("Escape");
   await team.waitFor({ state: "detached" });
+  // hovering a face opens its peek: who, its page one click away (card 171)
+  await faces.first().hover();
+  const peek = page.locator("[data-test=peek]");
+  await peek.waitFor();
+  assert.match(await peek.innerText(), /SATIE/);
+  assert.equal(await peek.locator("[data-test=peek-page]").getAttribute("href"), `/agents/${satieId}`);
   // a face opens the conversation with its agent
   await faces.first().click();
   const panel = page.locator("[role=dialog][data-state=open]");   // the team's popover, closed, may linger as it goes

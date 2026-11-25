@@ -76,6 +76,8 @@ const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "",
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
 const recruitedFace = computed(() => boardFaceOf(recruited.recruits.value, recruited.agent.value) ?? null);   // who the recruit's panel speaks to
 const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.value, head.value) : undefined));   // the same persona as the team's popover
+const peek = ref("");   // the recruit whose peek is open (hover or focus on its face); "": none, and nothing is read
+const peeked = useBoardAgentWork(id, peek);
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
 const moreAwait = computed(() => pills.value.more.some((r) => r.awaits));   // a conversation waits for the Director behind « +N »
 const teamOpen = ref(false);   // the team behind « +N », which `e` also opens
@@ -125,7 +127,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
     <template #actions>
       <BoardToDecide v-if="!data.board.problem" :tally="toDecide" :first="longest" @open="decide" />
       <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace ?? talk.stewardPersona.value" :tally="talk.tally.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
-      <BoardRecruitPills v-model:open="teamOpen" :shown="pills.shown" :more="pills.more.length" :all="recruited.recruits.value.length" :working="working" :at-work="atWork" :awaiting="moreAwait" @open="openAgent">
+      <BoardRecruitPills v-model:open="teamOpen" :shown="pills.shown" :more="pills.more.length" :all="recruited.recruits.value.length" :working="working" :at-work="atWork" :awaiting="moreAwait" :work="peeked.work.value" :held="recruited.open.value || talk.open.value" @open="openAgent" @peek="peek = $event" @talk="recruited.show">
         <template #team>
           <BoardTeam :recruits="recruited.recruits.value" :head="head" :at-work="atWork" :agent="agent" :adding="recruited.adding.value" :options="recruited.options.value" :added="recruited.added.value"
                      :written="recruited.written.value" :warned="recruited.warned.value" :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value"

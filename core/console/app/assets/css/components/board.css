@@ -245,7 +245,7 @@
 .board-presets__modified { color: var(--sk-human); font-size: 12px; font-style: italic; }
 
 /* BoardRecruitPills, BoardRecruitPill: the recruits that follow the steward in the header, a stack of round faces overlapping (the hovered one on
-   top, its name, posts and state in a tip that never takes the click), « +N » last; a dot says its state (accent, filled: au travail; a ring: silencieux)
+   top, its peek in a popover), « +N » last; a dot says its state (accent, filled: au travail; a ring: silencieux)
    and another top right while a relief of it lives. Compact or narrow, the faces give way to « +N », which counts how many of the team are at work (« 2/6 »). */
 .recruit-pills { display: inline-flex; align-items: center; gap: 10px; padding-left: 12px; }
 .recruit-avatar { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-ink); font: inherit; text-decoration: none; cursor: pointer; }
@@ -259,10 +259,30 @@
 .recruit-more { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 34px; height: 30px; margin-left: 2px; padding: 0 12px; border: 2px solid var(--sk-docked); border-radius: 99px; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11px var(--sk-font-mono); cursor: pointer; }
 .recruit-more:hover, .recruit-more:focus-visible, .recruit-more[aria-expanded="true"] { color: var(--sk-ink); border-color: var(--sk-accent); }
 .recruit-more__all { display: none; }
-.recruit-avatar__tip { position: absolute; top: calc(100% + 8px); left: 50%; z-index: 30; display: none; flex-direction: column; padding: 6px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: 0 12px 30px -10px var(--sk-drawer-shadow); color: var(--sk-ink); font-size: 12.5px; text-align: left; white-space: nowrap; translate: -50% 0; pointer-events: none; }
-.recruit-avatar__tip small { color: var(--sk-ink2); font-size: 11.5px; }
-.recruit-avatar:hover .recruit-avatar__tip, .recruit-avatar:focus-visible .recruit-avatar__tip { display: flex; }
 .page[data-compact] .steward-pill { padding: 4px; }
+/* BoardAgentPeek: the card a hover or a focus on a recruit's face opens, in a popover. */
+.agent-peek { display: flex; flex-direction: column; gap: 8px; width: 304px; max-width: 90vw; padding: 12px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: 0 18px 40px -12px var(--sk-drawer-shadow); color: var(--sk-ink); font-size: 12.5px; }
+.agent-peek__who { display: flex; align-items: center; gap: 10px; }
+.agent-peek__who .persona__face { flex: none; width: 40px; height: 40px; font-size: 16px; }
+.agent-peek__text { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.25; }
+.agent-peek__name { font-size: 14px; }
+.agent-peek__posts { overflow: hidden; color: var(--sk-ink3); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.agent-peek__state { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ink2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.agent-peek__state::before { content: ""; box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--sk-ink2); border-radius: 50%; }
+.agent-peek[data-presence="working"] .agent-peek__state { color: var(--sk-ink); }
+.agent-peek[data-presence="working"] .agent-peek__state::before { border-color: var(--sk-accent); background: var(--sk-accent); }
+.agent-peek__awaits { margin: 0; padding: 4px 8px; border-radius: 6px; background: var(--sk-human-bg); color: var(--sk-human); font-weight: 600; }
+.agent-peek__cards, .agent-peek__posts-live { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--sk-line); list-style: none; }
+.agent-peek__card { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 7px; }
+.agent-peek__n { color: var(--sk-ink3); font: 600 11px var(--sk-font-mono); }
+.agent-peek__card[data-working] .agent-peek__n { color: var(--sk-accent); }
+.agent-peek__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-peek__label, .agent-peek__more { color: var(--sk-ink3); font-size: 11px; }
+.agent-peek__more { margin: 0; }
+.agent-peek__posts-live li { color: var(--sk-ink2); font-size: 12px; }
+.agent-peek__acts { display: flex; gap: 8px; padding-top: 8px; border-top: 1px solid var(--sk-line); }
+.agent-peek__act { padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: 6px; background: none; color: var(--sk-ink2); font: inherit; text-decoration: none; cursor: pointer; }
+.agent-peek__act:hover, .agent-peek__act:focus-visible { border-color: var(--sk-ink3); background: var(--sk-sunk); color: var(--sk-ink); }
 .page[data-compact] .steward-pill__text, .page[data-compact] .steward-pill > .talk-count, .page[data-compact] .recruit-pills > .recruit-avatar { display: none; }
 .page[data-compact] .steward-pill__badge { display: block; }
 .page[data-compact] .recruit-more__rest { display: none; }

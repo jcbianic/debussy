@@ -108,6 +108,13 @@ export function boardRecruitPills(recruits: readonly BoardRecruit[], head: strin
   return { steward: recruits.find((r) => r.agent === head), shown: others.slice(0, room), more: others.slice(room) };
 }
 
+/** What an agent does on the board (`GET /boards/{id}/recruits/{agent}/work`, card 171): the cards it serves and its sessions there, in the brick's order. */
+export type BoardAgentWork = Schemas["AgentWork"];
+
+/** How many cards the peek lists before « et N autres »: the peek is a glance, the panel holds the rest. */
+export const BOARD_PEEK_CARDS = 5;
+export const boardPeekCards = <C>(cards: readonly C[]) => ({ shown: cards.slice(0, BOARD_PEEK_CARDS), rest: Math.max(0, cards.length - BOARD_PEEK_CARDS) });
+
 /** What an agent is doing on the board: `working` when it has a session at work for it (`Stewards.at_work`, the brick's), else `quiet`;
  * nothing while the board cannot say (`atWork` null: its definition is unreadable, or it is not read here). */
 export type BoardPresence = "working" | "quiet";

@@ -133,6 +133,13 @@
       "lateText": "après {n} min d'attente du Directeur",
       "posts": "Postes"
     },
+    "peek": {
+      "awaits": "Une conversation vous attend",
+      "more": "et {n} autre | et {n} autres",
+      "reliefs": "Relèves en cours",
+      "page": "Sa page",
+      "talk": "Converser"
+    },
     "recruitPills": {
       "all": "{n} agent | {n} agents",
       "working": "{n} agent au travail sur {all} | {n} agents au travail sur {all}",
