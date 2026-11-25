@@ -8,7 +8,7 @@ const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 const owners = useOwners();   // how the shell shows whom a mission works for
 
-const { ready, data, assignments, error } = useAssignmentList();
+const { ready, data, assignments, total, bounds, at, show, resize, error } = useAssignmentList();
 await ready;
 </script>
 
@@ -20,8 +20,12 @@ await ready;
     <BaseTabs :tabs="tabs" :label="$t('shell.observability.label')" :counts="counts" />
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ $t('agent.page.gateway') }}</BaseNotice>
     <template v-else-if="data">
-      <BaseEmpty v-if="!assignments.length">{{ $t('agent.page.noAssignment') }}</BaseEmpty>
-      <AgentTable v-else :assignments="assignments" :owners="owners" />
+      <BaseEmpty v-if="!total">{{ $t('agent.page.noAssignment') }}</BaseEmpty>
+      <template v-else>
+        <AgentTable :assignments="assignments" :owners="owners" />
+        <BasePager :page="bounds.page" :pages="bounds.pages" :from="bounds.from" :to="bounds.to" :total="total" :size="at.size" :sizes="PAGE_SIZES"
+                   @page="show" @size="resize" />
+      </template>
     </template>
   </AppPage>
 </template>
