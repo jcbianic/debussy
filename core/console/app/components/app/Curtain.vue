@@ -11,6 +11,11 @@ const props = defineProps<{ state: "up" | "down" | "failed"; status?: string }>(
 defineEmits<{ retry: [] }>();
 const { t } = useI18n();
 const html = computed(() => curtainHtml(scene, { status: props.status ?? t('shell.curtain.restarting'), slow: t('shell.curtain.slow') }));
+// The cold-start template (outside #__nuxt, in Nuxt's loader) is still there now, and Nuxt may take it out before the mount: its animations are read here,
+// (their start times copied now: a removed element's animations are cancelled) and handed on at the mount. Nothing on the server, nor under reduced motion (no template, no animation).
+const inherited = import.meta.client ? (document.querySelector("[data-test=curtain]:not(#__nuxt *)")?.getAnimations({ subtree: true }).map((a) => ({ startTime: a.startTime as number | null })) ?? []) : [];
+const drawing = useTemplateRef<HTMLElement>("drawing");
+onMounted(() => { if (inherited.length) carryAnimations(inherited, drawing.value?.getAnimations({ subtree: true }) ?? []); });
 const failed = useTemplateRef<HTMLElement>("failed");
 // The cartouche exists once the page is drawn: the focus waits for it (at mount, or when the wait turns into a failure).
 watch(() => props.state, async (state) => {
@@ -23,7 +28,7 @@ watch(() => props.state, async (state) => {
 <template>
   <div class="curtain-host" :data-state="state">
     <!-- eslint-disable-next-line vue/no-v-html -- our own drawing, escaped by curtainHtml -->
-    <div class="curtain-host__drawing" v-html="html" />
+    <div ref="drawing" class="curtain-host__drawing" v-html="html" />
     <div v-if="state === 'up'" class="curtain__cartouche curtain-door"><slot /></div>
     <div v-if="state === 'failed'" ref="failed" class="curtain__cartouche curtain-failed" data-test="curtain-failed">
       <svg class="curtain__word" viewBox="0 0 34 8" aria-hidden="true"><use href="#curtain-word" /></svg>

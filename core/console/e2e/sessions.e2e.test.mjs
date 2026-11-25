@@ -3155,6 +3155,51 @@ test("cold start: `/` without a session leads to the door, and the login brings 
   }
 });
 
+test("cold start without a session: the scene stands from the template to the door, and the moon never starts again", EACH, async () => {
+  const { context, page: door } = await visitor({ login: false });
+  try {
+    await door.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
+    // Each frame: is a scene there (the template's or Vue's), how far has the moon got (the oldest of them), is the door there?
+    await door.addInitScript(() => {
+      window.__frames = [];
+      const look = () => {
+        const scene = !!document.querySelector("[data-test=curtain]"), form = !!document.querySelector("[data-test=director-door]");
+        const moons = [...document.querySelectorAll(".curtain__layer--moon")].flatMap((m) => m.getAnimations()).map((a) => Number(a.currentTime));
+        window.__frames.push({ scene, form, moon: moons.length ? Math.max(...moons) : null });
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await door.goto(BASE, { waitUntil: "commit" });
+    await door.waitForURL((u) => u.pathname === "/login", { timeout: 30_000 });
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForTimeout(500);
+    const frames = await door.evaluate(() => window.__frames);
+    const first = frames.findIndex((f) => f.scene);
+    const seen = frames.slice(first);
+    assert.ok(seen.every((f) => f.scene), `a frame had no scene: ${JSON.stringify(seen.filter((f) => !f.scene).slice(0, 3))}`);
+    assert.ok(seen.some((f) => f.scene && !f.form) && seen.some((f) => f.form), "the scene was seen alone, then with the door");
+    const moon = seen.map((f) => f.moon).filter((m) => m !== null);
+    assert.ok(moon.length > 5, "the moon was seen moving");
+    moon.forEach((m, i) => { if (i) assert.ok(m >= moon[i - 1], `the moon went back from ${moon[i - 1]} to ${m}`); });
+  } finally {
+    await context.close();
+  }
+});
+
+test("cold start without a session, under reduced motion: the door is readable on a scene that does not move", EACH, async () => {
+  const { context, page: door } = await visitor({ login: false, reducedMotion: "reduce" });
+  try {
+    await door.goto(BASE);
+    await door.waitForURL((u) => u.pathname === "/login");
+    await door.locator("[data-test=director-door]").waitFor();
+    assert.equal(await door.locator("[data-test=director-name]").isVisible(), true);
+    assert.equal(await door.evaluate(() => document.querySelector("[data-test=curtain]").getAnimations({ subtree: true }).length), 0, "no animation in the scene");
+  } finally {
+    await context.close();
+  }
+});
+
 test("the other pages stay drawn by the server: `/instance` carries its title in the HTML, with no curtain", EACH, async () => {
   const html = await (await fetch(`${BASE}/instance`, { headers: { cookie } })).text();
   assert.match(html, /<h1[^>]*page-title[^>]*>[\s\S]*Démo/, "its title is in the first bytes");

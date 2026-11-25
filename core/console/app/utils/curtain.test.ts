@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { curtainHtml } from "./curtain.ts";
+import { carryAnimations, curtainHtml } from "./curtain.ts";
 const WORDS = { status: "Debussy redémarre…", slow: "C'est plus long que d'habitude…" };
 const scene = readFileSync(new URL("../assets/brand/clair-de-lune.svg.txt", import.meta.url), "utf8");
 
@@ -116,4 +116,17 @@ test("up: the entry fade and its delay are cancelled, the waiting cartouche give
       assert.ok(!/animation-play-state|opacity/.test(r.body), `up neither pauses nor dims: ${r.selector}`);
     }
   }
+});
+
+test("the scene's animations take the oldest start the template's had, so the moon does not start again", () => {
+  const scene = [{ startTime: 900 as number | null }, { startTime: 950 as number | null }];
+  carryAnimations([{ startTime: 400 }, { startTime: 250 }, { startTime: null }], scene);
+  assert.deepEqual(scene.map((a) => a.startTime), [250, 250]);
+});
+
+test("a template with no animation started, or none at all, changes nothing", () => {
+  const scene = [{ startTime: 900 as number | null }];
+  carryAnimations([], scene);
+  carryAnimations([{ startTime: null }], scene);
+  assert.equal(scene[0]!.startTime, 900);
 });
