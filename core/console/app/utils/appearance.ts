@@ -26,40 +26,49 @@ export const STYLES = [
 
 /** The palettes a library offers, pulled by the instance, are chosen as `library:<word>` (ADR 0093, D3): data only, dressed by theme/palettes/library.css. */
 export type LibraryPaletteId = `library:${string}`;
+/** The styles a library offers, pulled by the instance, are chosen as `library:<word>` too (ADR 0093, D12): a base of the console and typed values (styleHead). */
+export type LibraryStyleId = `library:${string}`;
 export type PaletteId = (typeof PALETTES)[number]["id"] | LibraryPaletteId;
-export type StyleId = (typeof STYLES)[number]["id"];
+type ConsoleStyleId = (typeof STYLES)[number]["id"];
+export type StyleId = ConsoleStyleId | LibraryStyleId;
 export const DEFAULT_PALETTE: PaletteId = "orbite";
-export const DEFAULT_STYLE: StyleId = "orbite";
+export const DEFAULT_STYLE: ConsoleStyleId = "orbite";
 
 /** What the console needs of a palette the instance holds (the gateway's `PaletteView`): its word, its state and its tokens by mode. */
 export type PulledPalette = Pick<Schemas["PaletteView"], "word" | "name" | "state" | "problem" | "light" | "dark">;
+/** What the console needs of a style the instance holds (the gateway's `StyleView`): its word, its state, its base and its values. */
+export type PulledStyle = Pick<Schemas["StyleView"], "word" | "name" | "state" | "problem" | "base" | "values">;
 
 const LIBRARY = "library:";
-export const libraryPaletteId = (word: string): LibraryPaletteId => `${LIBRARY}${word}`;
-export const isLibraryPalette = (v: unknown): v is LibraryPaletteId => typeof v === "string" && v.startsWith(LIBRARY) && v.length > LIBRARY.length;
-/** The palette a `library:<word>` names, among those the instance pulled and whose file still reads. */
-const pulledBy = (v: unknown, pulled: readonly PulledPalette[]) =>
-  isLibraryPalette(v) ? pulled.find((p) => p.word === v.slice(LIBRARY.length) && p.state === "pulled" && !p.problem) : undefined;
+export const libraryId = (word: string): LibraryPaletteId => `${LIBRARY}${word}`;
+export const isLibrary = (v: unknown): v is LibraryPaletteId => typeof v === "string" && v.startsWith(LIBRARY) && v.length > LIBRARY.length;
+/** The palette or the style a `library:<word>` names, among those the instance pulled and whose file still reads. */
+const pulledBy = <P extends { word: string; state: string; problem: string }>(v: unknown, pulled: readonly P[]) =>
+  isLibrary(v) ? pulled.find((p) => p.word === v.slice(LIBRARY.length) && p.state === "pulled" && !p.problem) : undefined;
+const isConsoleStyle = (v: unknown): v is ConsoleStyleId => STYLES.some((s) => s.id === v);
+/** The style a `library:<word>` names, pulled, read, and on a base the console has. */
+const styleBy = (v: unknown, pulled: readonly PulledStyle[]) => { const s = pulledBy(v, pulled); return s && isConsoleStyle(s.base) ? s : undefined; };
 
 /** A palette of the console, or one the instance pulled (`pulled`: what the gateway said; none known, none is one). */
 export const isPalette = (v: unknown, pulled: readonly PulledPalette[] = []): v is PaletteId => PALETTES.some((p) => p.id === v) || pulledBy(v, pulled) !== undefined;
-export const isStyle = (v: unknown): v is StyleId => STYLES.some((s) => s.id === v);
+/** A style of the console, or one the instance pulled whose base is one of them (`pulled`: what the gateway said). */
+export const isStyle = (v: unknown, pulled: readonly PulledStyle[] = []): v is StyleId => isConsoleStyle(v) || styleBy(v, pulled) !== undefined;
 /** The palette asked for, or the default one when the remembered value is no palette any more (a pulled palette that vanished included). */
 export const paletteOr = (v: unknown, pulled: readonly PulledPalette[] = []): PaletteId => (isPalette(v, pulled) ? v : DEFAULT_PALETTE);
-/** The style asked for, or the default one when the remembered value is no style any more. */
-export const styleOr = (v: unknown): StyleId => (isStyle(v) ? v : DEFAULT_STYLE);
+/** The style asked for, or the default one when the remembered value is no style any more (a pulled style that vanished or no longer reads included). */
+export const styleOr = (v: unknown, pulled: readonly PulledStyle[] = []): StyleId => (isStyle(v, pulled) ? v : DEFAULT_STYLE);
 
 /** What a skin, which the console remembered as one choice before the split, is: the palette and the style of its name (none if unknown). */
 export const legacySkin = (v: unknown): { palette: PaletteId; style: StyleId } | null => (isPalette(v) && isStyle(v) ? { palette: v, style: v } : null);
 
 /** The appearance the cookies stand for: the palette and the style remembered, else the old skin's pair (`migrated`: to be written as
  *  the new cookies), else the defaults. The old skin is read only while neither new cookie exists, so that it never overrides a choice. */
-export function appearanceFrom(cookies: { skin?: unknown; palette?: unknown; style?: unknown }, pulled: readonly PulledPalette[] = []) {
+export function appearanceFrom(cookies: { skin?: unknown; palette?: unknown; style?: unknown }, pulled: readonly PulledPalette[] = [], styles: readonly PulledStyle[] = []) {
   const chosen = cookies.palette != null || cookies.style != null;
   const legacy = chosen ? null : legacySkin(cookies.skin);
   return legacy
     ? { ...legacy, migrated: true }
-    : { palette: paletteOr(cookies.palette, pulled), style: styleOr(cookies.style), migrated: false };
+    : { palette: paletteOr(cookies.palette, pulled), style: styleOr(cookies.style, styles), migrated: false };
 }
 
 /** A colour a pulled palette may carry into the head: the gateway checked it (hex, rgb(), hsl()); it is checked again here, so that no
@@ -75,6 +84,54 @@ export function paletteHead(id: PaletteId, pulled: readonly PulledPalette[]): { 
   const vars = ([["--sk-lib-", found.light], ["--sk-lib-dark-", found.dark]] as const).flatMap(([prefix, tokens]) =>
     Object.entries(tokens).filter(([k, v]) => /^[a-z0-9-]+$/.test(k) && COLOUR.test(v)).map(([k, v]) => `${prefix}${k}:${v};`));
   return { palette: id, style: vars.join("") };
+}
+
+/** The families a style may name, those the console declares (nuxt.config.ts; the domain's `FONTS`), each with the fallbacks of its kind. */
+export const FONTS = ["Schibsted Grotesk", "JetBrains Mono", "Newsreader", "Space Grotesk", "Unbounded", "Big Shoulders", "Archivo", "Rubik"] as const;
+const FALLBACK: Partial<Record<(typeof FONTS)[number], string>> = { "JetBrains Mono": "ui-monospace, monospace", Newsreader: "Georgia, serif" };
+const family = (v: unknown) => FONTS.find((f) => f === v);
+const stack = (v: unknown) => { const f = family(v); return f && `"${f}", ${FALLBACK[f] ?? "system-ui, sans-serif"}`; };
+
+/** A whole number within its bounds (and its step), else nothing. */
+const whole = (low: number, high: number, step = 1) => (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= low && v <= high && (v - low) % step === 0 ? v : undefined);
+const oneOf = <W extends string>(...words: W[]) => (v: unknown) => words.find((w) => w === v);
+const px = (n?: number) => (n === undefined ? undefined : `${n}px`);
+
+const ELEVATION = { flat: "none", soft: "inset 0 1px 0 var(--sk-hilite), 0 14px 36px -18px var(--sk-cast)", hard: "4px 4px 0 0 var(--sk-cast)", lip: "0 6px 0 0 var(--sk-cast)" };
+const GRID = (size: number) => `linear-gradient(var(--sk-texture) 1px, transparent 1px) 0 0 / ${size}px ${size}px, linear-gradient(90deg, var(--sk-texture) 1px, transparent 1px) 0 0 / ${size}px ${size}px`;
+const AURA = "radial-gradient(60% 50% at 100% 0%, var(--sk-aura-a), transparent 70%), radial-gradient(50% 45% at 0% 100%, var(--sk-aura-b), transparent 70%)";
+const TEXTURE = { none: () => [], grid: (size: number) => [GRID(size)], grain: () => ["var(--sk-grain)"], aura: () => [AURA], "aura-grid": (size: number) => [AURA, GRID(size)] };
+
+/** The tokens a pulled style's values give, each checked again against the bounds and the lists of the domain (instance/style.py): a value
+ *  out of them is ignored, never copied. What is written is the console's: a family's stack, a length, a word, or an expression of the
+ *  palette's tokens (the elevation, the glass, the texture); nothing of the file reaches the head as text. */
+function styleVars(values: Readonly<Record<string, unknown>>): [string, string | undefined][] {
+  const elevation = oneOf("flat", "soft", "hard", "lip")(values.elevation);
+  const texture = oneOf("none", "grid", "grain", "aura", "aura-grid")(values.texture);
+  const density = typeof values.density === "number" && values.density >= 0.8 && values.density <= 1.4 ? String(values.density) : undefined;
+  return [
+    ["--sk-font-ui", stack(values["font-ui"])],
+    ["--sk-font-display", stack(values["font-display"])],
+    ["--sk-radius", px(whole(0, 24)(values.radius))],
+    ["--sk-panel-radius", px(whole(0, 32)(values["panel-radius"]))],
+    ["--sk-title-size", px(whole(14, 40)(values["title-size"]))],
+    ["--sk-title-weight", whole(300, 800, 100)(values["title-weight"])?.toString()],
+    ["--sk-title-case", oneOf("none", "uppercase")(values["title-case"])],
+    ["--sk-density", density],
+    ["--sk-elevation", elevation && ELEVATION[elevation]],
+    ["--sk-key-depth", elevation && (elevation === "lip" ? "4px" : "0px")],
+    ["--sk-glass", typeof values.glass === "boolean" ? (values.glass ? "blur(18px) saturate(160%)" : "none") : undefined],
+    ["--sk-backdrop", texture && [...TEXTURE[texture](whole(8, 64)(values["texture-size"]) ?? 28), "var(--sk-ground)"].join(", ")],
+  ];
+}
+
+/** What `<html>` carries for a style: `data-style`, the base whose CSS applies, and the variables (`vars`) a pulled style's values give over
+ *  it. A style of the console, or one that vanished (the default's), has none. Pure, so that the server's render and the browser's are one. */
+export function styleHead(id: StyleId, pulled: readonly PulledStyle[]): { style: ConsoleStyleId; vars: string } {
+  const found = styleBy(id, pulled);
+  if (!found) return { style: isConsoleStyle(id) ? id : DEFAULT_STYLE, vars: "" };
+  const vars = styleVars(found.values).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}:${v};`).join("");
+  return { style: found.base as ConsoleStyleId, vars };
 }
 
 // The mode, independent of both: each palette carries the tokens of both modes; « Auto » follows the system (@nuxtjs/color-mode). The

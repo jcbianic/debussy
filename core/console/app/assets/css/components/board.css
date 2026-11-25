@@ -565,3 +565,22 @@
 .agent-work__n:hover, .agent-work__n:focus-visible { color: var(--sk-accent); }
 .agent-work__empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .agent-work__elsewhere { color: var(--sk-ink3); font-size: 12px; }
+
+/* Screen: the tree of a board a library offers (Dependencies), its agents, then their skills, then their avatars; each node a row, an agent to
+   pull with its grants under it. */
+.board-tree { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.board-tree__group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.board-tree__kind { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
+.board-tree__nodes { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--sk-line); }
+.board-tree__node { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--sk-line); min-width: 0; }
+.board-tree__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.board-tree__word { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.board-tree__from { color: var(--sk-ink2); font-size: 12px; overflow-wrap: anywhere; }
+.board-tree__where, .board-tree__problem { margin: 0; color: var(--sk-ink2); font-size: 12px; overflow-wrap: anywhere; }
+.board-tree__problem { color: var(--sk-ink); }
+.board-tree__node .template-screen__grants { margin-top: 4px; padding-left: 10px; border-left: 2px solid var(--sk-line); }
+.board-tree__tool:not(:last-child)::after { content: ","; }
+@media (max-width: 640px) {  /* every list of the screen stacked, its own and each agent's: beside its label, a value is cut letter by letter */
+  .board-screen .template-screen__grants { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .board-screen .template-screen__grants dd + dt { margin-top: 6px; }
+}

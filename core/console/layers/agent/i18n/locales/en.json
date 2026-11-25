@@ -312,7 +312,7 @@
       "kindAvatars": "Avatars ({n})",
       "kindAgents": "Agents ({n})",
       "kind": "Which kind",
-      "moreKinds": "Other kinds",
+      "kindOther": "{label} ({n})",
       "kindPersonas": "Personas ({n})",
       "updatesPersonas": "Personas changed in their source: replace your file or keep it. The cast does not move."
     },

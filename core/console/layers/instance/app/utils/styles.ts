@@ -1,0 +1,16 @@
+// What the Library shows of the styles a source offers (ADR 0093, D12), without Vue or Nuxt: the gateway's shape (generated). A style is data, a
+// base of the console and typed values: the brick checks each value and refuses the pull itself; the console only shows what a style sets.
+import type { Schemas } from "~/utils/gateway.gen";
+import { paletteTitle, palettesOrdered } from "./palettes.ts";
+
+export type StyleOffer = Schemas["StyleView"];
+
+/** The styles to pull come before the pulled, each by its word (as the palettes). */
+export const stylesOrdered = (offers: readonly StyleOffer[]): StyleOffer[] => palettesOrdered(offers);
+
+/** What a style says of itself: its name, else its word. */
+export const styleTitle: (s: Pick<StyleOffer, "name" | "word">) => string = paletteTitle;
+
+/** What a style sets, as its screen of trust shows it: its base, then each value by key, as the file gives it. */
+export const styleSettings = (s: Pick<StyleOffer, "base" | "values">): [string, string][] =>
+  [["base", s.base], ...Object.keys(s.values).sort().map((k): [string, string] => [k, String(s.values[k])])];

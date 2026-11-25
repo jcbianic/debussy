@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { agentsOffered, avatarImage, avatarsOffered, avatarUpdates, libraryKind, libraryKindQuery, libraryKinds, libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
 import type { LibrarySkill, SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
+import type { LibraryKindLink } from "../../../../app/utils/libraryKinds.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -15,6 +16,14 @@ test("a source is trimmed, and said in a line with what it offers by kind, none 
   assert.equal(sourceLine(source({ offers: { avatar: 2 } }), FR_TONGUE), "acme/skills · @abc1234 · 2 avatars");
   assert.equal(sourceLine(source({}), FR_TONGUE), "acme/skills · @abc1234");
   assert.equal(sourceLine(source({ commit: "", problem: "un dossier" }), FR_TONGUE), "acme/skills · un dossier");
+});
+
+test("a source writes each kind beyond skills by the message its page declares, and none a page does not declare: no raw word", () => {
+  const units = { ticket: (n: number) => `${n} ticket${n > 1 ? "s" : ""}`, palette: (n: number) => `${n} palette${n > 1 ? "s" : ""}` };
+  const line = sourceLine(source({ offers: { skill: 4, ticket: 1, palette: 2, lot: 3 } }), FR_TONGUE, units);
+  assert.equal(line, "acme/skills · @abc1234 · 1 ticket · 2 palettes");
+  assert.doesNotMatch(line, /lot/);
+  assert.equal(sourceLine(source({ offers: { ticket: 1, lot: 3 } }), FR_TONGUE), "acme/skills · @abc1234");   // no page declares them
 });
 
 test("the page's tabs are read from the URL, written into it, and counted", () => {
@@ -51,9 +60,23 @@ test("the kind of the catalogue is read from the URL, skills by default, and wri
   assert.equal(libraryKind({ kind: "agents" }), "agents");
   assert.deepEqual(libraryKindQuery("agents"), { kind: "agents" });
   const template = (source: string) => ({ source }) as TemplateView;
-  assert.deepEqual(libraryKinds([skill("pulled"), skill("library")], [avatar({})], [template("a/b"), template("")], [persona({}), persona({ word: "clara" })], FR_TONGUE).map((k) => [k.id, k.label]), [["skills", "Skills (2)"], ["avatars", "Avatars (1)"], ["agents", "Agents (1)"], ["personas", "Personas (2)"]]);
+  assert.deepEqual(libraryKinds([skill("pulled"), skill("library")], [avatar({})], [template("a/b"), template("")], [persona({}), persona({ word: "clara" })], [], [], FR_TONGUE).map((k) => [k.id, k.label]), [["skills", "Skills (2)"], ["avatars", "Avatars (1)"], ["agents", "Agents (1)"], ["personas", "Personas (2)"]]);
   assert.equal(libraryKind({ kind: "personas" }), "personas");
   assert.deepEqual(libraryKindQuery("personas"), { kind: "personas" });
+});
+
+test("each kind a page declares is an option of the selector, after the three, counted from what the sources offer, its id the page's address", () => {
+  const links: LibraryKindLink[] = [
+    { to: "/library/tickets", label: "Tickets", kinds: { ticket: (n: number) => `${n} ticket` } },
+    { to: "/library/skins", label: "Skins", kinds: { palette: (n: number) => `${n} palette`, style: (n: number) => `${n} style` } },
+  ];
+  const sources = [source({ offers: { ticket: 1, style: 1 } }), source({ source: "acme/more", offers: { ticket: 2, palette: 1, style: 1 } })];
+  const options = libraryKinds([], [], [], [], links, sources, FR_TONGUE);
+  assert.deepEqual(options, [
+    { id: "skills", label: "Skills (0)" }, { id: "avatars", label: "Avatars (0)" }, { id: "agents", label: "Agents (0)" }, { id: "personas", label: "Personas (0)" },
+    { id: "/library/tickets", label: "Tickets (3)" }, { id: "/library/skins", label: "Skins (3)" },   // its palettes and its styles
+  ]);
+  assert.equal(libraryKinds([], [], [], [], [{ to: "/library/x", label: "X", kinds: {} }], sources, FR_TONGUE).at(-1)!.label, "X (0)");
 });
 
 test("an avatar's image is the instance's once pulled, the source's while offered; the box lists what the plugged source offers", () => {

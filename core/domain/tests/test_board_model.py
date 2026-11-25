@@ -278,6 +278,71 @@ def test_an_empty_former_repository_key_names_none_and_is_nothing_to_migrate(emp
     assert (d.repositories, d.default_repository, d.legacy_repository, d.migration) == ((), "", False, "")
 
 
+SLOT = """[[repositories]]
+id = "produit"
+repository = ""
+role = "le dépôt du produit"
+default = true
+"""
+
+
+def test_an_empty_repository_is_a_slot_in_a_template_and_refused_anywhere_else():
+    d = grammar.parse(minimal(SLOT), template=True)
+    assert d.repositories == (Repository("produit", "", "le dépôt du produit", True),)
+    for text in (minimal(SLOT), minimal(SLOT.replace('repository = ""', 'repository = "  "'))):
+        with pytest.raises(DomainError) as e:
+            grammar.parse(text)
+        assert e.value.code == "DEFINITION" and "repositories[0].repository" in e.value.why
+        assert "un emplacement vide ne vit que dans un template de la Bibliothèque" in e.value.why
+    with pytest.raises(DomainError) as e:  # no key at all is no slot, in a template either
+        grammar.parse(minimal(SLOT.replace('repository = ""\n', "")), template=True)
+    assert "repositories[0].repository : un texte est attendu" in e.value.why
+
+
+def test_the_rules_of_the_repositories_hold_for_the_slots_two_slots_being_no_repository_twice():
+    two = SLOT + '[[repositories]]\nid = "api"\nrepository = ""\n[[repositories]]\nid = "docs"\nrepository = "acme/docs"\n'
+    assert [r.id for r in grammar.parse(minimal(two), template=True).repositories] == ["produit", "api", "docs"]
+    for text, why in (
+        (SLOT + '[[repositories]]\nid = "api"\nrepository = ""\ndefault = true\n', "un dépôt, et un seul, est par défaut"),
+        (SLOT + '[[repositories]]\nid = "produit"\nrepository = ""\n', "produit est déclaré deux fois"),
+    ):
+        with pytest.raises(DomainError) as e:
+            grammar.parse(minimal(text), template=True)
+        assert why in e.value.why
+
+
+BRIEFED = """[board]
+name = "B"
+steward = { agents = "board-steward", brief = \"\"\"
+Rappel : un template écrit
+repository = ""
+pour chaque dépôt à nommer.
+\"\"\" }
+
+[[states]]
+id = "todo"
+
+[[repositories]]
+id = "docs"
+repository = "acme/docs"
+
+[[repositories]]  # le dépôt du produit
+id = "produit"
+role = "le produit"
+repository = ""   # nommé au tirage
+default = true
+"""
+
+
+def test_slots_filled_writes_only_the_repository_line_of_each_slot_and_keeps_the_rest_byte_for_byte():
+    filled = grammar.slots_filled(BRIEFED, {"produit": "acme/app"})
+    assert filled == BRIEFED.replace('repository = ""   # nommé', 'repository = "acme/app"   # nommé')
+    assert 'Rappel : un template écrit\nrepository = ""\npour' in filled  # the brief's text is no table
+    d = grammar.parse(filled)
+    assert [(r.id, r.repository, r.default) for r in d.repositories] == [("docs", "acme/docs", False), ("produit", "acme/app", True)]
+    assert grammar.slots_filled(minimal(), {}) == minimal()
+
+
 def test_both_forms_in_one_file_are_refused():
     with pytest.raises(DomainError) as e:
         grammar.parse('[board]\nname = "B"\nrepository = "acme/site"\n[[states]]\nid = "a"\n' + REPOSITORIES)

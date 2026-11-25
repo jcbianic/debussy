@@ -112,37 +112,41 @@ const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
 /** The palette and the style (cookies), set on <html data-palette data-style>, the server's render too. A remembered value that became
  *  unknown falls back to the default of its setting. The skin remembered before the split (`debussy-skin`) is read, while neither new cookie
  *  exists, as the palette and the style of its name, and written as the two (appearanceFrom); it then expires on its own.
- *  A palette the instance pulled from a library is `library:<word>`: its tokens are read from the gateway, at the server's render too and only
- *  when it is the one chosen (reading the libraries touches git: the list of the others waits for `loadPalettes`, when the Director opens the
- *  appearance), and written on <html> as variables of the head (paletteHead), so the first byte already has the colours. One that vanished is
- *  Orbite's, and the cookie keeps the choice. */
+ *  A palette or a style the instance pulled from a library is `library:<word>`: it is read from the gateway (`/palettes`, `/styles`), at the
+ *  server's render too and only when it is the one chosen (reading the libraries touches git: the list of the others waits for `loadPulled`,
+ *  when the Director opens the appearance), and written on <html> as variables of the head, the palette's then the style's (paletteHead,
+ *  styleHead: a style's base is its `data-style`), so the first byte already has them. One that vanished is Orbite's, and the cookie keeps the choice. */
 export function useAppearance() {
   const old = useCookie<string | null>("debussy-skin", { default: () => null });
   const paletteCookie = useCookie<string | null>("debussy-palette", { default: () => null, maxAge: A_YEAR });
   const styleCookie = useCookie<string | null>("debussy-style", { default: () => null, maxAge: A_YEAR });
   const gateway = useGateway();
-  const pulled = useAsyncData<PulledPalette[]>("palettes", () => gateway<PulledPalette[]>("/api/palettes").catch(() => []), {
-    default: () => [], lazy: true, immediate: isLibraryPalette(paletteCookie.value),
+  const read = <T>(what: "palettes" | "styles", chosen: string | null) => useAsyncData<T[]>(what, () => gateway<T[]>(`/api/${what}`).catch(() => []), {
+    default: () => [], lazy: true, immediate: isLibrary(chosen),
   });
-  const known = computed(() => pulled.data.value ?? []);
-  const first = appearanceFrom({ skin: old.value, palette: paletteCookie.value, style: styleCookie.value }, known.value);
+  const pulledPalettes = read<PulledPalette>("palettes", paletteCookie.value), pulledStyles = read<PulledStyle>("styles", styleCookie.value);
+  const known = computed(() => pulledPalettes.data.value ?? []), knownStyles = computed(() => pulledStyles.data.value ?? []);
+  const first = appearanceFrom({ skin: old.value, palette: paletteCookie.value, style: styleCookie.value }, known.value, knownStyles.value);
   if (first.migrated) {
     paletteCookie.value = first.palette;
     styleCookie.value = first.style;
   }
   const palette = computed<PaletteId>({ get: () => paletteOr(paletteCookie.value, known.value), set: (v) => (paletteCookie.value = paletteOr(v, known.value)) });
-  const style = computed<StyleId>({ get: () => styleOr(styleCookie.value), set: (v) => (styleCookie.value = styleOr(v)) });
+  const style = computed<StyleId>({ get: () => styleOr(styleCookie.value, knownStyles.value), set: (v) => (styleCookie.value = styleOr(v, knownStyles.value)) });
   const head = computed(() => paletteHead(palette.value, known.value));
-  useHead({ htmlAttrs: { "data-palette": () => head.value.palette, "data-style": style, style: () => head.value.style } });
+  const shape = computed(() => styleHead(style.value, knownStyles.value));
+  useHead({ htmlAttrs: { "data-palette": () => head.value.palette, "data-style": () => shape.value.style, style: () => head.value.style + shape.value.vars } });
   const label = useLabel();   // the names of the palettes and styles are theirs; what they say of themselves is the reader's language
-  const palettes = computed(() => [
-    ...PALETTES.map((p) => ({ id: p.id as PaletteId, label: p.label, hint: label(p.hint) })),
-    ...known.value.filter((p) => p.state === "pulled" && !p.problem).map((p) => ({ id: libraryPaletteId(p.word), label: p.name || p.word, hint: undefined })),
+  const usable = <P extends { word: string; name: string; state: string; problem: string }>(pulled: readonly P[], ok: (id: string) => boolean = () => true) =>
+    pulled.filter((p) => p.state === "pulled" && !p.problem && ok(libraryId(p.word))).map((p) => ({ id: libraryId(p.word), label: p.name || p.word, hint: undefined }));
+  const palettes = computed(() => [...PALETTES.map((p) => ({ id: p.id as PaletteId, label: p.label, hint: label(p.hint) })), ...usable(known.value)]);
+  const styleList = computed(() => [
+    ...STYLES.map((s) => ({ id: s.id as StyleId, label: s.label, hint: label(s.hint) })),
+    ...usable(knownStyles.value, (id) => isStyle(id, knownStyles.value)),   // a pulled style whose base the console has not is not offered
   ]);
-  const styleList = computed(() => STYLES.map((s) => ({ id: s.id, label: s.label, hint: label(s.hint) })));
-  /** Reads the palettes the instance pulled again: when the Director opens the appearance, never polled. */
-  const loadPalettes = () => pulled.refresh();
-  return { palette, palettes, style, styles: styleList, loadPalettes };
+  /** Reads the palettes and the styles the instance pulled again: when the Director opens the appearance, never polled. */
+  const loadPulled = () => Promise.all([pulledPalettes.refresh(), pulledStyles.refresh()]);
+  return { palette, palettes, style, styles: styleList, loadPulled };
 }
 
 /** The light or dark mode, or the system's: @nuxtjs/color-mode remembers it and sets it on <html>. */

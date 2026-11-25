@@ -1,16 +1,16 @@
 <script setup lang="ts">
 // Orchestrator: the boards the Library offers (ADR 0093, D5), a kind of the page Library that this layer declares (`library` in its meta: the
-// Library's selector links to it, naming no brick). A board offered is seen on its screen of trust (written nowhere), then pulled at the version
-// shown; once pulled it joins the instance when this reloads. Read when shown, never polled: useBoardLibrary alone reads and acts.
+// Library's selector offers it, counted, naming no brick). A board offered is seen on its screen of trust (written nowhere), then pulled with its
+// dependencies at the versions shown, its repository slots named there; once pulled it joins the instance when this reloads. Read when shown, never polled: useBoardLibrary alone reads and acts.
 import type { BoardPreview } from "../../utils/boardLibrary";
 
-definePageMeta({ crumbs: [{ label: tk("board.library.parent"), to: "/library" }, { label: tk("board.library.kind") }], library: { label: tk("board.library.kind"), order: 100 } });
+definePageMeta({ crumbs: [{ label: tk("board.library.parent"), to: "/library" }, { label: tk("board.library.kind") }], library: { label: tk("board.library.kind"), order: 100, kinds: { board: tk("board.library.count") } } });
 const { t } = useI18n();
 const lib = useBoardLibrary();
 const screen = ref<BoardPreview | null>(null);
 const screening = ref(false);
 const see = async (word: string, source: string) => { const shown = await lib.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };
-const pull = async () => { if (screen.value && await lib.pull(screen.value.word, screen.value.source, screen.value.version)) screening.value = false; };
+const pull = async (repositories: Record<string, string>) => { if (screen.value && await lib.pull(screen.value, repositories)) screening.value = false; };
 useHead({ title: () => t("board.library.kind") });
 </script>
 

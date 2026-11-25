@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEFAULT_PALETTE, DEFAULT_STYLE, MODES, PALETTES, STYLES, appearanceFrom, isLibraryPalette, isPalette, isStyle, legacySkin, libraryPaletteId, modeOr, paletteHead, paletteOr, styleOr, type PulledPalette } from "./appearance.ts";
+import { DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, appearanceFrom, isLibrary, isPalette, isStyle, legacySkin, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
@@ -367,8 +367,8 @@ const pulled = (word: string, extra: Partial<PulledPalette> = {}): PulledPalette
 
 test("a pulled palette is chosen as library:<word>; one that vanished, was only offered, or no longer reads falls back to Orbite", () => {
   const here = [pulled("aurore"), pulled("offerte", { state: "to_pull" }), pulled("cassee", { problem: "le fichier manque" })];
-  assert.equal(libraryPaletteId("aurore"), "library:aurore");
-  assert.ok(isLibraryPalette("library:aurore") && !isLibraryPalette("library:") && !isLibraryPalette("orbite"));
+  assert.equal(libraryId("aurore"), "library:aurore");
+  assert.ok(isLibrary("library:aurore") && !isLibrary("library:") && !isLibrary("orbite"));
   assert.equal(paletteOr("library:aurore", here), "library:aurore");
   for (const gone of ["library:disparue", "library:offerte", "library:cassee"]) assert.equal(paletteOr(gone, here), DEFAULT_PALETTE, gone);
   assert.equal(paletteOr("library:aurore"), DEFAULT_PALETTE);   // nothing known of the library: the default
@@ -436,4 +436,72 @@ test("the curtain's field and alert read in both modes: the alert on the night a
   }
   assert.equal(curtainRoles("light").field, "#faf6ec");
   assert.equal(curtainRoles("dark").alert, "#ffc96b");
+});
+
+// ---- the styles a library offers (ADR 0093, D12): typed values, which the console composes into the style's tokens ----
+
+const pulledStyle = (word: string, values: Record<string, unknown> = {}, extra: Partial<PulledStyle> = {}): PulledStyle =>
+  ({ word, name: "", state: "pulled", problem: "", base: "partition", values, ...extra }) as PulledStyle;
+
+test("a pulled style is chosen as library:<word>; one that vanished, was only offered, no longer reads or has no base of the console falls back to Orbite", () => {
+  const here = [pulledStyle("sobre"), pulledStyle("offert", {}, { state: "to_pull" }), pulledStyle("casse", {}, { problem: "le fichier manque" }), pulledStyle("autre", {}, { base: "autre" })];
+  assert.equal(isStyle("library:sobre", here), true);
+  assert.equal(styleOr("library:sobre", here), "library:sobre");
+  for (const gone of ["library:disparu", "library:offert", "library:casse", "library:autre"]) assert.equal(styleOr(gone, here), DEFAULT_STYLE, gone);
+  assert.equal(styleOr("library:sobre"), DEFAULT_STYLE);   // nothing known of the library: the default
+  assert.deepEqual(appearanceFrom({ palette: "strip", style: "library:sobre" }, [], here), { palette: "strip", style: "library:sobre", migrated: false });
+  assert.deepEqual(appearanceFrom({ palette: "strip", style: "library:disparu" }, [], here), { palette: "strip", style: DEFAULT_STYLE, migrated: false });
+});
+
+test("a style of the console is dressed by its own file alone: its id on <html>, no variable", () => {
+  assert.deepEqual(styleHead("estampe", []), { style: "estampe", vars: "" });
+  assert.deepEqual(styleHead("library:disparu", [pulledStyle("sobre")]), { style: DEFAULT_STYLE, vars: "" });
+});
+
+test("a pulled style puts its base on <html> and its values as the style's tokens: a radius of 4 is --sk-radius:4px, flat is no elevation", () => {
+  const head = styleHead("library:sobre", [pulledStyle("sobre", { radius: 4, elevation: "flat" })]);
+  assert.equal(head.style, "partition");
+  assert.match(head.vars, /(^|;)--sk-radius:4px;/);
+  assert.match(head.vars, /(^|;)--sk-elevation:none;/);
+});
+
+test("each value of a style becomes the token the console writes for it, from the palette's tokens and the families it knows", () => {
+  const all = { "font-ui": "Rubik", "font-display": "Newsreader", "panel-radius": 20, "title-size": 30, "title-weight": 700, "title-case": "uppercase",
+    density: 1.2, elevation: "lip", glass: true, texture: "aura-grid", "texture-size": 16 };
+  const vars = Object.fromEntries(styleHead("library:sobre", [pulledStyle("sobre", all)]).vars.split(";").filter(Boolean).map((d) => [d.slice(0, d.indexOf(":")), d.slice(d.indexOf(":") + 1)]));
+  assert.equal(vars["--sk-font-ui"], '"Rubik", system-ui, sans-serif');
+  assert.equal(vars["--sk-font-display"], '"Newsreader", Georgia, serif');
+  assert.equal(vars["--sk-panel-radius"], "20px");
+  assert.equal(vars["--sk-title-size"], "30px");
+  assert.equal(vars["--sk-title-weight"], "700");
+  assert.equal(vars["--sk-title-case"], "uppercase");
+  assert.equal(vars["--sk-density"], "1.2");
+  assert.match(vars["--sk-elevation"] ?? "", /var\(--sk-cast\)/);
+  assert.equal(vars["--sk-key-depth"], "4px");   // a lip is a key: it sinks when pressed
+  assert.match(vars["--sk-glass"] ?? "", /^blur\(/);
+  assert.match(vars["--sk-backdrop"] ?? "", /var\(--sk-aura-a\)[\s\S]*16px 16px[\s\S]*var\(--sk-ground\)$/);
+  const written = Object.values(vars).join(" ");   // the colours are the palette's: none written here
+  assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i);
+  assert.equal(styleHead("library:sobre", [pulledStyle("sobre", { texture: "grain" })]).vars, "--sk-backdrop:var(--sk-grain), var(--sk-ground);");
+});
+
+test("a value the console does not know, of another type or out of its bounds, is ignored and never copied into the head", () => {
+  const hostile = { radius: "4px;background:url(x)", "font-ui": 'x";}', texture: "url(x)", glass: "true", density: 3, "title-weight": 450, css: "body{}" };
+  for (const [key, value] of Object.entries({ ...hostile, radius: 999 })) {
+    const head = styleHead("library:sobre", [pulledStyle("sobre", { [key]: value })]);
+    assert.deepEqual(head, { style: "partition", vars: "" }, `${key} = ${JSON.stringify(value)}`);
+  }
+  const head = styleHead("library:sobre", [pulledStyle("sobre", { ...hostile, "title-size": 20 })]);
+  assert.doesNotMatch(head.vars, /url|background|x";|body|999/);
+  assert.equal(head.vars, "--sk-title-size:20px;");
+});
+
+test("the families a style may name are those the console declares (nuxt.config.ts), as the domain's FONTS", () => {
+  const config = readFileSync(new URL("../../nuxt.config.ts", import.meta.url), "utf8");
+  assert.deepEqual([...FONTS], [...config.matchAll(/\{ name: "([^"]+)", provider: "google"/g)].map(([, name]) => name));
+});
+
+test("the grain a style may lay is a token of the theme, the one estampe draws with", () => {
+  assert.match(css("theme/base.css"), /:root\s*\{[^}]*--sk-grain:\s*url\("data:image\/svg\+xml/);
+  assert.match(styleTokens("estampe")["--sk-backdrop"] ?? "", /^var\(--sk-grain\), var\(--sk-ground\)$/);
 });

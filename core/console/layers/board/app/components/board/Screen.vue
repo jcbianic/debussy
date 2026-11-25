@@ -1,46 +1,46 @@
 <script setup lang="ts">
 // The screen of trust of a board (ADR 0093, D5): what pulling it would write and grant, read and written nowhere: its grammar read (name, states,
-// types), each post and the instance's answer for its agent (those it lacks marked, with a way to them: the pull is closed while one is missing,
-// nothing is pulled in cascade), what it grants as written (its `[[test]]` steps, which run in the repository, and its routines, which open cards by
-// themselves), then the file whole, which is what a pull writes. Presenter: the page pulls (it holds the word, the source and the version).
+// types), a field for each of its repository slots (ADR 0093, D5 b: required, owner/name, labelled by its role; the button stays closed until each
+// is named so), the tree of what it depends on (`Dependencies`: each agent, skill and avatar with the instance's answer, and the grants of each agent to
+// pull; the button pulls the board and its N dependencies in one gesture, closed only by an unknown agent), what it grants as written (its
+// `[[test]]` steps, which run in the repository, and its routines, which open cards by themselves), then the file whole, which is what a pull
+// writes. Presenter: the page pulls (it holds the word, the source and the version); the screen holds what is typed in the slots, and emits it.
 import type { BoardPreview } from "../../utils/boardLibrary";
 
 const props = defineProps<{ screen: BoardPreview | null; busy?: boolean; error?: string }>();
 const open = defineModel<boolean>("open", { default: false });
-defineEmits<{ pull: [] }>();
+defineEmits<{ pull: [repositories: Record<string, string>] }>();
 const { t } = useI18n();
-const label = useLabel();
-const missing = computed(() => (props.screen ? missingAgents(props.screen) : []));
-const blocked = computed(() => !props.screen || boardScreenBlocked(props.screen));
+const named = ref<Record<string, string>>({});
+watch(() => props.screen, () => { named.value = {}; });
+const slots = computed(() => props.screen?.slots ?? []);
+const wrong = (id: string) => !!named.value[id]?.trim() && !slotValid(named.value[id]!);
+const missing = computed(() => (props.screen ? blockingAgents(props.screen) : []));
+const blocked = computed(() => !props.screen || boardScreenBlocked(props.screen) || !slotsReady(slots.value, named.value));
+const count = computed(() => (props.screen ? toPull(props.screen).length : 0));
 const list = (items: readonly string[]) => (items.length ? items.join(", ") : t("board.library.emptyList"));
 </script>
 
 <template>
-  <BaseFormDialog v-if="screen" v-model:open="open" :title="t('board.library.screenTitle', { word: screen.word })" :submit="t('board.library.pull')"
-                  :busy="busy" :error="error" :ready="!blocked" @submit="$emit('pull')">
-    <div class="template-screen" data-test="board-screen">
+  <BaseFormDialog v-if="screen" v-model:open="open" :title="t('board.library.screenTitle', { word: screen.word })" :submit="t('board.library.pullTree', count)"
+                  :busy="busy" :error="error" :ready="!blocked" @submit="$emit('pull', { ...named })">
+    <div class="template-screen board-screen" data-test="board-screen">
       <p class="agent-title">{{ t("board.library.from", { word: screen.word, source: screen.source, version: screen.version }) }}</p>
       <dl class="template-screen__grants">
         <dt>{{ t("board.library.name") }}</dt><dd>{{ screen.name }}</dd>
         <dt>{{ t("board.library.states") }}</dt><dd class="mono">{{ list(screen.states) }}</dd>
         <dt>{{ t("board.library.types") }}</dt><dd class="mono">{{ list(screen.types) }}</dd>
-        <dt>{{ t("board.library.posts") }}</dt>
-        <dd>
-          <template v-if="screen.posts.length">
-            <span v-for="p in screen.posts" :key="p.place" class="template-screen__item template-screen__item--line" data-test="screen-post">
-              <BasePill v-if="p.answer === 'à tirer' || p.answer === 'inconnu'" tone="warn" data-test="screen-missing">
-                <span class="mono">{{ p.place }} · {{ p.agent }}</span> · {{ label(postAnswerKey(p)) }}<template v-if="p.source"> · {{ p.source }}</template>
-              </BasePill>
-              <span v-else><span class="mono">{{ p.place }} · {{ p.agent }}</span> · {{ label(postAnswerKey(p)) }}</span>
-            </span>
-          </template>
-          <template v-else>{{ t("board.library.emptyList") }}</template>
-        </dd>
       </dl>
-      <template v-if="missing.length">
-        <UAlert color="error" variant="subtle" :title="t('board.library.blocked')" data-test="screen-blocked" />
-        <NuxtLink :to="AGENTS_LIBRARY" data-test="screen-agents-link">{{ t("board.library.agentsLink") }}</NuxtLink>
-      </template>
+      <section v-if="slots.length" class="form-stack" data-test="screen-slots">
+        <p class="agent-title">{{ t("board.library.slots") }}</p>
+        <UFormField v-for="s in slots" :key="s.id" :label="slotLabel(s)" required :help="s.default ? t('board.library.slotDefault') : t('board.library.slotOther')"
+                    :error="wrong(s.id) ? t('board.library.slotWrong') : false" data-test="screen-slot">
+          <UInput v-model="named[s.id]" class="field-wide mono" autocomplete="off" spellcheck="false" />
+        </UFormField>
+      </section>
+      <BoardDependencies :nodes="screen.dependencies" />
+      <UAlert v-if="missing.length" color="error" variant="subtle" data-test="screen-blocked"
+              :title="t('board.library.blocked', { names: missing.map((n) => n.word).join(', ') }, missing.length)" />
       <p class="agent-title">{{ t("board.library.grants") }}</p>
       <dl class="template-screen__grants" data-test="screen-grants">
         <dt>{{ t("board.library.tests") }}</dt>

@@ -74,6 +74,7 @@ from pathlib import Path
 
 from debussy.agent import (
     AgentPost,
+    AgentPreview,
     AgentRecruit,
     Assignments,
     AssignmentTell,
@@ -102,6 +103,7 @@ from debussy.board.views import (
     CardTypeText,
     Checked,
     CloneView,
+    Dependency,
     Describe,
     FileView,
     GroupIssues,
@@ -274,26 +276,54 @@ class Boards:
         NO_BOARD); INVALID (DEFINITION) for a file the grammar refuses, the agents not checked."""
         return self._load(word, source)[3]
 
-    def pull(self, word: str, caller: Caller, source: str, version: str = "") -> BoardOffer:
-        """The board `word` of `source` written as `boards/<id>.toml` at an id emitted now, byte for byte, and its line `[[board]]` kept
-        (the whole commit). Refused to a session (DIRECTOR), when the source holds another version than `version` (MOVED), for a post
-        that names an agent the instance lacks (MISSING_AGENT: nothing is pulled in cascade) and for a board already pulled (EXISTS)."""
+    def pull(
+        self,
+        word: str,
+        caller: Caller,
+        source: str,
+        version: str = "",
+        versions: Mapping[str, str] = {},
+        repositories: Mapping[str, str] = {},
+    ) -> BoardOffer:
+        """The board `word` of `source` pulled with its tree (ADR 0093, D5 c). The tree is computed again here, never taken from the
+        caller, and checked whole before anything is written: refused to a session (DIRECTOR), when the board or a node to pull is at
+        another version than the one given for its source (`version` for the board's, else `versions`, by source: MOVED), for a board
+        already pulled (EXISTS), an unknown agent (MISSING_AGENT, saying why), a word two agents come from (BAD_AGENT) and a command
+        an agent to pull cites that the CLI lacks (BAD_COMMAND), for a repository slot `repositories` (a slot's id to its owner/name)
+        leaves empty, names wrong, or a key no slot has (INVALID SLOT, naming it), and for a text filled that no longer reads as a board
+        (INVALID DEFINITION). A board with no slot works on the instance's Product. Then written from the bottom up through the verbs of Agent: the
+        skills to pull, the avatars, each agent, then `boards/<id>.toml` at an id emitted now, byte for byte, and its line `[[board]]`
+        (the whole commit). What the instance has already answers `instance` and is not written again: a pull broken halfway is
+        done again and writes only what is left; an unknown skill or avatar is reported and blocks nothing."""
         lib = self._library()
         lib.director(caller)
         lib.writable()
         commit, path, text, shown = self._load(word, source)
-        if version and not commit.startswith(version):
-            raise refused(
-                "MOVED",
-                f"{source} est passée de {version} à {commit[:SHORT]} depuis l'écran : ce qui a été montré n'est plus ce que la source tient, rien n'est tiré",
-            )
-        if missing := screens.missing(shown):
-            names = ", ".join(sorted({p.agent for p in missing}))
-            raise refused(
-                "MISSING_AGENT", f"{word} cite des agents que l'instance ne déclare pas ({names}) : tirez-les d'abord, rien n'est tiré"
-            )
+        if (given := version or versions.get(source, "")) and not commit.startswith(given):
+            raise _moved(source, given, commit[:SHORT])
+        tree = [n for n in shown.dependencies if n.answer == "à tirer"]
+        for n in tree:
+            if (given := versions.get(n.source, "")) and given[:SHORT] != n.version:
+                raise _moved(n.source, given[:SHORT], n.version)
         if made := self._pulled(lib, source, path):
             raise refused("EXISTS", f"le board {made.name} ({FOLDER}/{made.name}{SUFFIX}) vient déjà de ce fichier : le fichier fait foi")
+        unknown = [n for n in shown.dependencies if n.kind == "agent" and n.answer == "inconnu"]
+        if lacking := [n for n in unknown if not self._two(n.word)]:
+            raise refused(
+                "MISSING_AGENT", f"{word} ne se tire pas, rien n'est écrit : " + " ; ".join(f"{n.word} : {n.problem}" for n in lacking)
+            )
+        if unknown:
+            raise invalid("BAD_AGENT", " ; ".join(n.problem for n in unknown))
+        agents = [n for n in tree if n.kind == "agent"]
+        if bad := [f"{n.word} : {c.command} ({c.wrong})" for n in agents if n.grants for c in n.grants.commands if c.wrong]:
+            raise invalid("BAD_COMMAND", f"des commandes citées n'existent pas dans cette CLI, rien n'est tiré : {' ; '.join(bad)}")
+        text = _filled(text, [s.id for s in shown.slots], repositories)
+        if skills := [n.word for n in tree if n.kind == "skill"]:
+            self._agents.skills.pull(skills, caller)
+        if faces := [n.word for n in tree if n.kind == "avatar"]:
+            self._agents.avatars.pull(faces, caller)
+        for n in agents:
+            self._agents.templates.pull(n.word, caller, source=n.source, version=versions.get(n.source, ""))
         files = self._folder()
         id = self._ids.emit("board", avoid=set(files.ids()))
         files.write(id, text)
@@ -324,22 +354,79 @@ class Boards:
             text = data.decode()
         except UnicodeDecodeError:
             raise invalid("DEFINITION", f"{source} : {path} n'est pas du texte UTF-8") from None
-        x = grammar.parse(text)  # the agents are answered apart, in the screen
-        return version, path, text, screens.screen(word, source, version[:SHORT], text, x, lambda agent: self._answer(agent))
+        x = grammar.parse(text, template=True)  # the agents are answered apart, in the screen; its slots are named at the pull
+        shown = screens.screen(word, source, version[:SHORT], text, x, self._answer, self._skill_answers(), self._face)
+        return version, path, text, shown
 
-    def _answer(self, agent: str) -> tuple[str, str]:
-        """What the instance answers for an agent a post takes: (the answer, the source that offers it when it is to pull)."""
+    def _answer(self, agent: str) -> Dependency:
+        """What the instance answers for an agent a post takes (ADR 0093, D5 c): `instance` (an agent of its own serves the word),
+        `générique` (the word of a template of the package, none from it), `à tirer` (a source offers it: what it grants, read there) or
+        `inconnu`, with why (two agents come from the word, no source offers it, its file does not read)."""
         templates = self._agents.templates
+
+        def unknown(why: str, source: str = "") -> Dependency:
+            return Dependency(kind="agent", word=agent, answer="inconnu", source=source, problem=why)
+
+        if why := self._two(agent):
+            return unknown(why)
         try:
             referred = templates.resolve(agent)
         except DomainError:
             referred = None
         if referred is not None:
-            if referred != agent or templates.adopted(agent):
-                return "instance", ""
-            return "générique", ""
+            mine = referred != agent or templates.adopted(agent)
+            return Dependency(kind="agent", word=agent, answer="instance" if mine else "générique")
         offered = next((t.source for t in templates.list() if t.source and t.id == agent and t.state == "to_pull"), "")
-        return ("à tirer", offered) if offered else ("inconnu", "")
+        if not offered:
+            return unknown(
+                f"aucune source branchée n'offre l'agent {agent!r}, et ce n'est ni un agent de l'instance ni le mot d'un template du "
+                "paquet : un template de board désigne son équipe par des mots, jamais par l'id d'une autre instance"
+            )
+        try:
+            grants = templates.preview(agent, offered)
+        except DomainError as e:
+            return unknown(e.why, offered)
+        return Dependency(kind="agent", word=agent, answer="à tirer", source=offered, version=grants.version, grants=grants)
+
+    def _two(self, agent: str) -> str:
+        """Why two agents of the instance come from the word `agent` (a template of the package, or a word agents pulled answer to);
+        empty when they do not."""
+        templates = self._agents.templates
+        try:
+            templates.resolve(agent)
+        except DomainError as e:
+            if agent in templates.words() or any(t.id == agent and not t.source for t in templates.list()):
+                return e.why
+        return ""
+
+    def _skill_answers(self) -> Callable[[str], Dependency]:
+        """What the instance answers for a skill, its catalogue read once: `instance` (its own or pulled), `à tirer` (a plugged source
+        offers it) or `inconnu` (reported, it blocks nothing)."""
+        skills = self._agents.skills
+        have = skills.installable()
+        offered = {s.name: s.source for s in skills.catalogue() if s.state == "library"}
+
+        def answer(name: str) -> Dependency:
+            if name in have:
+                return Dependency(kind="skill", word=name, answer="instance")
+            if source := offered.get(name):
+                return Dependency(kind="skill", word=name, answer="à tirer", source=source, version=self._library().commit(source))
+            return Dependency(kind="skill", word=name, answer="inconnu", problem=f"aucune source branchée n'offre le skill {name!r}")
+
+        return answer
+
+    def _face(self, grants: AgentPreview) -> Dependency:
+        """What the instance answers for the face an agent to pull wears: `instance` (it holds the image), `à tirer` (a source offers it
+        in `avatars/`) or `inconnu` (reported, it blocks nothing)."""
+        name = grants.face.removeprefix("avatars/")
+        if not grants.face_missing:
+            return Dependency(kind="avatar", word=name, answer="instance")
+        source = next((a.source for a in self._agents.avatars.list() if a.name == grants.face_offer and a.state == "offered"), "")
+        if grants.face_offer and source:
+            return Dependency(kind="avatar", word=name, answer="à tirer", source=source, version=self._library().commit(source))
+        return Dependency(
+            kind="avatar", word=name, answer="inconnu", problem=f"l'instance n'a pas {grants.face} et aucune source branchée ne l'offre"
+        )
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:
         """The whole definition, checked, written to the board's file and adopted; the journal says who adopted it."""
@@ -1506,6 +1593,26 @@ class Boards:
 
 
 NOT_EMITTED = "id non émis par Debussy : un board se crée par `debussy board create --name`"  # why a file at an id Debussy never emitted is left aside
+
+
+def _moved(source: str, shown: str, now: str) -> DomainError:
+    return refused(
+        "MOVED",
+        f"{source} est passée de {shown} à {now} depuis l'écran : ce qui a été montré n'est plus ce que la source tient, rien n'est tiré",
+    )
+
+
+def _filled(text: str, slots: Sequence[str], values: Mapping[str, str]) -> str:
+    """The text of a board template with its repository slots (`slots`, their ids) named by `values`, read again as a board of the instance
+    (ADR 0093, D5 b). INVALID SLOT for a slot left empty or named wrong and for a key no slot has; INVALID DEFINITION when it no longer reads."""
+    if unknown := [k for k in values if k not in slots]:
+        raise invalid("SLOT", f"le board n'a pas d'emplacement de dépôt {unknown[0]!r} ; ses emplacements : {', '.join(slots) or 'aucun'}")
+    for id in slots:
+        if not d.REPOSITORY.fullmatch(values.get(id, "").strip()):
+            raise invalid("SLOT", f"l'emplacement {id!r} attend un dépôt owner/name, pas {values.get(id, '')!r} : rien n'est tiré")
+    filled = grammar.slots_filled(text, {k: v.strip() for k, v in values.items()})
+    grammar.parse(filled)
+    return filled
 
 
 def _is_self(text: str) -> bool:

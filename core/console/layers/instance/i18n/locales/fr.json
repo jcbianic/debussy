@@ -239,8 +239,7 @@
     },
     "palettes": {
       "kind": "Palettes",
-      "parent": "Bibliothèque",
-      "back": "Retour à la Bibliothèque",
+      "count": "{n} palette | {n} palettes",
       "reading": "Lecture des palettes…",
       "pulled": "Tirée",
       "offered": "À tirer",
@@ -254,6 +253,27 @@
       "light": "Mode clair",
       "dark": "Mode sombre",
       "dataOnly": "Une palette est faite de couleurs seulement : aucun CSS, aucun style n'est tiré. Une fois tirée, elle se choisit dans Apparence."
+    },
+    "styles": {
+      "kind": "Styles",
+      "count": "{n} style | {n} styles",
+      "reading": "Lecture des styles…",
+      "pulled": "Tiré",
+      "offered": "À tirer",
+      "moved": "la source a bougé",
+      "on": "sur {base}",
+      "open": "Voir et tirer",
+      "none": "Aucun style : branchez une source qui en offre.",
+      "screenTitle": "Tirer le style {word}",
+      "pull": "Tirer",
+      "from": "{word} · {source} · {version}",
+      "name": "Nom",
+      "dataOnly": "Un style est fait de valeurs bornées sur un style de la console : aucun CSS n'est tiré. Une fois tiré, il se choisit dans Apparence."
+    },
+    "skins": {
+      "kind": "Skins",
+      "parent": "Bibliothèque",
+      "back": "Retour à la Bibliothèque"
     }
   }
 }

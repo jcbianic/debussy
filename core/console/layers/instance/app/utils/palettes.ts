@@ -11,7 +11,7 @@ const SCREEN_TOKENS = ["ground", "surface", "ink", "accent", "docked"] as const;
 export const paletteColours = (p: Pick<PaletteOffer, "light" | "dark">, mode: "light" | "dark"): string => SCREEN_TOKENS.map((k) => `${k} ${p[mode][k] ?? ""}`).join(" · ");
 
 /** The palettes to pull come before the pulled, each by its word. */
-export const palettesOrdered = (offers: readonly PaletteOffer[]): PaletteOffer[] =>
+export const palettesOrdered = <O extends Pick<PaletteOffer, "state" | "word">>(offers: readonly O[]): O[] =>
   [...offers].sort((a, b) => Number(a.state === "pulled") - Number(b.state === "pulled") || a.word.localeCompare(b.word));
 
 /** What a palette says of itself: its name, else its word. */

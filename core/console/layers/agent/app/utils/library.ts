@@ -1,6 +1,7 @@
 // The page Library in the console, without Vue or Nuxt (ADR 0077, ADR 0088): its tabs and how the address holds them, how a source is said
 // (what it offers, by kind), what the Director typed to plug one, and where the old addresses of the page Skills lead.
 import type { Tongue } from "../../../../app/utils/format.ts";
+import type { KindCounts, LibraryKindLink } from "../../../../app/utils/libraryKinds.ts";
 import { skillUpdates, type LibrarySkill, type SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import type { Schemas } from "../../../../app/utils/gateway.gen.ts";
@@ -13,13 +14,12 @@ export type AgentPreview = Schemas["AgentPreview"];
 export const toSourceRequest = (text: string): string => text.trim();
 
 /** A source in a line: where it is read from, the version its copy is at, and what it offers beyond skills (their figures are beside it),
- * none at zero (« 2 avatars · 1 agent »); or what is wrong with it. */
-export function sourceLine(s: Pick<SkillSource, "source" | "commit" | "offers" | "problem">, { t }: Tongue): string {
+ * none at zero (« 2 avatars · 1 agent · 2 palettes »); or what is wrong with it. A kind of another layer is said by the message its page declares
+ * (`units`), and one no page declares is not said. */
+export function sourceLine(s: Pick<SkillSource, "source" | "commit" | "offers" | "problem">, { t }: Tongue, units: KindCounts = {}): string {
   if (s.problem) return `${s.source} · ${s.problem}`;
-  const beyond = Object.entries(s.offers).filter(([kind, n]) => kind !== "skill" && n > 0);
-  const offers = beyond.map(([kind, n]) =>
-    kind === "avatar" ? t("agent.library.avatars", { n }) : kind === "agent" ? t("agent.library.agents", { n }) : kind === "persona" ? t("agent.library.personas", { n }) : `${n} ${kind}`,
-  );
+  const said: KindCounts = { avatar: (n) => t("agent.library.avatars", { n }), agent: (n) => t("agent.library.agents", { n }), persona: (n) => t("agent.library.personas", { n }), ...units };
+  const offers = Object.entries(s.offers).flatMap(([kind, n]) => (kind !== "skill" && n > 0 && said[kind] ? [said[kind](n)] : []));
   return [`${s.source} · @${s.commit}`, ...offers].join(" · ");
 }
 
@@ -57,14 +57,19 @@ const KINDS: readonly LibraryKind[] = ["skills", "avatars", "agents", "personas"
 /** The kind of the catalogue its address shows (the skills by default), and the address of a kind. */
 export const libraryKind = (query: Record<string, unknown>): LibraryKind => KINDS.find((k) => k === query.kind) ?? "skills";
 export const libraryKindQuery = (kind: LibraryKind): Record<string, string> => (kind === "skills" ? {} : { kind });
-/** The kinds of the selector, with their counts. */
-export const libraryKinds = (catalogue: readonly LibrarySkill[], avatars: readonly AvatarView[], templates: readonly TemplateView[], personas: readonly PersonaView[], { t }: Tongue) => [
-  { id: "skills" as const, label: t("agent.libraryPage.kindSkills", { n: catalogue.length }) },
-  { id: "avatars" as const, label: t("agent.libraryPage.kindAvatars", { n: avatars.length }) },
-  { id: "agents" as const, label: t("agent.libraryPage.kindAgents", { n: agentsOffered(templates).length }) },
-  { id: "personas" as const, label: t("agent.libraryPage.kindPersonas", { n: personas.length }) },
+/** The options of the selector, each with its count: the three kinds of this page, then each kind another page declares (its id the page's
+ * address, which choosing it leads to), counted from what the sources offer of the kinds it declares. */
+export const libraryKinds = (catalogue: readonly LibrarySkill[], avatars: readonly AvatarView[], templates: readonly TemplateView[], personas: readonly PersonaView[],
+  links: readonly LibraryKindLink[], sources: readonly Pick<SkillSource, "offers">[], { t }: Tongue): { id: string; label: string }[] => [
+  { id: "skills" satisfies LibraryKind, label: t("agent.libraryPage.kindSkills", { n: catalogue.length }) },
+  { id: "avatars" satisfies LibraryKind, label: t("agent.libraryPage.kindAvatars", { n: avatars.length }) },
+  { id: "agents" satisfies LibraryKind, label: t("agent.libraryPage.kindAgents", { n: agentsOffered(templates).length }) },
+  { id: "personas" satisfies LibraryKind, label: t("agent.libraryPage.kindPersonas", { n: personas.length }) },
+  ...links.map(({ to, label, kinds }) => ({
+    id: to,
+    label: t("agent.libraryPage.kindOther", { label, n: sources.reduce((n, s) => n + Object.keys(kinds).reduce((m, k) => m + (s.offers[k] ?? 0), 0), 0) }),
+  })),
 ];
-
 /** Where an avatar's image is served: the instance's once pulled, its source's while offered (the gateway reads it in the source's copy). */
 export const avatarImage = (a: Pick<AvatarView, "name" | "state">): string =>
   `/api/avatars/${encodeURIComponent(a.name)}${a.state === "pulled" ? "" : "/upstream"}`;
