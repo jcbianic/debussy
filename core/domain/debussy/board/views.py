@@ -9,7 +9,7 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import AssignmentView, Attachment, SessionView, Told
+from debussy.agent import AgentPreview, AssignmentView, Attachment, SessionView, Told
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
@@ -720,14 +720,33 @@ class BoardLimits(View):
     colors: list[str] = list(d.COLORS)  # those a board may take for its colour
 
 
+Answer = Literal["instance", "générique", "à tirer", "inconnu"]
+
+
 class PostAnswer(View):
     """What the instance answers for an agent a board's file takes, at `place`: `instance` (a file of its own), `générique` (the
     package's template word, served by a generic agent), `à tirer` (a library's `source` offers it, not pulled) or `inconnu`."""
 
     place: str
     agent: str
-    answer: Literal["instance", "générique", "à tirer", "inconnu"]
+    answer: Answer
     source: str = ""
+
+
+class Dependency(View):
+    """A node of the tree of a board a library offers (ADR 0093, D5 c), one per word: an agent its posts or its team take, a skill
+    an artifact or an agent to pull names, the avatar an agent to pull wears. `answer` as for a post; `source` and `version` (its short
+    commit) for one to pull; `needed_by`, where it is cited (`board.recruits`, `types[0].handler`, `agent:developer`, `artifact:plan`);
+    `problem`, why it is unknown; `grants`, for an agent to pull, what it grants (`AgentPreview`, whole: the Director reads every tool)."""
+
+    kind: Literal["agent", "skill", "avatar"]
+    word: str
+    answer: Answer
+    source: str = ""
+    version: str = ""
+    needed_by: list[str] = []
+    problem: str = ""
+    grants: AgentPreview | None = None
 
 
 class BoardOffer(View):
@@ -743,7 +762,8 @@ class BoardOffer(View):
 
 class BoardPreview(View):
     """The screen of trust of a board a library offers, written nowhere: its file whole (`text`) at `version`, its grammar read (name,
-    states, types), each post's answer, and what it grants, as written: its `[[test]]` steps and its routines."""
+    states, types), each post's answer, the tree of what it depends on (`dependencies`: its agents, then their skills, then their
+    avatars, each once), and what it grants, as written: its `[[test]]` steps and its routines."""
 
     word: str
     source: str
@@ -755,3 +775,4 @@ class BoardPreview(View):
     posts: list[PostAnswer]
     tests: list[TestStepView]
     routines: list[RoutineView]
+    dependencies: list[Dependency] = []

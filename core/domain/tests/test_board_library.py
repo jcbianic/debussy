@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from debussy import git
+from debussy.agent import Library
+from debussy.agent.avatars import Avatars
 from debussy.agent.templates import Templates
 from debussy.board import BoardFiles, Boards
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -47,6 +49,20 @@ NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('["ravel", "hr"
 GHOST = FLOW.replace('name = "Flux"', 'name = "Fantôme"').replace('["ravel", "hr"]', '["ghost"]')
 BROKEN = '[board]\nname = "Cassé"\n'  # no state: the grammar refuses it
 CRITIC = 'instructions = "Tu critiques."\n[persona]\nname = "Reviewer"\n'
+TEAM = FLOW.replace('name = "Flux"', 'name = "Équipe"\nrecruits = ["developer"]').replace(
+    'handler = ["ravel", "hr"]', 'handler = "card-handler"\n\n[[types.artifacts]]\nid = "plan"\nskill = "planning"'
+)
+FOREIGN = FLOW.replace('name = "Flux"', 'name = "Ailleurs"\nrecruits = ["nv44jn"]')
+DEVELOPER = """instructions = "Tu développes. Lance `debussy card show --id 3`."
+allowed_tools = ["Bash", "Read"]
+disallowed_tools = ["WebFetch"]
+owns = ["repo:docs/"]
+skills = ["manage-card", "tdd"]
+
+[persona]
+name = "Developer"
+face = "avatars/vivaldi.png"
+"""
 
 
 def commit_all(root: Path) -> None:
@@ -59,10 +75,15 @@ def remote(tmp_path):
     root = tmp_path / "remote"
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     (root / "boards").mkdir(parents=True)
-    for word, text in (("flux", FLOW), ("besoin", NEEDY), ("fantome", GHOST), ("casse", BROKEN)):
+    for word, text in (("flux", FLOW), ("besoin", NEEDY), ("fantome", GHOST), ("casse", BROKEN), ("equipe", TEAM), ("ailleurs", FOREIGN)):
         (root / "boards" / f"{word}.toml").write_text(text)
     (root / "agents").mkdir()
     (root / "agents" / "reviewer.toml").write_text(CRITIC)
+    (root / "agents" / "developer.toml").write_text(DEVELOPER)
+    (root / "skills" / "manage-card").mkdir(parents=True)
+    (root / "skills" / "manage-card" / "SKILL.md").write_text("---\nname: manage-card\ndescription: Tenir sa carte.\n---\n")
+    (root / "avatars").mkdir()
+    (root / "avatars" / "vivaldi.png").write_bytes(b"png")
     commit_all(root)
     return root
 
@@ -77,7 +98,14 @@ def lab(world, tmp_path, remote):
     world.registry.lenient = False  # a word nothing emitted is no agent
     world.registry.adopt(["ravel"], "agent")
     world.up = up
-    world.assignments.templates = Templates(instance / "agents", world.registry, runtime=tmp_path / "rt", upstream=up)
+    world.assignments.skills = Library(instance / "agents", tmp_path / "rt", upstream=up)
+    world.assignments.avatars = Avatars(instance, tmp_path / "rt", upstream=up)
+    world.assignments.templates = Templates(
+        instance / "agents", world.registry, runtime=tmp_path / "rt", upstream=up,
+        skills=lambda: world.assignments.skills.installable(),
+        faces=lambda: {a.name for a in world.assignments.avatars.list() if a.state == "offered"},
+    )  # fmt: skip
+    world.assignments.templates.know({"card": [], "card show": ["--id"]})  # what `debussy start` writes: the commands the CLI has
     world.boards = Boards(
         world.ledger, world.assignments, BoardFiles(world.folder), cwd=str(instance), instance="Test", product="acme/produit",
         ids=world.registry, upstream=up,
@@ -95,7 +123,7 @@ def refusal(fn):
 
 def test_a_source_offers_its_boards_by_word_to_pull(lab):
     offered = lab.boards.offered()
-    assert sorted(o.word for o in offered) == ["besoin", "casse", "fantome", "flux"]
+    assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux"]
     assert [(o.source, o.state, o.board, o.update) for o in offered if o.word == "flux"] == [("acme/boards", "to_pull", "", "")]
 
 
@@ -169,3 +197,79 @@ def test_update_is_filled_only_when_the_boards_file_changed_in_its_source(lab, r
     commit_all(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     assert [o.update for o in lab.boards.offered() if o.word == "flux"] != [""]
+
+
+def written(lab) -> dict[str, bytes]:
+    """What a pull would write, by path: library.toml, agents/, avatars/ and boards/."""
+    root = lab.folder.parent
+    found = {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for d in ("agents", "avatars", "boards")
+        if (root / d).is_dir()
+        for p in (root / d).rglob("*")
+        if p.is_file()
+    }
+    return {**found, "library.toml": (root / "library.toml").read_bytes()}
+
+
+def test_the_tree_shows_the_agent_to_pull_with_its_grants_then_its_skills_and_its_avatar(lab):
+    p = lab.boards.preview("equipe", "acme/boards")
+    nodes = [(n.kind, n.word, n.answer) for n in p.dependencies]
+    assert nodes == [
+        ("agent", "ravel", "instance"),
+        ("agent", "card-handler", "générique"),
+        ("agent", "developer", "à tirer"),
+        ("skill", "planning", "inconnu"),
+        ("skill", "manage-card", "à tirer"),
+        ("skill", "tdd", "inconnu"),
+        ("avatar", "vivaldi.png", "à tirer"),
+    ]
+    developer = next(n for n in p.dependencies if n.word == "developer")
+    assert (developer.source, developer.version, developer.needed_by) == ("acme/boards", p.version, ["board.recruits"])
+    assert developer.grants is not None and developer.grants.allowed_tools == ["Bash", "Read"]
+    assert developer.grants.disallowed_tools == ["WebFetch"] and developer.grants.owns == ["repo:docs"]
+    assert [(c.command, c.wrong) for c in developer.grants.commands] == [("debussy card show", "")]
+    card = next(n for n in p.dependencies if n.word == "manage-card")
+    assert (card.source, card.version, card.needed_by) == ("acme/boards", p.version, ["agent:developer"])
+    face = next(n for n in p.dependencies if n.kind == "avatar")
+    assert (face.source, face.needed_by) == ("acme/boards", ["agent:developer"])
+    tdd = next(n for n in p.dependencies if n.word == "tdd")
+    assert tdd.problem and tdd.grants is None
+    assert [(a.agent, a.answer) for a in p.posts if a.agent == "card-handler"] == [("card-handler", "générique")]
+
+
+def test_an_agent_the_instance_has_is_not_developed(lab):
+    lab.assignments.templates.pull("developer", DIRECTOR, source="acme/boards")
+    p = lab.boards.preview("equipe", "acme/boards")
+    assert [(n.kind, n.word, n.answer) for n in p.dependencies if n.word in ("developer", "manage-card", "tdd", "vivaldi.png")] == [
+        ("agent", "developer", "instance")
+    ]
+    assert next(n for n in p.dependencies if n.word == "developer").grants is None
+
+
+def test_the_skill_of_an_artifact_is_a_skill_node_needed_by_that_artifact(lab):
+    p = lab.boards.preview("equipe", "acme/boards")
+    (planning,) = [n for n in p.dependencies if n.word == "planning"]
+    assert (planning.kind, planning.needed_by) == ("skill", ["artifact:plan"])
+
+
+def test_a_word_two_agents_of_the_instance_come_from_is_unknown_and_says_both(lab):
+    agents = lab.folder.parent / "agents"
+    for id in ("k7m2qx", "p3n8wd"):
+        (agents / f"{id}.toml").write_text('template = "card-handler"\n[persona]\nname = "Main"\n')
+    lab.registry.adopt(["k7m2qx", "p3n8wd"], "agent")
+    (node,) = [n for n in lab.boards.preview("equipe", "acme/boards").dependencies if n.word == "card-handler"]
+    assert node.answer == "inconnu" and "k7m2qx" in node.problem and "p3n8wd" in node.problem
+
+
+def test_the_id_of_another_instance_is_unknown_since_no_plugged_source_offers_it(lab):
+    (node,) = [n for n in lab.boards.preview("ailleurs", "acme/boards").dependencies if n.word == "nv44jn"]
+    assert (node.answer, node.needed_by) == ("inconnu", ["board.recruits"])
+    assert "aucune source branchée" in node.problem
+
+
+def test_the_tree_writes_nothing(lab):
+    before = written(lab)
+    lab.boards.preview("equipe", "acme/boards")
+    lab.boards.preview("ailleurs", "acme/boards")
+    assert written(lab) == before
