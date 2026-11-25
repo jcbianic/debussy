@@ -173,6 +173,7 @@ from debussy.card.views import (
     Reviewed,
     Routines,
     RoutineState,
+    DriftView,
     ServerView,
     SessionHome,
     Split,
@@ -680,13 +681,13 @@ class Cards:
         folder = work / a.cwd if a.cwd else work
         if not folder.is_dir():
             raise not_found("SERVER_CWD", f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
-        return self._server_view(a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder)))
+        return self._server_view(a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder)), self._drift(c, a, deposited))
 
     def server(self, key: str, type: str) -> ServerView:
         """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition
         (up, failed, lost) is written as it is read; `off` when it was never launched. Reads the disk and the port: never with the lock."""
         c, a, deposited = self._server_of(key, type, live=False)
-        return self._server_view(a, deposited, self._worksite.server(str(c.id), a.id))
+        return self._server_view(a, deposited, self._worksite.server(str(c.id), a.id), self._drift(c, a, deposited))
 
     def stop_server(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
         """The server of the artifact `type` told to end (the group, then killed after a grace), the Director's alone: `off`, `manual`.
@@ -694,7 +695,7 @@ class Cards:
         self._director(caller, "arrêter un serveur")
         c, a, deposited = self._server_of(key, type, live=False)
         found = self._worksite.stop(str(c.id), a.id)
-        return self._server_view(a, deposited, next((s for s in found if s.name == a.id), Server(a.id)))
+        return self._server_view(a, deposited, next((s for s in found if s.name == a.id), Server(a.id)), self._drift(c, a, deposited))
 
     def _server_of(self, key: str, type: str, live: bool = True) -> tuple[CardEntry, ArtifactTypeView, Artifact | None]:
         """The card, its artifact type `type` (of the form `server`), and the last deposit of it (None: none), read under the lock."""
@@ -708,8 +709,22 @@ class Cards:
             held = [x for _, x in sorted(self._held(c.id).items()) if x.deposit.type == a.id]
         return c, a, held[-1] if held else None
 
+    def _drift(self, c: CardEntry, a: ArtifactTypeView, deposited: Artifact | None) -> DriftView | None:
+        """How far the card's worktree (the repository's work folder, its root, not the `cwd`) is from the commit deposited; None with no
+        deposit, no worksite or no worktree there. Read by the module Git: never with the lock."""
+        if deposited is None or not deposited.deposit.commit:
+            return None
+        ids = [r.id for r in self._boards.repositories(c.board)]
+        place = self._worksite.open(str(c.id), ids)
+        if place is None or (a.repository and a.repository not in ids):
+            return None
+        d = self._worksite.drift(Path(place.works[ids.index(a.repository) if a.repository else 0]), deposited.deposit.commit)
+        if d is None:
+            return None
+        return DriftView(gap=d.gap, ahead=d.ahead, modified=d.modified, deposited=deposited.deposit.commit[:7], head=d.head)
+
     @staticmethod
-    def _server_view(a: ArtifactTypeView, deposited: Artifact | None, s: Server) -> ServerView:
+    def _server_view(a: ArtifactTypeView, deposited: Artifact | None, s: Server, drift: DriftView | None = None) -> ServerView:
         d = deposited.deposit if deposited else None
         return ServerView(
             name=s.name,
@@ -726,6 +741,7 @@ class Cards:
             run=list(a.run),
             cwd=a.cwd,
             within=s.within,
+            drift=drift,
         )
 
     def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:

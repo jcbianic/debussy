@@ -3,6 +3,7 @@
 Place      the owner's folder and its work folder for each repository, in the order the repositories were given
 Server     a process launched on a work folder, as a person reads it: its state (`STATES`), port, times, why it is off or failed, the end of its log
 Record     what the disk keeps of a server; `judge`: its transition, and the act it asks; `argv`, `until`, `shown`
+Drifted    how far a work folder is from the commit deposited: its `gap` (`at`, `ahead`, `modified`, `elsewhere`), by `gap(d)`
 Changes    what a branch changed across the clones: the branch found, its files (those of a connected repository named by its id), its commit
 merged(reads)   the `Changes` of the branch read in each clone, the first clone's files unprefixed, the first branch and commit found"""
 
@@ -12,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from debussy.git import BranchChanges, FilePatch
+from debussy.git import BranchChanges, Drift, FilePatch
 from debussy.kernel import clock
 
 STATES = ("off", "starting", "up", "failed")  # a server's state
@@ -79,6 +80,23 @@ class Record:
     up: float = 0.0
     why: str = ""
     code: int | None = None
+
+
+@dataclass(frozen=True)
+class Drifted:
+    """A work folder against the commit deposited: `gap` says it in a word, the rest are git's figures (`Drift`)."""
+
+    gap: str
+    head: str
+    ahead: int | None
+    modified: int
+
+
+def gap(d: Drift) -> str:
+    """What separates a folder from the commit deposited, in one word: `modified` (files changed or not tracked: it wins, it is what
+    the Director would see), else `elsewhere` (the commit is no ancestor of the folder's HEAD: a branch rebased since), else `ahead`
+    (commits on top of it), else `at`."""
+    return "modified" if d.modified else "elsewhere" if d.ahead is None else "ahead" if d.ahead > 0 else "at"
 
 
 def argv(run: Sequence[str], port: int) -> list[str]:

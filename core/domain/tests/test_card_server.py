@@ -131,3 +131,33 @@ def test_the_deposit_of_a_server_is_one_version_per_commit_and_the_last_is_read(
     assert len(shelf.versions) == 2
     last = card.cards.server("1", "app")
     assert (last.commit, last.path) == ("fedcba9876543210", "/x")
+
+
+def test_the_drift_of_the_worktree_from_the_deposit_is_read_in_every_state_and_none_without_a_worktree(card, tmp_path):
+    import subprocess
+
+    assert card.cards.server("1", "app").drift is None  # nothing deposited, no worktree
+    folder = worktree(card, tmp_path, "web")
+    root = str(__import__("pathlib").Path(folder).parent)
+
+    def git(*a):
+        return subprocess.run(
+            ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@e.org", "-c", "commit.gpgsign=false", *a],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    (__import__("pathlib").Path(folder) / "index.html").write_text("hi")
+    git("add", "-A")
+    git("commit", "-q", "-m", "one")
+    deposited = git("rev-parse", "HEAD")
+    card.cards.deposit_set("1", "app", [], HANDLER, commit=deposited)
+    off = card.cards.server("1", "app")
+    assert off.state == "off" and off.drift is not None
+    assert (off.drift.gap, off.drift.ahead, off.drift.modified, off.drift.deposited) == ("at", 0, 0, deposited[:7])
+    assert off.drift.head == git("rev-parse", "--short", "HEAD")
+    git("commit", "-q", "--allow-empty", "-m", "two")
+    card.cards.serve("1", "app")
+    up = waits(card)
+    assert up.state == "up" and up.drift is not None and (up.drift.gap, up.drift.ahead) == ("ahead", 1)
+    card.cards.stop_server("1", "app")

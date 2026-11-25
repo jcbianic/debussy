@@ -582,9 +582,9 @@ INTERFACE = {
         8,
     ),  # + SCHEMA_V3: journal_kind, the lines of some kinds read by an index, a migration having to be exported (card 116, ticket 2; ADR 0070, D3); + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
-        26,
+        28,
         0,
-    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+    ),  # card 182 (T2): + drift, Drift: how far a worktree is from the commit deposited, a light read that Card shows beside a server (ADR 0097); + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     "cycle": (
         51,
         0,
@@ -598,8 +598,8 @@ INTERFACE = {
     ),  # + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
     "worksite": (
         3,
-        8,
-    ),  # Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083); card 182 (T1): + Server, serve, server, stop: a process launched on a work folder, in a group of its own, its port the OS's, read and judged on demand, ended by its group (ADR 0097)
+        9,
+    ),  # card 182 (T2): + drift: a work folder against the commit deposited, through the module Git (ADR 0097); Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083); card 182 (T1): + Server, serve, server, stop: a process launched on a work folder, in a group of its own, its port the OS's, read and judged on demand, ended by its group (ADR 0097)
 }
 
 

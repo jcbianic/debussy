@@ -136,11 +136,24 @@ class CardView(View):
         )
 
 
+class DriftView(View):
+    """How far the card's worktree is from the commit deposited for a server (ADR 0097): `gap` (`at`, `ahead`, `modified`, `elsewhere`:
+    the one rule is the Chantier's), the commits `ahead` (none when the deposited commit is no longer in the folder's history), the files
+    `modified` (not tracked ones too), the commit `deposited` and the folder's `head`, short ids."""
+
+    gap: str
+    ahead: int | None = None
+    modified: int = 0
+    deposited: str = ""
+    head: str = ""
+
+
 class ServerView(View):
     """The server of a card for an artifact of the form `server` (ADR 0097), as it is now: `name`, the type's id; `state` (`off`,
     `starting`, `up`, `failed`) and why it is off or failed (`why`, with the exit `code`); its `port` on 127.0.0.1 and its stamps;
     `tail`, the last lines of its log; what its last deposit says (`commit`, `path`, empty when none) and what its board declares (`run`,
-    `cwd`); `within`, the seconds it has to answer."""
+    `cwd`); `within`, the seconds it has to answer; `drift`, the worktree against the deposit, whatever the state (it qualifies the folder,
+    not the process), None when git says nothing of it."""
 
     name: str
     state: str
@@ -156,6 +169,7 @@ class ServerView(View):
     run: list[str] = []
     cwd: str = ""
     within: int = 60
+    drift: DriftView | None = None
 
 
 class IssueProjectView(View):

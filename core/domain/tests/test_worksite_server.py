@@ -198,3 +198,37 @@ def test_an_unknown_server_is_off_and_a_missing_folder_is_not_found(sites, tmp_p
         sites.serve("12", "app", ("true",), str(tmp_path / "nowhere"))
     assert e.value.kind == Kind.NOT_FOUND
     assert Worksites(None).server("12", "app") == Server("app") and Worksites(None).stop("12") == []
+
+
+# --- the drift of the folder from the commit deposited (ADR 0097)
+
+
+def test_the_gap_of_a_folder_is_modified_before_elsewhere_before_ahead_before_at():
+    from debussy.git import Drift
+
+    assert m.gap(Drift("a1b2c3d", 0, 0)) == "at"
+    assert m.gap(Drift("a1b2c3d", 3, 0)) == "ahead"
+    assert m.gap(Drift("a1b2c3d", None, 0)) == "elsewhere"
+    assert m.gap(Drift("a1b2c3d", 3, 2)) == "modified"  # modified wins over ahead
+    assert m.gap(Drift("a1b2c3d", None, 1)) == "modified"  # and over elsewhere
+
+
+def test_a_worksite_reads_the_drift_of_a_folder_through_the_module_git_and_says_its_gap(tmp_path):
+    import subprocess
+
+    def git(*a):
+        return subprocess.run(
+            ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@e.org", "-c", "commit.gpgsign=false", *a],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    git("commit", "-q", "--allow-empty", "-m", "one")
+    deposited = git("rev-parse", "HEAD")
+    sites = Worksites(tmp_path / "cards")
+    d = sites.drift(tmp_path, deposited)
+    assert d is not None and (d.gap, d.ahead, d.modified) == ("at", 0, 0)
+    (tmp_path / "x").write_text("1")
+    d = sites.drift(tmp_path, deposited)
+    assert d is not None and (d.gap, d.modified, d.head) == ("modified", 1, git("rev-parse", "--short", "HEAD"))
+    assert sites.drift(tmp_path / "nowhere", deposited) is None

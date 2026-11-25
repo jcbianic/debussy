@@ -34,7 +34,7 @@ from debussy import git
 from debussy.git import Pull, Tree, branch_changes
 from debussy.kernel.errors import DomainError, not_found
 from debussy.worksite import model as m
-from debussy.worksite.model import Changes, Place, Record, Server, merged
+from debussy.worksite.model import Changes, Drifted, Place, Record, Server, gap, merged
 
 _WORD = re.compile(r"[A-Za-z0-9_.-]+")
 _LEADER = [
@@ -82,6 +82,12 @@ class Worksites:
     def tree(self, root: Path) -> Tree | None:
         """What git says now of the tree at `root` (its commit, whether it is dirty, its base, what it changed); None when it says nothing."""
         return git.tree(root)
+
+    def drift(self, root: Path, commit: str) -> Drifted | None:
+        """How far the work folder at `root` is from `commit`, the one deposited, read by the module Git (a light read) and said by its
+        `gap`; None when git says nothing (no worktree there)."""
+        d = git.drift(root, commit)
+        return Drifted(gap(d), d.head, d.ahead, d.modified) if d else None
 
     def pull(self, url: str, fresh: bool = False) -> Pull | None:
         """The state of the pull request at `url`, as the module Git keeps it a minute, read anew on GitHub if `fresh`: None when it
