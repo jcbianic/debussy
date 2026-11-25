@@ -2133,9 +2133,13 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.fill("[data-test=card-tell]", "Où en es-tu, handler ?");
   await page.getByRole("button", { name: "Dire au handler" }).click();
   await page.locator("[data-test=chat]", { hasText: "Où en es-tu, handler ?" }).waitFor();
-  {   // with the decisions docked, the field stays under the thread, over nothing of it
+  {   // a decision docked and its note open and long: the field stays under the thread, over nothing of it
+    const note = page.locator("[data-test=card-note-validation]");
+    await note.fill(Array.from({ length: 14 }, (_, n) => `Une ligne de la note, la ${n + 1}.`).join("\n"));
     const [thread, foot] = await page.evaluate(() => [".chat__scroll", ".chat__footer"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
     assert.ok(foot.top >= thread.bottom - 1, `the field (${foot.top}) sits under the thread (${thread.bottom}), it does not cover it`);
+    await note.fill("");
+    await note.blur();
   }
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-talk-tab.png") });   // for a demo, not a check
   if (process.env.E2E_SHOTS) {   // the tabs fold into a row under 900 px
