@@ -4,9 +4,9 @@
 // of several files offers each (the page chooses which is shown); an older version, one whose file was pruned away, a version that
 // is not there and a link (which has no page) say so. A version of captures, a questionnaire and a prototype are read as in the card's tab,
 // as of that version (the newer ones left out), and share its drafts (`v-model:answer-drafts`, `v-model:capture-drafts`): going between
-// the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays.
+// the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays. A server (ADR 0097) is drawn by CardServer; the page launches and stops it.
 import type { CardDagFreshness } from "../../utils/dag";
-import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardArtifact, CardFeedbackItem, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardArtifact, CardFeedbackItem, CardServerState, CardShelf, CardVersion } from "../../utils/cards";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
@@ -14,8 +14,9 @@ const props = defineProps<{
   shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
   lines?: readonly string[] | null; feedback?: readonly CardFeedbackItem[]; feedbackTo?: string; who?: Voice;
+  server?: CardServerState | null; serverUrl?: string; serverBusy?: boolean; serverFailure?: string; now?: number;
 }>();
-const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; sendFeedback: [summary: string]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
+const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; sendFeedback: [summary: string]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; startServer: []; stopServer: []; copyServer: [text: string] }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
@@ -46,6 +47,8 @@ const wholeSent = computed(() => target.value?.comments.filter((c) => !c.line) ?
 const wholeQueued = computed(() => props.feedback?.map((c, index) => ({ ...c, index })).filter((c) => c.artifact === target.value?.id && !c.line && !c.box) ?? []);
 const playing = ref(0);   // the video's playing time, in seconds: what the field of a comment on it starts with
 const seed = computed(() => (cardVideoAt(playing.value) ? t("card.whole.at", { at: cardVideoAt(playing.value) }) : ""));
+const quoted = ref({ text: "", n: 0 });   // « Citer » on a server that failed: the comment on the whole opens with it (each quotation, a field of its own)
+const quoteServer = (text: string) => { quoted.value = { text, n: quoted.value.n + 1 }; };
 const buffered = (text: string, files: File[]) => target.value && emit("buffer", { artifact: target.value.id, text, ...(files.length ? { files } : {}), type: props.shelf.type, version: props.version?.n ?? 0 });
 </script>
 
@@ -75,6 +78,10 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
       />
       <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" :shelf="upto" :card="card" :count="feedback?.length ?? 0" :pending="feedback ?? []" :to="feedbackTo ?? ''" :busy="commenting ?? false" :failure="commentFailure ?? ''" @buffer="(item) => emit('buffer', item)" @send="(summary) => emit('sendFeedback', summary)" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ t("card.artifactPage.pruned", { name: deposit.name }) }}</figcaption></figure>
+      <CardServer
+        v-else-if="shelf.form === 'server' && server" :server="server" :type="shelf.label" :url="serverUrl ?? ''" :busy="serverBusy" :failure="serverFailure" :now="now"
+        @start="emit('startServer')" @stop="emit('stopServer')" @copy="(text) => emit('copyServer', text)" @quote="quoteServer"
+      />
       <template v-else-if="shelf.form === 'prototype' && deposit">
         <BaseNotice icon="i-lucide-refresh-cw" data-test="artifact-reload">{{ t("card.artifactPage.reload") }}</BaseNotice>
         <CardPrototypeProposal v-if="proposal" :text="proposal" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
@@ -99,7 +106,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         <pre v-else class="card-doc">{{ text }}</pre>
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">{{ t("card.artifactPage.other") }}</BaseNotice>
-      <CardWholeComment v-if="wholeOpen" :key="target?.id" :name="target!.name" :sent="wholeSent" :queued="wholeQueued" :seed="deposit && cardArtifactIsVideo(deposit) ? seed : ''" :who="who" @add="buffered" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)" />
+      <CardWholeComment v-if="wholeOpen" :key="`${target?.id}:${quoted.n}`" :name="target!.name" :sent="wholeSent" :queued="wholeQueued" :seed="quoted.text || (deposit && cardArtifactIsVideo(deposit) ? seed : '')" :opened="!!quoted.text" :who="who" @add="buffered" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)" />
     </template>
   </div>
 </template>

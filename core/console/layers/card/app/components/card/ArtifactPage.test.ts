@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { CAPTURES, DEMO, FRAMING, PR, QUESTIONS } from "../../../test/fixtures.ts";
+import { CAPTURES, DEMO, FRAMING, PR, QUESTIONS, SERVER } from "../../../test/fixtures.ts";
 import ArtifactPage from "./ArtifactPage.vue";
 
 const of = (shelf: typeof FRAMING, n: number, more = {}) => {
@@ -179,4 +179,35 @@ test("a markdown of a file's form is drawn Formatted with no gutter: no number, 
   assert.ok(find("[data-view=formatted]") !== null);
   assert.equal(findAll("[data-test=source-n]").length, 0);
   assert.equal(findAll("[data-test=source-add]").length, 0);
+});
+
+const running = { name: "app", state: "off", port: 0, started_at: "", up_at: "", until: "", why: "", code: null, tail: [], commit: "abc1234", path: "/panier", run: ["pnpm", "dev"], cwd: "", within: 60 };
+
+test("a shelf of the form server draws the server and, under it, the comment on the whole (ADR 0097)", async () => {
+  const { find, emitted } = await mount(ArtifactPage, of(SERVER, 1, { server: running, serverUrl: "" }));
+  assert.ok(find("[data-test=card-server]"));
+  assert.ok(find("[data-test=whole-open]"), "a server is commented as a whole, like a prototype");
+  assert.equal(find("[data-test=artifact-other]"), null);
+  (find("[data-test=server-act]") as HTMLElement).click();
+  assert.deepEqual(emitted.startServer, [[]]);
+});
+
+test("the server's acts go up to the page: stop, and the log to copy", async () => {
+  const up = { ...running, state: "up", port: 5173 };
+  const { find, emitted, set } = await mount(ArtifactPage, of(SERVER, 1, { server: up, serverUrl: "http://localhost:5173/panier" }));
+  (find("[data-test=server-act]") as HTMLElement).click();
+  assert.deepEqual(emitted.stopServer, [[]]);
+  await set({ server: { ...running, state: "failed", why: "exit", code: 1, tail: ["boom"] } });
+  (find("[data-test=server-copy]") as HTMLElement).click();
+  assert.deepEqual(emitted.copyServer, [["boom"]]);
+});
+
+test("« Citer » opens the comment on the whole with the quotation, to send the card back with a precise reason", async () => {
+  const failed = { ...running, state: "failed", why: "exit", code: 2, tail: ["Error: no module", "exit"] };
+  const { find } = await mount(ArtifactPage, of(SERVER, 1, { server: failed }));
+  assert.equal(find("[data-test=whole-composer]"), null);
+  (find("[data-test=server-quote]") as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  const field = find("[data-test=whole-composer] textarea") as HTMLTextAreaElement;
+  assert.equal(field.value, "Le serveur ne démarre pas (exit 2) :\n    Error: no module\n    exit\n");
 });

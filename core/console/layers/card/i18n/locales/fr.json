@@ -876,6 +876,36 @@
       "summary": "Commentaire de synthèse",
       "summaryPlaceholder": "Un mot d'ensemble sur la revue (facultatif)",
       "send": "Envoyer la revue"
+    },
+    "server": {
+      "label": "Serveur de {name}",
+      "state": {
+        "off": "arrêté",
+        "starting": "démarre",
+        "up": "en ligne",
+        "failed": "échec"
+      },
+      "start": "Lancer",
+      "stop": "Arrêter",
+      "retry": "Relancer",
+      "open": "Ouvrir dans un onglet",
+      "elapsed": "{n} / {within} s",
+      "progress": "Délai pour répondre",
+      "why": {
+        "exit": "exit {code}",
+        "timeout": "{within} s sans réponse"
+      },
+      "stopped": {
+        "manual": "manuel"
+      },
+      "online": "En ligne, ouvrez-le dans un onglet :",
+      "failed": "Le serveur n'a pas démarré : {reason}.",
+      "log": "Fin du log",
+      "copy": "Copier",
+      "quote": "Citer dans un commentaire",
+      "quoted": "Le serveur ne démarre pas ({reason}) :\n{log}\n",
+      "copied": "Copié",
+      "copyFailed": "Copie impossible"
     }
   }
 }

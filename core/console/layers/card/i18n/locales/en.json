@@ -876,6 +876,36 @@
       "summary": "Summary comment",
       "summaryPlaceholder": "A word on the review as a whole (optional)",
       "send": "Submit review"
+    },
+    "server": {
+      "label": "Server of {name}",
+      "state": {
+        "off": "stopped",
+        "starting": "starting",
+        "up": "online",
+        "failed": "failed"
+      },
+      "start": "Start",
+      "stop": "Stop",
+      "retry": "Start again",
+      "open": "Open in a tab",
+      "elapsed": "{n} / {within} s",
+      "progress": "Time to answer",
+      "why": {
+        "exit": "exit {code}",
+        "timeout": "no answer in {within} s"
+      },
+      "stopped": {
+        "manual": "manual"
+      },
+      "online": "Online, open it in a tab:",
+      "failed": "The server did not start: {reason}.",
+      "log": "End of the log",
+      "copy": "Copy",
+      "quote": "Quote in a comment",
+      "quoted": "The server does not start ({reason}):\n{log}\n",
+      "copied": "Copied",
+      "copyFailed": "Copy failed"
     }
   }
 }

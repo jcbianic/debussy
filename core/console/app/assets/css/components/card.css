@@ -1082,3 +1082,34 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-buffer__flags em { font-style: normal; color: var(--sk-ink3); }
 .card-buffer__flags em[data-flag="pruned"], .card-buffer__flags em[data-flag="gone"] { color: var(--sk-bad); }
 
+
+/* CardServer (card 182, ADR 0097): a card's server, a bar over a frame the size of a prototype's. The state is in `data-state`. */
+.srv { display: flex; flex-direction: column; align-self: stretch; gap: 10px; min-width: 0; }
+.srv__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 40px; padding: 6px 8px 6px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13px; }
+.srv__state { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.srv__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sk-ink3); }
+.srv[data-state="off"] .srv__dot { background: none; border: 1.5px solid var(--sk-ink3); }
+.srv[data-state="up"] .srv__dot { background: var(--sk-ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-ok) 22%, transparent); }
+.srv[data-state="failed"] .srv__dot { background: var(--sk-bad); }
+.srv[data-state="failed"] .srv__state { color: var(--sk-bad); }
+.srv__spin { width: 12px; height: 12px; border: 2px solid var(--sk-line2); border-top-color: var(--sk-accent); border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) { .srv__spin { animation: srv-spin .8s linear 80; } }   /* a start is given up after 60 s: bounded, the console rests */
+@keyframes srv-spin { to { transform: rotate(360deg); } }
+.srv__facts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--sk-ink2); }
+.srv__fact { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.srv__fact[data-tone="bad"] { color: var(--sk-bad); }
+.srv__progress { width: 96px; height: 4px; appearance: none; border: 0; border-radius: 2px; background: var(--sk-line); overflow: hidden; }
+.srv__progress::-webkit-progress-bar { background: var(--sk-line); }
+.srv__progress::-webkit-progress-value { background: var(--sk-accent-fill); }
+.srv__progress::-moz-progress-bar { background: var(--sk-accent-fill); }
+.srv__end { display: inline-flex; align-items: center; gap: 8px 12px; margin-left: auto; }
+.srv__stage { display: flex; flex: 1; min-height: 480px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); overflow: hidden; }
+.srv__stage > * { flex: 1; min-width: 0; }
+.srv__idle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin: 14px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
+.srv__idle code { padding: 2px 8px; border-radius: 6px; background: var(--sk-sunk); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; }
+.srv__idle small { color: var(--sk-ink3); font-size: 12px; }
+.srv__live { max-width: 90%; overflow: hidden; color: var(--sk-ink3); font: 12px var(--sk-font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.srv__fail { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; }
+.srv__log { flex: 1; min-height: 0; max-height: 380px; margin: 0; padding: 12px 14px; overflow: auto; border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink); font: 12px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.srv__acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-artifact > .srv { flex: 1; min-height: 0; }

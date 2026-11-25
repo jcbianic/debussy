@@ -10,6 +10,8 @@ import { markdownUnits, parseMarkdown } from "../../../../app/utils/markdown.ts"
 import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.ts";
 
 export type CardView = Schemas["CardView"];
+/** A card's server for an artifact of the form `server`: its state, port, log and what its deposit and its board say (ADR 0097). */
+export type CardServerState = Schemas["ServerView"];
 /** A session the card owns, as the gateway gives it. */
 export type OwnedSession = Schemas["SessionView"];
 export type CardDetail = Schemas["CardDetail"];
@@ -503,9 +505,9 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
 /** The forms whose files have a margin: a text read line by line. A capture is commented as a whole; a prototype, a questionnaire and a link have no line. */
 export const cardLineCommentable = (form: string) => form === "file";
 
-/** Whether an artifact takes a comment on the whole of it (`line` 0): a link, a prototype, an image or a video of a file's type; a questionnaire is answered, a text has its lines, captures and a dag their own ways. */
+/** Whether an artifact takes a comment on the whole of it (`line` 0): a link, a prototype, a server, an image or a video of a file's type; a questionnaire is answered, a text has its lines, captures and a dag their own ways. */
 export const cardWholeCommentable = (form: string, deposit?: Pick<CardArtifact, "name">): boolean =>
-  form === "link" || form === "prototype" || (form === "file" && !!deposit && (cardArtifactIsImage(deposit) || cardArtifactIsVideo(deposit)));
+  form === "link" || form === "prototype" || form === "server" || (form === "file" && !!deposit && (cardArtifactIsImage(deposit) || cardArtifactIsVideo(deposit)));
 
 /** A video's playing time as a person says it: `m:ss` (`h:mm:ss` from an hour), the seconds rounded down; nothing for a time that is not a positive number. */
 export function cardVideoAt(seconds: number): string {

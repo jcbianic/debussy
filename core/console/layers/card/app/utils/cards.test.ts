@@ -448,7 +448,7 @@ test("only a file has a margin", () => {
 });
 
 test("a link, a prototype, an image and a video take a comment on the whole; a questionnaire, a text, captures and a dag do not", () => {
-  for (const form of ["link", "prototype"]) assert.ok(cardWholeCommentable(form), form);
+  for (const form of ["link", "prototype", "server"]) assert.ok(cardWholeCommentable(form), form);
   assert.ok(cardWholeCommentable("file", { name: "ecran.png" }));
   assert.ok(cardWholeCommentable("file", { name: "demo.mp4" }));
   assert.ok(!cardWholeCommentable("file", { name: "notes.md" }));

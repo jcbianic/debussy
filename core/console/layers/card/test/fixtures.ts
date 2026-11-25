@@ -2,7 +2,7 @@
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
 import type { CardAwaited, CardChange, CardDetail, CardGroup, CardShelf, CardWaitingLine } from "../app/utils/cards.ts";
 
-const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", actor_kind: "session", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", comments: [], nodes: [], tally: {}, pruned: false, ...more });
+const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", actor_kind: "session", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false, ...more });
 
 export const FRAMING: CardShelf = {
   type: "framing", label: "Le cadrage", form: "file", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
@@ -53,6 +53,11 @@ export const BRANCHING: CardShelf = {
 export const BRANCHING_DONE: CardShelf = {
   ...BRANCHING, open: 0, questions: 2, answered: 2,
   versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(30, "questions", "questions.toml", { questions: BRANCHING.versions[0]!.deposits[0]!.questions.map((q) => q.asked ? { ...q, answer: { option: q.options[0]!.id, label: q.options[0]!.label, note: "", at: "", actor: "director", actor_name: "director" } } : q) })] }],
+};
+/** An artifact of the form `server`: one version, deposited at a commit (no file, no address). */
+export const SERVER: CardShelf = {
+  type: "app", label: "L'application", form: "server", description: "", count: 1, awaited: false, open: 0, questions: 0, answered: 0,
+  versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "abc1234", commit_at: "", decision: null, deposits: [deposit(20, "app", "L'application", { commit: "abc1234", path: "/panier" })] }],
 };
 export const PR_URL = "https://github.com/acme/produit/pull/12";
 export const PR: CardShelf = {
