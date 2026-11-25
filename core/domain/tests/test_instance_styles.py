@@ -91,6 +91,32 @@ def test_a_value_out_of_its_type_its_bounds_or_its_list_and_an_unknown_key_are_r
     assert (kind, code) == (Kind.INVALID, "BAD_STYLE") and why.startswith(f"{key} ")
 
 
+LANTERNE = """name = "Lanterne 8 bits"
+base = "estampe"
+radius = 0
+panel-radius = 0
+title-size = 24
+title-weight = 700
+title-case = "uppercase"
+font-ui = "JetBrains Mono"
+font-display = "JetBrains Mono"
+elevation = "hard"
+texture = "grid"
+texture-size = 8
+glass = false
+"""
+
+
+def test_the_pixel_style_of_lanterne_8_bits_is_expressible_as_it_is(tmp_path):
+    """Card 176: on the base `estampe` (a one-pixel stroke, square pills, mono labels), the keys give square panels, mono capital titles and a
+    hard shadow offset by 4 px, with no key the grammar lacks."""
+    name, base, values = style.parse(LANTERNE)
+    assert (name, base) == ("Lanterne 8 bits", "estampe")
+    assert (values["elevation"], values["title-case"], values["font-display"]) == ("hard", "uppercase", "JetBrains Mono")
+    estampe = (Path(__file__).parents[2] / "console/app/assets/css/theme/styles/estampe.css").read_text()
+    assert "--sk-stroke: 1px; --sk-round: 0px;" in estampe and "--sk-font-label: var(--sk-font-mono)" in estampe
+
+
 @pytest.mark.parametrize("text", ['base = "autre"', "radius = 4", "base = 4", "[base]\nx = 1", "[[[", 'base = "orbite"\n[css]\nhtml = "x"'])
 def test_a_base_missing_or_unknown_a_table_and_a_text_that_is_no_toml_are_refused(text):
     assert refusal(lambda: style.parse(text))[:2] == (Kind.INVALID, "BAD_STYLE")

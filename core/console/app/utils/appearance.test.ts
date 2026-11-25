@@ -443,6 +443,17 @@ test("the curtain's field and alert read in both modes: the alert on the night a
 const pulledStyle = (word: string, values: Record<string, unknown> = {}, extra: Partial<PulledStyle> = {}): PulledStyle =>
   ({ word, name: "", state: "pulled", problem: "", base: "partition", values, ...extra }) as PulledStyle;
 
+test("the pixel style of Lanterne 8 bits is composed from the grammar as it is: a hard shadow of 4 px, mono capital titles, square panels", () => {
+  const lanterne = pulledStyle("lanterne", {
+    radius: 0, "panel-radius": 0, "title-size": 24, "title-weight": 700, "title-case": "uppercase", "font-ui": "JetBrains Mono", "font-display": "JetBrains Mono",
+    elevation: "hard", texture: "grid", "texture-size": 8, glass: false,
+  }, { base: "estampe" });
+  const head = styleHead("library:lanterne", [lanterne]);
+  assert.equal(head.style, "estampe");   // the base brings the one-pixel stroke, the square pills, the mono labels
+  for (const decl of ["--sk-elevation:4px 4px 0 0 var(--sk-cast);", "--sk-title-case:uppercase;", '--sk-font-display:"JetBrains Mono", ui-monospace, monospace;', "--sk-radius:0px;", "--sk-panel-radius:0px;", "--sk-glass:none;"]) assert.ok(head.vars.includes(decl), decl);
+  assert.match(head.vars, /--sk-backdrop:[^;]*8px 8px[^;]*var\(--sk-ground\);/);
+});
+
 test("a pulled style is chosen as library:<word>; one that vanished, was only offered, no longer reads or has no base of the console falls back to Orbite", () => {
   const here = [pulledStyle("sobre"), pulledStyle("offert", {}, { state: "to_pull" }), pulledStyle("casse", {}, { problem: "le fichier manque" }), pulledStyle("autre", {}, { base: "autre" })];
   assert.equal(isStyle("library:sobre", here), true);
