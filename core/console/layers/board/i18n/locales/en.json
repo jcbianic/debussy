@@ -55,6 +55,23 @@
       "paused": "paused",
       "queued": "{n} in line"
     },
+    "drain": {
+      "days": "≈ {n} d",
+      "hours": "≈ {n} h",
+      "hour": "{n} h",
+      "under": "< 1 h",
+      "zero": "0 h",
+      "unknown": "—",
+      "head": "Drain {value}",
+      "headUnknown": "Drain not estimated",
+      "cards": "{n} card | {n} cards",
+      "places": "{n} place | {n} places",
+      "median": "{value} per card (median of {exits})",
+      "exits": "{n} exit over 30 d | {n} exits over 30 d",
+      "few": "{exits}: not enough exits to estimate ({min}).",
+      "atLeast": "{n} exits at least",
+      "caveat": "Working time only: without the Director's wait, arrivals or returns. The calendar will be longer."
+    },
     "description": {
       "less": "Show less",
       "more": "Show more"

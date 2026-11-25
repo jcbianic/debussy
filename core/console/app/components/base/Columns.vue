@@ -2,7 +2,7 @@
 // The board in columns, as the brick gives them, for every page that draws a board's cards: each column carries its states, each state
 // its cards, each card what it is doing (its activity, ADR 0023), drawn by BaseCardTile. The Director moves no card: its handler
 // does (ADR 0065). The state a card is born in
-// offers the `start` slot, where the page puts its way to create one. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. An end state's head carries its `total`, its cards being only the first of its order: with `stateTo`, the page of the state's cards, it is the link « voir les N » (in the head of a column of one state, else of the state). A card is
+// offers the `start` slot, where the page puts its way to create one. The `drain` slot, only for a column whose board asks for its drain (`CardColumn.drain`, card 175), is where a page draws the time the column takes to empty, in its head before the limit; it is given the `column`. The `limit` slot is where a page draws what holds a state's cards back: in the head of a column that has one state, in the head of each state of one that has several. The cards whose state is not the board's are apart. An end state's head carries its `total`, its cards being only the first of its order: with `stateTo`, the page of the state's cards, it is the link « voir les N » (in the head of a column of one state, else of the state). A card is
 // folded to a line when the page says so (`folds`: all at once, a mother's sub-cards at once, or one by one; the order of precedence is `tileFolded`'s), or by default when its state says so (`fold`, the board's). The routes are the page's: `cardTo` names a card's page,
 // `sessionTo` a session's, by its id. The splits of the board (ADR 0069) are bands above the columns (BaseSplitBand), each from its first
 // to its last column, on the rows `splitRows` gives them; a band links her parent card's page, on the board named by `board`. In a column,
@@ -46,8 +46,8 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
                    :folded="splitFolded(folds, b.split.parent)" @fold="emit('foldSplit', b.split.parent, !splitFolded(folds, b.split.parent))" />
     <section v-for="col in columns" :key="col.id" class="columns__column" :data-test="`board-column-${col.id}`">
       <header class="columns__head">
-        <b>{{ col.label }}</b>
-        <span class="columns__head-end"><slot v-if="col.states.length === 1" name="limit" :state="col.states[0]!.state" /><NuxtLink v-if="stateTo && col.states.length === 1 && col.states[0]!.end && col.states[0]!.total > 0" :to="stateTo(col.states[0]!.state)" class="columns__see-all" :data-test="`board-state-all-${col.states[0]!.state}`">{{ $t('shell.columns.seeAll', { n: col.states[0]!.total }) }}</NuxtLink><span v-else class="num">{{ col.count }}</span></span>
+        <b :title="col.label">{{ col.label }}</b>
+        <span class="columns__head-end"><slot v-if="col.drain" name="drain" :column="col" /><slot v-if="col.states.length === 1" name="limit" :state="col.states[0]!.state" /><NuxtLink v-if="stateTo && col.states.length === 1 && col.states[0]!.end && col.states[0]!.total > 0" :to="stateTo(col.states[0]!.state)" class="columns__see-all" :data-test="`board-state-all-${col.states[0]!.state}`">{{ $t('shell.columns.seeAll', { n: col.states[0]!.total }) }}</NuxtLink><span v-else class="num">{{ col.count }}</span></span>
       </header>
       <BaseSplitGroup v-for="g in groupsOf(col)" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ board, id: g.parent })" :tone="toneOf(g.parent)">
         <template #default="{ placed: p }">

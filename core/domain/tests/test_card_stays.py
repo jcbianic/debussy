@@ -256,7 +256,7 @@ def test_an_unknown_board_is_not_found(world):
     assert e.value.kind == "not_found"
 
 
-def test_stays_reads_no_session(world, monkeypatch):
+def test_stays_reads_no_session_without_a_drain_column(world, monkeypatch):
     world.define("stays", BOARD)
     n = born(world, at(10, 9), "work")
     move(world, n, "build", at(10, 10))

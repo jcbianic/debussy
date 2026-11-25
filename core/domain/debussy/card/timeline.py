@@ -91,6 +91,12 @@ class Split:
         """The span less the Director's wait and the pause: work, jobs and system, the one definition of a net stay (ADR 0078, D2, D11)."""
         return self.work + self.job_run + self.job_queued + self.system
 
+    @property
+    def active(self) -> int:
+        """What the card's sessions did: work and jobs, with no `system` (a place awaited on the board is none of it): the drain's time
+        (card 175, ADR 0078, D11)."""
+        return self.work + self.job_run + self.job_queued
+
 
 @dataclass(frozen=True)
 class Row:

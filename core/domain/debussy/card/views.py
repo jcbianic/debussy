@@ -993,6 +993,24 @@ class StateStays(View):
         )
 
 
+class ColumnDrain(View):
+    """The time a column would take to empty (card 175, ADR 0078 D11): its `cards` (not archived, no parent card), its `exits` over the
+    last 30 days, the `median` of the active time of those passes (the work of its sessions, not the wait for the Director or a place),
+    the `places` where cards work at once, and `seconds`, the cards times the median over the places, None under 5 exits (0 for an
+    empty column). A floor, not a forecast."""
+
+    column: str
+    cards: int
+    exits: int
+    places: int
+    median: int | None = None
+    seconds: int | None = None
+
+    @classmethod
+    def of(cls, x: st.Drain) -> ColumnDrain:
+        return cls(column=x.column, cards=x.cards, exits=x.exits, places=x.places, median=x.median, seconds=x.seconds)
+
+
 class BoardStays(View):
     """The stays of a board, state by state, over the window [`since`, `until`), the 30 days before the read: every state that is not an
     end, in the board's order. `board_name`: what a person reads of the board."""
@@ -1002,6 +1020,7 @@ class BoardStays(View):
     since: str
     until: str
     states: list[StateStays]
+    drains: list[ColumnDrain] = []  # one per column that declares `drain`, in the board's order
 
 
 class BoardStats(View):
@@ -1079,6 +1098,7 @@ class CardColumn(View):
     states: list[CardsAtState]
     count: int = 0  # the cards at its states (the `total` of each), grouped or not, the parent cards standing here among them
     groups: list[SplitGroup] = []  # the splits drawn here, by parent card's number
+    drain: bool = False  # its board asks for its drain (`BoardStays.drains`, card 175)
 
 
 class TurnsView(View):

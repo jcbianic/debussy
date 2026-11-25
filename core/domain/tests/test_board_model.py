@@ -533,6 +533,8 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal('[[columns]]\nid = "c"\nstates = ["todo", "todo"]\n'), "todo est déjà dans la colonne c"),
         (minimal('[[columns]]\nid = "c"\nstates = []\n'), "todo n'est dans aucune"),
         (minimal('[[columns]]\nid = "c"\nstates = ["todo"]\n[[columns]]\nid = "c"\nstates = []\n'), "c est déclaré deux fois"),
+        (minimal('[[columns]]\nid = "c"\nstates = ["todo"]\ndrain = "yes"\n'), "columns[0].drain : true ou false"),
+        (minimal('[[columns]]\nid = "c"\nstates = ["todo"]\ndrain = 1\n'), "columns[0].drain : true ou false"),
         (minimal(TYPE + '[[types.artifacts]]\nid = "d"\n[[types.artifacts]]\nid = "d"\n'), "types[0].artifacts : d est déclaré deux fois"),
         (minimal('[[artifacts]]\nid = "d"\n'), "artifacts : se déclare dans un type de carte : [[types]] puis [[types.artifacts]]"),
         (minimal('[[decisions]]\nid = "d"\n'), "decisions : se déclare dans un type de carte : [[types]] puis [[types.decisions]]"),

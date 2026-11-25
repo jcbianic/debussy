@@ -13,10 +13,10 @@ const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], act
   activity: { ...quiet, ...activity }, awaited, waiting: [], outcome: "", title_provisional: false,
 });
 const COLUMNS: CardColumn[] = [
-  { id: "todo", label: "À faire", count: 1, groups: [], states: [
+  { id: "todo", label: "À faire", count: 1, groups: [], drain: true, states: [
     { state: "todo", label: "À faire", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1, "todo")] },
   ] },
-  { id: "work", label: "Travail", count: 1, groups: [], states: [
+  { id: "work", label: "Travail", count: 1, groups: [], drain: false, states: [
     { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(2, "doing")] },
     { state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [] },
   ] },
@@ -64,7 +64,7 @@ test("cards at a state the board does not declare are set apart, with their stat
 
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
-  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], states: [
+  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], drain: false, states: [
     { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1, "review", [validation], { word: "awaits" }), placed(2, "review")] },
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
@@ -128,7 +128,7 @@ test("the page draws what holds a state's cards back in the head of a column tha
 
 test("the verdict a tile offers is the page's to open: the columns relay it with the card's number", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
-  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, groups: [], states: [
+  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, groups: [], drain: false, states: [
     { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(7, "review", [validation], { word: "awaits" })] },
   ] }];
   const { find, emitted } = await mount(Columns, props({ columns }));
@@ -286,7 +286,7 @@ test("the halos of a column follow the rows of the bands, not the parents' numbe
 });
 
 test("a card shows the agent its activity names, as the page gives it, and a click on it emits the agent", async () => {
-  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
     placed(1, "todo", [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], { handler: "id-2", handler_name: "card-2", handler_agent: "satie" }),
   ] }] }];
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
@@ -299,7 +299,7 @@ test("a card shows the agent its activity names, as the page gives it, and a cli
 });
 
 test("an agent at work is at work on the cards it runs on, and silent on the others", async () => {
-  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
     placed(1, "todo", [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], { handler: "id-2", handler_name: "card-2", handler_agent: "ravel" }),
   ] }] }];
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
@@ -310,7 +310,7 @@ test("an agent at work is at work on the cards it runs on, and silent on the oth
 });
 
 test("the agents at work on a card are faces after its handler, those off the team link to their session, and a deposit's pill leads to its tab", async () => {
-  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 1, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 1, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
     placed(1, "todo", [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 3, deposited: [{ id: "plan", label: "Plan", count: 2 }],
       at_work: [{ agent: "satie", agent_name: "satie", session: "s-satie" }, { agent: "zz", agent_name: "Zoé", session: "s-zz" }] }),
   ] }] }];
@@ -325,4 +325,21 @@ test("the agents at work on a card are faces after its handler, those off the te
   (faces[0] as HTMLButtonElement).click();
   assert.deepEqual(emitted.agent, [["satie"]]);
   assert.equal(find(".cardtile__deposit")!.getAttribute("href"), "/cards/1?vue=plan");
+});
+
+test("the drain slot is drawn in the head of the columns that ask for it, before their limit, and in no other", async () => {
+  const wrapper = defineComponent({ render: () => h(Columns, props(), {
+    drain: (p: { column: CardColumn }) => h("i", { class: "slot-drain" }, p.column.id),
+    limit: (p: { state: string }) => h("i", { class: "slot-limit" }, p.state),
+  }) });
+  const { find, findAll } = await mount(wrapper);
+  assert.deepEqual(findAll(".slot-drain").map((e) => e.textContent), ["todo"]);
+  assert.equal(find("[data-test=board-column-work] header .slot-drain"), null);
+  const end = [...find("[data-test=board-column-todo] .columns__head-end")!.children].map((e) => e.className);
+  assert.deepEqual(end.slice(0, 2), ["slot-drain", "slot-limit"]);
+});
+
+test("a column's title carries its full name as a tooltip, for when its head cuts it short beside the drain and the limit", async () => {
+  const { find } = await mount(Columns, props());
+  assert.equal(find("[data-test=board-column-todo] header b")!.getAttribute("title"), "À faire");
 });

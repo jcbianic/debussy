@@ -142,6 +142,7 @@ from debussy.card.views import (
     CardsOnBoard,
     CardSplit,
     CardView,
+    ColumnDrain,
     Comment,
     Commented,
     CostFamily,
@@ -214,7 +215,7 @@ from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
-from debussy.session import Attachment, Sessions, SessionView, Told, Tree, check_files, with_files
+from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeNode, check_files, with_files
 from debussy.worksite import Changes, Worksites
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
@@ -1527,9 +1528,10 @@ class Cards:
         cycles, now = self._cycle_for(board), self._clock()
         since = shifted(now, -st.MONTH)
         with self._lock:
-            recent = [
-                c for c in self._store.listed(board=board, archived=None) if (c.state_at or c.created_at) >= shifted(now, -2 * st.MONTH)
-            ]
+            every = self._store.listed(board=board, archived=None)
+            mothers = set(self._store.children(c.id for c in every))  # a parent card counts for none of its sub-cards' work (ADR 0069)
+            recent = [c for c in every if (c.state_at or c.created_at) >= shifted(now, -2 * st.MONTH) and c.id not in mothers]
+            standing = Counter(c.state for c in every if c.archived_at is None and c.id not in mothers)  # whatever its age
             owners = [d.owner(c.id) for c in recent]
             journals, deposits = self._journals.of_each(owners), self._artifacts.of_each(owners)  # every card's at once, not one by one
             read = [(c, journals[d.owner(c.id)], deposits[d.owner(c.id)]) for c in recent]
@@ -1537,18 +1539,54 @@ class Cards:
             [st.Span(p.state, p.start, p.end, p.split.net, p.split.wait) for p in self._phases(c, journal, held, cycles, now)]
             for c, journal, held in read
         ]
+        asked = [(col.id, col.states) for col in cycles.columns if col.drain]
+        if asked:  # the drain counts what the sessions did: read for the cards that left a column of it in the window, no other
+            wanted = [set(states) for _, states in asked]
+            for i, (c, journal, held) in enumerate(read):
+                if any(st.passages(phases[i], states, now) for states in wanted):
+                    phases[i] = self._worked(c, journal, held, cycles, now)
         states = [x for x in cycles.cards.states if not x.end]
         limits = dict(cycles.cards.targets.stay)
         rows = st.stays(phases, [x.id for x in states], limits, now)
         label = {x.id: x.label for x in states}
         name = self._board_names([board]).get(board, board)
+        stock = {col: sum(standing[s] for s in held) for col, held in asked}
+        places = self._places(board, asked)
         return BoardStays(
             board=board,
             board_name=name,
             since=since,
             until=now,
             states=[StateStays.of(r, label[r.state]) for r in rows],
+            drains=[ColumnDrain.of(x) for x in st.drains(phases, asked, stock, now, places)],
         )
+
+    def _worked(
+        self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], cycles: Cycles | None, now: str
+    ) -> builtins.list[st.Span]:
+        """`c`'s phases as the stays read them, with the time its sessions were active in each (`Split.active`): its timeline told with
+        its runs and jobs, which the lock released lets `_work` read."""
+        nodes, jobs = self._work(self._reach(c.id).sessions)
+        t = tl.timeline(
+            journal,
+            self._runs(nodes, {}),
+            self._awaits(c, journal, held, cycles),
+            jobs=jobs,
+            end=c.archived_at or now,
+            live=c.archived_at is None,
+        )
+        return [st.Span(p.state, p.start, p.end, p.split.net, p.split.wait, p.split.active) for p in t.phases]
+
+    def _places(self, board: str, columns: Sequence[tuple[str, Sequence[str]]]) -> dict[str, int]:
+        """Where cards work at once in each column, at most (0: no limit): the capacity of its state, or the sum of its states', none
+        when one has no limit; and the board's, whichever is the least."""
+        by_state, whole = self._boards.state_capacity(board), self._boards.capacity(board)
+        out = {}
+        for column, states in columns:
+            caps = [by_state.get(s, 0) for s in states]
+            own = 0 if 0 in caps else sum(caps)
+            out[column] = min(x for x in (own, whole) if x) if own or whole else 0
+        return out
 
     def _missed(self, cards: Sequence[CardEntry], cycles: Cycles | None) -> dict[int, builtins.list[str]]:
         """What the pass judged over their targets, by card (`d.missed`), from the ledger alone; none on a board without targets. Under the lock."""
@@ -1823,6 +1861,7 @@ class Cards:
             CardColumn(
                 id=col.id,
                 label=col.label,
+                drain=col.drain,
                 states=[
                     CardsAtState(
                         state=s,
@@ -2800,21 +2839,32 @@ class Cards:
             )
         return agents
 
+    def _work(self, owned: Sequence[SessionView]) -> tuple[builtins.list[TreeNode], Sequence[Job]]:
+        """What the sessions `owned` did: their trees' sessions (with their runs) and the jobs those asked of the queue, live and ended.
+        The one way the timeline and the drain read the work, the lock released."""
+        nodes = [x for s in owned for x in self._sessions.tree(s.id).sessions]
+        return nodes, self._history([x.id for x in nodes])
+
+    @staticmethod
+    def _runs(nodes: Sequence[TreeNode], labels: Mapping[str, str]) -> builtins.list[tl.Run]:
+        """The runs of `nodes` as the timeline reads them, each session by `labels` (its own name when none is given)."""
+        runs: dict[tuple[str, int], tl.Run] = {}
+        for x in nodes:
+            for r in x.runs:
+                runs[(x.id, r.n)] = tl.Run(x.id, labels.get(x.id, x.name), r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
+        return builtins.list(runs.values())
+
     def _told(self, c: CardEntry, owned: Sequence[SessionView]) -> Timeline:
         """The card's timeline, told from the sessions that work for it."""
         with self._lock:
             journal, held = self._journal(c.id)
-        runs: dict[tuple[str, int], tl.Run] = {}
-        nodes = [x for s in owned for x in self._sessions.tree(s.id).sessions]
+        nodes, jobs = self._work(owned)
         labels = self._sessions.names([x.id for x in nodes])  # what a person reads of each, the lock released
-        for x in nodes:
-            for r in x.runs:
-                runs[(x.id, r.n)] = tl.Run(x.id, labels.get(x.id, x.name), r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
+        runs = self._runs(nodes, labels)
         cycles = self._cycles(c)
-        jobs = self._history([x.id for x in nodes])  # the queue, read with the lock released
         t = tl.timeline(
             journal,
-            list(runs.values()),
+            runs,
             self._awaits(c, journal, held, cycles),
             jobs=jobs,
             end=c.archived_at or self._clock(),
