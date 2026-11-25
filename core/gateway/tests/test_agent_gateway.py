@@ -301,7 +301,7 @@ def test_the_director_discusses_an_agent_with_the_instances_steward_in_threads_s
     r = client.post("/agents/air/discuss", json={"text": "Que penses-tu d'elle ?"})
     assert (r.status_code, r.json()["name"]) == (201, "agent-air")
     told = world.sessions.get("agent-air").messages[0].body
-    assert "Tu ne modifies rien" in told and "une carte du board conservatorium" in told  # read-only: an evolution is a card
+    assert "Tu ne modifies rien" in told and "conservatorium" not in told  # read-only: an evolution is a card
     assert client.post("/agents/air/discuss", json={"text": "bis", "new": True}).json()["name"] == "agent-air.2"
     assert client.post("/agents/air/discuss", json={"text": "re", "conversation": "agent-air"}).json()["name"] == "agent-air"
     page = client.get("/agents/air").json()

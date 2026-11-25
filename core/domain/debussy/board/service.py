@@ -1203,6 +1203,12 @@ class Boards:
         with self._lock:
             return {k: b.name for b in self._store.listed() if (k := f"board:{b.id}") in asked}
 
+    def own(self) -> str:
+        """The id of the instance's own board, the one whose active definition says `self = true`, or "" when none does (a definition
+        that no longer reads does not count): read from the ledger alone, under its lock, no file."""
+        with self._lock:
+            return next((b.id for b in self._store.listed() if _is_self(b.definition)), "")
+
     def rules(self, board: str) -> Rules:
         """The board's rules, its active definition read once from the ledger alone (no file, nothing started): `cards` judges a card
         on its facts. A board whose file its Board Steward still writes is not there yet, and says so; refused when its definition
@@ -1376,13 +1382,13 @@ class Boards:
         board is the instance's own. Read in the ledger, under its lock."""
         if not x.is_self:
             return
-        for other in self._store.listed():
-            if other.id != id and _is_self(other.definition):
-                raise invalid(
-                    "SELF",
-                    f"les boards {other.id} et {id} se disent tous deux « self » : un seul board est celui de l'instance elle-même"
-                    f" ; retirez self = true de l'un des deux (boards/{id}.toml ou boards/{other.id}.toml)",
-                )
+        other = next((b.id for b in self._store.listed() if b.id != id and _is_self(b.definition)), "")
+        if other:
+            raise invalid(
+                "SELF",
+                f"les boards {other} et {id} se disent tous deux « self » : un seul board est celui de l'instance elle-même"
+                f" ; retirez self = true de l'un des deux (boards/{id}.toml ou boards/{other}.toml)",
+            )
 
     @staticmethod
     def _without_model(b: BoardEntry) -> str:
