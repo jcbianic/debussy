@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One avatar of the catalogue as a card: its image, its state, its source and a mark when its source holds another image. Presenter.
+// One avatar of the catalogue as a tile: its image, its state, its source and a mark when its source holds another image. Presenter.
 import type { AvatarView } from "../../utils/library";
 
 defineProps<{ avatar: AvatarView; busy?: boolean }>();
