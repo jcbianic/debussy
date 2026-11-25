@@ -413,6 +413,10 @@
       "manage": "Sources and updates are managed on the {link} page."
     },
     "libraryAvatars": {
+      "crumb": "Breadcrumb",
+      "collections": "Collections",
+      "open": "Open the collection {name}",
+      "count": "{n} avatar | {n} avatars",
       "loose": "Outside any collection",
       "allPulled": "all already pulled",
       "pullCollection": "Pull the collection ({n})",

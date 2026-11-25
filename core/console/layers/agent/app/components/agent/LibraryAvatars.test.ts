@@ -42,18 +42,31 @@ const grouped = [
   { name: "logo.png", source: "acme/s", state: "offered", version: "", update: "", collection: "" },
 ] as AvatarView[];
 
-test("avatars are grouped by collection under a title, those of none last under « Hors collection »", async () => {
-  const { findAll } = await mount(LibraryAvatars, { avatars: grouped });
-  const groups = findAll("[data-test=library-collection]");
-  assert.equal(groups.length, 3);
-  assert.match(groups[0]!.querySelector("[data-test=library-collection-title]")!.textContent!, /musiciens/);
-  assert.equal(groups[0]!.querySelectorAll("[data-test=library-avatar]").length, 3);
-  assert.match(groups[1]!.querySelector("[data-test=library-collection-title]")!.textContent!, /robots/);
-  assert.match(groups[2]!.querySelector("[data-test=library-collection-title]")!.textContent!, /Hors collection/);
-  assert.equal(groups[2]!.querySelector("[data-test=library-collection-pull]"), null, "no collection to pull outside any");
+test("the first level is one card per collection: its name, its count and a preview of its first portraits; the loose ones follow as avatars under « Hors collection »", async () => {
+  const { findAll, find } = await mount(LibraryAvatars, { avatars: grouped });
+  const cards = findAll("[data-test=library-collection]");
+  assert.equal(cards.length, 2);
+  assert.match(cards[0]!.querySelector("[data-test=library-collection-title]")!.textContent!, /musiciens/);
+  assert.match(cards[0]!.querySelector("[data-test=library-collection-count]")!.textContent!, /3 avatars/);
+  assert.match(cards[1]!.querySelector("[data-test=library-collection-count]")!.textContent!, /1 avatar\b(?!s)/);
+  assert.deepEqual([...cards[0]!.querySelectorAll("[data-test=library-collection-preview] img")].map((i) => i.getAttribute("src")), ["/api/avatars/bach.png", "/api/avatars/liszt.png/upstream", "/api/avatars/chopin.png/upstream"]);
+  assert.match(find("[data-test=library-loose-title]")!.textContent!, /Hors collection/);
+  assert.equal(findAll("[data-test=library-avatar]").length, 1, "only the loose one is an avatar card at this level");
 });
 
-test("a collection is pulled whole by its name, the button counting what the instance lacks", async () => {
+test("the preview holds the first four portraits at most", async () => {
+  const many = Array.from({ length: 6 }, (_, n) => ({ name: `a${n}.png`, source: "s", state: "pulled", version: "v", update: "", collection: "c" })) as AvatarView[];
+  const { findAll, find } = await mount(LibraryAvatars, { avatars: many });
+  assert.equal(findAll("[data-test=library-collection-preview] img").length, 4);
+  assert.match(find("[data-test=library-collection-count]")!.textContent!, /6 avatars/);
+});
+
+test("with no collection, the loose avatars have no title", async () => {
+  const { find } = await mount(LibraryAvatars, { avatars });
+  assert.equal(find("[data-test=library-loose-title]"), null);
+});
+
+test("a collection is pulled whole from its card, the button counting what the instance lacks", async () => {
   const { findAll, emitted } = await mount(LibraryAvatars, { avatars: grouped });
   const button = findAll("[data-test=library-collection-pull]")[0] as HTMLButtonElement;
   assert.match(button.textContent!, /Tirer la collection \(2\)/);
@@ -62,12 +75,29 @@ test("a collection is pulled whole by its name, the button counting what the ins
 });
 
 test("a collection already pulled disables its button and says why", async () => {
-  const { findAll, find, emitted } = await mount(LibraryAvatars, { avatars: grouped });
-  const button = findAll("[data-test=library-collection-pull]")[1] as HTMLButtonElement;
+  const { findAll, emitted } = await mount(LibraryAvatars, { avatars: grouped });
+  const card = findAll("[data-test=library-collection]")[1]!;
+  const button = card.querySelector("[data-test=library-collection-pull]") as HTMLButtonElement;
   assert.equal(button.disabled, true);
   assert.match(button.textContent!, /Tirer la collection \(0\)/);
-  assert.match(findAll("[data-test=library-collection]")[1]!.querySelector("[data-test=library-collection-why]")!.textContent!, /tous déjà tirés/);
+  assert.match(card.querySelector("[data-test=library-collection-why]")!.textContent!, /tous déjà tirés/);
   button.click();
   assert.equal(emitted["pull-collection"], undefined);
-  assert.equal(find("[data-test=library-collection-why]")!.closest("[data-test=library-collection]"), findAll("[data-test=library-collection]")[1]);
+});
+
+test("entering a collection lists its avatars, pulled one by one or whole, and the way back leads to the collections", async () => {
+  const { findAll, find, emitted } = await mount(LibraryAvatars, { avatars: grouped });
+  (findAll("[data-test=library-collection-enter]")[0] as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(find("[data-test=library-collection]"), null);
+  assert.match(find("[data-test=library-collection-open] [data-test=library-collection-title]")!.textContent!, /musiciens/);
+  assert.equal(findAll("[data-test=library-avatar]").length, 3);
+  assert.equal(find("[data-test=library-loose-title]"), null, "the loose ones are the first level's");
+  assert.match(find("[data-test=library-collection-pull]")!.textContent!, /Tirer la collection \(2\)/);
+  (findAll("[data-test=library-avatar-pull]")[0] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.pull, [["liszt.png"]]);
+  (find("[data-test=library-collection-back]") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(findAll("[data-test=library-collection]").length, 2);
+  assert.equal(find("[data-test=library-collection-open]"), null);
 });
