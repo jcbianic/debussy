@@ -15,21 +15,21 @@ async function type(field: Element | null, value: string) {
 test("with no login set, the key typed is handed over trimmed, and not before there is one", async () => {
   const { find, emitted } = await mount(Door, { asks: "key", sending: false, failure: "" });
   const give = find("[data-test=director-give]") as HTMLButtonElement;
-  assert.equal(give.disabled, true);
+  assert.equal(give.disabled, false);   // never disabled: an empty send puts the focus on the field
   assert.equal(find("[data-test=director-name]"), null);
   await type(find("[data-test=director-key-input]"), "  la-clé ");
-  assert.equal(give.disabled, false);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.give, [[{ key: "la-clé" }]]);
 });
 
 test("once a login is set, it asks the name and the password, the password as typed", async () => {
   const { find, emitted } = await mount(Door, { asks: "login", sending: false, failure: "" });
-  const give = find("[data-test=director-give]") as HTMLButtonElement;
   assert.equal(find("[data-test=director-key-input]"), null);
   assert.equal(find("[data-test=director-name]")!.getAttribute("autocomplete"), "username");   // the browser may keep them
   await type(find("[data-test=director-name]"), " jc ");
-  assert.equal(give.disabled, true);   // a name alone opens nothing
+  find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.equal(emitted.give, undefined);   // a name alone opens nothing
+  assert.equal(document.activeElement, find("[data-test=director-password]"));
   await type(find("[data-test=director-password]"), " un mot de passe ");
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.give, [[{ name: "jc", password: " un mot de passe " }]]);
@@ -78,4 +78,53 @@ test("no text of the door says it protects or secures anything (ADR 0027, D5)", 
     assert.equal(door.hintLogin, undefined);
     for (const text of Object.values<string>(door)) assert.doesNotMatch(text, /prot[èe]g|s[ée]cur|protect|secur/i);
   }
+});
+
+const submit = (find: (s: string) => Element | null) => find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+
+test("the focus is on the first field as soon as the door is drawn", async () => {
+  const login = await mount(Door, { asks: "login", sending: false, failure: "" });
+  assert.equal(document.activeElement, login.find("[data-test=director-name]"));
+  login.unmount();
+  const key = await mount(Door, { asks: "key", sending: false, failure: "" });
+  assert.equal(document.activeElement, key.find("[data-test=director-key-input]"));
+  key.unmount();
+});
+
+test("an empty send hands nothing over and puts the focus on the first empty field", async () => {
+  const { find, emitted } = await mount(Door, { asks: "login", sending: false, failure: "" });
+  submit(find);
+  assert.equal(emitted.give, undefined);
+  assert.equal(document.activeElement, find("[data-test=director-name]"));
+  await type(find("[data-test=director-name]"), "jc");
+  submit(find);
+  assert.equal(emitted.give, undefined);
+  assert.equal(document.activeElement, find("[data-test=director-password]"));
+  const key = await mount(Door, { asks: "key", sending: false, failure: "" });
+  submit(key.find);
+  assert.equal(key.emitted.give, undefined);
+  assert.equal(document.activeElement, key.find("[data-test=director-key-input]"));
+});
+
+test("after a refusal the focus is on the password, its text selected, the error pointed at, the name kept", async () => {
+  const { find, set } = await mount(Door, { asks: "login", sending: false, failure: "" });
+  await type(find("[data-test=director-name]"), "jc");
+  await type(find("[data-test=director-password]"), "pas le bon");
+  (find("[data-test=director-name]") as HTMLInputElement).focus();
+  const password = find("[data-test=director-password]") as HTMLInputElement;
+  assert.equal(password.getAttribute("aria-invalid"), null);
+  await set({ failure: "WRONG_LOGIN: non" });
+  assert.equal(document.activeElement, password);
+  assert.equal(password.selectionStart, 0);
+  assert.equal(password.selectionEnd, "pas le bon".length);
+  assert.equal(password.getAttribute("aria-invalid"), "true");
+  assert.equal(password.getAttribute("aria-describedby"), find("[role=alert]")!.id);
+  assert.equal((find("[data-test=director-name]") as HTMLInputElement).value, "jc");
+});
+
+test("while sending, the button says it is opening", async () => {
+  const { find, set } = await mount(Door, { asks: "login", sending: false, failure: "" });
+  assert.equal(find("[data-test=director-give]")!.textContent!.trim(), "Ouvrir la console");
+  await set({ sending: true });
+  assert.equal(find("[data-test=director-give]")!.textContent!.trim(), "Ouverture…");
 });

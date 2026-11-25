@@ -198,10 +198,20 @@ test("the door asks the Director's login, and the key no more", EACH, async () =
   await hydrated();
   await page.locator("[data-test=director-name]").waitFor();
   assert.equal(await page.locator("[data-test=director-key-input]").count(), 0);
+  const posts = [];
+  const onRequest = (r) => r.method() === "POST" && r.url().endsWith("/api/director") && posts.push(r.url());
+  page.on("request", onRequest);
   await page.fill("[data-test=director-name]", "jc");
+  await page.click("[data-test=director-give]");   // the password is empty: nothing is sent, the focus goes to it
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
+  assert.equal(posts.length, 0);
   await page.fill("[data-test=director-password]", "pas le bon");
   await page.click("[data-test=director-give]");
   await page.locator("[role=alert]", { hasText: "identifiant ou mot de passe incorrect" }).waitFor();   // after a pause
+  page.off("request", onRequest);
+  assert.equal(posts.length, 1);
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
+  assert.equal(await page.inputValue("[data-test=director-name]"), "jc");
   await page.fill("[data-test=director-password]", "un mot de passe");
   await page.click("[data-test=director-give]");
   await page.waitForURL(/\/observability\/sessions$/);

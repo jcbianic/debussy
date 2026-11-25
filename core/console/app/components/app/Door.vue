@@ -10,10 +10,29 @@ const id = useId();
 const key = ref("");
 const name = ref("");
 const password = ref("");
-const ready = computed(() => (props.asks === "login" ? !!name.value.trim() && !!password.value : !!key.value.trim()));
-function give() {
-  if (ready.value) emit("give", props.asks === "login" ? { name: name.value.trim(), password: password.value } : { key: key.value.trim() });
+const nameField = useTemplateRef<HTMLInputElement>("nameField");
+const passwordField = useTemplateRef<HTMLInputElement>("passwordField");
+const keyField = useTemplateRef<HTMLInputElement>("keyField");
+const login = computed(() => props.asks === "login");
+// The first field still empty, else the one that holds the secret: where the focus goes.
+function emptyField() {
+  if (!login.value) return keyField.value;
+  return !name.value.trim() ? nameField.value : passwordField.value;
 }
+const secret = () => (login.value ? passwordField.value : keyField.value);
+function give() {
+  const ready = login.value ? !!name.value.trim() && !!password.value : !!key.value.trim();
+  if (!ready) return emptyField()?.focus();   // the button is never disabled: the browser may still fill the fields
+  emit("give", login.value ? { name: name.value.trim(), password: password.value } : { key: key.value.trim() });
+}
+onMounted(() => (login.value ? nameField.value : keyField.value)?.focus());
+watch(() => props.failure, async (failure) => {
+  if (!failure) return;
+  await nextTick();
+  const field = secret();
+  field?.focus();
+  field?.select();
+});
 </script>
 
 <template>
@@ -27,17 +46,17 @@ function give() {
     <template v-if="asks === 'login'">
       <div class="door__field">
         <label class="door__label" :for="`${id}-name`">{{ $t('shell.door.name') }}</label>
-        <input :id="`${id}-name`" v-model="name" class="door__input" name="name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" data-test="director-name">
+        <input :id="`${id}-name`" ref="nameField" v-model="name" class="door__input" name="name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" data-test="director-name">
       </div>
       <div class="door__field">
         <label class="door__label" :for="`${id}-password`">{{ $t('shell.door.password') }}</label>
-        <input :id="`${id}-password`" v-model="password" class="door__input" name="password" type="password" autocomplete="current-password" data-test="director-password">
+        <input :id="`${id}-password`" ref="passwordField" v-model="password" :aria-invalid="failure ? true : undefined" :aria-describedby="failure ? `${id}-error` : undefined" class="door__input" name="password" type="password" autocomplete="current-password" data-test="director-password">
       </div>
     </template>
     <div v-else class="door__field">
       <label class="door__label" :for="`${id}-key`">{{ $t('shell.door.key') }}</label>
-      <input :id="`${id}-key`" v-model="key" class="door__input" name="key" type="password" autocomplete="off" data-test="director-key-input">
+      <input :id="`${id}-key`" ref="keyField" v-model="key" :aria-invalid="failure ? true : undefined" :aria-describedby="failure ? `${id}-error` : undefined" class="door__input" name="key" type="password" autocomplete="off" data-test="director-key-input">
     </div>
-    <UButton class="door__give" type="submit" :label="$t('shell.door.open')" :loading="sending" :disabled="!ready" data-test="director-give" />
+    <UButton class="door__give" type="submit" :label="sending ? $t('shell.door.opening') : $t('shell.door.open')" :loading="sending" data-test="director-give" />
   </form>
 </template>
