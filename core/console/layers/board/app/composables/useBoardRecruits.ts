@@ -43,7 +43,10 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   };
 
   const agent = ref("");   // the recruit whose panel is open; "": none
+  const tab = ref<BoardAgentTab>("work");   // what the panel shows: what the agent does, or the conversation with it
   const open = computed({ get: () => !!agent.value, set: (v: boolean) => { if (!v) agent.value = ""; } });
+  // A panel closed reads the recruits again: what was said in it changes who waits for the Director, which decides the tab the next opening takes.
+  watch(agent, (now, was) => { if (was && !now) void recruited.refresh(); });
   const picked = ref("");   // a conversation's name; "": the agent's default
   const fresh = ref(false);   // a new conversation being begun
   const message = ref("");
@@ -67,7 +70,9 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const { read, chat } = useBoardSessionChat(id, "board-recruit");
 
   /** Open the panel on a recruit, at its default conversation. */
-  const show = (who: string) => { picked.value = ""; fresh.value = false; message.value = ""; agent.value = who; };
+  const show = (who: string) => { picked.value = ""; fresh.value = false; message.value = ""; agent.value = who; tab.value = boardAgentTab(recruits.value.find((r) => r.agent === who) ?? { awaits: false }); };
+  /** Open the panel on the conversation, whatever the agent waits on. */
+  const talk = (who: string) => { show(who); tab.value = "talk"; };
   const pick = (name: string) => { picked.value = name; fresh.value = false; };
   const begin = () => { fresh.value = true; };
   /** Say what is written to the conversation aimed at, then read the agent again: a conversation born by it is the one shown. */
@@ -86,5 +91,5 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
     await api.annotateSteward(session.value.id, title);
     await Promise.all([reload(), read.refresh()]);
   });
-  return { retitling, retitle, recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: recruited.then(() => undefined), open, agent, title, context, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
+  return { retitling, retitle, recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: recruited.then(() => undefined), open, agent, tab, talk, title, context, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
 }

@@ -113,6 +113,9 @@ export type BoardAgentWork = Schemas["AgentWork"];
 
 /** How many cards the peek lists before « et N autres »: the peek is a glance, the panel holds the rest. */
 export const BOARD_PEEK_CARDS = 5;
+/** The tab a recruit's panel opens on: its conversation when it waits for the Director, what it does otherwise (card 171). */
+export type BoardAgentTab = "work" | "talk";
+export const boardAgentTab = (r: Pick<BoardRecruit, "awaits">): BoardAgentTab => (r.awaits ? "talk" : "work");
 export const boardPeekCards = <C>(cards: readonly C[]) => ({ shown: cards.slice(0, BOARD_PEEK_CARDS), rest: Math.max(0, cards.length - BOARD_PEEK_CARDS) });
 
 /** What an agent is doing on the board: `working` when it has a session at work for it (`Stewards.at_work`, the brick's), else `quiet`;

@@ -4937,9 +4937,12 @@ test("a board's team is in its header: the steward's pill, five faces with their
   await peek.waitFor();
   assert.match(await peek.innerText(), /SATIE/);
   assert.equal(await peek.locator("[data-test=peek-page]").getAttribute("href"), `/agents/${satieId}`);
-  // a face opens the conversation with its agent
+  // a face opens the agent's panel on « En cours » (it waits for nobody yet); « Conversation » is one tab away (card 171)
   await faces.first().click();
   const panel = page.locator("[role=dialog][data-state=open]");   // the team's popover, closed, may linger as it goes
+  await panel.locator("[data-test=agent-work]").waitFor();
+  assert.equal(await panel.locator("[data-test=talk-start]").count(), 0);
+  await panel.locator("[data-test=agent-tabs] button", { hasText: "Conversation" }).click();
   await panel.locator("[data-test=talk-start]").waitFor();
   await panel.getByText("SATIE · Équipe", { exact: true }).first().waitFor();   // who, and where
   assert.equal((await panel.locator("[data-test=talk-context]").innerText()).trim(), "Voit les cartes et l'équipe du board · lecture seule déclarée");   // the brick's word
@@ -4953,7 +4956,7 @@ test("a board's team is in its header: the steward's pill, five faces with their
   await page.locator("h1.page-title").click();
   await page.keyboard.press("e");
   await team.waitFor();
-  await team.locator("[data-test=board-recruit]", { hasText: "SATIE" }).locator("[data-test=board-recruit-talk]").click();
+  await team.locator("[data-test=board-recruit]", { hasText: "SATIE" }).locator("[data-test=board-recruit-talk]").click();   // it answered and waits for the Director: the panel opens on « Conversation »
   await panel.locator("[data-test=chat]").getByText("Où en sont tes états ?").first().waitFor();
   assert.equal(await panel.locator("[data-test=talk-pick] button").count(), 2);   // « talk-equipe-satie » and « Nouvelle conversation »
   await page.keyboard.press("Escape");

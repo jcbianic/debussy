@@ -806,6 +806,25 @@
         "toPull": "to pull",
         "unknown": "unknown"
       }
+    },
+    "agentPanel": {
+      "label": "Panel view",
+      "work": "At work",
+      "talk": "Conversation",
+      "close": "Close"
+    },
+    "agentWork": {
+      "page": "Its page",
+      "working": "At work",
+      "silent": "Silent",
+      "talk": "Conversation",
+      "delegated": "by delegation",
+      "awaits": "your turn",
+      "since": "for {for}",
+      "card": "Card {n}",
+      "empty": "No session running on this board",
+      "write": "Write to it",
+      "elsewhere": "{n} other elsewhere | {n} others elsewhere"
     }
   }
 }
