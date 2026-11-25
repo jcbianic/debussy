@@ -4998,7 +4998,7 @@ test("a board of seven agents: five faces and « +1 », a peek with the card, «
   assert.match(await line.innerText(), /Une carte qui travaille/);
   // the line leads to the session's page
   await line.locator("[data-test=work-session]").click();
-  await page.waitForURL(/\/observability\/sessions\/[a-z0-9]+$/);
+  await page.waitForURL(/\/observability\/sessions\/[0-9a-f-]{36}$/);
   // back: an agent that answered waits for the Director, and its panel opens on « Conversation »
   await page.goBack();
   await hydrated();
