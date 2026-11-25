@@ -7,10 +7,10 @@
 // utils/curtain.ts and assets/css/components/curtain.css (the layout's cold-start template draws the same, without Vue).
 import scene from "../../assets/brand/clair-de-lune.svg.txt?raw";
 
-const props = defineProps<{ state: "up" | "down" | "failed" }>();
+const props = defineProps<{ state: "up" | "down" | "failed"; status?: string }>();
 defineEmits<{ retry: [] }>();
 const { t } = useI18n();
-const html = computed(() => curtainHtml(scene, { status: t('shell.curtain.restarting'), slow: t('shell.curtain.slow') }));
+const html = computed(() => curtainHtml(scene, { status: props.status ?? t('shell.curtain.restarting'), slow: t('shell.curtain.slow') }));
 const failed = useTemplateRef<HTMLElement>("failed");
 // The cartouche exists once the page is drawn: the focus waits for it (at mount, or when the wait turns into a failure).
 watch(() => props.state, async (state) => {

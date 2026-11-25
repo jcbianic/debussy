@@ -565,6 +565,7 @@
       "failed": "Debussy ne répond pas.",
       "retry": "Réessayer",
       "restarting": "Debussy redémarre…",
+      "starting": "Debussy démarre…",
       "slow": "C'est plus long que d'habitude…"
     },
     "owner": {

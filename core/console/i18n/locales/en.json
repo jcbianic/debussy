@@ -565,6 +565,7 @@
       "failed": "Debussy does not answer.",
       "retry": "Try again",
       "restarting": "Debussy is restarting…",
+      "starting": "Debussy is starting…",
       "slow": "It takes longer than usual…"
     },
     "owner": {

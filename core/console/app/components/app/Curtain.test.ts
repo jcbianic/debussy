@@ -58,3 +58,8 @@ test("down and failed: no door cartouche", async () => {
     unmount();
   }
 });
+
+test("down: a status of its own replaces the restart's, for whoever draws it", async () => {
+  const { find } = await mount(Curtain, { state: "down", status: "Debussy démarre…" });
+  assert.equal(find("[data-test=curtain] .curtain__status")!.textContent, "Debussy démarre…");
+});

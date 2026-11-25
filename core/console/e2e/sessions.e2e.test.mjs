@@ -219,6 +219,25 @@ test("the door asks the Director's login, and the key no more", EACH, async () =
   errors.splice(before).forEach((e) => assert.match(e, /401/));   // the wrong password, which the browser said
 });
 
+test("the door with no gateway behind it: the scene says it does not answer, never a form, and « Réessayer » opens the door once it does", EACH, async () => {
+  const context = await browser.newContext();   // no cookie: this browser has no session
+  const visit = await context.newPage();
+  const refuse = (route) => route.abort("connectionrefused");
+  await visit.route("**/api/director", refuse);
+  await visit.goto(`${BASE}/`);   // drawn in the browser, which cannot ask whether it has a session: the page draws itself
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await visit.evaluate(() => window.useNuxtApp().$router.push("/login?then=%2Fobservability%2Fsessions"));   // the door was never read here: the browser asks, and no one answers
+  await visit.locator("[data-test=curtain-failed]").waitFor();
+  assert.equal(await visit.locator("[data-test=director-door]").count(), 0, "no form that cannot succeed");
+  assert.equal(await visit.locator("[data-test=director-key-input]").count(), 0, "and not the key's by default");
+  await visit.unroute("**/api/director", refuse);
+  await visit.click("[data-test=curtain-retry]");
+  await visit.locator("[data-test=director-door]").waitFor();
+  assert.equal(await visit.locator("[data-test=curtain-failed]").count(), 0);
+  assert.equal(await visit.locator("[data-test=director-name]").count(), 1, "the login is asked, as the gateway said");
+  await context.close();
+});
+
 test("the instance's language is the page's for a browser with no cookie, a cookie keeps its own, and a reload changes it without a restart", EACH, async () => {
   const file = join(instance, "debussy.toml");
   const written = readFileSync(file, "utf8");
