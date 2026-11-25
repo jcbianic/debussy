@@ -112,7 +112,15 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
     world.assignments.tell(AssignmentTell(name="talk-1", text="salut", birth=Birth(role="card-handler", owner="director", thread="talk")))
     session = world.sessions.tell(Tell(name="s", text="salut", start=Start(cwd="/w"))).session
     job = world.queue.submit(["make"], "/w", DIRECTOR)
-    ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session, "jobs": str(job.id), "recruits": "card-handler", "servers": "app"}
+    ids = {
+        "boards": "b",
+        "board": "b",
+        "cards": str(card.id),
+        "sessions": session,
+        "jobs": str(job.id),
+        "recruits": "card-handler",
+        "servers": "app",
+    }
     polled = polled_routes()
     assert len(polled) >= 15 and set(TOUCHING) <= polled, sorted(set(TOUCHING) - polled)
     touched = {}
