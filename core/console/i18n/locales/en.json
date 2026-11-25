@@ -93,12 +93,12 @@
     },
     "door": {
       "title": "Debussy",
-      "hintKey": "The console opens only to the Director, who presents their key for a day: the link that {start} prints gives it, or paste it here. A username and a password replace it: {password}",
-      "hintLogin": "The console opens only to the Director, for a day.",
+      "hintKey": "The link from {start} gives it.",
       "name": "Username",
       "password": "Password",
       "key": "Director's key",
       "open": "Open the console",
+      "opening": "Opening…",
       "tab": "Sign in · Debussy"
     },
     "header": {
@@ -565,6 +565,7 @@
       "failed": "Debussy does not answer.",
       "retry": "Try again",
       "restarting": "Debussy is restarting…",
+      "starting": "Debussy is starting…",
       "slow": "It takes longer than usual…"
     },
     "owner": {

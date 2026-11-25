@@ -11,3 +11,10 @@ export function directorKeyOf(hash: string): string {
 export function directorReturn(then: unknown): string {
   return typeof then === "string" && /^\/(?![/\\])/.test(then) && !then.startsWith("/login") ? then : "/";
 }
+
+/** The curtain the door is drawn on: a retry under way waits (`down`); else a reading of /api/director that did not get through is
+ *  `failed` at once, with « Réessayer », since a form could not succeed; else the console's reach, or `up`. */
+export function doorCurtain(reach: "up" | "down" | "failed", readFailed: boolean, retrying: boolean): "up" | "down" | "failed" {
+  if (retrying) return "down";
+  return readFailed ? "failed" : reach;
+}

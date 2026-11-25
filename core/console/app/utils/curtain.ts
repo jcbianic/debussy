@@ -19,3 +19,12 @@ export function curtainHtml(scene: string, words: { status: string; slow: string
     "</div>",
   ].join("");
 }
+
+/** The scene drawn by Vue takes over from the cold-start template's: its animations take the oldest `startTime` the template's had
+ *  (none started: nothing changes), so that the moon does not start again. Pure: it is given the animations, it reads no global. */
+export function carryAnimations(from: { startTime: number | null }[], to: { startTime: number | null }[]): void {
+  const started = from.map((a) => a.startTime).filter((t): t is number => t !== null);
+  if (!started.length) return;
+  const oldest = Math.min(...started);
+  for (const a of to) a.startTime = oldest;
+}

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { h } from "vue";
 import { mount } from "../../../test/mount.ts";
 import Curtain from "./Curtain.vue";
 
@@ -38,4 +39,27 @@ test("failed: the button has the focus, on mount and when the wait turns into a 
   await later.set({ state: "failed" });
   assert.ok(document.activeElement === later.find("[data-test=curtain-retry]"), "focus on Réessayer after the failure");
   later.unmount();
+});
+
+test("up: the scene runs and the slot is drawn in the door's cartouche, with no failure and no button of its own", async () => {
+  const { find } = await mount(Curtain, { state: "up" }, { default: () => h("input", { "data-test": "in" }) });
+  assert.equal(find(".curtain-host")!.getAttribute("data-state"), "up");
+  assert.ok(find("[data-test=curtain] .curtain__world"));
+  assert.ok(find(".curtain__cartouche.curtain-door [data-test=in]"));
+  assert.equal(find(".curtain-failed"), null);
+  assert.equal(find("[data-test=curtain-failed]"), null);
+  assert.equal(find("button"), null);
+});
+
+test("down and failed: no door cartouche", async () => {
+  for (const state of ["down", "failed"] as const) {
+    const { find, unmount } = await mount(Curtain, { state });
+    assert.equal(find(".curtain-door"), null);
+    unmount();
+  }
+});
+
+test("down: a status of its own replaces the restart's, for whoever draws it", async () => {
+  const { find } = await mount(Curtain, { state: "down", status: "Debussy démarre…" });
+  assert.equal(find("[data-test=curtain] .curtain__status")!.textContent, "Debussy démarre…");
 });

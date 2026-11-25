@@ -1,18 +1,26 @@
 <script setup lang="ts">
 // The console's door (ADR 0027): the Director's login once they have set it (`debussy director password`), else their key, typed here
 // or brought by the link `debussy start` prints (/login#<key>), is given to the gateway, which sets the cookie of a session of a day;
-// then the page that was asked for. Outside the shell: its header and sidebar read the gateway, which answers nobody else.
+// then the page that was asked for. Drawn on the curtain's scene (card 178). Outside the shell: its header and sidebar read the gateway, which answers nobody else.
 import type { Schemas } from "~/utils/gateway.gen";
 
-definePageMeta({ layout: false });
+definePageMeta({ layout: "door" });
 const { t } = useI18n();
 useHead({ title: () => t("shell.door.tab") });
 useAppearance();   // the palette and the style remembered, as the shell would set them
 const route = useRoute();
 const tongue = useTongue();
 const gateway = useGateway();
-const { data: door } = await useAsyncData("director", () => gateway<Schemas["Director"]>("/api/director"));
+const { data: door, error: unread, refresh } = await useAsyncData("director", () => gateway<Schemas["Director"]>("/api/director"));
 const asks = computed(() => door.value?.asks ?? "key");
+// Without a gateway there is no form that could succeed: the scene says so, and « Réessayer » reads /api/director again (card 178).
+const reach = useReachable();
+const retrying = ref(false);
+const curtain = computed(() => doorCurtain(reach.state.value, !!unread.value, retrying.value));
+async function retry() {
+  retrying.value = true;
+  try { await refresh(); } finally { retrying.value = false; }
+}
 const sending = ref(false);
 const failure = ref("");
 
@@ -31,10 +39,12 @@ async function give(opening: Schemas["Opening"]) {
 
 onMounted(() => {
   const key = directorKeyOf(window.location.hash);
-  if (key && asks.value === "key") give({ key });
+  if (key && !unread.value && asks.value === "key") give({ key });
 });
 </script>
 
 <template>
-  <AppDoor :asks="asks" :sending="sending" :failure="failure" @give="give" />
+  <AppCurtain :state="curtain" :status="t('shell.curtain.starting')" @retry="retry">
+    <AppDoor :asks="asks" :sending="sending" :failure="failure" @give="give" />
+  </AppCurtain>
 </template>

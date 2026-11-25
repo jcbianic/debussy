@@ -282,13 +282,13 @@ function curtainRoles(mode: string) {
     assert.ok(value, `${selector}: --sk-curtain-${name} is a fixed colour`);
     return value;
   };
-  return Object.fromEntries(["night", "haze", "ink", "shine", "moon", "accent", "star", "sea", "word", "status"].map((n) => [n, role(n)]));
+  return Object.fromEntries(["night", "haze", "ink", "shine", "moon", "accent", "star", "sea", "word", "status", "field", "alert"].map((n) => [n, role(n)]));
 }
 
 test("the curtain's palette is its own, the same over every palette: the mode alone changes it, and components/curtain.css writes no colour", () => {
   const written = css("components/curtain.css").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\(/i);
-  assert.doesNotMatch(written, /--sk-curtain-(night|haze|ink|shine|moon|accent|star|sea|word|status):/);
+  assert.doesNotMatch(written, /--sk-curtain-(night|haze|ink|shine|moon|accent|star|sea|word|status|field|alert):/);
   assert.match(css("main.css"), /@import "\.\/theme\/curtain\.css";/);
   assert.notDeepEqual(curtainRoles("light"), curtainRoles("dark"));
   assert.match(written, /\.curtain-failed \.curtain__retry \{[^}]*var\(--sk-curtain-word\)/);
@@ -424,4 +424,16 @@ test("library.css is imported, reads every colour of a palette from the variable
 test("what library.css composes writes no colour of its own: the palette's tokens, mixed", () => {
   const written = libraryCss().text.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i);
+});
+
+test("the curtain's field and alert read in both modes: the alert on the night and on the field, the word on the field, at 4.5:1", () => {
+  for (const mode of ["light", "dark"]) {
+    const r = curtainRoles(mode);
+    for (const [fg, bg] of [["alert", "night"], ["alert", "field"], ["word", "field"]] as const) {
+      const ratio = contrast(r[fg]!, r[bg]!, r[bg]!);
+      assert.ok(ratio >= 4.5, `${mode}: ${fg} on the ${bg} is ${ratio.toFixed(2)}, under 4.5`);
+    }
+  }
+  assert.equal(curtainRoles("light").field, "#faf6ec");
+  assert.equal(curtainRoles("dark").alert, "#ffc96b");
 });

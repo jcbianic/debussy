@@ -181,6 +181,13 @@ test("the console opens to the Director's login: its door gives the browser a se
   assert.ok(Math.abs(kept.expires - (Date.now() / 1000 + 24 * 3600)) < 120, "for a day");
 });
 
+test("the door is served on the curtain's scene: the first bytes carry both, and no shell", EACH, async () => {
+  const html = await (await fetch(`${BASE}/login?then=%2Fobservability%2Fsessions`)).text();   // no cookie: the server draws it
+  assert.match(html, /data-test="curtain"/);
+  assert.match(html, /data-test="director-door"/);
+  assert.doesNotMatch(html, /id="rail"/);
+});
+
 test("the door asks the Director's login, and the key no more", EACH, async () => {
   const keyRefused = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
   assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");
@@ -191,15 +198,102 @@ test("the door asks the Director's login, and the key no more", EACH, async () =
   await hydrated();
   await page.locator("[data-test=director-name]").waitFor();
   assert.equal(await page.locator("[data-test=director-key-input]").count(), 0);
+  const posts = [];
+  const onRequest = (r) => r.method() === "POST" && r.url().endsWith("/api/director") && posts.push(r.url());
+  page.on("request", onRequest);
   await page.fill("[data-test=director-name]", "jc");
+  await page.click("[data-test=director-give]");   // the password is empty: nothing is sent, the focus goes to it
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
+  assert.equal(posts.length, 0);
   await page.fill("[data-test=director-password]", "pas le bon");
   await page.click("[data-test=director-give]");
   await page.locator("[role=alert]", { hasText: "identifiant ou mot de passe incorrect" }).waitFor();   // after a pause
+  page.off("request", onRequest);
+  assert.equal(posts.length, 1);
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
+  assert.equal(await page.inputValue("[data-test=director-name]"), "jc");
   await page.fill("[data-test=director-password]", "un mot de passe");
   await page.click("[data-test=director-give]");
   await page.waitForURL(/\/observability\/sessions$/);
   await page.getByText("Aucune session.").waitFor();
   errors.splice(before).forEach((e) => assert.match(e, /401/));   // the wrong password, which the browser said
+});
+
+test("the door with no gateway behind it: the scene says it does not answer, never a form, and « Réessayer » opens the door once it does", EACH, async () => {
+  const context = await browser.newContext();   // no cookie: this browser has no session
+  const visit = await context.newPage();
+  const refuse = (route) => route.abort("connectionrefused");
+  await visit.route("**/api/director", refuse);
+  await visit.goto(`${BASE}/`);   // drawn in the browser, which cannot ask whether it has a session: the page draws itself
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await visit.evaluate(() => window.useNuxtApp().$router.push("/login?then=%2Fobservability%2Fsessions"));   // the door was never read here: the browser asks, and no one answers
+  await visit.locator("[data-test=curtain-failed]").waitFor();
+  assert.equal(await visit.locator("[data-test=director-door]").count(), 0, "no form that cannot succeed");
+  assert.equal(await visit.locator("[data-test=director-key-input]").count(), 0, "and not the key's by default");
+  await visit.unroute("**/api/director", refuse);
+  await visit.click("[data-test=curtain-retry]");
+  await visit.locator("[data-test=director-door]").waitFor();
+  assert.equal(await visit.locator("[data-test=curtain-failed]").count(), 0);
+  assert.equal(await visit.locator("[data-test=director-name]").count(), 1, "the login is asked, as the gateway said");
+  await context.close();
+});
+
+// Frame by frame, from the moment it is called: is the scene there, is the page asked for there (its title)? Neither at once would be a bare page.
+const watchFrames = (target) => target.addInitScript(() => {
+  window.__frames = [];
+  window.__watch = () => {
+    const scene = !!document.querySelector("[data-test=curtain]"), title = !!document.querySelector("h1.page-title");
+    window.__frames.push({ scene, title });
+    requestAnimationFrame(window.__watch);
+  };
+});
+
+test("the door gives way to the page asked for: the scene fades over it, no frame is bare, and the scene ends detached", EACH, async () => {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const door = await context.newPage();
+  try {
+    await watchFrames(door);
+    await door.goto(`${BASE}/login?then=%2Fobservability%2Fsessions`);
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await door.fill("[data-test=director-name]", "jc");
+    await door.fill("[data-test=director-password]", "un mot de passe");
+    await door.evaluate(() => { window.__frames = []; window.__watch(); });
+    await door.click("[data-test=director-give]");
+    await door.waitForURL(/\/observability\/sessions$/);
+    await door.locator("h1.page-title").waitFor();
+    await door.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
+    const frames = await door.evaluate(() => window.__frames);
+    assert.ok(frames.every((f) => f.scene || f.title), `a frame had neither the scene nor the title: ${JSON.stringify(frames)}`);
+    assert.ok(frames.some((f) => f.scene && f.title), "the scene faded over the page already drawn");
+  } finally {
+    await context.close();
+  }
+});
+
+test("a session that ends on a page leads to the door on the scene, and the door leads back to that page", EACH, async () => {
+  const { context, page: open } = await visitor();
+  try {
+    await open.goto(`${BASE}/observability/sessions`);
+    await open.locator("h1.page-title").waitFor();
+    await open.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await context.clearCookies({ name: cookie.split("=")[0] });
+    await open.evaluate(() => window.useNuxtApp().$router.push("/observability/assignments"));   // a read of the shell: refused, the session is over
+    await open.waitForURL(/\/login\?then=/, { timeout: 40_000 });
+    await open.locator("[data-test=director-door]").waitFor();
+    await open.locator("#rail").waitFor({ state: "detached", timeout: 5_000 });   // the console fades out under the scene: the door has no shell
+    await open.fill("[data-test=director-name]", "jc");
+    await open.fill("[data-test=director-password]", "un mot de passe");
+    await open.evaluate(() => { window.__frames = []; const watch = () => { window.__frames.push({ scene: !!document.querySelector("[data-test=curtain]"), title: !!document.querySelector("h1.page-title") }); requestAnimationFrame(watch); }; watch(); });
+    await open.click("[data-test=director-give]");
+    await open.waitForURL(/\/observability\/assignments$/);
+    await open.locator("h1.page-title").waitFor();
+    await open.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
+    const frames = await open.evaluate(() => window.__frames);
+    assert.ok(frames.every((f) => f.scene || f.title), `a frame had neither the scene nor the title: ${JSON.stringify(frames)}`);
+  } finally {
+    await context.close();
+  }
 });
 
 test("the instance's language is the page's for a browser with no cookie, a cookie keeps its own, and a reload changes it without a restart", EACH, async () => {
@@ -3114,6 +3208,51 @@ test("cold start: `/` without a session leads to the door, and the login brings 
     await door.waitForURL((u) => u.pathname === "/");
     await door.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
     await door.locator("[data-test=curtain]").waitFor({ state: "detached" });
+  } finally {
+    await context.close();
+  }
+});
+
+test("cold start without a session: the scene stands from the template to the door, and the moon never starts again", EACH, async () => {
+  const { context, page: door } = await visitor({ login: false });
+  try {
+    await door.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
+    // Each frame: is a scene there (the template's or Vue's), how far has the moon got (the oldest of them), is the door there?
+    await door.addInitScript(() => {
+      window.__frames = [];
+      const look = () => {
+        const scene = !!document.querySelector("[data-test=curtain]"), form = !!document.querySelector("[data-test=director-door]");
+        const moons = [...document.querySelectorAll(".curtain__layer--moon")].flatMap((m) => m.getAnimations()).map((a) => Number(a.currentTime));
+        window.__frames.push({ scene, form, moon: moons.length ? Math.max(...moons) : null });
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await door.goto(BASE, { waitUntil: "commit" });
+    await door.waitForURL((u) => u.pathname === "/login", { timeout: 30_000 });
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForTimeout(500);
+    const frames = await door.evaluate(() => window.__frames);
+    const first = frames.findIndex((f) => f.scene);
+    const seen = frames.slice(first);
+    assert.ok(seen.every((f) => f.scene), `a frame had no scene: ${JSON.stringify(seen.filter((f) => !f.scene).slice(0, 3))}`);
+    assert.ok(seen.some((f) => f.scene && !f.form) && seen.some((f) => f.form), "the scene was seen alone, then with the door");
+    const moon = seen.map((f) => f.moon).filter((m) => m !== null);
+    assert.ok(moon.length > 5, "the moon was seen moving");
+    moon.forEach((m, i) => { if (i) assert.ok(m >= moon[i - 1], `the moon went back from ${moon[i - 1]} to ${m}`); });
+  } finally {
+    await context.close();
+  }
+});
+
+test("cold start without a session, under reduced motion: the door is readable on a scene that does not move", EACH, async () => {
+  const { context, page: door } = await visitor({ login: false, reducedMotion: "reduce" });
+  try {
+    await door.goto(BASE);
+    await door.waitForURL((u) => u.pathname === "/login");
+    await door.locator("[data-test=director-door]").waitFor();
+    assert.equal(await door.locator("[data-test=director-name]").isVisible(), true);
+    assert.equal(await door.evaluate(() => document.querySelector("[data-test=curtain]").getAnimations({ subtree: true }).length), 0, "no animation in the scene");
   } finally {
     await context.close();
   }

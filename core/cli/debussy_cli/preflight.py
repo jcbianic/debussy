@@ -75,7 +75,8 @@ def door(settings: Settings, s: stack.Site, *, console: bool) -> str:
     if i:
         rows.append(("instance", f"{i.name} ({i.id}) {i.version}"))
     login = settings.director.login()
-    rows.append(("login", f"the Director, {login.name}" if login else "-"))
+    how = "debussy director password --name <name>"
+    rows.append(("login", f"the Director, {login.name}  (to change it: {how})" if login else f"-  (to set it: {how})"))
     rows.append(("open", f"{s.console_url}/login" if console else s.gateway_url))
     width = max(len(k) for k, _ in rows)
     lines = ["", "  debussy is up", ""] + [f"  {k:<{width}}  {v}" for k, v in rows] + ["", "  Ctrl-C to stop (or `debussy stop`)", ""]

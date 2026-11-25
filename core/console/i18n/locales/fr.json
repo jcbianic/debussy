@@ -93,12 +93,12 @@
     },
     "door": {
       "title": "Debussy",
-      "hintKey": "La console ne s'ouvre qu'au Directeur, qui présente sa clé pour une journée : le lien que {start} affiche la donne, ou collez-la ici. Un identifiant et un mot de passe la remplacent : {password}",
-      "hintLogin": "La console ne s'ouvre qu'au Directeur, pour une journée.",
+      "hintKey": "Le lien de {start} la donne.",
       "name": "Identifiant",
       "password": "Mot de passe",
       "key": "Clé du Directeur",
       "open": "Ouvrir la console",
+      "opening": "Ouverture…",
       "tab": "Connexion · Debussy"
     },
     "header": {
@@ -565,6 +565,7 @@
       "failed": "Debussy ne répond pas.",
       "retry": "Réessayer",
       "restarting": "Debussy redémarre…",
+      "starting": "Debussy démarre…",
       "slow": "C'est plus long que d'habitude…"
     },
     "owner": {

@@ -12,10 +12,3 @@
   .shell .rail { position: fixed; z-index: 50; top: 0; bottom: 0; left: 0; width: min(304px, 86vw); transform: translateX(-102%); visibility: hidden; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s .22s; box-shadow: 12px 0 40px -12px var(--sk-drawer-shadow); }
   .shell .rail[data-drawer] { transform: none; visibility: visible; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
 }
-
-/* The console's door (/login, outside the shell): the Director's key, alone in the middle of the page. */
-.door { display: grid; place-items: center; min-height: 100dvh; padding: 16px; background: var(--sk-ground); }
-.door__form { display: grid; gap: 12px; width: min(420px, 100%); padding: 24px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
-.door__title { margin: 0; font: var(--sk-title-weight) 26px/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); }
-.door__hint { margin: 0; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.55; }
-.door__hint code { font-family: var(--sk-font-mono); font-size: 12.5px; }

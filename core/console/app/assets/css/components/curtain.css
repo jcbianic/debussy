@@ -2,7 +2,7 @@
    window: the scene (utils/curtain.ts, assets/brand/clair-de-lune.svg.txt, written by scripts/curtain/) is 480 x 432 pixels of its own, drawn
    at a whole scale and cropped around the moon, never stretched. This file holds what the scene does not: the scale, the cartouche, the states. The cold-start template (no JS) draws the same.
    Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: theme/curtain.css. */
-.curtain, .curtain-failed {
+.curtain, .curtain-failed, .curtain-door {
   --sk-curtain-lag: 300ms;
   /* The scale: the smallest whole number of pixels per pixel of the scene that covers the window, 2 at least. */
   /* stylelint-disable-next-line declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
@@ -14,7 +14,7 @@
   background: var(--sk-curtain-night); color: var(--sk-curtain-status); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   animation: curtain-in 200ms linear var(--sk-curtain-lag) backwards;
 }
-@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed { --sk-px: 3px; } }
+@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed, .curtain-door { --sk-px: 3px; } }
 .curtain-leave-active { transition: opacity 200ms ease; }
 .curtain-leave-to { opacity: 0; }
 
@@ -46,8 +46,8 @@
 /* Motion: all of it here, so that under reduced motion nothing is declared and the still image above is what shows. Every move is by whole pixels
    of the scene (steps(), step-end, translations in whole --sk-px): a pixel never sits between two. Only the small layers that move are promoted. */
 @media (prefers-reduced-motion: no-preference) {
-  /* The scene loops: it is shown only while the server is out of reach, and it is the one place the console loops (AGENTS.md). */
-  /* stylelint-disable declaration-property-value-disallowed-list -- the curtain scene: stars, flip-books, boat, clouds and shooting star loop while the server is out of reach */
+  /* The scene loops: it is shown only while the server is out of reach and behind the Director's door (/login), and it is the one place the console loops (AGENTS.md). */
+  /* stylelint-disable declaration-property-value-disallowed-list -- the curtain scene: stars, flip-books, boat, clouds and shooting star loop while the server is out of reach and behind the Director's door */
   .curtain__layer--moon { will-change: transform; animation: curtain-rise 2.5s step-end var(--sk-curtain-lag) backwards; }
   .curtain__reflection { animation: curtain-reflection 2.5s step-end var(--sk-curtain-lag) backwards; }
   .curtain__layer--frame { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite; }
@@ -100,9 +100,38 @@
 .curtain-host[data-state="failed"] .curtain * { animation-play-state: paused; }
 .curtain-host[data-state="failed"] .curtain__world { opacity: 0.45; }
 .curtain-host[data-state="failed"] .curtain .curtain__cartouche { display: none; }
+/* Up (the door, card 178): the server answers, so the scene arrives whole: no entry fade, no delay; the slot's cartouche takes the waiting one's place. */
+.curtain-host[data-state="up"] .curtain { animation: none; --sk-curtain-lag: 0s; }
+.curtain-host[data-state="up"] .curtain .curtain__cartouche { display: none; }
+.curtain__cartouche.curtain-door { position: fixed; z-index: 1001; justify-items: stretch; text-align: start; width: min(calc(100vw - 32px), calc(19rem + 18 * var(--sk-px))); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
+.curtain-door .curtain__word { justify-self: center; }
+@media (max-height: 520px) { .curtain-door .curtain__word { display: none; } }
+/* The door's form (components/app/Door.vue): fields on the scene's grid, the title read by a screen and drawn by the word. */
+.door { display: grid; gap: calc(3 * var(--sk-px)); margin: 0; }
+.door__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.door__field { display: grid; gap: var(--sk-px); }
+.door__label { font-size: 12px; color: var(--sk-curtain-status); }
+.door__input {
+  box-sizing: border-box; width: 100%; margin: 0; font: inherit; font-size: 16px; line-height: 1.25;
+  padding: calc(2 * var(--sk-px)) calc(3 * var(--sk-px));
+  color: var(--sk-curtain-word); background: var(--sk-curtain-field); caret-color: var(--sk-curtain-word);
+  border: var(--sk-px) solid var(--sk-curtain-shine); border-radius: 0; outline: none; appearance: none;
+}
+.door__input:focus { border-color: var(--sk-curtain-word); box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-word); }
+.door__input[aria-invalid="true"] { border-color: var(--sk-curtain-alert); }
+.door__input[aria-invalid="true"]:focus { box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-alert); }
+.door__input:-webkit-autofill { -webkit-text-fill-color: var(--sk-curtain-word); box-shadow: inset 0 0 0 40px var(--sk-curtain-field); }
+.door__hint { margin: calc(-1 * var(--sk-px)) 0 0; font-size: 12px; line-height: 1.45; color: var(--sk-curtain-status); }
+.door__hint code { color: var(--sk-curtain-word); white-space: nowrap; }
+.door__error { display: flex; gap: calc(2 * var(--sk-px)); align-items: baseline; margin: 0; font-size: 13px; color: var(--sk-curtain-alert); }
+.door__mark {   /* a « ! » of pixels */
+  flex: none; width: calc(2 * var(--sk-px)); height: calc(5 * var(--sk-px)); transform: translateY(calc(0.5 * var(--sk-px)));
+  background: linear-gradient(var(--sk-curtain-alert) 0 0) top / 100% 60% no-repeat, linear-gradient(var(--sk-curtain-alert) 0 0) bottom / 100% 20% no-repeat;
+}
 .curtain__cartouche.curtain-failed { position: fixed; z-index: 1001; gap: calc(3 * var(--sk-px)); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
 .curtain-failed .curtain__word { margin-bottom: 0; }
 .curtain-failed .curtain__retry { background: var(--sk-curtain-word); color: var(--sk-curtain-night); }
+.door .door__give { justify-content: center; border-radius: 0; background: var(--sk-curtain-word); color: var(--sk-curtain-night); }
 .curtain-failed p { margin: 0; font-size: 14px; }
 
 /* Reduced motion: the curtain comes and goes with a clean cut. */

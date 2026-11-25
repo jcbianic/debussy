@@ -18,9 +18,19 @@ def test_start_makes_the_director_s_key_and_prints_the_console_s_door_without_it
     r = start_cmd(FakeStack())
     assert (tmp_path / "runtime" / "director.key").read_text().strip()  # the gateway asks it, the console signs in with it
     assert "open      http://127.0.0.1:3150/login" in r.output and "login#" not in r.output  # the key is never in a link
-    assert "login     the Director, Directeur" in r.output
+    assert "login     the Director, Directeur  (to change it: debussy director password --name <name>)" in r.output
     block = r.output.split("debussy is up")[1]
     assert f"version   debussy {debussy_version()} (dev)\n" in block and "checkout" not in block  # a dev run says dev, never a path
+
+
+def test_the_block_says_how_to_set_the_password_when_there_is_no_login_yet(tmp_path):
+    from debussy_cli import preflight, stack
+
+    settings = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")})
+    assert settings.director.login() is None
+    block = preflight.door(settings, stack.Site.of(settings), console=True)
+    line = next(x for x in block.splitlines() if x.strip().startswith("login"))
+    assert "-  (to set it: debussy director password --name <name>)" in line
 
 
 def test_with_no_console_the_one_address_is_the_gateway_s(start_cmd, FakeStack):
