@@ -1034,6 +1034,8 @@ class Cards:
                 raise refused("NOT_YOURS", "seul le Directeur donne une appréciation sur une clé et sa config")
             if r.mark and r.line:
                 raise invalid("COMMENT", "on n'apprécie pas une ligne : une appréciation porte sur une capture")
+            if r.zone and (r.mark or r.line or r.end_line or r.box or not r.text.strip()):
+                raise invalid("COMMENT", "le commentaire d'une zone est un texte : ni appréciation, ni ligne, ni boîte")
             if r.box and (r.mark or r.line or r.end_line or not r.text.strip()):
                 raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni appréciation, ni ligne")
             if (r.end_line is not None and r.end_line < r.line) or (r.end_line is not None and not r.line):
@@ -1083,6 +1085,10 @@ class Cards:
                 if a is None:
                     raise not_found("CAPTURE", f"carte {c.id} : pas d'artefact à la ligne {r.artifact}")
                 x = a.deposit.shot
+                if r.zone and x is None:
+                    raise invalid(
+                        "COMMENT_FORM", f"carte {c.id} : l'artefact {r.artifact} n'est pas une capture, il n'a pas de zone à commenter"
+                    )
                 if x is None:  # line 0 on anything but a capture: the artifact as a whole, a text and no verdict
                     if r.mark:
                         raise invalid("COMMENT", "une appréciation porte sur une capture : on n'apprécie pas un autre artefact")
@@ -1095,6 +1101,16 @@ class Cards:
                     said.append(j.whole_said(name, a.deposit.url, text))
                     entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, files=names, name=name))
                     spoken.append(self._with_paths(c, said[-1], names))
+                    continue
+                if r.zone:  # a place on a capture: side and commit read from the capture, its path told beside the place
+                    where = (x.key, x.config, a.deposit.commit, x.side, r.zone, text)
+                    said.append(j.zone_said(*where))
+                    line = j.zone_said(*where, quote=False)
+                    entries.append(
+                        j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, files=names, zone=r.zone, said=line)
+                    )
+                    shot_path = self._artifacts.path(f"card:{c.id}", a)
+                    spoken.append(self._with_paths(c, f"{said[-1]}\n  capture : {shot_path}", names))
                     continue
                 said.append(j.mark_said(x.key, x.config, a.deposit.commit, r.mark, x.expect, text))
                 adjusted = adjusted or r.mark == "adjust"

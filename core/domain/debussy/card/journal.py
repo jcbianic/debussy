@@ -52,6 +52,7 @@ from debussy.artifact import (
     ArtifactType,
     ArtifactView,
     CommentView,
+    Zone,
     Mark,
     NodeState,
     Version,
@@ -253,22 +254,28 @@ def commented(
     files: Sequence[str] = (),
     end: int = 0,
     name: str = "",
+    zone: Zone | None = None,
+    said: str = "",
 ) -> Entry:
     """The line of a comment on an artifact (its kind: `comment`): `text` (empty on a bare mark), `mark` its mark (`conform` or `adjust`; the key is absent with none, and a line
     written before as `validated: "1"` reads `conform`);
     `artifact`, its line; `line`, the line of its file the comment is made on (0: the artifact as a whole) and `anchor` that line's
     text, which keeps the comment readable when the file is pruned; `end`, the last line of a range (written only when it is past
     `line`); `box`, the box of a dag it is made on. On a line it reads like the diff's, `name:line : comment` or `name:line-end : comment`,
-    the comment alone in `comment`; an older line reads as its text."""
+    the comment alone in `comment`; an older line reads as its text. `zone`, the place of a capture it is made on (ADR 0033, card 184):
+    written as `zone` (`Zone.text`) and the comment alone in `comment`, the line reading as `said`, which says the capture and where."""
     data = {
         "artifact": str(artifact),
         **({"box": box} if box else {}),
         **({"mark": mark} if mark else {}),
+        **({"zone": zone.text, "comment": text} if zone else {}),
         **({"line": str(line), "anchor": anchor} if line else {}),
         **({"end_line": str(end)} if end > line > 0 else {}),
         **attached(files),
     }
-    if line:
+    if zone:
+        text = said
+    elif line:
         data["comment"] = text
         text = f"{name}:{span(line, end)} : {text}"
     elif name:  # the artifact as a whole (a capture has no name here: its text stays as it is)
@@ -307,6 +314,25 @@ def mark_said(key: str, config: str, commit: str, mark: Mark | None, expect: str
     words = ", ".join(w for w in (said, f"« {text} »" if text else "") if w)
     where = " · ".join(w for w in (key, config) if w)
     return f"{where} ({commit[:7] or 'sans commit'}) : {words}"
+
+
+def zone_where(zone: Zone, side: str) -> str:
+    """Where a zone is, as a line and a message say it: the side of the capture, then `zone 34–58 % × 12–20 %`, or `point 34 % × 12 %`."""
+
+    def pct(v: float) -> int:
+        return round(v * 100)
+
+    side_said = {"before": "avant", "after": "après"}.get(side, side)
+    if zone.w == 0 and zone.h == 0:
+        return f"{side_said}, point {pct(zone.x)} % × {pct(zone.y)} %"
+    return f"{side_said}, zone {pct(zone.x)}–{pct(zone.x + zone.w)} % × {pct(zone.y)}–{pct(zone.y + zone.h)} %"
+
+
+def zone_said(key: str, config: str, commit: str, side: str, zone: Zone, text: str, quote: bool = True) -> str:
+    """What a comment on a zone of a capture says: its key and config, its commit, its side and place, and the text (in « » for the
+    handler's message, bare for the journal's line)."""
+    where = " · ".join(w for w in (key, config) if w)
+    return f"{where} ({commit[:7] or 'sans commit'}), {zone_where(zone, side)} : {f'« {text} »' if quote else text}"
 
 
 def whole_said(name: str, url: str, text: str) -> str:
@@ -613,6 +639,17 @@ def _mark(data: Mapping[str, str]) -> Mark | None:
     return "conform" if given == "conform" or data.get("validated") else None
 
 
+def _zone(data: Mapping[str, str]) -> Zone | None:
+    """The zone a comment's line says, none when it says none or says it badly: a line read never raises."""
+    given = data.get("zone")
+    if not given:
+        return None
+    try:
+        return Zone.model_validate(given)
+    except ValueError:
+        return None
+
+
 def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str], working: bool = False) -> Notes:
     found = list(lines)
     comments: dict[int, list[CommentView]] = {}
@@ -623,6 +660,7 @@ def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[
                 text=e.data.get("comment", e.text),
                 id=e.id or 0,
                 mark=_mark(e.data),
+                zone=_zone(e.data),
                 line=int(e.data.get("line", 0)),
                 end_line=int(e.data.get("end_line") or e.data.get("line") or 0),
                 anchor=e.data.get("anchor", ""),
