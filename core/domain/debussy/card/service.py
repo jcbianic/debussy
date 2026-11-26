@@ -2146,7 +2146,6 @@ class Cards:
             titles = self._journals.last(owners, j.TITLED)
             aside = self._store.paused(c.id for c in found)
             kids = self._store.sub_states(c.id for c in found)  # their sub-cards, by parent: read once for the page
-            names = self._names(c.requester for c in found)
             kept = self._store.watched(board)
             told = self._store.told("watch", (c.id for c in found))
             staged = self._store.told("stage", (c.id for c in found))
@@ -2174,6 +2173,10 @@ class Cards:
         facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"], kids.get(c.id, ()), cycles) for c in found}
         awaited = {c.id: cycles.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: cycles.cards.waiting(facts[c.id]) for c in found}
+        asking = {w.id for c in found for w in _for_the_director(asked[c.id])}
+        names = self._names(  # the requesters' and the authors of the questions: one read
+            [*(c.requester for c in found), *(e.actor for c in found for e in weighed[f"card:{c.id}"] if e.id in asking)]
+        )
         spoke = self._spoke(found, facts, cycles) if cycles.cards.watched else {}
         boards, learned = self._board_names([board]), self._learned(found)
         placed = {
@@ -2212,7 +2215,7 @@ class Cards:
                     agent_names,
                 ),
                 awaited=awaited[c.id],
-                waiting=_for_the_director(asked[c.id]),
+                waiting=j.waiting(_for_the_director(asked[c.id]), weighed[f"card:{c.id}"], names),
                 outcome=cycles.cards.outcome(c.state),
             )
             for c in found
@@ -2598,7 +2601,14 @@ class Cards:
             except DomainError:
                 continue
             waits += [
-                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late, why=p.activity.failure)
+                AwaitingCard(
+                    card=p.card,
+                    word=p.activity.word,
+                    since=p.activity.since,
+                    late=p.activity.late,
+                    why=p.activity.failure,
+                    waiting=p.waiting,
+                )
                 for p in _every_placed(on)
                 if d.waits_for_the_director(p.activity.word, p.activity.failure)
             ]

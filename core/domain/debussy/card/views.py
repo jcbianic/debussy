@@ -939,7 +939,7 @@ class PlacedCard(View):
     title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     activity: CardActivity
     awaited: list[DecisionView] = []
-    waiting: list[WaitingView] = []
+    waiting: list[WaitingLine] = []
     outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
 
 
@@ -952,6 +952,7 @@ class AwaitingCard(View):
     since: str
     late: bool = False
     why: str = ""
+    waiting: list[WaitingLine] = []  # what the Director may answer on it (`PlacedCard.waiting`), with its author and its whole text
 
 
 class AwaitingBoard(View):
