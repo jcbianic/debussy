@@ -1351,8 +1351,7 @@ class Cards:
             kept = {"for": route.key} if route.key else {}
             e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, kept, names))
             after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
-        to = f", ligne {req.to}" if req.to else ""
-        body = f"{k.label}{to} : {text}" + (f"\n{after}" if after else "")
+        body = d.line_told(k.label, req.to, text) + (f"\n{after}" if after else "")
         told, why = self._pass.tell_asker(c, route, self._with_paths(c, body, names), caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
@@ -1507,11 +1506,39 @@ class Cards:
         """`text` with where the files kept for it are (`with_files`), for the handler to read at their paths, held as written when the card is aside."""
         return with_files(text, [str(self._media.path(c.id, n)) for n in names])
 
-    def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None) -> Told:
+    def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None, line: int = 0) -> Told:
         """A message to the card's handler, an agent the card owns, woken even archived; when it has none, it is born, if its board
-        gives one, its first session told its brief before the message. Files may go with it, and then the text may be empty."""
+        gives one, its first session told its brief before the message. Files may go with it, and then the text may be empty. With `line`,
+        the answer of that place is told again to whom asked (`_retell`), no file with it, and nothing is written to the journal."""
         self._own(key, caller)
+        if line:
+            return self._retell(key, line, text.strip(), caller, files)
         return self._tell(key, text if files else checked_text(text), caller, files)
+
+    def _retell(self, key: str, line: int, text: str, caller: Caller, files: list[Attachment] | None) -> Told:
+        """The answer at `line` of the card's journal, told again as `write` composed it (with what the line attached, and `text` after
+        it when there is one) to whom asked its question, the holder of the post now (`_asker`). Refused (`LINE`) when that line is not
+        an answer told to whom asked (it keeps no `for`: the handler's own answers are told as they were)."""
+        with self._lock:
+            c = self._need(key)
+            e = next((e for e in self._journals.of(d.owner(c.id)) if e.id == line), None)
+        if e is None or not e.data.get("for"):
+            raise invalid("LINE", f"la ligne {line} n'est pas une réponse remise à qui avait posé la question : rien à lui redire")
+        if files:
+            raise invalid("FILES", "une réponse redite ne porte pas de fichier : ceux de la ligne partent avec elle")
+        words = self._words([c], {c.board: self._cycle_for(c.board)})
+        names = [n for n in e.data.get("attached", "").split("\n") if n]
+        label = words.get((c.board, c.type), Words()).kinds.get(e.kind, e.kind)
+        body = self._with_paths(c, d.line_told(label, j.answered(e), e.text), names) + (f"\n{text}" if text else "")
+        route = self._asker(key, j.answered(e))
+        if route.kind == "assignment":
+            return self._agents.tell(AssignmentTell(name=route.name, text=body), caller)
+        if route.kind == "post" and (told := self._pass.tell_post(c, route, body, caller)):
+            return told
+        raise refused(
+            "NOT_TOLD",
+            f"la réponse de la ligne {line} n'a personne à qui être redite : son poste ne nomme plus de steward, ou il est en pause",
+        )
 
     def _tell(self, key: str, text: str, caller: Caller, files: list[Attachment] | None = None) -> Told:
         """`tell` without the text rule: `relaunch` starts a handler with nothing to add to what it is told first. A card put
