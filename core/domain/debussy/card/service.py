@@ -172,6 +172,7 @@ from debussy.card.views import (
     QualityTrend,
     RecapView,
     Released,
+    Relief,
     ReviewComment,
     Reviewed,
     Routines,
@@ -2275,6 +2276,7 @@ class Cards:
         declared = rules.cards.stewards()
         with self._lock:
             live = self._store.listed(board=board)
+            every = self._store.listed(board=board, archived=None) if any(m.state for m in declared) else live
         owned = self._agents.owned_by([f"board:{board}", *(f"card:{c.id}" for c in live)])  # the steward's and the handlers': one read
         working = d.at_work([a for o in owned.values() for a in o.assignments])
         if not declared:
@@ -2291,7 +2293,7 @@ class Cards:
         with self._lock:
             kept = self._store.watched(board) if guarded else {}
             watch_told = self._store.told("watch", {c.id for c in unfinished} | {c.id for c, *_ in candidates})
-            stage_keys = self._store.told("stage", (c.id for c in live))
+            stage_keys = self._store.told("stage", (c.id for c in every))
             off = self._store.off(board)
             lines = self._journals.last([d.owner(c.id) for c in unfinished if c.id in kept], ("watch",)) if kept else {}
             signals = self._journals.last([d.owner(c.id) for c in live], ("watch",)) if guarded else {}
@@ -2346,9 +2348,11 @@ class Cards:
                     Handled(card=c, title=by_id[c].title, at=shifted(k[1], m.after * 60), outcome=out_, to=to)
                     for c, k in stage_keys.items()
                     if c in by_id and len(k) == 2 and k[0] == m.state
-                    for out_, to in [stage_outcome(m.state, k[1], [(e.at, e.text) for e in moves[d.owner(c)]])]
+                    for out_, to, _ in [stage_outcome(m.state, k[1], [(e.at, e.text) for e in moves[d.owner(c)]])]
                 ]
+                held = self._reliefs(m, theirs.get(key, []), every, stage_keys, moves, [s.id for s in cycles.cards.states])
             else:
+                held = ([], 0)
                 handled = []
                 for c in live:
                     if (line := signals.get(d.owner(c.id))) is None:
@@ -2385,9 +2389,64 @@ class Cards:
                     next_card=due.card if due else 0,
                     next_at=due.at if due else "",
                     handled=handled[:HANDLED],
+                    reliefs=held[0] if m.state else [],
+                    reliefs_out=held[1] if m.state else 0,
                 )
             )
         return Stewards(board=board, stewards=out, at_work=working)
+
+    def _reliefs(
+        self,
+        m: Any,
+        agents: Sequence[AssignmentView],
+        cards: Sequence[CardEntry],
+        keys: Mapping[int, tuple[str, ...]],
+        moves: Mapping[str, builtins.list[Entry]],
+        states: Sequence[str],
+    ) -> tuple[builtins.list[Relief], int]:
+        """The reliefs of the stage steward `m` with their cards (`model.reliefs`), from the last `HANDLED` lines `staged` of the state
+        and, for the cards told before the lines, the entries of `card_told`: the ledger alone, the lock released."""
+        by_id = {c.id: c for c in cards}
+        lines, _ = self._journals.lines(owners=[d.owner(c.id) for c in cards], kinds=("staged",), state=m.state, limit=HANDLED)
+        notices = []
+        for e in lines:
+            who, _, entered, relief = j.staged(e)
+            notices.append(d.Notice(int(e.owner.partition(":")[2]), e.at, who, entered, relief))
+        told = {(n.card, n.entered) for n in notices}
+        old = sorted(
+            (
+                d.Notice(c, shifted(k[1], m.after * 60), "", k[1])
+                for c, k in keys.items()
+                if c in by_id and len(k) == 2 and k[0] == m.state and (c, k[1]) not in told
+            ),
+            key=lambda n: (n.at, n.card),
+        )[-HANDLED:]
+        seen = {c: [(e.at, e.text) for e in moves[d.owner(c)]] for c in by_id if d.owner(c) in moves}
+        shown, out = d.reliefs(agents, notices, seen, states, m.state, old)
+        return [
+            Relief(
+                assignment=h.assignment,
+                n=h.n,
+                born_at=h.born_at,
+                ended_at=h.ended_at,
+                live=h.live,
+                cards=[
+                    Handled(
+                        card=s.card,
+                        title=by_id[s.card].title,
+                        at=s.at,
+                        outcome=s.outcome,
+                        to=s.to,
+                        way=s.way,
+                        came_from=s.came_from,
+                        passed_to=s.passed_to,
+                    )
+                    for s in h.spells
+                    if s.card in by_id
+                ],
+            )
+            for h in shown
+        ], out
 
     def _keepers(
         self, agents: Sequence[AssignmentView], cards: Mapping[str, builtins.list[WatchedCard]], rotations: Mapping[str, str]

@@ -516,3 +516,17 @@ def test_what_an_agent_does_on_a_board_is_read_and_an_unknown_board_is_not_found
     assert (line["kind"], line["what"], line["delegated"], line["working"]) == ("card", "Une carte", False, True)
     assert client.get("/boards/b/recruits/nobody/work").json()["cards"] == []
     assert client.get("/boards/absent/recruits/card-handler/work").status_code == 404
+
+
+def test_the_stewards_route_serves_each_relief_with_its_cards(client, world):
+    world.define("b", FLOW + '[[states]]\nid = "landing"\nsteward = "lander"\n[[states]]\nid = "fin"\nend = "success"\n')
+    n = client.post("/cards", json={"title": "Livrée", "board": "b"}).json()["id"]
+    world.cards.set_state(str(n), "landing")
+    world.cards.set_state(str(n), "fin")
+    stage = next(m for m in client.get("/boards/b/stewards").json()["stewards"] if m["id"] == "stage:landing")
+    assert stage["reliefs_out"] == 0
+    (relief,) = stage["reliefs"]
+    assert (relief["n"], relief["live"], relief["ended_at"]) == (1, True, "") and relief["assignment"].startswith("assignment:")
+    (card,) = relief["cards"]
+    assert (card["card"], card["title"], card["outcome"], card["to"], card["way"]) == (n, "Livrée", "left", "fin", "forward")
+    assert (card["came_from"], card["passed_to"]) == (0, 0)
