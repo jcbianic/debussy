@@ -96,7 +96,15 @@ brouillon (plein, numéroté), dans le tampon (pointillé et point d'accent, un 
 cette capture » (`CardCaptureZoneList`) donne à chacune son numéro (`cardZones` : les envoyées dans l'ordre du journal, puis celles du tampon), son côté, son état et sa
 note ; une zone du tampon y a un crayon (`amend`) et une corbeille (`discard`). **Seuls 👍 et 👎 font avancer** : une zone, et désormais un texte seul, laissent le
 Directeur sur la capture. La zone part dans le même lot que les appréciations (« Tout vu » les compte). Le tampon garde la zone de l'item (valide, sinon l'item est écarté à
-la relecture) et son côté, dit mais jamais envoyé. Reste à B3 : la vignette recadrée, le retour sur la capture au clic, les poignées du brouillon et la feuille du bas sur mobile.
+la relecture) et son côté, dit mais jamais envoyé. Reste les poignées du brouillon et la feuille du bas sur mobile.
+
+*(Amendement, carte 184, B3 : D5 console.)* **La vignette d'une zone.** Un recadrage fait en CSS sur l'URL de l'artefact, sans nouveau fichier ni dimensions d'image
+(`CardCaptureZoneThumb`) : `cardZoneFrame(zone)` donne des propriétés personnalisées (`--sk-zt-*`) — l'image prend `1 / largeur du recadrage` fois la boîte (la largeur de la
+zone plus une marge, un quart de l'image au moins), centrée par une translation en pourcentage de sa propre taille, centre tenu à l'intérieur de l'image — et le contour est
+dessiné dans la boîte de l'image. Elle paraît dans la liste des zones et dans « Tout vu », qui liste les zones en attente (vignette, place, note). **Un clic** sur la
+vignette (ou sur le numéro de la liste) ouvre la capture sur la zone : son étape, le côte à côte, le palier de zoom qui lui donne environ 70 % de la scène
+(`cardZoneZoom(zone, VIEWER_ZOOMS)`), la scène défilée pour la centrer, la zone clignotant trois fois ; rien n'est mis au tampon. `BaseViewer` expose son zoom en
+`v-model:zoom`, local quand personne ne le lie.
 
 ## Options écartées
 

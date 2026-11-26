@@ -2870,6 +2870,9 @@ test("a zone is traced with the mouse, noted, kept across a reload, sent in the 
   await open();   // read again: the zone is drawn from the journal, in the neutral tone
   await page.locator(`${after} [data-test=zone][data-state=sent]`).waitFor();
   assert.equal(await page.locator("[data-test=zone-row][data-state=sent]").count(), 1);
+  await page.click("[data-test=zone-row] [data-test=zone-thumb]");   // the thumbnail opens the capture on the zone: the zoom that makes it ~70 % of the stage, the zone blinking
+  await page.locator(`${after} [data-test=zone][data-flash]`).waitFor();
+  assert.equal(await page.locator("[data-test=card-captures]").getAttribute("data-zoom"), "150");
 });
 
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
