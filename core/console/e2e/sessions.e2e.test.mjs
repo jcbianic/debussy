@@ -2864,7 +2864,7 @@ test("a zone is traced with the mouse, noted, kept across a reload, sent in the 
   await page.locator(`${after} [data-test=zone][data-state=sent]`).waitFor();
   const journal = debussy("journal", "--scope", `card:${id}`);
   assert.equal(journal.status, 0, journal.stderr);
-  const lines = journal.stdout.split("\n").filter((l) => l.includes("zone"));
+  const lines = journal.stdout.split("\n").filter((l) => / comment /.test(l));
   assert.equal(lines.length, 1, journal.stdout);
   assert.match(lines[0], /après, zone 20–60 % × 20–40 % : Le bouton déborde\./);
   await open();   // read again: the zone is drawn from the journal, in the neutral tone
