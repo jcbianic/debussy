@@ -143,6 +143,9 @@ SCHEMA_V12 = """
 # Earlier migrations that cite the table apply before this one.
 SCHEMA_V13 = "DROP TABLE agent_proposals;"
 
+# 14. An agent's assignments found by its role: the delegations it gave and received are counted by partner, which scanned the table.
+SCHEMA_V14 = "CREATE INDEX assignments_role ON assignments(role);"
+
 # An agent's sessions, counted and summed, and what an agent owner is called. The owner is found by its primary key (`CAST(.. AS INTEGER)`
 # reads a numeric prefix, so the text equality keeps only the canonical references).
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
@@ -345,6 +348,15 @@ class AssignmentStore:
         sql, args = self._where(owner=owner, role=role, archived=archived, delegation=delegation, given_by=given_by)
         source = "assignments" if archived is None else f"({_LISTED})"
         return int(self._db.execute(f"SELECT COUNT(*) FROM {source} x{sql}", args).fetchone()[0])
+
+    def delegations(self, role: str) -> tuple[dict[str, int], dict[str, int]]:
+        """The delegations of an agent counted by partner, over the whole history: `(given, received)`, the agent each was given to and
+        the agent each was received from, with how many. Two groupings in SQL, each joining a delegation to the assignment that owns it:
+        no session is read and no row loaded."""
+        join = "FROM assignments x JOIN assignments o ON x.owner_kind = 'assignment' AND x.owner_ref = CAST(o.id AS TEXT)"
+        given = self._db.execute(f"SELECT x.role, COUNT(*) {join} WHERE o.role = ? GROUP BY x.role", (role,))
+        received = self._db.execute(f"SELECT o.role, COUNT(*) {join} WHERE x.role = ? GROUP BY o.role", (role,))
+        return {r[0]: r[1] for r in given}, {r[0]: r[1] for r in received}
 
     def born(self, role: str) -> list[tuple[str, str]]:
         """The distinct `(agent, args)` an agent's assignments kept at their birth, in the order the first of each was born: what versions

@@ -467,6 +467,13 @@ class Delegated:
     share: float
 
 
+def partners(given: Mapping[str, int], received: Mapping[str, int], names: Mapping[str, str]) -> list[tuple[str, str, int, int]]:
+    """The partners of an agent's delegations, one line each whichever way they went: `(agent, name, given, received)`, those with the
+    most delegations first (given and received added), a tie by the name a person reads, then by the id."""
+    rows = [(a, names.get(a, a), given.get(a, 0), received.get(a, 0)) for a in {*given, *received}]
+    return sorted(rows, key=lambda r: (-(r[2] + r[3]), r[1], r[0]))
+
+
 def delegated(trees: Sequence[tuple[str, float]], own_usd: float) -> list[Delegated]:
     """The delegations (`(role, cost of its tree)`) by agent, the dearest first. A tree holds what the delegation delegated in its turn,
     so the cost of a delegation is its tree's and a delegation below it is never added again; `own_usd` (the giver's sessions alone) is
