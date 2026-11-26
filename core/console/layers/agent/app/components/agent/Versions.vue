@@ -1,10 +1,20 @@
 <script setup lang="ts">
-// An agent's versions, newest first (ADR 0042, D2): its instructions and its permissions when an assignment was born, its fingerprint, when
-// the first of its assignments was born, how many were and what they cost, always shown together (D9); the one the core and the instance
-// declare now says so.
-import type { AgentVersion } from "../../utils/assignments";
+// An agent's versions, newest first (ADR 0042, D2): its fingerprint, when the first of its assignments was born, how many were and what they
+// cost, always shown together (D9); the one the core and the instance declare now says so. A row opens its version (`open`, the number in the
+// address): its figures and the missions born of it, each leading to its session, with the way back to the list. A number the agent never had
+// opens nothing: the list. Props in, `open`, `close`, `page` and `size` out.
+import type { AgentAssignments, AgentVersion } from "../../utils/assignments";
+import type { Owners } from "../../../../../app/utils/owner";
 
-defineProps<{ versions: AgentVersion[] }>();
+const props = defineProps<{
+  versions: AgentVersion[];
+  open?: number | null;
+  missions?: AgentAssignments | null;
+  error?: boolean;
+  owners?: Owners;
+  at: { page: number; size: number };
+}>();
+defineEmits<{ open: [number: number]; close: []; page: [page: number]; size: [size: number] }>();
 const { t } = useI18n();
 const COLUMNS = computed<TableColumn[]>(() => [
   { id: "number", label: t("agent.col.number") }, { id: "since", label: t("agent.col.since") }, { id: "assignments", label: t("agent.col.assignments"), class: "num" },
@@ -12,10 +22,32 @@ const COLUMNS = computed<TableColumn[]>(() => [
 ]);
 const rowAttrs = () => ({ "data-test": "agent-version" });
 const { shortTime } = useFormat();
+const opened = computed(() => props.versions.find((v) => v.number === props.open));
+const bounds = computed(() => pageBounds(props.missions?.total ?? 0, props.at.page, props.at.size));
 </script>
 
 <template>
-  <BaseTable :rows="versions" :columns="COLUMNS" :row-key="(v) => v.number" :row-attrs="rowAttrs" data-test="agent-versions">
+  <section v-if="opened" class="agent-version" data-test="version-detail">
+    <button type="button" class="agent-link" data-test="version-back" @click="$emit('close')"><UIcon name="i-lucide-arrow-left" class="icon-s" /> {{ $t('agent.version.back') }}</button>
+    <h3>
+      <span class="agent-name">{{ `v${opened.number}` }}</span>
+      <BasePill v-if="opened.declared" tone="active">{{ $t('agent.table.declared') }}</BasePill>
+    </h3>
+    <BaseMeta>
+      <span class="mono" :title="$t('agent.version.fingerprint')">{{ opened.fingerprint }}</span>
+      <span>{{ $t('agent.version.born', { when: shortTime(opened.since) }) }}</span>
+      <span>{{ $t('agent.version.missions', { n: opened.assignments }) }}</span>
+      <span>{{ usd(opened.cost_usd) }}</span>
+    </BaseMeta>
+    <template v-if="missions">
+      <AgentTable :assignments="missions.assignments" :owners="owners" version />
+      <BasePager :page="bounds.page" :pages="bounds.pages" :from="bounds.from" :to="bounds.to" :total="missions.total" :size="at.size" :sizes="PAGE_SIZES"
+                 @page="$emit('page', $event)" @size="$emit('size', $event)" />
+    </template>
+    <BaseNotice v-else-if="error" tone="bad" icon="i-lucide-unplug" data-test="missions-unreadable">{{ $t('agent.missions.unreadable') }}</BaseNotice>
+    <AgentSkeleton v-else data-test="missions-skeleton" />
+  </section>
+  <BaseTable v-else :rows="versions" :columns="COLUMNS" :row-key="(v) => v.number" :row-attrs="rowAttrs" selectable data-test="agent-versions" @select="$emit('open', $event.number)">
     <template #cell-number="{ row }">
       <span class="agent-name">{{ `v${row.number}` }}</span>
       <BasePill v-if="row.declared" tone="active">{{ $t('agent.table.declared') }}</BasePill>

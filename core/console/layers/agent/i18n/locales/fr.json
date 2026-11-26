@@ -83,6 +83,12 @@
       "range": "{low} à {high}",
       "runs": "{n} run(s)"
     },
+    "version": {
+      "back": "Toutes les versions",
+      "fingerprint": "Empreinte des instructions et des permissions",
+      "born": "née {when}",
+      "missions": "{n} mission(s)"
+    },
     "col": {
       "agent": "Agent",
       "assignments": "Missions",

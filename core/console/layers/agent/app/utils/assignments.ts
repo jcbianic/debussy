@@ -36,6 +36,12 @@ const first = (v: AgentQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?
 /** The view the URL asks for; none, or an odd one, is its assignments. */
 export const agentTab = (query: AgentQuery): AgentTab => TABS.find((t) => t === first(query.view)) ?? "assignments";
 
+/** The version open in its Versions view (`?version=`): a whole number from 1; anywhere else, or odd, none (the list). */
+export const agentVersion = (query: AgentQuery): number | null => {
+  const n = /^[1-9]\d*$/.test(first(query.version) ?? "") ? Number(first(query.version)) : null;
+  return agentTab(query) === "versions" ? n : null;
+};
+
 /** What goes into the URL: nothing for its assignments, so that an agent has a plain address. */
 export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab === "assignments" ? {} : { view: tab });
 
