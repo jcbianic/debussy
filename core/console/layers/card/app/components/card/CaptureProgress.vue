@@ -73,7 +73,7 @@ function close() { listing.value = false; nextTick(() => (listButton.value?.$el 
       </ol>
     </span>
     <span class="card-progress__tally num" data-test="card-tally">
-      <span data-mark="conform">{{ t("card.captures.tallyOk", { n: tally.conform }, tally.conform) }}</span> · <span data-mark="adjust">{{ t("card.captures.tallyAdjust", { n: tally.adjust }) }}</span> · <span>{{ t("card.captures.tallyNone", { n: tally.none }) }}</span><template v-if="tally.pending"> · <span class="card-progress__wait">{{ t("card.captures.tallyWait", { n: tally.pending }) }}</span></template>
+      <span data-mark="conform" :data-n="tally.conform"><span class="card-progress__word">{{ t("card.captures.tallyOk", { n: tally.conform }, tally.conform) }}</span></span> · <span data-mark="adjust" :data-n="tally.adjust"><span class="card-progress__word">{{ t("card.captures.tallyAdjust", { n: tally.adjust }) }}</span></span> · <span data-mark="none" :data-n="tally.none"><span class="card-progress__word">{{ t("card.captures.tallyNone", { n: tally.none }) }}</span></span><template v-if="tally.pending"> · <span class="card-progress__wait" data-mark="wait" :data-n="tally.pending"><span class="card-progress__word">{{ t("card.captures.tallyWait", { n: tally.pending }) }}</span></span></template>
     </span>
     <CardReviewFinish v-if="!seen" class="card-progress__finish" :count="count" :to="to" :sending="busy" :failure="failure" @send="(summary) => emit('send', summary)" />
   </nav>
