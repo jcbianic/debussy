@@ -2815,6 +2815,10 @@ test("with 40 keys the foot bar stays one row at 1280 and 390 px, a jump to the 
       await bar.waitFor();
       await hydrated();
       assert.ok(await oneRow() <= 60, `the bar is one row at ${width} px: ${await oneRow()} px`);
+      if (width === 1280) {
+        const shown = await page.evaluate(() => { const t = document.querySelector(".card-progress__track").getBoundingClientRect(); return [...document.querySelectorAll(".card-progress__track [data-test^=card-seg-]")].filter((e) => { const r = e.getBoundingClientRect(); return r.left >= t.left - 1 && r.right <= t.right + 1; }).length; });
+        assert.ok(shown >= 12, `the track shows at least 12 segments at 1280 px with 40 keys (${shown})`);
+      }
       await page.click("[data-test=card-progress-list]");
       await page.click("[data-test=card-keys-row-k39]");
       await page.locator("[data-test=card-seg-39][aria-current=step]").waitFor();

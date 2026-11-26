@@ -488,6 +488,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-shots[data-mode="sweep"] .card-shot { border: 0; border-radius: 0; background: none; }
 .card-shots[data-mode="sweep"] .card-shot__band { border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
 /* Full screen: the keys, the configs and the bar stay at the top, the shots are the stage that scrolls (the sweep's grip is sticky to it), the feedback and the queue stay at the foot. */
+.card-captures { container: captures / inline-size; }
 .card-captures[data-full] > .card-shots { flex: 1; min-height: 200px; overflow: auto; align-content: start; }
 .card-captures[data-full] .card-shot__stage { max-height: none; overflow: visible; }
 .card-captures[data-full] > :is(.card-feedback, .card-progress) { flex: none; }
@@ -528,7 +529,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-progress__where b { color: var(--sk-ink); }
 .card-progress__where small { color: var(--sk-ink3); font-size: 11.5px; }
 /* The padding keeps the current step's ring from being cut; --sk-fade-l and --sk-fade-r (set on scroll) fade the edge that hides segments. */
-.card-progress__track { --sk-fade-l: 0px; --sk-fade-r: 0px; flex: 1 1 0; min-width: 60px; padding: 4px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, var(--sk-docked) var(--sk-fade-l), var(--sk-docked) calc(100% - var(--sk-fade-r)), transparent); }
+.card-progress__track { --sk-fade-l: 0px; --sk-fade-r: 0px; flex: 1 1 0; min-width: 40%; padding: 4px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, var(--sk-docked) var(--sk-fade-l), var(--sk-docked) calc(100% - var(--sk-fade-r)), transparent); }
 .card-progress__track::-webkit-scrollbar { display: none; }
 .card-progress__steps { display: flex; gap: 8px; width: max-content; min-width: 100%; margin: 0; padding: 0; list-style: none; }
 .card-progress__group { display: flex; flex: 1 0 auto; gap: 2px; }
@@ -547,7 +548,17 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-seg--end::before { border-radius: 99px; }
 .card-seg--end > * { position: relative; }
 .card-seg--end[aria-current="step"] { color: var(--sk-human); }
-@container console (max-width: 1050px) { .card-progress__tally { display: none; } }
+/* The track keeps 40 % of the bar; short of room the tally is its numbers beside their dots (the words stay in the title and for readers) and the send button its icon and count. */
+@container captures (max-width: 1100px) {
+  .card-progress__tally { gap: 6px; }
+  .card-progress__tally > [data-n]::after { content: attr(data-n); font-weight: 600; color: var(--sk-ink); }
+  .card-progress__tally > [data-n]::before { margin-right: 3px; }
+  .card-progress__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .card-progress__tally > [data-mark="none"]::before { background: var(--sk-ink3); }
+  .card-progress__tally > [data-mark="wait"]::before { background: var(--sk-human); }
+  .card-progress .card-review-finish__label { display: none; }
+}
+@container captures (max-width: 640px) { .card-progress__tally, .card-progress__where { display: none; } }   /* the key is also on the identity line above the image */
 @media (max-width: 640px) {
   .card-progress { gap: 4px; padding: 4px 8px; }
   .card-progress__where, .card-progress .card-review-finish__label { display: none; }
