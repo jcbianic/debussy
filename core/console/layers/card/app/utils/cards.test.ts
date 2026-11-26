@@ -1222,7 +1222,7 @@ test("a zone reads as zone x–x % × y–y % and a point as point x % × y %, w
 test("zones are numbered sent first in the journal's order, then pending in the buffer's, both sides, the shown artifacts only", () => {
   const z = (x: number) => ({ x, y: 0.1, w: 0.1, h: 0.1 });
   const sent = (id: number, x: number) => ({ id, text: `envoyée ${id}`, zone: z(x), mark: null, at: "", actor: "d", actor_name: "d", line: 0, end_line: 0, anchor: "" });
-  const shots = { before: { id: 21, comments: [sent(9, 0.9)] }, after: { id: 22, comments: [sent(7, 0.7), { ...sent(8, 0.8), zone: null }, sent(3, 0.3)] } };
+  const shots = [{ id: 21, side: "before", comments: [sent(9, 0.9)] }, { id: 22, side: "after", comments: [sent(7, 0.7), { ...sent(8, 0.8), zone: null }, sent(3, 0.3)] }];
   const pending = [
     { artifact: 22, type: "screens", version: 1, text: "texte seul" },
     { artifact: 22, type: "screens", version: 1, text: "b", zone: z(0.5) },
@@ -1231,9 +1231,9 @@ test("zones are numbered sent first in the journal's order, then pending in the 
     { artifact: 22, type: "other", version: 1, text: "autre type", zone: z(0.4) },
   ];
   const got = cardZones(shots as never, pending, "screens");
-  assert.deepEqual(got.map((e) => [e.n, e.side, e.state, e.text, e.index]), [
-    [1, "after", "sent", "envoyée 3", undefined], [2, "after", "sent", "envoyée 7", undefined], [3, "before", "sent", "envoyée 9", undefined],
-    [4, "after", "pending", "b", 1], [5, "before", "pending", "a", 3],
+  assert.deepEqual(got.map((e) => [e.n, e.side, e.state, e.text, e.index, e.artifact]), [
+    [1, "after", "sent", "envoyée 3", undefined, 22], [2, "after", "sent", "envoyée 7", undefined, 22], [3, "before", "sent", "envoyée 9", undefined, 21],
+    [4, "after", "pending", "b", 1, 22], [5, "before", "pending", "a", 3, 21],
   ]);
 });
 

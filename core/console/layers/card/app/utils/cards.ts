@@ -1142,21 +1142,21 @@ export function cardZoneText(zone: CardZone, side: "before" | "after", { t }: To
   return `${side === "before" ? t("card.zone.before") : t("card.zone.after")}, ${where}`;
 }
 
-/** A zone of the capture shown: its number, its side, its state (`sent`, read from the journal, or `pending`, in the buffer at `index`), its place and its note. */
-export type CardZoneEntry = { n: number; side: "before" | "after"; state: "sent" | "pending"; zone: CardZone; text: string; index?: number };
-type ZoneShot = { id: number; comments: readonly { id: number; text: string; zone?: CardZone | null }[] };
-/** The zones of the capture shown, numbered 1 to n: those sent first, in the journal's order (the comment's `id`), then those of the buffer, in the buffer's; both sides, and only
- *  the artifacts shown (an artifact belongs to one version, so a zone of another one is never counted). */
-export function cardZones(shots: { before?: ZoneShot | null; after?: ZoneShot | null }, pending: readonly CardFeedbackItem[], type: string): CardZoneEntry[] {
-  const sides = (["before", "after"] as const).flatMap((side) => (shots[side] ? [{ side, shot: shots[side]! }] : []));
-  const sent = sides.flatMap(({ side, shot }) => shot.comments.flatMap((c) => (c.zone ? [{ id: c.id, side, zone: c.zone, text: c.text }] : []))).sort((a, b) => a.id - b.id);
+/** A zone of the capture shown: the artifact (the side's image) it is on, its number, its side, its state (`sent`, read from the journal; `pending`, in the buffer at `index`; `draft`, being written: the page's, never in `cardZones`), its place and its note. */
+export type CardZoneEntry = { artifact: number; n: number; side: "before" | "after"; state: "sent" | "pending" | "draft"; zone: CardZone; text: string; index?: number };
+type ZoneShot = { id: number; side: string; comments: readonly { id: number; text: string; zone?: CardZone | null }[] };
+/** The zones of the capture shown, numbered 1 to n: those sent first, in the journal's order (the comment's `id`), then those of the buffer, in the buffer's. `shots` are the images
+ *  shown (an artifact belongs to one version, so a zone of another one is never counted); each zone takes the side of its image. */
+export function cardZones(shots: readonly ZoneShot[], pending: readonly CardFeedbackItem[], type: string): CardZoneEntry[] {
+  const sideOf = (shot: ZoneShot) => (shot.side === "before" ? "before" : "after");
+  const sent = shots.flatMap((shot) => shot.comments.flatMap((c) => (c.zone ? [{ id: c.id, artifact: shot.id, side: sideOf(shot), zone: c.zone, text: c.text }] : []))).sort((a, b) => a.id - b.id);
   const waiting = pending.flatMap((item, index) => {
-    const found = item.zone && item.type === type ? sides.find((s) => s.shot.id === item.artifact) : undefined;
-    return found ? [{ side: found.side, zone: item.zone!, text: item.text, index }] : [];
+    const shot = item.zone && item.type === type ? shots.find((s) => s.id === item.artifact) : undefined;
+    return shot ? [{ artifact: shot.id, side: sideOf(shot), zone: item.zone!, text: item.text, index }] : [];
   });
   return [
-    ...sent.map((z, i): CardZoneEntry => ({ n: i + 1, side: z.side, state: "sent", zone: z.zone, text: z.text })),
-    ...waiting.map((z, i): CardZoneEntry => ({ n: sent.length + i + 1, side: z.side, state: "pending", zone: z.zone, text: z.text, index: z.index })),
+    ...sent.map(({ id: _id, ...z }, i): CardZoneEntry => ({ ...z, n: i + 1, state: "sent" })),
+    ...waiting.map((z, i): CardZoneEntry => ({ ...z, n: sent.length + i + 1, state: "pending" })),
   ];
 }
 
