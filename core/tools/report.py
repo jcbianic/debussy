@@ -1,6 +1,8 @@
 """report: the named numbers Debussy's own repository gives its `debussy test` measure (ADR 0070), written as a flat JSON object
 `name -> number` that the core keeps without reading any tool's format. It is Debussy's last default step (`checkout.default_steps`), run
 in `core/` after the tests whose coverage it reads. It may run git and the linters: it is a step of the repository, not the core.
+`--fast` is the fast track's report (ADR 0072, amended by card 198): it reads no coverage, calls no ESLint and reads no e2e JUnit, even
+when a full suite left their files, and gives only `tests.pytest`, `.console`, `.slow`, `complexity.python` and the debts.
 
     coverage.total, .lines, .branches          what the tests execute, from `.venv/.coverage` (percent)
     coverage.patch_covered, .patch_total       the Python lines the branch adds that are statements, and those the tests executed
@@ -10,7 +12,7 @@ in `core/` after the tests whose coverage it reads. It may run git and the linte
     debts.lists, debts.escapes                 the entries of the lists that only shrink, and the escape hatches (noqa, type: ignore…)
 
 A number that cannot be computed is left out and said on stderr (a metric the report omits is shown absent, never 0); the script exits 0
-whatever it could not compute. `python tools/report.py [FILE]` writes FILE (default `.venv/debussy-report.json`)."""
+whatever it could not compute. `python tools/report.py [--fast] [FILE]` writes FILE (default `.venv/debussy-report.json`)."""
 
 from __future__ import annotations
 
@@ -201,11 +203,12 @@ def junit_cases(text: str) -> list[float]:
     return [float(c.get("time") or 0) for c in ET.fromstring(text).iter("testcase") if c.find("skipped") is None]
 
 
-def tests_figures(core: Path, say: Callable[[str], None]) -> dict[str, int]:
-    """The tests each suite ran and those above a second, from the JUnit files there are; a file missing leaves its suite out, said."""
+def tests_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] = tuple(JUNIT)) -> dict[str, int]:
+    """The tests each of `suites` ran and those above a second, from the JUnit files there are; a file missing leaves its suite out, said."""
     found: dict[str, int] = {}
     slow, any_file = 0, False
-    for suite, name in JUNIT.items():
+    for suite in suites:
+        name = JUNIT[suite]
         try:
             cases = junit_cases((core / name).read_text())
         except (OSError, ET.ParseError) as e:
@@ -219,8 +222,11 @@ def tests_figures(core: Path, say: Callable[[str], None]) -> dict[str, int]:
 # ----------------------------------------------------------------------------------------------------------------------------- report
 
 
-def report(runner: Runner, core: Path, say: Callable[[str], None] = lambda s: print(s, file=sys.stderr)) -> dict[str, float]:
-    """Every number that can be computed; each metric apart, so that one that cannot leaves the others and is said."""
+def report(
+    runner: Runner, core: Path, say: Callable[[str], None] = lambda s: print(s, file=sys.stderr), fast: bool = False
+) -> dict[str, float]:
+    """Every number that can be computed; each metric apart, so that one that cannot leaves the others and is said. `fast`: the fast track's,
+    with no coverage, no ESLint and no e2e, even when their files are there."""
     found: dict[str, float] = {}
 
     def take(what: str, compute: Callable[[], dict[str, int] | dict[str, float]]) -> None:
@@ -235,21 +241,25 @@ def report(runner: Runner, core: Path, say: Callable[[str], None] = lambda s: pr
         holder["data"] = coverage_data(runner, core)
         return coverage_figures(holder["data"])
 
-    take("coverage", coverage)
-    if "data" in holder:
-        take("patch coverage", lambda: patch_figures(runner, core, holder["data"]))
-    found.update(tests_figures(core, say))  # one file missing leaves its own suite out: said there
+    if not fast:
+        take("coverage", coverage)
+        if "data" in holder:
+            take("patch coverage", lambda: patch_figures(runner, core, holder["data"]))
+    found.update(tests_figures(core, say, ("pytest", "console") if fast else tuple(JUNIT)))  # one file missing leaves its own suite out
     take("python complexity", lambda: complexity_python(runner, core))
-    take("console complexity", lambda: complexity_console(runner, core / "console"))
+    if not fast:
+        take("console complexity", lambda: complexity_console(runner, core / "console"))
     take("the lists", lambda: debts_lists(core))
     take("the escapes", lambda: debts_escapes(runner, core))
     return found
 
 
 def main(argv: Sequence[str]) -> int:
-    out = Path(argv[0] if argv else DEFAULT_OUT)
+    fast = bool(argv) and argv[0] == "--fast"
+    rest = argv[1:] if fast else argv
+    out = Path(rest[0] if rest else DEFAULT_OUT)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report(run, Path.cwd()), indent=1, sort_keys=True) + "\n")
+    out.write_text(json.dumps(report(run, Path.cwd(), fast=fast), indent=1, sort_keys=True) + "\n")
     return 0
 
 
