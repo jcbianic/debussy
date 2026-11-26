@@ -1786,3 +1786,74 @@ def test_a_server_out_of_the_grammar_is_refused_with_its_place(extra, place):
 def test_run_cwd_and_repository_are_refused_on_any_other_form(key):
     file = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "doc"\n'
     assert "server" in refused(minimal(file + key + "\n"))
+
+
+# ---- the recipe (ADR 0098): `[[recipes]]`, cited by a `server` with `recipe =`
+
+RECIPE = '[[recipes]]\nid = "apercu"\nlabel = "Aperçu"\nrun = "node preview.mjs --port {port}"\ncwd = "core/console"\nready = "3m"\n'
+CITING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "apercu"\n'
+
+
+def test_a_server_cites_a_recipe_and_takes_its_command_folder_repository_and_delay():
+    repos = '[[repositories]]\nid = "api"\nrepository = "acme/api"\ndefault = true\n'
+    d = grammar.parse(minimal(repos + RECIPE.replace('ready = "3m"', 'ready = "3m"\nrepository = "api"') + CITING))
+    [r] = d.recipes
+    assert (r.id, r.label, r.argv, r.cwd, r.repository, r.ready) == (
+        "apercu",
+        "Aperçu",
+        ("node", "preview.mjs", "--port", "{port}"),
+        "core/console",
+        "api",
+        180,
+    )
+    [a] = d.cards.types[0].artifacts
+    assert (a.recipe, a.run, a.cwd, a.repository, a.ready) == ("apercu", r.argv, "core/console", "api", 180)
+    assert d.former == ()
+
+
+def test_a_recipe_with_no_ready_leaves_the_default_of_the_chantier():
+    d = grammar.parse(minimal(RECIPE.replace('ready = "3m"\n', "") + CITING))
+    assert (d.recipes[0].ready, d.cards.types[0].artifacts[0].ready) == (0, 0)
+
+
+def test_one_recipe_cited_by_two_types_gives_both_the_same_command():
+    two = CITING + CITING.replace('id = "idea"', 'id = "other"')
+    d = grammar.parse(minimal(RECIPE + two))
+    a, b = (t.artifacts[0] for t in d.cards.types)
+    assert (a.run, a.cwd, a.ready, a.recipe) == (b.run, b.cwd, b.ready, b.recipe) and a.run
+
+
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        (RECIPE + CITING.replace('"apercu"\n', '"inconnue"\n'), "types[0].artifacts[0].recipe"),
+        (RECIPE + RECIPE + CITING, "recipes"),  # two at one id
+        (RECIPE.replace("cwd", "dir") + CITING, "recipes[0].dir"),  # an unknown key
+        (RECIPE + RECIPE.replace("apercu", "autre") + CITING, "recipes[1]"),  # nobody cites it
+        (RECIPE + CITING.replace("server", "file"), "types[0].artifacts[0].recipe"),  # not on another form
+        (RECIPE + CITING + 'run = "make"\n', "types[0].artifacts[0].run"),  # a recipe and flat keys
+        (RECIPE + CITING + 'cwd = "web"\n', "types[0].artifacts[0].cwd"),
+        (RECIPE + CITING + 'repository = ""\n', "types[0].artifacts[0].repository"),
+        (RECIPE.replace("{port}", "{out}") + CITING, "recipes[0].run"),  # `{out}` is for what produces files
+        (RECIPE.replace('"3m"', '"30s"') + CITING, "recipes[0].ready"),
+        (RECIPE.replace('"3m"', '"2h"') + CITING, "recipes[0].ready"),
+        (RECIPE.replace('run = "node preview.mjs --port {port}"', 'run = "make; make"') + CITING, "recipes[0].run"),
+        (RECIPE.replace('cwd = "core/console"', 'cwd = "../x"') + CITING, "recipes[0].cwd"),
+        (RECIPE.replace('ready = "3m"', 'repository = "web"') + CITING, "recipes[0].repository"),
+    ],
+)
+def test_a_recipe_out_of_the_grammar_is_refused_with_its_place(text, place):
+    assert place in refused(minimal(text))
+
+
+def test_an_unknown_recipe_is_refused_listing_the_recipes():
+    assert "apercu" in refused(minimal(RECIPE + CITING.replace('"apercu"\n', '"inconnue"\n')))
+
+
+def test_a_server_with_flat_keys_is_still_read_and_said_former():
+    d = grammar.parse(minimal(SERVER + 'run = "make serve"\ncwd = "web"\n'))
+    assert (d.cards.types[0].artifacts[0].run, d.cards.types[0].artifacts[0].recipe) == (("make", "serve"), "")
+    assert [f.text for f in d.former] == [
+        "types[0].artifacts[0].run is now `recipe`",
+        "types[0].artifacts[0].cwd is now `recipe`",
+    ]

@@ -695,7 +695,9 @@ class Cards:
         folder = work / a.cwd if a.cwd else work
         if not folder.is_dir():
             raise not_found("SERVER_CWD", f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
-        return self._server_view(a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder)), self._drift(c, a, deposited))
+        return self._server_view(
+            a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder), within=a.ready or None), self._drift(c, a, deposited)
+        )
 
     def server(self, key: str, type: str) -> ServerView:
         """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition

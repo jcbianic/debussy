@@ -110,12 +110,12 @@ class Worksites:
             self.stop(key, why="stop")  # what runs ends before its folder goes
             shutil.rmtree(self._root / key, ignore_errors=True)
 
-    def serve(self, key: str, name: str, run: Sequence[str], cwd: str, cap: int = m.CAP) -> Server:
+    def serve(self, key: str, name: str, run: Sequence[str], cwd: str, cap: int = m.CAP, within: float | None = None) -> Server:
         """The server `name` of the owner `key` launched: `run` (`{port}` replaced) in `cwd`, in a group of its own, its port asked of the
         OS, its environment `env`'s plus `PORT` and `HOST=127.0.0.1`, its output in the log. One that is `starting` or `up` is given back
         as it is, never a second; one that is `off` or `failed` is launched anew, its log cut. `not_found` when there is no root or `cwd`;
         refused `SERVERS`, naming those that live, when `cap` servers already live under the root (counted under the lock: two launches
-        never both take the last place)."""
+        never both take the last place). `within`: the seconds it has to answer, kept in its record (None: the default of the worksite)."""
         if self._root is None:
             raise not_found("WORKSITE", "pas de dossier de travail : aucun serveur à lancer")
         with self._locked():
@@ -144,7 +144,7 @@ class Worksites:
                     )
             except OSError as e:
                 raise not_found("SERVER_CWD", f"le serveur ne se lance pas dans {cwd} : {e.strerror}") from None
-            record = Record("starting", port, leader.pid, _lstart(leader.pid), time.time())
+            record = Record("starting", port, leader.pid, _lstart(leader.pid), time.time(), within=within or 0.0)
             _write(files.record, record)
             return self._shown(name, files, record)
 
@@ -250,7 +250,9 @@ class Worksites:
         answers = alive and same and found.state == "starting" and _answers(found.port)
         due = alive and same and (answers or (found.state == "up" and now - found.checked >= m.CHECK_EVERY))
         listens = _listening(found.pid) if due else None
-        record, act = m.judge(found, alive, code, answers, now, self._within, same=same, exposed=listens is not None and m.exposed(listens))
+        record, act = m.judge(
+            found, alive, code, answers, now, found.within or self._within, same=same, exposed=listens is not None and m.exposed(listens)
+        )
         if listens is not None and record.state == "up":
             record = replace(record, checked=now)
             act = "write" if act == "none" else act
@@ -261,7 +263,7 @@ class Worksites:
         return record
 
     def _shown(self, name: str, files: _Files, record: Record | None) -> Server:
-        return m.shown(name, record, _tail(files.log), self._within)
+        return m.shown(name, record, _tail(files.log), (record.within if record else 0) or self._within)
 
     def _end(self, pgid: int) -> None:
         """The group told to end, killed once `grace` is over, and reaped when it is ours."""

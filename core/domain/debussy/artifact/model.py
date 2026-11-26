@@ -51,9 +51,15 @@ class ArtifactType:
     skill: str = (
         ""  # the recipe (ADR 0067): the name of the skill that knows how to produce and deposit this type; told to whoever deposits it
     )
-    run: tuple[str, ...] = ()  # server only: the command the Director's launch runs, already split; `{port}` is the port asked of the OS
-    cwd: str = ""  # server only: a folder of the repository, relative to its root; empty: the root
-    repository: str = ""  # server only: the id of one of the repositories its declarant gives; empty: the default one
+    run: tuple[
+        str, ...
+    ] = ()  # server, or its recipe: the command the Director's launch runs, already split; `{port}` is the port asked of the OS
+    cwd: str = ""  # server, or its recipe: a folder of the repository, relative to its root; empty: the root
+    repository: str = ""  # server, or its recipe: the id of one of the repositories its declarant gives; empty: the default one
+    recipe: str = (
+        ""  # server: the id of the recipe (ADR 0098) whose command, folder, repository and delay it takes; empty: the former flat keys
+    )
+    ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
 
     @property
     def answered(self) -> bool:

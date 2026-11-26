@@ -52,12 +52,18 @@ SERVING = (
 id = "app"
 label = "L'application"
 form = "server"
-run = "pnpm dev --port {port}"
-cwd = "web"
+recipe = "apercu"
 
 [[types]]
 id = "doc"
+label = "Document"
 handler = "archivist"
+
+[[types.artifacts]]
+id = "vitrine"
+label = "La vitrine"
+form = "server"
+recipe = "apercu"
 
 [[types.artifacts]]
 id = "site"
@@ -70,6 +76,13 @@ repository = "produit"
 id = "produit"
 repository = "acme/produit"
 default = true
+
+[[recipes]]
+id = "apercu"
+label = "Aperçu de la console"
+run = "pnpm dev --port {port}"
+cwd = "web"
+ready = "3m"
 """
 )
 NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('handler = "archivist"', 'handler = "reviewer"')
@@ -193,12 +206,11 @@ def test_the_preview_shows_the_grammar_the_posts_the_steps_and_the_routines_and_
     assert not (lab.folder.parent / "library.toml").read_text().count("[[board]]")
 
 
-def test_the_screen_of_trust_lists_the_command_of_each_server_type(lab):
+def test_the_screen_of_trust_lists_the_command_of_a_server_of_the_former_form(lab):
     p = lab.boards.preview("serveurs", "acme/boards")
     assert [(s.type, s.artifact, s.label, s.argv, s.cwd, s.repository) for s in p.servers] == [
-        ("carte", "app", "L'application", ["pnpm", "dev", "--port", "{port}"], "web", ""),
         ("doc", "site", "Le site", ["make", "serve"], "", "produit"),
-    ]
+    ]  # the servers that cite a recipe are in `recipes`, so that no command shows twice
 
 
 def test_a_board_without_server_shows_no_server_on_its_screen(lab):
@@ -507,3 +519,25 @@ def test_a_text_filled_that_no_longer_reads_is_refused_before_anything_is_writte
         lab.boards.pull("produit", DIRECTOR, "acme/boards", repositories={"produit": "acme/docs"})
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEFINITION") and "acme/docs est déclaré deux fois" in e.value.why
     assert written(lab) == before
+
+
+def test_the_screen_of_trust_lists_each_recipe_with_who_cites_it(lab):
+    p = lab.boards.preview("serveurs", "acme/boards")
+    [r] = p.recipes
+    assert (r.id, r.label, r.argv, r.cwd, r.repository, r.ready) == (
+        "apercu", "Aperçu de la console", ["pnpm", "dev", "--port", "{port}"], "web", "", 180,
+    )  # fmt: skip
+    assert [(u.type, u.type_label, u.artifact, u.artifact_label) for u in r.cited_by] == [
+        ("carte", "carte", "app", "L'application"),
+        ("doc", "Document", "vitrine", "La vitrine"),
+    ]
+
+
+def test_a_board_shows_its_recipes_in_its_files_order_with_the_types_that_cite_them(lab):
+    b = lab.define("recettes", SERVING.replace("Serveurs", "Recettes"))
+    assert [(r.id, [u.artifact for u in r.cited_by]) for r in b.recipes] == [("apercu", ["app", "vitrine"])]
+    assert lab.define("flux", FLOW).recipes == []
+
+
+def test_a_board_without_recipe_shows_none_on_its_screen(lab):
+    assert lab.boards.preview("flux", "acme/boards").recipes == []

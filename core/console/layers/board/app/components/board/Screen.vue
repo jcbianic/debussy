@@ -52,6 +52,15 @@ const list = (items: readonly string[]) => (items.length ? items.join(", ") : t(
           </template>
           <template v-else>{{ t("board.library.emptyList") }}</template>
         </dd>
+        <dt>{{ t("board.library.recipes") }}</dt>
+        <dd>
+          <template v-if="screen.recipes.length">
+            <span v-for="r in screen.recipes" :key="r.id" class="template-screen__item template-screen__item--line" data-test="screen-recipe">
+              <span class="mono">{{ r.id }} : {{ r.argv.join(" ") }}</span><template v-if="r.cwd"> · {{ t("board.library.cwd", { cwd: r.cwd }) }}</template><template v-if="r.repository"> · {{ r.repository }}</template><template v-if="r.ready"> · {{ t("board.library.recipeReady", { n: r.ready }) }}</template> · {{ t("board.library.recipeCitedBy", { by: r.cited_by.map((u) => `${u.type}/${u.artifact}`).join(", ") }) }}
+            </span>
+          </template>
+          <template v-else>{{ t("board.library.emptyList") }}</template>
+        </dd>
         <dt>{{ t("board.library.servers") }}</dt>
         <dd>
           <template v-if="screen.servers.length">

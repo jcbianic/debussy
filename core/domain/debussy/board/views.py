@@ -206,7 +206,7 @@ class TestStepView(View):
 
 
 class ServerRunView(View):
-    """The command a type's artifact of the form `server` launches (ADR 0097), as the file writes it: `argv`, run without a shell in
+    """The command a type's artifact of the form `server` launches without a recipe (ADR 0097, the former form), as the file writes it: `argv`, run without a shell in
     `cwd` of the work folder of `repository` (empty: the default one)."""
 
     type: str
@@ -215,6 +215,45 @@ class ServerRunView(View):
     argv: list[str]
     cwd: str = ""
     repository: str = ""
+
+
+class RecipeUse(View):
+    """Where a recipe is cited (ADR 0098): the card type and the artifact type of it that name it, each with its label."""
+
+    type: str
+    type_label: str
+    artifact: str
+    artifact_label: str
+
+
+class RecipeView(View):
+    """A recipe the board names (ADR 0098): `argv`, run without a shell in `cwd` of the work folder of `repository` (empty: the default
+    one), the seconds a server it launches has to answer (`ready`, 0: the default), and the artifact types that cite it, in the file's order."""
+
+    id: str
+    label: str
+    argv: list[str]
+    cwd: str = ""
+    repository: str = ""
+    ready: int = 0
+    cited_by: list[RecipeUse] = []
+
+    @classmethod
+    def of(cls, r: definition.Recipe, x: definition.Definition) -> RecipeView:
+        return cls(
+            id=r.id,
+            label=r.label,
+            argv=list(r.argv),
+            cwd=r.cwd,
+            repository=r.repository,
+            ready=r.ready,
+            cited_by=[
+                RecipeUse(type=t.id, type_label=t.label, artifact=a.id, artifact_label=a.label)
+                for t in x.cards.types
+                for a in t.artifacts
+                if a.recipe == r.id
+            ],
+        )
 
 
 class WatchView(View):
@@ -328,6 +367,7 @@ class BoardView(View):
     steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
+    recipes: list[RecipeView] = []  # the commands it names, each with the types that cite it, in its file's order (ADR 0098)
     watch: WatchView | None = None  # its task stewards (ADR 0046); None: it has none
     repositories: list[
         RepositoryView
@@ -435,6 +475,7 @@ class BoardView(View):
             steward=PostView.of(x.steward) if x.steward else None,
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
+            recipes=[RecipeView.of(r, x) for r in x.recipes],
             presets=[PresetView.of(p) for p in x.presets],
             preset=last.id if last else "",
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
@@ -795,6 +836,7 @@ class BoardPreview(View):
     posts: list[PostAnswer]
     tests: list[TestStepView]
     routines: list[RoutineView]
+    recipes: list[RecipeView] = []
     servers: list[ServerRunView] = []
     dependencies: list[Dependency] = []
     slots: list[RepositorySlot] = []

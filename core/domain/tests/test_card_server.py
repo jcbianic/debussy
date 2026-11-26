@@ -15,6 +15,12 @@ BOARD = """
 [board]
 name = "Auto"
 
+[[recipes]]
+id = "apercu"
+run = "python3 -m http.server {port} --bind 127.0.0.1"
+cwd = "web"
+ready = "3m"
+
 [[types]]
 id = "work"
 
@@ -22,8 +28,7 @@ id = "work"
 id = "app"
 label = "L'application"
 form = "server"
-run = "python3 -m http.server {port} --bind 127.0.0.1"
-cwd = "web"
+recipe = "apercu"
 
 [[types.artifacts]]
 id = "broken"
@@ -261,3 +266,13 @@ def test_a_third_server_in_the_instance_is_refused_and_the_refusal_names_the_two
     kind, code = refusal(lambda: card.cards.serve("3", "app"))
     assert (kind, code) == (Kind.REFUSED, "SERVERS")
     assert card.cards.server("3", "app").state == "off"
+
+
+def test_the_server_of_a_recipe_is_launched_with_its_ready(card, tmp_path):
+    worktree(card, tmp_path)
+    card.cards.deposit_set("1", "app", [], HANDLER, commit=COMMIT, path="/")
+    assert card.cards.serve("1", "app").within == 180
+    assert card.cards.server("1", "app").within == 180
+    card.cards.stop_server("1", "app")
+    card.cards.deposit_set("1", "broken", [], HANDLER, commit=COMMIT, path="/")
+    assert card.cards.serve("1", "broken").within == 60  # a flat server keeps the default

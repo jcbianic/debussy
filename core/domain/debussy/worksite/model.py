@@ -83,6 +83,7 @@ class Record:
     why: str = ""
     code: int | None = None
     checked: float = 0.0  # when the addresses it listens on were last looked at (0: never)
+    within: float = 0.0  # the seconds its launch was given to answer (a recipe's `ready`); 0: the Worksites' default
 
 
 @dataclass(frozen=True)

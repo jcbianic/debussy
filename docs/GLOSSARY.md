@@ -1080,6 +1080,12 @@ It is not an artifact: the deposit says what is looked at, the server is what ru
 It listens on `127.0.0.1` and opens on the other host than the console's. Only the Director launches or stops one. French: *serveur*.
 _Avoid_: Dev server (the console says « serveur »), preview
 
+**Recipe**:
+A command a board names once, in its file (`[[recipes]]`, ADR 0099): an `id`, a label, `run` (split, never read by a shell), `cwd`,
+`repository` and, for a server, `ready`, the time it has to answer. An artifact type cites it by `recipe =`; what its form is decides who
+runs it (a `server`: the Director). A recipe nobody cites is refused. French: *recette*.
+_Avoid_: Script, task, preset
+
 **Repository**:
 A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0056): an **id** (a word, unique in the board),
 its `owner/name`, a **role** (what is found in it, one line, for the agents) and whether it is the board's default one. The **default

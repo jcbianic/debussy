@@ -858,3 +858,19 @@ def test_the_stewards_say_who_keeps_which_card_and_at_which_try(world, cli):
     (k,) = got["stewards"][0]["keepers"]
     assert (k["name"], k["cards"][0]["n"], k["cards"][0]["tries"]) == ("task-b-1", 1, 2)
     assert cli("board", "watch", "--id", "b").exit_code == 2  # the command is gone
+
+
+def test_show_lists_each_recipe_with_who_cites_it_and_says_a_flat_server_former(world, cli):
+    world.define(
+        "recettes",
+        FLOW
+        + '[[recipes]]\nid = "apercu"\nlabel = "Aperçu"\nrun = "node preview.mjs --port {port}"\ncwd = "core/console"\nready = "3m"\n'
+        + '[[recipes]]\nid = "plain"\nrun = "make serve"\n'
+        + '[[types.artifacts]]\nid = "apercu"\nform = "server"\nrecipe = "apercu"\n'
+        + '[[types.artifacts]]\nid = "site"\nform = "server"\nrecipe = "plain"\n'
+        + '[[types.artifacts]]\nid = "old"\nform = "server"\nrun = "make dev"\n',
+    )
+    shown = cli("board", "show", "--id", "recettes").output
+    assert "recipe apercu « Aperçu »: node preview.mjs --port {port} (core/console), ready 3m; cited by work/apercu" in shown
+    assert "recipe plain « plain »: make serve; cited by work/site" in shown
+    assert "to migrate: types[0].artifacts[3].run is now `recipe`" in shown

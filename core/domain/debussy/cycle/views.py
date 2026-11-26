@@ -107,6 +107,8 @@ class ArtifactTypeView(View):
     run: list[str] = []  # server: the command its launch runs, split; empty for any other form
     cwd: str = ""  # server: the folder of the repository it runs in; empty: the root
     repository: str = ""  # server: the id of the board's repository it runs in; empty: the default one
+    recipe: str = ""  # server: the id of the recipe it takes its command from (ADR 0098); empty: its flat keys, the former form
+    ready: int = 0  # server: the seconds its launch has to answer; 0: the default
 
     @classmethod
     def of(cls, a: ArtifactType) -> ArtifactTypeView:
@@ -124,6 +126,8 @@ class ArtifactTypeView(View):
             run=list(a.run),
             cwd=a.cwd,
             repository=a.repository,
+            recipe=a.recipe,
+            ready=a.ready,
         )
 
 

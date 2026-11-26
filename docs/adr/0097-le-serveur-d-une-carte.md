@@ -5,6 +5,10 @@ arrêter ; T2 : consulter dans la carte et l'écart avec le dépôt ; T3 : aucun
 que T2 et T3 tiendront. Répond en partie à « Ce qui reste ouvert » de l'ADR 0083 (l'environnement que le chantier donne au travail) ;
 ne change rien à ce que fait un agent (ADR 0063).
 
+**Amendé le 2026-11-26 (ADR 0099, carte 187)** : D1. Le type `server` ne porte plus `run`, `cwd` et `repository` : il cite une
+recette du board (`recipe =`), qui les porte et gagne `ready`. Les clés à plat sont relues une version encore et signalées ; avec
+`recipe`, elles sont refusées.
+
 ## Le contexte
 
 Pour juger un travail web, le Directeur n'a que des artefacts figés : des captures, un prototype, un lien https. Pour voir l'application
