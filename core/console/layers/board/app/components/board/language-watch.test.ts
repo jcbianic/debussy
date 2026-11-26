@@ -15,7 +15,7 @@ const NOW = Date.parse("2026-11-19T10:00:00Z");
 const post = (agent: string) => ({ function: "f", agents: [{ agent, agent_name: agent, weight: 1, share: 100 }] });
 const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
   id, kind: id === "watch" ? "task" : "stage", state: id === "watch" ? "" : id.slice(6), post: post("board-steward"), brief: "Tu es le task steward.", after: 0, archiving: false, stalled: 15, pool: 5,
-  agents: [], keepers: [], handled: [], held: 0, cost_usd: 0, status: "idle", in_charge: 2, cards: [], next_card: 0, next_at: "", off_since: "2026-11-19T09:05:30Z", ...more,
+  agents: [], keepers: [], handled: [], reliefs: [], reliefs_out: 0, held: 0, cost_usd: 0, status: "idle", in_charge: 2, cards: [], next_card: 0, next_at: "", off_since: "2026-11-19T09:05:30Z", ...more,
 }) as unknown as BoardStewardState;
 const board = (more = {}) => ({ id: "flux", name: "Flux", problem: "", steward: post("lead"), watch: { pool: 5, stalled: 15 }, ...more }) as unknown as BoardView;
 const flat = (el: Element): string => { const out: string[] = []; const walk = (n: Node) => { if (n.nodeType === 3) out.push(n.textContent!.trim()); else n.childNodes.forEach(walk); }; walk(el); return out.filter(Boolean).join(" "); };

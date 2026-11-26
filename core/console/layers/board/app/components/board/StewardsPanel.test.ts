@@ -15,7 +15,7 @@ const task = (more: Partial<BoardStewardState> = {}) => ({
   agents: [seat("task-flux-1", "running"), seat("task-flux-2")], keepers: [keeper("task-flux-1", "running", { last_card: 57 }), keeper("task-flux-2", "idle")], status: "running", in_charge: 1, cost_usd: 4.2, held: 0, off_since: "",
   cards: [card(57, true), card(61, false)], next_card: 61, next_at: "2026-11-19T10:04:00Z", handled: [{ card: 52, title: "Pagination", at: "2026-11-19T09:05:00Z", outcome: "lifted", keeper: "task-flux-2", n: 1, since: "", to: "" }], ...more,
 }) as unknown as BoardStewardState;
-const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landing", kind: "stage", state: "landing", stalled: 0, pool: 0, post: { function: "lander", agents: [holder("lander")] }, agents: [], keepers: [], status: "unborn", in_charge: 0, cost_usd: 0, cards: [], next_card: 0, next_at: "", handled: [], ...more });
+const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landing", kind: "stage", state: "landing", stalled: 0, pool: 0, post: { function: "lander", agents: [holder("lander")] }, agents: [], keepers: [], status: "unborn", in_charge: 0, cost_usd: 0, cards: [], next_card: 0, next_at: "", handled: [], reliefs: [], reliefs_out: 0, ...more });
 const routine = () => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "Relis l'architecture.", quota: "", places: 0 }, on: true, card: 51, last_at: "2026-11-19T04:12:00Z", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "" }) as unknown as BoardRoutine;
 const base = {
   open: true, view: "activity", message: "", files: [], board: { id: "flux", name: "Flux" }, entry: task(), routine: undefined, stateLabel: "", states: [{ id: "staging", label: "Staging" }], keeper: "",
@@ -208,4 +208,14 @@ test("a post is named by its agent's name, never by its raw id", async () => {
   const entry = task({ post: { function: "board-steward", agents: [{ agent: "nch03g", agent_name: "Watcher", weight: 1, share: 100 }] } as never });
   const { find } = await mount(StewardsPanel, { ...base, entry });
   assert.equal(text(find("[data-test=steward-who]")), "2 stewards · Watcher");
+});
+
+test("a stage steward's panel has the Relèves section between Maintenant and the queue; the guard's has none", async () => {
+  const entry = stage({ reliefs: [{ assignment: "assignment:1", n: 1, born_at: "2026-11-19T09:00:00Z", ended_at: "", live: true, cards: [] }] as never });
+  const { find } = await mount(StewardsPanel, { ...base, entry, stateLabel: "Atterrissage", target: undefined, session: null });
+  const sections = [...document.querySelectorAll(".steward-sec, [data-test=steward-line]")].map((e) => e.getAttribute("data-test") ?? e.className);
+  assert.ok(find("[data-test=steward-reliefs]"));
+  assert.equal(find("[data-test=steward-reliefs] [data-test=relief]") !== null, true, sections.join());
+  const guard = await mount(StewardsPanel, base);
+  assert.equal(guard.find("[data-test=steward-reliefs]"), null);
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardStewardDoes, boardStewardFor, boardStewardNext, boardMinutesText, boardOffText, boardClock, boardKeeperShown, boardKeeperStatus, boardSessionsText, boardSinceText, boardIssue, boardQueue, boardRunOf, boardReliefRefusal, boardKeptText, boardHeldCards, boardDueSoon, type BoardStewardState } from "./boardStewards.ts";
+import { boardStewardDoes, boardStewardFor, boardStewardNext, boardMinutesText, boardOffText, boardClock, boardKeeperShown, boardKeeperStatus, boardSessionsText, boardSinceText, boardIssue, boardQueue, boardRunOf, boardReliefRefusal, boardKeptText, boardHeldCards, boardDueSoon, boardReliefMark, boardReliefChipTitle, boardReliefSpan, type BoardStewardState } from "./boardStewards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -162,4 +162,27 @@ test("a steward's agent is read by its name, its id kept for the matching", asyn
   assert.equal(boardStewardAgent(m), "k7m2qx");
   assert.equal(boardStewardAgentName(m), "Verdi");
   assert.equal(boardStewardAgentName({ post: { function: "lander", agents: [] } } as never), "lander");
+});
+
+const handled = (more = {}) => ({ card: 7, title: "Un titre", at: "2026-11-19T13:05:00Z", outcome: "still", keeper: "", n: 1, since: "", to: "", way: "", came_from: 0, passed_to: 0, ...more }) as never;
+const relief = (more = {}) => ({ assignment: "assignment:a", n: 2, born_at: "2026-11-19T09:05:00Z", ended_at: "", live: true, cards: [], ...more }) as never;
+
+test("a card's mark under its relief: passed, forward, back, at work, or stayed", () => {
+  assert.equal(boardReliefMark(handled({ passed_to: 3 }), true), "passed");
+  assert.equal(boardReliefMark(handled({ outcome: "left", way: "forward", to: "done" }), true), "done");
+  assert.equal(boardReliefMark(handled({ outcome: "left", way: "back", to: "review" }), true), "back");
+  assert.equal(boardReliefMark(handled(), true), "working");
+  assert.equal(boardReliefMark(handled(), false), "stayed");
+  assert.equal(boardReliefMark(handled({ outcome: "left", way: "", to: "gone" }), true), "stayed");
+});
+
+test("a chip's tooltip gives the title, the state it arrived in and the time of the notice in the reader's zone", () => {
+  const label = (s: string) => ({ done: "Fait" })[s] ?? s;
+  assert.equal(boardReliefChipTitle(handled({ outcome: "left", way: "forward", to: "done" }), label, "Europe/Paris", FR_TONGUE), "n° 7 « Un titre » · a quitté → Fait · dite à 14:05");
+  assert.equal(boardReliefChipTitle(handled({ at: "2026-11-19T13:05:00Z" }), label, "UTC", FR_TONGUE), "n° 7 « Un titre » · encore là · dite à 13:05");
+});
+
+test("a relief's span runs from its birth to its end, « … » while it lives", () => {
+  assert.equal(boardReliefSpan(relief(), "Europe/Paris"), "10:05→…");
+  assert.equal(boardReliefSpan(relief({ ended_at: "2026-11-19T11:47:00Z" }), "UTC"), "09:05→11:47");
 });

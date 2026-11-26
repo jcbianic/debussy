@@ -858,6 +858,15 @@
       "empty": "Aucune session en cours sur ce board",
       "write": "Lui écrire",
       "elsewhere": "{n} autre ailleurs | {n} autres ailleurs"
+    },
+    "reliefs": {
+      "title": "Relèves",
+      "unknown": "?",
+      "cards": "{n} carte | {n} cartes",
+      "from": "reçue de #{n}",
+      "to": "passée à #{n}",
+      "none": "Aucune session encore.",
+      "noneHint": "Chaque session s'ajoutera ici, en haut, avec ses cartes : la naissance, puis une relève à chaque seuil de contexte, échec ou décision du Directeur."
     }
   }
 }

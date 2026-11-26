@@ -6,7 +6,7 @@ import type { Tone } from "~/utils/tone";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { boardUntilText } from "./boards.ts";
-import { lasting } from "../../../../app/utils/format.ts";
+import { hour, lasting } from "../../../../app/utils/format.ts";
 
 /** A steward the board declares and where it is: its post, its status, the cards told to it (`kind` `task`: the guard; `stage`: a state's). */
 export type BoardStewardState = Schemas["StewardState"];
@@ -15,6 +15,7 @@ export type BoardStewards = Schemas["Stewards"];
 
 export type BoardKeeper = Schemas["Keeper"];
 export type BoardHandled = Schemas["Handled"];
+export type BoardReliefOf = Schemas["debussy__card__views__Relief"];
 
 /** The two views of a steward's panel: what it does, or the conversation with it. */
 export type BoardStewardsView = "activity" | "talk";
@@ -161,3 +162,26 @@ export const boardDueSoon = (m: BoardStewardState, now: number): BoardStewardCar
 
 /** The last relief of a post, said in « Maintenant » while its panel is open: the keeper relieved, when, its former session's name and the reason it was told. */
 export interface BoardRelief { keeper: string; at: string; from: string; reason: string }
+
+/** The mark of a card under its relief: `passed` on to the next one, `done` (left forward), `back` (left backward), `working` (still in the state under a relief alive), else `stayed` (the card stayed there, or left for a state the board no longer declares). */
+export type BoardReliefMarkId = "passed" | "done" | "back" | "working" | "stayed";
+export function boardReliefMark(h: BoardHandled, live: boolean): BoardReliefMarkId {
+  if (h.passed_to) return "passed";
+  if (h.outcome === "left" && h.way === "forward") return "done";
+  if (h.outcome === "left" && h.way === "back") return "back";
+  return h.outcome === "still" && live ? "working" : "stayed";
+}
+
+/** What a card's chip says on hover: « n° 7 « Titre » · a quitté → Fait · dite à 14:05 » (the time in the reader's zone). */
+export function boardReliefChipTitle(h: BoardHandled, label: (state: string) => string, zone: string, tongue: Tongue): string {
+  const { t } = tongue;
+  return `${t("board.stewards.cardNo", { n: h.card })} « ${h.title} » · ${boardIssue(h, label, tongue).label} · ${t("board.stewards.queue.toldAt", { at: hour(h.at, zone) })}`;
+}
+
+/** A relief's life as the header says it: « 09:05→11:47 », the end « … » while it lasts (the reader's zone). */
+export const boardReliefSpan = (r: Pick<BoardReliefOf, "born_at" | "ended_at">, zone: string): string => `${hour(r.born_at, zone)}→${r.ended_at ? hour(r.ended_at, zone) : "…"}`;
+
+/** The icon of each mark: ✓ done, ↩ back, ● at work, ⏸ passed on or stayed. */
+export const BOARD_RELIEF_ICON: Record<BoardReliefMarkId, string> = {
+  done: "i-lucide-check", back: "i-lucide-undo-2", working: "i-lucide-circle-dot", passed: "i-lucide-circle-pause", stayed: "i-lucide-circle-pause",
+};

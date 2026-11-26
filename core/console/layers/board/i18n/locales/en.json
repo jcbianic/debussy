@@ -858,6 +858,15 @@
       "empty": "No session running on this board",
       "write": "Write to it",
       "elsewhere": "{n} other elsewhere | {n} others elsewhere"
+    },
+    "reliefs": {
+      "title": "Reliefs",
+      "unknown": "?",
+      "cards": "{n} card | {n} cards",
+      "from": "received from #{n}",
+      "to": "passed to #{n}",
+      "none": "No session yet.",
+      "noneHint": "Each session will be added here, on top, with its cards: the birth, then a relief at each context threshold, failure or decision of the Director."
     }
   }
 }

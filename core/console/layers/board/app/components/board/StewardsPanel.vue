@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The panel of what watches a board, the same slide-over as its Steward's (480 px, full screen on a phone, closed by Escape). A task steward or a
 // stage steward (the archivist's included), with no tab, read from top to bottom: who it is, its status, what it has cost; « Maintenant », what the
-// keeper shown is doing; its keepers (a line each, for a task steward: a click filters its queue and picks who is talked to); its queue (at work,
+// keeper shown is doing; for a stage steward, « Relèves » (its sessions, the cards each had, BoardStewardReliefs); its keepers (a line each, for a task steward: a click filters its queue and picks who is talked to); its queue (at work,
 // to tell, handled with their outcome); its rule, folded. A switch turns the whole panel into the conversation with the keeper, and back: the
 // message being typed stays. Its menu ⋯ is in the header (relieve, suspend or resume, ask for a change of rule), each act confirmed over the panel. A routine opens it with no entry: BoardRoutines reduced to it,
 // with its actions, then the brief of its card. Presenter: the page reads and acts; the brick decides who is in charge, which card is next, when.
@@ -75,6 +75,10 @@ const views = computed(() => [
         <section class="steward-sec">
           <p class="steward-section"><span class="steward-label">{{ t('board.panel.now') }}<template v-if="m.kind === 'task' && target"> · {{ target.name }}</template></span></p>
           <BoardStewardNow :entry="m" :keeper="target" :card="card" :run="boardRunOf(run, now)" :board="board.id" :now="now" :relief="relief" @resume="$emit('confirming', 'resume')" @relieve="$emit('confirming', 'relieve')" />
+        </section>
+        <section v-if="m.kind === 'stage'" class="steward-sec" data-test="steward-reliefs">
+          <p class="steward-section"><span class="steward-label">{{ t('board.reliefs.title') }}</span><small class="num">{{ m.reliefs.length }}</small></p>
+          <BoardStewardReliefs :reliefs="m.reliefs" :agents="m.agents" :states="states" />
         </section>
         <section v-if="m.kind === 'task' && m.keepers.length" class="steward-sec">
           <p class="steward-section"><span class="steward-label">{{ t('board.panel.keepersLabel') }}</span><small>{{ t('board.panel.keepersHint') }}</small></p>
