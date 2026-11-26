@@ -49,3 +49,11 @@ test("an address naming a version the agent never had falls back to the list", a
   assert.equal(findAll("[data-test=agent-version]").length, 2);
   assert.equal(emitted.close, undefined);
 });
+
+test("each row of the list ends on a chevron that says it opens, with no label in the header", async () => {
+  const { find, findAll } = await mount(Versions, { versions: both, open: null, at: detail.at });
+  const rows = findAll("[data-test=agent-version]");
+  for (const row of rows) assert.ok(row.querySelector("td:last-child [data-test=version-open]"), "a chevron ends the row");
+  assert.equal(find("thead th:last-child")!.textContent!.trim(), "");
+  assert.equal(findAll("[data-test=version-open]").length, rows.length);
+});

@@ -2,7 +2,7 @@
 // An agent's versions, newest first (ADR 0042, D2): its fingerprint, when the first of its assignments was born, how many were and what they
 // cost, always shown together (D9); the one the core and the instance declare now says so. A row opens its version (`open`, the number in the
 // address): its figures and the missions born of it, each leading to its session, with the way back to the list. A number the agent never had
-// opens nothing: the list. Props in, `open`, `close`, `page` and `size` out.
+// opens nothing: the list. A chevron ends each row of the list and the row lights up under the pointer, so that it reads as openable. Props in, `open`, `close`, `page` and `size` out.
 import type { AgentAssignments, AgentVersion } from "../../utils/assignments";
 import type { Owners } from "../../../../../app/utils/owner";
 
@@ -18,7 +18,7 @@ defineEmits<{ open: [number: number]; close: []; page: [page: number]; size: [si
 const { t } = useI18n();
 const COLUMNS = computed<TableColumn[]>(() => [
   { id: "number", label: t("agent.col.number") }, { id: "since", label: t("agent.col.since") }, { id: "assignments", label: t("agent.col.assignments"), class: "num" },
-  { id: "cost", label: t("agent.col.cost"), class: "num" },
+  { id: "cost", label: t("agent.col.cost"), class: "num" }, { id: "open", label: "", class: "agent-version__open" },
 ]);
 const rowAttrs = () => ({ "data-test": "agent-version" });
 const { shortTime } = useFormat();
@@ -47,7 +47,7 @@ const bounds = computed(() => pageBounds(props.missions?.total ?? 0, props.at.pa
     <BaseNotice v-else-if="error" tone="bad" icon="i-lucide-unplug" data-test="missions-unreadable">{{ $t('agent.missions.unreadable') }}</BaseNotice>
     <AgentSkeleton v-else data-test="missions-skeleton" />
   </section>
-  <BaseTable v-else :rows="versions" :columns="COLUMNS" :row-key="(v) => v.number" :row-attrs="rowAttrs" selectable data-test="agent-versions" @select="$emit('open', $event.number)">
+  <BaseTable v-else :rows="versions" :columns="COLUMNS" :row-key="(v) => v.number" :row-attrs="rowAttrs" selectable class="agent-versions" data-test="agent-versions" @select="$emit('open', $event.number)">
     <template #cell-number="{ row }">
       <span class="agent-name">{{ `v${row.number}` }}</span>
       <BasePill v-if="row.declared" tone="active">{{ $t('agent.table.declared') }}</BasePill>
@@ -56,5 +56,6 @@ const bounds = computed(() => pageBounds(props.missions?.total ?? 0, props.at.pa
     <template #cell-since="{ row }">{{ shortTime(row.since) }}</template>
     <template #cell-assignments="{ row }">{{ row.assignments }}</template>
     <template #cell-cost="{ row }">{{ usd(row.cost_usd) }}</template>
+    <template #cell-open><UIcon name="i-lucide-chevron-right" class="icon-s" data-test="version-open" aria-hidden="true" /></template>
   </BaseTable>
 </template>

@@ -312,3 +312,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-skill-screen__body { display: flex; flex-direction: column; gap: 12px; }
 .agent-skill-screen__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--sk-ink-soft); }
 .agent-skill-screen__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* The versions' list: a row opens its version; its chevron ends it, and the row lights up under the pointer. */
+.agent-versions tbody tr:hover td { background: var(--sk-surface); }
+.agent-versions .agent-version__open { width: 1%; text-align: right; color: var(--sk-ink2); }
