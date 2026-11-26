@@ -567,8 +567,8 @@ INTERFACE = {
     ),  # + styles, preview_style, pull_style, StyleView: the kind `style` of the library, data only, on the mechanism the palettes share (ADR 0093, D12, card 166, T7a); + palettes, preview_palette, pull_palette, PaletteView: the kind `palette` of the library, data only, the Director's pull (ADR 0093, D3, card 127, T4a); + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (
         12,
-        10,
-    ),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77)
+        9,
+    ),  # - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77)
     "artifact": (
         29,
         8,
@@ -582,9 +582,9 @@ INTERFACE = {
         8,
     ),  # + SCHEMA_V3: journal_kind, the lines of some kinds read by an index, a migration having to be exported (card 116, ticket 2; ADR 0070, D3); + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
-        28,
+        26,
         0,
-    ),  # card 182 (T2): + drift, Drift: how far a worktree is from the commit deposited, a light read that Card shows beside a server (ADR 0097); + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+    ),  # card 182 (T2): + drift, Drift: how far a worktree is from the commit deposited, a light read that Card shows beside a server (ADR 0097); + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); - run, PULL: the dev mode is gone (card 190); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     "cycle": (
         49,
         0,
@@ -672,7 +672,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     },  # `claude auth` and `vibe -p` played; the port and the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
     "instance": {"attention", "icon", "palette", "rekey", "rename", "scaffold", "shortcuts", "style", "upkeep"},
-    "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
+    "runtime": {"update"},  # the versions of Debussy's repository, played by tags (`releases`)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
     "worksite": {
@@ -1098,8 +1098,7 @@ GIT_TOLD = re.compile(
     r"|gh (?:api|auth|issue|pr|repo|release|run|workflow))\b"
 )
 # The arguments of the verbs the module has taken, composed by a caller: a commit's short id (`head`) and a remote's tags (`tags`). Narrow
-# on purpose: `commits` of the dev mode (runtime/update.py) still composes `--abbrev-ref`, `fetch` and `log` through `run`, a debt that
-# goes with the dev mode (ADR 0064 D2); the guard widens when it does, and takes no exception meanwhile.
+# on purpose, and left so by card 190, T2, which removed `run`; a later card widens it, and the guard takes no exception meanwhile.
 GIT_ARGS = re.compile(
     r"""["']rev-parse["']\s*,\s*["']--short["']|["']ls-remote["']|["']merge-base["']|["']ls-files["']|["']--numstat["']"""
 )

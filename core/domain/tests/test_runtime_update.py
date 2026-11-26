@@ -58,14 +58,13 @@ def test_a_version_the_channel_does_not_offer_above_the_running_one_is_invalid(w
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_VERSION") and here.phase().state == "nothing"
 
 
-def test_a_checkout_updates_by_its_commits_and_names_no_version(world, folder, tmp_path):
+@pytest.mark.parametrize("version", [None, "0.2.0"])
+def test_a_checkout_is_never_updated(world, folder, tmp_path, version):
     s = Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=read(folder))
     here = world.runtime_for(s)
     with pytest.raises(DomainError) as e:
-        here.update("0.2.0")
-    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BY_COMMITS")
-    here.update()
-    assert here.phase().target == ""
+        here.update(version)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "FROM_CHECKOUT") and here.phase().state == "nothing"
 
 
 def test_the_update_asked_is_the_cycle_s_and_carries_its_target(world, folder, tmp_path):

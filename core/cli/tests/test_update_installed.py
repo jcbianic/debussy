@@ -248,4 +248,4 @@ def test_update_apply_of_an_installed_debussy_that_does_not_run_moves_the_pin_to
 def test_update_apply_of_a_checkout_names_no_version(verb, FakeStack):
     fake = FakeStack()
     r = verb(fake, "update", "apply", "--version", "0.2.0")
-    assert r.exit_code == 2 and "BY_COMMITS" in r.output and fake.calls == []
+    assert r.exit_code == 3 and "FROM_CHECKOUT" in r.output and fake.calls == []

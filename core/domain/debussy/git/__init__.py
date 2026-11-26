@@ -11,8 +11,7 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
     locate(files, path, side, line, end=None)  where a line (or a range of lines) of those files is: what a comment on the diff is made on
     head(repo, ref)                          the short id of a commit, or None when git cannot say
     publish_pin(folder, version)             the instance's pin committed and pushed: "pushed", "unchanged" or "none"
-    tags(url); run(checkout, *args); PULL    Debussy's own versions: the tags its repository publishes, and, for the dev mode that goes
-                                             (ADR 0064 D2, a debt), a git command in its checkout and the command that pulls it
+    tags(url)                                Debussy's own versions: the tags its repository publishes
     clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills)
     READS                                     the Bash patterns a read-only agent may run (declared, not proven), which build.py hands to Agent
     revision(repo, ref); fetch(repo, commit)  the full id of a commit or of a folder at a commit, and an older commit had in a shallow copy
@@ -36,12 +35,11 @@ from debussy.git.model import Issue, IssueProject, Pull, is_pull
 from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
-from debussy.git.repository import PULL, blob, changes, clone, export, fetch, head, revision, root, run, tags, update
+from debussy.git.repository import blob, changes, clone, export, fetch, head, revision, root, tags, update
 from debussy.git.tree import Drift, Tree, drift, tree
 
 __all__ = [
     "GH",
-    "PULL",
     "READS",
     "BranchChanges",
     "Drift",
@@ -64,7 +62,6 @@ __all__ = [
     "publish_pin",
     "revision",
     "root",
-    "run",
     "tags",
     "tree",
     "update",

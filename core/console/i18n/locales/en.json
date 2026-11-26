@@ -540,8 +540,6 @@
         "detail": "the repository it moves forward: product = \"owner/name\" in {file}"
       },
       "behind": {
-        "commit": "{n} commit of Debussy to pull from {source} | {n} commits of Debussy to pull from {source}",
-        "commitDetail": "latest: {latest}",
         "tag": "Debussy {latest} is published",
         "tagDetail": "{n} version above {running} | {n} versions above {running}",
         "notUpdatable": "{detail}; an installed Debussy with no tag pin (the instance's pyproject.toml) cannot be updated from here"

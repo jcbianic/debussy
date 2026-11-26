@@ -1,14 +1,7 @@
-"""store: the runtime's one table in Debussy's ledger (`debussy.schema`): the instance's mode on this machine, dev or production (the
-dev mode goes, ADR 0064 D2; the table keeps its name, `instance_mode`). The
-definition does not say it: `debussy.toml` is the repository's, the same for everyone who runs the instance, while the mode is each
-machine's (the Director runs it as a dev instance, from a clone of Debussy; the others run it in production, pinned to a tag). One
-row, the checkout of Debussy it runs from here, or none: production. It writes only its own table, `instance_mode`; `Runtime` holds
+"""store: the runtime's table in Debussy's ledger (`debussy.schema`): the Debussy that serves it. The dev mode is gone (ADR 0064 D2,
+card 190): its table `instance_mode` stays in SCHEMA_V1 and is dropped by SCHEMA_V3. It writes only its own table; `Runtime` holds
 the ledger's lock around it.
 
-    store.runs_from()             the checkout the instance runs from on this machine, or None
-    store.set_runs_from(checkout) (None: back to production)
-    read_runs_from(path)          the same, read from the ledger's file as a plain file: read-only, no migration, so that any
-                                  Debussy reads it, older or newer than the ledger (`debussy` hands a dev instance's commands over)
     store.set_engine(engine)      the Debussy that serves this ledger: its root, version, commit and the time it said so (SCHEMA_V2)
     read_engine(path)             the same, read as a plain file, None when the file, the table or the row is not there"""
 
@@ -34,6 +27,9 @@ SCHEMA_V2 = """
     );
 """
 
+# The dev mode is gone (ADR 0064 D2, card 190): the instance's mode on this machine is dropped.
+SCHEMA_V3 = "DROP TABLE instance_mode;"
+
 
 class Engine(NamedTuple):
     """The Debussy that serves a ledger: the root its code lives under, its version, its commit ('' in a checkout) and since when."""
@@ -53,16 +49,6 @@ class RuntimeStore:
         """One write transaction on the ledger (BEGIN IMMEDIATE), kept whole or not at all."""
         return self._ledger.transaction()
 
-    def runs_from(self) -> Path | None:
-        r = self._db.execute("SELECT checkout FROM instance_mode WHERE id = 1").fetchone()
-        return Path(r["checkout"]) if r else None
-
-    def set_runs_from(self, checkout: Path | None) -> None:
-        if checkout is None:
-            self._db.execute("DELETE FROM instance_mode")
-        else:
-            self._db.execute("INSERT OR REPLACE INTO instance_mode (id, checkout) VALUES (1, ?)", (str(checkout),))
-
     def set_engine(self, engine: Engine) -> None:
         self._db.execute(
             "INSERT OR REPLACE INTO debussy_engine (id, root, version, commit_id, at) VALUES (1, ?, ?, ?, ?)",
@@ -80,15 +66,3 @@ def read_engine(path: Path) -> Engine | None:
     except sqlite3.Error:
         return None
     return Engine(Path(r[0]), r[1], r[2], r[3]) if r else None
-
-
-def read_runs_from(path: Path) -> Path | None:
-    """None as well when there is no ledger there yet, or it holds no mode (a ledger of a Debussy before it): production."""
-    if not path.is_file():
-        return None
-    try:
-        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as db:
-            r = db.execute("SELECT checkout FROM instance_mode WHERE id = 1").fetchone()
-    except sqlite3.Error:
-        return None
-    return Path(r[0]) if r else None

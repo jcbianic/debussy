@@ -589,3 +589,15 @@ def test_the_version_is_read_apart_while_the_lock_is_held(tmp_path):
     finally:
         release.set()
         t.join()
+
+
+def test_a_ledger_with_a_dev_mode_row_migrates_and_loses_the_table(tmp_path):
+    path = tmp_path / "l.sqlite"
+    upto = schema.MIGRATIONS[:102]  # before the dev mode went (card 190)
+    ledger = Ledger(path, upto, migrate=True)
+    ledger.db.execute("INSERT INTO instance_mode (id, checkout) VALUES (1, '/src/debussy')")
+    ledger.db.commit()
+    ledger.db.close()
+    migrated = Ledger(path, schema.MIGRATIONS, migrate=True)
+    assert migrated.version == 103
+    assert migrated.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'instance_mode'").fetchone() is None

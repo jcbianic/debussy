@@ -2,8 +2,7 @@
 from the name, version 0.1.0), a `boards/meta.toml` (the board of the instance itself, meta.toml here, unless one is there) and, unless one is there, a `.gitignore` that keeps `.env.local` and the Claude Code folder out of git (appended to the one there), a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
 Debussy's repository, tag v<version>), or, for a dev instance, Debussy's checkout (an editable path: `git pull` there updates it, no
 tag). Refused: in Debussy's checkout (IN_CHECKOUT), a dev instance with no checkout (NO_CHECKOUT), EXISTS when one is defined there
-already. It writes files only: making the folder a repository is whoever creates the instance's, not Debussy's. No ledger
-(where a dev instance is marked so: `Keeper.set_dev`)."""
+already. It writes files only: making the folder a repository is whoever creates the instance's, not Debussy's. No ledger: nothing marks an instance as dev."""
 
 from __future__ import annotations
 

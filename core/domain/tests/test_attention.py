@@ -153,7 +153,8 @@ def test_a_paused_line_is_told_to_the_director_even_with_nothing_waiting(world, 
 
 
 def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo, tmp_path):
-    k, here = kept_and_runtime(world, demo, tmp_path, home=tmp_path / "src")  # from a checkout: the console may update it
+    (demo / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
+    k, here = kept_and_runtime(world, demo, tmp_path)  # installed and pinned: the console may update it
     world.published = ["0.2.0"]
     here.updates(fresh=True)
     world.sessions.set_ceilings(SetCeilings(budget_usd=1.0), DIRECTOR)
@@ -225,8 +226,8 @@ def test_an_installed_debussy_behind_is_said_without_an_act_unless_its_instance_
     assert (behind.act, behind.updatable, behind.count) == ("update", True, 2)
 
 
-def test_a_dev_instance_is_behind_by_commits():
-    u = UpdateCheck(by="commit", channel="stable", running="a1", latest="c3", behind=["b2", "c3"], source="origin/v5", checked_at="t")
+def test_an_instance_is_behind_by_versions():
+    u = UpdateCheck(by="tag", channel="stable", running="0.1.0", latest="0.3.0", behind=["0.2.0", "0.3.0"], source="u", checked_at="t")
     i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
     [a] = attention(
         instance=i,
@@ -241,7 +242,7 @@ def test_a_dev_instance_is_behind_by_commits():
         queue_held="",
         update=u,
     )[:1]
-    assert (a.kind, a.by, a.count, a.source, a.latest, a.act) == ("behind", "commit", 2, "origin/v5", "c3", "update")
+    assert (a.kind, a.by, a.count, a.source, a.latest, a.act) == ("behind", "tag", 2, "u", "0.3.0", "update")
 
 
 def test_a_failed_restart_or_update_waits_until_the_next_one_goes_through(world, demo, tmp_path):
@@ -315,7 +316,7 @@ def test_bare_there_is_no_icon(world):
 
 
 def test_about_says_whether_the_console_may_update_debussy(world, demo, tmp_path):
-    assert keeper(world, demo, tmp_path, home=tmp_path / "src").about().updatable is True
+    assert keeper(world, demo, tmp_path, home=tmp_path / "src").about().updatable is False  # from a checkout: never updated (ADR 0064 D2)
     a = keeper(world, demo, tmp_path).about()
     assert a.updatable is False and a.runtime == tmp_path / "state"  # installed, its instance pins no tag
     (demo / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')

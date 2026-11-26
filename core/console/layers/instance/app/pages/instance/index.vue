@@ -58,7 +58,6 @@ async function copy(text: string) {
           {{ about.instance.product }} <UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
         <i18n-t keypath="instance.runs" tag="span"><template #version><span class="mono">{{ debussyVersion(about, update) }}</span></template><template #engine>{{ instanceEngine(about, tongue) }}</template></i18n-t>
-        <BasePill v-if="about.dev" tone="active" data-test="dev">{{ t("instance.update.engineDev") }}</BasePill>
       </BaseMeta>
     </template>
 

@@ -61,8 +61,6 @@ test("a Debussy behind, with its plurals, and whether it can be updated from her
   assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0", updatable: true }), fr).detail, "2 versions au-dessus de 0.0.0");
   assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0", updatable: true }), en).detail, "2 versions above 0.0.0");
   assert.equal(attentionWords(a({ kind: "behind", by: "tag", count: 2, running: "0.0.0" }), fr).detail, "2 versions au-dessus de 0.0.0 ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici");
-  both(a({ kind: "behind", by: "commit", count: 2, source: "origin/v5", latest: "c3", updatable: true }), ["2 commits de Debussy à tirer sur origin/v5", "dernier : c3"], ["2 commits of Debussy to pull from origin/v5", "latest: c3"]);
-  assert.equal(attentionWords(a({ kind: "behind", by: "commit", count: 1, source: "origin/v5" }), fr).title, "1 commit de Debussy à tirer sur origin/v5");
 });
 
 test("a changed definition lists its fields, an extension's off and reconfigured marks included; agents with no file are counted", () => {

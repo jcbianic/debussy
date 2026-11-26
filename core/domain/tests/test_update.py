@@ -1,5 +1,4 @@
-"""Is a newer Debussy there? (ADR 0015 D4, D7): the published tags `vX.Y.Z` of Debussy's repository against the running version, or,
-for a dev instance, the commits of the branch its checkout follows that it does not hold yet."""
+"""Is a newer Debussy there? (ADR 0015 D4, D7): the published tags `vX.Y.Z` of Debussy's repository against the running version."""
 
 import subprocess
 from pathlib import Path
@@ -11,7 +10,7 @@ from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.kernel.instance import FILE, debussy_version, read, released, tagged
 from debussy.kernel.settings import Settings
 from debussy.runtime import update
-from debussy.runtime.update import Updates, commits, releases
+from debussy.runtime.update import UpdateCheck, Updates, releases
 
 TAGS = ["v0.0.0", "v0.2.0", "v0.10.0", "v0.1.0", "nightly", "v1.0.0-rc1"]  # what Debussy's repository publishes, as `git.tags` names them
 
@@ -152,7 +151,7 @@ def test_a_check_that_fails_keeps_the_last_one_known():
     assert u.last is kept
 
 
-# ---- a dev instance: the commits of the branch Debussy's checkout follows
+# ---- the checkout Debussy runs from: its commit is said, never counted
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -175,28 +174,11 @@ def checkout(tmp_path):
     return tmp_path / "checkout"
 
 
-def test_a_dev_instance_is_behind_by_the_commits_its_checkout_does_not_hold_yet_oldest_first(checkout):
-    upstream = checkout.parent / "upstream"
-    here = git(checkout, "rev-parse", "--short", "HEAD")
-    u = Updates(commits(checkout), clock=lambda: "t")
-    c = u.check()
-    assert (c.by, c.running, c.latest, c.behind, c.up_to_date, c.source) == ("commit", here, here, [], True, "origin/v5")
-    a, b = commit(upstream, "a"), commit(upstream, "b")
-    c = u.check()  # fetched: the checkout's remote branch moves, its work tree does not
-    assert (c.running, c.latest, c.behind, c.up_to_date) == (here, b, [a, b], False)
-    assert git(checkout, "rev-parse", "--short", "HEAD") == here
-    commit(checkout, "mine")  # a commit of the checkout's own is no update to take
-    assert u.check().behind == [a, b]
-
-
-def test_a_dev_instance_without_a_branch_to_follow_or_a_checkout_says_why(checkout):
-    git(checkout, "checkout", "-q", "--detach")
-    with pytest.raises(DomainError) as e:
-        Updates(commits(checkout)).check()
-    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "UPSTREAM") and str(checkout) in str(e.value)
-    with pytest.raises(DomainError) as e:
-        Updates(commits(None)).check()
-    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_CHECKOUT")
+def test_an_update_check_is_always_by_tag(checkout):
+    c = Updates(releases("u", running="0.1.0", tags=lambda _: ["0.2.0"]), clock=lambda: "t").check()
+    assert c.by == "tag" and c.behind == ["0.2.0"]
+    with pytest.raises(ValueError, match="commit"):  # no commit any more: a check cannot be built by anything but a tag
+        UpdateCheck(by="commit", channel="stable", running="a", latest="b", behind=["b"], source="s", checked_at="t")  # type: ignore[arg-type]
 
 
 def test_about_says_which_commit_runs_when_debussy_runs_from_a_checkout(world, checkout, tmp_path):
@@ -222,37 +204,3 @@ def test_the_runtime_reads_the_commit_that_runs_once(world, tmp_path, monkeypatc
     k.state()
     k.about()
     assert asked == [(Path("/src/debussy"), "HEAD")]  # the code that runs does not change under a process, nor its commit
-
-
-def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_mode_says_now(world, tmp_path, monkeypatch):
-    folder = tmp_path / "demo"
-    folder.mkdir()
-    (folder / FILE).write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
-    asked: list[tuple[str, ...]] = []
-
-    def fake_git(checkout, *args):
-        asked.append(args)
-        return {"--abbrev-ref": "origin/v5", "log": "a1\nb2"}.get(args[1] if args[1] == "--abbrev-ref" else args[0], "")
-
-    def fake_head(checkout, ref="HEAD"):
-        return {"HEAD": "h0", "@{upstream}": "b2"}[ref]
-
-    monkeypatch.setattr("debussy.runtime.update.git_head", fake_head)
-
-    src = tmp_path / "src"  # Debussy's checkout: its workspace (git is played)
-    (src / "core").mkdir(parents=True)
-    (src / "core" / "pyproject.toml").write_text("")
-    settings = Settings(home=src, runtime=tmp_path / "st", instance=read(folder))
-    r = runtime.wire(world.ledger, settings, git=fake_git, tags=lambda url: ["9.0.0"], running="0.0.0")
-    k = instance.wire(settings, world.sessions, world.assignments, r)
-    first = r.updates(fresh=True)
-    assert (first.by, first.behind) == ("tag", ["9.0.0"])
-    r.set_dev(True)  # no restart: the next check counts the commits of Debussy's checkout
-    assert r.updates().by == "commit"  # the last check counted tags: not what this instance counts now
-    c = r.updates(fresh=True)
-    assert (c.by, c.running, c.latest, c.behind, c.source) == ("commit", "h0", "b2", ["a1", "b2"], "origin/v5")
-    assert ("fetch", "--quiet") in asked
-    [behind] = [a for a in k.state().attention if a.kind == "behind"]
-    assert (behind.by, behind.count, behind.source) == ("commit", 2, "origin/v5")
-    r.set_dev(False)
-    assert r.updates() is first  # back in production: its last check of the tags is still known

@@ -3,7 +3,7 @@ through a file of its state that `debussy start` watches."""
 
 import pytest
 
-from debussy import instance, runtime
+from debussy import instance
 from debussy.agent import AssignmentTell, Birth
 from debussy.instance.upkeep import STEWARD, VERIFY, VERIFY_TOPIC, Upkeep, brief
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -24,14 +24,17 @@ def kept(world, tmp_path):
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text(TOML)
+    (folder / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')  # pinned: it may be updated
     return upkept(world, folder, tmp_path, clock=lambda: "2026-11-08T12:00:00Z")
 
 
 def upkept(world, folder, tmp_path, clock=None, **kw):
-    """The instance's upkeep for the instance defined in `folder`, on a runtime that runs from a checkout (it may be updated), its folder
+    """The instance's upkeep for the instance defined in `folder`, on a runtime of an installed Debussy, its folder
     `tmp_path/state`."""
-    s = Settings(home=tmp_path / "debussy", runtime=tmp_path / "state", instance=read(folder))
-    here = runtime.wire(world.ledger, s, **({"clock": clock} if clock else {}))
+    s = Settings(home=None, runtime=tmp_path / "state", instance=read(folder))
+    if clock:
+        world.clock = clock
+    here = world.runtime_for(s)
     return Upkeep(world.sessions, world.assignments, s.instance, here, s.runtime, boards=world.boards, **kw)
 
 
@@ -229,6 +232,7 @@ def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path
 
 
 def test_an_update_is_asked_by_the_director_alone(world, kept, tmp_path):
+    world.published = ["0.1.0"]
     assert kept.update().asked_at == "2026-11-08T12:00:00Z"
     assert (kept.state().phase.state, kept.state().phase.kind) == ("asked", "update")
     s = kept.start("")  # even a session of the instance does not update Debussy: the Director does

@@ -1,5 +1,5 @@
 """An instance's commands go to the Debussy it runs on this machine (`debussy_cli.relay`), whichever `debussy` they were started
-with: a dev instance's checkout, or, from an installed Debussy, the version the instance pins."""
+with: from an installed Debussy, the version the instance pins."""
 
 import shlex
 import sqlite3
@@ -46,42 +46,24 @@ class Site:
         )
 
 
-def test_in_production_every_command_runs_the_debussy_it_was_started_with(site):
+def test_a_checkout_s_command_runs_its_own_code_whatever_the_ledger_holds(site):
     site.handover("start")  # no ledger yet
-    build(site.s).runtime.set_dev(False)
-    site.handover("start")
+    build(site.s).runtime.serve()
+    site.handover("start")  # a ledger, a checkout: the pin is not asked for
     assert site.ran == []
 
 
-def test_a_dev_instance_s_command_runs_debussy_from_its_checkout_for_the_same_instance_and_state(site):
-    build(site.s).runtime.set_dev(True)  # from the checkout this Debussy runs from: `src`
-    site.handover("start", "--build")  # started with the instance's pin (a tag): `tagged`
-    [(file, args, env)] = site.ran
-    assert (file, args) == ("uv", ["uv", "run", "--project", str(site.src / "core"), "debussy", "start", "--build"])
-    assert (env["DEBUSSY_HOME"], env["DEBUSSY_INSTANCE"], env["DEBUSSY_RUNTIME"]) == (
-        str(site.src),
-        str(site.s.instance.folder),
-        str(site.s.runtime),
-    )
-    site.handover("session", "list", here=site.src)  # already the checkout's code: it runs here
-    assert len(site.ran) == 1
-
-
-def test_a_checkout_gone_or_uv_missing_is_said_and_the_command_runs_here(site, capsys):
-    build(site.s).runtime.set_dev(True)
+def test_uv_missing_is_said_and_the_command_runs_here(site, capsys):
+    (site.s.instance.folder / "pyproject.toml").write_text('[project]\nname = "acme"\n')
 
     def missing(file, args, env):
         raise FileNotFoundError(2, "No such file or directory", "uv")
 
-    relay.handover(["start"], where=lambda: site.tagged, run=missing)
-    assert "RELAY: cannot run Debussy from" in capsys.readouterr().err
-    (site.src / "core" / "pyproject.toml").unlink()
-    site.handover("instance", "dev", "--off")  # so that the mode can still be undone
-    assert site.ran == [] and "is no checkout of Debussy any more" in capsys.readouterr().err
+    relay.handover(["start"], where=lambda: None, prefix=site.tagged / ".venv", run=missing)
+    assert "RELAY: cannot run Debussy as the instance pins it" in capsys.readouterr().err
 
 
 def test_nothing_is_relayed_without_an_instance_or_while_its_definition_does_not_read(site, monkeypatch):
-    build(site.s).runtime.set_dev(True)
     (site.s.instance.folder / FILE).write_text("[instance]\n")
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({**site.s.env}))
     site.handover("instance", "show")  # it says why the definition does not read

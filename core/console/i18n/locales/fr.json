@@ -540,8 +540,6 @@
         "detail": "le dépôt qu'elle fait avancer : product = \"owner/name\" dans {file}"
       },
       "behind": {
-        "commit": "{n} commit de Debussy à tirer sur {source} | {n} commits de Debussy à tirer sur {source}",
-        "commitDetail": "dernier : {latest}",
         "tag": "Debussy {latest} est publié",
         "tagDetail": "{n} version au-dessus de {running} | {n} versions au-dessus de {running}",
         "notUpdatable": "{detail} ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici"

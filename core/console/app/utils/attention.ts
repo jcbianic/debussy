@@ -70,9 +70,9 @@ export function attentionWords(a: Attention, tongue: Tongue, zone: string = loca
     case "queue_held": return { title: t("shell.attention.queue_held.title"), detail: a.why };
     case "no_product": return { title: t("shell.attention.no_product.title"), detail: t("shell.attention.no_product.detail", { file: FILE }) };
     case "behind": {
-      const detail = a.by === "commit" ? t("shell.attention.behind.commitDetail", { latest: a.latest }) : t("shell.attention.behind.tagDetail", { n: a.count, running: a.running });
+      const detail = t("shell.attention.behind.tagDetail", { n: a.count, running: a.running });
       return {
-        title: a.by === "commit" ? t("shell.attention.behind.commit", { n: a.count, source: a.source }) : t("shell.attention.behind.tag", { latest: a.latest }),
+        title: t("shell.attention.behind.tag", { latest: a.latest }),
         detail: a.updatable ? detail : t("shell.attention.behind.notUpdatable", { detail }),
       };
     }

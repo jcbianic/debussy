@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The header's pill, on every page: which Debussy runs (its version, and from a checkout its commit), its dot tinted by what the last
-// check says, and how many versions (or commits) are above it when it lags. Its popover: that check and when it was made, the acts
+// check says, and how many versions are above it when it lags. Its popover: that check and when it was made, the acts
 // (InstanceUpdateActs: check now, update) and the way to the Instance page, which follows an update. Nothing before the instance is read.
 import type { About, UpdateCheck, Upkeep } from "../../utils/instance";
 

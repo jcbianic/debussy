@@ -6,7 +6,6 @@ import subprocess
 import pytest
 
 from debussy.git import (
-    PULL,
     BranchChanges,
     Gh,
     Issue,
@@ -24,9 +23,9 @@ from debussy.git import (
     publish_pin,
     revision,
     root,
-    run,
     tags,
     tree,
+    update,
 )
 from debussy.kernel.errors import DomainError, Kind
 
@@ -144,7 +143,7 @@ def test_a_remote_or_a_checkout_that_does_not_answer_is_not_found_and_says_why(m
         return outcome
 
     monkeypatch.setattr(subprocess, "run", failing)
-    for ask, where in ((lambda: tags("u"), "u"), (lambda: run(tmp_path, "fetch"), str(tmp_path))):
+    for ask, where in ((lambda: tags("u"), "u"), (lambda: update(tmp_path), str(tmp_path))):
         with pytest.raises(DomainError) as e:
             ask()
         assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "UPSTREAM") and e.value.why.startswith(f"{where}: ")
@@ -157,7 +156,6 @@ def test_the_root_of_a_tree_is_the_nearest_folder_that_holds_git_s_folder_or_fil
     (tmp_path / "wt" / ".git").write_text("gitdir: elsewhere\n")  # a linked worktree
     assert root(tmp_path / "repo" / "a" / "b") == tmp_path / "repo" and root(tmp_path / "wt") == tmp_path / "wt"
     assert root(tmp_path / "nowhere") is None or root(tmp_path / "nowhere") != tmp_path / "repo"
-    assert PULL == ("git", "pull", "--ff-only")
 
 
 def a_clone(tmp_path):

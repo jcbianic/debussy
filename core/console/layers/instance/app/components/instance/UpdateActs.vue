@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Debussy's acts, drawn by its panel on the Instance page and by the header's pill: check now, and update (confirmed: it restarts
 // everything; nothing to do while one goes on). An installed Debussy goes to a version of its channel, the last by default, which
-// the confirmation names and which is chosen when several are offered (`versions`; none for a checkout, which pulls its commits).
+// the confirmation names and which is chosen when several are offered (`versions`; none for a checkout).
 const props = defineProps<{ checking: boolean; updatable: boolean; applying: boolean; updating: boolean; versions?: readonly string[] }>();
 const emit = defineEmits<{ check: []; apply: [version?: string] }>();
 const { t } = useI18n();
