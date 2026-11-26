@@ -813,6 +813,12 @@ nothing, and the handler is told what to adjust. French: *captures*, *clé*, *co
 *à ajuster*; *valider* is the verdict's.
 _Avoid_: Screenshot set, proof, evidence
 
+**Zone**:
+A place on a capture (ADR 0033, D5 amended, card 184): `x`, `y` (the top-left corner), `w`, `h`, proportions of the original image from 0 to 1, four decimals, inside the image;
+`w = h = 0` is a point. A **feedback** may carry one (`Comment.zone`, `debussy card comment --zone x,y,w,h`): then it is a text and never a mark, and the
+handler is told its coordinates and the capture's path, no cropped image. Its side and commit are the capture's, never declared. French: *zone*, *point*.
+_Avoid_: Region, area, annotation, bounding box
+
 **Review comment**:
 A comment on a line, or a range of consecutive lines of one side, of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
 (`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the text of its lines and the branch's last commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the

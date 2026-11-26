@@ -1419,3 +1419,32 @@ def test_a_server_is_deposited_with_a_commit_and_a_path_and_no_file_or_address(w
     assert cli("card", "artifact", "--id", "1", "--type", "notes", "--file", str(f), "--commit", "abc1234").exit_code == 2
     assert cli("card", "artifact", "--id", "1", "--type", "app", "--show", "--commit", "abc1234").exit_code == 2
     assert cli("card", "serve", "--id", "1", "--type", "app").exit_code == 2  # no such command: only the Director launches, in the console
+
+
+def test_card_comment_takes_a_zone_and_refuses_a_malformed_one(world, tmp_path, cli):
+    world.define(
+        "auto",
+        AUTO.replace(
+            '[[types.artifacts]]\nid = "demo"', '[[types.artifacts]]\nid = "screens"\nform = "captures"\n[[types.artifacts]]\nid = "demo"'
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    a = first(world) + 2
+    plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
+    plan.write_text("commit = 'abc1234'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\n")
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))
+    r = cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "0.34,0.12,0.24,0.08", "Le", "bouton", "déborde.")
+    assert r.exit_code == 0 and "zone 34–58 % × 12–20 %" in r.output  # noqa: RUF001
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "0.5,0.5,0.6,0.1", "x").exit_code == 2  # off the image
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "a,b", "x").exit_code == 2  # malformed
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "0.1,0.1,0,0", "--mark", "conform", "x").exit_code == 2
+    batch = tmp_path / "batch.json"
+    batch.write_text(
+        f'[{{"artifact": {a}, "zone": {{"x": 0.1, "y": 0.2, "w": 0, "h": 0}}, "text": "Ici"}}, {{"artifact": {a}, "zone": "0.5,0.5,0.1,0.1", "text": "Là"}}]'
+    )
+    r = cli("card", "comment", "--id", "1", "--batch", str(batch))
+    assert r.exit_code == 0 and "point 10 % × 20 %" in r.output and "zone 50–60 % × 50–60 %" in r.output  # noqa: RUF001
+    batch.write_text(f'[{{"artifact": {a}, "zone": "2,2,2,2", "text": "x"}}]')
+    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2
+    assert "--zone" in cli("card", "comment", "--help").output

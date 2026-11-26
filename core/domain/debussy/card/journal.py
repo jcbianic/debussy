@@ -52,10 +52,10 @@ from debussy.artifact import (
     ArtifactType,
     ArtifactView,
     CommentView,
-    Zone,
     Mark,
     NodeState,
     Version,
+    Zone,
     applicable,
     proofs,
     shelves,
@@ -325,15 +325,15 @@ def mark_said(key: str, config: str, commit: str, mark: Mark | None, expect: str
 
 
 def zone_where(zone: Zone, side: str) -> str:
-    """Where a zone is, as a line and a message say it: the side of the capture, then `zone 34–58 % × 12–20 %`, or `point 34 % × 12 %`."""
+    """Where a zone is, as a line and a message say it: the side of the capture, then `zone 34-58 % x 12-20 %`, or `point 34 % x 12 %` (an en dash and a multiplication sign)."""
 
     def pct(v: float) -> int:
         return round(v * 100)
 
     side_said = {"before": "avant", "after": "après"}.get(side, side)
     if zone.w == 0 and zone.h == 0:
-        return f"{side_said}, point {pct(zone.x)} % × {pct(zone.y)} %"
-    return f"{side_said}, zone {pct(zone.x)}–{pct(zone.x + zone.w)} % × {pct(zone.y)}–{pct(zone.y + zone.h)} %"
+        return f"{side_said}, point {pct(zone.x)} % \u00d7 {pct(zone.y)} %"
+    return f"{side_said}, zone {pct(zone.x)}\u2013{pct(zone.x + zone.w)} % \u00d7 {pct(zone.y)}\u2013{pct(zone.y + zone.h)} %"
 
 
 def zone_said(key: str, config: str, commit: str, side: str, zone: Zone, text: str, quote: bool = True) -> str:
