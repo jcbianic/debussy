@@ -12,7 +12,8 @@ The Kit (`Launch.kit`, in no harness's words) is translated by `translate`, per 
 the tools by `--enabled-tools` and `--disabled-tools` in Vibe's names; the instructions, the repository's context file and the skills in
 a profile `<vibe_dir>/agents/debussy-<agent>-<digest>.toml` chosen by `--agent` (its `instructions` are added to Vibe's own: `--system-prompt-file`
 would replace them); the model and the effort (`--model`, `--thinking`) at birth only. What is not held: a denial by pattern (`Bash(rm *)`:
-a profile only narrows a tool's permission, it keeps no deny list), and the `CLAUDE.md` of a repository for an agent that is not isolated.
+a profile only narrows a tool's permission, it keeps no deny list), and the `CLAUDE.md` of a repository for an agent that is not isolated. The kit's `mcp` is ignored (ADR 0097, D8): Vibe's servers are
+its own, and its state is `non lu`.
 
 A launch needs the key in `<vibe_dir>/.env`: with none, Vibe would look in the macOS keychain, where a key of the developer's could be. A
 run's environment is the work's (`kernel.work`), without `MISTRAL_API_KEY` of the shell and every `VIBE_*` variable, plus `VIBE_HOME`

@@ -100,6 +100,7 @@ from debussy.session.views import (
     Kit,
     LaunchTerms,
     Listing,
+    McpServer,
     RateWindowView,
     SessionLimits,
     SessionState,
@@ -140,6 +141,8 @@ def wire(
         claude_dir=settings.claude_dir,
         permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"),
         plugins=settings.runtime / "skills" / "plugins",
+        mcp=settings.runtime / "mcp",
+        env_local=settings.instance.folder / ".env.local" if settings.instance else None,
     )
     vibe = VibeLocal(settings.logs, work=work, vibe=env.get("DEBUSSY_VIBE", "vibe"), vibe_dir=settings.vibe_dir)
     return Sessions(
@@ -187,6 +190,7 @@ __all__ = [
     "Kit",
     "LaunchTerms",
     "Listing",
+    "McpServer",
     "Rank",
     "RateWindowView",
     "SessionLimits",

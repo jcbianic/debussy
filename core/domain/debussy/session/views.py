@@ -21,6 +21,16 @@ from debussy.session import model as d
 from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus, Working
 
 
+class McpServer(BaseModel):
+    """A local MCP server an agent is given (ADR 0097): the `command` that starts it, its `args`, and the names of the variables it is given
+    (`env`), never their values: those are read from the instance's `.env.local` at each launch. `url`: a remote server's (T1c), empty here."""
+
+    command: str = ""
+    args: tuple[str, ...] = ()
+    env: tuple[str, ...] = ()
+    url: str = ""
+
+
 class Kit(BaseModel):
     """What a session is given to run on, in the words of no harness (ADR 0090, D3): the Agent brick works it out at each launch and
     each harness's adapter translates it. Tools are named as Claude Code names them (D4).
@@ -29,7 +39,9 @@ class Kit(BaseModel):
     read-only agent's already folded by Agent). `denied`: the tools it never has, whole ones and patterns (`Bash(rm *)`) together.
     `skills`: the names of its skills, when it is not isolated (None: not said). `folders`: the skills installed on it, by name, each at
     its folder, when it is `isolated` (its own skills alone, the repository's out). `context_file`: the file the Agent brick wrote of the
-    repository's context, given back as instructions; empty for none. `model`, `effort`: as the agent declares them."""
+    repository's context, given back as instructions; empty for none. `model`, `effort`: as the agent declares them.
+    `mcp`: the MCP servers it is given, by name (ADR 0097): None, not said (the harness passes nothing: the account's connectors stay);
+    `{}`, strict with no server; the values of the variables are never in it."""
 
     agent: str = ""
     instructions: str = ""
@@ -41,6 +53,7 @@ class Kit(BaseModel):
     context_file: str = ""
     model: str = ""
     effort: str = ""
+    mcp: dict[str, McpServer] | None = None
 
 
 class Start(BaseModel):
