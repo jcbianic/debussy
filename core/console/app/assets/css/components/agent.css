@@ -55,7 +55,94 @@
 /* AgentDelegations: the delegations an agent's assignments gave, then those it received, a table each under its heading. */
 .agent-delegations { display: flex; flex-direction: column; gap: 8px; }
 .agent-delegations + .agent-delegations { margin-top: 20px; }
-.agent-delegations-head { margin: 0; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
+.agent-delegations-head { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
+
+/* AgentDelegationSummary: the butterfly of an agent's partners (card 194). ↗ given = --sk-family, ↙ received = --sk-family-2. */
+.agent-dsum { container: agent-dsum / inline-size; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; padding: 12px 14px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); }
+.agent-arr { font-weight: 700; }
+.agent-arr--given { color: var(--sk-family); }
+.agent-arr--received { color: var(--sk-family-2); }
+.agent-dsum__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0 0 4px; }
+.agent-dsum__tally { display: flex; align-items: baseline; gap: 8px; margin: 0; font: 600 15px/1.2 var(--sk-font-ui); }
+.agent-dsum__tally b { font: 600 18px/1 var(--sk-font-display); font-variant-numeric: tabular-nums; }
+.agent-dsum__sep { color: var(--sk-ink3); font-weight: 400; }
+.agent-dsum__k { color: var(--sk-ink2); font-weight: 500; }
+.agent-dsum__when { color: var(--sk-ink3); font: 500 10.5px/1 var(--sk-font-label); letter-spacing: 0.14em; text-transform: uppercase; }
+.agent-dsum__list { margin: 0; padding: 0; list-style: none; }
+.agent-drow, .agent-dcols { display: grid; grid-template-columns: minmax(0, 1fr) 15ch minmax(0, 1fr); grid-template-areas: "g n r"; align-items: stretch; }
+.agent-dcols { padding-bottom: 4px; color: var(--sk-ink3); font: 600 10px/1 var(--sk-font-label); letter-spacing: 0.14em; text-transform: uppercase; }
+.agent-dcols > :nth-child(1) { grid-area: g; padding-right: 8px; text-align: right; }
+.agent-dcols > :nth-child(2) { grid-area: n; text-align: center; }
+.agent-dcols > :nth-child(3) { grid-area: r; padding-left: 8px; }
+.agent-dcols__short { display: none; }
+.agent-drow { position: relative; min-height: 30px; border-radius: 8px; }
+.agent-drow:hover { background: var(--sk-surface); }
+.agent-drow > button { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.agent-dbar { gap: 6px; }
+.agent-dbar--given { grid-area: g; justify-content: flex-end; }
+.agent-dbar--received { grid-area: r; justify-content: flex-start; }
+.agent-dbar:disabled { cursor: default; }
+.agent-dfill { display: block; height: 12px; width: calc(var(--sk-fill) * (100% - 4.5ch)); min-width: 3px; transition: opacity 0.12s, width 0.22s ease-out; }
+.agent-dbar--given .agent-dfill { border-radius: 4px 1px 1px 4px; background: var(--sk-family); }
+.agent-dbar--received .agent-dfill { border-radius: 1px 4px 4px 1px; background: var(--sk-family-2); }
+.agent-dnum { min-width: 3ch; color: var(--sk-ink); font: 600 12.5px/1 var(--sk-font-mono); font-variant-numeric: tabular-nums; }
+.agent-dbar--given .agent-dnum { text-align: right; }
+.agent-dbar--received .agent-dnum { text-align: left; }
+.agent-dnum[data-zero] { color: var(--sk-ink3); font-weight: 400; }
+.agent-dbar:not(:disabled):hover .agent-dfill { filter: brightness(1.12) saturate(1.1); }
+.agent-dbar:not(:disabled):hover .agent-dnum { text-decoration: underline; text-underline-offset: 3px; }
+.agent-dface { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--sk-line); border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-ui); }
+.agent-drow > .agent-dname { grid-area: n; justify-content: center; gap: 6px; border-inline: 1px solid var(--sk-line2); border-radius: 0; color: var(--sk-ink); font-size: 13px; font-weight: 500; }
+.agent-dname span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-dname:hover span:last-child { text-decoration: underline; text-underline-offset: 3px; }
+/* the choice: the picked line stands out, the others fade, and a picked way fades the other */
+.agent-dsum[data-picked] .agent-drow:not([data-selected]) { opacity: 0.38; }
+.agent-drow[data-selected] { background: color-mix(in oklab, var(--sk-accent) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sk-accent) 35%, transparent); }
+.agent-drow[data-selected] .agent-dname { font-weight: 700; }
+.agent-drow[data-side="given"] .agent-dbar--received .agent-dfill, .agent-drow[data-side="given"] .agent-dbar--received .agent-dnum,
+.agent-drow[data-side="received"] .agent-dbar--given .agent-dfill, .agent-drow[data-side="received"] .agent-dbar--given .agent-dnum { opacity: 0.3; }
+.agent-drow[data-side="given"] .agent-dbar--given .agent-dnum, .agent-drow[data-side="received"] .agent-dbar--received .agent-dnum { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.agent-dmore { display: flex; justify-content: center; margin-top: 2px; }
+.agent-dmore button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-round); background: none; color: var(--sk-ink2); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.agent-dmore button:hover { border-color: var(--sk-ink3); color: var(--sk-ink); }
+/* while it is read: skeleton bars, still */
+.agent-dsk { display: block; height: 12px; border-radius: 4px; background: var(--sk-line); opacity: 0.7; }
+.agent-dsk--title { width: 180px; height: 18px; }
+.agent-drow--sk { pointer-events: none; }
+.agent-drow--sk > span { display: flex; align-items: center; padding: 0 8px; }
+.agent-drow--sk > span:nth-child(1) { grid-area: g; justify-content: flex-end; }
+.agent-drow--sk > span:nth-child(2) { grid-area: n; justify-content: center; border-inline: 1px solid var(--sk-line); }
+.agent-drow--sk > span:nth-child(3) { grid-area: r; }
+/* shorter bars on a narrow tab, then under 360 px the two figures alone */
+@container agent-dsum (max-width: 520px) {
+  .agent-drow, .agent-dcols { grid-template-columns: minmax(0, 1fr) 11ch minmax(0, 1fr); }
+  .agent-dname .agent-dface { display: none; }
+  .agent-dcols__long { display: none; }
+  .agent-dcols__short { display: inline; }
+}
+@container agent-dsum (max-width: 360px) {
+  .agent-drow, .agent-dcols { grid-template-columns: minmax(0, 1fr) 5.5ch 5.5ch; grid-template-areas: "n g r"; }
+  .agent-drow { min-height: 40px; }
+  .agent-dfill { display: none; }
+  .agent-drow > .agent-dname { justify-content: flex-start; padding-left: 4px; border: 0; }
+  .agent-dname .agent-dface { display: inline-grid; }
+  .agent-drow > .agent-dbar { justify-content: flex-end; padding: 0 6px; }
+  .agent-dbar .agent-dnum { font-size: 13.5px; text-align: right; }
+  .agent-dcols > :nth-child(1), .agent-dcols > :nth-child(3) { padding: 0 6px; text-align: right; }
+  .agent-dcols > :nth-child(2) { padding-left: 4px; text-align: left; }
+  .agent-drow--sk > span:nth-child(2) { justify-content: flex-start; border: 0; }
+  .agent-drow--sk .agent-dsk { max-width: 100%; }
+}
+/* the filter's chip above the tables, and the line a way picked leaves of the other list */
+.agent-dfilter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 8px; }
+.agent-dfilter__label { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink3); }
+.agent-dchip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 3px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: color-mix(in oklab, var(--sk-accent) 9%, var(--sk-raised)); color: var(--sk-ink); font-size: 13px; font-weight: 600; }
+.agent-dchip .agent-dface { width: 22px; height: 22px; }
+.agent-dchip__side { font: 600 12px/1 var(--sk-font-mono); }
+.agent-dchip button { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-ink2); cursor: pointer; }
+.agent-dchip button:hover { background: var(--sk-sunk); color: var(--sk-ink); }
+.agent-dhidden { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 14px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); font-size: 13px; }
+.agent-dlink { padding: 0; border: 0; background: none; color: var(--sk-accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
 /* AgentCosts: the figures of what a session costs, then its distribution and its evolution, a section each. */
 .agent-costs { display: flex; flex-direction: column; gap: 20px; }
