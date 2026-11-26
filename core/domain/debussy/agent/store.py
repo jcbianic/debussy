@@ -318,8 +318,10 @@ class AssignmentStore:
         offset: int = 0,
         delegation: bool = False,
         given_by: str = "",
+        born_of: Sequence[tuple[str, str]] = (),
     ) -> list[Listed]:
-        """`delegation`: only those owned by an assignment; `given_by`: only those owned by an assignment of this role."""
+        """`delegation`: only those owned by an assignment; `given_by`: only those owned by an assignment of this role; `born_of`: only
+        those born of one of these `(agent, args)`."""
         sql, args = self._where(
             id=id,
             name=name,
@@ -330,6 +332,7 @@ class AssignmentStore:
             archived=archived,
             delegation=delegation,
             given_by=given_by,
+            born_of=born_of,
         )
         if limit and archived is None:  # nothing computed is asked: cut the page on the table, then count the sessions of its rows
             page = f"(SELECT * FROM assignments x{sql} ORDER BY x.born_at DESC, x.id DESC LIMIT ? OFFSET ?)"
@@ -342,10 +345,19 @@ class AssignmentStore:
         return [_load(r) for r in self._db.execute(sql, args)]
 
     def counted(
-        self, *, owner: Owner | None = None, role: str = "", archived: bool | None = None, delegation: bool = False, given_by: str = ""
+        self,
+        *,
+        owner: Owner | None = None,
+        role: str = "",
+        archived: bool | None = None,
+        delegation: bool = False,
+        given_by: str = "",
+        born_of: Sequence[tuple[str, str]] = (),
     ) -> int:
         """How many match, exactly. Without `archived` (which reads the sessions) only the table is read, no row loaded."""
-        sql, args = self._where(owner=owner, role=role, archived=archived, delegation=delegation, given_by=given_by)
+        sql, args = self._where(
+            owner=owner, role=role, archived=archived, delegation=delegation, given_by=given_by, born_of=born_of
+        )
         source = "assignments" if archived is None else f"({_LISTED})"
         return int(self._db.execute(f"SELECT COUNT(*) FROM {source} x{sql}", args).fetchone()[0])
 
@@ -480,6 +492,7 @@ class AssignmentStore:
         archived: bool | None = None,
         delegation: bool = False,
         given_by: str = "",
+        born_of: Sequence[tuple[str, str]] = (),
     ) -> tuple[str, list[Any]]:
         terms: list[str] = []
         args: list[Any] = []
@@ -506,6 +519,9 @@ class AssignmentStore:
         if given_by:
             terms.append("x.owner_kind = 'assignment' AND x.owner_ref IN (SELECT CAST(g.id AS TEXT) FROM assignments g WHERE g.role = ?)")
             args.append(given_by)
+        if born_of:
+            terms.append(f"(x.agent, x.args) IN {_PAIRS}")  # the `(agent, args)` a version is made of (one version may have several spellings)
+            args.append(json.dumps([list(pair) for pair in born_of]))
         if archived is not None:
             terms.append(_ARCHIVED if archived else f"NOT {_ARCHIVED}")
         return (" WHERE " + " AND ".join(terms)) if terms else "", args

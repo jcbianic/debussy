@@ -1010,13 +1010,15 @@ class Assignments:
             partners=[DelegationPartner(agent=a, agent_name=n, given=g, received=r) for a, n, g, r in rows],
         )
 
-    def agent_assignments(self, id: str, among: str = "own", limit: int = 50, offset: int = 0, partner: str = "") -> AgentAssignments:
+    def agent_assignments(
+        self, id: str, among: str = "own", limit: int = 50, offset: int = 0, partner: str = "", version: int | None = None
+    ) -> AgentAssignments:
         """A page of the assignments of the agent `id`, newest first, with `total`, how many there are: `among` says which, `own` the ones
         that play it, `given` the delegations those own (whatever their agent, their `version` 0: it is another agent's), `received` its own
         that are delegations. Each with its current session and the version of the agent it was born of, numbered as `agent` numbers them
         (`model.numbering`, from a grouping in SQL, no assignment loaded for it). `partner` narrows `given` to the delegations given to that
         agent and `received` to those received from it (a well-formed agent with none gives an empty page). INVALID `AMONG`, `PAGE`, `AGENT`
-        (a malformed partner), `PARTNER` (one among `own`); NOT_FOUND for an agent nobody declares, plays or gives a post. Files are read
+        (a malformed partner), `PARTNER` (one among `own`), `VERSION` for a version it never had; NOT_FOUND for an agent nobody declares, plays or gives a post. Files are read
         with the lock released."""
         d.checked_agent(id)
         if among not in ("own", "given", "received"):
@@ -1036,9 +1038,15 @@ class Assignments:
         known = self._organisation({*played, id})
         self._known(id, known, probe, [p for p in self._held() if p.agent == id])
         with self._lock:
+            born = self._store.born(id)
+            if version is not None and among != "given":
+                pairs = [pair for pair, n in d.numbering(born).items() if n == version]
+                if not pairs:
+                    raise not_found("VERSION", f"pas de version {version} de l'agent {id!r}")
+                where["born_of"] = pairs
             found = self._store.listed(archived=None, limit=limit, offset=offset, **where)
             total = self._store.counted(archived=None, **where)
-            number = d.numbering(self._store.born(id)) if among != "given" and found else {}
+            number = d.numbering(born) if among != "given" and found else {}
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
             asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
             names = self._sessions.names(asked) if asked else {}
