@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{ count?: number; index?: number; autofoc
 const emit = defineEmits<{ step: [by: 1 | -1] }>();
 
 const full = defineModel<boolean>("full", { default: false });
-const zoom = ref<number>(VIEWER_ZOOMS[0]);
+const zoom = ref<number>(VIEWER_ZOOM_DEFAULT);
 const root = ref<HTMLElement | null>(null);
 onMounted(() => { if (props.autofocus) root.value?.focus(); });
 // Synchronous, so that the request leaves while the user's gesture is still on.
