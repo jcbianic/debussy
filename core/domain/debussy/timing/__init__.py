@@ -1,4 +1,4 @@
-"""timing: the relevé, the time the instance spends, counted and read by an agent that optimises (card 162, ADR 0096).
+"""timing: the relevé, the time the instance spends, counted and read by an agent that optimises (card 162, ADR 0100).
 
 Neither a brick nor a module of the domain: the standard library alone, imported by the edges alone (`gateway/app.py`,
 `cli/app.py`, `cli/timing.py`: a contract of `lint-imports`, and `test_timing_imports_the_standard_library_alone`). Removing it is

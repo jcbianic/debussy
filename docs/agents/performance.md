@@ -1,6 +1,6 @@
 # Performance: measure, locate, read the three parts
 
-The instance records the time it spends, always, with nothing to switch on (card 162, ADR 0096). You never read its files: they are
+The instance records the time it spends, always, with nothing to switch on (card 162, ADR 0100). You never read its files: they are
 internal. You read `debussy timing top --json`, whose help describes every field.
 
 ## 1. Measure

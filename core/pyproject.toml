@@ -247,7 +247,7 @@ type = "protected"
 protected_modules = ["debussy.card.*"]
 allowed_importers = ["debussy.card"]
 
-# The relevé is neither a brick nor a module: three files import it, and nothing else (card 162, ADR 0096).
+# The relevé is neither a brick nor a module: three files import it, and nothing else (card 162, ADR 0100).
 [[tool.importlinter.contracts]]
 name = "The relevé is imported by the edges alone: the gateway's app, the CLI's app and its timing"
 type = "protected"
