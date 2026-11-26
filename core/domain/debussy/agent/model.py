@@ -236,7 +236,8 @@ VERSIONED = (
     "skills",
     "allowed_tools",
     "disallowed_tools",
-)  # what makes a version of an agent: its instructions, its brief, its permissions
+    "mcp",
+)  # what makes a version of an agent: its instructions, its brief, its permissions (its MCP servers among them: ADR 0097, D9)
 TEXTS = VERSIONED[:2]  # those that are texts
 PERMISSIONS = VERSIONED[2:]  # the lists among them
 
@@ -264,7 +265,8 @@ def _versioned(agent: str, args: str = "") -> dict[str, Any]:
     """What makes the version of an agent kept whole (`agent`), else of its words for Claude Code (`args`), each read as it counts."""
     words: dict[str, Any] = json.loads(agent) if agent else _from_claude_code(json.loads(args) if args else [])
     kept = {k: (words.get(k) or "").strip() if k in TEXTS else _set(words.get(k)) for k in VERSIONED}
-    return {k: v for k, v in kept.items() if k != "brief" or v}  # an agent with no brief keeps the version it had before there was one
+    # an agent with no brief, or no key `mcp`, keeps the version it had before there was one
+    return {k: v for k, v in kept.items() if (k != "brief" or v) and (k != "mcp" or v is not None)}
 
 
 def _set(names: list[str] | None) -> list[str] | None:

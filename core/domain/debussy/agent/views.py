@@ -312,6 +312,8 @@ class AgentView(View):
     skills_missing: list[
         str
     ] = []  # those of `skills` the instance does not hold: neither its own nor pinned, left out of a session at launch
+    mcp: list[str] | None = None  # its MCP servers by name; None: it names none, its sessions get the account's connectors (ADR 0097)
+    mcp_problem: str = ""  # why `mcp.toml` defines nothing, when the agent names servers and the file is unreadable
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
     error: str = ""  # why the instance's file does not read: the role is then shown bare
@@ -330,6 +332,7 @@ class AgentView(View):
         cost_usd: float,
         shown: str = "",
         skills_missing: Sequence[str] = (),
+        mcp_problem: str = "",
         persona: Persona | None = None,
         cast: str = "",
     ) -> AgentView:
@@ -352,6 +355,8 @@ class AgentView(View):
             effort=r.effort or "",
             skills=list(r.skills or ()),
             skills_missing=list(skills_missing),
+            mcp=None if r.mcp is None else list(r.mcp),
+            mcp_problem=mcp_problem if r.mcp is not None else "",
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
             error=error,
