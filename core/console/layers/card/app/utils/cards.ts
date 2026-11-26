@@ -212,7 +212,7 @@ export const CARD_TALK_TAB = "echange";
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
 export const CARD_TIMELINE_TAB = "timeline";
 
-/** The tab of the card's measure (its seven metrics), the Diff's neighbour in the result stage. */
+/** The tab of the card's measure (its eight metrics), the Diff's neighbour in the result stage. */
 export const CARD_METRICS_TAB = "metrics";
 
 /** What the course's piece says of itself: awaiting the Director's answer or verdict, decided, deposited, or not yet (expected, or optional). */
@@ -1012,7 +1012,7 @@ export function cardRailTargets(targets: readonly CardDetail["targets"][number][
 
 export type CardMeasureRow = Schemas["MeasureRow"];
 
-const QUALITY_LABELS = { lines: tk("card.quality.lines"), concentration: tk("card.quality.concentration"), hotspots: tk("card.quality.hotspots"), coverage: tk("card.quality.coverage"), tests: tk("card.quality.tests"), complexity: tk("card.quality.complexity"), debts: tk("card.quality.debts") } as const;
+const QUALITY_LABELS = { lines: tk("card.quality.lines"), concentration: tk("card.quality.concentration"), hotspots: tk("card.quality.hotspots"), coverage: tk("card.quality.coverage"), tests: tk("card.quality.tests"), complexity: tk("card.quality.complexity"), debts: tk("card.quality.debts"), structure: tk("card.quality.structure") } as const;
 
 // The words of the repository's report (ADR 0070), by metric: a figure is named in its metric, so « lines » of the coverage is not the lines'.
 const QUALITY_REPORTED: Record<string, Record<string, MessageKey>> = {
@@ -1034,6 +1034,10 @@ function signed(v: number): string {
 function cardQualityFigure(f: Schemas["MeasureFigure"], metric = "", { t, label }: Tongue): string {
   const reported = (name: string) => (QUALITY_REPORTED[metric]?.[name] ? label(QUALITY_REPORTED[metric]![name]!) : QUALITY_TOOLS[metric]?.[name]);
   const spread = (change: string) => (change === "grown" ? t("card.quality.grown") : change === "p95" ? "p95" : change === "top5" ? "top 5 %" : undefined);
+  if (metric === "structure") {  // what the card moved against its merge-base: a signed count by name
+    const [kind, module] = f.name.split(".");
+    return `${kind === "interface" ? t("card.quality.moved.interface", { module }) : label(kind === "deps" ? tk("card.quality.moved.deps") : tk("card.quality.moved.edges"))} ${signed(f.value)}`;
+  }
   const duration = (name: string) => t("card.quality.duration", { of: name === "time.total" ? t("card.quality.total") : name.slice(5) });
   if (f.name.endsWith("_delta")) {  // the card against the reference, frozen when it was measured
     const name = f.name.slice(0, -6);
@@ -1051,12 +1055,12 @@ function cardQualityFigure(f: Schemas["MeasureFigure"], metric = "", { t, label 
   return `${f.name} ${String(f.value).replace(".", ",")}`;
 }
 
-/** The seven metrics of a card's measure, each with the card's reading (its delta) and the repository's, in words: a reading the
+/** The eight metrics of a card's measure, each with the card's reading (its delta) and the repository's, in words: a reading the
  * measure does not give is « absente », never 0. */
 export function cardQualityRows(rows: readonly CardMeasureRow[], tongue: Tongue): { metric: string; label: string; card: string; repo: string }[] {
   const { t } = tongue;
   const reading = (metric: string, figures: CardMeasureRow["card"], files: readonly string[] = []) =>
-    figures ? figures.map((f) => cardQualityFigure(f, metric, tongue)).join(" · ") + (files.length ? ` (${files.join(", ")})` : "") : t("card.quality.absent");
+    figures?.length === 0 ? t("card.quality.unchanged") : figures ? figures.map((f) => cardQualityFigure(f, metric, tongue)).join(" · ") + (files.length ? ` (${files.join(", ")})` : "") : t("card.quality.absent");
   return rows.map((r) => ({ metric: r.metric, label: tongue.label(QUALITY_LABELS[r.metric]), card: reading(r.metric, r.card, r.files), repo: reading(r.metric, r.repo) }));
 }
 

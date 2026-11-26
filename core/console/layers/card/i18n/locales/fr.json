@@ -288,6 +288,13 @@
       "tests": "Tests",
       "complexity": "Complexité",
       "debts": "Dettes",
+      "structure": "Structure",
+      "unchanged": "inchangée",
+      "moved": {
+        "deps": "dépendances",
+        "edges": "liens d'import",
+        "interface": "interface {module}"
+      },
       "grown": "grossit au-dessus du p95",
       "reported": {
         "total": "globale",

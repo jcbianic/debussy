@@ -620,6 +620,17 @@ test("the quality rows say each reading in words, an absent one « absente », n
   });
 });
 
+test("the structure row says what moved with its sign, « inchangée » when nothing did and « absente » without a report", () => {
+  const r = cardQualityRows([
+    { metric: "structure", card: [{ name: "deps", value: -1 }, { name: "edges", value: 1 }, { name: "interface.card", value: 2 }], repo: null, files: [] },
+    { metric: "structure", card: [], repo: null, files: [] },
+    { metric: "structure", card: null, repo: null, files: [] },
+  ], FR_TONGUE);
+  assert.deepEqual(r[0], { metric: "structure", label: "Structure", card: "dépendances −1 · liens d'import +1 · interface card +2", repo: "absente" });
+  assert.equal(r[1]!.card, "inchangée");
+  assert.equal(r[2]!.card, "absente");
+});
+
 const wide = QUESTIONS_WIDE.versions[0]!.deposits[0]!;
 const keys = ["12:a", "12:b", "12:c"];
 
