@@ -12,6 +12,7 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
                                              rows (`FilePatch`), its last commit, and for each ref what was found or where it was looked
                                              for (`BranchChanges`, never None: git that does not answer is `answered=False`)
     locate(files, path, side, line, end=None)  where a line (or a range of lines) of those files is: what a comment on the diff is made on
+    committed(repo, path)                    the short id of a file's last commit when it is clean, else None (the Instance Steward's commit)
     head(repo, ref)                          the short id of a commit, or None when git cannot say
     publish_pin(folder, version)             the instance's pin committed and pushed: "pushed", "unchanged" or "none"
     tags(url)                                Debussy's own versions: the tags its repository publishes
@@ -38,7 +39,7 @@ from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
 from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
-from debussy.git.repository import blob, changes, clone, export, fetch, head, revision, root, tags, update
+from debussy.git.repository import blob, changes, clone, committed, export, fetch, head, revision, root, tags, update
 from debussy.git.tree import Drift, Tree, drift, tree
 
 __all__ = [
@@ -57,6 +58,7 @@ __all__ = [
     "branch_changes",
     "changes",
     "clone",
+    "committed",
     "drift",
     "export",
     "fetch",
