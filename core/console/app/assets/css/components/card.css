@@ -452,16 +452,31 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 
 /* CardCaptures: a proof plan's keys, one click apart; a key's two sides, side by side or stacked, each under a band of its own colour
    that says its ref (zoomed by the BaseViewer around it); a comment under each side. */
-.card-captures__keys, .card-captures__configs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.card-captures__apart { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.card-captures__apart > summary { cursor: pointer; font-size: 13px; color: var(--sk-ink); }
-.card-key, .card-config { padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; cursor: pointer; }
-.card-key small { margin-left: 4px; color: var(--sk-warn); }
-.card-key[data-complete] small { color: var(--sk-ok); }
-.card-key[aria-pressed="true"], .card-config[aria-pressed="true"] { border-color: var(--sk-human); background: color-mix(in oklab, var(--sk-human-bg) 55%, var(--sk-raised)); }
-.card-config[data-missing]::after { content: " ·"; color: var(--sk-warn); }
-.card-captures__expect { display: flex; align-items: baseline; gap: 6px; max-width: 78ch; margin: 0; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.5; }
-.card-captures__expect b { color: var(--sk-ink); }
+/* The identity line above the image, one row at every width: the key, its configs as icons in one group (a +n menu past six), the expected folded. */
+.card-captures__id { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-height: 36px; }
+.card-captures__name { flex: 0 1 auto; min-width: 0; max-width: 34ch; overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
+.card-captures__name .num { color: var(--sk-ink3); font-weight: 500; }
+.card-configs { display: inline-flex; flex: none; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.card-config { position: relative; display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 9px; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
+.card-configs > .card-config:first-child { border-radius: calc(var(--sk-radius) - 1px) 0 0 calc(var(--sk-radius) - 1px); }
+.card-configs > .card-config:last-child { border-radius: 0 calc(var(--sk-radius) - 1px) calc(var(--sk-radius) - 1px) 0; }
+.card-config + .card-config { border-left: 1px solid var(--sk-line); }
+.card-config:hover { color: var(--sk-ink); }
+.card-config__text { font: 600 11px var(--sk-font-mono); }
+.card-config[aria-pressed="true"] { z-index: 1; background: color-mix(in oklab, var(--sk-human-bg) 70%, var(--sk-raised)); color: var(--sk-human); box-shadow: inset 0 0 0 1.5px var(--sk-human); }
+.card-config[data-missing]:not([aria-pressed="true"]) { color: var(--sk-warn); }
+.card-config-more { position: relative; flex: none; }
+.card-config--more { border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); font-weight: 600; }
+.card-config-menu { display: flex; flex-direction: column; min-width: 200px; padding: 4px; }
+.card-config-menu__item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--sk-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-config-menu__item:hover { background: var(--sk-sunk); }
+.card-config-menu__state { margin-left: auto; padding-left: 12px; color: var(--sk-mk, var(--sk-ink3)); font-size: 12px; }
+.card-captures__expect { position: relative; flex: 1 1 0; min-width: 0; }
+.card-captures__expect-btn { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.card-captures__expect-btn:hover { background: var(--sk-sunk); }
+.card-captures__expect-btn b { color: var(--sk-ink); }
+.card-captures__expect-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card-captures__expect-full { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: min(560px, 90cqw); margin: 0; padding: 10px 12px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: 0 10px 30px -12px var(--sk-shadow); color: var(--sk-ink2); font-size: 13.5px; line-height: 1.5; }
 .card-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .card-shot { display: flex; flex-direction: column; min-width: 0; margin: 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); overflow: hidden; }
 .card-shot__band { display: flex; align-items: baseline; gap: 8px; padding: 5px 10px; color: var(--sk-ink); font-size: 12.5px; }
@@ -498,11 +513,10 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-feedback__done { margin: 0; color: var(--sk-mk, var(--sk-ok)); font-size: 13px; font-weight: 600; }
 [data-mark="conform"] { --sk-mk: var(--sk-ok); }
 [data-mark="adjust"] { --sk-mk: var(--sk-warn); }
-.card-config[data-mark] { background: color-mix(in oklab, var(--sk-mk) 13%, var(--sk-raised)); }
-.card-config[data-mark]:not([aria-pressed="true"]) { border-color: color-mix(in oklab, var(--sk-mk) 50%, transparent); }
-.card-config__mark { color: var(--sk-mk); }
-.card-config[data-pending] { border-style: dashed; }
-.card-config[data-pending]::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-accent); }
+.card-config[data-mark] { background: color-mix(in oklab, var(--sk-mk) 14%, var(--sk-raised)); color: color-mix(in oklab, var(--sk-mk) 70%, var(--sk-ink)); }
+.card-config[aria-pressed="true"][data-mark] { color: var(--sk-human); }
+.card-config[data-pending] { outline: 1.5px dashed var(--sk-accent); outline-offset: -4px; }
+.card-config[data-pending]::after { content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--sk-accent); }
 .card-feedback__then { margin: 0; color: var(--sk-ink3); font-size: 12.5px; text-align: right; }
 .card-captures__just { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
 .card-captures__back { padding: 0; border: 0; background: none; color: var(--sk-human); font: inherit; text-decoration: underline; cursor: pointer; }
@@ -536,7 +550,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-seg--end::before { border-radius: 99px; }
 .card-seg--end > * { position: relative; }
 .card-seg--end[aria-current="step"] { color: var(--sk-human); }
-.card-captures__config { display: none; }
 @container console (max-width: 1050px) { .card-progress__tally { display: none; } }
 @media (max-width: 640px) {
   .card-progress { gap: 4px; padding: 4px 8px; }
@@ -547,7 +560,12 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
   .card-progress__finish [class*="chevron"] { display: none; }
   .card-seg { flex: none; width: 13px; max-width: none; min-width: 0; }   /* a step is fixed, the track scrolls when there are more than it holds */
   .card-seg--end { width: 22px; }
-  .card-captures__config { display: block; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
+  .card-captures__id { gap: 6px; }
+  .card-captures__name { flex: 1 1 auto; font-size: 14px; }
+  .card-captures__expect { flex: none; }
+  .card-captures__expect-text { display: none; }
+  .card-captures__expect-full { left: auto; right: 0; width: 80cqw; }
+  .card-config { padding: 0 7px; }
   /* The shots go to the screen's edges (the page's side padding is theirs to use), and the options of a question wrap instead of running on. */
   .card-captures:not([data-full]) .card-shots { margin-inline: calc(-1 * var(--sk-bleed-l)) calc(-1 * var(--sk-bleed-r)); }
   .card-captures .card-shot { border-inline: 0; border-radius: 0; }

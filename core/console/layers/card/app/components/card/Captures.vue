@@ -38,8 +38,6 @@ const other = computed(() => versions.value.find((v) => v.n === against.value &&
 const keys = computed(() => cardCaptureKeys(current.value?.proofs ?? []));
 const open = computed(() => keys.value.find((k) => k.key === key.value) ?? keys.value[0]);
 const proof = computed<CardProof | undefined>(() => open.value?.proofs.find((p) => p.config === config.value) ?? open.value?.proofs.find((p) => p.reference) ?? open.value?.proofs[0]);
-const apart = computed(() => (open.value?.proofs ?? []).filter((p) => p !== reference.value));   // the configs other than the one of reference, put aside
-const reference = computed(() => open.value?.proofs.find((p) => p.reference) ?? open.value?.proofs[0]);
 const before = computed(() => other.value?.proofs.find((p) => p.key === proof.value?.key && p.config === proof.value?.config));
 const swept = computed(() => !!(proof.value?.before && proof.value?.after));
 const shown = computed<Mode>(() => (mode.value === "sweep" && !swept.value) || (mode.value === "commits" && !other.value) ? "side" : mode.value);
@@ -53,7 +51,6 @@ const kept = <T extends { pruned?: boolean }>(shot: T | null | undefined) => (sh
 const panes = computed(() => shown.value === "commits"
   ? [{ ...sides.value[0]!, label: versionLabel(other.value), shot: kept(before.value?.[side.value]) }, { ...sides.value[1]!, label: versionLabel(current.value), shot: kept(proof.value?.[side.value]) }]
   : sides.value.map((s) => ({ ...s, shot: kept(proof.value?.[s.id]) })));
-const paired = (k: { proofs: readonly CardProof[] }) => cardProofsPaired(k.proofs);
 
 function versionLabel(v?: CardVersion) {
   if (!v) return "";
@@ -82,7 +79,6 @@ function go(at: number) {
   const next = steps.value[to];
   if (next) { key.value = next.key.key; config.value = next.proof.config; }
 }
-const pick = (k: string) => go(steps.value.findIndex((s) => s.key.key === k));
 const step = (by: 1 | -1) => go(pos.value + by);
 const draftId = (p: CardProof) => `${p.key}|${p.config}`;
 const target = (p?: CardProof) => (p?.after ?? p?.before)?.id;
@@ -108,6 +104,13 @@ function buffer(mark?: CardMark) {
   go(posOf(p) + 1);
   just.value = { what: mark === "conform" ? t("card.captures.conform") : mark === "adjust" ? t("card.captures.adjust") : t("card.captures.comment"), where };
 }
+const ordered = computed(() => (open.value ? cardCaptureSteps([open.value]).map((x) => x.proof) : []));   // the key's configs, the reference first
+const configsShown = computed(() => cardConfigsShown(ordered.value, proof.value, 6));
+const keyN = computed(() => Math.max(0, keys.value.findIndex((k) => k.key === open.value?.key)) + 1);
+const moreOpen = ref(false);
+const expectOpen = ref(false);
+watch(() => open.value?.key, () => { expectOpen.value = false; moreOpen.value = false; });
+const configLabel = (p: CardProof) => t("card.captures.configLabel", { config: cardConfigText(p.config, tongue.value), reference: p === ordered.value[0] ? t("card.captures.referenceMark") : "", state: cardStepSaid(stateOf(p), tongue.value) });
 const MARKS = { conform: { icon: "i-lucide-thumbs-up" }, adjust: { icon: "i-lucide-thumbs-down" } } as const;
 const markWord = (m: CardMark) => (m === "conform" ? t("card.captures.markConform") : t("card.captures.markAdjust"));
 const markHere = (m: CardMark) => (m === "conform" ? t("card.captures.conformHere") : t("card.captures.adjustHere"));
@@ -139,22 +142,32 @@ const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).
 
     <BaseEmpty v-if="!current || !keys.length">{{ t("card.captures.none") }}</BaseEmpty>
     <template v-else>
-      <nav class="card-captures__keys" :aria-label="t('card.captures.keys')">
-        <button
-          v-for="k in keys" :key="k.key" type="button" class="card-key" :aria-pressed="!seen && k.key === open?.key" :data-complete="paired(k) === k.proofs.length || undefined" :data-test="`card-key-${k.key}`" @click="pick(k.key)"
-        >{{ k.label }} <small class="num">{{ paired(k) }}/{{ k.proofs.length }}</small></button>
-      </nav>
-
       <template v-if="!seen">
-      <p v-if="proof" class="card-captures__config num" data-test="card-config-name">{{ t("card.captures.configShort", { n: pos + 1, of: steps.length }) }} · {{ cardConfigText(proof.config, tongue) }}</p>
-      <p v-if="open?.expect" class="card-captures__expect" data-test="card-expect"><UIcon name="i-lucide-eye" /> <span><b>{{ t("card.captures.expect") }}</b> : {{ open.expect }}</span></p>
-
-      <div v-if="reference && apart.length" class="card-captures__configs" role="group" :aria-label="t('card.captures.configs')">
-        <button type="button" class="card-config" :aria-pressed="reference.config === proof?.config" :data-missing="!(reference.before && reference.after) || undefined" :data-mark="stateOf(reference).mark ?? undefined" :data-pending="waiting(reference).length || undefined" data-test="card-config-0" @click="go(posOf(reference))"><UIcon v-if="stateOf(reference).mark" :name="MARKS[stateOf(reference).mark!].icon" class="card-config__mark icon-s" />{{ cardConfigText(reference.config, tongue) }}</button>
-        <details class="card-captures__apart" :open="proof !== reference || undefined" data-test="card-configs-apart">
-          <summary>{{ t("card.captures.otherConfigs", { n: apart.length }) }}</summary>
-          <button v-for="(p, i) in apart" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-mark="stateOf(p).mark ?? undefined" :data-pending="waiting(p).length || undefined" :data-test="`card-config-${i + 1}`" @click="go(posOf(p))"><UIcon v-if="stateOf(p).mark" :name="MARKS[stateOf(p).mark!].icon" class="card-config__mark icon-s" />{{ cardConfigText(p.config, tongue) }}</button>
-        </details>
+      <div v-if="open" class="card-captures__id" data-test="card-id">
+        <b class="card-captures__name" :title="`${keyN}. ${open.label}`" data-test="card-id-name"><span class="num">{{ keyN }}.</span> {{ open.label }}</b>
+        <span class="card-configs" role="group" :aria-label="t('card.captures.configs')">
+          <button
+            v-for="p in configsShown.shown" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-mark="stateOf(p).mark ?? undefined" :data-pending="waiting(p).length || undefined"
+            :aria-label="configLabel(p)" :title="configLabel(p)" :data-test="`card-config-${ordered.indexOf(p)}`" @click="go(posOf(p))"
+          ><template v-for="(c, i) in cardConfigIcons(p.config)" :key="i"><UIcon v-if="'icon' in c" :name="c.icon" class="icon-s" /><span v-else class="card-config__text">{{ c.text }}</span></template><span v-if="!p.config" class="card-config__text">{{ cardConfigText(p.config, tongue) }}</span></button>
+        </span>
+        <span v-if="configsShown.rest.length" class="card-config-more" data-test="card-config-more">
+          <UPopover v-model:open="moreOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+            <button type="button" class="card-config card-config--more" :aria-expanded="moreOpen" :aria-label="t('card.captures.otherConfigs', { n: configsShown.rest.length })" :title="t('card.captures.otherConfigs', { n: configsShown.rest.length })" data-test="card-config-more-button">+{{ configsShown.rest.length }}</button>
+            <template #content>
+              <div class="card-config-menu" role="menu">
+                <button v-for="p in configsShown.rest" :key="p.config" type="button" role="menuitem" class="card-config-menu__item" :data-mark="stateOf(p).mark ?? undefined" data-test="card-config-rest" @click="moreOpen = false; go(posOf(p))">
+                  <template v-for="(c, i) in cardConfigIcons(p.config)" :key="i"><UIcon v-if="'icon' in c" :name="c.icon" class="icon-s" /><span v-else class="card-config__text">{{ c.text }}</span></template>
+                  {{ cardConfigText(p.config, tongue) }}<span class="card-config-menu__state">{{ cardStepSaid(stateOf(p), tongue) }}</span>
+                </button>
+              </div>
+            </template>
+          </UPopover>
+        </span>
+        <span v-if="open.expect" class="card-captures__expect" data-test="card-expect">
+          <button type="button" class="card-captures__expect-btn" :aria-expanded="expectOpen" :title="`${t('card.captures.expect')} : ${open.expect}`" data-test="card-expect-toggle" @click="expectOpen = !expectOpen"><UIcon name="i-lucide-eye" class="icon-s" /><span class="card-captures__expect-text"><b>{{ t("card.captures.expect") }}</b> : {{ open.expect }}</span></button>
+          <p v-if="expectOpen" class="card-captures__expect-full" data-test="card-expect-full">{{ open.expect }}</p>
+        </span>
       </div>
 
       <div v-if="proof" class="card-shots" :data-mode="shown" data-test="card-shots">

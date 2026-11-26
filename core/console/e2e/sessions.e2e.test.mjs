@@ -2771,7 +2771,7 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
   }
 });
 
-test("with 40 keys the foot bar stays one row at 1280 and 390 px, and a jump to the last key brings its segment into the track", EACH, async () => {
+test("with 40 keys the foot bar stays one row at 1280 and 390 px, a jump to the last key brings its segment into the track, and the image starts as low as with 3 keys", EACH, async () => {
   writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS);
   for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Quarante clés", board: "ecrans" }) })).json();
@@ -2785,7 +2785,30 @@ test("with 40 keys the foot bar stays one row at 1280 and 390 px, and a jump to 
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...names.flatMap((n) => ["--file", join(dir, n)])).status, 0);
   const bar = page.locator("[data-test=card-progress]");
   const oneRow = async () => (await bar.boundingBox()).height;
+  // the same screens on three keys: what sits above the first image must not depend on how many keys there are
+  const three = (await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Trois clés", board: "ecrans" }) })).json()).id;
+  const dir3 = join(tmp, "trois");
+  mkdirSync(dir3, { recursive: true });
+  for (const n of names.slice(0, 3)) writeFileSync(join(dir3, n), png);
+  const manifest3 = join(dir3, "manifeste.toml");
+  writeFileSync(manifest3, `commit = "c0ffee3"\n${names.slice(0, 3).map((n, i) => `[[shots]]\nfile = "${n}"\nkey = "k${i}"\ndescription = "Clé numéro ${i + 1}"\nexpect = ""\nconfig = "device=desktop"\nside = "after"\nref = "card-8"\n`).join("")}`);
+  assert.equal(debussy("card", "artifact", "--id", String(three), "--type", "screens", "--file", manifest3, ...names.slice(0, 3).flatMap((n) => ["--file", join(dir3, n)])).status, 0);
+  const above = async () => { await page.locator("[data-test=card-shots] img").first().waitFor(); return page.evaluate(() => Math.round(document.querySelector("[data-test=card-shots] img").getBoundingClientRect().top - document.querySelector("[data-test=card-captures]").getBoundingClientRect().top)); };
+  const gaps = async (card, full) => {
+    await page.goto(`${BASE}/boards/ecrans/cards/${card}/artifacts/screens/1`);
+    await page.locator("[data-test=card-captures]").waitFor();
+    await hydrated();
+    if (full) { await page.keyboard.press("f"); await page.waitForSelector("[data-test=card-captures][data-full]"); }
+    return above();
+  };
   try {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const full of [false, true]) {
+        const [a, b] = [await gaps(three, full), await gaps(id, full)];
+        assert.ok(Math.abs(a - b) <= 1, `at ${width} px${full ? ", full screen" : ""} the image starts ${a} px below the frame with 3 keys and ${b} px with 40`);
+      }
+    }
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`);
