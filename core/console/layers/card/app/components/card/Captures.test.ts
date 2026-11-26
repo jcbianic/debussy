@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { CAPTURES, CAPTURES_AT_COMMITS } from "../../../test/fixtures.ts";
+import type { CardShelf } from "../../utils/cards.ts";
 import Captures from "./Captures.vue";
 
 const props = { shelf: CAPTURES, card: 16, count: 2, to: "", busy: false, failure: "" };
@@ -413,13 +414,9 @@ test("the walk goes key by key, the reference config first, and ends on a step �
   assert.ok(find("[data-test=card-queue]") === null, "the old foot is gone");
 });
 
-test("the line under the buttons says what comes next, and « Tout vu » after the last config", async () => {
+test("the line under the buttons says that only 👍 and 👎 go on, and that a zone leaves you on the image", async () => {
   const { find } = await mount(Captures, props);
-  assert.match(find("[data-test=card-then]")!.textContent!, /puis La page d'une carte · sans axe|puis Le board · desktop · light/);
-  assert.match(find("[data-test=card-then]")!.textContent!, /puis Le board · desktop · light/);
-  click(find("[data-test=card-seg-2]"));
-  await Promise.resolve();
-  assert.match(find("[data-test=card-then]")!.textContent!, /puis Tout vu/);
+  assert.equal(find("[data-test=card-then]")!.textContent, "👍 ou 👎 passe à la capture suivante. Une zone vous laisse sur l'image.");
 });
 
 test("a feedback on the last config arrives on « Tout vu », which lists the configs; « Revoir » and « Revenir » go back", async () => {
@@ -596,3 +593,209 @@ test("the expected folds on the line and a click unfolds it", async () => {
   await Promise.resolve();
   assert.match(find("[data-test=card-expect-full]")!.textContent!, /La colonne Activité tient sans déborder\./);
 });
+
+// — Zones (card 184, B2) —
+const stageOf = (find: (s: string) => Element | null, side: "before" | "after") => find(`[data-test=card-shot-${side}] [data-test=zone-layer]`) as HTMLElement;
+const boxed = (layer: HTMLElement) => { layer.getBoundingClientRect = () => ({ left: 100, top: 50, width: 400, height: 200, right: 500, bottom: 250, x: 100, y: 50, toJSON: () => ({}) }) as DOMRect; layer.setPointerCapture = () => {}; return layer; };
+const pointerAt = (el: Element, type: string, x: number, y: number, id = 1) => {
+  const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+  Object.defineProperties(e, { pointerId: { value: id }, pointerType: { value: "mouse" } });
+  el.dispatchEvent(e);
+};
+const drag = (layer: HTMLElement, from: [number, number], to: [number, number]) => { pointerAt(layer, "pointerdown", ...from); pointerAt(layer, "pointermove", ...to); pointerAt(layer, "pointerup", ...to); };
+const zoneButton = (find: (s: string) => Element | null) => find("[data-test=card-zone]") as HTMLButtonElement;
+const enter = (el: Element | null) => el!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+
+test("in sweep the Zone button is disabled and says why", async () => {
+  const { find, findAll } = await mount(Captures, props);
+  assert.equal(zoneButton(find).disabled, false);
+  assert.equal(zoneButton(find).getAttribute("aria-pressed"), "false");
+  click(button(findAll, "Balayage"));
+  await Promise.resolve();
+  assert.equal(zoneButton(find).disabled, true);
+  assert.match(zoneButton(find).getAttribute("title") ?? "", /En côte à côte pour désigner une zone/);
+  assert.match(find("[data-test=card-zone-why]")!.textContent!, /côte à côte/);
+});
+
+test("in zone mode a drag on the after image then Enter buffers a zone on the after artifact and the config shown does not change", async () => {
+  const { find, findAll, emitted, set } = await mount(Captures, { ...props, shelf: sentZone(CAPTURES) });
+  click(zoneButton(find));
+  await Promise.resolve();
+  assert.equal(zoneButton(find).getAttribute("aria-pressed"), "true");
+  assert.equal(stageOf(find, "after").getAttribute("data-active"), "true");
+  drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
+  await Promise.resolve();
+  assert.match(find("[data-test=zone-chip]")!.textContent!, /Zone 2 · après/, "one zone was already sent on this capture");
+  assert.equal(emitted.buffer, undefined, "nothing is buffered before the note");
+  const note = find("[data-test=zone-note]") as HTMLTextAreaElement;
+  await type(note, " Le bouton déborde. ");
+  enter(note);
+  await Promise.resolve();
+  assert.deepEqual(emitted.buffer![0]![0], { artifact: 22, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "Le bouton déborde.", zone: { x: 0.1, y: 0.1, w: 0.4, h: 0.4 } });
+  assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-0", "the config shown is the same");
+  assert.match(find("[data-test=card-zone-status]")!.textContent!, /Zone 2 ajoutée au tampon\. Vous restez sur cette capture\./);
+  assert.equal(find("[data-test=zone-compose]"), null);
+  await set({ pending: [emitted.buffer![0]![0]] });
+  assert.equal(findAll("[data-test=zone-row]").length, 2);
+});
+
+test("a click on the before image lays a point on the before artifact", async () => {
+  const { find, emitted } = await mount(Captures, props);
+  click(zoneButton(find));
+  await Promise.resolve();
+  const layer = boxed(stageOf(find, "before"));
+  pointerAt(layer, "pointerdown", 300, 150);
+  pointerAt(layer, "pointerup", 300, 150);
+  await Promise.resolve();
+  const note = find("[data-test=zone-note]") as HTMLTextAreaElement;
+  await type(note, "Ici.");
+  enter(note);
+  await Promise.resolve();
+  assert.deepEqual(emitted.buffer![0]![0], { artifact: 21, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "Ici.", zone: { x: 0.5, y: 0.5, w: 0, h: 0 } });
+});
+
+test("an empty note is not added and the field says to write first", async () => {
+  const { find, emitted } = await mount(Captures, props);
+  click(zoneButton(find));
+  await Promise.resolve();
+  drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
+  await Promise.resolve();
+  enter(find("[data-test=zone-note]"));
+  await Promise.resolve();
+  assert.equal(emitted.buffer, undefined);
+  assert.match(find("[data-test=zone-empty]")!.textContent!, /Écrivez d'abord ce qui cloche ici/);
+});
+
+test("Escape drops a new zone", async () => {
+  const { find, emitted } = await mount(Captures, props);
+  click(zoneButton(find));
+  await Promise.resolve();
+  drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
+  await Promise.resolve();
+  await type(find("[data-test=zone-note]"), "Perdue.");
+  find("[data-test=zone-compose]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await Promise.resolve();
+  assert.equal(find("[data-test=zone-draft]"), null);
+  assert.equal(emitted.buffer, undefined);
+});
+
+test("👍 after zones buffers the mark and leaves the zones", async () => {
+  const zones = [{ artifact: 22, type: "screens", version: 1, text: "Zone une", zone: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } }];
+  const { find, findAll, emitted } = await mount(Captures, { ...props, pending: zones });
+  click(find("[data-test=card-mark-conform]"));
+  await Promise.resolve();
+  assert.deepEqual(emitted.buffer![0]![0], { artifact: 22, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "", mark: "conform" });
+  assert.equal(emitted.discard, undefined);
+  assert.equal(findAll("[data-test=zone-row]").length, 0, "on to the next capture, which has no zone");
+  click(find("[data-test=card-config-0]"));
+  await Promise.resolve();
+  assert.equal(findAll("[data-test=zone-row]").length, 1, "the zone is still there, and still pending");
+});
+
+test("a text alone no longer moves on", async () => {
+  const { find } = await mount(Captures, props);
+  await type(find("[data-test=card-note]"), "Seul.");
+  click(find("[data-test=card-buffer-add]"));
+  await Promise.resolve();
+  assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-0");
+  assert.match(where(find), /^1\/3 /);
+  assert.equal(find("[data-test=card-back]"), null, "nothing to go back to");
+});
+
+test("a pending zone is drawn dashed and a sent one neutral, each with its number, the sent ones first", async () => {
+  const zones = [{ artifact: 22, type: "screens", version: 1, text: "Dans le tampon", zone: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }];
+  const { find, findAll } = await mount(Captures, { ...props, pending: zones, shelf: sentZone(CAPTURES) });
+  const drawn = findAll("[data-test=card-shot-after] [data-test=zone]");
+  assert.deepEqual(drawn.map((z) => [z.getAttribute("data-state"), z.querySelector(".zone__n")!.textContent]), [["sent", "1"], ["pending", "2"]]);
+  assert.equal(findAll("[data-test=card-shot-before] [data-test=zone]").length, 0);
+  assert.deepEqual(findAll("[data-test=zone-row]").map((r) => r.getAttribute("data-state")), ["sent", "pending"]);
+  assert.equal(find("[data-test=card-comments]"), null, "a zone is in the list, not among the comments");
+});
+
+test("a click on a pending zone reopens its note; Enter amends it by its place in the buffer", async () => {
+  const pending = [{ artifact: 20, type: "demo", version: 1, text: "ailleurs" }, { artifact: 22, type: "screens", version: 1, text: "Avant", zone: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }];
+  const { find, emitted } = await mount(Captures, { ...props, pending });
+  click(find("[data-test=card-shot-after] [data-test=zone]"));
+  await Promise.resolve();
+  const note = find("[data-test=zone-note]") as HTMLTextAreaElement;
+  assert.equal(note.value, "Avant");
+  await type(note, "Après.");
+  enter(note);
+  await Promise.resolve();
+  assert.deepEqual(emitted.amend, [[1, "Après."]]);
+  assert.equal(emitted.buffer, undefined);
+});
+
+test("the list's pencil and bin reach the buffer by its index", async () => {
+  const pending = [{ artifact: 20, type: "demo", version: 1, text: "ailleurs" }, { artifact: 22, type: "screens", version: 1, text: "Z", zone: { x: 0.5, y: 0.5, w: 0.1, h: 0.1 } }];
+  const { find, emitted } = await mount(Captures, { ...props, pending });
+  click(find("[data-test=zone-discard]"));
+  assert.deepEqual(emitted.discard, [[1]]);
+});
+
+test("leaving a capture puts a written draft in the buffer and drops an empty one", async () => {
+  const { find, emitted } = await mount(Captures, props);
+  click(zoneButton(find));
+  await Promise.resolve();
+  drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
+  await Promise.resolve();
+  await type(find("[data-test=zone-note]"), "Écrite.");
+  click(find("[data-test=card-config-1]"));   // another config
+  await Promise.resolve();
+  assert.equal(emitted.buffer!.length, 1);
+  assert.equal((emitted.buffer![0]![0] as { text: string }).text, "Écrite.");
+  assert.equal(find("[data-test=zone-draft]"), null);
+  drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);   // an empty one, then back to the first config
+  await Promise.resolve();
+  click(find("[data-test=card-config-0]"));
+  await Promise.resolve();
+  assert.equal(emitted.buffer!.length, 1, "an empty draft is dropped");
+});
+
+test("leaving zone mode with a written draft buffers it", async () => {
+  const { find, emitted } = await mount(Captures, props);
+  click(zoneButton(find));
+  await Promise.resolve();
+  drag(boxed(stageOf(find, "after")), [140, 70], [300, 150]);
+  await Promise.resolve();
+  await type(find("[data-test=zone-note]"), "Écrite.");
+  click(zoneButton(find));
+  await Promise.resolve();
+  assert.equal(emitted.buffer!.length, 1);
+  assert.equal(stageOf(find, "after").getAttribute("data-active"), null);
+});
+
+test("the mode is a model: bound, it follows the page; a side with no image takes no zone", async () => {
+  const { find, emitted, set } = await mount(Captures, { ...props, zoning: true, "onUpdate:zoning": () => {} });
+  assert.equal(zoneButton(find).getAttribute("aria-pressed"), "true");
+  click(zoneButton(find));
+  assert.deepEqual(emitted["update:zoning"], [[false]]);
+  await set({ zoning: false });
+  click(find("[data-test=card-config-1]"));   // before is missing here
+  await Promise.resolve();
+  assert.equal(find("[data-test=card-shot-before] [data-test=zone-layer]"), null);
+  assert.ok(find("[data-test=card-shot-after] [data-test=zone-layer]") !== null);
+});
+
+test("between commits each pane carries the zones of its own artifact", async () => {
+  const { find, findAll, emitted } = await mount(Captures, { ...props, shelf: CAPTURES_AT_COMMITS });
+  click(button(findAll, "Entre commits"));
+  await Promise.resolve();
+  click(zoneButton(find));
+  await Promise.resolve();
+  drag(boxed(stageOf(find, "before")), [140, 70], [300, 150]);   // the older version's pane
+  await Promise.resolve();
+  const note = find("[data-test=zone-note]") as HTMLTextAreaElement;
+  await type(note, "Avant le correctif.");
+  enter(note);
+  await Promise.resolve();
+  const item = emitted.buffer![0]![0] as { artifact: number; version: number };
+  assert.deepEqual([item.artifact, item.version], [22, 1], "the older version's own artifact");
+});
+
+/** The capture's first key with a zone already sent on its after side (comment 5, at 34–54 % × 10–30 %). */
+function sentZone(shelf: CardShelf): CardShelf {
+  const v = shelf.versions[0]!;
+  const proofs = v.proofs.map((p, i) => (i === 0 ? { ...p, after: { ...p.after!, comments: [...p.after!.comments, { id: 5, text: "Envoyée", at: "2026-11-10T10:00:00Z", actor: "director", actor_name: "director", mark: null, zone: { x: 0.34, y: 0.1, w: 0.2, h: 0.2 }, line: 0, end_line: 0, anchor: "" }] } } : p));
+  return { ...shelf, versions: [{ ...v, proofs }] } as CardShelf;
+}

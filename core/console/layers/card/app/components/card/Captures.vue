@@ -10,14 +10,14 @@
 // « Tout vu », the summary before the review goes (`CaptureSeen`): a feedback goes on to the next config, ← → and the bar's segments, ‹ ›, the keys and the pills go
 // anywhere (`go`), ⇧← ⇧→ jump to the previous or next key's reference config (`cardCaptureKeyJump`), « n / N » counts the configs and the review; the bar (`CaptureProgress`) is docked at the foot. The brick pairs the sides and gives the
 // commits: this only draws, and adds what waits in the buffer to the mark a proof carries without redoing « the last one counts ».
-import type { CardFeedbackItem, CardMark, CardProof, CardShelf, CardStepRow, CardVersion } from "../../utils/cards";
+import type { CardFeedbackItem, CardMark, CardProof, CardShelf, CardStepRow, CardVersion, CardZone, CardZoneEntry } from "../../utils/cards";
 type Draft = { artifact: number; text: string; files?: File[] };
 const { t } = useI18n();
 const tongue = useTongue();
 const { shortTime } = useFormat();
 
 const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; count: number; to: string; busy: boolean; failure: string; pending?: readonly CardFeedbackItem[] }>(), { pending: () => [] });
-const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; send: [summary: string] }>();
+const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; send: [summary: string]; amend: [index: number, text: string]; discard: [index: number] }>();
 
 type Mode = "side" | "sweep" | "commits";
 const sides = computed(() => [{ id: "before" as const, label: t("card.captures.before"), tone: "before" }, { id: "after" as const, label: t("card.captures.after"), tone: "after" }]);
@@ -31,6 +31,7 @@ const side = ref<"before" | "after">("after");
 const sweep = ref(50);
 const dragging = ref(false);
 const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen, the page's to hold
+const zoning = defineModel<boolean>("zoning", { default: false });   // the Zone mode, the page's to hold (`z`)
 const queue = ref<Record<string, Draft>>({});   // what the Director is writing for each key and config, until it goes to the buffer
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
 const current = computed(() => versions.value.find((v) => v.n === version.value) ?? versions.value[0]);
@@ -49,8 +50,8 @@ const modes = computed(() => [
 /** The two panes drawn: the sides of the proof, or, between commits, the chosen side of the other version and of this one. */
 const kept = <T extends { pruned?: boolean }>(shot: T | null | undefined) => (shot && !shot.pruned ? shot : null);   // a file pruned away is no image to draw
 const panes = computed(() => shown.value === "commits"
-  ? [{ ...sides.value[0]!, label: versionLabel(other.value), shot: kept(before.value?.[side.value]) }, { ...sides.value[1]!, label: versionLabel(current.value), shot: kept(proof.value?.[side.value]) }]
-  : sides.value.map((s) => ({ ...s, shot: kept(proof.value?.[s.id]) })));
+  ? [{ ...sides.value[0]!, label: versionLabel(other.value), version: other.value?.n ?? 0, shot: kept(before.value?.[side.value]) }, { ...sides.value[1]!, label: versionLabel(current.value), version: current.value?.n ?? 0, shot: kept(proof.value?.[side.value]) }]
+  : sides.value.map((s) => ({ ...s, version: current.value?.n ?? 0, shot: kept(proof.value?.[s.id]) })));
 
 function versionLabel(v?: CardVersion) {
   if (!v) return "";
@@ -70,10 +71,12 @@ const steps = computed(() => cardCaptureSteps(keys.value));
 const seen = ref(false);   // « Tout vu », the step after the last config
 const posOf = (p?: CardProof) => Math.max(0, steps.value.findIndex((s) => s.proof === p));
 const pos = computed(() => (seen.value ? steps.value.length : posOf(proof.value)));
-const just = ref<{ what: string; where: string } | null>(null);   // what the last feedback was and where it was put, until the next move
+const just = ref<{ what: string; where: string; moved: boolean } | null>(null);   // what the last feedback was and where it was put, until the next move
 /** Goes to a step of the walk: a config, or, past the last, « Tout vu ». */
 function go(at: number) {
+  settleZone();
   just.value = null;
+  zoned.value = 0;
   const to = Math.min(Math.max(at, 0), steps.value.length);
   seen.value = to >= steps.value.length;
   const next = steps.value[to];
@@ -101,8 +104,8 @@ function buffer(mark?: CardMark) {
   const { [draftId(p)]: _done, ...rest } = queue.value;
   queue.value = rest;
   const where = stepWhere(posOf(p));
-  go(posOf(p) + 1);
-  just.value = { what: mark === "conform" ? t("card.captures.conform") : mark === "adjust" ? t("card.captures.adjust") : t("card.captures.comment"), where };
+  if (mark) go(posOf(p) + 1);   // only 👍 and 👎 go on: a text alone, like a zone, leaves the Director on the capture
+  just.value = { what: mark === "conform" ? t("card.captures.conform") : mark === "adjust" ? t("card.captures.adjust") : t("card.captures.comment"), where, moved: !!mark };
 }
 const ordered = computed(() => (open.value ? cardCaptureSteps([open.value]).map((x) => x.proof) : []));   // the key's configs, the reference first
 const configsShown = computed(() => cardConfigsShown(ordered.value, proof.value, 6));
@@ -116,14 +119,69 @@ const markWord = (m: CardMark) => (m === "conform" ? t("card.captures.markConfor
 const markHere = (m: CardMark) => (m === "conform" ? t("card.captures.conformHere") : t("card.captures.adjustHere"));
 /** What waits in the buffer for a proof of the version shown: its items, on the artifact its draft targets. */
 const waiting = (p?: CardProof) => (p ? props.pending.filter((i) => i.type === props.shelf.type && i.version === current.value?.n && i.artifact === target(p)) : []);
-const waitingHere = computed(() => waiting(proof.value));
+const waitingHere = computed(() => waiting(proof.value).filter((i) => !i.zone));   // a zone is told by the list of zones
 const wordOf = (mark: CardMark, text: string) => [markWord(mark), text].filter(Boolean).join(" · ");
 const stepWhere = (i: number) => { const x = steps.value[i]; return x ? `${x.key.label} · ${cardConfigText(x.proof.config, tongue.value)}` : t("card.captures.thenSeen"); };
 const stateOf = (p: CardProof) => cardStepState(p, waiting(p));
 const rows = computed<CardStepRow[]>(() => steps.value.map((x, i) => ({ pos: i, key: x.key.key, keyLabel: x.key.label, where: cardConfigText(x.proof.config, tongue.value), state: stateOf(x.proof) })));
 const tally = computed(() => cardStepsTally(rows.value.map((r) => r.state)));
-const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.comments ?? []).map((c) => ({ ...c, side: s.label }))));
+const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.comments ?? []).filter((c) => !c.zone).map((c) => ({ ...c, side: s.label }))));
 const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).map((c) => c.id)));   // the mark that counts is the last one in the journal's order: the others are replaced
+
+// — Zones (ADR 0033, card 184): traced on an image in zone mode, noted beside it, put in the buffer with Enter, listed under the capture —
+type ZoneDraft = { artifact: number; version: number; side: "before" | "after"; quote: string; zone: CardZone; text: string; index?: number; was?: string };
+const zdraft = ref<ZoneDraft | null>(null);   // the zone being written; `index`: a zone of the buffer whose note is reopened
+const hot = ref<number | null>(null);
+const emptyHit = ref(false);
+const zoned = ref(0);   // the number of the zone just added, said until the next move
+const zoneable = computed(() => shown.value !== "sweep" && panes.value.some((p) => p.shot));
+const zoneOn = computed(() => zoning.value && zoneable.value);
+const entries = computed(() => cardZones(panes.value.flatMap((p) => (p.shot ? [p.shot] : [])), props.pending, props.shelf.type));
+/** What the images and the list draw: the zones as they stand, the draft among them under its own number (a reopened zone keeps its own). */
+const listed = computed<CardZoneEntry[]>(() => {
+  const d = zdraft.value;
+  if (!d) return entries.value;
+  const mine = (e: CardZoneEntry) => d.index !== undefined && e.index === d.index;
+  const draft = { artifact: d.artifact, side: d.side, state: "draft" as const, zone: d.zone, text: d.text };
+  return d.index === undefined ? [...entries.value, { ...draft, n: entries.value.length + 1 }] : entries.value.map((e) => (mine(e) ? { ...e, ...draft } : e));
+});
+const draftOf = (artifact?: number) => { const e = listed.value.find((z) => z.state === "draft" && z.artifact === artifact); return e && zdraft.value ? { n: e.n, zone: e.zone, text: e.text } : null; };
+const zonesOn = (artifact?: number) => listed.value.filter((z) => z.artifact === artifact && z.state !== "draft");
+function trace(pane: (typeof panes.value)[number], zone: CardZone) {
+  if (!pane.shot) return;
+  settleZone();
+  emptyHit.value = false;
+  const p = proof.value!;
+  zdraft.value = { artifact: pane.shot.id, version: pane.version, side: pane.shot.side === "before" ? "before" : "after", quote: `${p.label} · ${cardConfigText(p.config, tongue.value)}`, zone, text: "" };
+}
+function reopen(index: number) {
+  const item = props.pending[index];
+  const pane = item?.zone && panes.value.find((p) => p.shot?.id === item.artifact);
+  if (!item?.zone || !pane?.shot) return;
+  settleZone();
+  emptyHit.value = false;
+  zdraft.value = { artifact: item.artifact, version: item.version, side: pane.shot.side === "before" ? "before" : "after", quote: item.quote ?? "", zone: item.zone, text: item.text, index, was: item.text };
+}
+/** The note written goes to the buffer (a reopened zone is amended); an empty one says to write first. */
+function commitZone() {
+  const d = zdraft.value;
+  if (!d) return;
+  const text = d.text.trim();
+  if (!text) { emptyHit.value = true; return; }
+  const n = listed.value.find((z) => z.state === "draft")?.n ?? 0;
+  zdraft.value = null;
+  if (d.index !== undefined) { if (text !== d.was) emit("amend", d.index, text); }
+  else emit("buffer", { artifact: d.artifact, type: props.shelf.type, version: d.version, quote: d.quote, text, zone: d.zone });
+  just.value = null;
+  zoned.value = n;
+}
+/** Leaving the capture, or the mode: a written draft goes to the buffer, an empty one is dropped. */
+function settleZone() {
+  if (zdraft.value?.text.trim()) commitZone();
+  else zdraft.value = null;
+}
+const dropZone = () => { zdraft.value = null; emptyHit.value = false; };
+watch([zoneOn, shown, version, against, side], settleZone);
 </script>
 
 <template>
@@ -132,6 +190,9 @@ const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
         <BaseSegmented v-model="mode" :options="modes" :label="t('card.captures.mode')" />
+        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <kbd>z</kbd></UButton>
+        <span v-if="shown === 'sweep'" class="card-captures__why" data-test="card-zone-why">{{ t("card.zone.sweepShort") }}</span>
+        <span v-else-if="zoneOn" class="card-captures__why" data-test="card-zone-hint">{{ t("card.zone.mode") }}</span>
         <template v-if="shown === 'commits'">
           <BaseSegmented :model-value="String(other?.n)" :options="versions.filter((v) => v !== current).map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.compareTo')" @update:model-value="against = Number($event)" />
           <BaseSegmented v-model="side" :options="sides" :label="t('card.captures.comparedSide')" />
@@ -178,7 +239,13 @@ const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).
             <span v-else>{{ t("card.captures.missing") }}</span>
           </figcaption>
           <div v-if="shown === 'side' || shown === 'commits'" class="card-shot__stage">
-            <img v-if="s.shot" :src="cardArtifactUrl(card, s.shot.id)" :alt="alt(s.label)">
+            <div v-if="s.shot" class="card-shot__frame">
+              <img :src="cardArtifactUrl(card, s.shot.id)" :alt="alt(s.label)">
+              <CardCaptureZones
+                :side="s.shot.side === 'before' ? 'before' : 'after'" :active="zoneOn" :zones="zonesOn(s.shot.id)" :draft="draftOf(s.shot.id)" :hot="hot" :empty="emptyHit"
+                @trace="(zone) => trace(s, zone)" @open="reopen" @hot="hot = $event" @update:text="(text) => { if (zdraft) zdraft.text = text; emptyHit = false; }" @commit="commitZone" @cancel="dropZone" @drop="dropZone"
+              />
+            </div>
             <BaseEmpty v-else>{{ t("card.captures.notDeposited") }}</BaseEmpty>
           </div>
         </figure>
@@ -206,11 +273,13 @@ const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).
           <UButton size="sm" color="warning" variant="outline" icon="i-lucide-thumbs-down" data-mark="adjust" :label="t('card.captures.adjust')" :disabled="!target(proof)" data-test="card-mark-adjust" @click="buffer('adjust')" />
           <UButton size="sm" color="neutral" variant="outline" :label="t('card.captures.buffer')" :disabled="!writable" data-test="card-buffer-add" @click="buffer()" />
         </div>
-        <p class="card-feedback__then" data-test="card-then">{{ t("card.captures.then", { next: stepWhere(pos + 1) }) }}</p>
+        <p class="card-feedback__then" data-test="card-then">{{ t("card.captures.then") }}</p>
+        <CardCaptureZoneList :zones="listed" :hot="hot" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
       </section>
       </template>
       <CardCaptureSeen v-else :rows="rows" :tally="tally" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @send="(summary) => emit('send', summary)" />
-      <p v-if="just" class="card-captures__just" role="status" data-test="card-just">{{ t("card.captures.added", just) }} <button type="button" class="card-captures__back" data-test="card-back" @click="go(pos - 1)">{{ t("card.captures.back") }}</button></p>
+      <p v-if="just" class="card-captures__just" role="status" data-test="card-just">{{ t("card.captures.added", just) }} <button v-if="just.moved" type="button" class="card-captures__back" data-test="card-back" @click="go(pos - 1)">{{ t("card.captures.back") }}</button></p>
+      <p v-if="zoned" class="card-captures__just" role="status" data-test="card-zone-status">{{ t("card.zone.added", { n: zoned }) }}</p>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
       <CardCaptureProgress :rows="rows" :pos="pos" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @send="(summary) => emit('send', summary)" />
     </template>
