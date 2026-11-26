@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// « Tout vu »: the last step of the walk, the sum-up before the review goes. Each config with its state (« En attente » when a mark or a text waits in the
+// « Tout vu »: the last step of the walk, the sum-up before the review goes (its lead counts the zones that wait, `zones`, beside the marks). Each config with its state (« En attente » when a mark or a text waits in the
 // buffer) and a « Revoir » that goes back to it (`go`); then the summary field and « Envoyer la revue (n) », through the same `send(summary)` as
 // « Terminer la revue ». Presenter.
 import type { CardStepRow } from "../../utils/cards";
 const { t } = useI18n();
 const tongue = useTongue();
-const props = defineProps<{ rows: readonly CardStepRow[]; tally: { conform: number; adjust: number; none: number; pending: number }; count: number; to: string; busy: boolean; failure: string }>();
+const props = withDefaults(defineProps<{ rows: readonly CardStepRow[]; tally: { conform: number; adjust: number; none: number; pending: number }; zones?: number; count: number; to: string; busy: boolean; failure: string }>(), { zones: 0 });
 const emit = defineEmits<{ go: [pos: number]; send: [summary: string] }>();
 const summary = ref("");
 function send() { emit("send", summary.value.trim()); }
@@ -16,7 +16,7 @@ const word = (r: CardStepRow) => (r.state.mark === "conform" ? t("card.captures.
 <template>
   <article class="card-seen" :aria-label="t('card.captures.seen')" data-test="card-seen">
     <h3 class="card-seen__title"><UIcon name="i-lucide-circle-check" /> {{ t("card.captures.seenTitle", { n: rows.length }, rows.length) }}</h3>
-    <p class="card-seen__lead" data-test="card-seen-lead">{{ [t("card.captures.tallyOk", { n: tally.conform }, tally.conform), t("card.captures.tallyAdjust", { n: tally.adjust }), t("card.captures.tallyNone", { n: tally.none })].join(" · ") }}{{ tally.none ? ` : ${t("card.captures.seenNone")}` : "" }}</p>
+    <p class="card-seen__lead" data-test="card-seen-lead">{{ [t("card.captures.tallyOk", { n: tally.conform }, tally.conform), t("card.captures.tallyAdjust", { n: tally.adjust }), t("card.captures.tallyNone", { n: tally.none }), ...(zones ? [t("card.zone.waiting", { n: zones }, zones)] : [])].join(" · ") }}{{ tally.none ? ` : ${t("card.captures.seenNone")}` : "" }}</p>
     <ol class="card-seen__list">
       <li v-for="r in rows" :key="r.pos" :data-open="!r.state.mark || undefined" :data-test="`card-seen-row-${r.pos}`" :aria-label="`${r.keyLabel} · ${r.where}, ${cardStepSaid(r.state, tongue)}`">
         <span class="card-seen__where">{{ r.keyLabel }} · {{ r.where }}</span>

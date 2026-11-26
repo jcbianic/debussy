@@ -1097,8 +1097,8 @@ export const cardAheadText = (answering: boolean, { t }: Tongue) => (answering ?
 export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });
 
 /** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes and the names of the files it was written with
- *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them). */
-export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; attached?: string[] };
+ *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them); a zone's item also says the `side` of its capture, which is told, not sent. */
+export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; side?: "before" | "after"; attached?: string[] };
 
 /** Where a card's feedback buffer is kept in the browser (`sessionStorage`), one per card. */
 export const cardFeedbackStore = (card: string) => `debussy:card:${card}:feedback`;

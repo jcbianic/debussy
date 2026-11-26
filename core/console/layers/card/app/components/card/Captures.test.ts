@@ -631,7 +631,7 @@ test("in zone mode a drag on the after image then Enter buffers a zone on the af
   await type(note, " Le bouton déborde. ");
   enter(note);
   await Promise.resolve();
-  assert.deepEqual(emitted.buffer![0]![0], { artifact: 22, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "Le bouton déborde.", zone: { x: 0.1, y: 0.1, w: 0.4, h: 0.4 } });
+  assert.deepEqual(emitted.buffer![0]![0], { artifact: 22, type: "screens", version: 1, quote: "Le board · mobile · dark", side: "after", text: "Le bouton déborde.", zone: { x: 0.1, y: 0.1, w: 0.4, h: 0.4 } });
   assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-0", "the config shown is the same");
   assert.match(find("[data-test=card-zone-status]")!.textContent!, /Zone 2 ajoutée au tampon\. Vous restez sur cette capture\./);
   assert.equal(find("[data-test=zone-compose]"), null);
@@ -651,7 +651,7 @@ test("a click on the before image lays a point on the before artifact", async ()
   await type(note, "Ici.");
   enter(note);
   await Promise.resolve();
-  assert.deepEqual(emitted.buffer![0]![0], { artifact: 21, type: "screens", version: 1, quote: "Le board · mobile · dark", text: "Ici.", zone: { x: 0.5, y: 0.5, w: 0, h: 0 } });
+  assert.deepEqual(emitted.buffer![0]![0], { artifact: 21, type: "screens", version: 1, quote: "Le board · mobile · dark", side: "before", text: "Ici.", zone: { x: 0.5, y: 0.5, w: 0, h: 0 } });
 });
 
 test("an empty note is not added and the field says to write first", async () => {

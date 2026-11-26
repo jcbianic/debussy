@@ -41,3 +41,10 @@ test("the summary field and « Envoyer la revue » send through the same `send(s
   assert.equal(find("[data-test=card-seen-form]"), null);
   assert.match(find("[data-test=card-seen]")!.textContent!, /Rien en attente/);
 });
+
+test("it counts the zones that wait in its lead, beside the marks", async () => {
+  const { find, set } = await mount(CaptureSeen, props);
+  assert.doesNotMatch(find("[data-test=card-seen-lead]")!.textContent!, /zone/);
+  await set({ zones: 2 });
+  assert.match(find("[data-test=card-seen-lead]")!.textContent!, /1 conforme · 0 à ajuster · 1 sans avis · 2 zones en attente/);
+});

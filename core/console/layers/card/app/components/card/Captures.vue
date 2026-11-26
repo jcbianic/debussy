@@ -171,7 +171,7 @@ function commitZone() {
   const n = listed.value.find((z) => z.state === "draft")?.n ?? 0;
   zdraft.value = null;
   if (d.index !== undefined) { if (text !== d.was) emit("amend", d.index, text); }
-  else emit("buffer", { artifact: d.artifact, type: props.shelf.type, version: d.version, quote: d.quote, text, zone: d.zone });
+  else emit("buffer", { artifact: d.artifact, type: props.shelf.type, version: d.version, quote: d.quote, side: d.side, text, zone: d.zone });
   just.value = null;
   zoned.value = n;
 }
@@ -277,7 +277,7 @@ watch([zoneOn, shown, version, against, side], settleZone);
         <CardCaptureZoneList :zones="listed" :hot="hot" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
       </section>
       </template>
-      <CardCaptureSeen v-else :rows="rows" :tally="tally" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @send="(summary) => emit('send', summary)" />
+      <CardCaptureSeen v-else :rows="rows" :tally="tally" :zones="pending.filter((i) => i.zone).length" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @send="(summary) => emit('send', summary)" />
       <p v-if="just" class="card-captures__just" role="status" data-test="card-just">{{ t("card.captures.added", just) }} <button v-if="just.moved" type="button" class="card-captures__back" data-test="card-back" @click="go(pos - 1)">{{ t("card.captures.back") }}</button></p>
       <p v-if="zoned" class="card-captures__just" role="status" data-test="card-zone-status">{{ t("card.zone.added", { n: zoned }) }}</p>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
