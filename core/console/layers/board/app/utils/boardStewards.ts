@@ -6,7 +6,7 @@ import type { Tone } from "~/utils/tone";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { boardUntilText } from "./boards.ts";
-import { hour, lasting } from "../../../../app/utils/format.ts";
+import { dayOf, hour, lasting } from "../../../../app/utils/format.ts";
 
 /** A steward the board declares and where it is: its post, its status, the cards told to it (`kind` `task`: the guard; `stage`: a state's). */
 export type BoardStewardState = Schemas["StewardState"];
@@ -185,3 +185,31 @@ export const boardReliefSpan = (r: Pick<BoardReliefOf, "born_at" | "ended_at">, 
 export const BOARD_RELIEF_ICON: Record<BoardReliefMarkId, string> = {
   done: "i-lucide-check", back: "i-lucide-undo-2", working: "i-lucide-circle-dot", passed: "i-lucide-circle-pause", stayed: "i-lucide-circle-pause",
 };
+
+/** A row of the reliefs' thread: a day (`2026-11-19`, where the births under it fall), a relief, the button for the `n` older ones, or the note on the `n` out of the window. */
+export type BoardReliefRow = { kind: "day"; day: string } | { kind: "relief"; relief: BoardReliefOf } | { kind: "older"; n: number } | { kind: "out"; n: number };
+
+/** Reliefs shown before « n plus anciennes ». */
+export const BOARD_RELIEFS_SHOWN = 4;
+
+/** The thread of a stage steward: the known reliefs (latest first) with a day separator where a birth changes day in the reader's zone, folded to the
+ *  4 latest unless `all` (then a row `older` says how many), a row `out` when `out` reliefs fell out of the window; the unknown relief (`n` 0) last,
+ *  never folded, under no day. */
+export function boardReliefRows(reliefs: BoardReliefOf[], zone: string, all: boolean, out = 0): { rows: BoardReliefRow[]; older: number } {
+  const known = reliefs.filter((r) => r.n > 0);
+  const shown = all ? known : known.slice(0, BOARD_RELIEFS_SHOWN);
+  const older = known.length - shown.length;
+  const rows: BoardReliefRow[] = [];
+  let day = "";
+  for (const relief of shown) {
+    const d = dayOf(relief.born_at, zone);
+    if (d !== day) rows.push({ kind: "day", day: d });
+    day = d;
+    rows.push({ kind: "relief", relief });
+  }
+  if (older) rows.push({ kind: "older", n: older });
+  if (out) rows.push({ kind: "out", n: out });
+  const unknown = reliefs.find((r) => r.n === 0);
+  if (unknown) rows.push({ kind: "relief", relief: unknown });
+  return { rows, older };
+}

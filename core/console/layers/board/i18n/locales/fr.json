@@ -861,12 +861,15 @@
     },
     "reliefs": {
       "title": "Relèves",
-      "unknown": "?",
+      "unknown": "Relève inconnue",
       "cards": "{n} carte | {n} cartes",
       "from": "reçue de #{n}",
       "to": "passée à #{n}",
       "none": "Aucune session encore.",
-      "noneHint": "Chaque session s'ajoutera ici, en haut, avec ses cartes : la naissance, puis une relève à chaque seuil de contexte, échec ou décision du Directeur."
+      "noneHint": "Chaque session s'ajoutera ici, en haut, avec ses cartes : la naissance, puis une relève à chaque seuil de contexte, échec ou décision du Directeur.",
+      "unknownHint": "traitées avant que les relèves ne soient notées",
+      "older": "{n} relève plus ancienne | {n} relèves plus anciennes",
+      "out": "{n} relève hors de la fenêtre des 20 dernières cartes | {n} relèves hors de la fenêtre des 20 dernières cartes"
     }
   }
 }

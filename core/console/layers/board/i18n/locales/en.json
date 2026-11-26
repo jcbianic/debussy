@@ -861,12 +861,15 @@
     },
     "reliefs": {
       "title": "Reliefs",
-      "unknown": "?",
+      "unknown": "Unknown relief",
       "cards": "{n} card | {n} cards",
       "from": "received from #{n}",
       "to": "passed to #{n}",
       "none": "No session yet.",
-      "noneHint": "Each session will be added here, on top, with its cards: the birth, then a relief at each context threshold, failure or decision of the Director."
+      "noneHint": "Each session will be added here, on top, with its cards: the birth, then a relief at each context threshold, failure or decision of the Director.",
+      "unknownHint": "handled before reliefs were recorded",
+      "older": "{n} older relief | {n} older reliefs",
+      "out": "{n} relief outside the window of the last 20 cards | {n} reliefs outside the window of the last 20 cards"
     }
   }
 }

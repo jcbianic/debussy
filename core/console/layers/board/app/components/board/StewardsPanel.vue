@@ -78,7 +78,7 @@ const views = computed(() => [
         </section>
         <section v-if="m.kind === 'stage'" class="steward-sec" data-test="steward-reliefs">
           <p class="steward-section"><span class="steward-label">{{ t('board.reliefs.title') }}</span><small class="num">{{ m.reliefs.length }}</small></p>
-          <BoardStewardReliefs :reliefs="m.reliefs" :agents="m.agents" :states="states" />
+          <BoardStewardReliefs :reliefs="m.reliefs" :reliefs-out="m.reliefs_out" :agents="m.agents" :states="states" :now="now" />
         </section>
         <section v-if="m.kind === 'task' && m.keepers.length" class="steward-sec">
           <p class="steward-section"><span class="steward-label">{{ t('board.panel.keepersLabel') }}</span><small>{{ t('board.panel.keepersHint') }}</small></p>

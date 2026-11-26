@@ -12,7 +12,7 @@ const three = [
   relief(2, { ended_at: "2026-11-19T03:00:00Z", cards: [hand(9, { passed_to: 3 }), hand(8, { outcome: "left", way: "forward", to: "done" })] }),
   relief(1, { ended_at: "2026-11-19T02:00:00Z", cards: [hand(5, { outcome: "left", way: "back", to: "review" })] }),
 ];
-const props = (reliefs: unknown[]) => ({ reliefs, agents: [1, 2, 3].map(agent), states: [{ id: "done", label: "Fait" }, { id: "review", label: "Revue" }] });
+const props = (reliefs: unknown[]) => ({ reliefs, reliefsOut: 0, now: Date.parse("2026-11-19T20:00:00Z"), agents: [1, 2, 3].map(agent), states: [{ id: "done", label: "Fait" }, { id: "review", label: "Revue" }] });
 
 test("a relief a block, the latest first; only the one at work is unfolded, with its titles and its session", async () => {
   const { findAll, find } = await mount(StewardReliefs, props(three));
@@ -59,4 +59,43 @@ test("no relief: an empty box that explains; one relief: one block", async () =>
   const one = await mount(StewardReliefs, props([three[0]]));
   assert.equal(one.findAll("[data-test=relief]").length, 1);
   assert.equal(one.find("[data-test=reliefs-empty]"), null);
+});
+
+const many = (k: number) => Array.from({ length: k }, (_, i) => relief(k - i, { ended_at: i ? `2026-11-19T0${k - i + 1}:00:00Z` : "", cards: [hand(100 + k - i)] }));
+const wide = (reliefs: unknown[], more = {}) => ({ ...props(reliefs), reliefsOut: 0, now: Date.parse("2026-11-19T20:00:00Z"), ...more });
+
+test("8 reliefs: 4 drawn and « 4 relèves plus anciennes », then the 8 after the click", async () => {
+  const { findAll, find } = await mount(StewardReliefs, wide(many(8)));
+  assert.equal(findAll("[data-test=relief]").length, 4);
+  const more = find("[data-test=reliefs-older]") as HTMLElement;
+  assert.match(text(more), /4 relèves plus anciennes/);
+  more.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(findAll("[data-test=relief]").length, 8);
+  assert.equal(find("[data-test=reliefs-older]"), null);
+});
+
+test("a day separator says the day of the reliefs under it", async () => {
+  const { findAll } = await mount(StewardReliefs, wide([relief(2, { born_at: "2026-11-19T10:00:00Z" }), relief(1, { born_at: "2026-11-18T10:00:00Z", ended_at: "2026-11-19T10:00:00Z" })]));
+  assert.deepEqual(findAll("[data-test=relief-day]").map((d) => text(d)), ["Aujourd'hui", "Hier"]);
+});
+
+test("reliefs_out 3 shows the note and no empty relief; none shows no note", async () => {
+  const out = await mount(StewardReliefs, wide(three, { reliefsOut: 3 }));
+  assert.match(text(out.find("[data-test=reliefs-out]")), /3 relèves hors de la fenêtre des 20 dernières cartes/);
+  assert.equal(out.findAll("[data-test=relief]").length, 3);
+  const none = await mount(StewardReliefs, wide(three));
+  assert.equal(none.find("[data-test=reliefs-out]"), null);
+});
+
+test("the unknown relief is a group of its own, last, without « # », with its own drawing", async () => {
+  const unknown = relief(0, { assignment: "", born_at: "", ended_at: "", live: false, cards: [hand(4)] });
+  const { findAll } = await mount(StewardReliefs, wide([...three, unknown]));
+  const rows = findAll("[data-test=relief]");
+  assert.equal(rows.length, 4);
+  const last = rows[3]!;
+  assert.equal(last.hasAttribute("data-unknown"), true);
+  assert.doesNotMatch(text(last), /#/);
+  assert.match(text(last), /Relève inconnue · traitées avant que les relèves ne soient notées/);
+  assert.ok(last.querySelector("[data-test=relief-unknown-icon]"));
 });
