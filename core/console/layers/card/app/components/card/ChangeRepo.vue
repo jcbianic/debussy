@@ -5,6 +5,7 @@
 import type { CardDiffSource } from "../../utils/cards";
 
 const { t } = useI18n();
+const { ago } = useFormat();
 const props = defineProps<{ source: CardDiffSource }>();
 const emit = defineEmits<{ reread: [] }>();
 const mark = computed(() => CARD_SOURCE_ICON[props.source.source]);
@@ -16,8 +17,10 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
     <header class="card-repo__head">
       <UIcon :name="mark.icon" class="icon-m" :data-muted="mark.muted || undefined" :data-source="source.source" data-test="card-repo-source" />
       <b>{{ source.repository || t("card.changes.instance") }}</b>
+      <a v-if="source.pull && source.pull_state" :href="source.pull_url" target="_blank" rel="noopener" class="card-repo__pull" data-test="card-repo-pull"><UIcon name="i-lucide-git-pull-request" class="icon-s" />{{ t("card.changes.pull", { n: source.pull }) }}</a>
+      <a v-else-if="source.pull" :href="source.pull_url" target="_blank" rel="noopener" class="card-repo__pull" data-unread="true" data-test="card-repo-pull">{{ t("card.changes.pullUnread", { n: source.pull }) }}</a>
       <code class="mono card-repo__refs">
-        <span :data-missing="source.missing === 'base' || undefined" data-test="card-repo-base">{{ source.base }}</span> ← <span :data-missing="source.missing === 'head' || undefined" data-test="card-repo-head">{{ source.head }}</span>
+        <span :data-missing="source.missing === 'base' || undefined" data-test="card-repo-base">{{ source.base }}</span><span v-if="source.stale" class="card-repo__stale" data-test="card-repo-stale"><UIcon name="i-lucide-clock-alert" class="icon-s" />{{ source.fetched_at ? t("card.changes.staleSince", { ago: ago(source.fetched_at) }) : t("card.changes.stale") }}</span> ← <span :data-missing="source.missing === 'head' || undefined" data-test="card-repo-head">{{ source.head }}</span>
       </code>
       <span class="card-repo__n num" data-test="card-repo-counts">{{ source.files }} · <i class="card-add">+{{ source.added }}</i> <i class="card-del">−{{ source.removed }}</i></span>
     </header>

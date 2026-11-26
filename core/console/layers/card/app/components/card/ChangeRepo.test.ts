@@ -69,3 +69,23 @@ test("with nothing missing and no file, it says there is no change", async () =>
   const { find } = await mount(ChangeRepo, { source: { ...SOURCE, files: 0, added: 0, removed: 0 } });
   assert.match(find("[data-test=card-repo-none]")!.textContent!, /Aucun changement/);
 });
+
+test("a pull request read is a numbered external link, one GitHub could not read says so", async () => {
+  const read = { ...SOURCE, source: "pull" as const, pull: 412, pull_url: "https://github.com/acme/app/pull/412", pull_state: "open" };
+  const link = (await mount(ChangeRepo, { source: read })).find("[data-test=card-repo-pull]")!;
+  assert.match(link.textContent!, /PR #412/);
+  assert.equal(link.getAttribute("href"), read.pull_url);
+  assert.equal(link.getAttribute("target"), "_blank");
+  assert.equal(link.getAttribute("rel"), "noopener");
+  const unread = (await mount(ChangeRepo, { source: { ...read, pull_state: "" } })).find("[data-test=card-repo-pull]")!;
+  assert.match(unread.textContent!, /PR #412 illisible/);
+  assert.equal((await mount(ChangeRepo, { source: SOURCE })).find("[data-test=card-repo-pull]"), null);
+});
+
+test("a stale base carries a clock, with the age of the last fetch when it is known", async () => {
+  assert.equal((await mount(ChangeRepo, { source: SOURCE })).find("[data-test=card-repo-stale]"), null);
+  const unknown = (await mount(ChangeRepo, { source: { ...SOURCE, stale: true } })).find("[data-test=card-repo-stale]")!;
+  assert.match(unknown.textContent!, /sans fetch récent/);
+  const known = (await mount(ChangeRepo, { source: { ...SOURCE, stale: true, fetched_at: "2020-01-01T00:00:00Z" } })).find("[data-test=card-repo-stale]")!;
+  assert.match(known.textContent!, /dernier fetch/);
+});

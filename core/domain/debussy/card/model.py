@@ -566,7 +566,7 @@ def diff_brief(n: int) -> str:
     """What a handler is told of the diff of its card, as data (ADR 0099, ADR 0017 A12): no command, its file has it."""
     return (
         f"Debussy lit la diff de la carte, dans chaque dépôt, sur la tête et la base que la carte déclare pour ce dépôt, "
-        f"sinon sur `card-{n}` contre la branche par défaut du dépôt distant."
+        f"sinon sur la tête et la base de la PR déposée pour ce dépôt, sinon sur `card-{n}` contre la branche par défaut du dépôt distant."
     )
 
 

@@ -368,6 +368,10 @@
         "head": "Tête {name} introuvable",
         "clone": "Clone illisible"
       },
+      "pull": "PR #{n}",
+      "pullUnread": "PR #{n} illisible",
+      "stale": "Base lue sur origin, sans fetch récent",
+      "staleSince": "Base lue sur origin, dernier fetch {ago}",
       "looked": "Cherchée dans : {where}",
       "fix": {
         "base": {
