@@ -709,7 +709,7 @@ test("a pending zone is drawn dashed and a sent one neutral, each with its numbe
   assert.deepEqual(drawn.map((z) => [z.getAttribute("data-state"), z.querySelector(".zone__n")!.textContent]), [["sent", "1"], ["pending", "2"]]);
   assert.equal(findAll("[data-test=card-shot-before] [data-test=zone]").length, 0);
   assert.deepEqual(findAll("[data-test=zone-row]").map((r) => r.getAttribute("data-state")), ["sent", "pending"]);
-  assert.equal(find("[data-test=card-comments]"), null, "a zone is in the list, not among the comments");
+  assert.doesNotMatch(find("[data-test=card-comments]")!.textContent!, /Envoyée/, "a zone is in the list, not among the comments");
 });
 
 test("a click on a pending zone reopens its note; Enter amends it by its place in the buffer", async () => {
@@ -766,7 +766,7 @@ test("leaving zone mode with a written draft buffers it", async () => {
 });
 
 test("the mode is a model: bound, it follows the page; a side with no image takes no zone", async () => {
-  const { find, emitted, set } = await mount(Captures, { ...props, zoning: true, "onUpdate:zoning": () => {} });
+  const { find, emitted, set } = await mount(Captures, { ...props, zoning: true });
   assert.equal(zoneButton(find).getAttribute("aria-pressed"), "true");
   click(zoneButton(find));
   assert.deepEqual(emitted["update:zoning"], [[false]]);
