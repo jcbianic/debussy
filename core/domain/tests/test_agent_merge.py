@@ -259,7 +259,7 @@ def test_a_run_below_a_thread_of_src_is_busy(world):
 
 def test_a_post_src_holds_is_refused_and_listed(world):
     files(world, SRC, DST)
-    held = [AgentPost(agent=SRC, scope="b:1", scope_name="Un", post="Poste B", function="f", weight=1, share=100)]
+    held = [AgentPost(agent=SRC, scope="b:1", scope_name="Un", post="Poste B", function="f")]
     brick = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", posts=lambda: held)
     kind, code, why = refused(world, brick=brick)
     assert (kind, code) == (Kind.REFUSED, "POSTED") and "Poste B" in why and "Un" in why

@@ -55,7 +55,6 @@ FUNCTIONS = {
     TASK_STEWARD: "Task Steward",
     HANDLER: "Handler",
 }  # the posts a board gives, an agent's function among them (ADR 0042), each with the label a person reads
-WEIGHT_MAX = 99  # the most an agent may weigh at a post
 NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans agents/<id>.toml de l\'instance'
 CORE_KINDS = (
     "created",
@@ -129,9 +128,7 @@ def handed_over(result: str) -> str:
     return said or "(son dernier run n'a rien dit)"
 
 
-STEWARD_POST = Post(
-    BOARD_STEWARD, ((STEWARD_ROLE, 1),)
-)  # a board's Board Steward when its file names none: the agent of that name, the instance's
+STEWARD_POST = Post(BOARD_STEWARD, STEWARD_ROLE)  # a board's Board Steward when its file names none: the agent of that name, the instance's
 
 
 @dataclass(frozen=True)

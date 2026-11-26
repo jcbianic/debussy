@@ -558,11 +558,9 @@ class Recruitable(View):
 
 
 class NewRecruit(BaseModel):
-    """An agent to recruit into a board: into its team (`[board] recruits`) when `post` is empty, else to that post of the board, one of
-    the labels its posts have."""
+    """An agent to recruit into a board's team (`[board] recruits`): a post has one agent, so a recruit holds none."""
 
     agent: str = Field(min_length=1)
-    post: str = ""
 
 
 class BoardDetail(View):

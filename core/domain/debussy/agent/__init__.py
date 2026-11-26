@@ -63,8 +63,8 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.declared()            the agents a post may name; assignments.kinds(), the kind of post each holds
 
-    PostWork(scope=, post=, holders=[PostHolder(…)], owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
-                              a post's work as a brick above says it
+    PostWork(scope=, post=, owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
+                              a post's work as a brick above says it: how each of its owners ended
 
     assignments.learning_brief("lead", Learning(among="last", last=5))   # what a learning of an agent is told (ADR 0042, D8): its file now and the
                                   # assignments chosen, data only; what is opened of it is a brick above's
@@ -153,7 +153,6 @@ from debussy.agent.views import (
     NewPersona,
     OwnerWork,
     PersonaView,
-    PostHolder,
     PostWork,
     Reach,
     Reworded,
@@ -178,7 +177,7 @@ def wire(
     labels: Mapping[str, str] | None = None,
     posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     recruits: Callable[[], Sequence[AgentRecruit]] = lambda: (),
-    works: Callable[..., Sequence[PostWork]] = lambda id, owners=True: (),
+    works: Callable[..., Sequence[PostWork]] = lambda id: (),
     denied: Sequence[str] = (),
     reads: Sequence[str] = (),
     places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
@@ -270,7 +269,6 @@ __all__ = [
     "OwnerWork",
     "Persona",
     "PersonaView",
-    "PostHolder",
     "PostWork",
     "Reach",
     "Reworded",

@@ -141,7 +141,7 @@ def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post
         ids=world.registry,
         agents=world.folder.parent / "agents",
         labels={"chief": "Chef"},
-        posts=lambda: [holding("a", 1, 100), holding("a", 1, 100, label="Autre")],
+        posts=lambda: [holding("a"), holding("a", label="Autre")],
     )
     declare(world, "a", "")
     declare(world, "b", 'effort = "low"\n')
@@ -642,27 +642,25 @@ def test_an_agent_adopted_before_any_declaration_and_one_born_bare_are_one_versi
     assert [(v.number, v.assignments) for v in world.assignments.agent("lead").versions] == [(1, 2)]
 
 
-def holding(agent, weight, share, scope="ticket:7", label="Chef"):
+def holding(agent, scope="ticket:7", label="Chef"):
     return agent_brick.AgentPost(
         agent=agent,
         scope=scope,
         scope_name=scope.replace("ticket:", "Le ticket "),
         post=label,
         function="chief",
-        weight=weight,
-        share=share,
     )
 
 
 def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
-    held = holding("lead", 2, 67)
+    held = holding("lead")
     declare(world, "scout", "")
     world.assignments = agent_brick.Assignments(
         world.ledger,
         world.sessions,
         ids=world.registry,
         agents=world.folder.parent / "agents",
-        posts=lambda: [held, holding("other", 1, 33)],
+        posts=lambda: [held, holding("other")],
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
 

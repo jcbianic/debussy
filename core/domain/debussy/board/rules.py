@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from debussy.board import definition, prompts
 from debussy.board.model import STAGE_STEWARD
 from debussy.board.views import Posting, RoutineView
-from debussy.cycle import Cycle, Cycles, Draw, Facts, Post, PostView, weighted
+from debussy.cycle import Cycle, Cycles, Facts, Post, PostView
 from debussy.kernel.instance import Archive
 
 
@@ -44,26 +44,25 @@ class Posts:
         board: str,
         x: definition.Definition,
         cycle: Cycle,
-        chance: Draw = weighted,
         archive: Archive | None = None,
     ):
-        """`board`: the board's id; `x`: its definition, which a handler's brief describes; `cycle`: the cycle whose posts these are; `chance`: how a post draws the agent of an assignment; `archive`:
+        """`board`: the board's id; `x`: its definition, which a handler's brief describes; `cycle`: the cycle whose posts these are; `archive`:
         the instance's `[archive]`, whose archivist holds the stage steward's post at the final states that name none (ADR 0055)."""
-        self._board, self._x, self._cycle, self._chance = board, x, cycle, chance
+        self._board, self._x, self._cycle = board, x, cycle
         self._archive = archive
 
     def handler(self, type: str = "") -> Posting | None:
-        """What a card of this type is given as its handler (its agent, drawn by its post, and its brief), or None when its type
+        """What a card of this type is given as its handler (its agent and its brief), or None when its type
         gives none. Where it works is no rule: the board's `workdir`."""
         t = self._cycle.type_of(Facts(type=type))
         if t.handler is None:
             return None
-        role = t.handler.draw(self._chance)
+        role = t.handler.agent
         brief = _told(t.handler, prompts.handler(self._board, self._x, t))
         return Posting(role=role, brief=brief, threshold=t.handler.threshold)
 
     def stage(self, state: str) -> Posting | None:
-        """What the stage steward of `state` is given (its agent, drawn by its post, and its brief), or None when the state names none
+        """What the stage steward of `state` is given (its agent and its brief), or None when the state names none
         or is not the board's (ADR 0040). A final state that names none has the instance's archivist, when it declares one, told after
         `[archive] after` (ADR 0055); a state that names its own keeps it. Where it works is no rule: the board's `workdir`."""
         s = next((s for s in self._cycle.states if s.id == state), None)
@@ -79,7 +78,7 @@ class Posts:
                 archiving=True,
                 pruning=self._archive.prune,
             )
-        brief, role = _told(s.steward, prompts.stage(self._board, self._x, state)), s.steward.draw(self._chance)
+        brief, role = _told(s.steward, prompts.stage(self._board, self._x, state)), s.steward.agent
         return Posting(
             role=role,
             brief=brief,
@@ -97,17 +96,17 @@ class Posts:
             if s.steward is not None:
                 found.append(StewardPost(s.id, PostView.of(s.steward), s.steward.brief, after=s.steward_after))
             elif self._archive and s.end:
-                archivist = Post(STAGE_STEWARD, ((self._archive.agent, 1),))
+                archivist = Post(STAGE_STEWARD, self._archive.agent)
                 found.append(StewardPost(s.id, PostView.of(archivist), after=self._archive.after, archiving=True))
         return found
 
     def watch(self) -> Posting | None:
-        """What a task steward is given (its agent, drawn by the watch's post, its brief, its pool and its threshold), or None when the
+        """What a task steward is given (its agent, its brief, its pool and its threshold), or None when the
         board has no watch (ADR 0046). Where it works is no rule: the board's `workdir`."""
         w = self._x.watch
         if w is None:
             return None
-        role = w.steward.draw(self._chance)
+        role = w.steward.agent
         return Posting(
             role=role,
             brief=_told(w.steward, prompts.task_steward(self._board, self._x, w.pool)),
@@ -131,12 +130,12 @@ class Rules:
     steward: bool = True
 
     @classmethod
-    def of(cls, board: str, x: definition.Definition, chance: Draw = weighted, archive: Archive | None = None) -> Rules:
-        """`chance`: how its posts draw the agent of an assignment; `archive`: the instance's, for its cards' final states."""
+    def of(cls, board: str, x: definition.Definition, archive: Archive | None = None) -> Rules:
+        """`archive`: the instance's, for its cards' final states."""
         return cls(
             name=x.name,
             icon=x.icon,
-            cards=Posts(board, x, x.cards, chance=chance, archive=archive),
+            cards=Posts(board, x, x.cards, archive=archive),
             routines=[RoutineView.of(y) for y in x.routines],
             steward=x.steward is not None,
         )

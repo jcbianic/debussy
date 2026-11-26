@@ -159,7 +159,7 @@ def test_a_full_board_is_read_whole():
     [change] = d.cards.types
     assert (change.id, change.label) == ("change", "Changement") and d.cards.type("") is change and d.cards.type("change") is change
     assert [(a.id, a.label) for a in change.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
-    assert d.steward == c.Post(m.BOARD_STEWARD, ((m.STEWARD_ROLE, 1),))
+    assert d.steward == c.Post(m.BOARD_STEWARD, m.STEWARD_ROLE)
     assert d.cards.state("nowhere") is None
 
 
@@ -168,7 +168,7 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     assert d.cards.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
     assert (
         d.steward is not None
-        and d.steward.agents == ((m.STEWARD_ROLE, 1),)
+        and d.steward.agent == m.STEWARD_ROLE
         and (d.repositories, d.default_repository, d.legacy_repository) == ((), "", False)
         and d.cards.states[0].when == ()
     )
@@ -190,7 +190,7 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_handle
         None,
     )
     assert [s.when for s in d.cards.states] == [(), (c.Decided("framing"),), (c.Deposited("demo"),), (c.Decided("validation"),)]
-    assert idea.handler == c.Post(m.HANDLER, ((m.HANDLER_ROLE, 1),))
+    assert idea.handler == c.Post(m.HANDLER, m.HANDLER_ROLE)
     assert idea.decision("framing") is framing and idea.decision("x") is None and idea.artifact("demo") == ArtifactType("demo", "La démo")
     assert idea.journal == (
         c.JournalKind("question", "Question au Directeur", "session"),
@@ -401,61 +401,54 @@ def test_issue_groups_are_no_part_of_a_boards_file():
 def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core():
     text = minimal(TYPE + 'handler = "dev-lead"\n').replace('name = "B"\n', 'name = "B"\nsteward = "chef"\n', 1)
     d = grammar.parse(text, agents=["dev-lead", "chef"])  # the instance's (agents/dev-lead.toml): the board declares none
-    assert (d.steward, d.cards.types[0].handler) == (c.Post("board-steward", (("chef", 1),)), c.Post("handler", (("dev-lead", 1),)))
+    assert (d.steward, d.cards.types[0].handler) == (c.Post("board-steward", "chef"), c.Post("handler", "dev-lead"))
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents=["chef"])
     assert e.value.why.startswith("types[0].handler : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
-    assert (steward := grammar.parse(text).steward) is not None and steward.agents == (
-        ("chef", 1),
-    )  # an adopted definition: its agents are not checked again
+    assert (steward := grammar.parse(text).steward) is not None and steward.agent == "chef"  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'handler = "card-handler"\n')
     with pytest.raises(DomainError) as e:  # the core declares no agent: the default roles are the instance's, from its templates
         grammar.parse(core, agents=["board-steward"])
     assert "l'agent 'card-handler' n'est déclaré ni par l'instance (agents/card-handler.toml)" in e.value.why
-    assert grammar.parse(core, agents=["board-steward", "card-handler"]).cards.types[0].handler == c.Post(m.HANDLER, ((m.HANDLER_ROLE, 1),))
+    assert grammar.parse(core, agents=["board-steward", "card-handler"]).cards.types[0].handler == c.Post(m.HANDLER, m.HANDLER_ROLE)
 
 
 def test_a_post_says_its_brief_in_its_long_form_with_or_without_its_threshold():
     text = minimal(TYPE + "handler = {post}\n")
     p = grammar.parse(text.format(post='{ agents = "satie", brief = "Fais ceci.\\n\\nPuis cela." }')).cards.types[0].handler
-    assert p == c.Post("handler", (("satie", 1),), brief="Fais ceci.\n\nPuis cela.")
+    assert p == c.Post("handler", "satie", brief="Fais ceci.\n\nPuis cela.")
     p = (
-        grammar.parse(text.format(post='{ agents = { satie = 2, ravel = 1 }, threshold = 60, brief = " Fais ceci. " }'))
+        grammar.parse(text.format(post='{ agents = "satie", threshold = 60, brief = " Fais ceci. " }'))
         .cards.types[0]
         .handler
     )
-    assert p is not None and (p.threshold, p.brief, p.agents) == (60, "Fais ceci.", (("satie", 2), ("ravel", 1)))
+    assert p is not None and (p.threshold, p.brief, p.agent) == (60, "Fais ceci.", "satie")
     assert (plain := grammar.parse(text.format(post='"satie"')).cards.types[0].handler) is not None and plain.brief == ""
     assert "types[0].handler.brief : un texte non vide" in refused(text.format(post='{ agents = "satie", brief = " " }'))
 
 
-def test_a_post_is_an_agent_a_list_of_agents_of_equal_weights_or_agents_and_their_weights():
-    text = minimal(TYPE + "handler = {post}\n").replace('name = "B"\n', 'name = "B"\nsteward = {{ ravel = 2, messiaen = 1 }}\n', 1)
-    d = grammar.parse(text.format(post='["satie", "poulenc"]'))
-    assert d.steward == c.Post("board-steward", (("ravel", 2), ("messiaen", 1)))
-    assert d.cards.types[0].handler == c.Post("handler", (("satie", 1), ("poulenc", 1)))
+def test_a_post_has_one_agent_and_a_list_or_a_table_of_weights_is_refused_saying_so():
+    text = minimal(TYPE + "handler = {post}\n")
+    assert grammar.parse(text.format(post='"satie"')).cards.types[0].handler == c.Post("handler", "satie")
     for post, why in (
-        ("[]", "types[0].handler : un poste prend un agent"),
-        ("{}", "types[0].handler : un poste prend un agent"),
-        ('["satie", "satie"]', "types[0].handler : satie est déclaré deux fois"),
-        ('["Satie"]', "types[0].handler[0] : le nom d'un agent"),
-        ("{ satie = 0 }", "types[0].handler.satie : le poids d'un agent, un entier de 1 à 99, pas 0"),
-        ("{ satie = 100 }", "types[0].handler.satie : le poids d'un agent"),
-        ('{ satie = "2" }', "types[0].handler.satie : le poids d'un agent"),
-        ("{ satie = true }", "types[0].handler.satie : le poids d'un agent"),
+        ('["satie"]', "types[0].handler : un poste n'a qu'un agent"),
+        ('["satie", "poulenc"]', "types[0].handler : un poste n'a qu'un agent"),
+        ("[]", "types[0].handler : un poste n'a qu'un agent"),
+        ("{ satie = 2, ravel = 1 }", "types[0].handler : un poste n'a qu'un agent"),
+        ('{ agents = ["satie", "ravel"], threshold = 60 }', "types[0].handler.agents : un poste n'a qu'un agent"),
+        ("{ agents = { satie = 2 } }", "types[0].handler.agents : un poste n'a qu'un agent"),
+        ("3", "types[0].handler : un poste prend un agent"),
     ):
         assert refused(text.format(post=post)).startswith(why), post
+    steward = minimal().replace('name = "B"\n', 'name = "B"\nsteward = ["ravel", "messiaen"]\n', 1)
+    assert refused(steward).startswith("board.steward : un poste n'a qu'un agent")
+    assert refused(text.format(post='"Satie"')).startswith("types[0].handler : le nom d'un agent")
 
 
-def test_a_post_may_say_its_threshold_in_its_long_form_its_agents_written_in_any_of_the_three():
+def test_a_post_may_say_its_threshold_in_its_long_form():
     text = minimal(TYPE + "handler = {post}\n")
-    for agents, want in (
-        ('"satie"', (("satie", 1),)),
-        ('["satie", "ravel"]', (("satie", 1), ("ravel", 1))),
-        ("{ satie = 2 }", (("satie", 2),)),
-    ):
-        long = grammar.parse(text.format(post=f"{{ agents = {agents}, threshold = 60 }}")).cards.types[0].handler
-        assert long == c.Post("handler", want, threshold=60)
+    long = grammar.parse(text.format(post='{ agents = "satie", threshold = 60 }')).cards.types[0].handler
+    assert long == c.Post("handler", "satie", threshold=60)
     bare = grammar.parse(text.format(post='{ agents = "satie" }')).cards.types[0].handler
     assert bare is not None and bare.threshold == 0  # none: the model's or the instance's
     for post, why in (
@@ -470,29 +463,11 @@ def test_a_post_may_say_its_threshold_in_its_long_form_its_agents_written_in_any
 
 
 def test_a_post_takes_any_agent_the_instance_declares_whatever_the_post():
-    text = minimal(TYPE + 'handler = ["satie", "ravel"]\n')
-    assert grammar.parse(text, agents=["board-steward", "satie", "ravel"]).cards.types[0].handler == c.Post(
-        "handler", (("satie", 1), ("ravel", 1))
-    )
+    text = minimal(TYPE + 'handler = "ravel"\n')
+    assert grammar.parse(text, agents=["board-steward", "satie", "ravel"]).cards.types[0].handler == c.Post("handler", "ravel")
     stage = minimal().replace('id = "todo"\n', 'id = "todo"\nsteward = "satie"\n', 1)
-    assert grammar.parse(stage, agents=["board-steward", "satie"]).cards.states[0].steward == c.Post("stage-steward", (("satie", 1),))
+    assert grammar.parse(stage, agents=["board-steward", "satie"]).cards.states[0].steward == c.Post("stage-steward", "satie")
     assert "states[0].steward : l'agent 'satie' n'est déclaré ni" in refused(stage, agents=["board-steward"])
-
-
-def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_assignment():
-    post = c.Post("handler", (("ravel", 2), ("messiaen", 1)))
-    asked = []
-
-    def chance(ids, weights):
-        asked.append((list(ids), list(weights)))
-        return "messiaen"
-
-    assert post.draw(chance) == "messiaen"
-    assert asked == [(["ravel", "messiaen"], [2, 1])]
-    assert c.Post("handler", (("satie", 1),)).draw(lambda ids, weights: pytest.fail("a lone agent is not drawn")) == "satie"
-    drawn = [post.draw(c.weighted) for _ in range(300)]
-    assert set(drawn) == {"ravel", "messiaen"} and 150 < drawn.count("ravel") < 250  # two in three, at random
-    assert post.shares() == {"ravel": 67, "messiaen": 33}
 
 
 def test_the_former_agents_and_roles_tables_are_refused_saying_where_an_agent_and_its_brief_are_written():
@@ -567,8 +542,8 @@ def test_the_starter_is_a_valid_board_with_its_name():
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('stages = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "stages : clé inconnue"),
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
-        (minimal(TYPE + '[types.handler]\nprompt = "x"\n'), "types[0].handler.prompt : le poids d'un agent"),
-        (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), "types[0].orchestrator.prompt : le poids d'un agent"),
+        (minimal(TYPE + '[types.handler]\nprompt = "x"\n'), "types[0].handler : un poste n'a qu'un agent"),
+        (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), "types[0].orchestrator : un poste n'a qu'un agent"),
         (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
         (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "types[0].decisions[0].options[0].green : true ou false"),
         (minimal(DECISION.format(options='{ id = "go", green = true }, { id = "go" }')), "options : go est déclaré deux fois"),
@@ -1494,13 +1469,13 @@ def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_app
 
 def test_a_board_lists_its_posts_its_steward_its_stage_stewards_and_its_handlers():
     text = minimal(
-        TYPE + 'label = "Idée"\nhandler = ["satie", "poulenc"]\n',
+        TYPE + 'label = "Idée"\nhandler = "satie"\n',
         states='[[states]]\nid = "todo"\nlabel = "À faire"\nsteward = "veilleur"\n',
     )
-    assert [(label, p.function, [a for a, _ in p.agents]) for label, p in grammar.parse(text).posts()] == [
+    assert [(label, p.function, [p.agent]) for label, p in grammar.parse(text).posts()] == [
         ("Board Steward", "board-steward", [m.STEWARD_ROLE]),
         ("Stage Steward de l'état « À faire »", "stage-steward", ["veilleur"]),
-        ("Handler des cartes « Idée »", "handler", ["satie", "poulenc"]),
+        ("Handler des cartes « Idée »", "handler", ["satie"]),
     ]
 
 
@@ -1535,7 +1510,7 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
 
 def test_a_card_type_says_its_handler_and_no_former_form():
     d = grammar.parse(minimal(TYPE + 'handler = { agents = "x", brief = "Fais ceci." }\n'))
-    assert d.cards.types[0].handler == c.Post("handler", (("x", 1),), brief="Fais ceci.") and d.former == ()
+    assert d.cards.types[0].handler == c.Post("handler", "x", brief="Fais ceci.") and d.former == ()
 
 
 def test_the_former_orchestrator_key_reads_as_the_handler_and_says_where_it_is():
@@ -1561,14 +1536,6 @@ def test_the_former_forms_of_a_board_are_the_orchestrator_keys_and_the_by_of_its
     assert "`types[0].orchestrator`" in text and "`handler`" in text and "`types[0].decisions[0].by`" in text
 
 
-def test_a_recruit_is_written_at_the_key_the_file_says():
-    for key in ("handler", "orchestrator"):
-        text = minimal(TYPE + f'{key} = "satie"\n')
-        d = grammar.parse(text)
-        assert d.posts()[1][0].startswith("Handler")  # after the Board Steward's
-        assert f'{key} = ["satie", "ravel"]' in grammar.recruit(text, d, 1, "ravel")
-
-
 # ---- the steward: the key of the four posts that watch over a scope (ADR 0074), its former key read for a version and said
 
 STEWARDED = (
@@ -1579,7 +1546,7 @@ STEWARDED = (
 
 def test_a_board_says_its_stewards_at_each_scope_and_no_former_form():
     d = grammar.parse(STEWARDED)
-    assert [(label, p.function, [a for a, _ in p.agents]) for label, p in d.posts()] == [
+    assert [(label, p.function, [p.agent]) for label, p in d.posts()] == [
         ("Board Steward", "board-steward", ["chef"]),
         ("Stage Steward de l'état « todo »", "stage-steward", ["veilleur"]),
         ("Task Steward", "task-steward", ["gardien"]),

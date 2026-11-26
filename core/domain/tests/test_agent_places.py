@@ -8,7 +8,7 @@ from debussy.agent import AgentPost, AgentRecruit
 
 
 def post(agent, post, scope, scope_name, function="f", requests=""):
-    return AgentPost(agent=agent, scope=scope, scope_name=scope_name, post=post, function=function, weight=1, share=100, requests=requests)
+    return AgentPost(agent=agent, scope=scope, scope_name=scope_name, post=post, function=function, requests=requests)
 
 
 def recruit(agent, scope, scope_name):

@@ -141,7 +141,7 @@ class Definition:
     def team(self) -> tuple[str, ...]:
         """The board's team (ADR 0079): the agents that hold its posts, each once, in the order of the file, then those `[board] recruits`
         lists that hold none. A file without the key has the holders alone."""
-        held = dict.fromkeys(id for _, p in self.posts() for id, _ in p.agents)
+        held = dict.fromkeys(p.agent for _, p in self.posts())
         return tuple(dict.fromkeys([*held, *(self.recruits or ())]))
 
 

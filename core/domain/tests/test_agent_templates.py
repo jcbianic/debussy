@@ -83,7 +83,7 @@ def test_the_commands_the_files_cite_are_read_with_their_words_and_options(world
 
 def test_an_agent_that_holds_a_post_with_no_file_is_unfilled_with_the_template_to_pull(world, tmp_path):
     def post(agent, post, scope="b:1"):
-        return AgentPost(agent=agent, scope=scope, scope_name="B", post=post, function="f", weight=1, share=100)
+        return AgentPost(agent=agent, scope=scope, scope_name="B", post=post, function="f")
 
     posts = [post("archivist", "Poste"), post("archivist", "Poste", "b:2"), post("ravel", "Poste")]
     a = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: posts)
@@ -179,7 +179,7 @@ def test_a_file_with_the_id_of_the_word_wins_over_one_that_names_the_template(wo
 
 def test_an_agent_from_a_template_is_not_unfilled_for_the_posts_that_name_the_template(world):
     def post(agent):
-        return AgentPost(agent=agent, scope="b:1", scope_name="B", post="Poste", function="f", weight=1, share=100)
+        return AgentPost(agent=agent, scope="b:1", scope_name="B", post="Poste", function="f")
 
     a = agent_brick.Assignments(
         world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: [post("archivist")]
@@ -456,7 +456,7 @@ def test_an_agent_pulled_from_a_source_says_when_its_file_moved_there_and_is_not
 
 def test_an_agent_from_a_template_holds_the_posts_that_name_its_word_on_its_page_and_in_the_organisation(world):
     def post(label):
-        return AgentPost(agent="archivist", scope="b:1", scope_name="B", post=label, function="keeper", weight=1, share=100)
+        return AgentPost(agent="archivist", scope="b:1", scope_name="B", post=label, function="keeper")
 
     a = agent_brick.Assignments(
         world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: [post("Poste"), post("Autre")]

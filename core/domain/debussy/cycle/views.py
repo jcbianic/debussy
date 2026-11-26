@@ -13,30 +13,20 @@ from debussy.cycle import model as d
 from debussy.kernel.views import View
 
 
-class HolderView(View):
-    """An agent at a post, its weight, and its share of the post's assignments in percent (rounded)."""
-
-    agent: str
-    agent_name: str = ""  # its name, what a person reads: the brick that knows the agents says it (`PostView.named`); its id until then
-    weight: int
-    share: int
-
-
 class PostView(View):
-    """A post of the board (ADR 0042, D3): its function, and the agents who hold it."""
+    """A post of the board (ADR 0042, D3): its function, and the agent who holds it."""
 
     function: str
-    agents: list[HolderView]
+    agent: str
+    agent_name: str = ""  # its name, what a person reads: the brick that knows the agents says it (`PostView.named`); its id until then
 
     @classmethod
     def of(cls, p: d.Post) -> PostView:
-        shares = p.shares()
-        return cls(function=p.function, agents=[HolderView(agent=a, agent_name=a, weight=w, share=shares[a]) for a, w in p.agents])
+        return cls(function=p.function, agent=p.agent, agent_name=p.agent)
 
     def named(self, names: Mapping[str, str]) -> PostView:
-        """Its holders by their names (`names`: by id; an id with none stays its own)."""
-        for h in self.agents:
-            h.agent_name = names.get(h.agent) or h.agent
+        """Its holder by its name (`names`: by id; an id with none stays its own)."""
+        self.agent_name = names.get(self.agent) or self.agent
         return self
 
 

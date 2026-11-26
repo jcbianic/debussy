@@ -9,8 +9,7 @@ up, and its judgement, are `judge`'s."""
 
 from __future__ import annotations
 
-import random
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import ClassVar, Literal, Protocol, get_args
 
@@ -188,34 +187,15 @@ def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[st
 # ------------------------------------------------------------------------------------------------------------------ the board
 
 
-type Draw = Callable[[Sequence[str], Sequence[int]], str]  # an agent drawn among ids, each with its weight
-
-
-def weighted(ids: Sequence[str], weights: Sequence[int]) -> str:
-    """An agent drawn at weighted random: the chance a post draws with, unless a test fixes it."""
-    return random.choices(ids, weights)[0]
-
-
 @dataclass(frozen=True)
 class Post:
-    """A post the board gives (ADR 0042, D3): its kind (read from the key that declares it), its brief, and the agents who hold it, each with its weight. Each assignment it gives
-    draws its agent at weighted random; an agent alone takes them all."""
+    """A post the board gives (ADR 0042, D3, amended): its kind (read from the key that declares it), its brief, and the one agent who holds it:
+    every assignment it gives is that agent's."""
 
     function: str
-    agents: tuple[tuple[str, int], ...]
+    agent: str
     threshold: int = 0  # its own threshold, in percent of its sessions' window (ADR 0042, D6); 0: none, its model's or the instance's
     brief: str = ""  # the work to do at this post, told first to each agent an assignment of it gives (ADR 0067); empty: none
-
-    def draw(self, chance: Draw) -> str:
-        """The agent an assignment of this post is given, drawn by `chance` among its agents by their weights."""
-        if len(self.agents) == 1:
-            return self.agents[0][0]
-        return chance([a for a, _ in self.agents], [w for _, w in self.agents])
-
-    def shares(self) -> dict[str, int]:
-        """Each agent's share of the post's assignments, in percent (rounded: they may not add up to 100)."""
-        total = sum(w for _, w in self.agents)
-        return {a: round(100 * w / total) for a, w in self.agents}
 
 
 @dataclass(frozen=True)

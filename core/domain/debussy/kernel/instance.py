@@ -11,7 +11,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
     language = "fr"             # optional: the console's language for a browser that chose none, "fr" (default) or "en" (ADR 0069)
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
-    steward = { ravel = 2, satie = 1 }  # optional: its Instance Steward's post, in the grammar of a board's (an agent, a list, weights;
+    steward = "ravel"           # optional: its Instance Steward's post, in the grammar of a board's (an agent;
                                 # ADR 0042): agents of the post instance-steward; without it, the core's agent, instance-steward
                                 # (`master` is its former key, read for one more version and said: both at once are refused, ADR 0074)
 
