@@ -85,7 +85,8 @@ def test_a_watch_line_carries_its_keeper_its_try_and_the_stop_it_says(world):
     since = world.cards.get(c).activity.since
     world.cards.sweep()
     (line,) = watch_lines(world, c)
-    assert line.data == {"keeper": "task-veille-1", "try": "1", "since": since}
+    assert {k: v for k, v in line.data.items() if k != "assignment"} == {"keeper": "task-veille-1", "try": "1", "since": since}
+    assert line.data["assignment"].startswith("assignment:")
 
 
 def test_a_stop_told_and_still_the_cards_is_ongoing(world):

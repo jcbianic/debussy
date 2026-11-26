@@ -25,9 +25,9 @@ import unicodedata
 from collections import Counter
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal, Protocol, get_args
+from typing import Any, Literal, Protocol, get_args
 
-from debussy.board import Posting, steward_name
+from debussy.board import Posting, post_of, steward_name
 from debussy.cycle import Gap, PostView
 from debussy.git import Issue
 from debussy.journal import Entry, FileRef
@@ -62,6 +62,7 @@ type EntryKind = Literal[
     "progress",
     "measured",
     "watch",
+    "staged",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -861,6 +862,22 @@ def staged(
         steward = Steward(board, steward_name(board, c.state), title, o, f"stage:{c.state}")
         out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
     return out
+
+
+def relief_rank(agents: Sequence[Any], key: str) -> int:
+    """The rank of the assignment `key` among the births of its post (same `post_of(thread)`, archived ones too): 1 for the first;
+    0 when `key` is none of `agents`. `agents`: the post's board's assignments, as `Assignments.owned` gives them."""
+    me = next((a for a in agents if a.key == key), None)
+    if me is None:
+        return 0
+    return sum(1 for a in agents if post_of(a.thread) == post_of(me.thread) and a.id <= me.id)
+
+
+def staged_text(agent: str, n: int, relief: bool) -> str:
+    """What a `staged` line says: the agent told, and its relief by rank, or that the notice waits for the next relief."""
+    if relief:
+        return f"annoncée à {agent}, gardée pour sa relève"
+    return f"annoncée à {agent}, relève {n}" if n else f"annoncée à {agent}"
 
 
 def woken(
