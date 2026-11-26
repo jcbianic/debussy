@@ -877,6 +877,11 @@ class DiffSource(View):
     files: int
     added: int
     removed: int
+    pull: int  # the pull request deposited for the repository: its number (0: none), its address, and its state (empty: GitHub said none)
+    pull_url: str
+    pull_state: str  # open | merged | closed
+    stale: bool  # the base was declared or read in the pull request and found only on `origin/…`: as fresh as the last fetch
+    fetched_at: str  # that last fetch of the clone, a UTC stamp; empty: unknown
 
 
 class CardDiff(View):

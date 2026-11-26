@@ -12,12 +12,14 @@ either ref missing, no file."""
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 from debussy.git._process import git
 from debussy.git.patch import FilePatch, parse
 from debussy.git.repository import head as commit_of
+from debussy.kernel.clock import stamp
 
 _HEADS, _ORIGIN = "refs/heads/", "refs/remotes/origin/"
 
@@ -35,6 +37,7 @@ class Ref:
 class Found:
     name: str  # the ref found, as a short name (`card-7-work`, `origin/fix/4575`, `origin/HEAD`); empty: not found
     looked: tuple[str, ...]  # where it was looked for, in order (`refs/heads/card-7`, `refs/heads/card-7-*`)
+    remote: bool = False  # found on `refs/remotes/origin/…` only: as fresh as the clone's last fetch
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,7 @@ class BranchChanges:
     files: tuple[FilePatch, ...]  # what the head changed against the base, three lines of context; empty if either ref is missing
     commit: str  # the head's last commit, the short id; empty if git cannot say
     answered: bool = True  # False: git does not answer in this folder (absent, not a repository): the clone is not reached
+    fetched_at: str = ""  # the clone's last fetch (the stamp of its FETCH_HEAD); empty: unknown
 
     @property
     def branch(self) -> str:
@@ -82,4 +86,19 @@ def branch_changes(repo: Path, head: Ref, base: Ref = _DEFAULT) -> BranchChanges
         diff = git("diff", "--no-color", "-U3", f"{b}...{h}", folder=repo)
         files = tuple(parse(diff.out)) if diff.ok else ()
     commit = (commit_of(repo, h) or "") if h else ""
-    return BranchChanges(Found(_short(h) if h else "", h_looked), Found(_short(b) if b else "", b_looked), files, commit)
+    return BranchChanges(
+        Found(_short(h) if h else "", h_looked, h.startswith(_ORIGIN)),
+        Found(_short(b) if b else "", b_looked, b.startswith(_ORIGIN)),
+        files,
+        commit,
+        fetched_at=_fetched(repo),
+    )
+
+
+def _fetched(repo: Path) -> str:
+    """The stamp of the clone's last fetch (the mtime of its FETCH_HEAD); empty when the file is not there or git cannot say."""
+    at = git("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD", folder=repo)
+    try:
+        return stamp(os.stat(at.out.strip()).st_mtime) if at.ok and at.out.strip() else ""
+    except OSError:
+        return ""

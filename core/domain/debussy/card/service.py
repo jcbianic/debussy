@@ -1162,8 +1162,8 @@ class Cards:
             raise invalid("REVIEW", f"un lot de revue : {d.REVIEW_MAX} commentaires au plus, pas {len(batch)}")
         with self._lock:
             c = self._live(key)
-            journal = self._journals.of(d.owner(c.id))
-        wants, changes = self._branch(c, journal)
+            journal, held = self._journal(c.id)
+        wants, changes = self._branch(c, journal, held)
         branch, files, commit = changes.branch, changes.files, changes.commit
         if not branch:
             raise invalid("DIFF_FILE", f"carte {c.id} : {self._nothing(wants, changes) or 'pas de branche'}, rien à relire")
@@ -1213,12 +1213,14 @@ class Cards:
                     "REPOSITORY", f"carte {c.id} : pas de dépôt {repo!r} sur son board ; ses dépôts : {', '.join(ids) or 'aucun'}"
                 )
             e = self._journals.write(j.branch_declared(c.id, self._clock(), caller, repo, head, base, c.state))
-            journal = self._journals.of(d.owner(c.id))
-        wants, changes = self._branch(c, journal, only=repo)
+            journal, held = self._journal(c.id)
+        wants, changes = self._branch(c, journal, held, only=repo)
         line = j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
         return Branched(line=line, source=bs.said(wants[0], changes.reads[0]))
 
-    def _branch(self, c: CardEntry, journal: Sequence[Entry], only: str | None = None) -> tuple[list[bs.Want], Changes]:
+    def _branch(
+        self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], only: str | None = None
+    ) -> tuple[list[bs.Want], Changes]:
         """What the card's diff is read on and what it read, now, in its worksite: for the board's clones, the default repository's, where
         its cards work (the instance's repository while it has no clone), then each connected repository's that is cloned (`only`: just that one), the `Want` of
         each (`branches.wanted`, from what the card declared in `journal`) and what was read there. Its files are named by the repository's id (`api/src/x.py`)."""
@@ -1230,7 +1232,16 @@ class Cards:
             (default_id, True, self._boards.workdir(c.board)),
             *((r.id, False, r.path) for r in repositories if not r.default and r.present),
         ]
-        wants = bs.wanted(c.id, [x for x in clones if only is None or x[0] == only], j.declared(journal))
+        clones = [x for x in clones if only is None or x[0] == only]
+        declared = j.declared(journal)
+        urls = [a.deposit.url for _, a in sorted(held.items()) if is_pull(a.deposit.url)]
+        tied = bs.pulls_of(urls, {r.id: r.repository for r in repositories})
+        pulls = {
+            repo: (url, self._worksite.pull(url) if not all(declared.get(repo, ("", ""))) else None)
+            for repo, _, _ in clones
+            if (url := tied.get(repo))
+        }
+        wants = bs.wanted(c.id, clones, declared, pulls)
         return wants, self._worksite.changes([(w.prefix, Path(w.clone), w.head, w.base) for w in wants])
 
     @staticmethod
@@ -1841,8 +1852,8 @@ class Cards:
         """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released."""
         with self._lock:
             c = self._need(key)
-            journal = self._journals.of(d.owner(c.id))
-        wants, changes = self._branch(c, journal)
+            journal, held = self._journal(c.id)
+        wants, changes = self._branch(c, journal, held)
         branch, files = changes.branch, changes.files
         where = {
             f"{w.prefix}/{f.path}" if w.prefix else f.path: w.repository for w, r in zip(wants, changes.reads, strict=True) for f in r.files

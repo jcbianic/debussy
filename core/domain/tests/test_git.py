@@ -1,6 +1,7 @@
 """The module Git (ADR 0063): what Debussy still asks of `gh` and `git` itself, through its interface: the issues and the pull requests
 of GitHub, a branch's diff, Debussy's own repository and checkout, the root of a tree."""
 
+import os
 import subprocess
 
 import pytest
@@ -22,6 +23,7 @@ from debussy.git import (
     head,
     is_pull,
     publish_pin,
+    pulled,
     revision,
     root,
     tags,
@@ -94,7 +96,7 @@ def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tm
     url = "https://github.com/acme/app/pull/12"
     gh = Gh(fake_gh(tmp_path, '{"state": "MERGED", "title": " Le tableau "}'))
     assert gh.pull(url) == Pull("merged", "Le tableau")
-    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title"]
+    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title,headRefName,baseRefName"]
     assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
     assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
     assert Gh(fake_gh(tmp_path, '{"state": "DRAFT"}')).pull(url) is None and Gh(fake_gh(tmp_path, "[]")).pull(url) is None
@@ -683,3 +685,33 @@ def test_a_gh_that_cannot_run_is_not_kept_either(tmp_path):
     assert e.value.kind == Kind.NOT_FOUND
     gh._gh = fake_gh(tmp_path, "[]")
     assert gh.issues("a/b", "open") == ()
+
+
+def test_a_pull_request_says_its_head_and_base_in_the_same_call_and_cache(tmp_path):
+    said = '{"state": "OPEN", "title": "T", "headRefName": "fix/4575-y", "baseRefName": "feature/4569-x"}'
+    gh = Gh(fake_gh(tmp_path, said))
+    assert gh.pull(PR_URL) == Pull("open", "T", "fix/4575-y", "feature/4569-x")
+    assert (tmp_path / "args").read_text().splitlines()[-1] == "state,title,headRefName,baseRefName"
+    (tmp_path / "args").unlink()
+    assert gh.pull(PR_URL).head == "fix/4575-y" and not (tmp_path / "args").exists()  # kept: the second look asks nothing
+    assert Gh(fake_gh(tmp_path, '{"state": "OPEN"}')).pull(PR_URL) == Pull("open", "", "", "")  # a field it omits is empty
+
+
+def test_a_pull_address_gives_its_repository_and_number():
+    assert pulled("https://github.com/Acme/App/pull/412/files") == ("acme/app", 412)
+    assert pulled(PR_URL) == ("acme/app", 12)
+    assert pulled("https://github.com/acme/app/issues/12") is None
+    assert pulled("pas une adresse") is None
+
+
+def test_a_base_found_only_on_the_remote_is_said_remote_with_the_last_fetch(tmp_path):
+    clone, g = a_clone(tmp_path)
+    g("update-ref", "refs/remotes/origin/epic", "HEAD")
+    found = branch_changes(clone, Ref("epic"), Ref("epic"))
+    assert found.head.remote and found.base.remote and found.fetched_at == ""  # never fetched: unknown
+    (clone / ".git" / "FETCH_HEAD").write_text("")
+    os.utime(clone / ".git" / "FETCH_HEAD", (86400, 86400))
+    found = branch_changes(clone, Ref("epic"), Ref())
+    assert found.fetched_at == "1970-01-02T00:00:00Z" and found.base.remote  # origin/HEAD is on the remote too
+    g("branch", "epic")
+    assert branch_changes(clone, Ref("epic")).head.remote is False  # a local branch is found first

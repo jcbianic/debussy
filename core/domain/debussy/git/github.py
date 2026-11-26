@@ -3,7 +3,7 @@ this machine: Debussy keeps no token of it. The only file of the core that asks 
 
     Gh("gh").issues("acme/app", "open", "@me", "v5")   the issues of a repository by their state, their assignee (empty: anyone) and
                                           their milestone (empty: any), as `gh issue list` gives them: the newest first, `LIMIT` at most
-    Gh("gh").pull(url)                    the state and the title of the pull request at `url`, or None when `url` is not one of
+    Gh("gh").pull(url)                    the state, title, head and base of the pull request at `url`, or None when `url` is not one of
                                           GitHub's (nothing is asked then)
 
 What `gh` said is kept `TTL` seconds in memory, by its question: a second look inside that time asks nothing. `fresh=True` reads anew
@@ -62,7 +62,7 @@ class Gh:
         return self._read(("pull", url), fresh, lambda: self._pull(url))  # type: ignore[no-any-return]
 
     def _pull(self, url: str) -> Pull | None:
-        said = self._run(["pr", "view", url, "--json", "state,title"], f"gh pr view {url}")
+        said = self._run(["pr", "view", url, "--json", "state,title,headRefName,baseRefName"], f"gh pr view {url}")
         try:
             found = json.loads(said)
         except ValueError:
@@ -70,7 +70,12 @@ class Gh:
         state = str(found.get("state", "")).lower() if isinstance(found, dict) else ""
         if state not in ("open", "merged", "closed"):
             return None
-        return Pull(state, str(found.get("title") or "").strip())
+        return Pull(
+            state,
+            str(found.get("title") or "").strip(),
+            str(found.get("headRefName") or "").strip(),
+            str(found.get("baseRefName") or "").strip(),
+        )
 
     def _read(self, key: tuple[str, ...], fresh: bool, ask: Callable[[], Any]) -> Any:
         """What was kept for `key` if younger than the ttl and not `fresh`; else `ask()`, run unlocked, kept, the expired purged."""
