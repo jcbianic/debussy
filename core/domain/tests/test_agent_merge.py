@@ -278,3 +278,19 @@ def test_several_obstacles_give_one_refusal_with_the_code_of_the_first(world):
     born(world, "w-1")
     kind, code, why = refused(world)
     assert (kind, code) == (Kind.REFUSED, "BUSY") and "repo:docs/architecture" in why and "run" in why
+
+
+def test_the_delegations_of_src_are_counted_under_dst_by_partner(world):
+    from debussy.agent import Delegation
+    from debussy.kernel.caller import Caller
+
+    files(world, SRC, DST, "ravel")
+    giver = world.assignments.tell(AssignmentTell(name="r-1", text="go", birth=Birth(role="ravel", owner="ticket:1", cwd="/w")))
+    told = world.assignments.delegate(Delegation(to=SRC, name="d-1", text="Fais."), Caller("session", giver.session))
+    rest(world, giver)
+    rest(world, told)
+    assert world.assignments.delegations(SRC).received == 1
+    merge(world)
+    after = world.assignments.delegations(DST)
+    assert (after.received, [(p.agent, p.given, p.received) for p in after.partners]) == (1, [("ravel", 0, 1)])
+    assert world.assignments.delegations("ravel").partners[0].agent == DST

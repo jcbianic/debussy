@@ -21,6 +21,8 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # today; None when no agent owns it
     assignments.agent_assignments("lead", "given", limit=50, offset=0)   # a page of its assignments (`own`), the delegations they gave (`given`) or those it received
                                   # (`received`), newest first, each with its version: `AgentAssignments {assignments, total}`; its page's `counts` say the totals
+    assignments.delegations("lead")   # the agents it gave to and received from, counted each way over the whole history, one read, no session:
+                                  # `AgentDelegations {given, received, partners}`; `agent_assignments(..., partner=)` pages one partner's
     assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, the days' series (a session alone, whole, on the day it started)
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
     assignments.labels(["assignment:3"])    what a person reads of the sessions of these owners, « Verdi · steward d'étape landing · Debussy »
@@ -86,7 +88,7 @@ Its interface is this package, and nothing else may be imported from outside the
                               the instance's agents in its `agents/` (the core declares none),
                               the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V13      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V14      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
@@ -119,6 +121,7 @@ from debussy.agent.store import (
     SCHEMA_V11,
     SCHEMA_V12,
     SCHEMA_V13,
+    SCHEMA_V14,
 )
 from debussy.agent.templates import remember as remember_commands
 from debussy.agent.views import (
@@ -126,6 +129,7 @@ from debussy.agent.views import (
     AgentConnectors,
     AgentCosts,
     AgentCreated,
+    AgentDelegations,
     AgentDetail,
     AgentLink,
     AgentListing,
@@ -230,11 +234,13 @@ __all__ = [
     "SCHEMA_V11",
     "SCHEMA_V12",
     "SCHEMA_V13",
+    "SCHEMA_V14",
     "Agent",
     "AgentAssignments",
     "AgentConnectors",
     "AgentCosts",
     "AgentCreated",
+    "AgentDelegations",
     "AgentDetail",
     "AgentLink",
     "AgentListing",

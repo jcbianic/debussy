@@ -83,6 +83,7 @@ from debussy.agent.views import (
     AgentCosts,
     AgentCounts,
     AgentCreated,
+    AgentDelegations,
     AgentDetail,
     AgentLink,
     AgentListing,
@@ -102,6 +103,7 @@ from debussy.agent.views import (
     CostDay,
     DelegatedCosts,
     Delegation,
+    DelegationPartner,
     DepartmentView,
     Learning,
     Miscast,
@@ -911,18 +913,45 @@ class Assignments:
             unreadable=found.unreadable,
         )
 
-    def agent_assignments(self, id: str, among: str = "own", limit: int = 50, offset: int = 0) -> AgentAssignments:
+    def delegations(self, id: str) -> AgentDelegations:
+        """The delegations of the agent `id` by partner, over the whole history: how many it gave and received, and, for each agent it gave
+        to or received from, how many each way, the most delegations first. One read of the ledger, no session; refused as
+        `agent_assignments` refuses (INVALID `AGENT`, NOT_FOUND for an agent nobody declares, plays or gives a post). The names are read
+        with the lock released."""
+        d.checked_agent(id)
+        with self._lock:
+            probe = self._store.listed(role=id, archived=None, limit=1)
+            played = set(self._store.roles())
+            given, received = self._store.delegations(id)
+        known = self._organisation({*played, id})
+        self._known(id, known, probe, [p for p in self._held() if p.agent == id])
+        rows = d.partners(given, received, known.names)
+        return AgentDelegations(
+            given=sum(given.values()),
+            received=sum(received.values()),
+            partners=[DelegationPartner(agent=a, agent_name=n, given=g, received=r) for a, n, g, r in rows],
+        )
+
+    def agent_assignments(self, id: str, among: str = "own", limit: int = 50, offset: int = 0, partner: str = "") -> AgentAssignments:
         """A page of the assignments of the agent `id`, newest first, with `total`, how many there are: `among` says which, `own` the ones
         that play it, `given` the delegations those own (whatever their agent, their `version` 0: it is another agent's), `received` its own
         that are delegations. Each with its current session and the version of the agent it was born of, numbered as `agent` numbers them
-        (`model.numbering`, from a grouping in SQL, no assignment loaded for it). INVALID `AMONG`, `PAGE`; NOT_FOUND for an agent nobody
-        declares, plays or gives a post. Files are read with the lock released."""
+        (`model.numbering`, from a grouping in SQL, no assignment loaded for it). `partner` narrows `given` to the delegations given to that
+        agent and `received` to those received from it (a well-formed agent with none gives an empty page). INVALID `AMONG`, `PAGE`, `AGENT`
+        (a malformed partner), `PARTNER` (one among `own`); NOT_FOUND for an agent nobody declares, plays or gives a post. Files are read
+        with the lock released."""
         d.checked_agent(id)
         if among not in ("own", "given", "received"):
             raise invalid("AMONG", f"quelles affectations ? own, given ou received, pas {among!r}")
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des assignments, pas {limit}, {offset}")
+        if partner:
+            d.checked_agent(partner)
+            if among == "own":
+                raise invalid("PARTNER", "un partenaire ne filtre que les délégations : given ou received, pas own")
         where: dict[str, Any] = {"given_by": id} if among == "given" else {"role": id, "delegation": among == "received"}
+        if partner:  # the filter is two terms `_where` already has: the other side's role, and the owner's
+            where = {"given_by": id, "role": partner} if among == "given" else {"role": id, "given_by": partner}
         with self._lock:
             probe = self._store.listed(role=id, archived=None, limit=1)
             played = set(self._store.roles())

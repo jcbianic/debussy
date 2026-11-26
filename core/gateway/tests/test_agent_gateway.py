@@ -643,3 +643,29 @@ def test_the_personas_are_written_cast_renamed_and_dropped_by_their_routes(world
     assert client.delete("/personas/ravel").status_code == 409
     assert client.put(f"/agents/{b}/persona", json={"persona": ""}).json()["persona"] == ""
     assert client.delete("/personas/ravel").status_code == 204
+
+
+def _delegating(world):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("ravel", "satie"):
+        (folder / f"{id}.toml").write_text("")
+    told = world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7", cwd="/w")))
+    for n in (1, 2):
+        world.assignments.delegate(Delegation(to="satie", name=f"d-{n}", text="Fais."), Caller("session", told.session))
+
+
+def test_an_agents_delegations_by_partner_are_read_in_one_call_and_an_unknown_agent_is_404(world, client):
+    _delegating(world)
+    body = client.get("/agents/ravel/delegations").json()
+    assert (body["given"], body["received"]) == (2, 0)
+    assert [(p["agent"], p["agent_name"], p["given"], p["received"]) for p in body["partners"]] == [("satie", "satie", 2, 0)]
+    assert client.get("/agents/ghost/delegations").status_code == 404
+
+
+def test_the_partner_narrows_an_agents_assignments_and_own_with_a_partner_is_422(world, client):
+    _delegating(world)
+    params = {"among": "given", "partner": "satie"}
+    assert client.get("/agents/ravel/assignments", params=params).json()["total"] == 2
+    assert client.get("/agents/ravel/assignments", params={"among": "given", "partner": "faure"}).json()["total"] == 0
+    assert client.get("/agents/ravel/assignments", params={"among": "own", "partner": "satie"}).status_code == 422

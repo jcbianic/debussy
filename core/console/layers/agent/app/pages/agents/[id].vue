@@ -89,7 +89,8 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <AgentMissions :missions="missions.data.value" :count="data.counts.missions" :error="!!missions.error.value" :owners="owners" :at="missions.at.value" @page="missions.show" @size="missions.resize" />
     </template>
     <template v-else-if="tab === 'delegations'">
-      <AgentDelegations :given="delegations.given.data.value" :received="delegations.received.data.value" :counts="data.counts" :error="{ given: !!delegations.given.error.value, received: !!delegations.received.error.value }" :owners="owners" :at="{ given: delegations.given.at.value, received: delegations.received.at.value }" @page="(among, n) => delegations[among].show(n)" @size="(among, n) => delegations[among].resize(n)" />
+      <AgentDelegations :given="delegations.given.data.value" :received="delegations.received.data.value" :counts="data.counts" :error="{ given: !!delegations.given.error.value, received: !!delegations.received.error.value }" :owners="owners" :at="{ given: delegations.given.at.value, received: delegations.received.at.value }" :summary="delegations.summary.data.value" :summary-error="!!delegations.summary.error.value" :partner="delegations.partner.value" :side="delegations.side.value"
+                         @page="(among, n) => delegations[among].show(n)" @size="(among, n) => delegations[among].resize(n)" @pick="delegations.pick" @clear="delegations.clear" @show="delegations.showSide('')" />
     </template>
     <template v-else-if="tab === 'versions'">
       <AgentVersions v-if="data.versions.length" :versions="data.versions" />
