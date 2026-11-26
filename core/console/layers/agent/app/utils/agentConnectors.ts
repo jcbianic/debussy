@@ -4,11 +4,11 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
-import type { SessionView } from "../../../session/app/utils/sessions.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
 
 export type AgentConnectors = Schemas["AgentConnectors"];
 export type ConnectorLine = Schemas["ConnectorLine"];
+type SessionView = Schemas["SessionView"];
 
 const STATES: Record<string, { tone: Tone; icon: string; label: MessageKey; many: MessageKey }> = {
   connected: { tone: "ok", icon: "i-lucide-circle-check", label: tk("agent.connector.state.connected"), many: tk("agent.connector.states.connected") },
@@ -21,18 +21,18 @@ const STATES: Record<string, { tone: Tone; icon: string; label: MessageKey; many
 const TALLY_ORDER = ["connected", "failed", "undefined", "unknown", "undeclared", "unread"];
 
 /** A state as a pill: its icon and its word, and the tone the theme tints it with (never the colour alone). A state the console does not know is `unknown`. */
-export const connectorState = (state: string, { t }: Tongue): { icon: string; label: string; tone: Tone } => {
+export const connectorState = (state: string, { label }: Tongue): { icon: string; label: string; tone: Tone } => {
   const s = STATES[state] ?? STATES.unknown!;
-  return { icon: s.icon, label: t(s.label), tone: s.tone };
+  return { icon: s.icon, label: label(s.label), tone: s.tone };
 };
 
 /** How many servers are in each state, the leaks as `undeclared`, in a fixed order; the word agrees with the number. */
-export const connectorTally = (c: Pick<AgentConnectors, "lines" | "leaks">, { t }: Tongue) => {
+export const connectorTally = (c: Pick<AgentConnectors, "lines" | "leaks">, tongue: Tongue) => {
   const counts = new Map<string, number>();
   for (const l of [...c.lines, ...c.leaks]) counts.set(l.state, (counts.get(l.state) ?? 0) + 1);
   return TALLY_ORDER.filter((state) => counts.has(state)).map((state) => {
     const n = counts.get(state)!;
-    return { ...connectorState(state, { t } as Tongue), state, n, label: t(n > 1 ? STATES[state]!.many : STATES[state]!.label) };
+    return { ...connectorState(state, tongue), state, n, label: tongue.label(n > 1 ? STATES[state]!.many : STATES[state]!.label) };
   });
 };
 

@@ -23,7 +23,7 @@ const line = computed(() => mcpLine(props.connectors.suggested));
 <template>
   <div class="mcp" data-test="agent-mcp-view">
     <template v-if="none">
-      <BaseNotice tone="info" icon="i-lucide-info"><span><code>mcp = []</code> · {{ t("agent.connector.none") }}</span></BaseNotice>
+      <BaseNotice tone="info" icon="i-lucide-info">{{ t("agent.connector.none") }}</BaseNotice>
       <BaseEmpty>{{ t("agent.connector.noneSeen") }}</BaseEmpty>
     </template>
     <template v-else>

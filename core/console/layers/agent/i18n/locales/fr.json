@@ -485,7 +485,7 @@
     "connector": {
       "account": "compte",
       "tally": "Connecteurs par état",
-      "none": "aucune de ses sessions ne reçoit de connecteur.",
+      "none": "mcp = [] · aucune de ses sessions ne reçoit de connecteur.",
       "noneSeen": "Aucun connecteur, et aucun vu dans ses runs.",
       "strict": "Ses sessions n'ont que ces connecteurs, définis dans mcp.toml ; la console ne l'écrit pas.",
       "vibe": "Mistral Vibe : la clé mcp est ignorée, l'état n'est pas lu.",

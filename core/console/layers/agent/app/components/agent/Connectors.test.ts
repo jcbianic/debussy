@@ -50,7 +50,7 @@ test("without a key: a warning says what it receives and the line to write is of
   const { find, emitted } = await mount(Connectors, { ...props, connectors: c });
   assert.match(find("[data-test=agent-mcp-lead]")!.textContent!, /reçoit les 23 connecteurs du compte/);
   assert.equal(find("[data-test=agent-mcp-suggested]")!.textContent!.trim(), 'mcp = ["github", "slack"]');
-  assert.match(find("[data-test=agent-mcp-lead]")!.textContent!, /à définir dans mcp\.toml : slack/);
+  assert.match(find("[data-test=agent-mcp-lead]")!.textContent!, /À définir dans mcp\.toml : slack/);
   assert.match(find("[data-test=agent-mcp-hidden]")!.textContent!, /20 jamais appelés/);
   (find("[data-test=agent-mcp-copy]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.copy, [['mcp = ["github", "slack"]']]);
