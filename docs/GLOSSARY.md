@@ -564,7 +564,7 @@ for. A session of an assignment delegates to any agent declared that is not alre
 (`debussy agent delegate`, ADR 0071); its delegation works where its own works. When a run of a delegation ends (done, failed or lost),
 the Agent brick's pass tells its owner's current session, which goes on; an owner with no session (the Instance Steward) is told
 nothing. On its card's page, a delegation's sessions are drawn in the card's tree, under the current session of the assignment that owns it
-(`Cards.tree`). French: *délégation*.
+(`Cards.tree`). An agent's **partners** are the agents it delegates to and those that delegate to it, counted each way over its whole history in one read (`Assignments.delegations`) and shown, a line each, in the Delegation tab of its page (card 194). French: *délégation*.
 _Avoid_: Sub-agent (ADR 0028's word), sub-session (a session's), child, helper
 
 **Relief**:
