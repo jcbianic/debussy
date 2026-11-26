@@ -31,3 +31,16 @@ test("an option with an alert draws a dot, hidden from screen readers, and says 
   assert.match(alerted!.querySelector(".sr-only")!.textContent!, /^, 2 à régler$/);
   assert.equal(plain!.querySelector(".segmented__dot"), null);
 });
+
+test("the chosen option is brought into view, on mount and when it changes", async () => {
+  const seen: string[] = [];
+  const original = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.textContent!); };
+  try {
+    const { set } = await mount(Segmented, { modelValue: "a", options, label: "Pièces" });
+    assert.deepEqual(seen, ["Cadrage"]);
+    await set({ modelValue: "b" });
+    await new Promise((r) => setTimeout(r, 2));
+    assert.match(seen.at(-1)!, /^Plan/);
+  } finally { Element.prototype.scrollIntoView = original; }
+});
