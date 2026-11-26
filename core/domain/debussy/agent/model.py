@@ -580,7 +580,13 @@ def runs_to_solve(assignments: Sequence[tuple[str, int]]) -> Runs:
 
 
 # The state of an agent's MCP connectors (ADR 0098, D10): one rule, over what Session kept of its ended runs of the last 30 days.
-WORST_FIRST = ("failed", "undefined", "unknown", "connected", "unread")  # the order a page shows the states in; `undeclared` has its own list
+WORST_FIRST = (
+    "failed",
+    "undefined",
+    "unknown",
+    "connected",
+    "unread",
+)  # the order a page shows the states in; `undeclared` has its own list
 
 
 @dataclass(frozen=True)
@@ -620,9 +626,7 @@ def _line(x: ServerSeen, state: str) -> Connector:
     return Connector(x.server, state, x.status, x.ok, x.ko, x.session, x.n, x.at)
 
 
-def connectors(
-    declared: Sequence[str] | None, defined: set[str], unreadable: str, harness: str, seen: Sequence[ServerSeen]
-) -> Connectors:
+def connectors(declared: Sequence[str] | None, defined: set[str], unreadable: str, harness: str, seen: Sequence[ServerSeen]) -> Connectors:
     """The state of an agent's connectors. `declared`: its `mcp` key (None: none); `defined`: the servers `mcp.toml` defines now;
     `unreadable`: why it defines none; `seen`: `Sessions.servers_seen` for the agent, by server and by whether its runs were given it.
 
@@ -649,7 +653,16 @@ def connectors(
         leaks = [_line(x, "undeclared") for x in seen if x.given is False and x.latest]
         problems = sum(c.state in ("failed", "undefined") for c in lines) + len(leaks)
         return Connectors(
-            names, harness, _worst(lines), sorted(leaks, key=lambda c: c.server), len(given), 0, [], [], problems, unreadable if names else ""
+            names,
+            harness,
+            _worst(lines),
+            sorted(leaks, key=lambda c: c.server),
+            len(given),
+            0,
+            [],
+            [],
+            problems,
+            unreadable if names else "",
         )
     account = [x for x in seen if x.given is None]
     shown = [x for x in account if x.ok or x.verdict == "failed"]

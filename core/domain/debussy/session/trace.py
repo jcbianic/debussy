@@ -136,8 +136,7 @@ def seen_servers(t: RunTrace, given: Sequence[str] | None) -> list[SeenServer]:
         if m := MCP_TOOL.match(c.name):
             (ok if c.ok else ko)[m[1]] += 1
     return [
-        SeenServer(k, status.get(k, ""), ok[k], ko[k], None if given is None else k in given)
-        for k in dict.fromkeys([*status, *ok, *ko])
+        SeenServer(k, status.get(k, ""), ok[k], ko[k], None if given is None else k in given) for k in dict.fromkeys([*status, *ok, *ko])
     ]
 
 

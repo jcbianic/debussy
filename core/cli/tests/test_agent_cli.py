@@ -151,7 +151,11 @@ def test_agent_show_says_the_state_of_its_connectors(world, monkeypatch):
     world.sessions.sweep()
     out = agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()
     block = out[out.index("Connectors: 2 to fix") + 1 :][:3]
-    assert [x.replace("! ", "").split()[:2] for x in block] == [["notes", "undefined"], ["github", "connected"], ["claude_ai_Gmail", "undeclared"]]
+    assert [x.replace("! ", "").split()[:2] for x in block] == [
+        ["notes", "undefined"],
+        ["github", "connected"],
+        ["claude_ai_Gmail", "undeclared"],
+    ]
     assert "1 ok" in block[1] and "#1" in block[1]
     got = json.loads(agent(world, monkeypatch, "show", "--name", "lead", "--json", noun="agent").output)["connectors"]
     assert got["problems"] == 2 and got["harness"] == "claude"

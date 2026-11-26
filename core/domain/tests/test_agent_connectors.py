@@ -1,8 +1,6 @@
 """The state of an agent's MCP connectors, one rule (ADR 0098, D10): worked out of what Session kept of its runs
 (`ServerSeen`), the servers it names and those `mcp.toml` defines. The pure rule on its own, then through `Assignments.agent`."""
 
-import pytest
-
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.agent import model as d
 from debussy.session import ServerSeen

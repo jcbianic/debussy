@@ -55,9 +55,9 @@ import typer
 from debussy.agent import (
     AgentAssignments,
     AgentComparisons,
+    AgentConnectors,
     AgentCosts,
     AgentCreated,
-    AgentConnectors,
     AgentDetail,
     AgentListing,
     AgentMerge,
@@ -307,7 +307,10 @@ def _connectors(c: AgentConnectors) -> list[str]:
     if c.declared is None and c.seen:
         lines.append(f"  the account's: {c.seen} seen, {c.idle} never called")
         if c.suggested:
-            lines.append(f"  could name: mcp = [{', '.join(repr(n) for n in c.suggested)}]" + (f"  to define: {', '.join(c.to_define)}" if c.to_define else ""))
+            lines.append(
+                f"  could name: mcp = [{', '.join(repr(n) for n in c.suggested)}]"
+                + (f"  to define: {', '.join(c.to_define)}" if c.to_define else "")
+            )
     return lines
 
 

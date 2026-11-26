@@ -1,8 +1,6 @@
 """What the runs said of each MCP server, kept once a run has ended (`run_servers`, V20) and aggregated over a role's last 30 days
 (`servers_seen`). Through `Sessions`, on a FakeAgent and an in-memory ledger; the pure reading of a trace on its own."""
 
-import sqlite3
-
 from conftest import touching
 from debussy.session import Kit, McpServer, Start, Tell
 from debussy.session.trace import Call, Init, RunTrace, seen_servers, server_key
@@ -12,7 +10,7 @@ GITHUB = McpServer(command="npx")
 
 def run_of(w, name, *, mcp="none", role="lead", owner="ticket:1"):
     """A run of a session of `role`; `mcp`: the Kit's servers by name, or the string `none` for a Kit that says nothing of them."""
-    kit = None if mcp == "none" else Kit(mcp={n: GITHUB for n in mcp})
+    kit = None if mcp == "none" else Kit(mcp=dict.fromkeys(mcp, GITHUB))
     return w.sessions.tell(Tell(name=name, text="go", owner=owner, role=role, start=Start(cwd="/w", kit=kit))).run
 
 
@@ -41,7 +39,12 @@ def test_an_init_name_and_its_tools_meet_under_one_key():
 def test_a_call_counts_for_its_server_and_an_unknown_status_is_pending():
     t = RunTrace(
         init=Init(servers=(("github", "connected"), ("slow", "starting"))),
-        calls=(Call("mcp__github__a", "", ok=True), Call("mcp__github__b", "", ok=False), Call("mcp__gmail__c", "", ok=True), Call("Read", "")),
+        calls=(
+            Call("mcp__github__a", "", ok=True),
+            Call("mcp__github__b", "", ok=False),
+            Call("mcp__gmail__c", "", ok=True),
+            Call("Read", ""),
+        ),
     )
     got = {s.server: (s.status, s.ok, s.ko) for s in seen_servers(t, None)}
     assert got == {"github": ("connected", 1, 1), "slow": ("pending", 0, 0), "gmail": ("", 1, 0)}
