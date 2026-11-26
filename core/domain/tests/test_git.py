@@ -693,7 +693,9 @@ def test_a_pull_request_says_its_head_and_base_in_the_same_call_and_cache(tmp_pa
     assert gh.pull(PR_URL) == Pull("open", "T", "fix/4575-y", "feature/4569-x")
     assert (tmp_path / "args").read_text().splitlines()[-1] == "state,title,headRefName,baseRefName"
     (tmp_path / "args").unlink()
-    assert gh.pull(PR_URL).head == "fix/4575-y" and not (tmp_path / "args").exists()  # kept: the second look asks nothing
+    assert (
+        (p := gh.pull(PR_URL)) is not None and p.head == "fix/4575-y" and not (tmp_path / "args").exists()
+    )  # kept: the second look asks nothing
     assert Gh(fake_gh(tmp_path, '{"state": "OPEN"}')).pull(PR_URL) == Pull("open", "", "", "")  # a field it omits is empty
 
 
