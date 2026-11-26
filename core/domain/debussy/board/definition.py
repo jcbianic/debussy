@@ -70,7 +70,7 @@ class TestStep:
 
 @dataclass(frozen=True)
 class Recipe:
-    """A command the board names once (`[[recipes]]`, ADR 0098) and its artifact types cite by `recipe =`: `argv`, split like a shell
+    """A command the board names once (`[[recipes]]`, ADR 0099) and its artifact types cite by `recipe =`: `argv`, split like a shell
     would and run without one, in `cwd` of the work folder of `repository` (empty: the default one); `ready`, the seconds a server
     it launches has to answer (0: the Chantier's default). A recipe that a captures or a file cites has `{out}` in `argv`."""
 
@@ -126,7 +126,7 @@ class Definition:
         None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0079); None: the key is absent
     )
     targets: Targets = field(default_factory=Targets)  # its indicative figures, by type and by state (`[targets]`, ADR 0078); none: none
-    recipes: tuple[Recipe, ...] = ()  # the commands it names, which its artifact types cite (`[[recipes]]`, ADR 0098), in its file's order
+    recipes: tuple[Recipe, ...] = ()  # the commands it names, which its artifact types cite (`[[recipes]]`, ADR 0099), in its file's order
 
     @property
     def addressee(self) -> tuple[str, str] | None:

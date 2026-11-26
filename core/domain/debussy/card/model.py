@@ -21,6 +21,7 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 from __future__ import annotations
 
 import mimetypes
+import shlex
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
@@ -242,6 +243,31 @@ def due_at(last: str, every: int) -> str:
     return shifted(last, every * 60)
 
 
+def recipe_out(template: Sequence[str], command: str) -> str | None:
+    """The value of `{out}` in the `command` a job ran, when that command is the recipe's `template` (its words, `{out}` in some of
+    them) with one non-empty value in place of every `{out}`: the same number of words, each equal to the recipe's or reproducing it
+    around `{out}`. None otherwise (ADR 0099)."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None
+    if len(words) != len(template):
+        return None
+    found: set[str] = set()
+    for t, w in zip(template, words, strict=True):
+        if "{out}" not in t:
+            if t != w:
+                return None
+            continue
+        head, _, tail = t.partition("{out}")
+        if "{out}" in tail:
+            return None
+        if not (w.startswith(head) and w.endswith(tail) and len(w) > len(head) + len(tail)):
+            return None
+        found.add(w[len(head) : len(w) - len(tail)])
+    return found.pop() if len(found) == 1 else None
+
+
 @dataclass(frozen=True)
 class Job:
     """A live job of the queue, as Card is handed it (`build.py`: Card names no Queue): `owner`, the bare id of the session that asked
@@ -259,6 +285,7 @@ class Job:
     ending: str = ""
     code: int | None = None
     detached: bool = False  # asked with `--detach`: it blocks no session
+    cwd: str = ""  # the folder it ran in
 
     @property
     def running(self) -> bool:

@@ -108,7 +108,7 @@ whose grammar is this module's:
 
     # A server (form = "server", ADR 0097) is "ready to look at, at this commit": the agent deposits a commit (and a path), the Director
     # launches the dev server on the card's worktree from the page of the artifact, looks at it in a tab, stops it. It cites a recipe
-    # of the board (ADR 0098), which says what runs:
+    # of the board (ADR 0099), which says what runs:
     # recipe = "apercu"                                 # required: the id of a [[recipes]] table; its command, folder, repository and delay
     # `recipe` is refused on any other form but captures and file, and combined with `run`, `cwd` or `repository`. Those three keys,
     # written on the server itself, are the former form: still read for a version, and said (`Former`).
@@ -116,7 +116,7 @@ whose grammar is this module's:
     # leaves them in (ADR 0099); a recipe a server cites has none, and one cited by both is refused. Its `skill` becomes the type's, and
     # the type then declares none of its own.
 
-    [[recipes]]                         # optional: the commands the board names once, which its artifact types cite (ADR 0098); each is cited
+    [[recipes]]                         # optional: the commands the board names once, which its artifact types cite (ADR 0099); each is cited
     id = "apercu"                       # a word
     label = "Aperçu de la console"      # optional (default: the id)
     run = "pnpm dev --port {port} --host 127.0.0.1"
@@ -566,7 +566,7 @@ label = "Carte"
 """
 
 
-FLAT_KEYS = ("run", "cwd", "repository")  # a server's former keys (ADR 0097), now its recipe's (ADR 0098)
+FLAT_KEYS = ("run", "cwd", "repository")  # a server's former keys (ADR 0097), now its recipe's (ADR 0099)
 SERVER_KEYS = (*FLAT_KEYS, "recipe")  # an artifact's keys that only the form `server` takes
 RECIPE_KEYS = {"id", "label", "run", "cwd", "repository", "ready", "skill"}
 RECIPE_FORMS = ("server", "captures", "file")  # the forms that cite a recipe: the first launches it, the others give it `{out}`
@@ -693,7 +693,7 @@ class _Reader:
         )
 
     def read_recipes(self, value: Any) -> tuple[Recipe, ...]:
-        """The board's `[[recipes]]` (ADR 0098): an id, a label, the command and where it runs, how long a server has to answer."""
+        """The board's `[[recipes]]` (ADR 0099): an id, a label, the command and where it runs, how long a server has to answer."""
         found = []
         for i, x in enumerate(self.tables(value, "recipes")):
             at = f"recipes[{i}]"
@@ -1347,7 +1347,7 @@ class _Reader:
         )
 
     def server(self, a: dict[str, Any], at: str) -> tuple[tuple[str, ...], str, str, int, str]:
-        """What a server artifact launches (ADR 0098): the command, folder, repository and delay of the recipe it cites, or, said one
+        """What a server artifact launches (ADR 0099): the command, folder, repository and delay of the recipe it cites, or, said one
         version more, its own flat keys (`Former`). A recipe and a flat key at once are refused."""
         if "recipe" not in a:
             for key in (k for k in FLAT_KEYS if k in a):

@@ -164,10 +164,11 @@ class Words:
 # ---------------------------------------------------------------------------------------------------------------- the lines
 
 
-def deposit(card: int, at: str, actor: Caller, name: str, type: str, state: str) -> Entry:
+def deposit(card: int, at: str, actor: Caller, name: str, type: str, state: str, made: Mapping[str, str] = {}) -> Entry:
     """The line of a file or a link deposited on a card as an artifact, the event (ADR 0060, D1): `name`, the name it was deposited with
-    (a link's title), and its type, which the board folds; what it holds is its row in the module Artefact's table, at its place."""
-    return Entry(owner(card), at, actor, "artifact", name, data={"type": type}, state=state)
+    (a link's title), and its type, which the board folds; what it holds is its row in the module Artefact's table, at its place. `made`: when a recipe produced it
+    (ADR 0099), its `recipe`, `job` and `commit`."""
+    return Entry(owner(card), at, actor, "artifact", name, data={"type": type, **made}, state=state)
 
 
 def attached(files: Sequence[str]) -> dict[str, str]:

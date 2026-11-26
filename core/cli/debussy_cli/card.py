@@ -103,6 +103,7 @@ A card is its number (`--id 12`); its handler is an assignment it owns (`debussy
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -149,8 +150,10 @@ from debussy.card import (
 )
 from debussy.cycle import DIRECTOR_WORDS
 from debussy.kernel.errors import invalid, not_found
+from debussy.queue import inside_a_job
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, duration, guarded, named, output, read_text
+from debussy_cli.run import follow
 
 app = typer.Typer(
     help=(
@@ -817,9 +820,35 @@ def artifact(
     show: Annotated[
         bool, typer.Option("--show", help="Print the last version of --type as it was deposited, instead of depositing.")
     ] = False,
+    recipe: Annotated[
+        bool,
+        typer.Option(
+            "--run",
+            help="For a type its board gives a recipe: run it as a job of the queue, here, and deposit what it wrote at the commit Debussy reads; nothing if it fails.",
+        ),
+    ] = False,
+    detach: Annotated[
+        bool, typer.Option("--detach", help="With --run: queue the recipe, print the job's id and leave; deposit later with --job.")
+    ] = False,
+    job: Annotated[
+        int | None,
+        typer.Option("--job", help="Wait for this job (the id --run --detach printed), then deposit what its recipe wrote."),
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """Deposit files, a link or a server's commit on a card, as one version of an artifact type its board declares; or --show the last one as deposited."""
+    """Deposit files, a link or a server's commit on a card, as one version of an artifact type its board declares; or --show the last one as deposited; or --run the recipe of the type, which produces it."""
+    if recipe or detach or job is not None:
+        if file or url or title or commit or path or show or interactive:
+            raise invalid(
+                "ARTIFACT",
+                "--run, --detach and --job say a recipe's deposit: with no --file, --url, --title, --commit, --path, --show nor --interactive",
+            )
+        if not type or (recipe and job is not None) or (detach and not recipe) or not (recipe or job is not None):
+            raise invalid("ARTIFACT", "give --type and --run (with --detach if you leave) or --job N, not both")
+        if recipe and inside_a_job(os.environ):
+            raise invalid("INLINE", "une recette est un job de la file : sa preuve est son job, on ne la lance pas depuis un job")
+        _recipe(_needed(id), type, recipe, detach, job, as_json)
+        return
     if show:
         if file or url or title or commit or path:
             raise invalid("ARTIFACT", "--show lit ce qui est déposé : sans --file, --url, --title, --commit ni --path")
@@ -836,6 +865,31 @@ def artifact(
         _needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive, commit=commit, path=path
     ):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
+
+
+def _recipe(card: str, type: str, run: bool, detach: bool, job: int | None, as_json: bool) -> None:
+    """The recipe of `type`: asked of Card, submitted to the queue here and followed like a heavy step of `debussy test` (or the job of an
+    earlier `--detach`, waited for), then what it wrote deposited by Card, which checks the job and the tree."""
+    debussy = wiring.debussy()
+    caller = caller_of(debussy)
+    if run:
+        r = debussy.cards.recipe(card, type, caller)
+        queued = debussy.queue.submit(r.argv, r.cwd, caller, None, os.environ, detached=detach)
+        if detach:
+            typer.echo(queued.id)
+            return
+        code = follow(debussy.queue, queued)
+        if code:
+            typer.echo(f"RECIPE: {r.recipe} failed (exit {code}): nothing deposited", err=True)
+            raise typer.Exit(1)
+        job = queued.id
+    else:
+        assert job is not None
+        follow(debussy.queue, debussy.queue.get(job))
+    made = debussy.cards.produce(card, type, job, caller)
+    output(made, as_json, lambda p: f"deposited {p.type} v{p.version} at {p.commit} by recipe {p.recipe} (job #{p.job})")
+    if made.ignored:
+        typer.echo(f"ignored: {', '.join(made.ignored)}", err=True)
 
 
 def question_text(q: Any, indent: str) -> str:

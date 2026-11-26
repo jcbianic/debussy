@@ -45,7 +45,7 @@ class JobView(View):
     peak_mib: int | None
     stopped_by: Literal["", "memory"]
     ending: d.Ending = ""  # how it ended, in one word (`model.ending`): "" while it lives
-    detached: bool = False  # asked with `--detach`: its owner left to do something else, and is told when it ends
+    detached: bool = False  # asked detached: its owner left to do something else, and is told when it ends
 
 
 class OutputView(View):

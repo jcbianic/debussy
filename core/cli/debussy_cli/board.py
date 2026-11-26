@@ -170,7 +170,7 @@ def board_text(b: BoardView) -> str:
     if b.migration:
         lines.append(migration_text(b.migration))
     lines += [former_text(f) for f in b.former]
-    for r in b.recipes:  # ADR 0098: its command, where it runs, its delay for a server, and the artifacts that cite it
+    for r in b.recipes:  # ADR 0099: its command, where it runs, its delay for a server, and the artifacts that cite it
         where = f" ({r.repository + ':' if r.repository else ''}{r.cwd})" if r.cwd or r.repository else ""
         ready = f", ready {every_text(r.ready // 60)}" if r.ready else ""
         lines.append(

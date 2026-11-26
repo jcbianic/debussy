@@ -1788,7 +1788,7 @@ def test_run_cwd_and_repository_are_refused_on_any_other_form(key):
     assert "server" in refused(minimal(file + key + "\n"))
 
 
-# ---- the recipe (ADR 0098): `[[recipes]]`, cited by a `server` with `recipe =`
+# ---- the recipe (ADR 0099): `[[recipes]]`, cited by a `server` with `recipe =`
 
 RECIPE = '[[recipes]]\nid = "apercu"\nlabel = "Aperçu"\nrun = "node preview.mjs --port {port}"\ncwd = "core/console"\nready = "3m"\n'
 CITING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "apercu"\n'
@@ -1908,8 +1908,10 @@ def test_the_card_type_text_says_the_recipe_of_an_artifact():
     text = prompts.card_type(d.cards.types[0], d.recipes)
     assert "Recette `parcours` « Parcours réel (e2e) » : `env E2E_SHOTS={out} pnpm e2e`, dans `core/console`" in text
     assert "charge le skill `demo`" in text
+    assert "Produit par sa recette : Debussy la lance" in text and "il ne se dépose pas à la main" in text
+    assert "debussy card" not in text  # no command of the CLI told to the agent
 
 
-def test_captures_that_cite_a_recipe_are_still_deposited_by_hand():
+def test_captures_that_cite_a_recipe_are_still_captures_in_the_grammar():
     d = grammar.parse(minimal(SHOTS + CAPTURING))
-    assert d.cards.types[0].artifacts[0].form == "captures"  # nothing in the grammar forbids a deposit yet (T3 does)
+    assert d.cards.types[0].artifacts[0].form == "captures"  # the deposit by hand is refused by Card (T3)

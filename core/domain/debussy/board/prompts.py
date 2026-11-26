@@ -274,6 +274,11 @@ def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
             if r := next((r for r in recipes if r.id == a.recipe), None):
                 where = f", dans `{r.cwd}`" if r.cwd else ""
                 lines.append(f"  Recette `{r.id}` « {r.label} » : `{' '.join(r.argv)}`{where}")
+            if r and a.form in ("captures", "file"):
+                lines.append(
+                    "  Produit par sa recette : Debussy la lance quand tu la demandes et dépose ce qu'elle écrit dans `{out}`, au commit qu'il lit ;"
+                    " il ne se dépose pas à la main, et ton manifeste ne dit pas de commit."
+                )
             if a.skill:
                 lines.append(f"  Recette : charge le skill `{a.skill}` avant de le produire et de le déposer ; il sait comment.")
         if any(a.form == "questionnaire" for a in t.artifacts):

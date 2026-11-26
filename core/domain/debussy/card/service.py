@@ -90,6 +90,7 @@ from __future__ import annotations
 
 import builtins
 import os
+import tempfile
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -173,9 +174,11 @@ from debussy.card.views import (
     LiveServer,
     NewCard,
     PlacedCard,
+    Produced,
     Pruned,
     QualityTrend,
     RecapView,
+    RecipeRun,
     Released,
     Relief,
     ReviewComment,
@@ -232,6 +235,7 @@ from debussy.worksite import Changes, Server, Worksites
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
+RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
 
 
 @dataclass(frozen=True)
@@ -684,20 +688,26 @@ class Cards:
                 "NOT_DEPOSITED",
                 f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur",
             )
-        clones = self._boards.repositories(c.board)
-        ids = [r.id for r in clones]
-        place = self._worksite.open(str(c.id), ids)
-        if place is None:
-            raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, aucun serveur ne s'y lance")
-        if a.repository and a.repository not in ids:
-            raise not_found("SERVER_CWD", f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
-        work = Path(place.works[ids.index(a.repository) if a.repository else 0])
-        folder = work / a.cwd if a.cwd else work
-        if not folder.is_dir():
-            raise not_found("SERVER_CWD", f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
+        _, _, folder = self._where(c, a, "SERVER_CWD")
         return self._server_view(
             a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder), within=a.ready or None), self._drift(c, a, deposited)
         )
+
+    def _where(self, c: CardEntry, a: ArtifactTypeView, code: str) -> tuple[str, Path, Path]:
+        """Where the command of artifact type `a` runs on card `c`: the home of its worksite, the work folder of the type's repository (the
+        tree's root) and its `cwd` in it. Not found: `WORKSITE` with no worksite, `code` when the repository is gone from the board or the
+        folder is not there (a server's `SERVER_CWD`, a recipe's `RECIPE_CWD`). Called with the lock released."""
+        ids = [r.id for r in self._boards.repositories(c.board)]
+        place = self._worksite.open(str(c.id), ids)
+        if place is None:
+            raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, rien n'y tourne")
+        if a.repository and a.repository not in ids:
+            raise not_found(code, f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
+        work = Path(place.works[ids.index(a.repository) if a.repository else 0])
+        folder = work / a.cwd if a.cwd else work
+        if not folder.is_dir():
+            raise not_found(code, f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
+        return place.home, work, folder
 
     def server(self, key: str, type: str) -> ServerView:
         """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition
@@ -981,29 +991,99 @@ class Cards:
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
+        if a.recipe and a.form != "server":
+            raise refused(
+                "RECIPE",
+                f"« {a.label} » est produit par sa recette : Debussy la lance et dépose ce qu'elle écrit, il ne se dépose pas à la main",
+            )
         interactive = self._interactive(a, interactive)
         if a.form == "link" and (files or not url.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
         if a.form not in ("link", "server") and (url.strip() or title.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
-        owner, added = f"card:{c.id}", []
-        with (
-            self._artifacts.prepare(
-                owner, declared_type(a), files, url=url, title=title, interactive=interactive, commit=commit, path=path
-            ) as ready,
-            self._lock,
-            self._store.transaction(),
-        ):
+        with self._artifacts.prepare(
+            f"card:{c.id}", declared_type(a), files, url=url, title=title, interactive=interactive, commit=commit, path=path
+        ) as ready:
+            return self._put(key, a, ready, caller)
+
+    def _put(
+        self, key: str, a: ArtifactTypeView, ready: Sequence[tuple[str, Any]], caller: Caller, made: Mapping[str, str] = {}
+    ) -> builtins.list[ArtifactView]:
+        """What a deposit prepared (`ready`) writes, in one transaction: a line of the journal and a row of the table each, or none. The one
+        write of a deposit, by hand (`deposit_set`) or by a recipe (`produce`, whose `made` the lines carry)."""
+        added = []
+        with self._lock, self._store.transaction():
             c = self._live(key)
             if a.form == "dag":  # `reopen` and `dropped` against the version current under the lock, not the one a send has just changed
                 lines, rows = self._journal(c.id)
                 for name, what in ready:
                     boxes.rewrites(rows, j.box_given(lines, rows), Artifact(0, "", caller, name, what))
             for name, what in ready:
-                e = self._journals.write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state))
+                e = self._journals.write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state, made))
                 assert e.id is not None  # written: placed
-                added.append(self._artifacts.add(owner, e.id, e.at, e.actor, e.text, what))
+                added.append(self._artifacts.add(f"card:{c.id}", e.id, e.at, e.actor, e.text, what))
         return j.artifacts([], {x.place: x for x in added}, Words(types=(a,)), self._names([caller]))
+
+    def recipe(self, key: str, type: str, caller: Caller = DIRECTOR) -> RecipeRun:
+        """What to submit to run the recipe of the artifact `type` (ADR 0099): its command with `{out}` replaced by a folder made for this
+        run in the card's worksite, out of the repository's tree (it does not dirty it, and goes with the card), the folder it runs in. The
+        queue is the CLI's to ask: the recipe takes minutes. Refused `RECIPE` on a type with no recipe or a server, which the Director
+        launches; `NO_BOARD`; not found without a worksite or a folder (`RECIPE_CWD`)."""
+        self._own(key, caller)
+        c, a = self._recipe_of(key, type)
+        home, _, folder = self._where(c, a, "RECIPE_CWD")
+        parent = Path(home) / RECIPES
+        parent.mkdir(parents=True, exist_ok=True)
+        out = tempfile.mkdtemp(prefix=f"{a.id}-", dir=parent)
+        return RecipeRun(recipe=a.recipe, label=a.label, argv=[w.replace("{out}", out) for w in a.run], cwd=str(folder), out=out)
+
+    def _recipe_of(self, key: str, type: str) -> tuple[CardEntry, ArtifactTypeView]:
+        """The live card and its artifact type `type`, which has a recipe and is captures or a file, read under the lock."""
+        with self._lock:
+            c = self._live(key)
+            if not c.board:
+                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de recette (son board en déclare les types)")
+            a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
+        if not a.recipe or a.form not in ("captures", "file"):
+            why = "c'est le Directeur qui le lance" if a.form == "server" else "il n'a pas de recette qui produise"
+            raise refused("RECIPE", f"« {a.label} » : {why}")
+        return c, a
+
+    def produce(self, key: str, type: str, job: int, caller: Caller = DIRECTOR) -> Produced:
+        """What the recipe of `type` wrote, deposited (ADR 0099): a version of the type at the commit Debussy reads of the tree now, with the
+        recipe and the job on its line. Checks, in order, each refused with nothing written: the job is one of the sessions of the card and
+        its delegations and has ended (`JOB`), with 0 (`FAILED`); its command is the recipe's as the board says it now, its `{out}` under the
+        card's recipes and its folder the recipe's (`MOVED`); the tree is read (`TREE`) and clean (`DIRTY`); then the form's checks, which
+        include the manifest's commit (`COMMIT`). Git and the media are read with the lock released."""
+        self._own(key, caller)
+        c, a = self._recipe_of(key, type)
+        _, jobs = self._work(self._reach(c.id).sessions)
+        ran = next((x for x in jobs if x.id == job), None)
+        if ran is None:
+            raise refused("JOB", f"carte {c.id} : pas de job {job} parmi ceux de ses sessions")
+        if not ran.ended:
+            raise refused("JOB", f"le job {job} n'est pas fini : attendez-le")
+        if ran.ending != "ok" or ran.code != 0:
+            raise refused("FAILED", f"le job {job} a échoué ({ran.ending}, code {ran.code}) : rien n'est déposé")
+        home, work, folder = self._where(c, a, "RECIPE_CWD")
+        out = d.recipe_out(a.run, ran.command)
+        if out is None or Path(out).parent != Path(home) / RECIPES or ran.cwd != str(folder):
+            raise refused("MOVED", f"le job {job} n'est pas la recette « {a.label} » telle que le board la dit : relancez-la")
+        found = self._worksite.tree(work)
+        if found is None:
+            raise not_found("TREE", f"{work} : git ne répond pas, rien à déposer")
+        if found.dirty:
+            raise refused("DIRTY", f"{work} a des modifications non commitées : commitez, puis relancez la recette")
+        made = {"recipe": a.recipe, "job": str(job), "commit": found.commit}
+        with self._artifacts.prepare(
+            f"card:{c.id}", declared_type(a), url="", title="", commit=found.commit if a.form == "captures" else "", folder=Path(out)
+        ) as ready:
+            added = self._put(key, a, ready, caller, made)
+            taken = {n for n, _ in ready}
+        with self._lock:
+            version = len({x.deposit.set for x in self._held(c.id).values() if x.deposit.type == a.id})
+        aside = sorted(f.name for f in Path(out).iterdir() if f.name not in taken and f.suffix != ".toml")
+        return Produced(type=a.id, version=version, commit=found.commit, recipe=a.recipe, job=job, artifacts=len(added), ignored=aside)
 
     def _held(self, card: int) -> dict[int, Artifact]:
         """What a card's deposits hold: their rows in the module Artefact's table, by place (ADR 0060). The lock held."""

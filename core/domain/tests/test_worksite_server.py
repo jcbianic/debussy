@@ -400,7 +400,7 @@ def test_a_server_on_the_loopback_is_up_and_checked_at_most_once_a_minute(sites,
     sites.stop("12")
 
 
-# ---- the delay a launch is given (`ready` of a recipe, ADR 0098)
+# ---- the delay a launch is given (`ready` of a recipe, ADR 0099)
 
 
 def test_a_server_given_more_time_is_still_starting_past_the_default_and_fails_past_its_own(tmp_path):

@@ -23,7 +23,7 @@ from typing import Any, Literal, NamedTuple, Protocol
 from urllib.parse import urlsplit
 
 from debussy.kernel.caller import Caller
-from debussy.kernel.errors import DomainError, invalid
+from debussy.kernel.errors import DomainError, invalid, refused
 from debussy.kernel.text import TITLE_MAX, checked_title
 
 FORMS = ("file", "questionnaire", "link", "captures", "prototype", "dag", "server")  # an artifact type's `form`
@@ -773,6 +773,23 @@ def manifest(text: str, files: Sequence[str]) -> tuple[str, tuple[tuple[str, Sho
             "shots", f"le fichier {loose[0]} n'est décrit par aucune capture : un dépôt de captures n'a que des captures et son manifeste"
         )
     return commit, shots
+
+
+def named_files(text: str) -> list[str]:
+    """The files a manifest's `[[shots]]` name, in its order; none when it does not read (`manifest` then says why)."""
+    try:
+        raw = tomllib.loads(text).get("shots", [])
+    except tomllib.TOMLDecodeError:
+        return []
+    return [x["file"] for x in raw if isinstance(raw, list) and isinstance(x, dict) and isinstance(x.get("file"), str)]
+
+
+def commit_read(given: str, declared: str) -> str:
+    """The commit captures are tied to when their depositor read it (`given`): a manifest that declares its own must say the same one,
+    the one a prefix of the other, else refused `COMMIT` (ADR 0099)."""
+    if not _REF.fullmatch(given) or (declared and not (given.startswith(declared) or declared.startswith(given))):
+        raise refused("COMMIT", f"le manifeste dit le commit {declared or given!r}, lu : {given!r}")
+    return given
 
 
 def _shot(x: dict[str, Any], at: str, files: Sequence[str]) -> tuple[str, Shot]:

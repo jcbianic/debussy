@@ -218,7 +218,7 @@ class ServerRunView(View):
 
 
 class RecipeUse(View):
-    """Where a recipe is cited (ADR 0098): the card type and the artifact type of it that name it, each with its label."""
+    """Where a recipe is cited (ADR 0099): the card type and the artifact type of it that name it, each with its label."""
 
     type: str
     type_label: str
@@ -227,7 +227,7 @@ class RecipeUse(View):
 
 
 class RecipeView(View):
-    """A recipe the board names (ADR 0098): `argv`, run without a shell in `cwd` of the work folder of `repository` (empty: the default
+    """A recipe the board names (ADR 0099): `argv`, run without a shell in `cwd` of the work folder of `repository` (empty: the default
     one), the seconds a server it launches has to answer (`ready`, 0: the default), and the artifact types that cite it, in the file's order."""
 
     id: str
@@ -369,7 +369,7 @@ class BoardView(View):
     steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
-    recipes: list[RecipeView] = []  # the commands it names, each with the types that cite it, in its file's order (ADR 0098)
+    recipes: list[RecipeView] = []  # the commands it names, each with the types that cite it, in its file's order (ADR 0099)
     watch: WatchView | None = None  # its task stewards (ADR 0046); None: it has none
     repositories: list[
         RepositoryView
