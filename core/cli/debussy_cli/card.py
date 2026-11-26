@@ -204,9 +204,11 @@ def split_lines(s: CardSplit, card: int) -> list[str]:
 
 def measure_lines(d: CardDetail) -> list[str]:
     """A card's measure as `card show` tells it (ADR 0070): a line per metric, in the fixed order, `card` (its delta) then `repo`, each
-    `absent` when the measure does not give it."""
+    `absent` when the measure does not give it, `unchanged` when it gives an empty reading (a structure that did not move)."""
 
     def reading(figures: list[Any] | None) -> str:
+        if figures == []:
+            return "unchanged"
         return "  ".join(f"{f.name} {f.value}" for f in figures) if figures else "absent"
 
     def named(files: list[str]) -> str:
