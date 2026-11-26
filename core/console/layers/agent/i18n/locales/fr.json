@@ -87,7 +87,16 @@
       "back": "Toutes les versions",
       "fingerprint": "Empreinte des instructions et des permissions",
       "born": "née {when}",
-      "missions": "{n} mission(s)"
+      "missions": "{n} mission(s)",
+      "skills": "Skills",
+      "allowed": "Outils permis",
+      "disallowed": "Jamais permis",
+      "none": "aucun",
+      "all": "tous",
+      "changes": "Ce qui a changé depuis la version précédente",
+      "first": "Première version : rien avant elle.",
+      "unchanged": "Rien n'a changé.",
+      "missionsTitle": "Missions nées de cette version"
     },
     "col": {
       "agent": "Agent",

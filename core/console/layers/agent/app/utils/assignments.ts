@@ -50,7 +50,7 @@ export const lineDiff = (before: string, after: string): { kind: "same" | "del" 
   const out: { kind: "same" | "del" | "add"; text: string }[] = [];
   let i = 0, j = 0;
   while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) out.push({ kind: "same", text: a[i++]! }), j++;
+    if (i < a.length && j < b.length && a[i] === b[j]) { out.push({ kind: "same", text: a[i++]! }); j++; }
     else if (j < b.length && (i === a.length || lcs[i]![j + 1]! >= lcs[i + 1]![j]!)) out.push({ kind: "add", text: b[j++]! });
     else out.push({ kind: "del", text: a[i++]! });
   }

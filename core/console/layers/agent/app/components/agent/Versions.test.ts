@@ -16,7 +16,10 @@ test("each version shows its number, when it was first born, its assignments alw
 });
 
 const mission = (id: number) => ({ id, key: `assignment:${id}`, name: `lead-${id}`, role: "lead", owner: "ticket:7", owner_name: "ticket:7", requester: "", requester_name: "", title: "", model: "", effort: "", cwd: "", born_at: "2026-11-09T10:00:00Z", current: { id: `id-000${id}`, name: `lead-${id}`, status: "done", started_at: "2026-11-09T10:00:00Z", archived: false }, sessions: 1, cost_usd: 0.1, archived: false, version: 2 });
-const both = [version({ number: 2, declared: true, assignments: 3, cost_usd: 0.5, fingerprint: "a599e7d3c121" }), version({})];
+const both = [
+  version({ number: 2, declared: true, assignments: 3, cost_usd: 0.5, fingerprint: "a599e7d3c121", instructions: "Tu mènes.\nTu relis.", skills: ["tdd"], allowed_tools: ["Read"], disallowed_tools: null }),
+  version({ instructions: "Tu mènes.\nTu rends compte.", skills: ["review"], allowed_tools: null, disallowed_tools: ["WebFetch"] }),
+];
 const detail = { versions: both, open: 2, at: { page: 1, size: 50 } };
 
 test("a version of the list opens on a click on its row", async () => {
@@ -56,4 +59,37 @@ test("each row of the list ends on a chevron that says it opens, with no label i
   for (const row of rows) assert.ok(row.querySelector("td:last-child [data-test=version-open]"), "a chevron ends the row");
   assert.equal(find("thead th:last-child")!.textContent!.trim(), "");
   assert.equal(findAll("[data-test=version-open]").length, rows.length);
+});
+
+test("the open version reads its instructions and its permissions", async () => {
+  const { find } = await mount(Versions, { ...detail, missions: { assignments: [], total: 0 } });
+  const text = find("[data-test=version-instructions]")!.textContent!;
+  assert.match(text, /Tu mènes\./);
+  assert.match(text, /Tu relis\./);
+  const perms = find("[data-test=version-permissions]")!.textContent!;
+  assert.match(perms, /tdd/);
+  assert.match(perms, /Read/);
+});
+
+test("it says what changed since the previous version: lines removed and added, permissions gained and lost", async () => {
+  const { find, findAll } = await mount(Versions, { ...detail, missions: { assignments: [], total: 0 } });
+  assert.deepEqual(findAll("[data-test=version-diff] [data-kind=del]").map((l) => l.textContent!.trim()), ["Tu rends compte."]);
+  assert.deepEqual(findAll("[data-test=version-diff] [data-kind=add]").map((l) => l.textContent!.trim()), ["Tu relis."]);
+  const changes = find("[data-test=version-changes]")!.textContent!;
+  assert.match(changes, /tdd/);   // skills gained
+  assert.match(changes, /review/);   // and lost
+  assert.match(changes, /WebFetch/);
+});
+
+test("the first version has nothing before it to differ from", async () => {
+  const { find } = await mount(Versions, { versions: both, open: 1, at: detail.at, missions: { assignments: [], total: 0 } });
+  assert.match(find("[data-test=version-changes]")!.textContent!, /première version/i);
+  assert.equal(find("[data-test=version-diff]"), null);
+});
+
+test("the missions of the version come under the instructions, folded", async () => {
+  const { find } = await mount(Versions, { ...detail, missions: { assignments: [mission(8)], total: 1 } });
+  const fold = find("[data-test=version-missions]")!;
+  assert.ok(fold, "a fold of the missions");
+  assert.equal(fold.getAttribute("data-open"), null);
 });

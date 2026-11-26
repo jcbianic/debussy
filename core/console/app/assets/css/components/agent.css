@@ -316,3 +316,17 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 /* The versions' list: a row opens its version; its chevron ends it, and the row lights up under the pointer. */
 .agent-versions tbody tr:hover td { background: var(--sk-surface); }
 .agent-versions .agent-version__open { width: 1%; text-align: right; color: var(--sk-ink2); }
+.version-content { display: flex; flex-direction: column; gap: 12px; margin: 12px 0; }
+.version-content__perms { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+.version-content__perms dt { color: var(--sk-ink2); }
+.version-content__perms dd { margin: 0; }
+.version-content__title { margin: 8px 0 0; }
+.version-content__diff { margin: 0; padding: 8px 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); font-family: var(--sk-font-mono); font-size: 12px; white-space: pre-wrap; }
+.version-content__diff span { display: block; color: var(--sk-ink2); }
+.version-content [data-kind="add"] { color: var(--sk-ok); }
+.version-content [data-kind="del"] { color: var(--sk-bad); }
+.version-content__moves { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.version-content__moves span { margin-left: 8px; }
+.version-content__diff [data-kind="add"]::before { content: "+ "; }
+.version-content__diff [data-kind="del"]::before { content: "- "; }
+.version-content__diff [data-kind="same"]::before { content: "  "; white-space: pre; }

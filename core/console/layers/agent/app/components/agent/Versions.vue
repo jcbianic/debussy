@@ -23,6 +23,8 @@ const COLUMNS = computed<TableColumn[]>(() => [
 const rowAttrs = () => ({ "data-test": "agent-version" });
 const { shortTime } = useFormat();
 const opened = computed(() => props.versions.find((v) => v.number === props.open));
+const before = computed(() => props.versions.find((v) => v.number === (props.open ?? 0) - 1));
+const folded = ref(false);   // the missions of the version, folded under its content
 const bounds = computed(() => pageBounds(props.missions?.total ?? 0, props.at.page, props.at.size));
 </script>
 
@@ -39,13 +41,16 @@ const bounds = computed(() => pageBounds(props.missions?.total ?? 0, props.at.pa
       <span>{{ $t('agent.version.missions', { n: opened.assignments }) }}</span>
       <span>{{ usd(opened.cost_usd) }}</span>
     </BaseMeta>
-    <template v-if="missions">
-      <AgentTable :assignments="missions.assignments" :owners="owners" version />
-      <BasePager :page="bounds.page" :pages="bounds.pages" :from="bounds.from" :to="bounds.to" :total="missions.total" :size="at.size" :sizes="PAGE_SIZES"
-                 @page="$emit('page', $event)" @size="$emit('size', $event)" />
-    </template>
-    <BaseNotice v-else-if="error" tone="bad" icon="i-lucide-unplug" data-test="missions-unreadable">{{ $t('agent.missions.unreadable') }}</BaseNotice>
-    <AgentSkeleton v-else data-test="missions-skeleton" />
+    <AgentVersionContent :version="opened" :before="before" />
+    <BaseFold v-model:open="folded" name="version-missions" :title="$t('agent.version.missionsTitle')" icon="i-lucide-list-checks" :count="opened.assignments">
+      <template v-if="missions">
+        <AgentTable :assignments="missions.assignments" :owners="owners" version />
+        <BasePager :page="bounds.page" :pages="bounds.pages" :from="bounds.from" :to="bounds.to" :total="missions.total" :size="at.size" :sizes="PAGE_SIZES"
+                   @page="$emit('page', $event)" @size="$emit('size', $event)" />
+      </template>
+      <BaseNotice v-else-if="error" tone="bad" icon="i-lucide-unplug" data-test="missions-unreadable">{{ $t('agent.missions.unreadable') }}</BaseNotice>
+      <AgentSkeleton v-else data-test="missions-skeleton" />
+    </BaseFold>
   </section>
   <BaseTable v-else :rows="versions" :columns="COLUMNS" :row-key="(v) => v.number" :row-attrs="rowAttrs" selectable class="agent-versions" data-test="agent-versions" @select="$emit('open', $event.number)">
     <template #cell-number="{ row }">
