@@ -14,7 +14,7 @@
 .empty { padding: 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
 
 /* BaseSegmented: one choice among a few options, as joined buttons. Wider than its place, it scrolls along (the chosen option is brought into view). */
-.segmented { display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: thin; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; }
+.segmented { display: inline-flex; max-width: 100%; scrollbar-width: thin; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); overflow: auto hidden; }
 .segmented button { flex: none; white-space: nowrap; padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
 .segmented__dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--sk-bad); vertical-align: 1px; }
 .segmented__tag { margin-left: 6px; font-size: 11px; opacity: .7; }
