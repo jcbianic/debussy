@@ -23,3 +23,11 @@ test("an option without an icon is drawn as before: its label and nothing else",
   assert.equal(plain.children.length, 0);
   assert.equal(plain.getAttribute("aria-pressed"), "true");
 });
+
+test("an option with an alert draws a dot, hidden from screen readers, and says its text to them", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "a", options: [{ id: "a", label: "Skills" }, { id: "b", label: "Connecteurs", alert: "2 à régler" }], label: "Vues" });
+  const [plain, alerted] = findAll("button");
+  assert.equal(alerted!.querySelector(".segmented__dot")!.getAttribute("aria-hidden"), "true");
+  assert.equal(alerted!.querySelector(".sr-only")!.textContent!.trim(), "2 à régler");
+  assert.equal(plain!.querySelector(".segmented__dot"), null);
+});

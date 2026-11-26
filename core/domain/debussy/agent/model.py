@@ -684,3 +684,46 @@ def connectors(declared: Sequence[str] | None, defined: set[str], unreadable: st
 
 def _worst(lines: Sequence[Connector]) -> list[Connector]:
     return sorted(lines, key=lambda c: (WORST_FIRST.index(c.state), c.server))
+
+
+@dataclass(frozen=True)
+class Trouble:
+    """A server that is a problem, and the agents it is a problem for (ids, sorted), for the instance's attention."""
+
+    server: str
+    status: str
+    agents: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Troubles:
+    """What is wrong with the connectors of a whole instance, `connectors` applied to each agent: the servers `failed`, `undeclared` (a
+    leak) and `undefined`, the agents `unrestricted` (no key `mcp`, on a harness that has the account's connectors) and why `mcp.toml`
+    is `unreadable` when it leaves a named server undefined."""
+
+    failed: list[Trouble]
+    undeclared: list[Trouble]
+    undefined: list[Trouble]
+    unrestricted: list[str]
+    unreadable: str
+
+
+def troubles(states: Mapping[str, Connectors], unreadable: str) -> Troubles:
+    """The problems of `states`, the connectors of each agent by id. One trouble per server and kind; Vibe reads nothing, so it has none."""
+    found: dict[str, dict[str, list[str]]] = {"failed": {}, "undeclared": {}, "undefined": {}}
+    said: dict[str, str] = {}  # what `init` said of a server, `needs-auth` first: it is the one that asks the Director for a login
+    for id in sorted(states):
+        c = states[id]
+        for x in (*c.lines, *c.leaks):
+            if x.state in found:
+                found[x.state].setdefault(x.server, []).append(id)
+                if x.status and said.get(x.server) != "needs-auth":
+                    said[x.server] = x.status
+    out = {k: [Trouble(s, said.get(s, k) if k == "failed" else k, tuple(a)) for s, a in sorted(v.items())] for k, v in found.items()}
+    return Troubles(
+        out["failed"],
+        out["undeclared"],
+        out["undefined"],
+        [id for id in sorted(states) if states[id].declared is None and states[id].harness != "vibe"],
+        unreadable if out["undefined"] else "",
+    )

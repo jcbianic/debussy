@@ -29,14 +29,14 @@ test("its view is in the URL: its assignments by default, its instructions or it
   assert.equal(agentTab({ view: "autre" }), "assignments");
   assert.deepEqual(agentTabQuery("assignments"), {});
   assert.deepEqual(agentTabQuery("versions"), { view: "versions" });
-  assert.deepEqual(agentTabs(3, 2, 1, 5, 6, 7, FR_TONGUE).map((t) => [t.id, t.label]), [
-    ["assignments", "Missions · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["skills", "Skills · 6"], ["documents", "Documents · 7"], ["costs", "Coûts"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
+  assert.deepEqual(agentTabs(3, 2, 1, 5, 6, 7, { count: "4", problems: 0 }, FR_TONGUE).map((t) => [t.id, t.label]), [
+    ["assignments", "Missions · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["skills", "Skills · 6"], ["connectors", "Connecteurs · 4"], ["documents", "Documents · 7"], ["costs", "Coûts"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
   ]);
 });
 
 test("a command per view, each showing it, and one that opens « Apprendre de ses missions »", () => {
   assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [
-    ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.skills", ["k"]], ["agent.documents", ["m"]], ["agent.costs", ["c"]], ["agent.window.7", ["w 7"]], ["agent.window.30", ["w 3"]],
+    ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.skills", ["k"]], ["agent.connectors", ["n"]], ["agent.documents", ["m"]], ["agent.costs", ["c"]], ["agent.window.7", ["w 7"]], ["agent.window.30", ["w 3"]],
     ["agent.window.90", ["w 9"]], ["agent.window.all", ["w a"]], ["agent.comparison", ["o"]], ["agent.instructions", ["i"]],
     ["agent.learn", ["l"]],
   ]);
@@ -109,4 +109,12 @@ test("a conversation's place is « instance » for the Director's own, the name 
   assert.equal(agentPlace("director", {}, FR_TONGUE), "instance");
   assert.equal(agentPlace("site:b", { "site:b": "Deux" }, FR_TONGUE), "Deux");
   assert.equal(agentPlace("site:c", { "site:b": "Deux" }, FR_TONGUE), "site:c");
+});
+
+test("the Connecteurs tab warns, for sight and for screen readers, only when something is to settle", () => {
+  const tab = (problems: number) => agentTabs(0, 0, 0, 0, 0, 0, { count: "compte", problems }, FR_TONGUE).find((t) => t.id === "connectors")!;
+  assert.equal(tab(0).alert, undefined);
+  assert.equal(tab(2).alert, "2 à régler");
+  assert.equal(tab(0).label, "Connecteurs · compte");
+  assert.equal(agentTab({ view: "connectors" }), "connectors");
 });

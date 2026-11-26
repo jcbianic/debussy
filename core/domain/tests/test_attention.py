@@ -7,7 +7,7 @@ import pytest
 
 from debussy import instance
 from debussy.account import Closed
-from debussy.agent import AvatarView, Miscast, PersonaView, Unfilled
+from debussy.agent import AgentLink, AvatarView, ConnectorTrouble, ConnectorTroubles, Miscast, PersonaView, Unfilled
 from debussy.instance.attention import Attention, attention
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
@@ -502,3 +502,67 @@ def test_the_quota_line_comes_after_the_session_failures_and_before_the_budget()
     )
     assert [a.kind for a in out][:3] == ["quota", "paused", "budget"]
     assert "pace" not in [a.kind for a in out]
+
+
+# the connectors (card 185, T3b): a line a kind of problem, naming the agents, gone once the problem is
+
+
+def waits_with(connectors):
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    return attention(
+        instance=i,
+        updatable=False,
+        problem="",
+        changed=[],
+        sessions=[],
+        cycle=Phase(),
+        paused=False,
+        budget_held=False,
+        budget_recomputed=False,
+        queue_held="",
+        update=None,
+        connectors=connectors,
+    )
+
+
+def test_each_kind_of_connector_problem_is_one_line_with_its_tone_and_its_agents():
+    lead, scout = AgentLink(id="lead", name="Lead"), AgentLink(id="scout", name="Scout")
+    t = ConnectorTroubles(
+        failed=[ConnectorTrouble(server="github", status="needs-auth", agents=[lead, scout])],
+        undeclared=[ConnectorTrouble(server="claude_ai_Gmail", status="undeclared", agents=[lead])],
+        undefined=[ConnectorTrouble(server="ghost", status="undefined", agents=[scout])],
+        unrestricted=[lead, scout],
+        unreadable="mcp.toml : cassé",
+    )
+    got = waits_with(t)
+    assert [(a.kind, a.tone) for a in got] == [
+        ("mcp_failed", "bad"),
+        ("mcp_undeclared", "bad"),
+        ("mcp_undefined", "warn"),
+        ("no_session", "info"),
+        ("mcp_unrestricted", "info"),
+    ]
+    failed, undeclared, undefined, _, unrestricted = got
+    assert [(c.server, c.status, [x.id for x in c.agents]) for c in failed.connectors] == [("github", "needs-auth", ["lead", "scout"])]
+    assert undeclared.connectors[0].server == "claude_ai_Gmail"
+    assert (undefined.why, undefined.connectors[0].server) == ("mcp.toml : cassé", "ghost")
+    assert (unrestricted.act, unrestricted.count, [x.id for x in unrestricted.agents]) == ("agents", 2, ["lead", "scout"])
+
+
+def test_no_connector_problem_no_line():
+    assert [a.kind for a in waits_with(ConnectorTroubles())] == ["no_session"]
+
+
+def test_the_connector_lines_come_and_go_with_the_problems(world, demo, tmp_path):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "agents" / "lead.toml").write_text('mcp = ["ghost"]\n')
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    assert kinds(k) == ["mcp_undefined"]
+    (root / "mcp.toml").write_text('[ghost]\ncommand = "x"\n')
+    assert kinds(k) == []
+    (root / "agents" / "lead.toml").write_text("")
+    assert kinds(k) == ["mcp_unrestricted"]
+    (root / "agents" / "lead.toml").write_text("mcp = []\n")
+    assert kinds(k) == []

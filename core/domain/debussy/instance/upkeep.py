@@ -60,6 +60,7 @@ from debussy.agent import (
     Attachment,
     AvatarView,
     Birth,
+    ConnectorTroubles,
     Miscast,
     PersonaView,
     Unfilled,
@@ -237,6 +238,10 @@ class Upkeep:
     def miscast(self) -> Miscast:
         """What is wrong in the instance's cast (what the attention says, one line)."""
         return self._agents.miscast()
+
+    def connectors(self) -> ConnectorTroubles:
+        """What is wrong with the agents' MCP connectors (what the attention says, a line a kind of problem)."""
+        return self._agents.connector_troubles()
 
     def state(self) -> UpkeepState:
         st = UpkeepState(

@@ -11,6 +11,9 @@
         quota           bad    the quota is closed: a window Claude Code refused    —
                                has not started again (`window`, `until`: "" no end known, `count`: the cards
                                waiting in line for it); replaces `pace`
+        mcp_failed      bad    a connector failed in the last run that judged it (`connectors`, with the agents it   —
+                               failed for; `status` `needs-auth`: the Director's login to make)
+        mcp_undeclared  bad    a connector seen in the last strict run of an agent that did not name it: a leak     —
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         budget          warn   the sessions' budget is reached: nothing starts  —
         pace            warn   the quota's pace holds what would start (`why`)    —
@@ -18,6 +21,8 @@
                                sessions' cumulative, for one period
         queue_held      warn   the line of long commands is held: the Director's   —
                                pause or the machine
+        mcp_undefined   warn   agents name connectors `mcp.toml` does not define (`why`: why it reads none, if it    —
+                               does not read)
         no_product      warn   the instance has no Product                     start
         behind          warn   a newer Debussy is there to take                update (from a checkout, or pinned on a tag)
         changed         info   the file says something else than what runs     restart
@@ -28,6 +33,7 @@
         miscast         info   the cast (`cast.toml`) is wrong: a line of an agent    —
                                gone, a persona with no file, one two agents hold, a
                                file that does not read (the personas in `names`, the reading error in `why`; ADR 0096)
+        mcp_unrestricted info  agents with no key `mcp` still get the account's connectors (`agents`, `count`)  agents (the table of agents)
 
 An empty list: nothing waits. An attention carries facts, not sentences: the console words it in the reader's language from the `kind`
 and the facts (`why` is the one text, written by another module, shown as it comes: a reading error, the cycle's `why`, the reason
@@ -41,7 +47,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from debussy.account import Closed
-from debussy.agent import AvatarView, Miscast, PersonaView, Unfilled
+from debussy.agent import AgentLink, AvatarView, ConnectorTrouble, ConnectorTroubles, Miscast, PersonaView, Unfilled
 from debussy.kernel.instance import Instance, Ports
 from debussy.kernel.views import View
 
@@ -57,7 +63,7 @@ FIELDS = ("id", "name", "version", "icon", "language", "product", "ports", "stew
 # a brick is wired (`product`, `channel`, `ports`, the Instance Steward's post) or name the instance's state (`id`): a restart applies them
 HOT = ("name", "version", "icon", "language")
 
-Act = Literal["", "restart", "update", "start", "open", "library"]
+Act = Literal["", "restart", "update", "start", "open", "library", "agents"]
 
 
 class Change(View):
@@ -88,6 +94,10 @@ class Attention(View):
         "unfilled",
         "template_changed",
         "miscast",
+        "mcp_failed",
+        "mcp_undeclared",
+        "mcp_undefined",
+        "mcp_unrestricted",
     ]
     tone: Literal["bad", "warn", "info"]
     act: Act = ""
@@ -110,6 +120,10 @@ class Attention(View):
     )  # template_changed: the avatars' file names and the personas' words; miscast: the personas in cause (words, never an id); miscast: the personas in cause
     window: str = ""  # quota: the window that reopens last (five_hour, seven_day…)
     until: str = ""  # quota: when it does; "" no end is known
+    connectors: list[ConnectorTrouble] = Field(
+        default_factory=list
+    )  # mcp_failed, mcp_undeclared, mcp_undefined: the servers, each with its agents
+    agents: list[AgentLink] = Field(default_factory=list)  # mcp_unrestricted: the agents that name no connector (`count` of them)
     ledger: int = 0  # ledger_mismatch: the ledger's version, and the version this code reads
     reads: int = 0
 
@@ -189,6 +203,7 @@ def attention(
     pace_held: str = "",
     closed: Closed | None = None,
     queued: int = 0,
+    connectors: ConnectorTroubles | None = None,
 ) -> list[Attention]:
     if instance is None:
         return []
@@ -213,6 +228,11 @@ def attention(
         )
     if closed is not None:  # the quota's reason is what `pace_held` then says: one line, not two
         out.append(Attention(kind="quota", tone="bad", window=closed.kind, until=closed.until, count=queued))
+    c = connectors or ConnectorTroubles()
+    if c.failed:
+        out.append(Attention(kind="mcp_failed", tone="bad", connectors=c.failed))
+    if c.undeclared:
+        out.append(Attention(kind="mcp_undeclared", tone="bad", connectors=c.undeclared))
     if paused:
         out.append(Attention(kind="paused", tone="warn"))
     if budget_held:
@@ -223,6 +243,8 @@ def attention(
         out.append(Attention(kind="budget_recomputed", tone="warn"))
     if queue_held:
         out.append(Attention(kind="queue_held", tone="warn", why=queue_held))
+    if c.undefined:
+        out.append(Attention(kind="mcp_undefined", tone="warn", connectors=c.undefined, why=c.unreadable))
     if instance.product is None:
         out.append(Attention(kind="no_product", tone="warn", act="start"))
     if update is not None and update.behind:
@@ -238,4 +260,6 @@ def attention(
     if miscast is not None and not miscast.empty:
         words = sorted({*miscast.orphans, *miscast.unknown, *miscast.doubles})
         out.append(Attention(kind="miscast", tone="info", names=words, why=miscast.unreadable))
+    if c.unrestricted:
+        out.append(Attention(kind="mcp_unrestricted", tone="info", act="agents", count=len(c.unrestricted), agents=c.unrestricted))
     return out

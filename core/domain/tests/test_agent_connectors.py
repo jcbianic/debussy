@@ -118,3 +118,80 @@ def test_the_page_carries_the_connectors(world):
     assert [(x.server, x.state) for x in c.lines] == [("github", "connected")]
     assert [x.server for x in c.leaks] == ["claude_ai_Gmail"]
     assert c.harness == "claude" and c.problems == 1
+
+
+# what the instance's attention says of them: one rule applied to every agent
+
+
+def team(world, files, mcp=None):
+    """An instance with these agent files (`{id: toml}`) and `mcp.toml`; its Assignments."""
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    for id, text in files.items():
+        (root / "agents" / f"{id}.toml").write_text(text)
+    if mcp is not None:
+        (root / "mcp.toml").write_text(mcp)
+    return root, Assignments(world.ledger, world.sessions, ids=world.registry, agents=root / "agents")
+
+
+def run_of(world, a, role, servers, text="Commence."):
+    a.tell(AssignmentTell(name=f"{role}-7", text=text, birth=Birth(role=role, owner="ticket:7", cwd="/w", brief="Tu mènes.")))
+    run = world.agent.launches[-1][0].run
+    world.agent.init(run, servers=servers)
+    world.agent.finish(run, result="ok")
+    world.sessions.sweep()
+
+
+def ids(links):
+    return [x.id for x in links]
+
+
+def test_a_failed_server_names_its_agents_and_goes_with_a_connected_run(world):
+    _, a = team(world, {"lead": 'mcp = ["github"]\n', "scout": 'mcp = ["github"]\n'}, '[github]\ncommand = "npx"\n')
+    assert a.connector_troubles().failed == []
+    run_of(world, a, "lead", (("github", "needs-auth"),))
+    (t,) = a.connector_troubles().failed
+    assert (t.server, t.status, t.remote, ids(t.agents)) == ("github", "needs-auth", False, ["lead"])
+    run_of(world, a, "scout", (("github", "failed"),))
+    (t,) = a.connector_troubles().failed
+    assert ids(t.agents) == ["lead", "scout"]
+    run_of(world, a, "lead", (("github", "connected"),), "Encore.")
+    run_of(world, a, "scout", (("github", "connected"),), "Encore.")
+    assert a.connector_troubles().failed == []
+
+
+def test_an_undefined_server_goes_when_it_is_defined(world):
+    root, a = team(world, {"lead": 'mcp = ["github", "ghost"]\n'}, '[github]\ncommand = "npx"\n')
+    t = a.connector_troubles()
+    assert [(x.server, x.status, ids(x.agents)) for x in t.undefined] == [("ghost", "undefined", ["lead"])]
+    assert t.unreadable == ""
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\n[ghost]\ncommand = "x"\n')
+    assert a.connector_troubles().undefined == []
+
+
+def test_an_unreadable_file_leaves_every_named_server_undefined_and_says_why(world):
+    _, a = team(world, {"lead": 'mcp = ["github"]\n'}, "[github\n")
+    t = a.connector_troubles()
+    assert [x.server for x in t.undefined] == ["github"] and t.unreadable.startswith("mcp.toml")
+
+
+def test_a_leak_goes_with_a_clean_strict_run(world):
+    _, a = team(world, {"lead": 'mcp = ["github"]\n'}, '[github]\ncommand = "npx"\n')
+    run_of(world, a, "lead", (("github", "connected"), ("claude.ai Gmail", "connected")))
+    (t,) = a.connector_troubles().undeclared
+    assert (t.server, ids(t.agents)) == ("claude_ai_Gmail", ["lead"])
+    run_of(world, a, "lead", (("github", "connected"),), "Encore.")
+    assert a.connector_troubles().undeclared == []
+
+
+def test_agents_with_no_key_are_counted_and_the_key_lowers_the_count(world):
+    root, a = team(world, {"lead": "", "scout": "", "poet": 'harness = "vibe"\n', "tight": "mcp = []\n"})
+    assert ids(a.connector_troubles().unrestricted) == ["lead", "scout"]  # Vibe has no account's connectors to restrict
+    (root / "agents" / "scout.toml").write_text("mcp = []\n")
+    assert ids(a.connector_troubles().unrestricted) == ["lead"]
+
+
+def test_vibe_has_no_trouble(world):
+    _, a = team(world, {"poet": 'harness = "vibe"\nmcp = ["ghost"]\n'}, "")
+    t = a.connector_troubles()
+    assert (t.failed, t.undeclared, t.undefined, t.unrestricted) == ([], [], [], [])

@@ -87,6 +87,7 @@ from debussy.agent.views import (
     AgentCounts,
     AgentCreated,
     AgentDetail,
+    AgentLink,
     AgentListing,
     AgentMerge,
     AgentPersona,
@@ -101,6 +102,8 @@ from debussy.agent.views import (
     Birth,
     ComparedAgent,
     ComparedVersion,
+    ConnectorTrouble,
+    ConnectorTroubles,
     CostDay,
     DelegatedCosts,
     Delegation,
@@ -880,6 +883,31 @@ class Assignments:
         declared = mine.mcp if mine is not None and not error else None
         harness = (mine.harness if mine is not None and not error else None) or "claude"
         return AgentConnectors.of(d.connectors(declared, set(defined), unreadable, harness, seen), names)
+
+    def connector_troubles(self) -> ConnectorTroubles:
+        """What is wrong with the connectors of the instance's agents, `model.connectors` applied to each agent it declares (`model.troubles`):
+        what the instance's attention says, one line a kind. A read of the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
+        known = self._organisation(set())
+        defined, unreadable = self._connectors.read()
+        states = {}
+        for id, (mine, error) in known.declared.items():
+            if mine is not None and not error:
+                seen = self._sessions.servers_seen(role=id)
+                states[id] = d.connectors(mine.mcp, set(defined), unreadable, mine.harness or "claude", seen)
+        found = d.troubles(states, unreadable)
+        links = lambda ids: [AgentLink(id=i, name=known.names[i]) for i in ids]  # noqa: E731
+        remote = {n for n, s in defined.items() if s.url}
+
+        def shown(ts: list[d.Trouble]) -> list[ConnectorTrouble]:
+            return [ConnectorTrouble(server=t.server, status=t.status, remote=t.server in remote, agents=links(t.agents)) for t in ts]
+
+        return ConnectorTroubles(
+            failed=shown(found.failed),
+            undeclared=shown(found.undeclared),
+            undefined=shown(found.undefined),
+            unrestricted=links(found.unrestricted),
+            unreadable=found.unreadable,
+        )
 
     def agent_assignments(self, id: str, among: str = "own", limit: int = 50, offset: int = 0) -> AgentAssignments:
         """A page of the assignments of the agent `id`, newest first, with `total`, how many there are: `among` says which, `own` the ones

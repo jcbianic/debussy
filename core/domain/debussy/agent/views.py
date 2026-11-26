@@ -714,6 +714,28 @@ class AgentConnectors(View):
         return cls.model_validate(c).model_copy(update={"lines": [line(x) for x in c.lines], "leaks": [line(x) for x in c.leaks]})
 
 
+class ConnectorTrouble(View):
+    """A connector that is a problem for some agents, for the instance's attention (ADR 0098): its `server`, its `status` (what
+    `init` said: `failed`, `needs-auth`; `undefined`, `undeclared`), whether it is `remote` (a `url`: it is told apart by its login) and the
+    `agents` it is a problem for, each a link."""
+
+    server: str
+    status: str
+    remote: bool = False
+    agents: list[AgentLink] = []
+
+
+class ConnectorTroubles(View):
+    """What the instance's attention says of the connectors, one list per kind of problem: `failed`, `undeclared`, `undefined`,
+    `unrestricted` (the agents that still get the account's connectors), and `unreadable`, why `mcp.toml` defines nothing."""
+
+    failed: list[ConnectorTrouble] = []
+    undeclared: list[ConnectorTrouble] = []
+    undefined: list[ConnectorTrouble] = []
+    unrestricted: list[AgentLink] = []
+    unreadable: str = ""
+
+
 class AgentDetail(View):
     """One agent: its identity as the instance declares it and its versions, newest first; its assignments are paged apart
     (`Assignments.agent_assignments`), `counts` says how many each tab holds. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
