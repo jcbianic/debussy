@@ -736,7 +736,8 @@
       "upcomingNone": "Rien à venir connu : la prochaine entrée.",
       "upcomingNoneKeeper": "Les cartes à dire n'ont pas encore de steward.",
       "handled": "Traitées",
-      "handledNone": "Aucune carte traitée encore."
+      "handledNone": "Aucune carte traitée encore.",
+      "handledElsewhere": "Les cartes traitées sont rangées par relève, plus haut"
     },
     "keepers": {
       "off": "suspendu avec le poste",
@@ -858,6 +859,18 @@
       "empty": "Aucune session en cours sur ce board",
       "write": "Lui écrire",
       "elsewhere": "{n} autre ailleurs | {n} autres ailleurs"
+    },
+    "reliefs": {
+      "title": "Relèves",
+      "unknown": "Relève inconnue",
+      "cards": "{n} carte | {n} cartes",
+      "from": "reçue de #{n}",
+      "to": "passée à #{n}",
+      "none": "Aucune session encore.",
+      "noneHint": "Chaque session s'ajoutera ici, en haut, avec ses cartes : la naissance, puis une relève à chaque seuil de contexte, échec ou décision du Directeur.",
+      "unknownHint": "traitées avant que les relèves ne soient notées",
+      "older": "{n} relève plus ancienne | {n} relèves plus anciennes",
+      "out": "{n} relève hors de la fenêtre des 20 dernières cartes | {n} relèves hors de la fenêtre des 20 dernières cartes"
     }
   }
 }

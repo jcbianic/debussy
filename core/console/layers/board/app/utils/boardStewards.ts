@@ -6,7 +6,7 @@ import type { Tone } from "~/utils/tone";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { boardUntilText } from "./boards.ts";
-import { lasting } from "../../../../app/utils/format.ts";
+import { dayOf, hour, lasting } from "../../../../app/utils/format.ts";
 
 /** A steward the board declares and where it is: its post, its status, the cards told to it (`kind` `task`: the guard; `stage`: a state's). */
 export type BoardStewardState = Schemas["StewardState"];
@@ -15,6 +15,7 @@ export type BoardStewards = Schemas["Stewards"];
 
 export type BoardKeeper = Schemas["Keeper"];
 export type BoardHandled = Schemas["Handled"];
+export type BoardReliefOf = Schemas["debussy__card__views__Relief"];
 
 /** The two views of a steward's panel: what it does, or the conversation with it. */
 export type BoardStewardsView = "activity" | "talk";
@@ -125,7 +126,7 @@ export function boardQueue(m: BoardStewardState, keeper: string, now: number, la
     card: c.card, title: c.title, sub: held ? t("board.stewards.queue.held") : (m.kind === "task" ? t("board.stewards.queue.stalledFor", { span: lasting((now - Date.parse(c.since)) / 1000, tongue) }) : t("board.stewards.queue.inStateFor", { span: lasting((now - Date.parse(c.since)) / 1000, tongue) })),
     tone: held ? "warn" : "active", label: held ? t("board.stewards.queue.holding") : boardUntilText(c.at, now, tongue), outline: true, due: c.at,
   }));
-  const handled = m.handled.filter((h) => mine(h.keeper)).map((h): BoardQueueRow => {
+  const handled = m.kind === "stage" ? [] : m.handled.filter((h) => mine(h.keeper)).map((h): BoardQueueRow => {
     const issue = boardIssue(h, label, tongue);
     return { card: h.card, title: h.title, sub: `${t("board.stewards.queue.toldAt", { at: boardClock(h.at) })}${m.kind === "task" && !keeper && h.keeper ? ` · ${h.keeper}` : ""}`, tone: issue.tone, label: issue.label, outline: false };
   });
@@ -161,3 +162,54 @@ export const boardDueSoon = (m: BoardStewardState, now: number): BoardStewardCar
 
 /** The last relief of a post, said in « Maintenant » while its panel is open: the keeper relieved, when, its former session's name and the reason it was told. */
 export interface BoardRelief { keeper: string; at: string; from: string; reason: string }
+
+/** The mark of a card under its relief: `passed` on to the next one, `done` (left forward), `back` (left backward), `working` (still in the state under a relief alive), else `stayed` (the card stayed there, or left for a state the board no longer declares). */
+export type BoardReliefMarkId = "passed" | "done" | "back" | "working" | "stayed";
+export function boardReliefMark(h: BoardHandled, live: boolean): BoardReliefMarkId {
+  if (h.passed_to) return "passed";
+  if (h.outcome === "left" && h.way === "forward") return "done";
+  if (h.outcome === "left" && h.way === "back") return "back";
+  return h.outcome === "still" && live ? "working" : "stayed";
+}
+
+/** What a card's chip says on hover: « n° 7 « Titre » · a quitté → Fait · dite à 14:05 » (the time in the reader's zone). */
+export function boardReliefChipTitle(h: BoardHandled, label: (state: string) => string, zone: string, tongue: Tongue): string {
+  const { t } = tongue;
+  return `${t("board.stewards.cardNo", { n: h.card })} « ${h.title} » · ${boardIssue(h, label, tongue).label} · ${t("board.stewards.queue.toldAt", { at: hour(h.at, zone) })}`;
+}
+
+/** A relief's life as the header says it: « 09:05→11:47 », the end « … » while it lasts (the reader's zone). */
+export const boardReliefSpan = (r: Pick<BoardReliefOf, "born_at" | "ended_at">, zone: string): string => `${hour(r.born_at, zone)}→${r.ended_at ? hour(r.ended_at, zone) : "…"}`;
+
+/** The icon of each mark: ✓ done, ↩ back, ● at work, ⏸ passed on or stayed. */
+export const BOARD_RELIEF_ICON: Record<BoardReliefMarkId, string> = {
+  done: "i-lucide-check", back: "i-lucide-undo-2", working: "i-lucide-circle-dot", passed: "i-lucide-circle-pause", stayed: "i-lucide-circle-pause",
+};
+
+/** A row of the reliefs' thread: a day (`2026-11-19`, where the births under it fall), a relief, the button for the `n` older ones, or the note on the `n` out of the window. */
+export type BoardReliefRow = { kind: "day"; day: string } | { kind: "relief"; relief: BoardReliefOf } | { kind: "older"; n: number } | { kind: "out"; n: number };
+
+/** Reliefs shown before « n plus anciennes ». */
+export const BOARD_RELIEFS_SHOWN = 4;
+
+/** The thread of a stage steward: the known reliefs (latest first) with a day separator where a birth changes day in the reader's zone, folded to the
+ *  4 latest unless `all` (then a row `older` says how many), a row `out` when `out` reliefs fell out of the window; the unknown relief (`n` 0) last,
+ *  never folded, under no day. */
+export function boardReliefRows(reliefs: BoardReliefOf[], zone: string, all: boolean, out = 0): { rows: BoardReliefRow[]; older: number } {
+  const known = reliefs.filter((r) => r.n > 0);
+  const shown = all ? known : known.slice(0, BOARD_RELIEFS_SHOWN);
+  const older = known.length - shown.length;
+  const rows: BoardReliefRow[] = [];
+  let day = "";
+  for (const relief of shown) {
+    const d = dayOf(relief.born_at, zone);
+    if (d !== day) rows.push({ kind: "day", day: d });
+    day = d;
+    rows.push({ kind: "relief", relief });
+  }
+  if (older) rows.push({ kind: "older", n: older });
+  if (out) rows.push({ kind: "out", n: out });
+  const unknown = reliefs.find((r) => r.n === 0);
+  if (unknown) rows.push({ kind: "relief", relief: unknown });
+  return { rows, older };
+}

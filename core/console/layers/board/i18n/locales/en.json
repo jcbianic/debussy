@@ -736,7 +736,8 @@
       "upcomingNone": "Nothing upcoming known: the next entry.",
       "upcomingNoneKeeper": "The cards to tell have no steward yet.",
       "handled": "Handled",
-      "handledNone": "No card handled yet."
+      "handledNone": "No card handled yet.",
+      "handledElsewhere": "Handled cards are filed under their relief, above."
     },
     "keepers": {
       "off": "suspended with the post",
@@ -858,6 +859,18 @@
       "empty": "No session running on this board",
       "write": "Write to it",
       "elsewhere": "{n} other elsewhere | {n} others elsewhere"
+    },
+    "reliefs": {
+      "title": "Reliefs",
+      "unknown": "Unknown relief",
+      "cards": "{n} card | {n} cards",
+      "from": "received from #{n}",
+      "to": "passed to #{n}",
+      "none": "No session yet.",
+      "noneHint": "Each session will be added here, on top, with its cards: the birth, then a relief at each context threshold, failure or decision of the Director.",
+      "unknownHint": "handled before reliefs were recorded",
+      "older": "{n} older relief | {n} older reliefs",
+      "out": "{n} relief outside the window of the last 20 cards | {n} reliefs outside the window of the last 20 cards"
     }
   }
 }

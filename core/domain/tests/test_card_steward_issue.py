@@ -85,7 +85,8 @@ def test_a_watch_line_carries_its_keeper_its_try_and_the_stop_it_says(world):
     since = world.cards.get(c).activity.since
     world.cards.sweep()
     (line,) = watch_lines(world, c)
-    assert line.data == {"keeper": "task-veille-1", "try": "1", "since": since}
+    assert {k: v for k, v in line.data.items() if k != "assignment"} == {"keeper": "task-veille-1", "try": "1", "since": since}
+    assert line.data["assignment"].startswith("assignment:")
 
 
 def test_a_stop_told_and_still_the_cards_is_ongoing(world):
@@ -141,15 +142,15 @@ def test_the_handled_are_the_latest_first_and_bounded(world):
     assert [h.at for h in handled] == sorted((h.at for h in handled), reverse=True)
 
 
-def test_a_stage_steward_that_the_card_left_says_where_it_went_and_one_that_stays_is_still_there(world):
+def test_a_stage_steward_s_handled_is_empty_its_cards_are_under_its_reliefs(world):
     a, b = (str(world.cards.create(NewCard(title=t, board="veille")).id) for t in ("A", "B"))
     for c in (a, b):
         world.cards.set_state(c, "landing")
     tick(world, 2)
     world.cards.sweep()
-    assert [h.outcome for h in post(world, "stage:landing").handled] == ["still", "still"]
     world.cards.set_state(a, "done")
-    by_card = {h.card: h for h in post(world, "stage:landing").handled}
+    stage = post(world, "stage:landing")
+    assert stage.handled == []
+    by_card = {h.card: h for r in stage.reliefs for h in r.cards}
     assert (by_card[int(a)].outcome, by_card[int(a)].to) == ("left", "done")
-    assert (by_card[int(b)].outcome, by_card[int(b)].to) == ("still", "")
-    assert by_card[int(b)].title == "B"
+    assert by_card[int(b)].outcome == "still"

@@ -115,6 +115,7 @@ ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, whi
     "reply": "answers",
     "closing": "closes",
     "comment": "says",
+    "staged": "hands",
 }
 TRACES = ("artifact", "progress")  # the kinds of line that are traces: a deposit, a word on where the card is
 
@@ -209,6 +210,13 @@ def signalled(e: Entry) -> tuple[str, int, str]:
     written before it carried them."""
     x = e.data
     return x.get("keeper", ""), int(x.get("try") or 0), x.get("since", "")
+
+
+def staged(e: Entry) -> tuple[str, str, str, bool]:
+    """What a `staged` line says of its notice: the assignment that received it (its key; empty when unknown), how it was told, the
+    entry it announces (`state_at`) and whether it is held for the assignment's relief."""
+    x = e.data
+    return x.get("assignment", ""), x.get("outcome", ""), x.get("entered", ""), bool(x.get("relief"))
 
 
 def chosen(e: Entry) -> Choice:

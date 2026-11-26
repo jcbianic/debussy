@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardStewardDoes, boardStewardFor, boardStewardNext, boardMinutesText, boardOffText, boardClock, boardKeeperShown, boardKeeperStatus, boardSessionsText, boardSinceText, boardIssue, boardQueue, boardRunOf, boardReliefRefusal, boardKeptText, boardHeldCards, boardDueSoon, type BoardStewardState } from "./boardStewards.ts";
+import { boardStewardDoes, boardStewardFor, boardStewardNext, boardMinutesText, boardOffText, boardClock, boardKeeperShown, boardKeeperStatus, boardSessionsText, boardSinceText, boardIssue, boardQueue, boardRunOf, boardReliefRefusal, boardKeptText, boardHeldCards, boardDueSoon, boardReliefMark, boardReliefChipTitle, boardReliefSpan, type BoardStewardState } from "./boardStewards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -116,7 +116,7 @@ test("a stage steward's queue names no keeper and says since when the card is in
   const q = boardQueue(m, "", NOW, label, FR_TONGUE);
   assert.equal(q.current[0]!.sub, "");
   assert.equal(q.upcoming[0]!.sub, "dans l'état depuis 24 min");
-  assert.deepEqual(q.handled.map((r) => [r.sub, r.label]), [["dite à 09:05", "a quitté → STAGING"]]);
+  assert.deepEqual(q.handled, []);   // its cards are under its reliefs
 });
 
 test("the run is its duration and the last step of its trace; none without a run", () => {
@@ -162,4 +162,56 @@ test("a steward's agent is read by its name, its id kept for the matching", asyn
   assert.equal(boardStewardAgent(m), "k7m2qx");
   assert.equal(boardStewardAgentName(m), "Verdi");
   assert.equal(boardStewardAgentName({ post: { function: "lander", agents: [] } } as never), "lander");
+});
+
+const handled = (more = {}) => ({ card: 7, title: "Un titre", at: "2026-11-19T13:05:00Z", outcome: "still", keeper: "", n: 1, since: "", to: "", way: "", came_from: 0, passed_to: 0, ...more }) as never;
+const relief = (more = {}) => ({ assignment: "assignment:a", n: 2, born_at: "2026-11-19T09:05:00Z", ended_at: "", live: true, cards: [], ...more }) as never;
+
+test("a card's mark under its relief: passed, forward, back, at work, or stayed", () => {
+  assert.equal(boardReliefMark(handled({ passed_to: 3 }), true), "passed");
+  assert.equal(boardReliefMark(handled({ outcome: "left", way: "forward", to: "done" }), true), "done");
+  assert.equal(boardReliefMark(handled({ outcome: "left", way: "back", to: "review" }), true), "back");
+  assert.equal(boardReliefMark(handled(), true), "working");
+  assert.equal(boardReliefMark(handled(), false), "stayed");
+  assert.equal(boardReliefMark(handled({ outcome: "left", way: "", to: "gone" }), true), "stayed");
+});
+
+test("a chip's tooltip gives the title, the state it arrived in and the time of the notice in the reader's zone", () => {
+  const label = (s: string) => ({ done: "Fait" })[s] ?? s;
+  assert.equal(boardReliefChipTitle(handled({ outcome: "left", way: "forward", to: "done" }), label, "Europe/Paris", FR_TONGUE), "n° 7 « Un titre » · a quitté → Fait · dite à 14:05");
+  assert.equal(boardReliefChipTitle(handled({ at: "2026-11-19T13:05:00Z" }), label, "UTC", FR_TONGUE), "n° 7 « Un titre » · encore là · dite à 13:05");
+});
+
+test("a relief's span runs from its birth to its end, « … » while it lives", () => {
+  assert.equal(boardReliefSpan(relief(), "Europe/Paris"), "10:05→…");
+  assert.equal(boardReliefSpan(relief({ ended_at: "2026-11-19T11:47:00Z" }), "UTC"), "09:05→11:47");
+});
+
+test("the thread draws a day separator where a birth changes day in the reader's zone, not in UTC", async () => {
+  const { boardReliefRows } = await import("./boardStewards.ts");
+  const rs = [relief({ assignment: "c", n: 3, born_at: "2026-11-20T10:00:00Z" }), relief({ assignment: "b", n: 2, born_at: "2026-11-19T23:30:00Z" }), relief({ assignment: "a", n: 1, born_at: "2026-11-19T21:00:00Z" })];
+  const kinds = (zone: string) => boardReliefRows(rs, zone, false).rows.map((r) => (r.kind === "day" ? `day:${r.day}` : r.kind === "relief" ? `#${r.relief.n}` : r.kind));
+  assert.deepEqual(kinds("UTC"), ["day:2026-11-20", "#3", "day:2026-11-19", "#2", "#1"]);
+  assert.deepEqual(kinds("Europe/Paris"), ["day:2026-11-20", "#3", "#2", "day:2026-11-19", "#1"], "23:30Z is already the 20th in Paris, 21:00Z still the 19th");
+});
+
+test("the thread keeps the 4 latest reliefs and counts the older ones, until they are all asked for", async () => {
+  const { boardReliefRows } = await import("./boardStewards.ts");
+  const rs = [8, 7, 6, 5, 4, 3, 2, 1].map((n) => relief({ assignment: `x${n}`, n, born_at: "2026-11-19T09:05:00Z" }));
+  const folded = boardReliefRows(rs, "UTC", false);
+  assert.deepEqual(folded.rows.filter((r) => r.kind === "relief").map((r) => (r as { relief: { n: number } }).relief.n), [8, 7, 6, 5]);
+  assert.equal(folded.older, 4);
+  const all = boardReliefRows(rs, "UTC", true);
+  assert.equal(all.rows.filter((r) => r.kind === "relief").length, 8);
+  assert.equal(all.older, 0);
+});
+
+test("the unknown relief comes last, never folded and never under a day", async () => {
+  const { boardReliefRows } = await import("./boardStewards.ts");
+  const rs = [relief({ assignment: "", n: 0, born_at: "" }), ...[6, 5, 4, 3, 2, 1].map((n) => relief({ assignment: `x${n}`, n }))];
+  const { rows, older } = boardReliefRows(rs, "UTC", false);
+  assert.equal(older, 2);
+  assert.equal(rows.at(-1)!.kind, "relief");
+  assert.equal((rows.at(-1) as { relief: { n: number } }).relief.n, 0);
+  assert.equal(rows.filter((r) => r.kind === "day").length, 1);
 });

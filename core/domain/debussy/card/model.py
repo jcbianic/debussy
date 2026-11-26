@@ -25,9 +25,9 @@ import unicodedata
 from collections import Counter
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal, Protocol, get_args
+from typing import Any, Literal, Protocol, get_args
 
-from debussy.board import Posting, steward_name
+from debussy.board import Posting, post_of, steward_name
 from debussy.cycle import Gap, PostView
 from debussy.git import Issue
 from debussy.journal import Entry, FileRef
@@ -62,6 +62,7 @@ type EntryKind = Literal[
     "progress",
     "measured",
     "watch",
+    "staged",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -404,11 +405,116 @@ def task_outcome(said: str, current: str | None, asked: bool) -> Literal["lifted
     return "lifted" if current is None or (said and said != current) else "ongoing"
 
 
-def stage_outcome(state: str, entered: str, moves: Sequence[tuple[str, str]]) -> tuple[Literal["left", "still"], str]:
-    """Whether a card told to the steward of `state` at its entry (`entered`) left it, and to which state: read from the card's moves,
-    each (when, state entered), in order. The first move after that entry is the way out; none: still there."""
-    after = [m for m in moves if m[0] > entered or (m[0] == entered and m[1] != state)]
-    return ("left", after[0][1]) if after else ("still", "")
+def stage_outcome(state: str, entered: str, moves: Sequence[tuple[str, str]]) -> tuple[Literal["left", "still"], str, str]:
+    """Whether a card told to the steward of `state` at its entry (`entered`) left it, to which state and when: read from the card's
+    moves, each (when, state entered), in order. The first move after that entry is the way out; none: still there, nothing to say. The
+    entry is found by its own move when the card has it, as stamps have the second's resolution: a move of the same second that came
+    before it is not a way out."""
+    own = max((i for i, m in enumerate(moves) if m == (entered, state)), default=-1)
+    after = list(moves[own + 1 :]) if own >= 0 else [m for m in moves if m[0] > entered or (m[0] == entered and m[1] != state)]
+    return ("left", after[0][1], after[0][0]) if after else ("still", "", "")
+
+
+def stage_way(states: Sequence[str], state: str, to: str) -> Literal["forward", "back", ""]:
+    """The way a card leaves the state `state` for `to`, by the order of the cycle's `states`: `forward` to a later one, `back` to an
+    earlier one, empty for a state the board does not declare (or none, or the same)."""
+    if state not in states or to not in states or to == state:
+        return ""
+    return "forward" if states.index(to) > states.index(state) else "back"
+
+
+@dataclass(frozen=True)
+class Notice:
+    """A notice of a stage steward, as `reliefs` reads it: a `staged` line, or an entry of `card_told` that has none (`assignment` empty)."""
+
+    card: int
+    at: str
+    assignment: str
+    entered: str
+    relief: bool = False
+
+
+@dataclass(frozen=True)
+class Spell:
+    """A card in the hands of a relief, and how it stands there (`stage_outcome`, but for a card passed to the next relief)."""
+
+    card: int
+    at: str
+    outcome: Literal["left", "still"]
+    to: str = ""
+    way: Literal["forward", "back", ""] = ""
+    came_from: int = 0
+    passed_to: int = 0
+
+
+@dataclass(frozen=True)
+class Holding:
+    """A relief of a stage steward and the cards it had in hand; `assignment` and `n` empty and 0 for the cards told before the lines."""
+
+    assignment: str
+    n: int
+    born_at: str
+    ended_at: str
+    live: bool
+    spells: tuple[Spell, ...]
+
+
+def reliefs(
+    agents: Sequence[Any],
+    notices: Sequence[Notice],
+    moves: Mapping[int, Sequence[tuple[str, str]]],
+    states: Sequence[str],
+    state: str,
+    legacy: Sequence[Notice] = (),
+) -> tuple[list[Holding], int]:
+    """The reliefs of the stage steward of `state` and under each the cards it had in hand, the most recent first, the unknown one
+    (the notices of no known assignment) last; and how many reliefs are older than the window the `notices` are (the last `HANDLED`
+    lines, oldest first: when it is full, the reliefs that ended before its oldest one are counted, not drawn; else none is). `agents`: the post's assignments, archived
+    ones too, each with `id`, `key`, `born_at`, `archived`, `thread`. `legacy`: the notices of before the lines, of no known assignment:
+    the unknown relief's, and they do not move the window.
+
+    A notice is the hands of its assignment, or, held for its relief, of the next one born; a card still in the state when a relief
+    is born is in the hands of both, passed from one to the next, until the state is left (`moves`, each card's, in order)."""
+    born = sorted(agents, key=lambda a: a.id)
+    place = {a.key: i for i, a in enumerate(born)}
+    rank = {a.key: relief_rank(born, a.key) for a in born}
+    spells: dict[str, list[Spell]] = {a.key: [] for a in born}
+    unknown: list[Spell] = []
+    for x in sorted([*legacy, *notices], key=lambda x: (x.at, x.card)):
+        out, to, left = stage_outcome(state, x.entered, moves.get(x.card, ()))
+        i = place.get(x.assignment)
+        if i is None:
+            unknown.append(Spell(x.card, x.at, out, to, stage_way(states, state, to) if to else ""))
+            continue
+        i = min(i + 1, len(born) - 1) if x.relief else i
+        chain = [i]
+        while chain[-1] + 1 < len(born) and (not left or born[chain[-1] + 1].born_at < left):
+            chain.append(chain[-1] + 1)
+        for k, j in enumerate(chain):
+            last = k == len(chain) - 1
+            spells[born[j].key].append(
+                Spell(
+                    card=x.card,
+                    at=x.at if k == 0 else born[j].born_at,
+                    outcome=out if last else "still",
+                    to=to if last else "",
+                    way=stage_way(states, state, to) if last and to else "",
+                    came_from=rank[born[chain[k - 1]].key] if k else 0,
+                    passed_to=0 if last else rank[born[chain[k + 1]].key],
+                )
+            )
+    since = notices[0].at if len(notices) >= HANDLED else ""  # a window not full cut nothing: every relief is drawn
+    made, hidden = [], 0
+    for i, a in enumerate(born):
+        ended = born[i + 1].born_at if i + 1 < len(born) else ""
+        if since and ended and ended <= since:
+            hidden += 1
+            continue
+        made.append(Holding(a.key, rank[a.key], a.born_at, ended, not a.archived, tuple(spells[a.key])))
+    made.reverse()
+    if unknown:
+        made.append(Holding("", 0, "", "", False, tuple(unknown)))
+    return made, hidden
 
 
 def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
@@ -861,6 +967,22 @@ def staged(
         steward = Steward(board, steward_name(board, c.state), title, o, f"stage:{c.state}")
         out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
     return out
+
+
+def relief_rank(agents: Sequence[Any], key: str) -> int:
+    """The rank of the assignment `key` among the births of its post (same `post_of(thread)`, archived ones too): 1 for the first;
+    0 when `key` is none of `agents`. `agents`: the post's board's assignments, as `Assignments.owned` gives them."""
+    me = next((a for a in agents if a.key == key), None)
+    if me is None:
+        return 0
+    return sum(1 for a in agents if post_of(a.thread) == post_of(me.thread) and a.id <= me.id)
+
+
+def staged_text(agent: str, n: int, relief: bool) -> str:
+    """What a `staged` line says: the agent told, and its relief by rank, or that the notice waits for the next relief."""
+    if relief:
+        return f"annoncée à {agent}, gardée pour sa relève"
+    return f"annoncée à {agent}, relève {n}" if n else f"annoncée à {agent}"
 
 
 def woken(

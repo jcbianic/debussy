@@ -6185,6 +6185,86 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   assert.equal(centre.match(/Lucie/g)?.length, 1, `the centre says its agent once: « ${centre} »`);
 });
 
+// After the guard of the ids: a relief writes the names of the sessions it passes the hand between into the board's journal, which the instance page shows.
+test("the Relèves of a stage steward: seven reliefs fold to four, the relay says →2, and nothing scrolls sideways at 480 and 360 px", EACH, async () => {
+  const [lucie, verdi, ravel] = [agentNamed("Lucie"), agentNamed("Verdi"), agentNamed("Ravel")];
+  const relais = await boardNamed("Relais", () => [
+    `[board]\nname = "Relais"\nsteward = "${ravel}"`,
+    `[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\nfrom = ["todo"]\nsteward = "${verdi}"\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["landing"]`,
+    `[[types]]\nid = "carte"\nlabel = "Carte"\nhandler = "${lucie}"`,
+  ].join("\n") + "\n");
+  const enter = async (title) => {
+    const made = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: relais, brief: "Livre." }) })).json();
+    assert.ok(made.id, JSON.stringify(made));
+    const moved = debussy("card", "state", "--id", String(made.id), "--to", "landing");
+    assert.equal(moved.status, 0, moved.stderr + moved.stdout);
+    return made.id;
+  };
+  const longTitle = "Une carte au titre très long qui doit se replier sans jamais faire déborder le fil des relèves, même sur un téléphone";
+  const first = await enter(longTitle);
+  const stewards = async () => (await (await gateway(`/boards/${relais}/stewards`)).json()).stewards.find((m) => m.id === "stage:landing");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let n = 0; n < 150 && !(await stewards())?.agents?.length; n++) await sleep(300);   // relief #1 is born, told the card
+  for (let relieved = 1; relieved <= 6; relieved++) {   // the Director relieves it, each time once the run has ended (WORKING until then)
+    let done = false;
+    for (let n = 0; n < 200 && !done; n++) {
+      const res = await gateway(`/boards/${relais}/stewards/stage%3Alanding/relieve`, { method: "POST", headers: json, body: JSON.stringify({ reason: `relève ${relieved}` }) });
+      if (res.status === 200) done = true;
+      else await sleep(300);
+    }
+    assert.ok(done, `relief ${relieved} was relieved once its run ended`);
+  }
+  const second = await enter("Une seconde carte");   // told to relief #7
+  for (let n = 0; n < 150 && (await stewards())?.reliefs?.length < 7; n++) await sleep(300);
+  assert.equal((await stewards()).reliefs.length >= 7, true, "the thread holds seven reliefs");
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's session, whatever test ran before
+  await page.goto(`${BASE}/boards/${relais}`);
+  await hydrated();
+  await page.locator("[data-test=board-stage-mark]").click();
+  const panel = page.locator(".stewards-panel");
+  await panel.locator("[data-test=reliefs]").waitFor();
+  assert.equal(await panel.locator("[data-test=relief]").count(), 4, "four reliefs drawn");
+  assert.match(await panel.locator("[data-test=reliefs-older]").innerText(), /3 relèves plus anciennes/);
+  const seventh = panel.locator("[data-test=relief]").filter({ hasText: "#7" });
+  await seventh.locator("[data-test=relief-rows]").waitFor();   // the relief at work is unfolded
+  assert.match(await seventh.innerText(), /Une seconde carte/);
+  const link = seventh.locator("[data-test=relief-session] a.sess-link");   // SessionLink
+  const sessionText = await link.innerText();
+  assert.doesNotMatch(sessionText, /^stage-/, `the session is shown by its label, never its name: « ${sessionText} »`);
+  await panel.locator("[data-test=reliefs-older]").click();
+  const dump = JSON.stringify((await stewards()).reliefs.map((r) => ({ n: r.n, cards: r.cards.map((h) => [h.card, h.outcome, h.came_from, h.passed_to]) })));
+  const firstUnder1 = panel.locator("[data-test=relief]").filter({ hasText: "#1" }).first();
+  assert.match(await firstUnder1.innerText(), new RegExp(`${first}\\s*→2`), `the first card, under #1, says →2: ${await firstUnder1.innerText()} / ${dump}`);
+  for (const width of [480, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    const fit = await page.evaluate(() => {
+      const body = document.querySelector(".stewards-panel__body");
+      const thread = document.querySelector("[data-test=reliefs]");
+      const right = thread.getBoundingClientRect().right;
+      return {
+        body: [body.scrollWidth, body.clientWidth], thread: [thread.scrollWidth, thread.clientWidth],
+        over: [...thread.querySelectorAll(".chip")].filter((c) => c.getBoundingClientRect().right > right + 0.5).length,
+      };
+    });
+    assert.ok(fit.body[0] <= fit.body[1], `${width}px: the panel's body does not scroll sideways ${fit.body}`);
+    assert.ok(fit.thread[0] <= fit.thread[1], `${width}px: the thread does not scroll sideways ${fit.thread}`);
+    assert.equal(fit.over, 0, `${width}px: every chip fits in the thread`);
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+  // A card's page names the relief in its journal, and shows no id the system emitted.
+  const emitted = /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/;
+  const ids = [...JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id), ...JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id)].filter((id) => emitted.test(id));
+  for (const n of [first, second]) {
+    await page.goto(`${BASE}/cards/${n}`);
+    await hydrated();
+    await page.waitForLoadState("networkidle");
+    const seen = await page.evaluate(() => { const b = document.body.cloneNode(true); b.querySelectorAll("script, style, [data-test=preamble]").forEach((e) => e.remove());
+      b.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });   // the agent's brief is written for it, as in the guard above
+      return b.textContent; });
+    for (const id of ids) { const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen); assert.ok(!at, `/cards/${n} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 300), at.index + 100).replace(/\s+/g, " ")} »`); }
+  }
+});
+
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);

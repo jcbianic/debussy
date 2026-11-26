@@ -19,11 +19,12 @@ from debussy.card.model import TARGET_PROOF, CardEntry, Lent, Proof, Summons, Wa
 from debussy.card.store import CardStore
 from debussy.card.views import CardView, Released, RoutineState
 from debussy.cycle import Cycles, Facts, Gap
-from debussy.journal import Journal
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
 from debussy.kernel.text import clipped_title
+from debussy.session import Told
 from debussy.worksite import Worksites
 
 ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
@@ -325,8 +326,10 @@ class Pass:
         for s in summons:
             if s.archiving and budget is not None and spent >= budget:
                 continue
-            if s.tell and not self._told(s, caller):
+            sent, told = (True, None) if not s.tell else self._told(s, caller)
+            if not sent:
                 continue
+            held = self._holder(s, told) if told is not None and s.steward and (s.proof.kind == "stage" or s.line) else None
             with self._lock, self._store.transaction():
                 if s.ask:  # the Director's question is the core's own line, written with its proof: both or neither
                     kind, text = s.ask
@@ -334,20 +337,46 @@ class Pass:
                 if s.line:  # the round made visible (ADR 0046, D6): a line of the core's, which says nothing of why the card stopped
                     k = s.proof.key or ()
                     data = {"keeper": s.proof.keeper, "try": k[1], "since": k[2]} if len(k) == 3 else {}
+                    if held:
+                        data["assignment"] = held[0].key
                     self._journals.write(j.written(s.card.id, self._clock(), caller, "watch", s.line, 0, s.card.state, data))
+                if told is not None and s.steward and s.proof.kind == "stage":  # the relief that received the notice (card 186)
+                    self._journals.write(self._staged(s, told, held))
                 self._proved(s.card.id, s.proof)
             spent += s.archiving
         return spent
 
-    def _told(self, s: Summons, caller: Caller) -> bool:
+    def _told(self, s: Summons, caller: Caller) -> tuple[bool, Told | None]:
+        """Whether the summons was told, and what the agent it went to answered (`Told`; None for any other one)."""
         if s.wake is not None:
-            return s.wake(s.text, caller)
+            return s.wake(s.text, caller), None
         m = s.steward
-        return (
-            self.tell_agent(m.board, m.name, m.title, s.text, m.o, caller, m.thread)
-            if m
-            else bool(self.tell_handler(s.card, s.text, caller)[0])
-        )
+        if m is None:
+            return bool(self.tell_handler(s.card, s.text, caller)[0]), None
+        told = self.tell_agent(m.board, m.name, m.title, s.text, m.o, caller, m.thread)
+        return told is not None, told
+
+    def _holder(self, s: Summons, told: Told) -> tuple[AssignmentView, int] | None:
+        """The assignment of the board that holds the session a notice went to, and its rank among its post's births; None when
+        none does. Read with the lock released."""
+        assert s.steward is not None
+        owned = self._agents.owned(f"board:{s.steward.board}")
+        for a in owned.assignments:
+            if a.current is not None and a.current.id == told.session:
+                return a, d.relief_rank(owned.assignments, a.key)
+        return None
+
+    def _staged(self, s: Summons, told: Told, held: tuple[AssignmentView, int] | None) -> Entry:
+        """The line of a notice delivered: which relief received it, how, which entry it announces; `relief` when it is held for the
+        relief of an assignment at its threshold (only that makes a held notice go to the next one)."""
+        assert s.steward is not None
+        a, n = held or (None, 0)
+        relief = bool(a and told.outcome == "held" and a.due)
+        data = {"assignment": a.key if a else "", "outcome": told.outcome, "entered": s.card.state_at}
+        if relief:
+            data["relief"] = "1"
+        text = d.staged_text(a.role_name if a and a.role_name else s.steward.o.role, n, relief)
+        return j.written(s.card.id, self._clock(), engine("stage"), "staged", text, 0, s.card.state, data)
 
     def _proved(self, card: int, proof: Proof) -> None:
         if proof.keeper:
@@ -449,9 +478,10 @@ class Pass:
 
         self.deliver(targeted(board, found, told, wake if rules.steward else None), caller)
 
-    def tell_agent(self, board: str, name: str, title: str, text: str, o: Posting, caller: Caller, thread: str = "") -> bool:
+    def tell_agent(self, board: str, name: str, title: str, text: str, o: Posting, caller: Caller, thread: str = "") -> Told | None:
         """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),
-        in the board's workdir, and relieved at its threshold (ADR 0042, D5) by the board's pass; False when it was refused (the pause)."""
+        in the board's workdir, and relieved at its threshold (ADR 0042, D5) by the board's pass; what it answered, None when it was
+        refused (the pause)."""
         birth = Birth(
             role=o.role,
             owner=f"board:{board}",
@@ -463,10 +493,9 @@ class Pass:
             thread=thread,
         )
         try:
-            self._agents.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
+            return self._agents.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
         except DomainError:
-            return False
-        return True
+            return None
 
     def tell_handler(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
         """`text` told to the card's handler as it is, adding nothing, unless it is the caller or there is none: what the

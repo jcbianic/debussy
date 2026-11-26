@@ -1251,6 +1251,25 @@ class Handled(View):
     n: int = 0
     since: str = ""
     to: str = ""
+    way: Literal["forward", "back", ""] = (
+        ""  # a stage steward's `left`: to a later state of the cycle, an earlier one, or one it no more declares
+    )
+    came_from: int = 0  # under a relief: the number of the relief the card came from (0: told to this one)
+    passed_to: int = 0  # the number of the relief the card was passed to, still in the state (0: none)
+
+
+class Relief(View):
+    """A relief of a stage steward (`StewardState.reliefs`) and the cards it had in hand, archived ones too (`cards`, in the order they
+    came). `n`: its rank among its post's births (1 the first), 0 for the unknown relief, the cards told before the lines said who
+    received them; `assignment`: its key, empty for the unknown one; `ended_at`: the birth of the next relief, empty for the last; `live`:
+    its assignment is not archived."""
+
+    assignment: str
+    n: int
+    born_at: str
+    ended_at: str
+    live: bool
+    cards: list[Handled] = []
 
 
 class StewardState(View):
@@ -1278,7 +1297,9 @@ class StewardState(View):
     stopped: int = 0  # the watch's: the cards it has to do with, each once: those kept whose Director is not asked, and `unsaid`
     next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
     next_at: str = ""
-    handled: list[Handled] = []  # the cards it handled, the latest first, bounded
+    handled: list[Handled] = []  # the guard's: the cards it handled, the latest first, bounded; empty for a stage steward (see `reliefs`)
+    reliefs: list[Relief] = []  # a stage steward's: its reliefs, the latest first, the unknown one last (empty for the guard)
+    reliefs_out: int = 0  # the reliefs older than the last `HANDLED` notices: counted, not drawn
 
 
 class Stewards(View):

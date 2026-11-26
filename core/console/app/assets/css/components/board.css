@@ -598,3 +598,53 @@
   .board-screen .template-screen__grants { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .board-screen .template-screen__grants dd + dt { margin-top: 6px; }
 }
+
+/* The reliefs of a stage steward (BoardStewardReliefs): a thread, one relief under the other, the latest on top; everything wraps, nothing has a fixed width. */
+.reliefs { margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: 12px; background: var(--sk-surface); }
+.relief { position: relative; min-width: 0; padding: 0 10px 10px 30px; border-bottom: 1px solid var(--sk-line); }
+.relief:last-child { border-bottom: 0; }
+.relief::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px; background: var(--sk-line); }
+.relief:first-child::before { top: 16px; }
+.relief:last-child::before { bottom: auto; height: 16px; }
+.relief:only-child::before { display: none; }
+.relief__node { position: absolute; left: 10px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--sk-surface); box-shadow: inset 0 0 0 2px var(--sk-ink3); }
+.relief[data-live] .relief__node { background: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 30%, transparent); }
+.relief__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; min-width: 0; min-height: 34px; padding: 7px 0 4px; border: 0; background: none; cursor: pointer; text-align: left; }
+.relief__n { font: 600 12px var(--sk-font-mono); }
+.relief[data-live] .relief__n { color: var(--sk-accent); }
+.relief__when, .relief__count { color: var(--sk-ink2); font: 11.5px var(--sk-font-mono); }
+.relief__right { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+.relief__chev { color: var(--sk-ink3); transition: transform .15s; }
+.relief[data-open] .relief__chev { transform: rotate(90deg); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.chip { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; border: 1px solid var(--sk-line); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink); font: 600 11.5px var(--sk-font-mono); text-decoration: none; white-space: nowrap; }
+.chip:hover { border-color: var(--sk-accent); }
+.chip[data-mark="done"] svg, .crow[data-mark="done"] > svg { color: var(--sk-ok); }
+.chip[data-mark="back"] svg, .chip[data-mark="passed"] svg, .chip[data-mark="stayed"] svg, .crow[data-mark="back"] > svg, .crow[data-mark="passed"] > svg, .crow[data-mark="stayed"] > svg { color: var(--sk-warn); }
+.chip[data-mark="working"] { border-color: color-mix(in oklab, var(--sk-accent) 55%, transparent); color: var(--sk-accent); }
+.crow[data-mark="working"] > svg { color: var(--sk-accent); }
+.chip__hand { color: var(--sk-ink3); font-weight: 500; font-size: 10.5px; }
+.crows { margin: 0; padding: 0; list-style: none; }
+.crow { display: grid; grid-template-columns: 14px 32px minmax(0, 1fr); gap: 0 6px; align-items: baseline; padding: 6px 4px; border-bottom: 1px solid var(--sk-line); border-radius: 8px; color: inherit; text-decoration: none; }
+.crows li:last-child .crow { border-bottom: 0; }
+.crow:hover { background: color-mix(in oklab, var(--sk-accent) 6%, transparent); }
+.crow > svg { align-self: center; }
+.crow__n { color: var(--sk-ink3); font: 600 12px var(--sk-font-mono); }
+.crow__t { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.crow small { grid-column: 3; min-width: 0; color: var(--sk-ink3); font: 11px var(--sk-font-mono); overflow-wrap: anywhere; }
+.crow small b { font-weight: 600; }
+.relief__session { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 6px 0 0; color: var(--sk-ink3); font-size: 12px; }
+.reliefs-empty { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px dashed var(--sk-line2); border-radius: 12px; color: var(--sk-ink2); font-size: 13px; }
+.reliefs-empty p { margin: 0; min-width: 0; }
+.reliefs-empty small { display: block; margin-top: 2px; color: var(--sk-ink3); font-size: 12px; }
+/* The long thread (card 186, T5): a day where births change day, the fold of the older reliefs, the note of those out of the window, the unknown relief apart. */
+.relief-day { margin: 0; padding: 6px 10px 2px 30px; border-bottom: 1px solid var(--sk-line); background: var(--sk-sunk); color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.reliefs__foot { padding: 8px 10px 8px 30px; border-top: 1px dashed var(--sk-line2); border-bottom: 0; }
+.reliefs__more { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
+.reliefs__more:hover, .reliefs__more:focus-visible { color: var(--sk-accent); }
+.reliefs__out { display: flex; gap: 6px; align-items: flex-start; min-width: 0; color: var(--sk-ink3); font-size: 12px; overflow-wrap: anywhere; }
+.relief[data-unknown] { padding-left: 10px; border-top: 1px dashed var(--sk-line2); }
+.relief[data-unknown]::before { display: none; }
+.relief[data-unknown] .relief__node { display: none; }
+.relief__unknown { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; color: var(--sk-ink2); font: 600 12px var(--sk-font-ui); }
+.relief__unknown small { color: var(--sk-ink3); font-weight: 400; font-size: 11.5px; overflow-wrap: anywhere; }
