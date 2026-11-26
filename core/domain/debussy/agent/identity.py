@@ -187,7 +187,9 @@ class Agent:
             allowed = tuple(x for t in allowed for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]))
         banned = {_tool(t) for t in (*(self.disallowed_tools or ()), *denied) if "(" not in t}
         named = (*allowed, *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
-        return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED and not t.startswith(MCP_PREFIX))
+        return tuple(
+            t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED and not t.startswith(MCP_PREFIX)
+        )
 
     def kit(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None, persona: Persona | None = None) -> Kit:
         """The agent as a session is given it (ADR 0090): its instructions, the tools it has, those it never has, its skills, its model

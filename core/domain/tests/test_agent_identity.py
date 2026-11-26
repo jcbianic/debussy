@@ -169,7 +169,11 @@ def test_an_agent_declares_its_brief_as_text():
         (Agent("a", allowed_tools=("Agent", "Read")), (), ("Task", "Read")),  # Agent is `Task` in `init.tools`
         (Agent("a", allowed_tools=("Agent", "Task")), (), ("Task",)),
         (Agent("a", allowed_tools=("Agent",), disallowed_tools=("Agent",)), (), ()),
-        (Agent("a", allowed_tools=("mcp__docs__search", "Read")), (), ("Read",)),  # an MCP tool is never expected: its server may be pending at init
+        (
+            Agent("a", allowed_tools=("mcp__docs__search", "Read")),
+            (),
+            ("Read",),
+        ),  # an MCP tool is never expected: its server may be pending at init
         (Agent("a", allowed_tools=("Read", "Bash(a *)", "Bash(b *)")), (), ("Read", "Bash")),
     ],
 )
