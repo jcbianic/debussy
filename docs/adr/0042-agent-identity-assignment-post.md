@@ -1,6 +1,6 @@
 # ADR 0042 — L'agent est une identité ; il tient des postes, qui lui donnent des affectations
 
-**Statut** : accepté (2026-11-10) ; amendé le 2026-11-24, carte 168 (D8 : un apprentissage est une carte du board self) ; amendé par l'ADR 0071 (D7, D10 : plus de `reports_to`, plus d'arbre ni de constellation) ; amendé par l'ADR 0096 (D2 : l'affectation ne garde plus la persona) ; amendé par l'ADR 0091 (D10 : une page Agents à une seule vue ; D1 : la clé `[persona] title`) ; amendé par l'ADR 0067 (D1 : plus de complément `[agents.<id>]` ; D4 : plus de fonction de l'agent, le type d'un poste se lit à la clé qui le déclare) ; amendé le 2026-11-10 (D2 : ce qui fait une version ; ce qui n'est pas décidé : la priorité
+**Statut** : accepté (2026-11-10) ; amendé le 2026-11-26, carte 197 (D3, D4, D9 : un poste n'a qu'un agent ; plus de poids, de tirage ni de comparaison des agents d'un poste) ; amendé le 2026-11-24, carte 168 (D8 : un apprentissage est une carte du board self) ; amendé par l'ADR 0071 (D7, D10 : plus de `reports_to`, plus d'arbre ni de constellation) ; amendé par l'ADR 0096 (D2 : l'affectation ne garde plus la persona) ; amendé par l'ADR 0091 (D10 : une page Agents à une seule vue ; D1 : la clé `[persona] title`) ; amendé par l'ADR 0067 (D1 : plus de complément `[agents.<id>]` ; D4 : plus de fonction de l'agent, le type d'un poste se lit à la clé qui le déclare) ; amendé le 2026-11-10 (D2 : ce qui fait une version ; ce qui n'est pas décidé : la priorité
 par fonction, le seuil lu au lancement d'un run ; ce qui suit, 8 : la piste d'un agent RH), avec le Directeur. Tranché avec le Directeur, question par question, dans l'exploration
 `docs/research/agents-identites-et-organisation.md` (ses mots : « une identité, ce serait un nom et un visage […], un set de
 permissions, des instructions, et puis un type d'affectation » ; « ce qu'on a défini préalablement comme agent serait une affectation
@@ -210,3 +210,17 @@ affectation comprise, ne sont pas comptées.
 
 L'affectation ne garde plus la persona : `Agent.kept()` ne l'écrit plus, et `from_kept` la jette des lignes anciennes. Chaque lancement compose
 le rôle gardé avec la persona du jour (`cast.toml`), comme D9 bis le fait déjà pour les outils et le brief. L'empreinte ne bouge pas.
+
+## Amendement (2026-11-26, carte 197 « Un poste = un seul agent »)
+
+**D3 et D4 : un poste n'a qu'un agent.** Qu'un même poste puisse en avoir plusieurs était une complication sans usage : le tirage au hasard
+pondéré, les poids (1 à 99), la part de chaque agent et la forme en liste ou en table de poids sont retirés. Un poste se dit par un agent
+(`steward = "ravel"`) ou par sa forme longue (`{ agents = "ravel", threshold = 60, brief = "…" }`, dont la clé `agents` garde son nom pour que
+les boards à un agent par poste se lisent à l'identique). Un fichier qui déclare une liste ou une table de poids est refusé, en disant qu'un
+poste n'a qu'un agent. Chaque affectation d'un poste est celle de son agent ; `debussy board recruit` n'a plus de `--post` (ajouter un agent à un
+poste n'a plus de sens : on ne recrute plus que dans l'équipe, `[board] recruits`).
+
+**D9 : la comparaison des agents d'un poste n'existe plus**, faute d'agents à comparer : plus de `AgentComparisons`, de `PostComparison`, de
+`debussy agent compare`, de `GET /agents/{id}/comparisons`, ni d'onglet. Le travail d'un poste (`PostWork` : ses cartes, leur issue, les
+interventions du Directeur) reste, il sert aux issues d'une page d'agent. Le coût, la durée et les versions d'un agent se lisent toujours par
+agent, sur sa page.
