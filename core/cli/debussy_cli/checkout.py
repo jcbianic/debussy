@@ -195,7 +195,8 @@ def run_tests(
     board: Annotated[str, typer.Option(help="The board whose test steps to run (a session reads its own board's).")] = "",
     list_steps: Annotated[bool, typer.Option("--list", help="Say what would run, light or heavy, and run nothing.")] = False,
     fast: Annotated[
-        bool, typer.Option("--fast", help="Debussy's fast track, under a minute: no slow test, coverage, console types nor e2e; it measures.")
+        bool,
+        typer.Option("--fast", help="Debussy's fast track, under a minute: no slow test, coverage, console types nor e2e; it measures."),
     ] = False,
     detach: Annotated[
         bool, typer.Option(help="Queue one job for the whole suite, print its id and leave (`debussy run wait --id N`).")
