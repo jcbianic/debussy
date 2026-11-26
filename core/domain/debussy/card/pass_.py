@@ -528,8 +528,8 @@ class Pass:
                 o = None
             if o is not None:
                 m = d.stage_steward(c.board, route.state, o, self._board_name(c.board))
-                told = self.tell_agent(m.board, m.name, m.title, text, m.o, caller, m.thread)
-                return (told.outcome, told.why) if told else ("", "")
+                born = self.tell_agent(m.board, m.name, m.title, text, m.o, caller, m.thread)
+                return (born.outcome, born.why) if born else ("", "")
         return self.tell_handler(c, text, caller)
 
     def hold(self, c: CardEntry, text: str) -> bool:
