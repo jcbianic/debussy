@@ -5,7 +5,7 @@ import pytest
 
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
-from debussy.card import Answer, Comment, Decide, NewCard, ReviewComment, Write
+from debussy.card import Answer, Branch, Comment, Decide, NewCard, ReviewComment, Write
 from debussy.card.model import own_card
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
@@ -130,6 +130,7 @@ WRITES = {
     "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
     "progress": lambda w, k, c: w.cards.progress(k, "En route", c),
     "measure": lambda w, k, c: w.cards.measure(k, w.file.parent, c),
+    "branch": lambda w, k, c: w.cards.branch(k, Branch(head="fix/x"), c),
 }
 
 

@@ -115,8 +115,6 @@ from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, L
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
-    Branch,
-    Branched,
     AgentAtWork,
     AgentWork,
     Answer,
@@ -130,6 +128,8 @@ from debussy.card.views import (
     AwaitingCards,
     BoardStats,
     BoardStays,
+    Branch,
+    Branched,
     CardActivity,
     CardAgent,
     CardChange,
@@ -1209,7 +1209,9 @@ class Cards:
             ids = [r.id for r in repositories]
             repo = req.repository.strip() or next((r.id for r in repositories if r.default), "")
             if repo not in ids:
-                raise invalid("REPOSITORY", f"carte {c.id} : pas de dépôt {repo!r} sur son board ; ses dépôts : {', '.join(ids) or 'aucun'}")
+                raise invalid(
+                    "REPOSITORY", f"carte {c.id} : pas de dépôt {repo!r} sur son board ; ses dépôts : {', '.join(ids) or 'aucun'}"
+                )
             e = self._journals.write(j.branch_declared(c.id, self._clock(), caller, repo, head, base, c.state))
             journal = self._journals.of(d.owner(c.id))
         wants, changes = self._branch(c, journal, only=repo)

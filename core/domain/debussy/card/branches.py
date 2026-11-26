@@ -30,9 +30,7 @@ class Want:
     base_from: Source
 
 
-def wanted(
-    card: int, clones: Sequence[tuple[str, bool, str]], declared: Mapping[str, tuple[str, str]] | None = None
-) -> list[Want]:
+def wanted(card: int, clones: Sequence[tuple[str, bool, str]], declared: Mapping[str, tuple[str, str]] | None = None) -> list[Want]:
     """What to ask of each clone `(repository id, whether it is the default one, its path)`, in the order given. For each field the
     strongest source wins: the card's declaration of the repository (`declared`: its id to `(head, base)`, an empty base undeclared),
     which is looked for by its exact name, else the default."""

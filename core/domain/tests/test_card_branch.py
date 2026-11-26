@@ -9,8 +9,6 @@ import pytest
 from debussy.card import Branch, NewCard, ReviewComment
 from debussy.kernel.errors import DomainError, Kind
 
-
-
 ACT = """
 [board]
 name = "Act"
@@ -187,3 +185,15 @@ def test_a_review_comment_is_checked_against_the_declared_diff(act):
     assert act.cards.review(c, ReviewComment(path="b.py", line=1, text="Vu")).count == 1
     e = refusal(lambda: act.cards.review(c, ReviewComment(path="a.py", line=1, text="Vu")))
     assert (e.kind, e.code) == (Kind.INVALID, "DIFF_FILE")
+
+
+def test_the_handler_is_told_where_its_diff_is_read_as_data_with_no_command(world):
+    from debussy.card.model import diff_brief
+
+    for r in ("acme/app", "acme/api"):
+        world.remote(r)
+    world.define("act", APP_API)
+    c = new(world)
+    [first] = world.sessions.get(f"card-{c}").messages
+    told = diff_brief(int(c))
+    assert told in first.body and "debussy " not in told and "git" not in told

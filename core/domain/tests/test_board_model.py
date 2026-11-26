@@ -1129,6 +1129,11 @@ def test_progress_is_a_kind_of_the_core_a_type_may_not_declare():
     assert "progress" in refused(minimal(TYPE + '[[types.journal]]\nid = "progress"\n'))
 
 
+def test_branch_is_a_kind_of_the_core_a_type_may_not_declare():
+    assert "branch" in m.CORE_KINDS
+    assert "branch" in refused(minimal(TYPE + '[[types.journal]]\nid = "branch"\n'))
+
+
 # ---- a card type's path (ADR 0030)
 
 PATHS = """
