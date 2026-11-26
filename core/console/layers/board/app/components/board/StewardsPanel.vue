@@ -41,9 +41,9 @@ const card = computed(() => (m.value && props.target ? boardQueue(m.value, props
 const who = computed(() => {
   const e = m.value;
   if (!e) return { name: "", sub: "", initial: "" };
-  const agents = [...new Set(e.post.agents.map((a) => a.agent_name || a.agent))];
-  if (e.kind === "task") return { name: e.keepers.length ? t("board.panel.keepers", { n: e.keepers.length, agents: agents.join(", ") }) : t("board.panel.noKeeper"), sub: e.keepers.map((k) => k.name).join(" · ") || t("board.panel.noKeeperYet"), initial: String(e.keepers.length || "·") };
-  return { name: agents[0] ?? "", sub: e.keepers[0]?.name ?? t("board.panel.toBeBorn"), initial: (agents[0] ?? "?").slice(0, 1).toUpperCase() };
+  const agent = e.post.agent_name || e.post.agent;
+  if (e.kind === "task") return { name: e.keepers.length ? t("board.panel.keepers", { n: e.keepers.length, agents: agent }) : t("board.panel.noKeeper"), sub: e.keepers.map((k) => k.name).join(" · ") || t("board.panel.noKeeperYet"), initial: String(e.keepers.length || "·") };
+  return { name: agent, sub: e.keepers[0]?.name ?? t("board.panel.toBeBorn"), initial: (agent || "?").slice(0, 1).toUpperCase() };
 });
 const pick = (v: BoardStewardsView) => { view.value = v; };
 const views = computed(() => [

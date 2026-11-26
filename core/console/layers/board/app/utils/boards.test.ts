@@ -9,7 +9,7 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"], drain: false }],
-  types: [], issues: [], steward: { function: "board-steward", agents: [{ agent: "board-steward", agent_name: "board-steward", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem: "", bounded: false, file: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  types: [], issues: [], steward: { function: "board-steward", agent: "board-steward", agent_name: "board-steward" }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem: "", bounded: false, file: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
 
@@ -441,9 +441,9 @@ test("an agent is at work when the board says so, quiet otherwise, and says noth
   assert.equal(boardPresenceText(undefined, FR_TONGUE), "");
 });
 
-test("the head of a board is the first holder of its steward's post, none without one; a recruit's face says whom a click talks to", () => {
-  const held = (...agents: string[]) => ({ function: "board-steward", agents: agents.map((agent) => ({ agent, agent_name: agent, weight: 1, share: 100 })) });
-  assert.equal(boardHeadOf({ ...BOARD, steward: held("ravel", "satie") }), "ravel");
+test("the head of a board is the holder of its steward's post, none without one; a recruit's face says whom a click talks to", () => {
+  const held = (agent: string) => ({ function: "board-steward", agent, agent_name: agent });
+  assert.equal(boardHeadOf({ ...BOARD, steward: held("ravel") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, steward: undefined } as never), undefined);
   assert.equal(boardRecruitText(recruit("ravel"), undefined, FR_TONGUE), "Parler à RAVEL");
   assert.equal(boardRecruitText(recruit("ravel"), "quiet", FR_TONGUE), "Parler à RAVEL (silencieux)");

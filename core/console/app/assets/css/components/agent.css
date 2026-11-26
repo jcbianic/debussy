@@ -49,9 +49,6 @@
 .roster__ghosts { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 24px; }
 .roster__ghosts li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--sk-line); font-size: 13px; }
 
-/* An agent's versions, lighter than the agent. */
-.agent-version { padding-left: 16px; color: var(--sk-ink2); }
-
 /* An agent learns from its assignments (ADR 0042, D8): the dialog that launches it. */
 .agent-learn-help { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
 

@@ -5,7 +5,7 @@ import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const steward = (more: Partial<BoardStewardState> = {}): BoardStewardState => ({
-  id: "watch", kind: "task", state: "", post: { function: "board-steward", agents: [] }, brief: "", after: 0, archiving: false, stalled: 15, pool: 5,
+  id: "watch", kind: "task", state: "", post: { function: "board-steward", agent: "board-steward", agent_name: "board-steward" }, brief: "", after: 0, archiving: false, stalled: 15, pool: 5,
   agents: [], status: "idle", in_charge: 0, cards: [], next_card: 0, next_at: "", ...more,
 } as unknown as BoardStewardState);
 const NOW = Date.parse("2026-11-19T10:00:00Z");
@@ -150,18 +150,18 @@ test("what a relief is told, the cards the keeper keeps, and what a suspension h
   assert.deepEqual(boardDueSoon(m, NOW).map((c) => c.card), [61]);
 });
 
-test("a steward's agent is the first holder of its post, else the post's function", async () => {
+test("a steward's agent is the holder of its post, else the post's function", async () => {
   const { boardStewardAgent } = await import("./boardStewards.ts");
-  assert.equal(boardStewardAgent({ post: { function: "f", agents: [{ agent: "lander", weight: 1, share: 100 }] } } as never), "lander");
-  assert.equal(boardStewardAgent({ post: { function: "lander", agents: [] } } as never), "lander");
+  assert.equal(boardStewardAgent({ post: { function: "f", agent: "lander" } } as never), "lander");
+  assert.equal(boardStewardAgent({ post: { function: "lander", agent: "" } } as never), "lander");
 });
 
 test("a steward's agent is read by its name, its id kept for the matching", async () => {
   const { boardStewardAgent, boardStewardAgentName } = await import("./boardStewards.ts");
-  const m = { post: { function: "f", agents: [{ agent: "k7m2qx", agent_name: "Verdi", weight: 1, share: 100 }] } } as never;
+  const m = { post: { function: "f", agent: "k7m2qx", agent_name: "Verdi" } } as never;
   assert.equal(boardStewardAgent(m), "k7m2qx");
   assert.equal(boardStewardAgentName(m), "Verdi");
-  assert.equal(boardStewardAgentName({ post: { function: "lander", agents: [] } } as never), "lander");
+  assert.equal(boardStewardAgentName({ post: { function: "lander", agent: "", agent_name: "" } } as never), "lander");
 });
 
 const handled = (more = {}) => ({ card: 7, title: "Un titre", at: "2026-11-19T13:05:00Z", outcome: "still", keeper: "", n: 1, since: "", to: "", way: "", came_from: 0, passed_to: 0, ...more }) as never;

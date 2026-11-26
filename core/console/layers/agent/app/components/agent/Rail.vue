@@ -38,7 +38,7 @@ const facts = computed(() => [
   { label: t("agent.rail.tools"), value: props.agent.allowed_tools.join(", ") || t("agent.rail.all"), mono: true },
   { label: t("agent.rail.never"), value: props.agent.disallowed_tools.join(", ") || t("agent.rail.none"), mono: true },
 ]);
-const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("agent.rail.heldPost", { scope: p.scope_name, weight: p.weight, share: p.share }) })));
+const held = computed(() => props.posts.map((p) => ({ label: p.post, value: p.scope_name })));
 </script>
 
 <template>

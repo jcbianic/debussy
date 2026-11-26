@@ -134,8 +134,8 @@ export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">): 
 export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">, { t }: Tongue): string =>
   r.posts.length ? t("board.recruit.kept", { name: r.agent_name, post: r.posts[0] }) : "";
 
-/** Who the board's steward is: the first holder of its post (the head of its recruits), none for a board without one. */
-export const boardHeadOf = (board: BoardView): string | undefined => board.steward?.agents[0]?.agent;
+/** Who the board's steward is: the holder of its post (the head of its recruits), none for a board without one. */
+export const boardHeadOf = (board: BoardView): string | undefined => board.steward?.agent;
 
 /** The face of an agent among the board's recruits (what `BasePersonaFace` draws), none when it is no recruit: the page hands it to the marks of the columns and to the Veille. */
 export const boardFaceOf = (recruits: readonly BoardRecruit[], agent: string): { id: string; name: string; has_face: boolean } | undefined => {

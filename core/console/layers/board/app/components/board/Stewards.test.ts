@@ -6,7 +6,7 @@ import type { BoardRecruit, BoardRoutine, BoardView, BoardWatch } from "../../ut
 import Stewards from "./Stewards.vue";
 
 const NOW = Date.parse("2026-11-19T10:00:00Z");
-const post = (agent: string) => ({ function: "f", agents: [{ agent, agent_name: agent, weight: 1, share: 100 }] });
+const post = (agent: string) => ({ function: "f", agent, agent_name: agent });
 const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
   id, kind: id === "watch" ? "task" : "stage", state: id === "watch" ? "" : id.slice(6), post: post("board-steward"), brief: "", after: 0, archiving: false, stalled: 15, pool: 5,
   agents: [], status: "idle", in_charge: 2, cards: [], next_card: 0, next_at: "", ...more,

@@ -191,7 +191,6 @@
       "none": "none",
       "requests": "Requests · {post}, {scope}",
       "noPost": "No post: it only receives delegations.",
-      "heldPost": "{scope} · weight {weight} · {share} %",
       "role": "Role",
       "rolePlaceholder": "Product Owner, 60 characters at most",
       "roleDescription": "Role description",

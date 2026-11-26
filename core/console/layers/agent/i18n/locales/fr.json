@@ -191,7 +191,6 @@
       "none": "aucun",
       "requests": "Requêtes · {post}, {scope}",
       "noPost": "Aucun poste : il ne reçoit que des délégations.",
-      "heldPost": "{scope} · poids {weight} · {share} %",
       "role": "Rôle",
       "rolePlaceholder": "Product Owner, 60 caractères au plus",
       "roleDescription": "Description du rôle",
