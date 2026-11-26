@@ -28,6 +28,6 @@ test("an option with an alert draws a dot, hidden from screen readers, and says 
   const { findAll } = await mount(Segmented, { modelValue: "a", options: [{ id: "a", label: "Skills" }, { id: "b", label: "Connecteurs", alert: "2 à régler" }], label: "Vues" });
   const [plain, alerted] = findAll("button");
   assert.equal(alerted!.querySelector(".segmented__dot")!.getAttribute("aria-hidden"), "true");
-  assert.equal(alerted!.querySelector(".sr-only")!.textContent!.trim(), "2 à régler");
+  assert.match(alerted!.querySelector(".sr-only")!.textContent!, /^, 2 à régler$/);
   assert.equal(plain!.querySelector(".segmented__dot"), null);
 });

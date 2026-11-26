@@ -16,7 +16,8 @@
       "windowAll": "Coûts : tout",
       "comparison": "Comparaison",
       "instructions": "Instructions",
-      "learn": "Apprendre de ses missions"
+      "learn": "Apprendre de ses missions",
+      "connectors": "Connecteurs"
     },
     "tab": {
       "assignments": "Missions · {n}",
@@ -26,7 +27,9 @@
       "documents": "Documents · {n}",
       "costs": "Coûts",
       "comparison": "Comparaison · {n}",
-      "instructions": "Instructions"
+      "instructions": "Instructions",
+      "connectors": "Connecteurs · {n}",
+      "toSettle": "{n} à régler"
     },
     "tabHint": {
       "assignments": "chacune avec la version de l'agent dont elle est née",
@@ -36,7 +39,8 @@
       "documents": "les documents que l'agent garde : les consulter, les éditer, l'interroger",
       "costs": "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution",
       "comparison": "les agents de chacun de ses postes, comparés sur les missions du poste",
-      "instructions": "ce qu'est l'agent, ajouté au prompt système de Claude Code"
+      "instructions": "ce qu'est l'agent, ajouté au prompt système de Claude Code",
+      "connectors": "ses connecteurs MCP, leur état et leur dernier run"
     },
     "among": {
       "version": "Depuis sa version",
@@ -477,6 +481,53 @@
       "moved": "a changé dans sa source",
       "personality": "Personnalité",
       "none": "Aucune persona : branchez une source qui en offre."
+    },
+    "connector": {
+      "account": "compte",
+      "tally": "Connecteurs par état",
+      "none": "aucune de ses sessions ne reçoit de connecteur.",
+      "noneSeen": "Aucun connecteur, et aucun vu dans ses runs.",
+      "strict": "Ses sessions n'ont que ces connecteurs, définis dans mcp.toml ; la console ne l'écrit pas.",
+      "vibe": "Mistral Vibe : la clé mcp est ignorée, l'état n'est pas lu.",
+      "noKey": "Pas de clé mcp : reçoit les {seen} connecteurs du compte. En 30 j il en a appelé {called}.",
+      "write": "À écrire dans son fichier :",
+      "copy": "Copier",
+      "copyLine": "Copier la ligne mcp",
+      "toDefine": "À définir dans mcp.toml : {names}",
+      "unreadable": "mcp.toml ne définit rien : {why}",
+      "seenInRuns": "Vus dans ses runs",
+      "declared": "Déclarés",
+      "idle": "{n} jamais appelés, masqués · appels sur 30 j",
+      "leaks": "Vus sans être déclarés",
+      "notInKey": "n'est pas dans mcp",
+      "notInToml": "absent de mcp.toml",
+      "callsWindow": "sur 30 jours",
+      "callsLabel": "{ok} appels réussis, {ko} en échec",
+      "callsUnread": "appels non lus",
+      "col": {
+        "server": "Connecteur",
+        "state": "État",
+        "run": "Dernier run",
+        "calls": "Appels"
+      },
+      "state": {
+        "connected": "connecté",
+        "failed": "en échec",
+        "undefined": "non défini",
+        "unknown": "inconnu",
+        "undeclared": "non déclaré",
+        "unread": "non lu"
+      },
+      "states": {
+        "connected": "connectés",
+        "failed": "en échec",
+        "undefined": "non définis",
+        "unknown": "inconnus",
+        "undeclared": "non déclarés",
+        "unread": "non lus"
+      },
+      "copied": "Ligne copiée",
+      "copyFailed": "Copie impossible"
     }
   }
 }

@@ -16,6 +16,7 @@
 /* BaseSegmented: one choice among a few options, as joined buttons. */
 .segmented { display: inline-flex; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; }
 .segmented button { padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.segmented__dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--sk-bad); vertical-align: 1px; }
 .segmented__tag { margin-left: 6px; font-size: 11px; opacity: .7; }
 .segmented button + button { border-left: var(--sk-stroke) solid var(--sk-line2); }
 .segmented button[aria-pressed="true"] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }

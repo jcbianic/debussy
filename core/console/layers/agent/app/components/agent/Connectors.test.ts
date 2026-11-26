@@ -15,7 +15,7 @@ const props = { connectors: strict, now: Date.parse("2026-11-26T10:14:00Z") };
 
 test("the lines are drawn in the order received, each with its state's icon and word", async () => {
   const { findAll } = await mount(Connectors, props);
-  const rows = findAll("[data-test=agent-mcp]");
+  const rows = findAll("[data-test=agent-mcp-lines] [data-test=agent-mcp]");
   assert.deepEqual(rows.map((r) => r.querySelector(".mcp-name")!.textContent), ["linear", "figma", "github"]);   // not sorted again
   assert.match(rows[0]!.textContent!, /en échec[\s\S]*needs-auth/);
   assert.ok(rows[0]!.querySelector("[data-test=agent-mcp-state] [data-icon]"));

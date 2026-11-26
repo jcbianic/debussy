@@ -31,8 +31,8 @@ export const organisationPath = () => "/agents";
 /** An agent's page, by its id. */
 export const agentPath = (id: string) => `${organisationPath()}/${encodeURIComponent(id)}`;
 
-export type AgentTab = "assignments" | "delegations" | "versions" | "skills" | "documents" | "costs" | "comparison" | "instructions";
-const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "skills", "documents", "costs", "comparison", "instructions"];
+export type AgentTab = "assignments" | "delegations" | "versions" | "skills" | "connectors" | "documents" | "costs" | "comparison" | "instructions";
+const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "skills", "connectors", "documents", "costs", "comparison", "instructions"];
 type AgentQuery = Record<string, string | (string | null)[] | null | undefined>;
 const first = (v: AgentQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
 
@@ -42,14 +42,16 @@ export const agentTab = (query: AgentQuery): AgentTab => TABS.find((t) => t === 
 /** What goes into the URL: nothing for its assignments, so that an agent has a plain address. */
 export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab === "assignments" ? {} : { view: tab });
 
-/** The views of an agent's page, each list with its count, said in the reader's language. */
+/** The views of an agent's page, each list with its count, said in the reader's language. `connectors`: what its tab counts, and how many of its
+ *  connectors are to settle, which marks the tab (`alert`, the words a screen reader gets). */
 export const agentTabs = (
-  assignments: number, versions: number, posts: number, delegations = 0, skills = 0, documents = 0, { t }: Tongue,
-): { id: AgentTab; label: string; hint: string }[] => [
+  assignments: number, versions: number, posts: number, delegations = 0, skills = 0, documents = 0, connectors: { count: string; problems: number } = { count: "0", problems: 0 }, { t }: Tongue,
+): { id: AgentTab; label: string; hint: string; alert?: string }[] => [
   { id: "assignments", label: t("agent.tab.assignments", { n: assignments }), hint: t("agent.tabHint.assignments") },
   { id: "delegations", label: t("agent.tab.delegations", { n: delegations }), hint: t("agent.tabHint.delegations") },
   { id: "versions", label: t("agent.tab.versions", { n: versions }), hint: t("agent.tabHint.versions") },
   { id: "skills", label: t("agent.tab.skills", { n: skills }), hint: t("agent.tabHint.skills") },
+  { id: "connectors", label: t("agent.tab.connectors", { n: connectors.count }), hint: t("agent.tabHint.connectors"), ...(connectors.problems ? { alert: t("agent.tab.toSettle", { n: connectors.problems }) } : {}) },
   { id: "documents", label: t("agent.tab.documents", { n: documents }), hint: t("agent.tabHint.documents") },
   { id: "costs", label: t("agent.tab.costs"), hint: t("agent.tabHint.costs") },
   { id: "comparison", label: t("agent.tab.comparison", { n: posts }), hint: t("agent.tabHint.comparison") },
@@ -62,6 +64,7 @@ export const AGENT_COMMANDS: PageCommands = { page: tk("agent.one"), list: [
   { id: "agent.delegations", label: tk("agent.commands.delegations"), icon: "i-lucide-git-fork", keys: ["d"] },
   { id: "agent.versions", label: tk("agent.commands.versions"), icon: "i-lucide-history", keys: ["v"] },
   { id: "agent.skills", label: tk("agent.commands.skills"), icon: "i-lucide-puzzle", keys: ["k"] },
+  { id: "agent.connectors", label: tk("agent.commands.connectors"), icon: "i-lucide-plug", keys: ["n"] },
   { id: "agent.documents", label: tk("agent.commands.documents"), icon: "i-lucide-file-text", keys: ["m"] },
   { id: "agent.costs", label: tk("agent.commands.costs"), icon: "i-lucide-chart-column", keys: ["c"] },
   { id: "agent.window.7", label: tk("agent.commands.window7"), icon: "i-lucide-calendar-range", keys: ["w 7"] },
@@ -74,7 +77,7 @@ export const AGENT_COMMANDS: PageCommands = { page: tk("agent.one"), list: [
 ] };
 
 export const agentActs = (show: (t: AgentTab) => void, learn: () => void, window: (w: CostWindow) => void) => ({
-  "agent.skills": () => show("skills"), "agent.documents": () => show("documents"), "agent.costs": () => show("costs"), "agent.window.7": () => window("7"), "agent.window.30": () => window("30"), "agent.window.90": () => window("90"),
+  "agent.skills": () => show("skills"), "agent.connectors": () => show("connectors"), "agent.documents": () => show("documents"), "agent.costs": () => show("costs"), "agent.window.7": () => window("7"), "agent.window.30": () => window("30"), "agent.window.90": () => window("90"),
   "agent.window.all": () => window("all"),
   "agent.assignments": () => show("assignments"), "agent.delegations": () => show("delegations"), "agent.versions": () => show("versions"), "agent.comparison": () => show("comparison"),
   "agent.instructions": () => show("instructions"), "agent.learn": learn,

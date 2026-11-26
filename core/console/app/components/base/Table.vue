@@ -21,7 +21,7 @@ const ariaSort = (c: TableColumn) => (!c.sort ? undefined : !sorted(c) ? "none" 
     <table class="table" :data-selectable="selectable || undefined" v-bind="$attrs">
       <thead>
         <tr>
-          <th v-for="c in columns" :key="c.id" :class="c.class" :data-align="c.align" :aria-sort="ariaSort(c)" :title="c.hint">
+          <th v-for="c in columns" :key="c.id" scope="col" :class="c.class" :data-align="c.align" :aria-sort="ariaSort(c)" :title="c.hint">
             <button v-if="c.sort" type="button" class="table__sort" @click="emit('sort', c.sort)">
               {{ c.label }}<UIcon v-if="sorted(c)" :name="sort!.asc ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="icon-s" />
             </button>

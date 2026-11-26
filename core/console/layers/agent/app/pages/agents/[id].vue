@@ -2,7 +2,7 @@
 // Orchestrator: an agent's page (ADR 0042, D10). In its rail, who it presents itself as (its face, served by the gateway, its name, its
 // personality), its permissions, its function and the posts it holds; its views, chosen in its header and kept in the URL, a
 // command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
-// delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), the comparison (useAgentComparisons, read once when its tab is first shown, its count carried by the page), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
+// delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its connectors (the MCP servers it names or receives, their state and last run, from the ledger alone: read with the page; the line to write in its file is copied by `copyLine`; ADR 0098), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), the comparison (useAgentComparisons, read once when its tab is first shown, its count carried by the page), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then follows what the gateway opens (useAgentLearning). Read once: the gateway reads its file for
 // it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers, for any agent, « En discuter avec le steward » (his discussions about it with the instance's steward) and « Apprendre de ses missions ». It alone reads and acts (useAgent, useAgentLearning, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
@@ -38,6 +38,12 @@ const writePersona = async (word: string, name: string, face: string, personalit
 const talk = useAgentConversation(data, refresh);
 const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
+const toast = useToast();
+const { t } = useI18n();
+const copyLine = async (text: string) => {   // the line to write in the agent's file, from the Connecteurs view
+  const done = await copyText(text);
+  toast.add(done ? { title: t("agent.connector.copied"), description: text } : { title: t("agent.connector.copyFailed"), description: text, color: "error" });
+};
 const documents = useAgentDocuments(id, computed(() => tab.value === "documents"));
 const ask = async (text: string, path: string, files: File[]) => { talk.message.value = text; talk.files.value = files; talk.open.value = true; await talk.tell(id.value, path); };
 const comparison = useAgentComparisons(id, computed(() => tab.value === "comparison"));
@@ -50,6 +56,7 @@ const tabs = computed(() =>
   agentTabs(
     data.value?.counts.missions ?? 0, data.value?.counts.versions ?? 0, data.value?.counts.comparisons ?? 0,
     (data.value?.counts.given ?? 0) + (data.value?.counts.received ?? 0), data.value?.agent.skills.length ?? 0, data.value?.agent.owns.length ?? 0,
+    { count: data.value ? connectorCount(data.value.connectors, tongue.value) : "0", problems: data.value?.connectors.problems ?? 0 },
     tongue.value,
   ));
 const agentFace = computed(() => (data.value ? { id: data.value.agent.id, name: data.value.agent.name || data.value.agent.id, has_face: !!data.value.agent.face } : null));   // who the conversation speaks to
@@ -93,6 +100,9 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <AgentSkills v-if="skills.usage.value && skills.catalogue.value" :usage="skills.usage.value" :catalogue="skills.catalogue.value"
                    :detail="skills.detail.value" :open="skills.open.value" :busy="skills.busy.value" :error="skills.failure.value"
                    @install="skills.install" @uninstall="skills.uninstall" @explore="skills.explore" />
+    </template>
+    <template v-else-if="tab === 'connectors'">
+      <AgentConnectors :connectors="data.connectors" :now="now" @copy="copyLine" />
     </template>
     <template v-else-if="tab === 'documents'">
       <AgentDocuments v-if="documents.list.value" v-model:draft="documents.draft.value" :list="documents.list.value" :doc="documents.doc.value" :editing="documents.editing.value" :busy="documents.busy.value || talk.telling.busy.value"
