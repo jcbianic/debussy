@@ -132,7 +132,7 @@ def test_a_number_that_cannot_be_computed_is_left_out_and_said_never_zero(tmp_pa
 
 
 def test_main_writes_the_report_where_it_is_told(tmp_path, monkeypatch):
-    monkeypatch.setattr(rp, "report", lambda runner, core: {"debts.lists": 3})
+    monkeypatch.setattr(rp, "report", lambda runner, core, fast=False: {"debts.lists": 3})
     out = tmp_path / "sub" / "r.json"
     assert rp.main([str(out)]) == 0 and json.loads(out.read_text()) == {"debts.lists": 3}
 
@@ -176,3 +176,59 @@ def test_the_report_holds_the_tests_beside_the_other_numbers(tmp_path, monkeypat
     write_junit(tmp_path, "pytest", ("a", 2, False))
     found = rp.report(says({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None)
     assert found["tests.pytest"] == 1 and found["tests.slow"] == 1
+
+
+# --- the fast report: what the fast track can say (no coverage, no ESLint, no e2e), whatever an earlier full suite left behind
+
+
+def refusing(table):
+    """A runner that fails the test when asked for coverage or ESLint, and answers the rest by `table`."""
+    answer = says(table)
+
+    def runner(argv, cwd):
+        assert "eslint" not in argv and "coverage" not in " ".join(argv), argv
+        return answer(argv, cwd)
+
+    return runner
+
+
+def test_the_fast_report_reads_no_coverage_nor_eslint_nor_e2e_even_when_their_files_are_there(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {})
+    for suite, n in (("pytest", 1), ("console", 1), ("e2e", 5)):
+        write_junit(tmp_path, suite, *[("t", 0.1, False)] * n)
+    (tmp_path / ".venv").mkdir(exist_ok=True)
+    (tmp_path / ".venv" / ".coverage").write_text("left by a full suite")
+    said: list[str] = []
+    found = rp.report(refusing({"ruff": "[]", "ls-files": ""}), tmp_path, said.append, fast=True)
+    assert not any(k.startswith("coverage.") or k in ("complexity.console", "tests.e2e") for k in found)
+    assert said == []  # what a fast report leaves out is not a failure
+
+
+def test_the_fast_report_holds_the_tests_complexity_and_debts(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {"t.py": ("A",)})
+    (tmp_path / "t.py").write_text("A = {1, 2}\n")
+    write_junit(tmp_path, "pytest", ("a", 2, False), ("b", 0.1, False))
+    write_junit(tmp_path, "console", ("c", 0.1, False))
+    write_junit(tmp_path, "e2e", ("e", 9, False))  # a slow one that the fast report does not count
+    found = rp.report(refusing({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None, fast=True)
+    assert found == {
+        "tests.pytest": 2,
+        "tests.console": 1,
+        "tests.slow": 1,
+        "complexity.python": 0,
+        "debts.lists": 2,
+        "debts.escapes": 0,
+    }
+
+
+def test_main_takes_fast_before_the_file(tmp_path, monkeypatch):
+    seen: list[bool] = []
+
+    def fake(runner, core, say=None, fast=False):
+        seen.append(fast)
+        return {"debts.lists": 3}
+
+    monkeypatch.setattr(rp, "report", fake)
+    out = tmp_path / "r.json"
+    assert rp.main(["--fast", str(out)]) == 0 and json.loads(out.read_text()) == {"debts.lists": 3} and seen == [True]
+    assert rp.main([str(out)]) == 0 and seen == [True, False]

@@ -1,6 +1,6 @@
 # ADR 0072 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
 
-**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Le cadrage est validé par le Directeur ; les décisions ci-dessous
+**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9). Le cadrage est validé par le Directeur ; les décisions ci-dessous
 suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).
 
 ## Le problème
@@ -46,6 +46,20 @@ part : il faut que Debussy mesure.
    refusée à cause d'une mesure.** Ensuite seulement, deux conditions candidates du module Cycle, les seules assez déterministes et
    difficiles à tricher : la couverture du patch ≥ 90 %, et des dettes déclarées qui ne montent pas. Elles feront l'objet d'une
    décision à part.
+
+## Amendement (carte 198, T1) : la mesure sort aussi de `--fast`
+
+La suite complète à chaque carte coûterait environ 7 minutes de machine partagée, et la ligne `measured` manque depuis le 2026-11-20 :
+`debussy test --fast` ne mesurait rien. La suite rapide ajoute en dernier une étape `report` légère (`tools/report.py --fast`), et mesure.
+
+- **D1** : la mesure s'écrit à la fin d'un `debussy test` qui passe, complet ou rapide. En suite rapide, la couverture et la complexité de
+  la console sont absentes, et les comptes de tests excluent les tests lents et l'e2e. Le rapport rapide ne lit ni la couverture, ni
+  ESLint, ni le JUnit e2e, même si une suite complète antérieure en a laissé les fichiers. Rien d'autre ne change : un checkout isolé ne
+  mesure rien, une étape en échec n'écrit rien, un rapport en échec ne fait rien échouer.
+- **D8** : la mesure finale d'une carte est sa dernière ligne `measured`, prise par `--fast` avant la validation. Elle porte sur `next` à
+  la base de la carte, plus la carte, à un rebase près. Aucun test ne tourne après la fusion.
+- **D9** : les 4 semaines d'observation repartent du premier jour mesuré après la fusion de T1. La première mesure rapide se compare à
+  une référence prise par la suite complète : ses deltas de tests ne disent rien.
 
 ## Amendement à l'ADR 0063, D3
 
