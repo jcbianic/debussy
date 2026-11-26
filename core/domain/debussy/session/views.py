@@ -466,6 +466,25 @@ class SkillCalls(View):
     last: str
 
 
+class ServerSeen(View):
+    """What the ended runs of a role said of an MCP server, over a window (ADR 0098, D10): under its key, for the runs that were `given` it
+    (None: those whose Kit said nothing of servers; False: those whose Kit did not give it). `ok` and `ko`: the calls that worked and
+    failed. `session` and `n`: the last run that said anything of it (`at`, its start). `verdict`: that of the last run that has one,
+    `connected` or `failed` (empty: none); `status`: what `init` said in that run. `latest`: seen, not given, in the role's last
+    strict run (the run whose Kit named its servers)."""
+
+    server: str
+    given: bool | None
+    ok: int
+    ko: int
+    session: str
+    n: int
+    at: str
+    verdict: str
+    status: str
+    latest: bool
+
+
 class ConnectorView(View):
     name: str
     status: str

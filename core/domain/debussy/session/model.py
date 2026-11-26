@@ -144,6 +144,7 @@ class Run:
     expects: str = ""  # the tools its owner expected of it at launch, as a JSON list; "" none
     missing: str = ""  # those its `init` lacked, as a JSON list: the engine failed it for them; "" none
     debussy: str = ""  # the Debussy that launched it, `version` or `version@commit`; "" for a run of before it was kept
+    servers: str = ""  # the MCP servers its Kit gave it, as a JSON list of names; "" when the Kit said nothing of them (the account's)
 
     @property
     def live(self) -> bool:

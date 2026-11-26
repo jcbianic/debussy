@@ -30,6 +30,8 @@ from debussy.session.views import (
 )
 
 MCP_TOOL = re.compile(r"mcp__(.*?)__")  # a tool of an MCP server, as the runtime names it: `mcp__<server>__<tool>`
+NOT_A_KEY = re.compile(r"[^A-Za-z0-9_-]")  # what Claude Code replaces by `_` in a server's name when it names its tools (M4)
+STATUSES = ("connected", "failed", "needs-auth", "pending")  # what an `init` says of a server (M6); any other word reads as `pending`
 DIFF_MAX = 400  # lines of one file's diff kept; the counts stay whole
 
 
@@ -64,6 +66,18 @@ class Init:
     tools: tuple[str, ...] = ()
     servers: tuple[tuple[str, str], ...] = ()  # (MCP server, status)
     seen: bool = False  # the `init` event was read
+
+
+@dataclass(frozen=True)
+class SeenServer:
+    """What one run said of one MCP server, under its key: its `status` at `init` ("" when `init` did not list it), the calls that
+    worked (`ok`) and those that failed (`ko`), and whether the run was `given` it (None: the run's Kit said nothing of servers)."""
+
+    server: str
+    status: str
+    ok: int
+    ko: int
+    given: bool | None
 
 
 @dataclass(frozen=True)
@@ -106,6 +120,25 @@ def _diff(edit: Edit) -> tuple[list[str], int, int]:
     add = sum(ln.startswith("+") for ln in lines)
     dele = sum(ln.startswith("-") for ln in lines)
     return lines, add, dele
+
+
+def server_key(name: str) -> str:
+    """A server's name as its tools carry it: `claude.ai Gmail` is `claude_ai_Gmail` in `mcp__claude_ai_Gmail__…`; one key for both."""
+    return NOT_A_KEY.sub("_", name)
+
+
+def seen_servers(t: RunTrace, given: Sequence[str] | None) -> list[SeenServer]:
+    """The servers a run's `init` listed or its calls named, each under its key; `given` the servers its Kit gave (None: it said none)."""
+    status = {server_key(n): s if s in STATUSES else "pending" for n, s in t.init.servers}
+    ok: Counter[str] = Counter()
+    ko: Counter[str] = Counter()
+    for c in t.calls:
+        if m := MCP_TOOL.match(c.name):
+            (ok if c.ok else ko)[m[1]] += 1
+    return [
+        SeenServer(k, status.get(k, ""), ok[k], ko[k], None if given is None else k in given)
+        for k in dict.fromkeys([*status, *ok, *ko])
+    ]
 
 
 def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], cwd: str) -> Trace:
