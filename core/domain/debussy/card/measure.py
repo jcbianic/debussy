@@ -43,7 +43,9 @@ REPORTED: dict[Metric, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "tests": ((), ("pytest", "console", "e2e", "slow")),  # the counts, and the tests above a second
 }
 WINDOW = 50  # the cards that ended in success whose files the hot spots weigh
-STRUCTURE = "structure."  # the prefix of what the branch moved of the structure (HEAD minus the merge-base): `deps`, `edges`, `interface.<module>`
+STRUCTURE = (
+    "structure."  # the prefix of what the branch moved of the structure (HEAD minus the merge-base): `deps`, `edges`, `interface.<module>`
+)
 TIME = "time."  # the prefix of a duration the CLI took (seconds): `time.<step>` and `time.total`, the one figure that is not deterministic
 
 
