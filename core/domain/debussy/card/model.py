@@ -466,7 +466,7 @@ def reliefs(
 ) -> tuple[list[Holding], int]:
     """The reliefs of the stage steward of `state` and under each the cards it had in hand, the most recent first, the unknown one
     (the notices of no known assignment) last; and how many reliefs are older than the window the `notices` are (the last `HANDLED`
-    lines, oldest first: reliefs that ended before the oldest one, counted, not drawn). `agents`: the post's assignments, archived
+    lines, oldest first: when it is full, the reliefs that ended before its oldest one are counted, not drawn; else none is). `agents`: the post's assignments, archived
     ones too, each with `id`, `key`, `born_at`, `archived`, `thread`. `legacy`: the notices of before the lines, of no known assignment:
     the unknown relief's, and they do not move the window.
 
@@ -500,11 +500,11 @@ def reliefs(
                     passed_to=0 if last else rank[born[chain[k + 1]].key],
                 )
             )
-    since = notices[0].at if notices else ""
+    since = notices[0].at if len(notices) >= HANDLED else ""  # a window not full cut nothing: every relief is drawn
     made, hidden = [], 0
     for i, a in enumerate(born):
         ended = born[i + 1].born_at if i + 1 < len(born) else ""
-        if (since and ended and ended <= since) or (not since and ended):
+        if since and ended and ended <= since:
             hidden += 1
             continue
         made.append(Holding(a.key, rank[a.key], a.born_at, ended, not a.archived, tuple(spells[a.key])))

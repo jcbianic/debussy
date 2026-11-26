@@ -174,4 +174,11 @@ def test_reliefs_older_than_the_window_are_counted_not_drawn_empty():
     notices = [Notice(c, f"t{c}", "assignment:3", f"t{c}") for c in range(10, 10 + HANDLED)]
     got, out = reliefs(agents, notices, {}, STATES, "s")
     assert (out, [h.n for h in got]) == (2, [3]) and len(got[0].spells) == HANDLED
-    assert reliefs(agents, [], {}, STATES, "s")[1] == 2  # no line: the current relief alone
+
+
+def test_a_window_that_is_not_full_draws_every_relief_even_empty_and_counts_none_out():
+    agents = [A(3, "t09", False), A(2, "t05"), A(1, "t01")]
+    notices = [Notice(c, f"t{c}", "assignment:3", f"t{c}") for c in range(10, 10 + HANDLED - 1)]
+    got, out = reliefs(agents, notices, {}, STATES, "s")
+    assert (out, [h.n for h in got]) == (0, [3, 2, 1])
+    assert reliefs(agents, [], {}, STATES, "s")[1] == 0
