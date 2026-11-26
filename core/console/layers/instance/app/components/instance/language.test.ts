@@ -19,7 +19,7 @@ const update = { by: "tag", channel: "stable", running: "0.2.0", latest: "0.2.2"
 
 test("the attention and the boards say their words in English", async () => {
   await inLanguage("en", async () => {
-    const items = [{ kind: "paused", tone: "warn", act: "restart", changes: [], unfilled: [] }] as never;
+    const items = [{ kind: "paused", tone: "warn", act: "restart", changes: [], unfilled: [], connectors: [], agents: [] }] as never;
     const a = await mount(Attention, { items, busy: "" });
     assert.equal(text(a.find("h2")), "Needs your attention");
     assert.equal(text(a.find("[data-test=attention-act-restart]")), "Restart to apply it");

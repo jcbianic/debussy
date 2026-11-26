@@ -261,6 +261,22 @@ SCHEMA_V19 = """
     );
 """
 
+# 102. what a run said of each MCP server, kept once it ended (ADR 0098): `runs.servers`, the servers its Kit gave it as a JSON list ('' when the
+# Kit said nothing: the account's), and a row per server seen, `given` 1 or 0 by that list, NULL when there was none. No catch-up (D11).
+SCHEMA_V20 = """
+    ALTER TABLE runs ADD COLUMN servers TEXT NOT NULL DEFAULT '';
+    CREATE TABLE run_servers (
+        run_id TEXT NOT NULL REFERENCES runs(id),
+        server TEXT NOT NULL,
+        status TEXT NOT NULL,
+        ok INTEGER NOT NULL,
+        ko INTEGER NOT NULL,
+        given INTEGER,
+        PRIMARY KEY (run_id, server)
+    );
+    CREATE INDEX run_servers_server ON run_servers(server);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -666,6 +682,38 @@ class SessionStore:
             (role, role),
         )
         return [(r["name"], r["calls"], r["last"]) for r in rows]
+
+    def keep_run_servers(self, run: str, seen: Iterable[tuple[str, str, int, int, bool | None]]) -> None:
+        """What a run that has ended said of each server: `(server, status, ok, ko, given)`; written once, with its end."""
+        self._db.executemany(
+            "INSERT OR REPLACE INTO run_servers(run_id, server, status, ok, ko, given) VALUES (?, ?, ?, ?, ?, ?)",
+            [(run, sv, st, ok, ko, None if g is None else int(g)) for sv, st, ok, ko, g in seen],
+        )
+
+    def servers_seen(self, role: str, since: str) -> list[sqlite3.Row]:
+        """What the runs of `role` (all when empty) that ended after `since` said of each server, by server and `given`: the calls added
+        up, the last run that said anything (`session`, `n`, `at`), the last that gave a verdict (`verdict`, `status`: `connected` when a
+        call worked or `init` said so, `failed` when `init` said `failed` or `needs-auth` and no call worked, else none) and whether the
+        server was seen in the role's last strict run (`latest`)."""
+        return self._db.execute(
+            "WITH w AS (SELECT x.server, x.given, x.ok, x.ko, x.status, r.started_at, r.n, r.session_id,"
+            " CASE WHEN x.ok > 0 OR x.status = 'connected' THEN 'connected'"
+            " WHEN x.status IN ('failed', 'needs-auth') THEN 'failed' ELSE '' END AS verdict"
+            " FROM run_servers x JOIN runs r ON r.id = x.run_id JOIN sessions s ON s.id = r.session_id"
+            " WHERE r.status NOT IN " + _LIVE + " AND r.ended_at > ? AND (? = '' OR s.role = ?)),"
+            " strict AS (SELECT r.id FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.servers <> ''"
+            " AND r.status NOT IN " + _LIVE + " AND r.ended_at > ? AND (? = '' OR s.role = ?)"
+            " ORDER BY r.started_at DESC, r.id DESC LIMIT 1),"
+            " last AS (SELECT server, given, status, session_id, n, started_at, MAX(started_at) FROM w GROUP BY server, given),"
+            " judged AS (SELECT server, given, verdict, status, MAX(started_at) FROM w WHERE verdict <> '' GROUP BY server, given)"
+            " SELECT g.server, g.given, g.ok, g.ko, l.session_id AS session, l.n, l.started_at AS at,"
+            " COALESCE(j.verdict, '') AS verdict, COALESCE(j.status, l.status) AS status,"
+            " EXISTS (SELECT 1 FROM run_servers y WHERE y.run_id = (SELECT id FROM strict) AND y.server = g.server AND y.given = 0) AS latest"
+            " FROM (SELECT server, given, SUM(ok) AS ok, SUM(ko) AS ko FROM w GROUP BY server, given) g"
+            " JOIN last l ON l.server = g.server AND l.given IS g.given"
+            " LEFT JOIN judged j ON j.server = g.server AND j.given IS g.given ORDER BY g.server, g.given",
+            (since, role, role, since, role, role),
+        ).fetchall()
 
     def save_run_models(self, run: str, served: Iterable[ModelUsage]) -> None:
         """What each model served of this run, written once it has ended (a second write replaces the first)."""

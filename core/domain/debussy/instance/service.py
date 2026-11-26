@@ -163,6 +163,7 @@ class Keeper:
             avatars=self._upkeep.avatars(),
             personas=self._upkeep.personas(),
             miscast=self._upkeep.miscast(),
+            connectors=self._upkeep.connectors(),
             ledger=runs.ledger,
             reads=runs.reads,
         )

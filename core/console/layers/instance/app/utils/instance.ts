@@ -209,9 +209,21 @@ export function instanceActButton(act: AttentionAct, { t }: Tongue): { label: st
     case "start": return { label: t("instance.acts.start"), icon: "i-lucide-message-square-plus" };
     case "open": return { label: t("instance.acts.open"), icon: "i-lucide-arrow-right" };
     case "library": return { label: t("instance.acts.library"), icon: "i-lucide-arrow-right" };
+    case "agents": return { label: t("instance.acts.agents"), icon: "i-lucide-arrow-right" };
     default: return null;
   }
 }
+
+/** The agents a connector line cites, each once, in the order the domain gave them (a line has a few servers, each with its agents). */
+export const attentionAgents = (a: Attention): readonly { id: string; name: string }[] => {
+  const seen = new Map<string, { id: string; name: string }>();
+  for (const x of [...a.connectors.flatMap((c) => c.agents), ...a.agents]) if (!seen.has(x.id)) seen.set(x.id, x);
+  return [...seen.values()];
+};
+
+/** The command that logs in to a server that asked for it (`needs-auth`): none for a server that only failed. */
+export const attentionLogins = (a: Attention): readonly { server: string; command: string }[] =>
+  a.connectors.filter((c) => c.status === "needs-auth").map((c) => ({ server: c.server, command: `debussy account login --mcp ${c.server}` }));
 
 /** A restart or an update seen from the page: asked, going (taken: the gateway still answers), down (it no longer does: only the console
  * sees that), back (the phase is done or failed). */

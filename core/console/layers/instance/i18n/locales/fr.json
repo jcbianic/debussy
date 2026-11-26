@@ -21,7 +21,10 @@
     "runs": "Debussy {version} · {engine}",
     "attention": {
       "title": "À votre attention",
-      "none": "Rien ne vous attend."
+      "none": "Rien ne vous attend.",
+      "copy": "Copier la commande de connexion à {server}",
+      "copied": "Commande copiée",
+      "copyFailed": "Copie impossible"
     },
     "acts": {
       "restart": "Redémarrer pour l'appliquer",
@@ -30,7 +33,8 @@
       "updateConfirm": "Confirmer la mise à jour et le redémarrage",
       "start": "Nouvelle session",
       "open": "Voir la session",
-      "library": "Voir les mises à jour"
+      "library": "Voir les mises à jour",
+      "agents": "Voir les agents"
     },
     "agent": {
       "title": "Gère debussy.toml : l'agent {post}"

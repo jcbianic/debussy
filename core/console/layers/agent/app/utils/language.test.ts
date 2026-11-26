@@ -52,8 +52,8 @@ test("how the assignments ended agrees with each number, at 0, 1 and 2; an outco
 });
 
 test("the tabs, the views, the choices and the windows are said in the reader's language, from their keys", () => {
-  assert.deepEqual(agentTabs(3, 2, 1, 5, 6, 7, en).map((t) => t.label), ["Missions · 3", "Delegations · 5", "Versions · 2", "Skills · 6", "Documents · 7", "Costs", "Comparison · 1", "Instructions"]);
-  assert.match(agentTabs(0, 0, 0, 0, 0, 0, en)[0]!.hint, /^each with the version of the agent/);
+  assert.deepEqual(agentTabs(3, 2, 1, 5, 6, 7, { count: "4", problems: 0 }, en).map((t) => t.label), ["Missions · 3", "Delegations · 5", "Versions · 2", "Skills · 6", "Connectors · 4", "Documents · 7", "Costs", "Comparison · 1", "Instructions"]);
+  assert.match(agentTabs(0, 0, 0, 0, 0, 0, { count: "0", problems: 0 }, en)[0]!.hint, /^each with the version of the agent/);
   assert.deepEqual(learningAmong(en).map((a) => a.label), ["Since its version", "The latest", "All"]);
   assert.deepEqual(learningAmong(fr).map((a) => a.label), ["Depuis sa version", "Les dernières", "Toutes"]);
   assert.deepEqual(costWindows(en).map((w) => w.label), ["7 days", "30 days", "90 days", "All"]);

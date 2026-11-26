@@ -65,6 +65,9 @@ FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 HARNESSES = ("claude", "vibe")  # the harnesses Session knows (ADR 0090, D1); it refuses any other at a start
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
+SERVER = re.compile(
+    r"[a-z][a-z0-9-]{0,39}"
+)  # the name of an MCP server: no `_`, so `mcp__<server>__<tool>` is never ambiguous (ADR 0097, D1)
 LINE = ("department",)  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
     "function": "le type d'un poste se lit à la clé qui le déclare (steward, handler…) : retirez la clé",
@@ -127,6 +130,9 @@ class Agent:
     id: str
     instructions: str | None = None
     skills: tuple[str, ...] | None = None
+    mcp: tuple[str, ...] | None = (
+        None  # the MCP servers its sessions have, by name, `mcp.toml` defining them (ADR 0097): none written, the account's; `[]`, none. A version
+    )
     allowed_tools: tuple[str, ...] | None = None
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
@@ -176,7 +182,7 @@ class Agent:
     def expects(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> tuple[str, ...]:
         """The tools a session of this agent must have when it starts, as Claude Code's `init` lists them: each one it names, `allowed_tools`
         first, a pattern (`Bash(debussy *)`) for its tool, then the tools a pattern bans in part (`disallowed_tools`, `denied`: a partial
-        ban supposes the tool); less every tool banned whole (`WebFetch`). `Grep` and `Glob` are not expected (this Claude Code gives them
+        ban supposes the tool); less every tool banned whole (`WebFetch`) and every MCP tool (`mcp__…`), whose server may still be starting at `init`. `Grep` and `Glob` are not expected (this Claude Code gives them
         through Bash, no tool of their own) and `Agent` is `Task` there. None named: none expected, `allowed_tools` empty meaning all.
 
         `reads`: given, the agent is read-only (`args`): `WRITERS` are banned whole, so not expected, and Bash is the tool its patterns are."""
@@ -187,7 +193,9 @@ class Agent:
             allowed = tuple(x for t in allowed for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]))
         banned = {_tool(t) for t in (*(self.disallowed_tools or ()), *denied) if "(" not in t}
         named = (*allowed, *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
-        return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
+        return tuple(
+            t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED and not t.startswith(MCP_PREFIX)
+        )
 
     def kit(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None, persona: Persona | None = None) -> Kit:
         """The agent as a session is given it (ADR 0090): its instructions, the tools it has, those it never has, its skills, its model
@@ -217,6 +225,7 @@ class Agent:
         )
 
 
+MCP_PREFIX = "mcp__"  # an MCP tool comes from a server that may not be ready at `init` (listed `pending`): never expected
 UNLISTED = ("Grep", "Glob")  # named by an agent, never in Claude Code's `init.tools` (measured on 2.1.328): its Bash gives them
 
 
@@ -320,6 +329,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         "title",
         "description",
         "requires",
+        "mcp",
         *LISTS,
         *LINE,
     }
@@ -335,6 +345,11 @@ def parse(id: str, table: Any, where: str) -> Agent:
         if not isinstance(value, list) or not all(isinstance(x, str) and x.strip() and "\n" not in x for x in value):
             raise bad(f".{key}", "une liste de noms est attendue")
         return tuple(x.strip() for x in value)
+
+    def servers(value: Any) -> tuple[str, ...]:
+        if not isinstance(value, list) or not all(isinstance(x, str) and SERVER.fullmatch(x) for x in value):
+            raise bad(".mcp", "une liste de noms de serveurs est attendue : en minuscules, chiffres et -, 40 caractères au plus")
+        return tuple(value)
 
     owns = _owns(table["owns"], bad) if "owns" in table else None
     effort = table.get("effort")
@@ -354,6 +369,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         instructions=text("instructions", table["instructions"], line=False) if "instructions" in table else None,
         brief=text("brief", table["brief"], line=False) if "brief" in table else None,
         skills=strings("skills", table["skills"]) if "skills" in table else None,
+        mcp=servers(table["mcp"]) if "mcp" in table else None,
         allowed_tools=strings("allowed_tools", table["allowed_tools"]) if "allowed_tools" in table else None,
         disallowed_tools=strings("disallowed_tools", table["disallowed_tools"]) if "disallowed_tools" in table else None,
         model=text("model", table["model"], line=True) if "model" in table else None,

@@ -67,6 +67,7 @@ from debussy.agent import identity, learning, rewording
 from debussy.agent import model as d
 from debussy.agent import skills as words
 from debussy.agent.avatars import Avatars
+from debussy.agent.connectors import Connectors
 from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.documents import Documents
@@ -81,10 +82,12 @@ from debussy.agent.views import (
     AgentAssignment,
     AgentAssignments,
     AgentComparisons,
+    AgentConnectors,
     AgentCosts,
     AgentCounts,
     AgentCreated,
     AgentDetail,
+    AgentLink,
     AgentListing,
     AgentMerge,
     AgentPersona,
@@ -99,6 +102,8 @@ from debussy.agent.views import (
     Birth,
     ComparedAgent,
     ComparedVersion,
+    ConnectorTrouble,
+    ConnectorTroubles,
     CostDay,
     DelegatedCosts,
     Delegation,
@@ -129,7 +134,7 @@ from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import FILE, Upstream
-from debussy.session import Attachment, Effort, Kit, LaunchTerms, Sessions, SessionState, SessionView, Start, Tell, Told
+from debussy.session import Attachment, Effort, Kit, LaunchTerms, McpServer, Sessions, SessionState, SessionView, Start, Tell, Told
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
@@ -196,6 +201,7 @@ class Assignments:
         )  # the personas worked out, and the stamps of the files they come from
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
+        self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
         self._isolated = (
             skills is not None
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
@@ -865,6 +871,45 @@ class Assignments:
             discussions=about,
             discussion=live(about),
             file=self._file(id),
+            connectors=self._connectors_of(id, mine, error, known.mcp_problem),
+        )
+
+    def _connectors_of(self, id: str, mine: Agent | None, error: str, unreadable: str) -> AgentConnectors:
+        """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now. A read of
+        the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
+        seen = self._sessions.servers_seen(role=id)
+        names = self._sessions.names({x.session for x in seen})
+        defined, _ = self._connectors.read()
+        declared = mine.mcp if mine is not None and not error else None
+        harness = (mine.harness if mine is not None and not error else None) or "claude"
+        return AgentConnectors.of(d.connectors(declared, set(defined), unreadable, harness, seen), names)
+
+    def connector_troubles(self) -> ConnectorTroubles:
+        """What is wrong with the connectors of the instance's agents, `model.connectors` applied to each agent it declares (`model.troubles`):
+        what the instance's attention says, one line a kind. A read of the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
+        known = self._organisation(set())
+        defined, unreadable = self._connectors.read()
+        states = {}
+        for id, (mine, error) in known.declared.items():
+            if mine is not None and not error:
+                seen = self._sessions.servers_seen(role=id)
+                states[id] = d.connectors(mine.mcp, set(defined), unreadable, mine.harness or "claude", seen)
+        found = d.troubles(states, unreadable)
+
+        def links(ids: Iterable[str]) -> list[AgentLink]:
+            return [AgentLink(id=i, name=known.names[i]) for i in ids]
+
+        remote = {n for n, s in defined.items() if s.url}
+
+        def shown(ts: list[d.Trouble]) -> list[ConnectorTrouble]:
+            return [ConnectorTrouble(server=t.server, status=t.status, remote=t.server in remote, agents=links(t.agents)) for t in ts]
+
+        return ConnectorTroubles(
+            failed=shown(found.failed),
+            undeclared=shown(found.undeclared),
+            undefined=shown(found.undefined),
+            unrestricted=links(found.unrestricted),
+            unreadable=found.unreadable,
         )
 
     def agent_assignments(self, id: str, among: str = "own", limit: int = 50, offset: int = 0) -> AgentAssignments:
@@ -1310,7 +1355,8 @@ class Assignments:
     def _organisation(self, played: set[str]) -> _Organisation:
         """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
         ids, keepers = sorted({*self._files(), *played}), self._keepers()
-        return _Organisation({id: self._declarations(id, keepers) for id in ids}, self.agent_names(ids), self._personas())
+        declared = {id: self._declarations(id, keepers) for id in ids}
+        return _Organisation(declared, self.agent_names(ids), self._personas(), self._connectors.read()[1])
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
@@ -1460,15 +1506,24 @@ class Assignments:
         are then the folders of those installed, not a list of names), what its definition says otherwise. Files are read, and written
         when what they say changed: never with the lock held. `reads`: given, the agent is read-only (`Agent.kit`); `persona`: who plays it
         now."""
+        servers = self._servers(role)
         if not self._isolated:
-            return role.kit(self._denied, reads, persona)
+            return role.kit(self._denied, reads, persona).model_copy(update={"mcp": servers})
         where = cwd or (str(self._agents.parent) if self._agents is not None else "")
         isolation = self.skills.isolation(role, where)
         return (
             replace(role, skills=None)
             .kit(self._denied, reads, persona)
-            .model_copy(update={"isolated": True, "folders": isolation.folders, "context_file": isolation.context})
+            .model_copy(update={"isolated": True, "folders": isolation.folders, "context_file": isolation.context, "mcp": servers})
         )
+
+    def _servers(self, role: Agent) -> dict[str, McpServer] | None:
+        """The MCP servers a launch gives `role` (ADR 0097): none said when it names none (the account's connectors stay); else those it
+        names that `mcp.toml` defines now, the others left out, all of them when the file is unreadable (closed, not open)."""
+        if role.mcp is None:
+            return None
+        defined, _ = self._connectors.read()
+        return {n: defined[n] for n in role.mcp if n in defined}
 
     def _born_of(self, name: str, birth: Birth | None) -> tuple[Agent | None, Kit | None]:
         """What a request that may make an assignment born reads before the lock: the declared agent and its kit, none when the
@@ -1594,8 +1649,15 @@ class Assignments:
 class _Organisation:
     """The agents known, each as the instance declares it,"""
 
-    def __init__(self, declared: dict[str, tuple[Agent | None, str]], names: Mapping[str, str], personas: _Personas | None = None):
+    def __init__(
+        self,
+        declared: dict[str, tuple[Agent | None, str]],
+        names: Mapping[str, str],
+        personas: _Personas | None = None,
+        mcp_problem: str = "",
+    ):
         self.declared = declared
+        self.mcp_problem = mcp_problem  # why `mcp.toml` defines nothing, shown on the agents that name servers
         self.personas = personas or _Personas()
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
         self.department = {id: a.department or "" for id, a in agents.items()}
@@ -1605,7 +1667,16 @@ class _Organisation:
         """The agent `id` as declared, with how many assignments play it and what they cost."""
         mine, error = self.declared[id]
         return AgentView.of(
-            id, mine, error, assignments, cost_usd, self.names[id], missing, self.personas.persona.get(id), self.personas.cast.get(id, "")
+            id,
+            mine,
+            error,
+            assignments,
+            cost_usd,
+            self.names[id],
+            missing,
+            self.mcp_problem,
+            self.personas.persona.get(id),
+            self.personas.cast.get(id, ""),
         )
 
 

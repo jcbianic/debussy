@@ -16,7 +16,8 @@
       "windowAll": "Costs: all",
       "comparison": "Comparison",
       "instructions": "Instructions",
-      "learn": "Learn from its missions"
+      "learn": "Learn from its missions",
+      "connectors": "Connectors"
     },
     "tab": {
       "assignments": "Missions · {n}",
@@ -26,7 +27,9 @@
       "documents": "Documents · {n}",
       "costs": "Costs",
       "comparison": "Comparison · {n}",
-      "instructions": "Instructions"
+      "instructions": "Instructions",
+      "connectors": "Connectors · {n}",
+      "toSettle": "{n} to settle"
     },
     "tabHint": {
       "assignments": "each with the version of the agent it was born of",
@@ -36,7 +39,8 @@
       "documents": "the documents the agent keeps: read them, edit them, ask it about them",
       "costs": "what one of its sessions costs: mean, median, histogram, evolution",
       "comparison": "the agents of each of its posts, compared on the post's missions",
-      "instructions": "what the agent is, added to Claude Code's system prompt"
+      "instructions": "what the agent is, added to Claude Code's system prompt",
+      "connectors": "its MCP connectors, their state and their last run"
     },
     "among": {
       "version": "Since its version",
@@ -192,6 +196,9 @@
       "model": "Model",
       "effort": "Effort",
       "skills": "Skills",
+      "connectors": "Connectors",
+      "account": "the account's",
+      "mcpProblem": "{names} — nothing is defined: {why}",
       "skillMissing": "{name} (missing)",
       "tools": "Tools",
       "never": "Never",
@@ -474,6 +481,53 @@
       "moved": "changed in its source",
       "personality": "Personality",
       "none": "No persona: plug a source that offers some."
+    },
+    "connector": {
+      "account": "account",
+      "tally": "Connectors by state",
+      "none": "mcp = [] · none of its sessions receives a connector.",
+      "noneSeen": "No connector, and none seen in its runs.",
+      "strict": "Its sessions have only these connectors, defined in mcp.toml; the console does not write it.",
+      "vibe": "Mistral Vibe: the mcp key is ignored, the state is not read.",
+      "noKey": "No mcp key: receives the account's {seen} connectors. In 30 days it called {called}.",
+      "write": "To write in its file:",
+      "copy": "Copy",
+      "copyLine": "Copy the mcp line",
+      "toDefine": "To define in mcp.toml: {names}",
+      "unreadable": "mcp.toml defines nothing: {why}",
+      "seenInRuns": "Seen in its runs",
+      "declared": "Declared",
+      "idle": "{n} never called, hidden · calls over 30 days",
+      "leaks": "Seen without being declared",
+      "notInKey": "is not in mcp",
+      "notInToml": "missing from mcp.toml",
+      "callsWindow": "over 30 days",
+      "callsLabel": "{ok} calls succeeded, {ko} failed",
+      "callsUnread": "calls not read",
+      "col": {
+        "server": "Connector",
+        "state": "State",
+        "run": "Last run",
+        "calls": "Calls"
+      },
+      "state": {
+        "connected": "connected",
+        "failed": "failed",
+        "undefined": "not defined",
+        "unknown": "unknown",
+        "undeclared": "not declared",
+        "unread": "not read"
+      },
+      "states": {
+        "connected": "connected",
+        "failed": "failed",
+        "undefined": "not defined",
+        "unknown": "unknown",
+        "undeclared": "not declared",
+        "unread": "not read"
+      },
+      "copied": "Line copied",
+      "copyFailed": "Copy failed"
     }
   }
 }

@@ -98,6 +98,7 @@ from debussy.session.views import (
     RunModelView,
     RunView,
     SentView,
+    ServerSeen,
     SessionState,
     SessionView,
     SetCeilings,
@@ -448,6 +449,27 @@ class Sessions:
         with self._lock:
             kept = self._store.kept_skills(role)
         return [SkillCalls(name=n, calls=c, last=at) for n, c, at in d.skills_added(kept, [(r.started_at, read[r.id]) for r in live])]
+
+    def servers_seen(self, role: str = "", days: int = 30) -> builtins.list[ServerSeen]:
+        """What the runs of `role` (all when empty) that ended in the last `days` days said of each MCP server, by server and by whether
+        the run was given it (see `ServerSeen`). Kept at the end of each run: a read of the ledger alone, and a live run says nothing."""
+        with self._lock:
+            rows = self._store.servers_seen(role, _before(self._clock(), days))
+        return [
+            ServerSeen(
+                server=r["server"],
+                given=None if r["given"] is None else bool(r["given"]),
+                ok=r["ok"],
+                ko=r["ko"],
+                session=r["session"],
+                n=r["n"],
+                at=r["at"],
+                verdict=r["verdict"],
+                status=r["status"],
+                latest=bool(r["latest"]),
+            )
+            for r in rows
+        ]
 
     def _called(self, ref: Ref) -> dict[str, int]:
         calls: dict[str, int] = {}
@@ -853,6 +875,7 @@ class Sessions:
             return None
         at = self._clock()
         expects = json.dumps(list(terms.expects)) if terms is not None and terms.expects else ""
+        kit = terms.kit if terms is not None and terms.kit is not None else Kit.model_validate_json(s.kit) if s.kit else None
         run = Run(
             id=self._new_id(),
             session=s.id,
@@ -862,6 +885,7 @@ class Sessions:
             requested_by=caller,
             expects=expects,
             debussy=_launcher(),
+            servers="" if kit is None or kit.mcp is None else json.dumps(list(kit.mcp)),
         )
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
@@ -870,7 +894,6 @@ class Sessions:
         if runs and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
             self._act("launch", caller, s.id, run.id, detail=f"pas d'id natif du harnais {s.harness} : session neuve de ce harnais", at=at)
         prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
-        kit = terms.kit if terms is not None and terms.kit is not None else Kit.model_validate_json(s.kit) if s.kit else None
         return _Launching(
             run,
             Launch(
@@ -958,6 +981,8 @@ class Sessions:
                 missing=json.dumps(list(lacking)) if lacking else "",
             )
             self._store.save_run(ended)
+            given = json.loads(ended.servers) if ended.servers else None
+            self._store.keep_run_servers(r.id, [(x.server, x.status, x.ok, x.ko, x.given) for x in tr.seen_servers(ev.trace, given)])
             base = s.cost_base_usd if counted is None else counted.base  # it moves with the end of the run, never before
             if alone:
                 self._store.save_run_models(r.id, list(ev.summary.models))

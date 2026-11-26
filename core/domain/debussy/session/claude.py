@@ -35,13 +35,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
 from debussy.session._supervise import alive as process_alive
 from debussy.session.runner import Events, Launch, LaunchError, Ref
 from debussy.session.stream import Step, Summary, parse_stream
 from debussy.session.trace import RunTrace
-from debussy.session.views import Kit
+from debussy.session.views import Kit, McpServer
 
 PLUGIN = "debussy"  # the plugin's name: a skill is `debussy:<name>` for Claude Code
 SKIPPED = {"node_modules"}  # and every hidden folder
@@ -51,7 +52,9 @@ class ClaudeLocal:
     """`claude -p` runs on this machine. `logs`: where the run's files go; `claude`: the executable; `claude_dir`: Claude Code's own
     folder, the instance's (its login, its transcripts, the settings whose hooks its runs have): the runs get it as CLAUDE_CONFIG_DIR,
     made if missing; `work`: the environment a run gets, its launcher among it; `plugins`: where the plugin of an isolated agent's
-    skills is assembled (default: `skills/plugins/` beside `logs`, the runtime's)."""
+    skills is assembled (default: `skills/plugins/` beside `logs`, the runtime's); `mcp`: where the config files of the MCP servers a kit gives are
+    written (default: `mcp/` beside `logs`), `env_local`: the instance's `.env.local`, where the values of their variables are read at each
+    launch and nowhere else (ADR 0097)."""
 
     def __init__(
         self,
@@ -62,9 +65,13 @@ class ClaudeLocal:
         claude_dir: Path | str,
         permission_mode: str = "bypassPermissions",
         plugins: Path | str | None = None,
+        mcp: Path | str | None = None,
+        env_local: Path | str | None = None,
     ):
         self._logs = Path(logs)
         self._plugins = Path(plugins) if plugins is not None else self._logs.parent / "skills" / "plugins"
+        self._mcp = Path(mcp) if mcp is not None else self._logs.parent / "mcp"
+        self._env_local = Path(env_local) if env_local is not None else None
         self._work = work
         self._claude = claude
         self._claude_dir = Path(claude_dir)
@@ -165,13 +172,21 @@ class ClaudeLocal:
         removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern.
 
         An isolated kit adds no setting source (the repository's skills and settings are not read), the instance's hooks alone of the
-        Claude folder's settings, a plugin of its skills and the file of the repository's context."""
+        Claude folder's settings, a plugin of its skills and the file of the repository's context.
+
+        A kit that says its MCP servers (`kit.mcp`, even none) passes a config file of them and `--strict-mcp-config`: the account's
+        connectors are left out (measured). A restricted agent gains `mcp__<server>` for each server given of which it names no
+        tool already: a restriction written tool by tool is never widened."""
         never = tuple(t for t in kit.denied if "(" not in t) or None
         scoped = [f"--disallowedTools={t}" for t in kit.denied if "(" in t]
+        tools = kit.tools
+        if tools is not None and kit.mcp:
+            named = {t.split("__")[1] for t in tools if t.startswith("mcp__") and t.count("__") > 1}
+            tools = (*tools, *(f"mcp__{n}" for n in kit.mcp if n not in named))
         defined: dict[str, Any] = {
             key: list(value) if isinstance(value, tuple) else value
             for key, value in (
-                ("tools", kit.tools),
+                ("tools", tools),
                 ("disallowedTools", never),
                 ("skills", kit.skills),
                 ("model", kit.model),
@@ -183,6 +198,8 @@ class ClaudeLocal:
         if defined:
             agent = {"description": f"L'agent {kit.agent} de Debussy", "prompt": "", **defined}
             args += ["--agents", json.dumps({kit.agent: agent}, ensure_ascii=False), "--agent", kit.agent]
+        if kit.mcp is not None:
+            args += ["--mcp-config", str(self._servers(kit.mcp)), "--strict-mcp-config"]
         if kit.instructions:
             args += ["--append-system-prompt", kit.instructions]
         if kit.isolated:
@@ -194,6 +211,29 @@ class ClaudeLocal:
             if kit.context_file:
                 args += ["--append-system-prompt-file", kit.context_file]
         return args
+
+    def _servers(self, servers: dict[str, McpServer]) -> Path:
+        """The config file of these servers, named by its content and written once (0600 in a 0700 folder: it holds the values of their
+        variables, read now from `.env.local`; a variable it lacks is left out of its server). Never purged: it holds what `.env.local`
+        does, already on disk."""
+        found: dict[str, Any] = {}
+        for name, server in servers.items():
+            entry: dict[str, Any] = {"command": server.command, "args": list(server.args)}
+            values = {n: v for n in server.env if self._env_local is not None and (v := dotenv.read(self._env_local, n))}
+            if values:
+                entry["env"] = values
+            found[name] = entry
+        text = json.dumps({"mcpServers": found}, ensure_ascii=False, sort_keys=True)
+        target = self._mcp / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.json"
+        if not target.is_file():
+            self._mcp.mkdir(parents=True, exist_ok=True, mode=0o700)
+            self._mcp.chmod(0o700)
+            tmp = target.with_suffix(f".{os.getpid()}.tmp")
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(text)
+            tmp.replace(target)
+        return target
 
     def _hooks(self) -> dict[str, object]:
         """The `hooks` of the instance's Claude settings, and nothing else of that file; empty when it is absent, unreadable or has none."""

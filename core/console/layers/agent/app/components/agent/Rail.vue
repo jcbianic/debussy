@@ -24,10 +24,17 @@ const broken = ref(false);
 const { t } = useI18n();
 const BY: Record<string, MessageKey> = { core: tk("agent.rail.core"), instance: tk("agent.rail.instance") };
 const label = useLabel();
+const connectors = computed(() => {
+  const { mcp, mcp_problem: problem } = props.agent;
+  if (mcp == null) return t("agent.rail.account");
+  const names = mcp.join(", ") || t("agent.rail.none");
+  return problem ? t("agent.rail.mcpProblem", { names, why: problem }) : names;
+});
 const facts = computed(() => [
   { label: t("agent.rail.declaredBy"), value: props.agent.declared_by.map((w) => (BY[w] ? label(BY[w]) : w)).join(" + ") || t("agent.rail.nobody") },
   { label: t("agent.rail.model"), value: props.agent.model }, { label: t("agent.rail.effort"), value: props.agent.effort },
   { label: t("agent.rail.skills"), value: props.agent.skills.map((n) => (props.agent.skills_missing?.includes(n) ? t("agent.rail.skillMissing", { name: n }) : n)).join(", ") },
+  { label: t("agent.rail.connectors"), value: connectors.value, mono: true },
   { label: t("agent.rail.tools"), value: props.agent.allowed_tools.join(", ") || t("agent.rail.all"), mono: true },
   { label: t("agent.rail.never"), value: props.agent.disallowed_tools.join(", ") || t("agent.rail.none"), mono: true },
 ]);

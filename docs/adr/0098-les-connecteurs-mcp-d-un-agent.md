@@ -1,0 +1,77 @@
+# ADR 0098 — Les connecteurs MCP d'un agent : l'instance les définit, l'agent les nomme, le lancement isole
+
+**Statut** : accepté (2026-11-26), cadrage de la carte 185 validé par le Directeur. **Amende** l'ADR 0090 (le Kit gagne `mcp`) et
+l'ADR 0066 (ce que l'isolation d'une session écarte : les connecteurs du compte, en plus des skills du dépôt). Le numéro est le premier
+libre de `next` à la rédaction : à revérifier à la fusion. Les sections « Connexion distante » (T1c) et « État » (T2) viendront avec
+leurs tickets.
+
+## Le contexte
+
+Toutes les sessions reçoivent tous les connecteurs du compte Claude et des plugins de l'instance (23 sur `mauricio`). Le Directeur ne
+peut pas dire « cet agent a droit à GitHub, pas à Gmail ». On calque le schéma des skills : l'instance définit, l'agent nomme, le
+lancement isole.
+
+## Les décisions (T1b : les serveurs locaux)
+
+**D1. Nom d'un serveur** : `^[a-z][a-z0-9-]{0,39}$`. Sans `_`, le nom ne peut pas être ambigu dans `mcp__<serveur>__<outil>`.
+Mesuré (T0, `claude` 2.1.332) : le `-` est gardé tel quel ; le `.` et l'espace d'un connecteur du compte deviennent `_`
+(`claude.ai Gmail` → `claude_ai_Gmail`).
+
+**D2. `mcp.toml`, à la racine de l'instance**, commité : une table par serveur, avec `command` (texte), `args` (liste) et `env` (liste
+de noms `^[A-Z_][A-Z0-9_]*$`). Une clé inconnue, un `env` écrit en table (donc avec des valeurs), un nom de `kernel.work.CONTEXT`
+(ADR 0075) ou `url` (pas encore : T1c) rendent le fichier entier illisible. Un fichier illisible ne définit rien : les agents qui
+nomment des serveurs partent sans aucun (on ferme plutôt que d'ouvrir) et la raison est dite (`AgentView.mcp_problem`,
+`debussy agent show`, le rail de l'agent). Le fichier est relu quand son `stat` change : un ajout est pris au lancement suivant, sans
+redémarrage (mesuré : la config est reprise à chaque lancement, même en `--resume`).
+
+**D3. Valeurs des variables** : lues dans `<instance>/.env.local` (`kernel.dotenv.read`) à chaque lancement, jamais dans le shell ni
+dans `settings.env`. Une variable absente : le serveur est écrit sans elle et le run part quand même.
+
+**D4. Fichier de configuration** : `<runtime>/mcp/<sha256[:16]>.json`, en 0600 dans un dossier en 0700, écrit de façon atomique et
+nommé par son contenu, jamais purgé (il contient ce que `.env.local` contient, déjà sur disque). Aucune valeur n'est dans le Kit, donc
+aucune dans le ledger, ni dans l'environnement du run : elles ne sont que dans l'environnement du serveur MCP. C'est déclaré, pas
+prouvé (ADR 0018) : l'agent peut lire ce fichier.
+
+**D5. `Kit.mcp: dict[str, McpServer] | None`.** `None` (clé absente du fichier d'agent) : rien n'est passé, la ligne de commande est
+la même octet pour octet, les connecteurs du compte restent. `{}` : mode strict, aucun serveur. Sinon `--mcp-config <fichier>
+--strict-mcp-config`. Mesuré : le mode strict écarte les connecteurs claude.ai du compte, ceux d'un `.mcp.json` du dépôt et d'un
+plugin ; on n'ajoute donc pas `ENABLE_CLAUDEAI_MCP_SERVERS=false`.
+
+**D6. Noms et définitions.** Les noms viennent de l'agent que la mission garde (sa version) ; les définitions, du `mcp.toml` du moment.
+Un serveur nommé mais non défini est retiré du lancement.
+
+**D7. Outils restreints.** Si l'agent restreint ses outils, `ClaudeLocal` ajoute `mcp__<serveur>` (mesuré : cette forme développe tous les
+outils du serveur) à `tools` pour chaque serveur donné dont aucun outil n'est déjà nommé : une restriction écrite outil par outil n'est
+jamais élargie. Un agent qui ne restreint pas ses outils n'en reçoit aucun ajout.
+
+**D8. Vibe** ignore `kit.mcp` ; son état affiché sera `non lu` (T2) et il ne produira aucune ligne d'attention.
+
+**D9. Version de l'agent** : `mcp` entre dans `VERSIONED`, retiré de l'empreinte quand il vaut `None` : aucun agent existant ne change
+de version ; `mcp = []` diffère de l'absence de clé.
+
+## État (T2)
+
+**D10. Une règle d'état, pure, dans Agent** (`model.connectors`), sur les runs terminés des 30 derniers jours. Session garde, à la fin de
+chaque run, ce que l'`init` et les appels ont dit de chaque serveur (`run_servers`, V20 ; `runs.servers`, la liste donnée, `''` si le Kit
+ne disait rien) sous une clé unique : `server_key`, tout caractère hors `[A-Za-z0-9_-]` devient `_` (`claude.ai Gmail` et
+`mcp__claude_ai_Gmail__…` se rejoignent, mesuré en M4). Le statut inconnu d'un `init` se lit `pending`.
+- Verdict d'un run : `connecté` (un appel réussi, ou `connected` à l'`init`) ; `en échec` (`failed` ou `needs-auth` à l'`init`, aucun appel réussi) ;
+  sinon aucun. Un appel en échec seul ne juge rien : ce peut être une erreur métier.
+- État d'un serveur : le verdict du dernier run qui en a un, sinon `inconnu` ; `non défini` l'emporte sur l'historique.
+- Agent à clé : seuls les runs où le serveur était donné comptent. Fuite (`non déclaré`) : un serveur vu sans avoir été donné au dernier run
+  strict terminé de l'agent, donc la ligne disparaît dès qu'un run propre suit.
+- Agent sans clé : les serveurs vus qui ont été appelés ou sont en échec ; les autres sont comptés dans `idle`. `suggested` : les serveurs appelés ;
+  `to_define` : ceux que `mcp.toml` ne définit pas.
+- Ordre : en échec, non défini, inconnu, connecté, non lu ; à égalité, par nom. `problems` = en échec + non défini + fuites.
+- Vibe : `non lu`, aucun problème, aucune fuite.
+
+**D11. Pas de rattrapage** : l'historique commence avec les runs qui se terminent après la migration V20 ; un run arrêté à la main ne garde
+rien. **D13.** Le nom affiché d'un connecteur est sa clé normalisée (`claude_ai_Gmail`). **D14.** La lecture ne touche que le ledger, et
+`mcp.toml` quand son `stat` a bougé : aucune trace, aucun processus.
+
+## Risques
+
+- Un connecteur qui fuit malgré le mode strict (plugin, `.mcp.json`) : mesuré absent avec cette ligne de lancement ; l'état
+  `non déclaré` (T2) le surveillera.
+- Une reprise sans `--mcp-config` n'affiche aucun connecteur du compte à l'`init` (m3d) : cause non élucidée, sans effet ici puisqu'un
+  agent à clé passe sa config à chaque lancement.

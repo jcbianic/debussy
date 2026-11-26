@@ -24,6 +24,10 @@
 .instance-attention__text { display: grid; gap: 2px; flex: 1 1 280px; min-width: 0; }
 .instance-attention__text b { font-size: 14px; font-weight: 600; }
 .instance-attention__text span { color: var(--sk-ink2); font-size: 12.5px; overflow-wrap: anywhere; }
+.instance-attention__agents { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1 1 100%; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.instance-attention__agents a { color: var(--sk-ink); text-decoration: underline; text-underline-offset: 2px; }
+.instance-attention__login { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; }
+.instance-attention__login code { padding: 2px 6px; border-radius: 4px; background: var(--sk-sunk); font-size: 12px; overflow-wrap: anywhere; }
 .instance-attention__acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* The panels (definition, Debussy, sessions, boards): a head (its name, its state), its content, its acts at the bottom. */

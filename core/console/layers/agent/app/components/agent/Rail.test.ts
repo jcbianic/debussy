@@ -34,6 +34,14 @@ test("an agent without a persona or a face says so, and its tools when it restri
   assert.match(find("[data-test=agent-permissions]")!.textContent!, /personne[\s\S]*Read[\s\S]*aucun/);
 });
 
+test("its connectors: the account's when it names none, none when it names none at all, else the servers it names and why they are not defined", async () => {
+  const facts = async (o: Partial<AgentView>) => (await mount(Rail, { agent: agent(o), face: null, posts: [] })).find("[data-test=agent-permissions]")!.textContent!;
+  assert.match(await facts({ mcp: null }), /Connecteurs[\s\S]*ceux du compte/);
+  assert.match(await facts({ mcp: [] }), /Connecteurs[\s\S]*aucun/);
+  assert.match(await facts({ mcp: ["github", "notes"] }), /Connecteurs[\s\S]*github, notes/);
+  assert.match(await facts({ mcp: ["github"], mcp_problem: "mcp.toml : boom" }), /github[\s\S]*mcp\.toml : boom/);
+});
+
 test("the posts it holds, each where it is, with its weight and its share; without a post, none", async () => {
   const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Handler des tickets", function: "handler", weight: 3, share: 75, requests: "" };
   const { find } = await mount(Rail, { agent: agent({}), face: null, posts: [post] });

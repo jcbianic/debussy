@@ -312,6 +312,8 @@ class AgentView(View):
     skills_missing: list[
         str
     ] = []  # those of `skills` the instance does not hold: neither its own nor pinned, left out of a session at launch
+    mcp: list[str] | None = None  # its MCP servers by name; None: it names none, its sessions get the account's connectors (ADR 0097)
+    mcp_problem: str = ""  # why `mcp.toml` defines nothing, when the agent names servers and the file is unreadable
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
     error: str = ""  # why the instance's file does not read: the role is then shown bare
@@ -330,6 +332,7 @@ class AgentView(View):
         cost_usd: float,
         shown: str = "",
         skills_missing: Sequence[str] = (),
+        mcp_problem: str = "",
         persona: Persona | None = None,
         cast: str = "",
     ) -> AgentView:
@@ -352,6 +355,8 @@ class AgentView(View):
             effort=r.effort or "",
             skills=list(r.skills or ()),
             skills_missing=list(skills_missing),
+            mcp=None if r.mcp is None else list(r.mcp),
+            mcp_problem=mcp_problem if r.mcp is not None else "",
             allowed_tools=list(r.allowed_tools or ()),
             disallowed_tools=list(r.disallowed_tools or ()),
             error=error,
@@ -666,6 +671,71 @@ class AgentCounts(View):
     received: int = 0  # its assignments that are delegations (a part of its assignments): `among="received"`
 
 
+class ConnectorLine(View):
+    """One MCP server of an agent, as `model.connectors` judges it (ADR 0098, D10). `state`: `failed`, `undefined`, `unknown`, `connected`,
+    `unread` (Vibe), or `undeclared` (a leak). `status`: what `init` said in the run that judged it (`needs-auth` among them). `ok`, `ko`:
+    its calls over the window. The last run that said anything: its `session` (the key), `session_name` (what a person reads), `n` and `at`."""
+
+    server: str
+    state: str
+    status: str = ""
+    ok: int = 0
+    ko: int = 0
+    session: str = ""
+    session_name: str = ""
+    n: int = 0
+    at: str = ""
+
+
+class AgentConnectors(View):
+    """The state of an agent's connectors: the servers it names (`declared`, None for none: its sessions get the account's) and its
+    `harness`; `lines`, worst first; `leaks`, the servers its last strict run saw without being given them; `seen` servers and how many were
+    `idle` (no key); `suggested`, the servers called, which a key `mcp` could name, and those of them that `to_define` in `mcp.toml`;
+    `problems`, the failed, undefined and leaked; `unreadable`, why `mcp.toml` defines nothing."""
+
+    declared: list[str] | None = None
+    harness: str = "claude"
+    lines: list[ConnectorLine] = []
+    leaks: list[ConnectorLine] = []
+    seen: int = 0
+    idle: int = 0
+    suggested: list[str] = []
+    to_define: list[str] = []
+    problems: int = 0
+    unreadable: str = ""
+
+    @classmethod
+    def of(cls, c: d.Connectors, names: Mapping[str, str]) -> AgentConnectors:
+        """`c` shown, each line's session read by what a person reads of it (`names`, by session id; the id itself when unknown)."""
+
+        def line(x: d.Connector) -> ConnectorLine:
+            return ConnectorLine.model_validate(x).model_copy(update={"session_name": names.get(x.session, x.session)})
+
+        return cls.model_validate(c).model_copy(update={"lines": [line(x) for x in c.lines], "leaks": [line(x) for x in c.leaks]})
+
+
+class ConnectorTrouble(View):
+    """A connector that is a problem for some agents, for the instance's attention (ADR 0098): its `server`, its `status` (what
+    `init` said: `failed`, `needs-auth`; `undefined`, `undeclared`), whether it is `remote` (a `url`: it is told apart by its login) and the
+    `agents` it is a problem for, each a link."""
+
+    server: str
+    status: str
+    remote: bool = False
+    agents: list[AgentLink] = []
+
+
+class ConnectorTroubles(View):
+    """What the instance's attention says of the connectors, one list per kind of problem: `failed`, `undeclared`, `undefined`,
+    `unrestricted` (the agents that still get the account's connectors), and `unreadable`, why `mcp.toml` defines nothing."""
+
+    failed: list[ConnectorTrouble] = []
+    undeclared: list[ConnectorTrouble] = []
+    undefined: list[ConnectorTrouble] = []
+    unrestricted: list[AgentLink] = []
+    unreadable: str = ""
+
+
 class AgentDetail(View):
     """One agent: its identity as the instance declares it and its versions, newest first; its assignments are paged apart
     (`Assignments.agent_assignments`), `counts` says how many each tab holds. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
@@ -686,6 +756,7 @@ class AgentDetail(View):
     discussions: list[AssignmentView] = []  # the Director's threads with the instance's steward about it, newest first
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
+    connectors: AgentConnectors = AgentConnectors()  # the state of its MCP servers, from what its ended runs said of them (ADR 0098)
 
 
 class NewAgent(BaseModel):

@@ -6,7 +6,7 @@ import type { Attention, AttentionAct } from "../../utils/instance";
 defineProps<{ items: readonly Attention[]; busy: AttentionAct | "" }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const emit = defineEmits<{ act: [act: AttentionAct] }>();
+const emit = defineEmits<{ act: [act: AttentionAct]; copy: [text: string] }>();
 const confirming = ref<string | null>(null);
 function press(a: Attention) {
   const act = a.act ?? "";
@@ -26,6 +26,14 @@ function press(a: Attention) {
     <ul v-else>
       <li v-for="a in items" :key="a.kind" class="instance-attention__row" :data-tone="a.tone" :data-test="`attention-${a.kind}`">
         <div class="instance-attention__text"><b>{{ attentionWords(a, tongue).title }}</b><span v-if="attentionWords(a, tongue).detail">{{ attentionWords(a, tongue).detail }}</span></div>
+        <ul v-if="attentionAgents(a).length" class="instance-attention__agents">
+          <li v-for="x in attentionAgents(a)" :key="x.id"><NuxtLink :to="`/agents/${encodeURIComponent(x.id)}`" data-test="attention-agent">{{ x.name }}</NuxtLink></li>
+        </ul>
+        <div v-for="l in attentionLogins(a)" :key="l.server" class="instance-attention__login">
+          <code class="mono" data-test="attention-command">{{ l.command }}</code>
+          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-copy" :aria-label="t('instance.attention.copy', { server: l.server })"
+                   data-test="attention-copy" @click="emit('copy', l.command)" />
+        </div>
         <div v-if="instanceActButton(a.act ?? '', tongue)" class="instance-attention__acts">
           <UButton size="sm" :color="a.act === 'update' ? 'primary' : 'neutral'" :variant="a.act === 'update' || confirming === a.kind ? 'solid' : 'outline'"
                    :icon="instanceActButton(a.act ?? '', tongue)!.icon" :loading="busy === a.act"
