@@ -440,6 +440,24 @@ class AgentAssignments(View):
     total: int
 
 
+class DelegationPartner(View):
+    """An agent an agent delegates to or receives delegations from, with how many each way."""
+
+    agent: str
+    agent_name: str
+    given: int  # the delegations it gave this partner
+    received: int  # the delegations it received from this partner
+
+
+class AgentDelegations(View):
+    """An agent's delegations by partner (`Assignments.delegations`), over the whole history, in one read: `given` and `received`, as
+    `AgentCounts` says them, and `partners`, one line each whichever way they went, the most delegations first."""
+
+    given: int
+    received: int
+    partners: list[DelegationPartner]
+
+
 class AgentVersion(View):
     """A version of an agent (ADR 0042, D2): its instructions and its permissions when an assignment was born (`model.fingerprint`), with
     how many assignments were born of it and what they cost, always shown together (D9)."""

@@ -96,6 +96,7 @@ from pydantic import BaseModel
 from debussy.agent import (
     AgentAssignments,
     AgentCosts,
+    AgentDelegations,
     AgentDetail,
     AgentListing,
     AgentPersona,
@@ -226,6 +227,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         id: str, among: str = "own", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)
     ) -> AgentAssignments:
         return bricks().assignments.agent_assignments(id, among, limit, offset)
+
+    @r.get("/agents/{id}/delegations", response_model=AgentDelegations)
+    def agent_delegations(id: str) -> AgentDelegations:
+        return bricks().assignments.delegations(id)
 
     @r.get("/agents/{id}/costs", response_model=AgentCosts)
     def agent_costs(id: str, since: str | None = None, until: str | None = None, version: int | None = Query(None, ge=1)) -> AgentCosts:

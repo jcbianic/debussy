@@ -83,6 +83,7 @@ from debussy.agent.views import (
     AgentCosts,
     AgentCounts,
     AgentCreated,
+    AgentDelegations,
     AgentDetail,
     AgentLink,
     AgentListing,
@@ -102,6 +103,7 @@ from debussy.agent.views import (
     CostDay,
     DelegatedCosts,
     Delegation,
+    DelegationPartner,
     DepartmentView,
     Learning,
     Miscast,
@@ -909,6 +911,25 @@ class Assignments:
             undefined=shown(found.undefined),
             unrestricted=links(found.unrestricted),
             unreadable=found.unreadable,
+        )
+
+    def delegations(self, id: str) -> AgentDelegations:
+        """The delegations of the agent `id` by partner, over the whole history: how many it gave and received, and, for each agent it gave
+        to or received from, how many each way, the most delegations first. One read of the ledger, no session; refused as
+        `agent_assignments` refuses (INVALID `AGENT`, NOT_FOUND for an agent nobody declares, plays or gives a post). The names are read
+        with the lock released."""
+        d.checked_agent(id)
+        with self._lock:
+            probe = self._store.listed(role=id, archived=None, limit=1)
+            played = set(self._store.roles())
+            given, received = self._store.delegations(id)
+        known = self._organisation({*played, id})
+        self._known(id, known, probe, [p for p in self._held() if p.agent == id])
+        rows = d.partners(given, received, known.names)
+        return AgentDelegations(
+            given=sum(given.values()),
+            received=sum(received.values()),
+            partners=[DelegationPartner(agent=a, agent_name=n, given=g, received=r) for a, n, g, r in rows],
         )
 
     def agent_assignments(self, id: str, among: str = "own", limit: int = 50, offset: int = 0) -> AgentAssignments:
