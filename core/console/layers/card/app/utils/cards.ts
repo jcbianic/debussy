@@ -173,6 +173,20 @@ export function cardSweepAt(x: number, rect: { left: number; width: number }): n
 /** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
 export const cardConfigText = (config: string, { t }: Tongue) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : t("card.captures.noAxis");
 
+/** A config as the identity line draws it, one entry per axis value: an icon for the common values (a table of presentation, not a grammar: the axes stay the board's), the text itself for any other. No axis: none. */
+const CONFIG_ICONS: Record<string, string> = { desktop: "i-lucide-monitor", bureau: "i-lucide-monitor", mobile: "i-lucide-smartphone", light: "i-lucide-sun", clair: "i-lucide-sun", dark: "i-lucide-moon", sombre: "i-lucide-moon" };
+export function cardConfigIcons(config: string): ({ icon: string } | { text: string })[] {
+  return config ? config.split(",").map((c) => c.split("=")[1] ?? c).map((v) => { const icon = CONFIG_ICONS[v.toLowerCase()]; return icon ? { icon } : { text: v }; }) : [];
+}
+
+/** The configs the identity line shows (`limit` at most) and those behind « +n »; the one `current` stays shown, in the last visible place when it falls past the limit. */
+export function cardConfigsShown<T>(proofs: readonly T[], current: T | undefined, limit: number): { shown: T[]; rest: T[] } {
+  if (proofs.length <= limit) return { shown: [...proofs], rest: [] };
+  const at = current === undefined ? -1 : proofs.indexOf(current);
+  const shown = at >= limit ? [...proofs.slice(0, limit - 1), proofs[at]!] : proofs.slice(0, limit);
+  return { shown, rest: proofs.filter((p) => !shown.includes(p)) };
+}
+
 /** How many of a version's proofs have both sides. */
 export const cardProofsPaired = (proofs: readonly CardProof[]) => proofs.filter((p) => p.before && p.after).length;
 
