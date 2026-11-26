@@ -10,6 +10,9 @@ when a full suite left their files, and gives only `tests.pytest`, `.console`, `
     tests.slow                               those of any suite that took more than a second
     complexity.python, complexity.console      the functions above 10 (ruff C901, ESLint `complexity`)
     debts.lists, debts.escapes                 the entries of the lists that only shrink, and the escape hatches (noqa, type: ignore…)
+    structure.interface.<module>, .deps, .edges   what the branch moved (HEAD minus the merge-base, zeros included) of a module's pinned
+                                               `INTERFACE`, of the direct dependencies and of the import links between modules (grimp); in
+                                               both tracks, left out and said when there is no merge-base or grimp
 
 A number that cannot be computed is left out and said on stderr (a metric the report omits is shown absent, never 0); the script exits 0
 whatever it could not compute. `python tools/report.py [--fast] [FILE]` writes FILE (default `.venv/debussy-report.json`)."""
@@ -21,8 +24,12 @@ import json
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
+import tomllib
 import xml.etree.ElementTree as ET
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 Runner = Callable[[Sequence[str], Path], str]  # a command and its folder to its output, whatever its exit code; OSError if it cannot start
@@ -219,6 +226,100 @@ def junit_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] 
     return {**found, **({"tests.slow": slow} if any_file else {})}
 
 
+# -------------------------------------------------------------------------------------------------------------------------- structure
+
+EDGES = """
+import importlib.util, sys
+import grimp
+root = sys.argv[1]
+dirs = {"debussy": f"{root}/core/domain", "debussy_cli": f"{root}/core/cli", "debussy_gateway": f"{root}/core/gateway"}
+sys.path[:0] = dirs.values()
+for pkg, d in dirs.items():
+    spec = importlib.util.find_spec(pkg)
+    if not spec or not spec.origin or not spec.origin.startswith(d):
+        raise SystemExit(f"{pkg} is not the tree's: {spec and spec.origin}")
+g = grimp.build_graph(*dirs, include_external_packages=False, cache_dir=None)
+mods = [*sorted(g.find_children("debussy")), "debussy_cli", "debussy_gateway"]
+print(sum(1 for a in mods for b in mods if a != b and g.direct_import_exists(importer=a, imported=b, as_packages=True)))
+"""
+WORKSPACE_FOLDERS = ("", "domain", "cli", "gateway")
+
+
+def interface_sums(text: str) -> dict[str, int]:
+    """The sum of each module's pinned `INTERFACE` pair, read from the architecture test's source."""
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "INTERFACE" for t in node.targets):
+            pins = ast.literal_eval(node.value)
+            return {name: sum(pair) for name, pair in pins.items()}
+    raise LookupError("no INTERFACE in the architecture test")
+
+
+def dependency_names(root: Path) -> set[str]:
+    """The distinct direct dependencies of the manifests (PEP 503 names; the console's prefixed `npm:`), the workspace's own packages left out."""
+    manifests = [root / "core" / f / "pyproject.toml" for f in WORKSPACE_FOLDERS] + sorted(root.glob("extensions/*/pyproject.toml"))
+    own: set[str] = set()
+    names: set[str] = set()
+
+    def norm(name: str) -> str:
+        return re.sub(r"[-_.]+", "-", name).lower()
+
+    for path in manifests:
+        data = tomllib.loads(path.read_text())
+        own.add(norm(data["project"]["name"]))
+        groups = [data["project"].get("dependencies", []), *data["project"].get("optional-dependencies", {}).values()]
+        groups += list(data.get("dependency-groups", {}).values())
+        names |= {norm(m[0]) for g in groups for r in g if isinstance(r, str) and (m := re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", r))}
+    package = json.loads((root / "core/console/package.json").read_text())
+    return (names - own) | {f"npm:{n}" for k in ("dependencies", "devDependencies") for n in package.get(k, {})}
+
+
+def edge_count(runner: Runner, root: Path) -> int:
+    """The ordered pairs of modules (the children of `debussy`, `debussy_cli`, `debussy_gateway`) where one imports the other, read by grimp
+    in a process that puts the tree's own packages first and refuses to count another's."""
+    return int(runner([sys.executable, "-I", "-c", EDGES, str(root)], root).strip())
+
+
+def structure_move(runner: Runner, new: Path, old: Path, say: Callable[[str], None]) -> dict[str, int]:
+    """What `new` moved of the structure against `old`, each family apart (one that cannot be read is left out and said)."""
+    found: dict[str, int] = {}
+
+    def interface() -> dict[str, int]:
+        a, b = (interface_sums((r / "core/tests/test_architecture.py").read_text()) for r in (new, old))
+        return {f"structure.interface.{m}": a.get(m, 0) - b.get(m, 0) for m in sorted(a | b)}
+
+    for what, compute in (
+        ("interface", interface),
+        ("deps", lambda: {"structure.deps": len(dependency_names(new)) - len(dependency_names(old))}),
+        ("edges", lambda: {"structure.edges": edge_count(runner, new) - edge_count(runner, old)}),
+    ):
+        try:
+            found.update(compute())
+        except Exception as e:
+            say(f"report: structure {what} left out: {e!r}")
+    return found
+
+
+@contextmanager
+def base_tree(runner: Runner, root: Path, base: str) -> Iterator[Path]:
+    """The tracked files of commit `base`, exported in a temporary folder."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tar = Path(tmp) / "base.tar"
+        runner(["git", "archive", "--format=tar", "-o", str(tar), base], root)
+        out = Path(tmp) / "tree"
+        with tarfile.open(tar) as t:
+            t.extractall(out, filter="data")
+        yield out
+
+
+def structure_figures(runner: Runner, core: Path, say: Callable[[str], None]) -> dict[str, int]:
+    """The structure the branch moved against its merge-base with `origin/HEAD`; no merge-base, nothing."""
+    base = runner(["git", "merge-base", "HEAD", "origin/HEAD"], core).strip()
+    if not base:
+        raise RuntimeError("no merge-base with origin/HEAD: no structure to compare")
+    with base_tree(runner, core.parent, base) as old:
+        return structure_move(runner, core.parent, old, say)
+
+
 # ----------------------------------------------------------------------------------------------------------------------------- report
 
 
@@ -251,6 +352,7 @@ def report(
         take("console complexity", lambda: complexity_console(runner, core / "console"))
     take("the lists", lambda: debts_lists(core))
     take("the escapes", lambda: debts_escapes(runner, core))
+    take("structure", lambda: structure_figures(runner, core, say))
     return found
 
 

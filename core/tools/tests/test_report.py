@@ -194,6 +194,7 @@ def refusing(table):
 
 def test_the_fast_report_reads_no_coverage_nor_eslint_nor_e2e_even_when_their_files_are_there(tmp_path, monkeypatch):
     monkeypatch.setattr(rp, "LISTS", {})
+    monkeypatch.setattr(rp, "structure_figures", lambda runner, core, say: {})
     for suite, n in (("pytest", 1), ("console", 1), ("e2e", 5)):
         write_junit(tmp_path, suite, *[("t", 0.1, False)] * n)
     (tmp_path / ".venv").mkdir(exist_ok=True)
@@ -210,6 +211,7 @@ def test_the_fast_report_holds_the_tests_complexity_and_debts(tmp_path, monkeypa
     write_junit(tmp_path, "pytest", ("a", 2, False), ("b", 0.1, False))
     write_junit(tmp_path, "console", ("c", 0.1, False))
     write_junit(tmp_path, "e2e", ("e", 9, False))  # a slow one that the fast report does not count
+    monkeypatch.setattr(rp, "structure_figures", lambda runner, core, say: {})
     found = rp.report(refusing({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None, fast=True)
     assert found == {
         "tests.pytest": 2,
@@ -232,3 +234,102 @@ def test_main_takes_fast_before_the_file(tmp_path, monkeypatch):
     out = tmp_path / "r.json"
     assert rp.main(["--fast", str(out)]) == 0 and json.loads(out.read_text()) == {"debts.lists": 3} and seen == [True]
     assert rp.main([str(out)]) == 0 and seen == [True, False]
+
+
+# --- structure: what the branch moved of the repository's shape, against its merge-base
+
+
+ARCH = "INTERFACE = {\n    'card': (10, 5),  # a comment\n    'board': (3, 2),\n}\n"
+
+
+def tree(root, *, arch=ARCH, deps=("a>=1",), console=None, modules=("card", "queue"), imports=()):
+    """A repository's tree in miniature: core/{domain,cli,gateway}, the architecture test, manifests and the packages of `modules`."""
+    (root / "core/tests").mkdir(parents=True)
+    (root / "core/tests/test_architecture.py").write_text(arch)
+    for folder, name in (("", "debussy-core"), ("domain", "debussy"), ("cli", "debussy-cli"), ("gateway", "debussy-gateway")):
+        (root / "core" / folder).mkdir(exist_ok=True)
+        d = list(deps) if folder == "" else ["debussy", "Foo_Bar>=2"]
+        (root / "core" / folder / "pyproject.toml").write_text(
+            f'[project]\nname = "{name}"\ndependencies = {json.dumps(d)}\n[dependency-groups]\ndev = ["pytest", {{include-group = "x"}}]\n'
+        )
+    (root / "core/console").mkdir()
+    (root / "core/console/package.json").write_text(
+        json.dumps(console or {"dependencies": {"nuxt": "1"}, "devDependencies": {"vitest": "1"}})
+    )
+    for pkg, parent in (("debussy", "domain"), ("debussy_cli", "cli"), ("debussy_gateway", "gateway")):
+        (root / "core" / parent / pkg).mkdir()
+        (root / "core" / parent / pkg / "__init__.py").write_text("")
+    for m in modules:
+        (root / "core/domain/debussy" / m).mkdir()
+        body = "".join(f"from debussy import {b}\n" for a, b in imports if a == m)
+        (root / "core/domain/debussy" / m / "__init__.py").write_text(body)
+    return root
+
+
+def test_the_interface_of_a_module_is_the_sum_of_its_pinned_counts():
+    assert rp.interface_sums(ARCH) == {"card": 15, "board": 5}
+
+
+def test_the_dependencies_are_the_distinct_direct_names_of_every_manifest_but_the_workspaces_own(tmp_path):
+    root = tree(tmp_path)
+    (root / "extensions/x").mkdir(parents=True)
+    (root / "extensions/x/pyproject.toml").write_text('[project]\nname = "ext"\ndependencies = ["debussy", "foo.bar", "Zed"]\n')
+    # a, foo-bar (one name whatever its spelling), pytest, zed, and the console's two; the workspace's own are not counted
+    assert rp.dependency_names(root) == {"a", "foo-bar", "pytest", "zed", "npm:nuxt", "npm:vitest"}
+
+
+def test_an_edge_is_a_pair_of_modules_one_imports_the_other_and_none_within_a_module(tmp_path):
+    root = tree(tmp_path, imports=(("card", "queue"),))
+    (root / "core/domain/debussy/card/inner.py").write_text("from debussy.card import x\n")  # within a module: no edge
+    (root / "core/cli/debussy_cli/app.py").write_text("import debussy.queue\n")
+    assert rp.edge_count(rp.run, root) == 2  # card -> queue, debussy_cli -> queue
+
+
+def test_structure_is_the_move_against_the_merge_base_zeros_included(tmp_path):
+    old = tree(tmp_path / "old", arch=ARCH, deps=("a",))
+    new = tree(
+        tmp_path / "new",
+        arch="INTERFACE = {'card': (12, 5), 'board': (3, 2), 'queue': (1, 1)}\n",
+        deps=("a", "b"),
+        imports=(("card", "queue"),),
+    )
+    assert rp.structure_move(rp.run, new, old, print) == {
+        "structure.deps": 1,
+        "structure.edges": 1,
+        "structure.interface.board": 0,
+        "structure.interface.card": 2,
+        "structure.interface.queue": 2,
+    }
+
+
+def git(cwd, *argv):
+    import subprocess
+
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *argv], cwd=cwd, check=True, capture_output=True)
+
+
+def test_the_base_tree_is_the_merge_base_exported_and_structure_reads_both(tmp_path):
+    root = tree(tmp_path)
+    git(root, "init", "-q")
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "base")
+    git(root, "update-ref", "refs/remotes/origin/HEAD", "HEAD")
+    (root / "core/tests/test_architecture.py").write_text(ARCH.replace("(10, 5)", "(12, 5)"))
+    git(root, "commit", "-qam", "more")
+    found = rp.structure_figures(rp.run, root / "core", print)
+    assert found["structure.interface.card"] == 2 and found["structure.deps"] == 0 and found["structure.edges"] == 0
+
+
+def test_without_a_merge_base_structure_is_left_out_and_said(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {})
+    said: list[str] = []
+    found = rp.report(says({"ruff": "[]", "ls-files": "", "merge-base": ""}), tmp_path, said.append)
+    assert not any(k.startswith("structure.") for k in found)
+    assert any("structure" in s for s in said)
+
+
+def test_the_fast_report_holds_structure(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {})
+    monkeypatch.setattr(rp, "structure_figures", lambda runner, core, say: {"structure.deps": 1})
+    found = rp.report(refusing({"ruff": "[]", "ls-files": ""}), tmp_path, lambda s: None, fast=True)
+    assert found["structure.deps"] == 1
