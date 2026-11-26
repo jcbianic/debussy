@@ -30,6 +30,7 @@ from debussy.agent import conversation
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, not_found, refused
+from debussy.session import ServerSeen
 
 KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # a session's: the agent's current session bears its name
@@ -576,3 +577,97 @@ def runs_to_solve(assignments: Sequence[tuple[str, int]]) -> Runs:
         unresolved=sum(1 for o, _ in assignments if o and o != RESOLVED),
         under_way=sum(1 for o, _ in assignments if not o),
     )
+
+
+# The state of an agent's MCP connectors (ADR 0098, D10): one rule, over what Session kept of its ended runs of the last 30 days.
+WORST_FIRST = ("failed", "undefined", "unknown", "connected", "unread")  # the order a page shows the states in; `undeclared` has its own list
+
+
+@dataclass(frozen=True)
+class Connector:
+    """One server of an agent as the rule judges it: its `state` (`failed`, `undefined`, `unknown`, `connected`, `unread`, or `undeclared`
+    for a leak), what `init` said in the run that judged it (`status`), its calls, and the last run that said anything of it."""
+
+    server: str
+    state: str
+    status: str = ""
+    ok: int = 0
+    ko: int = 0
+    session: str = ""
+    n: int = 0
+    at: str = ""
+
+
+@dataclass(frozen=True)
+class Connectors:
+    """What the rule says of an agent: the servers it `declared` (None: it names none, its sessions get the account's), the `harness`, the
+    `lines` shown worst first, the `leaks` (strict agent only), how many servers its runs `seen` and how many of them `idle` (no key only),
+    the `suggested` servers to name (those called) and which of them `to_define`, the `problems` and why `mcp.toml` is `unreadable`."""
+
+    declared: list[str] | None
+    harness: str
+    lines: list[Connector]
+    leaks: list[Connector]
+    seen: int
+    idle: int
+    suggested: list[str]
+    to_define: list[str]
+    problems: int
+    unreadable: str
+
+
+def _line(x: ServerSeen, state: str) -> Connector:
+    return Connector(x.server, state, x.status, x.ok, x.ko, x.session, x.n, x.at)
+
+
+def connectors(
+    declared: Sequence[str] | None, defined: set[str], unreadable: str, harness: str, seen: Sequence[ServerSeen]
+) -> Connectors:
+    """The state of an agent's connectors. `declared`: its `mcp` key (None: none); `defined`: the servers `mcp.toml` defines now;
+    `unreadable`: why it defines none; `seen`: `Sessions.servers_seen` for the agent, by server and by whether its runs were given it.
+
+    A run's verdict is `connected` (a call worked, or `init` said so) or `failed` (`init` said `failed` or `needs-auth`, no call worked);
+    a failed call alone judges nothing. A server's state is the verdict of the last run that has one, else `unknown`; `undefined` wins
+    over the history. An agent with a key counts the runs that were given the server alone, and a leak is a server seen without being
+    given in its last strict run. An agent with no key shows the servers called or failed, and counts the others as idle. Vibe reads
+    nothing: its servers are `unread`, no problem, no leak."""
+    names = None if declared is None else list(declared)
+    if harness == "vibe":
+        lines = [Connector(n, "unread") for n in names or ()]
+        return Connectors(names, harness, sorted(lines, key=lambda c: c.server), [], 0, 0, [], [], 0, unreadable if names else "")
+    if names is not None:
+        given = {x.server: x for x in seen if x.given}
+        lines = []
+        for n in names:
+            x = given.get(n)
+            if n not in defined:
+                lines.append(Connector(n, "undefined"))
+            elif x is None:
+                lines.append(Connector(n, "unknown"))
+            else:
+                lines.append(_line(x, x.verdict or "unknown"))
+        leaks = [_line(x, "undeclared") for x in seen if x.given is False and x.latest]
+        problems = sum(c.state in ("failed", "undefined") for c in lines) + len(leaks)
+        return Connectors(
+            names, harness, _worst(lines), sorted(leaks, key=lambda c: c.server), len(given), 0, [], [], problems, unreadable if names else ""
+        )
+    account = [x for x in seen if x.given is None]
+    shown = [x for x in account if x.ok or x.verdict == "failed"]
+    lines = [_line(x, "failed" if x.verdict == "failed" and not x.ok else "connected") for x in shown]
+    called = sorted(x.server for x in account if x.ok)
+    return Connectors(
+        None,
+        harness,
+        _worst(lines),
+        [],
+        len(account),
+        len(account) - len(shown),
+        called,
+        [n for n in called if n not in defined],
+        sum(c.state == "failed" for c in lines),
+        "",
+    )
+
+
+def _worst(lines: Sequence[Connector]) -> list[Connector]:
+    return sorted(lines, key=lambda c: (WORST_FIRST.index(c.state), c.server))

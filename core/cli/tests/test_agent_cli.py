@@ -138,6 +138,25 @@ def test_agent_show_says_its_mcp_servers(world, monkeypatch):
     assert line('mcp = ["github"]\n', "[github]\ncommand = 1\n").startswith("MCP: github  ! mcp.toml.github : ")
 
 
+def test_agent_show_says_the_state_of_its_connectors(world, monkeypatch):
+    root = world.folder.parent
+    (root / "agents").mkdir(exist_ok=True)
+    (root / "agents" / "lead.toml").write_text('mcp = ["github", "notes"]\n')
+    (root / "mcp.toml").write_text('[github]\ncommand = "npx"\n')
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    run = world.agent.launches[-1][0].run
+    world.agent.init(run, servers=(("github", "connected"), ("claude.ai Gmail", "connected")))
+    world.agent.call(run, "mcp__github__get_me", "")
+    world.agent.finish(run, result="ok")
+    world.sessions.sweep()
+    out = agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()
+    block = out[out.index("Connectors: 2 to fix") + 1 :][:3]
+    assert [x.replace("! ", "").split()[:2] for x in block] == [["notes", "undefined"], ["github", "connected"], ["claude_ai_Gmail", "undeclared"]]
+    assert "1 ok" in block[1] and "#1" in block[1]
+    got = json.loads(agent(world, monkeypatch, "show", "--name", "lead", "--json", noun="agent").output)["connectors"]
+    assert got["problems"] == 2 and got["harness"] == "claude"
+
+
 def test_agent_show_says_the_posts_it_holds(world, monkeypatch):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)

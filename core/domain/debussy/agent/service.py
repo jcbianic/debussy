@@ -82,6 +82,7 @@ from debussy.agent.views import (
     AgentAssignment,
     AgentAssignments,
     AgentComparisons,
+    AgentConnectors,
     AgentCosts,
     AgentCounts,
     AgentCreated,
@@ -867,7 +868,18 @@ class Assignments:
             discussions=about,
             discussion=live(about),
             file=self._file(id),
+            connectors=self._connectors_of(id, mine, error, known.mcp_problem),
         )
+
+    def _connectors_of(self, id: str, mine: Agent | None, error: str, unreadable: str) -> AgentConnectors:
+        """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now. A read of
+        the ledger and of `mcp.toml`'s `stat`, the lock released for the file."""
+        seen = self._sessions.servers_seen(role=id)
+        names = self._sessions.names({x.session for x in seen})
+        defined, _ = self._connectors.read()
+        declared = mine.mcp if mine is not None and not error else None
+        harness = (mine.harness if mine is not None and not error else None) or "claude"
+        return AgentConnectors.of(d.connectors(declared, set(defined), unreadable, harness, seen), names)
 
     def agent_assignments(self, id: str, among: str = "own", limit: int = 50, offset: int = 0) -> AgentAssignments:
         """A page of the assignments of the agent `id`, newest first, with `total`, how many there are: `among` says which, `own` the ones

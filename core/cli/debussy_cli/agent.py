@@ -48,7 +48,7 @@ to."""
 from __future__ import annotations
 
 import json
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -57,6 +57,7 @@ from debussy.agent import (
     AgentComparisons,
     AgentCosts,
     AgentCreated,
+    AgentConnectors,
     AgentDetail,
     AgentListing,
     AgentMerge,
@@ -270,6 +271,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
+        lines += _connectors(d.connectors)
         lines += [f"skill {skill.usage_line(u)}" for u in debussy.assignments.skill_usage(a.id) if u.installed or u.calls]
         own = debussy.assignments.agent_assignments(a.id, "own", limit=SHOWN)
         lines += [line(x, f"v{x.version}") for x in own.assignments]
@@ -288,6 +290,25 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(debussy.assignments.agent(name.strip()), as_json, text)
+
+
+def _connectors(c: AgentConnectors) -> list[str]:
+    """The block « Connectors » of `agent show`: the state of each server worst first, the leaks, and, for an agent with no key, what its
+    runs saw of the account's. Nothing when there is nothing to say."""
+    if not (c.lines or c.leaks or c.seen):
+        return []
+
+    def row(x: Any, mark: str = "") -> str:
+        last = f"  last {x.session_name} #{x.n} {x.at}" if x.n else ""
+        return f"  {mark}{x.server}  {x.state}{f' ({x.status})' if x.status and x.status != x.state else ''}  {x.ok} ok {x.ko} ko{last}"
+
+    head = f"Connectors: {c.problems} to fix" if c.problems else "Connectors:"
+    lines = [head, *[row(x, "! " if x.state in ("failed", "undefined") else "") for x in c.lines], *[row(x, "! ") for x in c.leaks]]
+    if c.declared is None and c.seen:
+        lines.append(f"  the account's: {c.seen} seen, {c.idle} never called")
+        if c.suggested:
+            lines.append(f"  could name: mcp = [{', '.join(repr(n) for n in c.suggested)}]" + (f"  to define: {', '.join(c.to_define)}" if c.to_define else ""))
+    return lines
 
 
 SHOWN = 20  # the assignments of each list `agent show` prints: the most recent, `agent assignments` pages the others
