@@ -553,7 +553,7 @@ def facts(
     answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
     line answers which, and what suspends a verdict, from what its deposits hold (`held`, their rows by place)."""
     found = list(lines)
-    deposits, decisions, demands = fold(found)
+    deposits, decisions, demands, tested = fold(found)
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
     at, open_ = _interactive(found, held, deposits)
     return Facts(
@@ -566,19 +566,20 @@ def facts(
         interactive_at=at,
         unresolved=open_,
         children=children,
+        tested=tested,
     )
 
 
 def awaits(
     lines: Sequence[Entry], held: Mapping[int, Artifact], type: str, judge: Callable[[Facts], Sequence[str]]
 ) -> list[tuple[str, ...]]:
-    """After each line, what `judge` says of the card's facts as of that line, re-judged only at a `state`, `artifact` or `decision`
+    """After each line, what `judge` says of the card's facts as of that line, re-judged only at a `state`, `artifact`, `decision` or `measured`
     line, the others keeping the last answer. The journal is replayed once, the facts kept up to date line by line: the same answers
     as `facts` on each prefix, without its cost growing with the square of the journal."""
     found: list[tuple[str, ...]] = []
     now: tuple[str, ...] = ()
     state = ""
-    deposits, decisions, demands = fold(())
+    deposits, decisions, demands, tested = fold(())
     placed: list[Line] = []
     seen: list[Entry] = []
     at = 0  # the place of the last interactive deposit or answer so far
@@ -586,15 +587,16 @@ def awaits(
         seen.append(e)
         state = e.text if e.kind == "state" else state
         if e.id is not None:
-            if e.kind in ("artifact", "decision", "demand"):  # the only kinds `fold` reads: no fold for the others
-                d, c, m = fold((e,))
+            if e.kind in ("artifact", "decision", "demand", "measured"):  # the only kinds `fold` reads: no fold for the others
+                d, c, m, t = fold((e,))
+                tested = t or tested
                 deposits.update(d)
                 decisions.update(c)
                 demands.update(m)
             placed.append(Line(e.id, e.kind, answered(e)))
             if e.kind in ("reply", PROTOTYPE_ANSWER) or (e.kind == "artifact" and (a := held.get(e.id)) and a.deposit.interactive):
                 at = max(at, e.id)
-        if e.kind in ("state", "artifact", "decision"):
+        if e.kind in ("state", "artifact", "decision", "measured"):
             open_: tuple[str, ...] = ()
             if any((a := held.get(n)) is not None and a.deposit.interactive for n in deposits.values()):
                 open_ = _interactive(seen, held, deposits)[1]
@@ -609,6 +611,7 @@ def awaits(
                         lines=tuple(placed),
                         interactive_at=at,
                         unresolved=open_,
+                        tested=tested,
                     )
                 )
             )

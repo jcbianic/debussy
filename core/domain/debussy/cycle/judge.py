@@ -25,6 +25,7 @@ from debussy.cycle.model import (
     JournalKind,
     Option,
     State,
+    Tested,
     Waiting,
     Wanted,
     brief,
@@ -140,6 +141,8 @@ class Cycle:
                 return "les artefacts que le Directeur en a demandés"
             case ChildrenEnded():
                 return "toutes ses sous-cartes terminées"
+            case Tested():
+                return "des tests verts, mesurés depuis son entrée dans l'état"
 
     def _lack(self, t: CardType, c: Condition, f: Facts, to: str) -> str:
         """What a condition that does not hold asks, in words: `describe`, and for what was demanded, the artifacts still missing."""
@@ -475,4 +478,7 @@ class Cycle:
     def weighed(self) -> tuple[str, ...]:
         """The kinds of line of its types that take part in an answer, whether they answer or are answered, sorted: what a card's
         journal is read for, besides the core's own kinds, to know what waits."""
-        return tuple(sorted({x for t in self.types for k in t.journal if k.answers for x in (k.id, k.answers)}))
+        kinds = {x for t in self.types for k in t.journal if k.answers for x in (k.id, k.answers)}
+        if any(isinstance(c, Tested) for s in self.states for c in s.when):  # `Tested` compares two core kinds a page would not read
+            kinds |= {"state", "measured"}
+        return tuple(sorted(kinds))

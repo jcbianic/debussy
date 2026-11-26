@@ -353,3 +353,23 @@ def test_structure_has_no_delta_against_the_reference(two, repo):
     two.cards.measure("1", repo, report='{"structure.deps": 1}')
     row = rows_of(two)["structure"]
     assert row.repo is None and not any(f.name.endswith("_delta") for f in row.card or [])
+
+
+# ---- { tested = true } (card 187, T4)
+
+TESTED_BOARD = BOARD + '\n[[states]]\nid = "validation"\nwhen = { tested = true }\n'
+
+
+def test_a_state_that_asks_tested_refuses_a_card_without_a_clean_measure_then_takes_it(world, repo):
+    world.define("teste", TESTED_BOARD.replace("Mesure", "Teste"))
+    world.cards.create(NewCard(title="Une", board="teste"))
+    handler = session_of(world, 1)
+    with pytest.raises(DomainError) as e:
+        world.cards.set_state("1", "validation", handler)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION") and "des tests verts" in e.value.why
+    world.cards.measure("1", repo, handler)  # the tree is dirty: the measure proves nothing
+    with pytest.raises(DomainError):
+        world.cards.set_state("1", "validation", handler)
+    subprocess.run(["git", "-C", str(repo), *IDENT, "commit", "-qam", "work"], check=True)
+    world.cards.measure("1", repo, handler)
+    assert world.cards.set_state("1", "validation", handler).state == "validation"

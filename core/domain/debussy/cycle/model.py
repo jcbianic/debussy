@@ -87,7 +87,13 @@ class ChildrenEnded:
     holds for a card with no sub-card."""
 
 
-type Condition = Deposited | Decided | Demanded | ChildrenEnded
+@dataclass(frozen=True)
+class Tested:
+    """`{ tested = true }`: the card's tree was measured clean (`debussy test`, which measures only once every step passed, on a committed
+    tree) after the card entered its current state (card 187, T4). It asks no command: the measure is the proof."""
+
+
+type Condition = Deposited | Decided | Demanded | ChildrenEnded | Tested
 
 
 @dataclass(frozen=True)
@@ -144,6 +150,9 @@ class Facts:
     )
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
     children: tuple[tuple[int, str], ...] = ()  # its sub-cards not archived, in order: each one's number and its outcome ("": at work)
+    tested: int = (
+        0  # the place of the last `measured` line whose tree was clean (0: none), which `Tested` compares with the last `state` line
+    )
 
     @property
     def children_at_work(self) -> tuple[int, ...]:
@@ -163,15 +172,16 @@ class Journaled(Protocol):
     def data(self) -> Mapping[str, str]: ...
 
 
-def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]], dict[str, Demand]]:
+def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]], dict[str, Demand], int]:
     """What a board reads of a journal, in its order: the place of the last deposit of each type of artifact (a line of kind `artifact`,
     its data's `type`), the last decision taken of each (a line of kind `decision`: its data's `decision`, `option`), with its place,
     and the last demand for each state (a line of kind `demand`: its data's `for`, and `required` and `optional`, each a list of
-    types separated by spaces). A line not yet placed in the journal is left out. They are `Facts.deposits`, `Facts.decisions` and
-    `Facts.demands`."""
+    types separated by spaces), and the place of the last clean measure (a line of kind `measured` whose data's `dirty` is not `"1"`). A line
+    not yet placed in the journal is left out. They are `Facts.deposits`, `Facts.decisions`, `Facts.demands` and `Facts.tested`."""
     deposits: dict[str, int] = {}
     decisions: dict[str, tuple[str, int]] = {}
     demands: dict[str, Demand] = {}
+    tested = 0
     for e in lines:
         if e.id is None:
             continue
@@ -181,7 +191,9 @@ def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[st
             decisions[e.data["decision"]] = (e.data["option"], e.id)
         elif e.kind == "demand":
             demands[e.data["for"]] = Demand(e.id, tuple(e.data["required"].split()), tuple(e.data["optional"].split()))
-    return deposits, decisions, demands
+        elif e.kind == "measured" and e.data.get("dirty") != "1":
+            tested = e.id
+    return deposits, decisions, demands, tested
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board
@@ -618,6 +630,8 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
             return not lacking(t, f, to)
         case ChildrenEnded():
             return not f.children_at_work
+        case Tested():
+            return f.tested > max((x.id for x in f.lines if x.kind == "state"), default=0)
 
 
 def may_write(k: JournalKind, author: str) -> bool:

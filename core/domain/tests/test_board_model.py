@@ -1298,13 +1298,18 @@ def test_a_board_reads_a_journal_as_the_last_deposit_of_each_type_and_the_last_d
         Said(7, "decision", {"decision": "framing", "option": "go"}),
         Said(8, "decision", {"decision": "landing", "option": "fix"}),
     ]
-    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {})
-    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {})  # any iterable, once
+    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {}, 0)
+    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {}, 0)  # any iterable, once
 
 
 def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_to_nothing():
-    assert fold([Said(None, "artifact", {"type": "diff"}), Said(None, "decision", {"decision": "framing", "option": "go"})]) == ({}, {}, {})
-    assert fold([]) == ({}, {}, {})
+    assert fold([Said(None, "artifact", {"type": "diff"}), Said(None, "decision", {"decision": "framing", "option": "go"})]) == (
+        {},
+        {},
+        {},
+        0,
+    )
+    assert fold([]) == ({}, {}, {}, 0)
 
 
 # ---- the demand: what the Director asks for the entry into a state (card 54)
@@ -1329,7 +1334,7 @@ def test_a_demand_is_a_line_the_board_folds_by_the_state_it_aims_at_the_last_of_
         Said(6, "demand", {"for": "validation", "required": "shots proto", "optional": ""}),
         Said(None, "demand", {"for": "done", "required": "shots", "optional": ""}),  # not placed yet
     ]
-    _, _, demands = fold(lines)
+    _, _, demands, _ = fold(lines)
     assert demands == {"review": c.Demand(4, (), ("proto",)), "validation": c.Demand(6, ("shots", "proto"), ())}
 
 
@@ -1915,3 +1920,60 @@ def test_the_card_type_text_says_the_recipe_of_an_artifact():
 def test_captures_that_cite_a_recipe_are_still_captures_in_the_grammar():
     d = grammar.parse(minimal(SHOTS + CAPTURING))
     assert d.cards.types[0].artifacts[0].form == "captures"  # the deposit by hand is refused by Card (T3)
+
+
+# ---- { tested = true } (card 187, T4)
+
+TESTED = minimal(
+    TYPE,
+    states='[[states]]\nid = "build"\n[[states]]\nid = "validation"\nwhen = { tested = true }\n[[states]]\nid = "done"\nend = "success"\n',
+)
+
+
+def test_fold_keeps_the_last_clean_measure():
+    lines = [
+        Said(1, "measured", {"dirty": ""}),
+        Said(2, "measured", {"dirty": "1"}),  # a dirty tree proves nothing
+        Said(3, "measured", {"dirty": ""}),
+        Said(4, "measured", {"dirty": "1"}),
+    ]
+    assert fold(lines)[3] == 3
+    assert fold(lines[1:2])[3] == 0 and fold([Said(None, "measured", {"dirty": ""})])[3] == 0
+
+
+def test_the_tested_condition_is_read_from_the_file_and_described_in_words():
+    by_id = {x.id: x for x in grammar.parse(TESTED).cards.states}
+    assert by_id["validation"].when == (c.Tested(),)
+    assert {s.id: s.when for s in Cycles.of(grammar.parse(TESTED).cards).cards.states}["validation"] == (
+        "des tests verts, mesurés depuis son entrée dans l'état"
+    )
+
+
+@pytest.mark.parametrize("when", ["{ tested = false }", '{ tested = "yes" }', "{ tested = true, demanded = true }"])
+def test_the_tested_condition_has_one_form(when):
+    assert "states[1].when" in refused(minimal(TYPE, states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n'))
+
+
+def test_tested_holds_only_after_a_clean_measure_since_the_card_entered_its_state():
+    cards = grammar.parse(TESTED).cards
+
+    def at(*lines, tested):
+        return Facts("build", type="t", lines=tuple(c.Line(i, k) for i, k in lines), tested=tested)
+
+    def refusal(f):
+        with pytest.raises(DomainError) as e:
+            cards.admit(f, "validation")
+        assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
+        return e.value.why
+
+    assert (
+        refusal(at((1, "state"), tested=0)) == "pour entrer dans validation, il faut des tests verts, mesurés depuis son entrée dans l'état"
+    )
+    refusal(at((1, "measured"), (2, "state"), tested=1))  # measured before the card entered its state
+    cards.admit(at((1, "state"), (2, "measured"), tested=2), "validation")
+    refusal(at((1, "state"), (2, "measured"), tested=0))  # the measure after was dirty
+
+
+def test_the_page_of_a_board_reads_state_and_measured_lines_only_if_it_asks_tested():
+    assert {"state", "measured"} <= set(Cycles.of(grammar.parse(TESTED).cards).cards.weighed)
+    assert not {"state", "measured"} & set(Cycles.of(grammar.parse(SPLIT).cards).cards.weighed)
