@@ -1,16 +1,14 @@
 """checkout: what acts on the checkout itself rather than on a running Debussy.
 
-    debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015), or, for a
-                           dev instance, the commits of the checkout's branch it does not hold yet; the gateway answers the same
-                           (`GET /instance/update`)
+    debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015); the gateway
+                           answers the same (`GET /instance/update`)
     debussy update apply [--version V]
-                           the code (`git pull --ff-only` in Debussy's checkout), the Python packages (`uv sync` of the project
-                           whose environment runs Debussy: the checkout's `core/`, `--locked`, or the instance's folder), the
-                           console's dependencies and its build; installed, the instance's pin moved to `--version` of its channel
-                           (default: the newest), the ledger copied first (ADR 0064 D4, D6). While Debussy is up, it asks the
+                           the instance's pin moved to `--version` of its channel (default: the newest), the ledger copied first
+                           (ADR 0064 D4, D6), the Python packages synced. REFUSED (FROM_CHECKOUT, exit 3, nothing run) from a
+                           checkout: Debussy run from its sources is never updated (ADR 0064 D2). While Debussy is up, it asks the
                            `debussy start` that runs (`<runtime>/UPDATE`, as the console's « Mettre à jour » does): that one prepares
                            the new code and builds the next console aside while it runs, then stops a second or so, switches, runs
-                           again on the new code and, installed, commits and pushes the pin. Installed and not running, the pin is
+                           again on the new code and commits and pushes the pin. Not running, the pin is
                            moved and the packages synced here, then pushed.
     debussy update         short for `debussy update apply`
     debussy test     the steps to pass before pushing, in order, the first failure stops the rest, in the tree of the repository it is run in.
@@ -32,7 +30,7 @@
                      job is written in it. Nothing is measured, said on stderr, and `--detach` is refused (INVALID, exit 2): the instance's
                      `debussy test --detach` detaches and measures (ADR 0075).
 
-`apply` prints what it runs as it runs, `test` too; a failure exits 1. `update_steps`, `steps_for` and `default_steps` are pure: they say what runs."""
+`apply` prints what it runs as it runs, `test` too; a failure exits 1. `steps_for` and `default_steps` are pure: they say what runs."""
 
 from __future__ import annotations
 
@@ -53,7 +51,7 @@ from debussy.board import TestStepView
 from debussy.kernel import settings as kernel_settings
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import seconds
-from debussy.kernel.errors import DomainError, invalid
+from debussy.kernel.errors import DomainError, invalid, refused
 from debussy.kernel.work import Work
 from debussy.queue import inside_a_job
 from debussy.runtime import UpdateCheck
@@ -63,30 +61,9 @@ from debussy_cli.run import follow
 from debussy_cli.stack import Command, Site
 
 
-def a_checkout(s: Site, verb: str) -> Path:
-    """Debussy's checkout, which `update apply` and `test` act on; an installed Debussy has none (it is updated by its pin)."""
-    if s.home is None:
-        typer.echo(f"{verb}: this Debussy is installed, not checked out: it has no checkout to act on", err=True)
-        raise typer.Exit(1)
-    return s.home
-
-
 def sync_step(s: Site) -> Command:
-    """The Python packages of the project whose environment runs Debussy (its `.venv`): the checkout's `core/`, as its lockfile pins
-    them, or a dev instance's folder, whose lockfile follows the checkout it pins."""
-    project = Path(sys.prefix).parent
-    if s.home is not None and project == s.home / "core":
-        return Command("sync", ("uv", "sync", "--locked"), project)
-    return Command("sync", ("uv", "sync"), project)
-
-
-def pull_steps(s: Site) -> list[Command]:
-    """The code and its packages: what `debussy start` runs before it runs again on the new code."""
-    return [Command("pull", git.PULL, a_checkout(s, "UPDATE")), sync_step(s)]
-
-
-def update_steps(s: Site) -> list[Command]:
-    return [*pull_steps(s), stack.install_step(s), stack.build_step(s)]
+    """The Python packages of the instance's project, whose environment runs Debussy (its `.venv`), as its lockfile follows the pin."""
+    return Command("sync", ("uv", "sync"), Path(sys.prefix).parent)
 
 
 _timer = time.monotonic  # what times a light step (a test plays it)
@@ -184,38 +161,27 @@ def apply(
         str | None, typer.Option(help="The version an installed Debussy goes to (default: the last of its channel).")
     ] = None,
 ) -> None:
-    """Bring Debussy up to date: a checkout's code, the Python packages, the console's dependencies and its build; an installed Debussy
-    moves to a version of its channel, its instance's pin with it."""
+    """Bring Debussy up to date: it moves to a version of its channel, its instance's pin with it. Refused from a checkout."""
     s = Site.of(wiring.settings())
+    if s.home is not None:
+        raise refused("FROM_CHECKOUT", "ce Debussy tourne depuis un checkout : il ne se met pas à jour (ADR 0064 D2)")
     if (pid := stack.running(s)) is not None:
         d = wiring.debussy()
         asked = d.instance.update(caller_of(d), version)
-        if s.home is None:
-            to = d.runtime.phase().target
-            typer.echo(
-                f"update to {to} asked ({asked.asked_at}): the debussy start that runs (pid {pid}) copies the ledger, moves the pin, "
-                "syncs and restarts on the new version"
-            )
-        else:
-            typer.echo(
-                f"update asked ({asked.asked_at}): the debussy start that runs (pid {pid}) pulls, syncs and restarts on the new code"
-            )
-        return
-    if s.home is not None:
-        if version:
-            raise invalid("BY_COMMITS", "ce Debussy tourne depuis un checkout : il se met à jour par ses commits, pas par une version")
-        _run("UPDATE", s, update_steps(s))
-    else:  # installed: the pin moved and the packages synced, both back where they were if the sync fails (`Runtime.repin`)
-        runtime = wiring.debussy().runtime
-        try:
-            moved = runtime.repin(lambda: _run("UPDATE", s, [sync_step(s)]), version)
-        except typer.Exit:
-            typer.echo("the instance's pin and its packages are back where they were", err=True)
-            raise
-        typer.echo(f"the instance's pin moved from {moved.before} to {moved.after}; `debussy start` builds its console")
+        to = d.runtime.phase().target
         typer.echo(
-            f"pin of debussy {moved.after}: {runtime.publish(moved.after)}"
-        )  # a push refused is refused (3), the packages stay synced
+            f"update to {to} asked ({asked.asked_at}): the debussy start that runs (pid {pid}) copies the ledger, moves the pin, "
+            "syncs and restarts on the new version"
+        )
+        return
+    runtime = wiring.debussy().runtime
+    try:
+        moved = runtime.repin(lambda: _run("UPDATE", s, [sync_step(s)]), version)
+    except typer.Exit:
+        typer.echo("the instance's pin and its packages are back where they were", err=True)
+        raise
+    typer.echo(f"the instance's pin moved from {moved.before} to {moved.after}; `debussy start` builds its console")
+    typer.echo(f"pin of debussy {moved.after}: {runtime.publish(moved.after)}")  # a push refused is refused (3), the packages stay synced
     typer.echo("up to date; `debussy start` applies the ledger's migrations")
 
 

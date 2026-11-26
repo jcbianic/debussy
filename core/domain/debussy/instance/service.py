@@ -88,9 +88,9 @@ class About(View):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def updatable(self) -> bool:
-        """The console may update this Debussy (`Keeper.update`): it runs for an instance, from a checkout (pulled) or pinned on a tag
-        (its pin moved, ADR 0064 D4)."""
-        return self.instance is not None and (self.checkout is not None or self.pinned is not None)
+        """The console may update this Debussy (`Keeper.update`): it runs for an instance, pinned on a tag (its pin moved, ADR 0064 D4),
+        and not from a checkout, which is never updated (ADR 0064 D2)."""
+        return self.instance is not None and self.checkout is None and self.pinned is not None
 
 
 def chosen_shortcuts(instance: Instance | None) -> Shortcuts:

@@ -622,23 +622,11 @@ def test_stop_that_times_out_is_exit_1(monkeypatch, verb, FakeStack):
     assert r.exit_code == 1 and "STOP: debussy (pid 4242) did not stop" in r.output
 
 
-def test_update_pulls_syncs_installs_and_builds_on_the_terminal(verb, FakeStack):
+@pytest.mark.parametrize("args", [("update",), ("update", "apply"), ("update", "apply", "--version", "0.2.0")])
+def test_update_from_a_checkout_is_refused_and_runs_nothing(verb, FakeStack, args):
     fake = FakeStack()
-    r = verb(fake, "update")
-    assert r.exit_code == 0 and fake.calls == [("run, to the terminal", ["pull", "sync", "install", "build"])]
-    assert "`debussy start` applies the ledger's migrations" in r.output
-
-
-def test_update_steps_never_rewrite_a_lockfile_and_build_for_the_gateway(monkeypatch, tmp_path):
-    from debussy.kernel.settings import Settings
-    from debussy_cli import checkout
-
-    s = stack.Site.of(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / "core" / ".venv"))  # Debussy runs from its checkout's environment
-    pull, sync, install, build = checkout.update_steps(s)
-    assert pull.argv == ("git", "pull", "--ff-only") and pull.cwd == tmp_path
-    assert sync.argv == ("uv", "sync", "--locked") and sync.cwd == tmp_path / "core"
-    assert "--frozen-lockfile" in install.argv and build.env == {"CONSOLE_CORE_URL": s.gateway_url}
+    r = verb(fake, *args)
+    assert r.exit_code == 3 and "FROM_CHECKOUT" in r.output and fake.calls == []
 
 
 # `debussy test`'s steps, their precedence, the queue and its failures: cli/tests/test_checkout.py
@@ -914,12 +902,6 @@ def test_update_check_with_debussy_s_repository_unreachable_is_exit_1(world, cli
     assert r.exit_code == 1 and "UPSTREAM" in r.output
 
 
-def test_update_apply_is_what_update_alone_does(verb, FakeStack):
-    fake = FakeStack()
-    assert verb(fake, "update", "apply").exit_code == 0
-    assert fake.calls == [("run, to the terminal", ["pull", "sync", "install", "build"])]
-
-
 def test_installed_start_lays_the_console_out_in_the_state_then_builds_it(monkeypatch, tmp_path, installed_verb, FakeStack):
     src = tmp_path / "wheel"
     (src / "app").mkdir(parents=True)
@@ -1180,40 +1162,8 @@ def test_an_installed_debussy_has_no_checkout_to_pin(monkeypatch, tmp_path, cli)
 # ---- update apply on a Debussy that runs: asked of the `debussy start` that runs, which pulls, syncs and runs the new code
 
 
-def asked_update(tmp_path):
-    """A `wait` that asks an update (as the console or `debussy update apply` does) and sees it asked."""
-
-    def wait(until):
-        Cycle(tmp_path / "runtime", clock=lambda: "now").ask("update")
-        assert until()
-        return stack.RESTART
-
-    return wait
-
-
 class Reexec(Exception):
     """What the tests' `wiring.reexec` raises instead of replacing the process."""
-
-
-def test_an_update_pulls_syncs_and_builds_the_console_aside_while_up_then_switches_and_runs_the_new_code(
-    monkeypatch, tmp_path, start_cmd, FakeStack
-):
-    def reexec():
-        raise Reexec
-
-    monkeypatch.setattr(wiring, "reexec", reexec)
-    switched = []
-    monkeypatch.setattr(stack, "switch_console", lambda s: switched.append(s.console_dir))
-    fake = FakeStack(waits=[asked_update(tmp_path)])
-    r = start_cmd(fake)
-    assert isinstance(r.exception, Reexec), r.output
-    # everything that takes time runs while Debussy is up; then it stops, the console built aside takes over, the new code runs
-    assert [c[0] for c in fake.calls] == ["run", "up", "wait", "run, to the terminal", "run, to the terminal", "down"]
-    assert (fake.calls[3][1], fake.calls[4][1]) == (["pull", "sync"], ["install", "build"])
-    assert switched == [tmp_path / "core" / "console"]
-    assert "the console built aside while Debussy runs" in r.output
-    going = Cycle(tmp_path / "runtime").phase()  # taken, so the new code does not take it again; it settles it once up
-    assert (going.state, going.kind, going.asked_at, going.done_at) == ("going", "update", "now", None)
 
 
 def test_once_up_after_an_update_the_steward_is_asked_to_check_the_boards(world, monkeypatch, tmp_path, start_cmd, FakeStack):
@@ -1245,55 +1195,6 @@ def test_a_check_that_cannot_start_never_stops_debussy(world, monkeypatch, tmp_p
     cycle.take()
     r = start_cmd(FakeStack())
     assert r.exit_code == 0 and "VERIFY: " in r.output and "debussy is up" in r.output
-
-
-def test_an_update_that_fails_stops_nothing_and_debussy_keeps_running(monkeypatch, tmp_path, start_cmd, FakeStack):
-    monkeypatch.setattr(wiring, "reexec", lambda: pytest.fail("no new code to run"))
-    monkeypatch.setattr(stack, "switch_console", lambda s: pytest.fail("nothing to switch to"))
-    fake = FakeStack(waits=[asked_update(tmp_path), lambda until: None])
-    runs = []
-
-    def run(steps, logged=True):
-        runs.append([s.name for s in steps])
-        if not logged:
-            raise stack.StartError("pull failed (exit 1)")
-
-    fake.run = run
-    r = start_cmd(fake)
-    assert r.exit_code == 0, r.output
-    assert "UPDATE: pull failed (exit 1); Debussy keeps running as it was" in r.output
-    assert r.output.count("debussy is up") == 1  # never stopped: it waited again, until Ctrl-C
-    assert ["pull", "sync"] in runs
-    done = Cycle(tmp_path / "runtime").phase()
-    assert (done.state, done.kind, done.why) == ("failed", "update", "pull failed (exit 1)") and done.done_at  # over: nothing restarts
-
-
-def test_in_dev_mode_an_update_builds_no_console_aside(monkeypatch, tmp_path, start_cmd, FakeStack):
-    monkeypatch.setattr(wiring, "reexec", lambda: (_ for _ in ()).throw(Reexec()))
-    monkeypatch.setattr(stack, "switch_console", lambda s: None)
-    fake = FakeStack(waits=[asked_update(tmp_path)])
-    r = start_cmd(fake, "--dev")
-    assert isinstance(r.exception, Reexec), r.output
-    assert [c[1] for c in fake.calls if c[0] == "run, to the terminal"] == [["pull", "sync"]]  # nuxt dev serves the sources
-
-
-def test_update_apply_while_debussy_runs_asks_the_start_that_runs(world, monkeypatch, tmp_path, verb, FakeStack):
-    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy_for(wiring.settings()))
-    fake = FakeStack()
-    r = verb(fake, "update", "apply", up=4242)
-    assert r.exit_code == 0, r.output
-    assert "the debussy start that runs (pid 4242) pulls, syncs and restarts on the new code" in r.output
-    assert Cycle(tmp_path / "runtime").phase().kind == "update" and fake.calls == []  # nothing run here
-
-
-def test_update_sync_goes_to_the_project_whose_environment_runs_debussy(monkeypatch, tmp_path):
-    from debussy_cli import checkout
-
-    s = stack.Site.of(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / "core" / ".venv"))
-    assert checkout.sync_step(s).argv == ("uv", "sync", "--locked") and checkout.sync_step(s).cwd == tmp_path / "core"
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / "debussy-dev" / ".venv"))  # a dev instance's own environment
-    assert checkout.sync_step(s).argv == ("uv", "sync") and checkout.sync_step(s).cwd == tmp_path / "debussy-dev"
 
 
 def test_reexec_runs_the_same_command_again_in_this_process(monkeypatch):

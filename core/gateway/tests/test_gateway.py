@@ -187,7 +187,7 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway
     src = world.remote("jcbianic/debussy")  # Debussy's checkout: a repository with a commit
     d = world.debussy_for(Settings(home=src, runtime=tmp_path / "state", instance=i))
     j = gateway(d).get("/instance").json()
-    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(src), str(tmp_path / "state"), True)
+    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(src), str(tmp_path / "state"), False)  # never updated
     assert re.fullmatch(r"[0-9a-f]{7,}", j["commit"]) and j["instance"]["id"] == "acme" and "dev" not in j["instance"]
     assert j["instance"]["ports"] == {"gateway": 3151, "console": 3150}  # where it listens, for the console's definition panel
     assert "dev" not in j
@@ -346,15 +346,15 @@ def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway
     assert "the update check failed" in caplog.text and last is not None and last.latest == "0.3.0"  # the last check stays
 
 
-def test_the_console_asks_an_update_of_a_checkout_by_its_commits(instance_of, demo_folder, gateway, world, tmp_path):
+def test_the_console_cannot_update_a_checkout(instance_of, demo_folder, gateway, world, tmp_path):
     instance_of()
     defined = read_instance(demo_folder)
     checkout = gateway(world.debussy_for(Settings(home=tmp_path / "src", runtime=tmp_path / "state", instance=defined)))
-    r = checkout.post("/instance/update")
-    assert r.status_code == 202 and r.json()["asked_at"]
-    assert checkout.get("/instance/upkeep").json()["phase"]["kind"] == "update"
-    r = checkout.post("/instance/update", json={"version": "0.2.0"})
-    assert r.status_code == 422 and r.json()["code"] == "BY_COMMITS"  # a checkout has commits, not versions
+    assert checkout.get("/instance").json()["updatable"] is False
+    for body in (None, {"version": "0.2.0"}):
+        r = checkout.post("/instance/update", json=body) if body else checkout.post("/instance/update")
+        assert r.status_code == 409 and r.json()["code"] == "FROM_CHECKOUT"
+    assert checkout.get("/instance/upkeep").json()["phase"]["kind"] != "update"
 
 
 def test_the_console_asks_an_installed_debussy_to_reach_a_version_its_channel_offers(instance_of, demo_folder, gateway, world, tmp_path):

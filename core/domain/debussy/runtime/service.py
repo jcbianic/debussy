@@ -11,9 +11,8 @@ and its restart and update asked of the `debussy start` that runs.
     last()                the last check that answered, or None: nothing here touches the network
     phase()               where the restart and update cycle is (`cycle.Phase`)
     restart()             ask the `debussy start` that runs to restart
-    update(version=None)  ask it to update Debussy and restart on the new code: its checkout pulled (it has commits, no `version`: BY_COMMITS),
-                          or, installed, its pin moved to `version`, one its channel offers above the running one (BAD_VERSION), by
-                          default the newest; REFUSED to an installed Debussy with no pin (NO_PIN), or up to date (UP_TO_DATE). The
+    update(version=None)  ask it to update Debussy and restart on the new code: its pin moved to `version`, one its channel offers above the running one (BAD_VERSION), by
+                          default the newest; REFUSED from a checkout (FROM_CHECKOUT, ADR 0064 D2), to an installed Debussy with no pin (NO_PIN), or up to date (UP_TO_DATE). The
                           version rides on the request, and on the cycle's record for the console to show
     repin(sync, version=None)
                           an installed Debussy's update, first step: the ledger copied (ADR 0064 D6), the instance's pin moved to
@@ -126,9 +125,7 @@ class Runtime:
 
     def update(self, version: str | None = None) -> Restart:
         if self._checkout is not None:
-            if version:
-                raise invalid("BY_COMMITS", "ce Debussy tourne depuis un checkout : il se met à jour par ses commits, pas par une version")
-            return Restart(asked_at=self._cycle.ask("update"))
+            raise refused("FROM_CHECKOUT", "ce Debussy tourne depuis un checkout : il ne se met pas à jour (ADR 0064 D2)")
         if self._bare:
             return Restart(asked_at=self._cycle.ask("update"))
         if pinned(self._pin_file()) is None:

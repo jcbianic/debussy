@@ -6,7 +6,6 @@ import subprocess
 import pytest
 
 from debussy.git import (
-    PULL,
     BranchChanges,
     Gh,
     Issue,
@@ -157,7 +156,6 @@ def test_the_root_of_a_tree_is_the_nearest_folder_that_holds_git_s_folder_or_fil
     (tmp_path / "wt" / ".git").write_text("gitdir: elsewhere\n")  # a linked worktree
     assert root(tmp_path / "repo" / "a" / "b") == tmp_path / "repo" and root(tmp_path / "wt") == tmp_path / "wt"
     assert root(tmp_path / "nowhere") is None or root(tmp_path / "nowhere") != tmp_path / "repo"
-    assert PULL == ("git", "pull", "--ff-only")
 
 
 def a_clone(tmp_path):

@@ -122,21 +122,11 @@ def _ports_line(s: stack.Site) -> str:
 
 
 def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, settings: Settings, *, console: bool) -> bool:
-    """An update taken (`debussy update apply`, the console), done as far as it can be while Debussy runs: its checkout pulled, or the
+    """An update taken (`debussy update apply`, the console), done as far as it can be while Debussy runs: the
     pin of its instance moved, its packages synced and, if the console's sources changed, the next console built beside the one that
     serves (blue-green). True: ready to stop, switch and run the new code (`wiring.reexec`), so the gateway and the console are down a
     second or so. A step that fails stops nothing: Debussy keeps running as it was, and says why."""
-    if s.home is None:
-        return _update_installed(s, st, cycle, settings, cycle.phase().target, console=console)
-    typer.echo("updating: Debussy's checkout pulled and synced, the console built aside while Debussy runs")
-    try:
-        st.run(checkout.pull_steps(s), logged=False)
-        if console:
-            st.run(stack.next_console_steps(s), logged=False)
-    except stack.StartError as e:
-        typer.echo(f"UPDATE: {e}; Debussy keeps running as it was", err=True)
-        return _failed(cycle, str(e))
-    return _ready(cycle)
+    return _update_installed(s, st, cycle, settings, cycle.phase().target, console=console)
 
 
 def _update_installed(s: stack.Site, st: stack.Stack, cycle: Cycle, settings: Settings, target: str, *, console: bool) -> bool:
