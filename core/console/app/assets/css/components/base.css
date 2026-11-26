@@ -533,3 +533,24 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .meta .role, .instance-agent .role { display: inline-block; max-width: 18ch; margin-left: 6px; vertical-align: bottom; }
 .columns__see-all { color: var(--sk-ink1); text-decoration: none; font: 600 12px/1.4 var(--sk-font-label); white-space: nowrap; }
 .columns__see-all:hover, .columns__see-all:focus-visible { text-decoration: underline; }
+
+/* A question that waits (BaseQuestion): who asks, the text (cut to two lines when `compact`), the reply in place. */
+.question { display: flex; flex-direction: column; gap: 5px; padding: 5px 9px; border-left: 3px solid var(--sk-human); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-human) 12%, transparent); font-size: 12.5px; }
+.question__who { display: flex; align-items: center; gap: 5px; margin: 0; color: var(--sk-ink2); font-size: 11.5px; }
+.question__who b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink); }
+.question__text { margin: 0; color: var(--sk-ink); line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.question[data-compact] .question__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.question__acts { display: flex; align-items: center; gap: 8px; }
+.question__reply, .question__cancel, .receipt__retell { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--sk-accent); font: 600 12px var(--sk-font-ui); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.question__cancel { color: var(--sk-ink2); font-weight: 400; }
+
+/* What became of an answer (BaseAnswerReceipt): ↗ ✓✓ ▶, the steps reached lit; « Non reçue » in warn. */
+.receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 4px 9px; border-left: 3px solid var(--sk-line2); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: color-mix(in oklab, var(--sk-ink) 4%, transparent); color: var(--sk-ink2); font-size: 12px; }
+.receipt__steps { display: inline-flex; gap: 4px; }
+.receipt__steps [data-reached="false"] { opacity: .3; }
+.receipt__steps [data-reached="true"] { color: var(--sk-accent); }
+.receipt__said { flex-basis: 100%; color: var(--sk-ink); font-style: italic; overflow-wrap: anywhere; }
+.receipt[data-k="resumed"] { border-left-color: var(--sk-ok); }
+.receipt[data-k="resumed"] .receipt__steps [data-reached="true"] { color: var(--sk-ok); }
+.receipt[data-k="lost"] { border-left-color: var(--sk-warn); background: color-mix(in oklab, var(--sk-warn) 10%, transparent); color: var(--sk-warn); }
+.receipt[data-k="lost"] .receipt__retell { margin-left: auto; color: var(--sk-warn); }

@@ -209,6 +209,22 @@
       "both": "{queued} en file · en cours {run}",
       "pip": "Job {id} : {times}"
     },
+    "question": {
+      "reply": "Répondre",
+      "cancel": "Annuler",
+      "placeholder": "Ta réponse",
+      "send": "Envoyer la réponse"
+    },
+    "receipt": {
+      "label": "Étapes de la réponse",
+      "sent": "Remise",
+      "read": "Lue",
+      "resumed": "Reprise",
+      "lost": "Non reçue · {name}",
+      "lostTime": "5 min",
+      "retell": "Lui redire",
+      "retellTitle": "Redire la réponse à {name}"
+    },
     "tile": {
       "stalledTitle": "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
       "stalledTold": "Signalée à {keeper} à {hour}, essai {n}/{tries}",

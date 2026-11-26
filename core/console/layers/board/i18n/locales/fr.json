@@ -112,6 +112,12 @@
       "ask": "À demander",
       "brief": "Ce qui est demandé"
     },
+    "answer": {
+      "sent": "Réponse envoyée",
+      "again": "Redite à {name}",
+      "notTold": "Réponse écrite, pas remise",
+      "refused": "Réponse refusée"
+    },
     "fab": {
       "new": "Nouvelle carte",
       "board": "Board de la carte",

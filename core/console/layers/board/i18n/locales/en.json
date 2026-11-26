@@ -112,6 +112,12 @@
       "ask": "To ask for",
       "brief": "What is asked"
     },
+    "answer": {
+      "sent": "Reply sent",
+      "again": "Told again to {name}",
+      "notTold": "Reply written, not delivered",
+      "refused": "Reply refused"
+    },
     "fab": {
       "new": "New card",
       "board": "The card's board",

@@ -82,13 +82,14 @@ test("the stalled badge says who was told and which try, or that nobody was yet"
   assert.match(none.find("[data-test=board-card-stalled]")!.getAttribute("title")!, /Pas encore signalée$/);
 });
 
-test("a card that awaits only a line waiting for the Director's answer says which, under its title, and offers to answer on its page", async () => {
+test("a card that awaits only a line waiting for the Director's answer shows that question, with its author, in place of the message and of the link", async () => {
   const line = { id: 14, kind: "question", label: "Question au Directeur", by: "director", actor: "session-1", actor_name: "Schubert", at: "2026-11-09T11:50:00Z", text: "Une page ou deux ?", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }] };
   const { find } = await mount(CardTile, props(placed({ word: "asks" }, { waiting: [line] })));
-  const message = find("[data-test=board-card-message]")!;
-  assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["asks", "attend : Question au Directeur"]);
+  assert.equal(text(find("[data-test=question-text]")), "Une page ou deux ?");
+  assert.match(text(find("[data-test=question-who]"))!, /Schubert/);
+  assert.equal(find("[data-test=board-card-message]"), null);
   assert.equal(text(find("[data-test=board-card-band] b")), "Réponse attendue");
-  assert.equal(text(find("[data-test=board-answer]")), "Répondre");   // a reply is asked: the foot says to answer, not to judge
+  assert.equal(find("[data-test=board-answer]"), null, "the reply is made in place");
 });
 
 test("an idle card that owes a deposit says what its handler must deposit, and still offers to relaunch", async () => {
@@ -486,4 +487,36 @@ test("a card queued because the quota cut its handler says why, when it resumes 
   const aside = await mount(CardTile, props(placed({ word: "paused", quota_cut_at: "2026-11-09T11:48:00Z", paused_since: "2026-11-09T11:00:00Z" })), undefined, [[QUOTA_RESET, ref("2026-11-09T16:00:00Z")]]);
   assert.equal(text(aside.find("[data-test=board-card-band] b")), "Gelée");
   assert.equal(aside.find("[data-test=board-card-quota]"), null);
+});
+
+const ask = (o = {}) => ({ id: 4, actor: "s1", actor_name: "Schubert", at: "2026-11-09T11:50:00Z", by: "", kind: "question", label: "Question au Directeur", text: "Je fusionne ?", answerable: [{ id: "answer", label: "Réponse", answers: "question", by: "director" }], ...o });
+const receipt = (o = {}) => ({ at: "2026-11-09T11:55:00Z", line: 5, to: 4, recipient: "s1", recipient_name: "Schubert", step: "sent" as "sent" | "read" | "resumed", read_at: "", resumed_at: "", said: "", lost_at: "2026-11-09T12:00:00Z", until: "", ...o });
+
+test("a question that waits says who asks and what, and answers in place: reply is relayed with the card", async () => {
+  const { find, emitted } = await mount(CardTile, props(placed({ word: "asks" }, { waiting: [ask()] })));
+  assert.match(text(find("[data-test=question-who]"))!, /Schubert/);
+  assert.equal(text(find("[data-test=question-text]")), "Je fusionne ?");
+  assert.equal(find("[data-test=receipt]"), null);
+  (find("[data-test=question-reply]") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  const area = find("textarea") as HTMLTextAreaElement;
+  area.value = "Oui.";
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 0));
+  area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+  assert.deepEqual(emitted.reply, [[12, { kind: "answer", to: 4, text: "Oui." }]]);
+});
+
+test("the handler's own question shows its author too, and no receipt", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "asks", handler: "id-12", handler_name: "Vivaldi" }, { waiting: [ask({ actor: "id-12", actor_name: "Vivaldi" })] })));
+  assert.match(text(find("[data-test=question-who]"))!, /Vivaldi/);
+  assert.equal(find("[data-test=receipt]"), null);
+});
+
+test("an answer given draws its receipt in place of the question, « Non reçue » once the 5 minutes passed; retell is relayed", async () => {
+  const { find, emitted } = await mount(CardTile, props(placed({ word: "handed" }, { answered: [receipt()] }), { now: NOW + 1000 }));
+  assert.equal(find("[data-test=question-who]"), null);
+  assert.equal(find("[data-test=receipt]")!.getAttribute("data-k"), "lost");
+  (find("[data-test=receipt-retell]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.retell, [[12, 5]]);
 });
