@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardDetail } from "../../utils/boards.ts";
 import Rail from "./Rail.vue";
 
-const post = (function_: string, ...agents: string[]) => ({ function: function_, agents: agents.map((agent) => ({ agent, agent_name: agent, weight: 1, share: 100 })) });
+const post = (function_: string, agent: string) => ({ function: function_, agent, agent_name: agent });
 const detail = (): BoardDetail => ({
   board: {
     id: "flux", name: "Flux", description: "", routines: [], presets: [], preset: "", modified: false, watch: null, created_at: "", updated_at: "2026-01-01T10:00:00Z", requester: "id-9", requester_name: "steward-flux", start: "todo",

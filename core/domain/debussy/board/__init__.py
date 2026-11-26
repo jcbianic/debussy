@@ -15,7 +15,7 @@ another brick, an extension):
     made = boards.create(NewBoard(name="Livraison", brief="…"), caller)   # the system emits its id (`made.board`, `k7m2qx`: ADR 0076); its Board Steward, an agent, writes boards/k7m2qx.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
-    boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that are not of its team; boards.recruit("livraison", NewRecruit(agent="ravel"))  # into the team (`post` to hold a post)
+    boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that are not of its team; boards.recruit("livraison", NewRecruit(agent="ravel"))  # into the team
     boards.dismiss("livraison", "ravel")         # out of its `recruits`; refused for a holder
     boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0079): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own
     boards.talk("livraison", "ravel", "Où en est-on ?", DIRECTOR)   # the Director's conversation with a recruit, held at the board and read-only (card 42); boards.talks("livraison", "ravel") says them, and how it is held to read

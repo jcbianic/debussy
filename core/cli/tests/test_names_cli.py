@@ -54,4 +54,4 @@ def test_a_board_shows_the_agents_of_its_posts_by_id_and_name(world, cli):
     persona(world, "faure", "Fauré")
     world.define("k7m2qx", BOARD)
     shown = cli("board", "show", "--id", "k7m2qx").output
-    assert "watch: faure « Fauré »" in shown and "handler: each card is given one, its agent drawn among lucie (" in shown
+    assert "watch: faure « Fauré »" in shown and "handler: each card is given one, its agent lucie" in shown

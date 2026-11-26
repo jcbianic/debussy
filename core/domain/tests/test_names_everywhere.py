@@ -48,9 +48,9 @@ def test_the_holders_of_a_post_are_named(world):
     persona(world, "faure", "Fauré")
     world.define("b", TWO + CARD)
     b = world.boards.get("b").board
-    assert [(h.agent, h.agent_name) for h in b.steward.agents] == [("ravel", "Ravel")]
-    assert [(h.agent, h.agent_name) for h in b.watch.steward.agents] == [("faure", "Fauré")]
-    assert [(h.agent, h.agent_name) for h in b.types[0].handler.agents] == [("lucie", "lucie")]  # no persona: its id
+    assert (b.steward.agent, b.steward.agent_name) == ("ravel", "Ravel")
+    assert (b.watch.steward.agent, b.watch.steward.agent_name) == ("faure", "Fauré")
+    assert (b.types[0].handler.agent, b.types[0].handler.agent_name) == ("lucie", "lucie")  # no persona: its id
 
 
 def test_every_view_a_listing_of_boards_or_agents_shows_carries_the_name_beside_the_id():

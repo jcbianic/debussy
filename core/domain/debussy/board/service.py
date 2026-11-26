@@ -131,7 +131,7 @@ from debussy.board.views import (
     Workflow,
     WorkflowText,
 )
-from debussy.cycle import Cycles, Draw, weighted
+from debussy.cycle import Cycles
 from debussy.ids import Ids, is_issued
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
 from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
@@ -189,7 +189,6 @@ class Boards:
         instance: str = "",
         product: str = "",
         clones_at: Path | None = None,
-        chance: Draw = weighted,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
         held: Callable[[str], int] = lambda id: 0,
@@ -202,7 +201,7 @@ class Boards:
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
-        a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `chance`: how a post draws the agent of an assignment (default: at weighted random); `groups`: the instance's `[[groups]]`,
+        a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
@@ -212,7 +211,7 @@ class Boards:
         self._held, self._purge, self._served, self._entered = held, purge, served, entered
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
-        self._chance, self._groups, self._archive = chance, groups, archive
+        self._groups, self._archive = groups, archive
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._lock = ledger.lock
         self._ids = ids or Ids(ledger)
@@ -456,9 +455,8 @@ class Boards:
 
     def recruit(self, key: str, req: NewRecruit, caller: Caller = DIRECTOR) -> BoardView:
         """An agent recruited into the board's team (ADR 0079), as an edit is (the file checked whole, journalled; a refusal changes
-        nothing): without `req.post` it is added to the end of `[board] recruits`, a key a file without it gets, so that the team is bounded
-        from then on, and it draws for no post; with one, to the posts' agents of that post, which `req.post` must name. Refused when it
-        is of the team already (without a post) or holds a post already (with one)."""
+        nothing): it is added to the end of `[board] recruits`, a key a file without it gets, so that the team is bounded from then on, and
+        it holds no post (a post has one agent). Refused when it is of the team already or holds a post."""
         with self._lock:
             b = self._need(key)
         files = self._folder()
@@ -468,17 +466,9 @@ class Boards:
         known = {a.id: a for a in self._agents.agents().agents}
         if req.agent not in known or not known[req.agent].declared_by:
             raise not_found("AGENT", f"agent {req.agent} : l'instance n'en déclare aucun de ce nom (agents/{req.agent}.toml)")
-        held = any(req.agent == id for _, p in x.posts() for id, _ in p.agents)
-        if not req.post:
-            if held or req.agent in (x.recruits or ()):
-                raise refused("RECRUITED", f"l'agent {req.agent} est déjà de l'équipe du board {b.id}")
-            return self.edit(b.id, grammar.team(text, [*(x.recruits or ()), req.agent]), caller)
-        if held:
-            raise refused("RECRUITED", f"l'agent {req.agent} tient déjà un poste du board {b.id}")
-        labels = [label for label, _ in x.posts()]
-        if req.post not in labels:
-            raise invalid("POST", f"le poste {req.post!r} n'est pas un de ceux du board : {', '.join(labels) or 'aucun'}")
-        return self.edit(b.id, grammar.recruit(text, x, labels.index(req.post), req.agent), caller)
+        if any(req.agent == p.agent for _, p in x.posts()) or req.agent in (x.recruits or ()):
+            raise refused("RECRUITED", f"l'agent {req.agent} est déjà de l'équipe du board {b.id}")
+        return self.edit(b.id, grammar.team(text, [*(x.recruits or ()), req.agent]), caller)
 
     def dismiss(self, key: str, agent: str, caller: Caller = DIRECTOR) -> BoardView:
         """An agent removed from `[board] recruits`, as an edit is: the list stays, empty if it was the last (the team is bounded still).
@@ -489,7 +479,7 @@ class Boards:
         text = files.read(b.id)
         text = b.definition if text is None else text
         x = _parsed(text)
-        if post := next((label for label, p in x.posts() if any(agent == id for id, _ in p.agents)), None):
+        if post := next((label for label, p in x.posts() if p.agent == agent), None):
             raise refused("HOLDER", f"{agent} tient le poste {post} : il se libère depuis la page Configurer")
         if agent not in (x.recruits or ()):
             raise not_found("RECRUIT", f"{agent} n'est pas de l'équipe du board {b.id}")
@@ -647,10 +637,10 @@ class Boards:
         return Talks(conversations=mine, read_only=d.READ_ONLY)
 
     def _steward_birth(self, board: str, x: definition.Definition | None, brief: str, title: str) -> Birth:
-        """A conversation of the board's steward, a relief of its Board Steward's post (ADR 0039, 0042): its agent drawn by the post
+        """A conversation of the board's steward, a relief of its Board Steward's post (ADR 0039, 0042): its agent the post's
         (the core's, to write a file not there yet or repair one that does not read), its post's threshold."""
         post = x.steward if x else None
-        role = post.draw(self._chance) if post else d.STEWARD_ROLE
+        role = post.agent if post else d.STEWARD_ROLE
         return Birth(
             role=role,
             owner=f"board:{board}",
@@ -884,8 +874,7 @@ class Boards:
 
     def posts(self) -> builtins.list[AgentPost]:
         """Every post the boards give and each agent that holds it, by board, then in the order its definition says them, from their
-        active definitions in the ledger alone (one that no longer reads is left out): each holding with its weight and its share of the
-        post's assignments. What the Agent brick shows of the organisation, and of each agent."""
+        active definitions in the ledger alone (one that no longer reads is left out): each with its agent. What the Agent brick shows of the organisation, and of each agent."""
         with self._lock:
             found = self._store.listed()
         asked = {to[1]: b.id for b in found if (to := poste.addressee_of(b.definition)) is not None and to[0] == "steward"}
@@ -897,22 +886,19 @@ class Boards:
                 continue
             live = self._agents.list(owner=f"board:{b.id}", archived=False, named=False).assignments  # the reliefs at work, no more
             for n, (label, post) in enumerate(x.posts()):
-                shares, duty = post.shares(), _on_duty(b.id, x, label, live)
+                duty = _on_duty(b.id, x, label, live)
                 requests = asked.get(b.id, "") if x.steward is not None and n == 0 else ""  # the Board Steward's, the first post
-                held += [
+                held.append(
                     AgentPost(
-                        agent=id,
+                        agent=post.agent,
                         scope=f"board:{b.id}",
                         scope_name=x.name,
                         post=label,
                         function=post.function,
-                        weight=weight,
-                        share=shares[id],
-                        on_duty=id in duty,
+                        on_duty=post.agent in duty,
                         requests=requests,
                     )
-                    for id, weight in post.agents
-                ]
+                )
         return held
 
     def recruited(self) -> builtins.list[AgentRecruit]:
@@ -927,7 +913,7 @@ class Boards:
                 x = _read(b)
             except DomainError:
                 continue
-            posts = {id for _, post in x.posts() for id, _ in post.agents}
+            posts = {post.agent for _, post in x.posts()}
             held += [
                 AgentRecruit(agent=id, scope=f"board:{b.id}", scope_name=x.name)
                 for id in dict.fromkeys(x.recruits or ())
@@ -952,8 +938,7 @@ class Boards:
         known = {a.id: a for a in self._agents.agents().agents}
         posts: dict[str, builtins.list[str]] = {}
         for label, post in x.posts():
-            for id, _ in post.agents:
-                posts.setdefault(id, []).append(label)
+            posts.setdefault(post.agent, []).append(label)
         for id in x.recruits or ():
             posts.setdefault(id, [])
         served = self._served(b.id)
@@ -986,7 +971,7 @@ class Boards:
             return None
         if x.recruits is None:
             return None
-        held = [id for _, post in x.posts() for id, _ in post.agents]
+        held = [post.agent for _, post in x.posts()]
         return list(dict.fromkeys([*held, *x.recruits]))
 
     def recruitable(self, key: str) -> builtins.list[Recruitable]:
@@ -1301,7 +1286,7 @@ class Boards:
         on its facts. A board whose file its Board Steward still writes is not there yet, and says so; refused when its definition
         no longer reads."""
         id, x = self._active(board)
-        return Rules.of(id, x, self._chance, self._archive())
+        return Rules.of(id, x, self._archive())
 
     def cycles(self, board: str) -> Cycles:
         """The board's cycles, its active definition read once from the ledger alone, as `rules` reads it: what `build.py` hands Card
@@ -1443,7 +1428,7 @@ class Boards:
             f"{FOLDER}/{b.id}{SUFFIX}",
         )
         posts = view.posts()
-        known = self._agents.agent_names({h.agent for p in posts for h in p.agents})
+        known = self._agents.agent_names({p.agent for p in posts})
         for p in posts:
             p.named(known)
         return view

@@ -11,7 +11,7 @@ GET  /assignments/{key}/persona                                  who speaks in a
 GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its
                                                             assignments and what they cost: a read of files, which the console reads once
 GET  /agents/{id}                                           one agent: its identity, its assignments each with its version, its versions,
-                                                            how many posts it holds (`counts`):
+                                                            how many delegations it gave and received (`counts`):
                                                             a read of its file, which the console reads once
 GET  /agents/{id}/costs?since=&until=&version=              what a session of it costs: mean, median, p90, histogram, the days' series,
                                                             over the last 30 days unless `since`/`until` (days) say otherwise (`since=`

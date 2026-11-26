@@ -385,7 +385,7 @@ def test_a_boards_stewards_are_read(client, world):
     assert got["board"] == "b" and [m["id"] for m in got["stewards"]] == ["watch", "stage:landing"]
     watch, stage = got["stewards"]
     assert (watch["kind"], watch["status"], watch["stalled"], watch["pool"], watch["cards"]) == ("task", "unborn", 15, 5, [])
-    assert watch["post"]["agents"][0]["agent"] == "gardien" and (stage["after"], stage["state"]) == (240, "landing")
+    assert watch["post"]["agent"] == "gardien" and (stage["after"], stage["state"]) == (240, "landing")
     world.define("plain", FLOW)
     assert got["at_work"] == []
     assert client.get("/boards/plain/stewards").json() == {"board": "plain", "stewards": [], "at_work": []}

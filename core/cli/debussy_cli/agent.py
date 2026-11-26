@@ -242,7 +242,7 @@ def personas_agent(as_json: Json = False) -> None:
 @guarded
 def show_agent(name: AgentId = "", as_json: Json = False) -> None:
     """An agent: who it presents itself as, its model and effort, its permissions, its department,
-    and the posts it holds (where, its weight and its share of their assignments), its personality and instructions,
+    and the posts it holds (where), its personality and instructions,
     then its assignments
     (archived ones too), each with the version of the agent it was born of, its versions, each with its assignments and their cost, and
     its delegations: those its assignments gave (delegated to), those it received (delegated by). Each list shows its 20 most
@@ -264,7 +264,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
             "MCP: " + ("(account)" if a.mcp is None else ", ".join(a.mcp) or "none") + (f"  ! {a.mcp_problem}" if a.mcp_problem else ""),
             *[f"  ! {x}" for x in (a.error,) if x],
-            *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
+            *[f"post {p.post}  on {p.scope_name} ({p.scope})" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
         lines += _connectors(d.connectors)

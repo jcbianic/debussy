@@ -8,7 +8,7 @@ const NOW = Date.parse("2026-11-19T10:00:00Z");
 const keeper = (name: string, cards: number[] = []) => ({ name, session: `s-${name}`, status: "idle", cost_usd: 1, last_said: "", last_card: 0, cards: cards.map((id) => ({ id, title: `Carte ${id}`, told_at: "" })) });
 const seat = (name: string) => ({ name, sessions: 1, current: { id: `s-${name}`, name: `${name}.2`, started_at: "2026-11-19T09:00:00Z", ended_at: null } });
 const entry = (more: Partial<BoardStewardState> = {}) => ({
-  id: "watch", kind: "task", status: "idle", held: 0, pool: 5, post: { function: "x", agents: [{ agent: "board-steward" }] }, agents: [seat("task-1"), seat("task-2")],
+  id: "watch", kind: "task", status: "idle", held: 0, pool: 5, post: { function: "x", agent: "board-steward" }, agents: [seat("task-1"), seat("task-2")],
   keepers: [keeper("task-1", [57, 61]), keeper("task-2")], cards: [], ...more,
 }) as unknown as BoardStewardState;
 const base = { kind: "relieve", entry: entry(), stateLabel: "Revue", now: NOW, busy: false, failure: "", reason: "", keeper: "task-1" };

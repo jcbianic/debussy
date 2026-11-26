@@ -63,19 +63,6 @@ def test_the_next_card_wakes_the_same_steward_and_names_the_cards_already_there(
     assert f"carte {b}" in said(tempo)[-1] and f"{a}" in said(tempo)[-1]
 
 
-def test_a_post_of_two_draws_the_steward_once_born_and_the_next_cards_wake_it_whatever_is_drawn(tempo):
-    two = TEMPO.replace('steward = "promoter"', "steward = { promoter = 1, releaser = 1 }") + ""
-    tempo.define("tempo", two)
-    a, b = new(tempo), new(tempo)
-    tempo.chance = lambda ids, weights: "releaser"
-    tempo.cards.set_state(str(a), "staging")
-    tempo.chance = lambda ids, weights: "promoter"
-    tempo.cards.set_state(str(b), "staging")  # promoter is drawn, the releaser already holds the relief: it is told
-    (steward,) = tempo.assignments.list(owner="board:tempo").assignments
-    assert (steward.name, steward.role) == ("stage-tempo-staging", "releaser")
-    assert f"carte {b}" in tempo.sessions.get(steward.current.id).messages[-1].body
-
-
 def test_a_state_without_a_steward_tells_no_one(tempo):
     c = new(tempo)
     tempo.cards.set_state(str(c), "prod")

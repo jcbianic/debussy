@@ -173,7 +173,7 @@ def board_text(b: BoardView) -> str:
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
-        agents = ", ".join(named(h.agent, h.agent_name) for h in b.watch.steward.agents)
+        agents = named(b.watch.steward.agent, b.watch.steward.agent_name)
         lines.append(f"watch: {agents} keep {b.watch.pool} card(s) each, told of one stalled for {every_text(b.watch.stalled)}")
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
@@ -204,8 +204,7 @@ def type_lines(t: CardTypeView) -> list[str]:
     for k in t.journal:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
     if t.handler:
-        held = ", ".join(f"{named(a.agent, a.agent_name)} ({a.share} %)" for a in t.handler.agents)
-        lines.append(f"  handler: each card is given one, its agent drawn among {held}")
+        lines.append(f"  handler: each card is given one, its agent {named(t.handler.agent, t.handler.agent_name)}")
     return lines
 
 
@@ -398,12 +397,9 @@ def recruit(
     agent: Annotated[
         str, typer.Option(help="An agent the instance declares that is not of the team (without: list those it could recruit.)")
     ] = "",
-    post: Annotated[
-        str, typer.Option(help="A post of the board to hold, as `board show` says it (without: it joins the team, holds none).")
-    ] = "",
     as_json: Json = False,
 ) -> None:
-    """List the agents a board could recruit, or with `--agent` add one to its team (`[board] recruits`) or, with `--post`, to a post of its file (checked whole: a refusal changes nothing)."""
+    """List the agents a board could recruit, or with `--agent` add one to its team (`[board] recruits`) (checked whole: a refusal changes nothing)."""
     debussy = wiring.debussy()
     key = _needed(id)
     if not agent:
@@ -412,7 +408,7 @@ def recruit(
         typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
         return
     output(
-        debussy.boards.recruit(key, NewRecruit(agent=agent, post=post), caller_of(debussy)),
+        debussy.boards.recruit(key, NewRecruit(agent=agent), caller_of(debussy)),
         as_json,
         lambda b: f"recruited {agent} into {b.id}",
     )
@@ -683,7 +679,7 @@ def every_text(minutes: int) -> str:
 def stewards_text(x: Stewards) -> str:
     out = []
     for m in x.stewards:
-        post = ", ".join(f"{named(h.agent, h.agent_name)} ({h.share}%)" for h in m.post.agents)
+        post = named(m.post.agent, m.post.agent_name)
         if m.kind == "task":
             head = f"{m.id}: task steward, post {post}, stalled {every_text(m.stalled)}, pool {m.pool}"
         else:

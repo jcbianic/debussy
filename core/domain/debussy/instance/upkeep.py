@@ -45,7 +45,6 @@ the instance's repository (the instance "may edit itself", docs/GLOSSARY.md), ne
 
 from __future__ import annotations
 
-import random
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal
@@ -215,12 +214,11 @@ class Upkeep:
         queue_held: Callable[[], str] = lambda: "",
         closed: Callable[[], Closed | None] = lambda: None,
         quota_queued: Callable[[], int] = lambda: 0,
-        chance: Callable[[Sequence[str], Sequence[int]], str] = lambda ids, weights: random.choices(ids, weights)[0],
     ):
         """`runtime`: the Debussy that runs here, asked to restart and to update; `folder`: its folder, where the instance's state is
-        kept; `chance`: how the Instance Steward's post draws the agent of an assignment (default: at weighted random)."""
+        kept."""
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
-        self._folder, self._chance, self._queue_held, self._boards, self._ids = folder, chance, queue_held, boards, ids
+        self._folder, self._queue_held, self._boards, self._ids = folder, queue_held, boards, ids
         self._closed, self._quota_queued = closed, quota_queued
 
     def unfilled(self) -> list[Unfilled]:
@@ -371,8 +369,8 @@ class Upkeep:
         return self._runtime.update(version)
 
     def posts(self) -> list[AgentPost]:
-        """The Instance Steward's post in the definition Debussy runs with, each agent that holds it with its weight and its share, and
-        the one on duty: the agent of the instance's steward, while it is not archived (ADR 0042). What the Agent brick shows of the
+        """The Instance Steward's post in the definition Debussy runs with, its agent, and
+        whether it is on duty: the agent of the instance's steward, while it is not archived (ADR 0042). What the Agent brick shows of the
         organisation; a post that does not read shows none (the agents' files are read)."""
         if self._instance is None:
             return []
@@ -380,23 +378,20 @@ class Upkeep:
             post = self._post(self._instance)
         except DomainError:
             return []
-        i, shares = self._instance, post.shares()
+        i = self._instance
         requests = self._requests() if self._boards is not None else ""
         steward = self._agents.owned(f"instance:{i.id}").assignment(name=STEWARD)
         duty = steward.role if steward is not None and not steward.archived else ""
         return [
             AgentPost(
-                agent=a,
+                agent=post.agent,
                 scope=f"instance:{i.id}",
                 scope_name=i.name,
                 post="Instance Steward",
                 function=post.function,
-                weight=w,
-                share=shares[a],
-                on_duty=a == duty,
+                on_duty=post.agent == duty,
                 requests=requests,
             )
-            for a, w in post.agents
         ]
 
     # ------------------------------------------------------------------------------------------------------------------ internals
@@ -461,7 +456,7 @@ class Upkeep:
     def _steward(self, i: Instance, caller: Caller) -> AssignmentView:
         """The instance's steward, born once: its agent drawn when it is born (from the instance's post); once born, it keeps its own."""
         born = Birth(
-            role=self._post(i).draw(self._chance),
+            role=self._post(i).agent,
             owner=f"instance:{i.id}",
             title=clipped_title(f"Steward de l'instance {i.name}"),
             cwd=str(i.folder),

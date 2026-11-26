@@ -317,8 +317,8 @@ def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_ro
 
 def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp_path):
     d = _instance(tmp_path, "")
-    held = [(p.scope, p.post, p.share) for p in d.assignments.agent("board-steward").posts]
-    assert held == [("board:a", "Board Steward", 100), ("board:b", "Board Steward", 100)]
+    held = [(p.scope, p.post) for p in d.assignments.agent("board-steward").posts]
+    assert held == [("board:a", "Board Steward"), ("board:b", "Board Steward")]
     assert [(p.scope, p.post) for p in d.assignments.agent("instance-steward").posts] == [("instance:acme", "Instance Steward")]
 
 

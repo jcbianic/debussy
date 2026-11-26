@@ -16,14 +16,14 @@ import Evolve from "./Evolve.vue";
 import Discussions from "./Discussions.vue";
 
 const agent = { id: "lead", declared_by: ["core", "instance"], name: "Ravel", shown: "Ravel", face: "", personality: "Précis, sobre.", instructions: "", model: "opus", effort: "high", skills: ["tdd"], allowed_tools: [], disallowed_tools: [], error: "", assignments: 2, cost_usd: 0.5, department: "" } as unknown as AgentView;
-const post = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef du ticket", function: "handler", weight: 3, share: 75, requests: "" } as unknown as AgentPost;
+const post = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef du ticket", function: "handler", requests: "" } as unknown as AgentPost;
 
 test("an agent's rail speaks English, and keeps what the instance wrote: its personality, its posts' names", async () => {
   await inLanguage("en", async () => {
     const { find } = await mount(Rail, { agent, face: null, posts: [post] });
     assert.match(find("[data-test=agent-permissions]")!.textContent!, /Declared by[\s\S]*the core \+ the instance[\s\S]*Model[\s\S]*Tools[\s\S]*all[\s\S]*Never[\s\S]*none/);
     assert.match(find("[data-test=agent-persona]")!.textContent!, /Ravel[\s\S]*Précis, sobre\./);
-    assert.match(find("[data-test=agent-posts]")!.textContent!, /Chef du ticket[\s\S]*Le ticket 7 · weight 3 · 75 %/);
+    assert.match(find("[data-test=agent-posts]")!.textContent!, /Chef du ticket[\s\S]*Le ticket 7/);
   });
 });
 

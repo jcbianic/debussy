@@ -65,8 +65,8 @@ its verbs:
   recap_of(key)                 the last recap, its file read apart from `get` (which polls); None when there is none
   journal(card=, board=, state=, actor=, before=, limit=)   a journal at a scope: a card's, a board's, a state's, the instance's; its
                                 last lines, as a person reads them
-  works(agent)                  the work of each handler post an agent holds (ADR 0042, D9): a card type of a board, its holders,
-                                and each card of that type with its outcome and the Director's interventions; the Agent brick compares
+  works(agent)                  the work of each handler post an agent holds (ADR 0042, D9): a card type of a board,
+                                and each card of that type with its outcome and the Director's interventions
 
 A session whose home is a card (`home`) writes on that card alone: any other write verb is refused (`NOT_YOURS`, ADR 0047); reading,
 creating a card and the engine's own writes are free.
@@ -99,7 +99,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, Learning, OwnerWork, PostHolder, PostWork
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, Learning, OwnerWork, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
@@ -2334,7 +2334,7 @@ class Cards:
         current = {c.id: since for c, since, *_ in candidates}
         now = self._clock()  # what is due is judged as the pass judges it (`Pass.watch`): its instant passed
         keeps = {w.id for ws in keeping.values() for w in ws if not w.asks}  # kept, its stop not yet the Director's
-        known = self._agents.agent_names({h.agent for m in declared for h in m.post.agents})
+        known = self._agents.agent_names({m.post.agent for m in declared})
         out = []
         for m in declared:
             key = f"stage:{m.state}" if m.state else "watch"
@@ -2910,26 +2910,23 @@ class Cards:
             )
         return rel.instruments(c.id, theirs[0].key, named.get(theirs[0].key, theirs[0].name), used)
 
-    def works(self, agent: str, owners: bool = True) -> builtins.list[PostWork]:
+    def works(self, agent: str) -> builtins.list[PostWork]:
         """The work of each handler post `agent` holds (ADR 0042, D9), in its boards' order then its types': the post is one per
-        card type of a board, so its cards, archived ones too, are the same work for each of its agents; each says how it ended (its
+        card type of a board, so its cards, archived ones too, are its work; each says how it ended (its
         state's outcome: "" until it is at an end state) and how many times the Director stepped in (`model.interventions`). From the
-        ledger alone: what the Agent brick compares an agent's page on. `owners=False`: the posts alone, no card nor journal read,
-        each with no owners (what counts an agent's posts cheaply)."""
+        ledger alone."""
         found = []
         for board in dict.fromkeys(p.scope.removeprefix("board:") for p in self._boards.posts() if p.agent == agent):
             rules, name = self._cycle_for(board), self._boards.rules(board).name  # it reads: `posts` gives none of a board that does not
             with self._lock:
-                cards = self._store.listed(board=board, archived=None) if owners else []
+                cards = self._store.listed(board=board, archived=None)
                 refs = [d.owner(c.id) for c in cards]
                 # what `interventions` counts: the Director's lines, and the card's first state to tell its birth from a move
                 said, moved = self._journals.of_each(refs, actor=DIRECTOR), self._journals.of_each(refs, ("state",))
                 journals = {o: sorted({e.id or 0: e for e in [*said[o], *moved[o]]}.values(), key=lambda e: e.id or 0) for o in refs}
             for t in rules.cards.types:
-                holders = t.handler.agents if t.handler else []
-                if agent not in [h.agent for h in holders]:
+                if t.handler is None or t.handler.agent != agent:
                     continue
-                assert t.handler is not None
                 mine = [c for c in cards if rules.cards.type_of(Facts(type=c.type)).id == t.id]
                 found.append(
                     PostWork(
@@ -2937,7 +2934,6 @@ class Cards:
                         scope_name=name,
                         post=rules.cards.post(t.id),
                         function=t.handler.function,
-                        holders=[PostHolder(agent=h.agent, weight=h.weight, share=h.share) for h in holders],
                         owners=[
                             OwnerWork(
                                 owner=f"card:{c.id}",

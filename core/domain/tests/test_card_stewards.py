@@ -78,7 +78,7 @@ def test_the_watch_says_its_post_threshold_pool_and_status(world):
     world.define("veille", HEAD + WATCH + STATES)
     w = post(world, "veille", "watch")
     assert (w.kind, w.status, w.stalled, w.pool, w.agents, w.in_charge) == ("task", "unborn", 15, 5, [], 0)
-    assert w.post.agents[0].agent == "gardien" and (w.next_card, w.next_at) == (0, "")
+    assert w.post.agent == "gardien" and (w.next_card, w.next_at) == (0, "")
     stop(world)
     world.at = moved(T0, 16 * 60)
     world.cards.sweep()
@@ -149,27 +149,19 @@ def test_the_archivist_holds_a_final_state_that_names_none(world):
     ids = [m.id for m in world.cards.stewards("veille").stewards]
     assert ids == ["stage:landing", "stage:done"]
     m = post(world, "veille", "stage:done")
-    assert m.archiving and m.after == 60 and [(h.agent, h.share) for h in m.post.agents] == [("nadia", 100)]
+    assert m.archiving and m.after == 60 and m.post.agent == "nadia"
     assert m.post.function == post(world, "veille", "stage:landing").post.function  # the grammar's word for a state's steward
     assert not post(world, "veille", "stage:landing").archiving
 
 
-def test_reading_the_stewards_births_no_assignment_and_draws_no_agent(world):
-    world.define("veille", HEAD + WATCH.replace('"gardien"', "{ gardien = 1, other = 1 }") + STATES)
-    drawn = []
-
-    def chance(ids, weights):
-        drawn.append(ids)
-        return ids[0]
-
-    world.chance = chance
+def test_reading_the_stewards_births_no_assignment(world):
+    world.define("veille", HEAD + WATCH + STATES)
     stop(world)
-    drawn.clear()
     before = world.assignments.list(owner="board:veille").total
     out = world.cards.stewards("veille")
     w = next(m for m in out.stewards if m.id == "watch")
-    assert [(h.agent, h.share) for h in w.post.agents] == [("gardien", 50), ("other", 50)]  # both parts, nothing drawn
-    assert drawn == [] and world.assignments.list(owner="board:veille").total == before and w.status == "unborn"
+    assert w.post.agent == "gardien"
+    assert world.assignments.list(owner="board:veille").total == before and w.status == "unborn"
 
 
 def test_a_stewards_sessions_are_its_assignments_by_the_one_name_rule(world):

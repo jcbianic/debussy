@@ -513,9 +513,8 @@ other (ADR 0071). French: *département*.
 _Avoid_: Team, division, board (a board is a line of work, a department a group of agents)
 
 **Post**:
-A kind of post held for a scope by one agent or more, each with its **weight**, and the **brief** of the post: the instance (its Instance Steward), a board (its Board
-Steward), a state (its Stage Steward), a board's watch (its Task Steward), a card type (its Handler). Each assignment it gives draws its
-agent among them at weighted random; it takes any agent the instance declares. The posts are the organisation of the work: a board's under
+A kind of post held for a scope by one agent, and the **brief** of the post: the instance (its Instance Steward), a board (its Board
+Steward), a state (its Stage Steward), a board's watch (its Task Steward), a card type (its Handler). Every assignment it gives is its agent's; it takes any agent the instance declares. The posts are the organisation of the work: a board's under
 its Board Steward's, the Board Stewards under the Instance Steward's (ADR 0042, 0074). French: *poste*.
 _Avoid_: Role, seat, slot, position
 

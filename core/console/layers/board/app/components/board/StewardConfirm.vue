@@ -17,7 +17,7 @@ const held = computed(() => boardHeldCards(props.entry));
 const due = computed(() => boardDueSoon(props.entry, props.now));
 const former = computed(() => props.entry.agents.find((a) => a.name === keeper.value?.name)?.current?.name ?? "");
 const title = computed(() => {
-  if (props.kind === "relieve") return t("board.confirm.relieveTitle", { who: props.entry.kind === "task" ? keeper.value?.name ?? "" : props.entry.post.agents[0]?.agent ?? "" });
+  if (props.kind === "relieve") return t("board.confirm.relieveTitle", { who: props.entry.kind === "task" ? keeper.value?.name ?? "" : props.entry.post.agent });
   if (props.kind === "suspend") return props.entry.kind === "task" ? t("board.confirm.suspendTask") : t("board.confirm.suspendStage", { state: props.stateLabel });
   return t("board.confirm.resumeTitle");
 });

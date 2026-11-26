@@ -2,9 +2,6 @@
 Steward first, then the agents its `[board] recruits` lists that hold no post, with their department. Read from its active definition
 and from the agents' files, through `Boards.recruits`."""
 
-import difflib
-from pathlib import Path
-
 import pytest
 
 from debussy.board import NewBoard, NewRecruit, grammar
@@ -210,63 +207,15 @@ def test_a_held_agent_is_not_recruitable_and_an_unreadable_board_has_none(world)
     assert e.value.kind is Kind.NOT_FOUND
 
 
-def test_recruiting_into_the_one_post_of_a_board_makes_a_list_and_keeps_the_rest_of_the_file(world):
-    roster(world, "chopin")
-    text = TWO + '# la veille\n[watch]\nsteward = "faure"  # eux\nstalled = "30m"\n'
-    world.define("b", text)
-    world.boards.recruit("b", NewRecruit(agent="chopin", post="Task Steward"))
-    assert file_of(world) == text.replace('steward = "faure"  # eux', 'steward = ["faure", "chopin"]  # eux')
-    assert [r.agent for r in world.boards.recruits("b")][-2:] == ["faure", "chopin"]
-    assert "chopin" not in [r.agent for r in world.boards.recruitable("b")]
-
-
-def test_the_default_board_steward_post_is_written_out_when_a_second_agent_joins_it(world):
-    roster(world, "debussy")
-    world.define("b", TWO)
-    world.boards.recruit("b", NewRecruit(agent="debussy", post="Board Steward"))
-    assert file_of(world) == TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = ["board-steward", "debussy"]\n')
-
-
-def test_a_post_of_weights_gives_the_agent_one_and_a_long_form_keeps_its_threshold_and_its_brief(world):
-    roster(world, "chopin", "cage")
-    text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { agents = { ravel = 2 }, threshold = 60, brief = "Veille." }\n') + (
-        '[watch]\nsteward = { faure = 3 }\nstalled = "30m"\n'
-    )
-    world.define("b", text)
-    world.boards.recruit("b", NewRecruit(agent="chopin", post="Task Steward"))
-    world.boards.recruit("b", NewRecruit(agent="cage", post="Board Steward"))
-    assert "steward = { faure = 3, chopin = 1 }\n" in file_of(world)
-    assert 'steward = { agents = { ravel = 2, cage = 1 }, threshold = 60, brief = "Veille." }\n' in file_of(world)
-
-
-def test_a_post_written_on_several_lines_is_replaced_whole(world):
-    roster(world, "chopin")
-    text = TWO + '[watch]\nsteward = [\n  "faure",\n  "ravel",\n]\nstalled = "30m"\n'
-    world.define("b", text)
-    world.boards.recruit("b", NewRecruit(agent="chopin", post="Task Steward"))
-    assert file_of(world) == text.replace('steward = [\n  "faure",\n  "ravel",\n]', 'steward = ["faure", "ravel", "chopin"]')
-
-
-def test_a_post_is_named_to_be_held_and_an_unknown_one_is_refused(world):
-    roster(world, "vivaldi")
-    world.define("b", STAFFED)
-    with pytest.raises(DomainError) as e:
-        world.boards.recruit("b", NewRecruit(agent="vivaldi", post="nope"))
-    assert e.value.kind is Kind.INVALID
-    before = file_of(world)
-    world.boards.recruit("b", NewRecruit(agent="vivaldi", post="Task Steward"))
-    assert file_of(world).count('["faure", "vivaldi"]') == 1 and file_of(world).replace('["faure", "vivaldi"]', '"faure"') == before
-
-
-def test_a_recruitment_without_post_lists_the_agent_in_the_team_and_only_that_line_changes(world):
+def test_a_recruitment_lists_the_agent_in_the_team_and_only_that_line_changes(world):
     roster(world, "chopin", "cage")
     text = with_recruits(STAFFED, ["cage"])
     world.define("b", text)
-    held = [(label, [a for a, _ in p.agents]) for label, p in grammar.parse(text).posts()]
+    held = [(label, [p.agent]) for label, p in grammar.parse(text).posts()]
     world.boards.recruit("b", NewRecruit(agent="chopin"))
     assert file_of(world) == text.replace('recruits = ["cage"]', 'recruits = ["cage", "chopin"]')
     after = grammar.parse(file_of(world))
-    assert [(label, [a for a, _ in p.agents]) for label, p in after.posts()] == held  # no post draws from it
+    assert [(label, [p.agent]) for label, p in after.posts()] == held  # no post draws from it
     assert [r.agent for r in world.boards.recruits("b")][-2:] == ["cage", "chopin"]
     assert "chopin" not in [r.agent for r in world.boards.recruitable("b")]
 
@@ -332,53 +281,11 @@ def test_a_refused_recruitment_changes_nothing(world):
     for req, kind in [
         (NewRecruit(agent="ravel"), Kind.REFUSED),  # holds a post already
         (NewRecruit(agent="ghost"), Kind.NOT_FOUND),
-        (NewRecruit(agent="vivaldi", post="nope"), Kind.INVALID),
     ]:
         with pytest.raises(DomainError) as e:
             world.boards.recruit("b", req)
         assert e.value.kind is kind
     assert file_of(world) == before
-
-
-FIXTURES = Path(__file__).parent / "fixtures"
-
-
-@pytest.mark.parametrize("fixture", ["board_with_briefs_long.toml", "board_with_briefs_short.toml"])
-@pytest.mark.parametrize("which", ["steward", "handler"])
-def test_recruiting_into_a_post_with_a_long_brief_changes_only_its_agents_line(fixture, which):
-    def post_of(d):
-        post = d.steward if which == "steward" else d.cards.types[0].handler
-        assert post is not None
-        return post
-
-    text = (FIXTURES / fixture).read_text()
-    x = grammar.parse(text)
-    n = next(i for i, (_, p) in enumerate(x.posts()) if p is post_of(x))
-    after = grammar.recruit(text, x, n, "chopin")
-    changed = [d for d in difflib.ndiff(text.splitlines(), after.splitlines()) if d[0] in "+-"]
-    assert len(changed) == 2 and changed[0].startswith("- ") and changed[1].startswith("+ ")
-    assert "agents" in changed[0]
-    old = post_of(x).agents[0][0]
-    assert changed[1][2:] == changed[0][2:].replace(f'agents = "{old}"', f'agents = ["{old}", "chopin"]')
-    after_post = post_of(grammar.parse(after))
-    assert after_post.brief == post_of(x).brief
-    assert [a for a, _ in after_post.agents][-1] == "chopin"
-
-
-@pytest.mark.parametrize(
-    ("said", "grown"),
-    [
-        ('"a"', '["a", "chopin"]'),
-        ('["a", "b"]', '["a", "b", "chopin"]'),
-        ("{ a = 2 }", "{ a = 2, chopin = 1 }"),
-    ],
-)
-def test_a_long_form_keeps_its_brief_whatever_the_order_of_its_keys_and_the_form_of_its_agents(said, grown):
-    brief = 'brief = """\nagents = "z" # [{ }]\n  texte\n"""'
-    for table in (f"{{ agents = {said}, {brief} }}", f"{{ {brief}, agents = {said} }}"):
-        text = f'[board]\nname = "N"\nsteward = {table}\n[[states]]\nid = "todo"\n'
-        after = grammar.recruit(text, grammar.parse(text), 0, "chopin")
-        assert after == text.replace(f"agents = {said}", f"agents = {grown}")
 
 
 def test_a_team_written_on_several_lines_is_replaced_whole_and_what_follows_it_is_kept():

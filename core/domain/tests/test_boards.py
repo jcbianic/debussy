@@ -354,7 +354,7 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_handler(world):
         ["framing"],
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
-    assert t.handler is not None and [(a.agent, a.weight, a.share) for a in t.handler.agents] == [(HANDLER_ROLE, 1, 100)]
+    assert t.handler is not None and t.handler.agent == HANDLER_ROLE
     plain = world.define("b", TWO).types
     assert plain == []  # no type declared: none, the board takes no card (ADR 0030)
 
@@ -466,41 +466,34 @@ def test_the_steward_is_the_agent_the_board_names_as_the_instance_declares_it_an
     assert world.boards.get("b").steward.id == s.session.id and world.boards.tell("b", "Et ensuite ?").session == s.session.id
 
 
-def test_each_conversation_of_the_steward_draws_its_agent_from_the_boards_post(world):
-    agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 2, messiaen = 1 }\n') + agents)
-    world.chance = lambda ids, weights: "messiaen"
+def test_each_conversation_of_the_steward_is_held_by_the_agent_of_the_boards_post(world):
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = "ravel"\n'))
     world.boards.tell("b", "Bonjour.")
-    world.chance = lambda ids, weights: "ravel"
-    world.boards.tell("b", "Et ensuite ?")  # the same conversation: its agent stays
+    world.boards.tell("b", "Et ensuite ?")  # the same conversation
     world.boards.tell("b", "Un autre sujet.", new=True)
     assert [(a.name, a.role) for a in world.assignments.list(owner="board:b").assignments] == [
         ("steward-b.2", "ravel"),
-        ("steward-b", "messiaen"),
+        ("steward-b", "ravel"),
     ]
-    assert [(a.agent, a.weight, a.share) for a in world.boards.get("b").board.steward.agents] == [("ravel", 2, 67), ("messiaen", 1, 33)]
+    assert world.boards.get("b").board.steward.agent == "ravel"
 
 
-def test_an_agent_holds_its_posts_on_every_board_that_reads_with_its_weight_and_share(world):
-    agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 2, messiaen = 1 }\n') + agents)
-    world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nsteward = "ravel"\n') + agents)
-    held = [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share) for p in world.boards.posts()]
+def test_an_agent_holds_its_posts_on_every_board_that_reads(world):
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = "messiaen"\n'))
+    world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nsteward = "ravel"\n'))
+    held = [(p.agent, p.scope, p.scope_name, p.post, p.function) for p in world.boards.posts()]
     assert held == [
-        ("ravel", "board:b", "Deux", "Board Steward", "board-steward", 2, 67),
-        ("messiaen", "board:b", "Deux", "Board Steward", "board-steward", 1, 33),
-        ("ravel", "board:c", "Trois", "Board Steward", "board-steward", 1, 100),
+        ("messiaen", "board:b", "Deux", "Board Steward", "board-steward"),
+        ("ravel", "board:c", "Trois", "Board Steward", "board-steward"),
     ]
     assert world.assignments.agent("ravel").posts == [p for p in world.boards.posts() if p.agent == "ravel"]  # what its page shows
-    assert [p.on_duty for p in world.boards.posts()] == [False, False, False]  # no relief yet
+    assert [p.on_duty for p in world.boards.posts()] == [False, False]  # no relief yet
 
 
 def test_the_agent_of_a_stewards_relief_not_archived_is_on_duty_at_its_post(world):
-    agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 2, messiaen = 1 }\n') + agents)
-    world.chance = lambda ids, weights: "messiaen"
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = "messiaen"\n'))
     world.boards.tell("b", "Bonjour.")
-    assert [(p.agent, p.on_duty) for p in world.boards.posts()] == [("ravel", False), ("messiaen", True)]
+    assert [(p.agent, p.on_duty) for p in world.boards.posts()] == [("messiaen", True)]
     assert [p.scope for p in world.assignments.agent("messiaen").posts] == ["board:b"]
 
 
@@ -1792,17 +1785,14 @@ def _full(world, key, result):
     world.sessions.sweep()
 
 
-def test_a_steward_past_its_threshold_is_relieved_its_handover_in_the_board_s_journal_its_agent_drawn_again(world):
-    agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 1, messiaen = 1 }\n') + agents)
-    world.chance = lambda ids, weights: "ravel"
+def test_a_steward_past_its_threshold_is_relieved_its_handover_in_the_board_s_journal(world):
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = "ravel"\n'))
     first = world.boards.tell("b", "Bonjour.")
     _full(world, first.session, "Deux cartes attendent le Directeur.")
-    world.chance = lambda ids, weights: "messiaen"
     second = world.boards.tell("b", "Et ensuite ?")
 
     talks = world.boards.get("b").conversations
-    assert [(a.name, a.role, a.archived) for a in talks] == [("steward-b", "messiaen", False), ("steward-b", "ravel", True)]
+    assert [(a.name, a.role, a.archived) for a in talks] == [("steward-b", "ravel", False), ("steward-b", "ravel", True)]
     assert world.boards.get("b").steward.id == second.session != first.session
     handover = [x for x in world.journal.page("board:b").lines if x.kind == "handover"]
     assert [(x.actor, x.text) for x in handover] == [(first.session, "steward-b : Deux cartes attendent le Directeur.")]

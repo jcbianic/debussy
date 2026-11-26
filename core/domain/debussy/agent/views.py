@@ -467,8 +467,7 @@ class AgentVersion(View):
 class AgentPost(View):
     """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it (a reference: an agent's id, or the
     word of a template, which Agent reads as the agent it names, ADR 0076 D10; an agent's page says its id), where (`scope`, an opaque
-    `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
-    assignments (%); `on_duty`: a relief of it held by this agent is not archived (a steward's post, ADR 0042 D5); `requests`: the opaque ref of what holds
+    `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function; `on_duty`: a relief of it held by this agent is not archived (a steward's post, ADR 0042 D5); `requests`: the opaque ref of what holds
     the requests made of the post (ADR 0051), empty when it has none."""
 
     agent: str
@@ -476,8 +475,6 @@ class AgentPost(View):
     scope_name: str
     post: str
     function: str
-    weight: int
-    share: int
     on_duty: bool = False
     requests: str = ""
 
@@ -491,14 +488,6 @@ class AgentRecruit(View):
     scope_name: str
 
 
-class PostHolder(BaseModel):
-    """An agent at a post, as the brick above that gives it says it: its weight, and its share of the post's assignments (%)."""
-
-    agent: str
-    weight: int
-    share: int
-
-
 class OwnerWork(BaseModel):
     """What a brick above says of an owner's work, the work of its assignments: how it ended (`outcome`, a word of that brick, ""
     until it ended) and how many times the Director stepped in."""
@@ -509,14 +498,12 @@ class OwnerWork(BaseModel):
 
 
 class PostWork(BaseModel):
-    """A post's work, as the brick above that gives it says it (ADR 0042, D9): where and which post (as `AgentPost` says it), its
-    holders, and the owners whose assignments are the post's, the same work for each of them."""
+    """A post's work, as the brick above that gives it says it (ADR 0042, D9): where and which post (as `AgentPost` says it), and the owners whose assignments are the post's, the same work for each of them."""
 
     scope: str
     scope_name: str
     post: str
     function: str
-    holders: list[PostHolder] = []
     owners: list[OwnerWork] = []
 
 

@@ -18,9 +18,8 @@ whose grammar is this module's:
     color = "teal"                      # optional: its colour, one of COLORS (default: none)
     self = true                         # optional: this board is the instance's own, the one that holds its repository (default: false);
                                         # one board at most in an instance
-    steward = { chef = 2, sous-chef = 1 } # optional: its Board Steward's post (default: board-steward, the instance's); a post is an agent
-                                        # ("chef"), a list (["chef", "sous-chef"]: equal weights) or each agent's weight (1 to 99);
-                                        # its long form says its threshold too: { agents = <any of the three>, threshold = 60, brief = "…" }:
+    steward = "chef"                    # optional: its Board Steward's post (default: board-steward, the instance's); a post is one agent;
+                                        # its long form says its threshold too: { agents = "chef", threshold = 60, brief = "…" }:
                                         # the threshold in percent of its sessions' context window, over its model's and the instance's
                                         # ([relief]); the brief, the work to do at this post (ADR 0067), told to each agent it gives an
                                         # assignment, after the agent's own brief: the board's text lives here, never in an agent's file
@@ -211,8 +210,8 @@ alone and carries nothing; it may be given any type. A card may change type only
 An agent a post takes (its `steward`, a state's `steward`, the watch's `steward`, a type's `handler`) is declared by the instance
 (`agents/<id>.toml`; the board declares none, ADR 0067), and the kind of the post is the key that declares it: a Board Steward, a Stage Steward, a
 Task Steward or a Handler; checked when the file is checked, edited or adopted, given what the instance declares
-(`parse(text, agents=...)`). Each assignment a post gives draws its agent at
-weighted random; an agent alone takes them all (ADR 0042, D3, D4).
+(`parse(text, agents=...)`). A post has one agent: every assignment it gives is that agent's (ADR 0042, D3, D4, amended); a list of
+agents or a table of weights is refused.
 
 A condition (`when`) is one of four forms, the first two naming what at least one card type declares, and
 concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
@@ -280,7 +279,6 @@ from debussy.board.model import (
     TASK_STEWARD,
     TEST_STEPS_MAX,
     TRIES_MAX,
-    WEIGHT_MAX,
     WORD,
 )
 from debussy.cycle import (
@@ -343,7 +341,7 @@ def named(x: Definition) -> list[tuple[str, str]]:
     posts = [(_said("board", STEWARD, FORMER_MASTER, old), x.steward)] + [(_key_at(i, old), t.handler) for i, t in enumerate(x.cards.types)]
     posts += [(_said(f"states[{i}]", STEWARD, FORMER_MASTER, old), s.steward) for i, s in enumerate(x.cards.states)]
     posts += [(_said("watch", STEWARD, FORMER_MASTER, old), x.watch.steward)] if x.watch else []
-    found = [(at, id) for at, p in posts if p is not None for id, _ in p.agents]
+    found = [(at, p.agent) for at, p in posts if p is not None]
     return found + [("board.recruits", id) for id in x.recruits or ()]
 
 
@@ -355,8 +353,8 @@ def held(x: Definition, agents: Collection[str]) -> None:
 
 
 def post(value: Any, at: str, function: str, agents: Collection[str] | None = None) -> Post:
-    """A post declared outside a board's file (the instance's Instance Steward, ADR 0042), in the grammar of a board's: an agent, a list
-    of agents or their weights, refused with its place `at`; `agents`: the ids of the agents the instance
+    """A post declared outside a board's file (the instance's Instance Steward, ADR 0042), in the grammar of a board's: an agent,
+    refused with its place `at`; `agents`: the ids of the agents the instance
     declares, those it takes checked declared; None: not checked."""
     p = _Reader().post(value, at, function)
     if agents is not None:
@@ -366,7 +364,7 @@ def post(value: Any, at: str, function: str, agents: Collection[str] | None = No
 
 def _held(at: str, post: Post, known: Collection[str]) -> None:
     """Each agent `post` takes is declared by the instance (`known`); else refused, saying where to declare it."""
-    _declared(at, [id for id, _ in post.agents], known)
+    _declared(at, [post.agent], known)
 
 
 def _declared(at: str, ids: Collection[str], known: Collection[str]) -> None:
@@ -475,87 +473,9 @@ def _key_at(i: int, former: set[str]) -> str:
     return f"types[{i}].{FORMER_ORCHESTRATOR if f'types[{i}].{FORMER_ORCHESTRATOR}' in former else HANDLER_KEY}"
 
 
-def _places(x: Definition) -> list[tuple[str, int, str]]:
-    """Where the file says each post of `x.posts()`, in that order: its table's header, which one of that header (from 0) and its key."""
-    old = {f.place for f in x.former}
-    found = [("[board]", 0, _said("board", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])] if x.steward else []
-    found += [
-        ("[[states]]", i, _said(f"states[{i}]", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])
-        for i, s in enumerate(x.cards.states)
-        if s.steward
-    ]
-    found += [("[[types]]", i, _key_at(i, old).rsplit(".", 1)[1]) for i, t in enumerate(x.cards.types) if t.handler]
-    return [*found, ("[watch]", 0, _said("watch", STEWARD, FORMER_MASTER, old).rsplit(".", 1)[1])] if x.watch else found
-
-
-def _value(chunk: str, key: str) -> Any:
-    """What a key's lines say, None when they are not a whole value yet."""
-    try:
-        return tomllib.loads(chunk).get(key)
-    except tomllib.TOMLDecodeError:
-        return None
-
-
-def _added(value: Any, agent: str) -> Any:
-    """A post's value with `agent` among its agents: one agent becomes a list (equal weights), a list grows, weights give it 1."""
-    if isinstance(value, str):
-        return [value, agent]
-    if isinstance(value, list):
-        return [*value, agent]
-    if "agents" in value:
-        return {**value, "agents": _added(value["agents"], agent)}
-    return {**value, agent: 1}
-
-
-def _toml(value: Any) -> str:
-    """A post's value in the form of the file: a word or a list as JSON says them, a table of weights or its long form inline."""
-    if isinstance(value, dict):
-        return (
-            "{ " + ", ".join(f"{k} = {_toml(v) if k == 'agents' else json.dumps(v, ensure_ascii=False)}" for k, v in value.items()) + " }"
-        )
-    return json.dumps(value, ensure_ascii=False)
-
-
-def _span(chunk: str, key: str) -> tuple[int, int] | None:
-    """Where the value of `key` sits in an inline table's text `chunk`: its start and end offsets, the text of long strings skipped."""
-    i, depth = 0, 0
-    while i < len(chunk):
-        c = chunk[i]
-        if c == "#" and depth == 0:
-            return None
-        if c in "\"'":
-            mark = c * 3 if chunk.startswith(c * 3, i) else c
-            end = i + len(mark)
-            while end < len(chunk) and not chunk.startswith(mark, end):
-                end += 2 if mark == '"' and chunk[end] == "\\" else 1
-            i = end + len(mark)
-        elif c in "[{":
-            depth, i = depth + 1, i + 1
-        elif c in "]}":
-            depth, i = depth - 1, i + 1
-        elif depth == 1 and (m := re.compile(rf"{key}\s*=\s*").match(chunk, i)) and not chunk[i - 1].isalnum() and chunk[i - 1] not in "-_":
-            start, j, d = m.end(), m.end(), 0
-            while j < len(chunk):
-                if chunk[j] == '"':
-                    j = chunk.index('"', j + 1) + 1
-                    continue
-                d += (chunk[j] in "[{") - (chunk[j] in "]}")
-                if d < 0 or (d == 0 and chunk[j] == ","):
-                    break
-                j += 1
-                if d == 0 and chunk[j - 1] in "]}":
-                    break
-            while chunk[j - 1].isspace():
-                j -= 1
-            return start, j
-        else:
-            i += 1
-    return None
-
-
 def translated(text: str, boards: Mapping[str, str], agents: Mapping[str, str]) -> str:
     """The file `text` with the ids it cites translated (ADR 0076): the agents its posts take and its team lists (`[board]` `recruits`, `[board]` and `[[states]]` `steward`, `[[types]]`
-    `handler`, `[watch]` `steward`, a word, a list, a table of weights or the long form; a file that still says the former keys, read for a version
+    `handler`, `[watch]` `steward`, a word or the long form; a file that still says the former keys, read for a version
     (ADR 0076, 0074), is translated all the same), and the board a post's board is for (`for = "steward:<id>"`). Nothing else is touched: a comment,
     a brief and every other line stay as they were. `boards`, `agents`: new id by old id."""
     posts = [
@@ -571,62 +491,6 @@ def translated(text: str, boards: Mapping[str, str], agents: Mapping[str, str]) 
     return retranslate(
         text, [*(Place(table, key, "post", agents) for table, key in posts), Place("[board]", "for", "word", boards, prefix="steward:")]
     )
-
-
-def recruit(text: str, x: Definition, n: int, agent: str) -> str:
-    """The file `text`, which says `x`, with `agent` added to its `n`th post (`x.posts()`), the rest of the file as it was: a post held by one
-    agent becomes a list, equal weights; a list grows; a table of weights gives the agent 1. A comment after the post's value is kept."""
-    header, index, key = _places(x)[n]
-    lines = text.splitlines(keepends=True)
-    start, tables, quote = None, 0, None
-    body: list[int] = []  # the lines of the table, from after its header
-    for i, line in enumerate(lines):
-        head = line.strip()
-        if quote is None and head.startswith("["):
-            if start is not None:
-                break
-            if head.split("#")[0].replace(" ", "") == header:
-                if tables == index:
-                    start = i + 1
-                tables += 1
-            continue
-        if start is not None:
-            body.append(i)
-        for mark in ('"""', "'''"):
-            if line.count(mark) % 2:
-                quote = None if quote == mark else quote or mark
-    if start is None:
-        raise invalid("DEFINITION", f"le fichier n'a pas le tableau {header} d'où vient ce poste")
-    first = next((i for i in body if re.match(rf"\s*{key}\s*=", lines[i])), None)
-    if first is None:  # the default Board Steward's post, which the file does not say: its agents, then the new one
-        post = x.steward
-        held = [a for a, _ in post.agents] if post else []
-        end = max((i for i in body if lines[i].strip() and not lines[i].lstrip().startswith("#")), default=start - 1) + 1
-        return "".join([*lines[:end], f"{key} = {_toml(_added(held[0] if len(held) == 1 else held, agent))}\n", *lines[end:]])
-    last = first
-    while (value := _value("".join(lines[first : last + 1]), key)) is None:
-        last += 1
-        if last >= len(lines):
-            raise invalid("DEFINITION", f"le poste {key} du fichier ne se lit pas")
-    comment = next(
-        (lines[first][i:].rstrip() for i, c in enumerate(lines[first]) if c == "#" and _value(lines[first][:i], key) is not None), ""
-    )
-    if (
-        isinstance(value, dict) and "agents" in value
-    ):  # a long form: only the agents' value is written, the brief's text stays byte for byte
-        chunk = "".join(lines[first : last + 1])
-        at = _span(chunk, "agents")
-        if at:
-            return (
-                "".join(lines[:first])
-                + chunk[: at[0]]
-                + _toml(_added(value["agents"], agent))
-                + chunk[at[1] :]
-                + "".join(lines[last + 1 :])
-            )
-    indent = lines[first][: len(lines[first]) - len(lines[first].lstrip())]
-    said = f"{indent}{key} = {_toml(_added(value, agent))}" + (f"  {comment}" if comment else "") + "\n"
-    return "".join([*lines[:first], said, *lines[last + 1 :]])
 
 
 def starter(name: str) -> str:
@@ -1125,9 +989,8 @@ class _Reader:
         return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
 
     def post(self, value: Any, at: str, function: str) -> Post:
-        """A post of this function (ADR 0042, D3): an agent, a list of agents (equal weights), or a table of agents and their weights;
-        or, to say its threshold (D6) or its brief (ADR 0067), its long form, a table of its `agents` (any of the three), its `threshold`
-        and its `brief`."""
+        """A post of this function (ADR 0042, D3, amended): an agent; or, to say its threshold (D6) or its brief (ADR 0067), its long form,
+        a table of its `agents` (an agent), its `threshold` and its `brief`. A post has one agent: a list or a table of weights is refused."""
         if isinstance(value, dict) and ("agents" in value or "threshold" in value or "brief" in value):
             if not isinstance(value.get("agents"), (str, list, dict)):
                 raise self.bad(
@@ -1144,18 +1007,10 @@ class _Reader:
                 )
             return replace(self.post(value["agents"], f"{at}.agents", function), threshold=threshold, brief=brief.strip())
         if isinstance(value, str):
-            return Post(function, ((self.agent_named(value, at), 1),))
-        if isinstance(value, list) and value:
-            ids = [self.agent_named(a, f"{at}[{i}]") for i, a in enumerate(value)]
-            self.unique(ids, at)
-            return Post(function, tuple((a, 1) for a in ids))
-        if isinstance(value, dict) and value:
-            for id, w in value.items():
-                self.agent_named(id, f"{at}.{id}")
-                if not isinstance(w, int) or isinstance(w, bool) or not 1 <= w <= WEIGHT_MAX:
-                    raise self.bad(f"{at}.{id}", f"le poids d'un agent, un entier de 1 à {WEIGHT_MAX}, pas {w!r}")
-            return Post(function, tuple(value.items()))
-        raise self.bad(at, 'un poste prend un agent ("<id>"), une liste d\'agents, ou des agents et leurs poids ({ <id> = 2, <id> = 1 })')
+            return Post(function, self.agent_named(value, at))
+        if isinstance(value, (list, dict)):
+            raise self.bad(at, f"un poste n'a qu'un agent : {NAME_AN_AGENT.format(key=at)} (ni liste d'agents, ni poids)")
+        raise self.bad(at, 'un poste prend un agent ("<id>")')
 
     def agent_named(self, value: Any, at: str) -> str:
         """An agent named: its id."""

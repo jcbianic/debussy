@@ -41,7 +41,7 @@ def refusal(watch, board=BOARD):
 
 def test_a_board_declares_its_watch_and_a_board_without_watches_nothing():
     w = parse().watch
-    assert w == c.Watch(c.Post(m.TASK_STEWARD, (("gardien", 1),)), stalled=30, pool=3)
+    assert w == c.Watch(c.Post(m.TASK_STEWARD, "gardien"), stalled=30, pool=3)
     assert parse("").watch is None
 
 
@@ -80,7 +80,7 @@ def test_a_task_steward_is_an_agent_the_instance_declares():
 
 
 def test_a_board_lists_the_post_of_its_task_stewards():
-    assert [(label, p.function, [a for a, _ in p.agents]) for label, p in parse().posts()][-1] == (
+    assert [(label, p.function, [p.agent]) for label, p in parse().posts()][-1] == (
         "Task Steward",
         "task-steward",
         ["gardien"],
@@ -107,7 +107,7 @@ def test_a_boards_view_and_its_rules_carry_its_watch(world):
 
 
 def test_a_watch_says_the_instant_a_card_will_be_stalled_and_stalls_on_it():
-    w = c.Watch(steward=c.Post("task-steward", (("gardien", 1),)), stalled=15)
+    w = c.Watch(steward=c.Post("task-steward", "gardien"), stalled=15)
     since = "2026-11-19T10:00:00Z"
     assert w.stalls_at("idle", since, "") == "2026-11-19T10:15:00Z"
     assert w.stalls_at("failed", since, "2026-11-19T09:00:00Z") == "2026-11-19T10:15:00Z"  # a line from before the stop explains nothing
@@ -132,7 +132,7 @@ def test_a_silent_out_of_the_grammar_is_refused_with_an_example(value):
 
 
 def test_a_card_is_silent_silent_minutes_after_its_last_line_when_it_runs():
-    w = c.Watch(c.Post(m.TASK_STEWARD, (("gardien", 1),)), stalled=30, silent=45)
+    w = c.Watch(c.Post(m.TASK_STEWARD, "gardien"), stalled=30, silent=45)
     assert w.silences_at("running", "2026-11-19T10:00:00Z") == "2026-11-19T10:45:00Z"  # a later line moves it
     assert w.silences_at("running", "2026-11-19T10:30:00Z") == "2026-11-19T11:15:00Z"
     assert w.silences_at("running", "") == ""
@@ -141,7 +141,7 @@ def test_a_card_is_silent_silent_minutes_after_its_last_line_when_it_runs():
 
 
 def test_a_watch_without_silent_never_silences():
-    w = c.Watch(c.Post(m.TASK_STEWARD, (("gardien", 1),)), stalled=30)
+    w = c.Watch(c.Post(m.TASK_STEWARD, "gardien"), stalled=30)
     assert w.silences_at("running", "2026-11-19T10:00:00Z") == ""
 
 

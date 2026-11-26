@@ -4,7 +4,6 @@ import dataclasses
 import itertools
 import json
 import os
-import random
 import re
 import shutil
 import sqlite3
@@ -409,7 +408,7 @@ class World:
             labels=labels,
             posts=lambda: self.boards.posts(),
             recruits=lambda: self.boards.recruited(),
-            works=lambda id, owners=True: self.cards.works(id, owners),
+            works=lambda id: self.cards.works(id),
             reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
             places=lambda owners: {**self.boards.named(owners), **self.cards.named(owners)},
             team=lambda owner: self.team(owner),
@@ -430,7 +429,6 @@ class World:
         self.served: Callable[[str], Any] = lambda id: self.cards.served(
             id
         )  # what the agents serve on a board: Card's, a test may hand a made-up port
-        self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
         self.github_asked: list[tuple[str, IssueGroupView]] = []
@@ -454,7 +452,6 @@ class World:
             product="acme/produit",
             archive=lambda: self.archive,
             clones_at=self.folder.parent / "runtime" / "clones",
-            chance=lambda ids, weights: self.chance(ids, weights),
             groups=lambda: self.groups,
             held=lambda id: self.cards.held(id),
             purge=lambda id: self.cards.purge(id),

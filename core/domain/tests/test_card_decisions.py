@@ -120,28 +120,6 @@ def test_a_cards_handler_is_of_the_role_its_type_names_and_keeps_it_when_the_boa
     assert world.cards.tell(c, "Où en es-tu ?").session == o.id and world.cards.get(c).handler.role == "dev-lead"
 
 
-def test_each_card_draws_its_handler_among_the_agents_of_its_types_post_by_their_weights(world):
-    (world.folder.parent / "agents").mkdir()
-    for id in ("satie", "poulenc"):
-        (world.folder.parent / "agents" / f"{id}.toml").write_text("")
-    world.define("dev", AUTO.replace('handler = "card-handler"', "handler = { satie = 3, poulenc = 1 }"))
-    asked = []
-
-    def chance(ids, weights):
-        asked.append((list(ids), list(weights)))
-        return "poulenc"
-
-    world.chance = chance
-    first = new(world, board="dev")
-    world.chance = lambda ids, weights: "satie"
-    second = new(world, board="dev")
-    assert [world.cards.get(c).handler.role for c in (first, second)] == ["poulenc", "satie"]
-    assert asked[0] == (["satie", "poulenc"], [3, 1])
-    world.chance = lambda ids, weights: "satie"
-    world.cards.tell(first, "Où en es-tu ?")  # born: it keeps its agent, whatever is drawn now
-    assert world.cards.get(first).handler.role == "poulenc"
-
-
 BRIEF_BEFORE_ADR_0056 = (
     "## Le board « Auto » (`auto`)\n\nÀ lire pour t'orienter :\n"
     "- `debussy board show --id auto --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;\n"
