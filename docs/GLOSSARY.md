@@ -189,7 +189,7 @@ _Avoid_: Profile, args
 **Connector**:
 An MCP server an agent may use. The instance defines it once in `mcp.toml` at its root (`command`, `args`, and the *names* of the variables
 it is given, whose values stay in `.env.local`); an agent names those it has in its `mcp` key (absent: its sessions keep the account's
-connectors; `[]`: none). A launch gives the session those servers alone, as the Kit's `mcp` (ADR 0098). French: *connecteur*.
+connectors; `[]`: none). A launch gives the session those servers alone, as the Kit's `mcp` (ADR 0098). Its state, from what the runs said of it (`connected`, `failed`, `unknown`, `undefined`, `undeclared` when seen without being given), is one rule in Agent (ADR 0098, D10). French: *connecteur*.
 _Avoid_: Plugin, tool (a connector's tools are `mcp__<server>__<tool>`)
 
 **Expected account**:

@@ -49,6 +49,26 @@ jamais élargie. Un agent qui ne restreint pas ses outils n'en reçoit aucun ajo
 **D9. Version de l'agent** : `mcp` entre dans `VERSIONED`, retiré de l'empreinte quand il vaut `None` : aucun agent existant ne change
 de version ; `mcp = []` diffère de l'absence de clé.
 
+## État (T2)
+
+**D10. Une règle d'état, pure, dans Agent** (`model.connectors`), sur les runs terminés des 30 derniers jours. Session garde, à la fin de
+chaque run, ce que l'`init` et les appels ont dit de chaque serveur (`run_servers`, V20 ; `runs.servers`, la liste donnée, `''` si le Kit
+ne disait rien) sous une clé unique : `server_key`, tout caractère hors `[A-Za-z0-9_-]` devient `_` (`claude.ai Gmail` et
+`mcp__claude_ai_Gmail__…` se rejoignent, mesuré en M4). Le statut inconnu d'un `init` se lit `pending`.
+- Verdict d'un run : `connecté` (un appel réussi, ou `connected` à l'`init`) ; `en échec` (`failed` ou `needs-auth` à l'`init`, aucun appel réussi) ;
+  sinon aucun. Un appel en échec seul ne juge rien : ce peut être une erreur métier.
+- État d'un serveur : le verdict du dernier run qui en a un, sinon `inconnu` ; `non défini` l'emporte sur l'historique.
+- Agent à clé : seuls les runs où le serveur était donné comptent. Fuite (`non déclaré`) : un serveur vu sans avoir été donné au dernier run
+  strict terminé de l'agent, donc la ligne disparaît dès qu'un run propre suit.
+- Agent sans clé : les serveurs vus qui ont été appelés ou sont en échec ; les autres sont comptés dans `idle`. `suggested` : les serveurs appelés ;
+  `to_define` : ceux que `mcp.toml` ne définit pas.
+- Ordre : en échec, non défini, inconnu, connecté, non lu ; à égalité, par nom. `problems` = en échec + non défini + fuites.
+- Vibe : `non lu`, aucun problème, aucune fuite.
+
+**D11. Pas de rattrapage** : l'historique commence avec les runs qui se terminent après la migration V20 ; un run arrêté à la main ne garde
+rien. **D13.** Le nom affiché d'un connecteur est sa clé normalisée (`claude_ai_Gmail`). **D14.** La lecture ne touche que le ledger, et
+`mcp.toml` quand son `stat` a bougé : aucune trace, aucun processus.
+
 ## Risques
 
 - Un connecteur qui fuit malgré le mode strict (plugin, `.mcp.json`) : mesuré absent avec cette ligne de lancement ; l'état
