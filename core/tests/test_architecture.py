@@ -415,16 +415,11 @@ FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
 FOR_TESTS["ids"] = set()
 FOR_TESTS["worksite"] = set()
-FOR_TESTS["library"] = {
-    "Offer"
-}  # card 203 T1: the type of `Declared.offered`; its first user outside is the avatars (T3), which then leaves this list
+FOR_TESTS["library"] = set()
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
-    "library": {
-        "stale"
-    },  # card 203 T2: keep's first half; its first user outside is the avatars' replace (T3), which then leaves this list
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
 
 
