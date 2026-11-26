@@ -96,3 +96,33 @@ def test_the_summary_reads_no_session(ravel):
     ravel.assignments._sessions = spy
     ravel.assignments.delegations("ravel")
     assert spy.calls == []
+
+
+def test_a_filtered_page_has_the_total_the_summary_gives_for_each_way(ravel):
+    a = ravel.assignments
+    for p in a.delegations("ravel").partners:
+        given = a.agent_assignments("ravel", "given", partner=p.agent)
+        received = a.agent_assignments("ravel", "received", partner=p.agent)
+        assert (given.total, received.total) == (p.given, p.received)
+        assert {x.role for x in given.assignments} <= {p.agent}
+        assert {x.owner_name for x in received.assignments} <= {f"{p.agent}-7"}
+
+
+def test_a_filtered_second_page_holds_the_rest(ravel):
+    a = ravel.assignments
+    first = a.agent_assignments("ravel", "received", limit=2, offset=0, partner="faure")
+    rest = a.agent_assignments("ravel", "received", limit=2, offset=2, partner="faure")
+    assert (first.total, rest.total, len(first.assignments), len(rest.assignments)) == (3, 3, 2, 1)
+    assert not {x.key for x in first.assignments} & {x.key for x in rest.assignments}
+
+
+def test_a_partner_with_no_delegation_gives_an_empty_page_not_a_refusal(ravel):
+    page = ravel.assignments.agent_assignments("ravel", "given", partner="faure")
+    assert (page.total, page.assignments) == (0, [])
+    assert ravel.assignments.agent_assignments("ravel", "given", partner="zzzzzz").total == 0
+
+
+def test_a_partner_is_refused_among_the_agents_own_and_when_malformed(ravel):
+    a = ravel.assignments
+    assert kind_of(lambda: a.agent_assignments("ravel", "own", partner="satie"))[:2] == (Kind.INVALID, "PARTNER")
+    assert kind_of(lambda: a.agent_assignments("ravel", "given", partner="Not Valid"))[:2] == (Kind.INVALID, "AGENT")
