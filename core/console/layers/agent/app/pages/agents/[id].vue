@@ -17,9 +17,14 @@ const router = useRouter();
 const id = computed(() => String(route.params.id));
 const tab = computed(() => agentTab(route.query));
 const period = computed(() => costWindow(route.query));
-const showTab = (t: AgentTab) => router.replace({ query: { ...agentTabQuery(t), ...(t === "costs" ? costWindowQuery(period.value) : {}) } });
-const showWindow = (w: CostWindow) => router.replace({ query: { ...agentTabQuery("costs"), ...costWindowQuery(w) } });
 const { ready, data, error, refresh: refreshPage } = useAgent(id);
+const instructions = useAgentInstructions(id, refreshPage);
+const { t } = useI18n();
+const leaves = () => !instructions.dirty.value || window.confirm(t("agent.instructions.abandon"));   // a changed draft is not lost without being asked
+const showTab = (to: AgentTab) => { if (to !== "instructions" && !leaves()) return; return router.replace({ query: { ...agentTabQuery(to), ...(to === "costs" ? costWindowQuery(period.value) : {}) } }); };
+const showWindow = (w: CostWindow) => { if (leaves()) return router.replace({ query: { ...agentTabQuery("costs"), ...costWindowQuery(w) } }); };
+onBeforeRouteLeave(() => leaves());
+const editInstructions = () => { if (tab.value === "instructions" && !instructions.editing.value) void instructions.edit(); };
 const missions = useAgentMissions(id, computed(() => tab.value === "assignments"));
 const delegations = useAgentDelegations(id, computed(() => tab.value === "delegations"));
 const refresh = async () => { await refreshPage(); await Promise.all([missions.reload(), delegations.reload()]); };   // the light answer and the tab open; one not open is read again when it is
@@ -39,7 +44,6 @@ const talk = useAgentConversation(data, refresh);
 const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
 const toast = useToast();
-const { t } = useI18n();
 const copyLine = async (text: string) => {   // the line to write in the agent's file, from the Connecteurs view
   const done = await copyText(text);
   toast.add(done ? { title: t("agent.connector.copied"), description: text } : { title: t("agent.connector.copyFailed"), description: text, color: "error" });
@@ -50,7 +54,7 @@ const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
 useCrumbName(id, () => data.value?.agent.name);   // the crumb says the agent's name, never its id
 const now = useNow();
 await Promise.all([ready, missions.ready, delegations.ready]);
-useCommands(() => agentActs(showTab, () => { learning.open.value = true; }, showWindow));
+useCommands(() => agentActs(showTab, () => { learning.open.value = true; }, showWindow, editInstructions));
 const tabs = computed(() =>
   agentTabs(
     data.value?.counts.missions ?? 0, data.value?.counts.versions ?? 0,
@@ -114,8 +118,10 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <BaseNotice v-else-if="costs.error.value" tone="bad" icon="i-lucide-unplug">{{ $t('agent.costs.unreadable') }}</BaseNotice>
     </template>
     <template v-else>
-      <BaseMarkdown v-if="data.agent.instructions" :text="data.agent.instructions" class="agent-instructions" data-test="agent-instructions" />
-      <BaseEmpty v-else>{{ $t('agent.page.noInstructions') }}</BaseEmpty>
+      <AgentInstructions v-model:draft="instructions.draft.value" :text="data.agent.instructions" :editing="instructions.editing.value" :dirty="instructions.dirty.value"
+                         :conflict="!!instructions.conflict.value" :gap="instructions.gap.value" :written="instructions.written.value" :asking="instructions.asking.value"
+                         :busy="instructions.busy.value" :error="instructions.failure.value" @edit="instructions.edit" @save="instructions.save" @cancel="instructions.cancel"
+                         @abandon="instructions.abandon" @keep="instructions.keep" @restart="instructions.restart" />
     </template>
     <template #rail><AgentRail v-model:editing="editingRole" v-model:choosing="choosing" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" :personas="persona.personas.value" :faces="persona.faces.value" :persona-busy="persona.busy.value" :persona-error="persona.failure.value" @copy="copy" @save="saveRole" @cast="persona.cast" @write="writePersona" @drop="persona.drop" /></template>
     <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="$t('agent.page.conversation', { name: data.agent.name || data.agent.id })" :conversations="talk.conversations.value" :session="talk.session.value"

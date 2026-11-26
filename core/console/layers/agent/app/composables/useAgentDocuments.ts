@@ -14,24 +14,23 @@ export function useAgentDocuments(id: Ref<string>, shown: Ref<boolean>) {
   );
   held.data = reading.data as Ref<DocumentList | null | undefined>;
   const doc = ref<DocumentRead | null>(null);
-  const editing = ref(false);
-  const draft = ref("");
+  const { editing, draft, begin, stop } = useAgentDraft();   // the edit state, shared with the instructions
 
   /** Reads a document, or closes the one open (an empty path). */
   async function open(path: string): Promise<boolean> {
-    editing.value = false;
+    stop();
     doc.value = null;
     if (!path) return true;
     return run(async () => { doc.value = await api.document(id.value, path); });
   }
   /** Begins an edit of the open document, or drops it. */
-  const edit = (on: boolean) => { editing.value = on && !!doc.value; draft.value = on && doc.value ? doc.value.text : ""; };
+  const edit = (on: boolean) => { if (on && doc.value) begin(doc.value.text); else stop(); };
   /** Writes the draft in the document's file; true when it went through. */
   async function save(): Promise<boolean> {
     const open_ = doc.value;
     if (!open_ || !editing.value) return false;
     if (!(await run(async () => { doc.value = await api.editDocument(id.value, open_.path, draft.value); }))) return false;
-    editing.value = false;
+    stop();
     await reading.refresh();
     return true;
   }

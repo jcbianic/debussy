@@ -15,6 +15,7 @@
       "window90": "Costs: 90 days",
       "windowAll": "Costs: all",
       "instructions": "Instructions",
+      "edit": "Edit the instructions",
       "learn": "Learn from its missions",
       "connectors": "Connectors"
     },
@@ -536,6 +537,21 @@
       },
       "copied": "Line copied",
       "copyFailed": "Copy failed"
+    },
+    "instructions": {
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "text": "Instructions text",
+      "effect": "Takes effect at the next assignment.",
+      "written": "Written, not committed",
+      "abandon": "Discard the changes?",
+      "abandonYes": "Discard",
+      "abandonNo": "Keep writing",
+      "conflict": "The file changed since the editor was opened. Your draft is kept, nothing was written.",
+      "see": "See the gap",
+      "restart": "Restart from the new version",
+      "notWritten": "Nothing was written: {why}"
     }
   }
 }
