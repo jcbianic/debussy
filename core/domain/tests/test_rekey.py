@@ -302,7 +302,6 @@ WITHOUT_ID = {
     "events": "at actor_kind verb outcome",
     "host_samples": "at",
     "ids": "id kind at",
-    "instance_mode": "checkout",
     "jobs": "state requested_at started_at ended_at stopped_by told_at label",  # stopped_by: "" or "memory"; label: a few words that say what the job is for (#844)
     "journal": "owner_kind at actor_kind kind state",
     "journal_purged": "owner_kind owner_ref",  # empty outside a purge

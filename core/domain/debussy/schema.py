@@ -190,6 +190,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V22,  # 100. cards.learns: the agent a card makes learn, fixed at its birth (card 168)
     agent.SCHEMA_V13,  # 101. agent_proposals dropped: an agent learns through a card of the instance's own board (card 168)
     session.SCHEMA_V20,  # 102. runs.servers and run_servers: what a run said of each MCP server, kept at its end (card 185)
+    runtime.SCHEMA_V3,  # 103. instance_mode dropped: the dev mode is gone (ADR 0064 D2, card 190)
 )
 
 

@@ -61,8 +61,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
 
 Only what every brick needs to know the instance it runs for (`Settings` reads it); what Debussy does for the instance (create it,
 say what runs, its versions, its session, its restart) is the module `debussy.instance`, which reads `steward` too: the kernel keeps it
-as written, a post being read by the grammar of the brick that gives posts (Board's) and checked against the agents' functions. Whether it runs as a dev instance is not
-here: that is each machine's choice, kept in its ledger (`Keeper.set_dev`), while this file is the same for everyone who runs it."""
+as written, a post being read by the grammar of the brick that gives posts (Board's) and checked against the agents' functions."""
 
 from __future__ import annotations
 

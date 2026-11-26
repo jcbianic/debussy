@@ -101,15 +101,10 @@ export function instanceVersionTrack(c: UpdateCheck): TrackStop[] {
   return [{ label: c.running, at: "running" }, ...above];
 }
 
-/** The word set on the console's brand: « dev » for a dev instance, nothing otherwise. */
-export const instanceTag = (a: About | null | undefined): string | undefined => (a?.dev ? "dev" : undefined);
-
-/** What the instance's link says under its name: Debussy's lag when behind; else, for a dev instance, the commit its checkout runs
- * (`About.commit`; nothing when git does not answer: never a made-up number), otherwise Debussy's version. */
+/** What the instance's link says under its name: Debussy's lag when behind, else Debussy's version. */
 export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined, tongue: Tongue): string {
   const { t } = tongue;
   if (u?.behind.length) return t("instance.update.hintLag", { lag: updateLag(u, tongue) });
-  if (a?.dev) return a.commit ?? "";
   return a ? t("instance.update.hintVersion", { version: debussyVersion(a, u) }) : ENGINE_NAME;
 }
 
@@ -138,20 +133,17 @@ export function instanceBrand(a: About | null | undefined, stamp = 0): Brand {
   return a?.instance ? { name: a.instance.name, logo: instanceIconUrl(a.instance, stamp), by: "Debussy" } : { name: "Debussy", logo: null, by: "console" };
 }
 
-/** The tab's title: the page's, then whom the console runs for; before it, a dev instance's tag. */
+/** The tab's title: the page's, then whom the console runs for. */
 export function instanceTitle(page: string | null | undefined, a: About | null | undefined): string {
   const name = displayName(a);
-  const tag = instanceTag(a);
-  const title = page && page !== name ? `${page} · ${name}` : name;
-  return tag ? `[${tag}] ${title}` : title;
+  return page && page !== name ? `${page} · ${name}` : name;
 }
 
 /** The Product's GitHub page. */
 export const instanceProductUrl = (product: string): string => `https://github.com/${product}`;
 
-/** Where Debussy runs from, in a word: a dev instance's checkout, a checkout, or installed (and the version its instance pins). */
+/** Where Debussy runs from, in a word: a checkout, or installed (and the version its instance pins). */
 export function instanceEngine(a: About, { t }: Tongue): string {
-  if (a.dev) return t("instance.update.engineDev");
   if (a.checkout) return t("instance.update.engineCheckout");
   return a.pinned ? t("instance.update.enginePinned", { pinned: a.pinned }) : t("instance.update.engineInstalled");
 }

@@ -6,7 +6,7 @@ import UpdatePill from "./UpdatePill.vue";
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const dev: About = {
-  debussy: "0.1.0", checkout: "/src/debussy", commit: "4853a38", runtime: "/s", dev: "/src/debussy", updatable: true, extensions: [], claude_dir: null, vibe_dir: null, pinned: null,
+  debussy: "0.1.0", checkout: "/src/debussy", commit: "4853a38", runtime: "/s", updatable: true, extensions: [], claude_dir: null, vibe_dir: null, pinned: null,
   instance: { folder: "/dev", id: "dev", name: "Dev", version: "0.1.0", icon: null, language: "fr", product: null, ports: { gateway: 3151, console: 3150 }, former: [] },
 };
 const behind: UpdateCheck = {
@@ -64,7 +64,7 @@ test("an installed Debussy is checked from here, not updated", async () => {
 });
 
 test("an installed Debussy's pill offers the versions of its channel, and the one chosen goes up", async () => {
-  const installed: About = { ...dev, checkout: null, commit: null, dev: null };
+  const installed: About = { ...dev, checkout: null, commit: null };
   const tags: UpdateCheck = { ...behind, by: "tag", running: "0.1.0", latest: "0.3.0", behind: ["0.2.0", "0.3.0"], source: "https://x/d.git" };
   const { find, emitted } = await mount(UpdatePill, props({ about: installed, update: tags }));
   (find("[data-test=apply]") as HTMLButtonElement).click();

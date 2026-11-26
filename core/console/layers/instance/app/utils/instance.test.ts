@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
+  debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
   EXTENSIONS_NAV, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
   INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instancePillTone,
@@ -16,7 +16,7 @@ const check = (o: Partial<UpdateCheck>): UpdateCheck =>
 const commits = (behind: string[]): UpdateCheck =>
   check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
 const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, language: "fr", product: "acme/demo", ports: { gateway: 3151, console: 3150 }, former: [] };
-const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", dev: null, updatable: false, extensions: [], claude_dir: null, vibe_dir: null, pinned: null, ...o });
+const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", updatable: false, extensions: [], claude_dir: null, vibe_dir: null, pinned: null, ...o });
 
 test("the verdict of a check: nothing published, up to date, or behind", () => {
   assert.equal(updateVerdict(check({ latest: null }), FR_TONGUE).tone, "neutral");
@@ -79,13 +79,6 @@ test("the track of versions: the running one, then those above, the middle ones 
   ]);
 });
 
-test("the brand is tagged dev for a dev instance only", () => {
-  assert.equal(instanceTag(about({ dev: "/src/debussy" })), "dev");
-  assert.equal(instanceTag(about()), undefined);
-  assert.equal(instanceTag(about({ instance: null })), undefined);
-  assert.equal(instanceTag(null), undefined);
-});
-
 test("the name shown is the instance's, else Debussy, and its initial stands for a missing icon", () => {
   assert.equal(displayName(null), "Debussy");
   assert.equal(displayName(about({ instance: null })), "Debussy");
@@ -114,11 +107,10 @@ test("the brand is the instance's, its name over Debussy's; Debussy's console wh
   assert.deepEqual(instanceBrand(null), { name: "Debussy", logo: null, by: "console" });
 });
 
-test("the tab's title is the page's then the instance's, tagged for a dev instance", () => {
+test("the tab's title is the page's then the instance's", () => {
   assert.equal(instanceTitle("Sessions", about()), "Sessions · Démo");
   assert.equal(instanceTitle(undefined, about()), "Démo");
   assert.equal(instanceTitle("Démo", about()), "Démo");   // a page named as the instance is not named twice
-  assert.equal(instanceTitle("Sessions", about({ dev: "/src/debussy" })), "[dev] Sessions · Démo");
   assert.equal(instanceTitle("Sessions", null), "Sessions · Debussy");
 });
 
@@ -126,7 +118,6 @@ test("where Debussy runs from, in a word, and the Product's page", () => {
   assert.equal(instanceEngine(about(), FR_TONGUE), "installé");
   assert.equal(instanceEngine(about({ pinned: "0.2.0-nightly.3" }), FR_TONGUE), "installé, épinglé sur v0.2.0-nightly.3");
   assert.equal(instanceEngine(about({ checkout: "/src/debussy" }), FR_TONGUE), "checkout");
-  assert.equal(instanceEngine(about({ checkout: "/src/debussy", dev: "/src/debussy" }), FR_TONGUE), "instance de dev");
   assert.equal(instanceProductUrl("acme/demo"), "https://github.com/acme/demo");
 });
 
@@ -268,12 +259,8 @@ test("an update that failed is back with its preparation failed, and the title s
   assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }, failed, FR_TONGUE), "La mise à jour a échoué : Debussy tourne comme avant");
 });
 
-test("the instance's link says the commit of a dev instance, the version of the others, the lag when behind", () => {
-  const dev = about({ dev: "/c", checkout: "/c", commit: "h0" });
-  assert.equal(instanceHint(dev, commits([]), FR_TONGUE), "h0");
-  assert.equal(instanceHint(dev, null, FR_TONGUE), "h0");   // the commit that runs is known before any check
-  assert.equal(instanceHint({ ...dev, commit: null }, null, FR_TONGUE), "");   // git did not answer: no made-up number
-  assert.equal(instanceHint(dev, commits(["a1", "b2"]), FR_TONGUE), "2 commits de Debussy en retard");
+test("the instance's link says the version, the lag when behind", () => {
+  assert.equal(instanceHint(about(), commits(["a1", "b2"]), FR_TONGUE), "2 commits de Debussy en retard");
   assert.equal(instanceHint(about(), check({}), FR_TONGUE), "Debussy 0.1.0");
   assert.equal(instanceHint(about({ checkout: "/c", commit: "h0" }), null, FR_TONGUE), "Debussy 0.1.0+h0");
   assert.equal(instanceHint(null, null, FR_TONGUE), "Debussy");

@@ -1,13 +1,12 @@
 """runtime: the Debussy that runs for an instance on this host (ADR 0064; a module, not a brick: it names none, nor the instance,
-which reads it). Its version, the versions its channel offers, the instance's mode on this machine (`SCHEMA_V1`), its restart and
+which reads it). Its version, the versions its channel offers, its restart and
 update cycle. Nothing else may be imported from outside the module (the CLI, the gateway, `debussy.build`, `debussy.schema`, the
 instance's module):
 
     from debussy.runtime import Runtime, wire
     runtime = wire(ledger, settings)        # `Debussy.runtime`, wired by `debussy.build`
-    runtime.about()                         # RuntimeView: Debussy's version, its checkout and commit, the mode here (`dev`), the ledger's
+    runtime.about()                         # RuntimeView: Debussy's version, its checkout and commit, the ledger's
                                             # version now (`ledger`) and the one this code reads up to (`reads`)
-    runtime.set_dev(dev, caller, checkout=) # the instance runs here as a dev instance, from a checkout, or in production
     runtime.updates(fresh=False)            # UpdateCheck: the versions above the running one (the gateway checks at start and every 6 h)
     runtime.last()                          # the last check that answered, or None
     runtime.phase(); runtime.restart(); runtime.update(version)
@@ -16,8 +15,6 @@ instance's module):
                                             # the newest its channel offers), `sync` run; all undone if `sync` fails
     runtime.publish(version)                # once up on the new version: its pin committed and pushed (the module Git), never merged
     Cycle(folder)                           # the cycle's files, the half `debussy start` runs: take, fail, settle, phase
-    runs_from(settings)                     # the checkout the instance runs from here, read from the ledger's file without migrating
-                                            # it (any Debussy reads it): what `debussy` hands a dev instance's commands over to
     runtime.serve()                         # this Debussy inscribed in the ledger as its engine (root, version, commit): `init_ledger` does it
     own(settings, code)                     # refused (NOT_ITS_DEBUSSY) a session whose CLI, `code`, is not under the root of the engine the
                                             # ledger names, version equal or not; read as a plain file, never migrating: the Director is free
@@ -25,7 +22,7 @@ instance's module):
 
 Behind it: update.py (the versions: tags of Debussy's repository, or commits of its checkout), pin.py (the version the instance's
 pyproject.toml pins, read and moved: pure), cycle.py (the restart and update cycle: its files and their order, and an update's stages),
-backup.py (the ledger kept before an update), store.py (the mode on this machine and the engine that serves the ledger, in it: SCHEMA_V2), service.py (`Runtime`).
+backup.py (the ledger kept before an update), store.py (the engine that serves the ledger, in it: SCHEMA_V2; SCHEMA_V3 drops the former mode table), service.py (`Runtime`).
 
 DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
 
@@ -44,7 +41,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.runtime.cycle import Cycle, Phase
 from debussy.runtime.service import Restart, Runtime
-from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, read_engine, read_runs_from
+from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, read_engine
 from debussy.runtime.update import UPSTREAM, By, UpdateCheck, Updates, commits, releases, remote_tags
 
 
@@ -62,9 +59,8 @@ def wire(
     running: str = "",
     publish: Callable[[Path, str], Literal["pushed", "unchanged", "none"]] = publish_pin,
 ) -> Runtime:
-    """The runtime on the ledger (the mode on this machine) and the settings: the instance's channel, Debussy's repository (`tags`
-    reads its versions: `git ls-remote` here, any list in the tests; `git` reads the commits a dev instance's checkout has to take: a
-    debt that goes with the dev mode, ADR 0064 D2), the cycle's files in the runtime's folder. `running`: the version updates are counted from
+    """The runtime on the ledger and the settings: the instance's channel, Debussy's repository (`tags`
+    reads its versions: `git ls-remote` here, any list in the tests; `git` reads the commits of Debussy's checkout, a debt that goes with the update by commits), the cycle's files in the runtime's folder. `running`: the version updates are counted from
     (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version). `publish` commits and pushes
     the pin of the instance's repository (the module Git's)."""
     channel = settings.instance.channel if settings.instance else "stable"
@@ -77,11 +73,6 @@ def wire(
     return Runtime(
         ledger, settings.home, updates, cycle, pyproject=pyproject, backups=settings.runtime / "backups", clock=clock, publish=publish
     )
-
-
-def runs_from(settings: Settings) -> Path | None:
-    """The checkout of Debussy the instance runs from on this machine (a dev instance); None: production, or Debussy runs bare."""
-    return None if settings.instance is None else read_runs_from(settings.ledger)
 
 
 def own(settings: Settings, code: Path) -> None:
@@ -106,6 +97,7 @@ def own(settings: Settings, code: Path) -> None:
 __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
+    "SCHEMA_V3",
     "UPSTREAM",
     "Cycle",
     "Phase",
@@ -113,7 +105,6 @@ __all__ = [
     "Runtime",
     "UpdateCheck",
     "own",
-    "runs_from",
     "upstream",
     "wire",
 ]

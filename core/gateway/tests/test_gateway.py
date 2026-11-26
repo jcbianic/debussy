@@ -182,18 +182,15 @@ def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway, world, tmp_path):
     bare = client.get("/instance").json()
-    assert (bare["debussy"], bare["instance"], bare["updatable"], bare["dev"]) == (debussy_version(), None, False, None)
+    assert (bare["debussy"], bare["instance"], bare["updatable"]) == (debussy_version(), None, False)
     i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0")
     src = world.remote("jcbianic/debussy")  # Debussy's checkout: a repository with a commit
     d = world.debussy_for(Settings(home=src, runtime=tmp_path / "state", instance=i))
     j = gateway(d).get("/instance").json()
-    assert (j["checkout"], j["runtime"], j["updatable"], j["dev"]) == (str(src), str(tmp_path / "state"), True, None)
+    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(src), str(tmp_path / "state"), True)
     assert re.fullmatch(r"[0-9a-f]{7,}", j["commit"]) and j["instance"]["id"] == "acme" and "dev" not in j["instance"]
     assert j["instance"]["ports"] == {"gateway": 3151, "console": 3150}  # where it listens, for the console's definition panel
-    (src / "core").mkdir()
-    (src / "core" / "pyproject.toml").write_text("")  # a checkout of Debussy: its workspace
-    d.runtime.set_dev(True)  # this machine runs it as a dev instance (`debussy instance dev`): the console sees it, no restart
-    assert gateway(d).get("/instance").json()["dev"] == str(src)
+    assert "dev" not in j
 
 
 def test_update_check_serves_the_last_check_or_a_fresh_one_and_an_unreachable_upstream_is_404(client, world):

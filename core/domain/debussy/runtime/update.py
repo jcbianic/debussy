@@ -5,8 +5,7 @@ What a version is depends on the runtime's mode on this machine:
 - a published version is a tag `vX.Y.Z` of Debussy's repository (`releases`): the published ones are read (`git ls-remote`, nothing
   is fetched into any checkout) and compared, as numbers, with the version that runs (its package's); a runtime on the `nightly`
   channel counts the nightlies too, tags `vX.Y.Z-nightly.N` (its package `X.Y.Z.devN`), each below its `X.Y.Z` (ADR 0015, C1, C2);
-- a dev instance runs Debussy from its checkout (its mode on this machine, `Runtime.set_dev`; it goes, ADR 0064 D2), and a `git pull` there is its update
-  (`commits`): the commits of the
+- Debussy run from a checkout counts its update by commits (`commits`; it goes with card 190, T2, ADR 0064 D2): the commits of the
   branch the checkout follows that it does not hold yet, fetched (`git fetch`: its remote branches only, never its work tree), oldest
   first, a version being a commit's short hash.
 

@@ -23,9 +23,8 @@ test("what a check says is said in English, with their plurals", () => {
   assert.equal(updateVerdict(check({ by: "commit", behind: ["a"], source: "next" }), en).text, "1 commit behind next (latest: 0.2.2).");
   assert.equal(updatePill(check(), en), "Debussy 0.2.2 available");
   assert.equal(updatePill(check({ by: "commit", behind: ["a"] }), en), "1 commit to pull");
-  assert.equal(instanceHint({ dev: false, debussy: "0.2.0" } as never, check(), en), "2 versions of Debussy behind");
-  assert.equal(instanceEngine({ dev: false, checkout: null, pinned: "0.2.0" } as never, en), "installed, pinned to v0.2.0");
-  assert.equal(instanceEngine({ dev: true } as never, en), "dev instance");
+  assert.equal(instanceHint({ debussy: "0.2.0" } as never, check(), en), "2 versions of Debussy behind");
+  assert.equal(instanceEngine({ checkout: null, pinned: "0.2.0" } as never, en), "installed, pinned to v0.2.0");
 });
 
 test("the last restart or update, its steps and its title are said in English, and in French", () => {

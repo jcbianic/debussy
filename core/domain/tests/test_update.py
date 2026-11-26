@@ -222,37 +222,3 @@ def test_the_runtime_reads_the_commit_that_runs_once(world, tmp_path, monkeypatc
     k.state()
     k.about()
     assert asked == [(Path("/src/debussy"), "HEAD")]  # the code that runs does not change under a process, nor its commit
-
-
-def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_mode_says_now(world, tmp_path, monkeypatch):
-    folder = tmp_path / "demo"
-    folder.mkdir()
-    (folder / FILE).write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
-    asked: list[tuple[str, ...]] = []
-
-    def fake_git(checkout, *args):
-        asked.append(args)
-        return {"--abbrev-ref": "origin/v5", "log": "a1\nb2"}.get(args[1] if args[1] == "--abbrev-ref" else args[0], "")
-
-    def fake_head(checkout, ref="HEAD"):
-        return {"HEAD": "h0", "@{upstream}": "b2"}[ref]
-
-    monkeypatch.setattr("debussy.runtime.update.git_head", fake_head)
-
-    src = tmp_path / "src"  # Debussy's checkout: its workspace (git is played)
-    (src / "core").mkdir(parents=True)
-    (src / "core" / "pyproject.toml").write_text("")
-    settings = Settings(home=src, runtime=tmp_path / "st", instance=read(folder))
-    r = runtime.wire(world.ledger, settings, git=fake_git, tags=lambda url: ["9.0.0"], running="0.0.0")
-    k = instance.wire(settings, world.sessions, world.assignments, r)
-    first = r.updates(fresh=True)
-    assert (first.by, first.behind) == ("tag", ["9.0.0"])
-    r.set_dev(True)  # no restart: the next check counts the commits of Debussy's checkout
-    assert r.updates().by == "commit"  # the last check counted tags: not what this instance counts now
-    c = r.updates(fresh=True)
-    assert (c.by, c.running, c.latest, c.behind, c.source) == ("commit", "h0", "b2", ["a1", "b2"], "origin/v5")
-    assert ("fetch", "--quiet") in asked
-    [behind] = [a for a in k.state().attention if a.kind == "behind"]
-    assert (behind.by, behind.count, behind.source) == ("commit", 2, "origin/v5")
-    r.set_dev(False)
-    assert r.updates() is first  # back in production: its last check of the tags is still known

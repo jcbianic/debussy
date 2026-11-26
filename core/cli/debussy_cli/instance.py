@@ -1,20 +1,13 @@
 """instance: the instance Debussy runs for (ADR 0015; `debussy.instance`). Not a brick.
 
 debussy instance show [--json]   which Debussy runs (its version; from a checkout, its commit), the instance (its id, name,
-                                 version, `dev` when it runs here as a dev instance, Product, folder, icon, language, the console's
+                                 version, Product, folder, icon, language, the console's
                                  shortcuts it chooses, read now, or why they do not read), where its state is, and the Claude Code folder it runs
                                  its sessions under (its own account, ADR 0020)
-debussy instance dev [--checkout C] [--off]
-    run the instance on this machine as a dev instance, from Debussy's checkout C (default: the one this Debussy runs from; 1 when
-    it is installed, 2 when C is no checkout of Debussy), or with --off in production: a mode kept in this machine's ledger, not in
-    debussy.toml, so that the same instance, pinned to a tag for everyone, runs in dev here and in production elsewhere. In dev,
-    every `debussy` command for it runs Debussy from C (`relay.py`), and its updates are C's commits. The Director's alone (3 from
-    a session), applied at once
 debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--language fr|en] [--dev]
     a new instance in D (default: here): its debussy.toml (`language`, the console's for a browser that chose none: fr by default, 2 for another), a pyproject.toml that pins this Debussy (unless one is there): its
-    published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, a dev instance
-    that `git pull` there updates, and whose updates are the commits of the checkout's branch (marked so in its ledger, on this
-    machine, as `instance dev` does). It writes files only: making D a git repository is yours. What is missing is asked on a
+    published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, pinned by path,
+    with no tag. It writes files only: making D a git repository is yours. What is missing is asked on a
     terminal; without one it is invalid (2). Never in
     Debussy's checkout (2). `debussy start` offers it where it finds no instance.
 debussy instance rename NAME
@@ -48,7 +41,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.instance import About, Created, Reloaded, Shortcuts, chosen_shortcuts
+from debussy.instance import Created, Reloaded, Shortcuts, chosen_shortcuts
 from debussy.instance import create as define
 from debussy.kernel.settings import Settings
 from debussy_cli import instance_agents, instance_avatars, instance_personas, preflight, stack, wiring
@@ -72,7 +65,7 @@ def show(as_json: Json = False) -> None:
         lines.append("instance - (none: no debussy.toml from here up, and DEBUSSY_INSTANCE is not set)")
     else:
         lines += [
-            f"instance {i.id} ({i.name}) {i.version}" + (" dev" if a.dev else ""),
+            f"instance {i.id} ({i.name}) {i.version}",
             f"product {i.product or '-'}",
             f"folder {i.folder}",
             f"icon {i.icon or '-'}",
@@ -96,36 +89,12 @@ def _shortcuts(s: Shortcuts) -> str:
 
 @app.command()
 @guarded
-def dev(
-    checkout: Annotated[
-        Path | None, typer.Option(help="Debussy's checkout to run it from (default: the one this Debussy runs from).")
-    ] = None,
-    off: Annotated[bool, typer.Option("--off", help="Back to production: the pinned Debussy, its published versions.")] = False,
-) -> None:
-    """Run this instance on this machine as a dev instance, from a checkout of Debussy, or in production with --off."""
-    d = wiring.debussy(wiring.settings())
-    d.runtime.set_dev(not off, caller_of(d), checkout=checkout)
-    typer.echo(mode(d.instance.about()))
-
-
-def mode(a: About) -> str:
-    """The instance's mode on this machine, in a line."""
-    i = a.instance.id if a.instance else "-"
-    if a.dev is None:
-        return f"instance {i}: production on this machine; it runs the pinned Debussy, updated by its published versions"
-    return f"instance {i}: dev on this machine; every debussy command for it runs Debussy from {a.dev}, updated by its commits"
-
-
-@app.command()
-@guarded
 def init(
     name: Annotated[str, typer.Option(help="Its name, as the console shows it (default on a terminal: the folder's name).")] = "",
     product: Annotated[str, typer.Option(help="The Product: the repository it moves forward, owner/name.")] = "",
     folder: Annotated[Path, typer.Option(help="Where (default: here).")] = Path("."),
     language: Annotated[str, typer.Option(help="The console's language for a browser that chose none: fr or en.")] = "fr",
-    dev: Annotated[
-        bool, typer.Option("--dev", help="A dev instance: run Debussy from this checkout (no tag; `debussy update apply` pulls it).")
-    ] = False,
+    dev: Annotated[bool, typer.Option("--dev", help="Pin this checkout by path, with no tag.")] = False,
 ) -> None:
     """Create an instance: its debussy.toml and a pyproject.toml that pins this Debussy."""
     made = create(folder.resolve(), name, product, dev=dev or None, language=language)
@@ -135,19 +104,15 @@ def init(
 
 
 def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None = None, language: str = "fr") -> Created:
-    """A new instance in `folder`, what is missing asked on a terminal (its name, its Product, the checkout to run from); the rules are the instance module's.
+    """A new instance in `folder`, what is missing asked on a terminal (its name, its Product, whether to pin the checkout); the rules are the instance module's.
     `dev`: pin the checkout Debussy runs from rather than its published version (None: asked on a terminal, from a checkout only)."""
     s = wiring.settings()
     if wiring.interactive():
         name = name or typer.prompt("Name of the instance", default=folder.name)
         product = product or typer.prompt("Product, the repository it moves forward (owner/name)")
         if dev is None and s.home is not None:
-            dev = typer.confirm(
-                f"Run Debussy from this checkout ({s.home})? A dev instance: `debussy update apply` pulls it, no tag", default=False
-            )
+            dev = typer.confirm(f"Pin this checkout ({s.home}) by path, with no tag?", default=False)
     made = define(folder, name, product, s, dev=bool(dev), language=language)
-    if dev:  # a dev instance on this machine: said to its ledger, where `debussy start` will find it
-        wiring.debussy(Settings.from_env({**s.env, "DEBUSSY_INSTANCE": str(made.instance.folder)})).runtime.set_dev(True)
     return made
 
 

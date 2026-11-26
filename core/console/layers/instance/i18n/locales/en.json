@@ -225,7 +225,6 @@
       "pillTag": "Debussy {latest} available",
       "hintLag": "{lag} of Debussy behind",
       "hintVersion": "Debussy {version}",
-      "engineDev": "dev instance",
       "engineCheckout": "checkout",
       "enginePinned": "installed, pinned to v{pinned}",
       "engineInstalled": "installed",

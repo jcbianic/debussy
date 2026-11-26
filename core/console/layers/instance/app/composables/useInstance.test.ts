@@ -5,7 +5,7 @@ import { useInstance } from "./useInstance.ts";
 
 startEach(import.meta.url);
 
-const about = (debussy: string) => ({ debussy, checkout: null, commit: null, dev: null, instance: null, updatable: false });
+const about = (debussy: string) => ({ debussy, checkout: null, commit: null, instance: null, updatable: false });
 const check = (running: string) => ({ by: "tag", channel: "nightly", running, latest: "0.2.0-nightly.4", behind: [], up_to_date: true, source: "/up", checked_at: "2026-11-16T08:00:00Z" });
 
 test("what runs is read again when the check says another version runs than the one the console read first", async () => {

@@ -76,14 +76,12 @@ class About(View):
     """What runs: Debussy's version, and the instance it runs for (None: Debussy runs bare, as for its own tests), in which mode."""
 
     debussy: str
-    checkout: Path | None = None  # Debussy runs from this checkout (a dev instance, or Debussy's own work); None: installed
+    checkout: Path | None = None  # Debussy runs from this checkout (Debussy's own work: its tests); None: installed
     commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     instance: Instance | None
     runtime: Path | None = None  # the instance's state (its Data: the ledger, the runs' files), out of its repository
     claude_dir: Path | None = None  # Claude Code's folder for this instance: its login (one account per instance) and its transcripts
     vibe_dir: Path | None = None  # Mistral Vibe's folder for this instance (its `VIBE_HOME`): its key and its session logs
-    dev: Path | None = None  # the instance runs on this machine as a dev instance, from this checkout of Debussy (its mode, in the
-    # ledger, not in its definition); None: in production
     pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag), which an update moves; None: no tag
     extensions: tuple[Extension, ...] = ()  # the extensions the instance declares, and how each loaded (loaded, off, absent, failed: why)
 
@@ -132,7 +130,6 @@ class Keeper:
             debussy=runs.debussy,
             checkout=runs.checkout,
             commit=runs.commit,
-            dev=runs.dev,
             pinned=runs.pinned,
             instance=self.definition,
             runtime=self._folder,

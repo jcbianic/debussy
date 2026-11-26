@@ -17,7 +17,7 @@ const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim(
 
 const NOW = Date.parse("2026-11-08T12:00:00Z");
 const instance = { folder: "/src/demo", id: "demo", name: "Demo", version: "0.3.0", icon: null, language: "en", product: "acme/demo", ports: { gateway: 3151, console: 3150 }, former: [] };
-const about = { debussy: "0.2.0", checkout: null, commit: null, runtime: "/r/demo", dev: null, updatable: true, extensions: [], claude_dir: null, vibe_dir: null, pinned: "0.2.0",
+const about = { debussy: "0.2.0", checkout: null, commit: null, runtime: "/r/demo", updatable: true, extensions: [], claude_dir: null, vibe_dir: null, pinned: "0.2.0",
   instance } as never;
 const update = { by: "tag", channel: "stable", running: "0.2.0", latest: "0.2.2", behind: ["0.2.1", "0.2.2"], up_to_date: false, source: "pypi", checked_at: "2026-11-08T11:55:00Z" } as never;
 const session = { id: "s1", name: "alpha", title: "", status: "running", pending: 2, started_at: "2026-11-08T11:00:00Z", ended_at: null, owner: "o" } as never;

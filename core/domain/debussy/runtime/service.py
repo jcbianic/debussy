@@ -1,17 +1,13 @@
 """service: `Runtime`, the Debussy that runs for an instance on this host (ADR 0064): what runs, the versions its channel offers, the
-instance's mode on this machine, and its restart and update asked of the `debussy start` that runs.
+and its restart and update asked of the `debussy start` that runs.
 
     about()               what runs: Debussy's version, the checkout it runs from and its commit, the version the instance pins (read
-                          once: what runs does not change under a process), and the instance's mode here (`dev`, read each time from the
-                          ledger), and the ledger's schema version (`ledger`, read each time, another Debussy may have migrated the file) beside
+                          once: what runs does not change under a process), and the ledger's schema version (`ledger`, read each time, another Debussy may have migrated the file) beside
                           the one this code reads up to (`reads`)
     serve()               the Debussy that runs says so in the ledger (its root, version, commit, the time): `build.init_ledger` calls it,
                           at each start and restart, so a session's CLI can tell whether it is this one (`debussy.runtime.own`)
-    set_dev(dev, caller, checkout=)
-                          the instance runs here as a dev instance, from `checkout` (default: the one this Debussy runs from), or (False)
-                          in production. The Director's alone, kept in the ledger, applied at once (it goes, ADR 0064 D2)
-    updates(fresh=False)  the versions of Debussy above the running one, as the mode counts them (its published tags, or a dev
-                          instance's commits): the last check, or one now when `fresh` or none is known
+    updates(fresh=False)  the versions of Debussy above the running one, as its channel counts them (its published
+                          tags): the last check, or one now when `fresh` or none is known
     last()                the last check that answered, or None: nothing here touches the network
     phase()               where the restart and update cycle is (`cycle.Phase`)
     restart()             ask the `debussy start` that runs to restart
@@ -39,7 +35,6 @@ from pathlib import Path
 from typing import Literal
 
 from debussy.git import publish_pin
-from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.instance import debussy_build, debussy_version
@@ -56,9 +51,8 @@ class RuntimeView(View):
     """What runs on this host for the instance."""
 
     debussy: str
-    checkout: Path | None = None  # Debussy runs from this checkout (a dev instance, or Debussy's own work); None: installed
+    checkout: Path | None = None  # Debussy runs from this checkout (Debussy's own work: its tests); None: installed
     commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
-    dev: Path | None = None  # the instance runs here as a dev instance, from this checkout of Debussy; None: in production
     pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag); None: no tag, or no instance
     ledger: int = (
         0  # the schema version of the ledger's file now: above `reads`, a newer Debussy migrated it; below, an older copy replaced it
@@ -108,7 +102,7 @@ class Runtime:
                 pinned=pinned(self._pin_file()),
                 reads=self._ledger.latest,
             )
-        return self._about.model_copy(update={"dev": self._dev(), "ledger": self._ledger.version})
+        return self._about.model_copy(update={"ledger": self._ledger.version})
 
     def serve(self) -> None:
         """Inscribe this Debussy as the ledger's engine: its code's root (the checkout, or the environment it is installed in), its
@@ -117,22 +111,6 @@ class Runtime:
         engine = Engine(root, *debussy_build(), self._clock())
         with self._lock, self._store.transaction():
             self._store.set_engine(engine)
-
-    def set_dev(self, dev: bool, caller: Caller = DIRECTOR, *, checkout: Path | None = None) -> RuntimeView:
-        if self._bare:
-            raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
-        if caller.kind == "session":
-            raise refused("DIRECTOR_ONLY", "seul le Directeur change le mode de l'instance sur cette machine")
-        at = None
-        if dev:
-            if (at := checkout or self._checkout) is None:
-                raise not_found("NO_CHECKOUT", "ce Debussy est installé : une instance de dev tourne depuis un checkout, qu'il faut nommer")
-            at = at.resolve()
-            if not (at / "core" / "pyproject.toml").is_file():
-                raise invalid("BAD_CHECKOUT", f"{at} : pas un checkout de Debussy (aucun core/pyproject.toml)")
-        with self._lock, self._store.transaction():
-            self._store.set_runs_from(at)
-        return self.about()
 
     def updates(self, fresh: bool = False) -> UpdateCheck:
         return self._now().check() if fresh else self._now().known()
@@ -207,12 +185,6 @@ class Runtime:
             raise invalid("BAD_VERSION", f"{wanted} : le canal offre {', '.join(offered) or 'rien'}, au-dessus de la version qui tourne")
         return wanted
 
-    def _dev(self) -> Path | None:
-        if self._bare:  # Debussy runs for no instance: it has no mode
-            return None
-        with self._lock:
-            return self._store.runs_from()
-
     def _now(self) -> Updates:
-        """The updates as the mode counts them now: the commits of Debussy's checkout for a dev instance, else its tags."""
-        return self._updates["tag" if self._dev() is None else "commit"]
+        """The updates as the instance counts them: its channel's tags."""
+        return self._updates["tag"]
