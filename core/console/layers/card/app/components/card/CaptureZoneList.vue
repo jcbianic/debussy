@@ -3,10 +3,11 @@
 // (its note, in place: `amend`, by its place in the buffer) and a bin (`discard`); a sent zone is read, not edited. Hovering a row tells which zone is hot (`hot`), as the image does. Presenter.
 import type { CardZoneEntry } from "../../utils/cards";
 const { t } = useI18n();
-const props = defineProps<{ zones: readonly CardZoneEntry[]; hot: number | null }>();
+defineProps<{ zones: readonly CardZoneEntry[]; hot: number | null }>();
 const emit = defineEmits<{ amend: [index: number, text: string]; discard: [index: number]; hot: [n: number | null] }>();
 const editing = ref<number | null>(null);   // the number of the zone whose note is being written
 const text = ref("");
+const stateWord = (z: CardZoneEntry) => (z.state === "draft" ? t("card.zone.draft") : z.state === "pending" ? t("card.zone.pending") : t("card.zone.sent"));
 const side = (z: CardZoneEntry) => (z.side === "before" ? t("card.zone.before") : t("card.zone.after"));
 function edit(z: CardZoneEntry) { editing.value = z.n; text.value = z.text; }
 function save(z: CardZoneEntry) {
@@ -26,7 +27,7 @@ function save(z: CardZoneEntry) {
           <BaseComposer v-model="text" surface="capture" :about="''" :aria-label="t('card.zone.fieldLabel', { n: z.n })" :label="t('card.zone.save')" icon="i-lucide-check" data-test="zone-row-note" @submit="save(z)" />
         </div>
         <div v-else>
-          <div class="note__head">{{ side(z) }} · <span class="state" :data-state="z.state">{{ t(`card.zone.${z.state}`) }}</span></div>
+          <div class="note__head">{{ side(z) }} · <span class="state" :data-state="z.state">{{ stateWord(z) }}</span></div>
           <p class="note__text" :title="z.text">{{ z.text }}</p>
         </div>
         <div v-if="z.state === 'pending' && editing !== z.n" class="note__acts">

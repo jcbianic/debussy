@@ -624,7 +624,8 @@
       "edit": "Edit zone {n}",
       "drop": "Delete zone {n}",
       "save": "Save",
-      "waiting": "{n} zone waiting | {n} zones waiting"
+      "waiting": "{n} zone waiting | {n} zones waiting",
+      "key": "z"
     },
     "dash": {
       "description": "Description",
