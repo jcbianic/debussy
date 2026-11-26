@@ -25,8 +25,8 @@ from typing import Literal, get_args
 from debussy.git import Tree
 
 KINDS = ("source", "test")
-type Metric = Literal["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"]
-METRICS: tuple[Metric, ...] = get_args(Metric.__value__)  # the seven, in the order a card shows them
+type Metric = Literal["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"]
+METRICS: tuple[Metric, ...] = get_args(Metric.__value__)  # the eight, in the order a card shows them
 CODE = frozenset(
     (".py .pyi .ts .tsx .js .jsx .mjs .cjs .vue .css .scss .go .rs .java .kt .rb .php .c .h .cc .cpp .hpp .cs .swift .sh .sql").split()  # noqa: SIM905
 )  # a closed list: a file with another extension (a doc, a lockfile, a configuration) is not measured
@@ -43,6 +43,7 @@ REPORTED: dict[Metric, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "tests": ((), ("pytest", "console", "e2e", "slow")),  # the counts, and the tests above a second
 }
 WINDOW = 50  # the cards that ended in success whose files the hot spots weigh
+STRUCTURE = "structure."  # the prefix of what the branch moved of the structure (HEAD minus the merge-base): `deps`, `edges`, `interface.<module>`
 TIME = "time."  # the prefix of a duration the CLI took (seconds): `time.<step>` and `time.total`, the one figure that is not deterministic
 
 

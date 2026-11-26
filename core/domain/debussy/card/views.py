@@ -718,8 +718,8 @@ class MeasureFigure(View):
 
 
 class MeasureRow(View):
-    """One of the seven metrics of a card's measure, always present, in a fixed order. `card` is what the card changed (its delta) and
-    `repo` the repository's own reading; each is None when the measure does not give it (never 0)."""
+    """One of the eight metrics of a card's measure, always present, in a fixed order. `card` is what the card changed (its delta) and
+    `repo` the repository's own reading; each is None when the measure does not give it (never 0). `structure`'s `card` is what moved against the merge-base, [] when nothing did."""
 
     metric: Metric
     card: list[MeasureFigure] | None = None
@@ -814,7 +814,7 @@ class CardDetail(View):
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
-    measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0070); every reading None before a first one
+    measure: list[MeasureRow] = []  # its last measure's eight metrics, always all there (ADR 0070); every reading None before a first one
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
 
 

@@ -386,7 +386,7 @@ def measurement(e: Entry) -> ms.Measure:
 
 
 def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
-    """The seven metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
+    """The eight metrics of a measure, in their fixed order, each with its two readings (the card's, the repository's); None where the
     measure does not give one, or when there is no measure. The lines are the core's own; coverage, complexity and debts are the repository's
     report's, shown by the names `ms.REPORTED` gives each."""
     rows = {k: MeasureRow(metric=k) for k in ms.METRICS}
@@ -413,6 +413,7 @@ def measure_rows(m: ms.Measure | None) -> list[MeasureRow]:
         )
         for metric, (card, repo) in ms.REPORTED.items():
             rows[metric] = MeasureRow(metric=metric, card=_reported(m, metric, card), repo=_reported(m, metric, repo))
+        rows["structure"] = MeasureRow(metric="structure", card=_moved(m))  # a move against the merge-base: no reference, no repo reading
         if times := _timed(m):  # the durations the CLI took ride on the tests' row, after the counts
             rows["tests"].repo = [*(rows["tests"].repo or []), *times]
         for metric, row in rows.items():  # then the delta of each figure shown against the reference, the card's own reading
@@ -443,6 +444,14 @@ def _reported(m: ms.Measure, metric: str, figures: Sequence[str]) -> list[Measur
     """The figures of a metric the report gives, in the order of the vocabulary; None when it gives none."""
     found = {f: m.report[f"{metric}.{f}"] for f in figures if f"{metric}.{f}" in m.report}
     return _figures(found) if found else None
+
+
+def _moved(m: ms.Measure) -> list[MeasureFigure] | None:
+    """What the report says the branch moved of the structure and that is not zero: `deps`, `edges`, then each interface; [] when it gave
+    those figures and none moved, None when it gave none."""
+    given = {n[len(ms.STRUCTURE) :]: v for n, v in m.report.items() if n.startswith(ms.STRUCTURE)}
+    order = sorted(given, key=lambda n: (("deps", "edges").index(n) if n in ("deps", "edges") else 2, n))
+    return _figures({n: given[n] for n in order if given[n]}) if given else None
 
 
 def _delta(m: ms.Measure, metric: str, figure: str) -> int | float:

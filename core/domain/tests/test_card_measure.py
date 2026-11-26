@@ -328,3 +328,28 @@ def test_an_empty_line_is_read_with_every_field_at_its_default(data):
     assert (m.commit, m.base, m.dirty, m.files, m.p95, m.top5) == ("", "", False, (), {}, {})
     assert all(v == 0 for d in (m.lines, m.added, m.removed) for v in d.values())
     assert j.measure_rows(m)
+
+
+def test_a_measure_has_eight_rows_structure_last(two, repo):
+    two.cards.measure("1", repo)
+    assert [r.metric for r in two.cards.get("1").measure][-2:] == ["debts", "structure"] and len(two.cards.get("1").measure) == 8
+
+
+def test_structure_shows_only_what_moved(two, repo):
+    report = '{"structure.interface.card": 2, "structure.interface.board": 0, "structure.deps": 1, "structure.edges": 0, "structure.interface.agent": -1}'
+    two.cards.measure("1", repo, report=report)
+    assert named(rows_of(two)["structure"].card) == {"deps": 1, "interface.agent": -1, "interface.card": 2}
+    assert list(named(rows_of(two)["structure"].card)) == ["deps", "interface.agent", "interface.card"]  # deps, edges, then each interface
+
+
+def test_structure_unmoved_is_empty_and_without_report_absent(two, repo):
+    two.cards.measure("1", repo, report='{"structure.deps": 0, "structure.edges": 0, "structure.interface.card": 0}')
+    assert rows_of(two)["structure"].card == []
+    two.cards.measure("1", repo, report='{"debts.lists": 1}')
+    assert rows_of(two)["structure"].card is None
+
+
+def test_structure_has_no_delta_against_the_reference(two, repo):
+    two.cards.measure("1", repo, report='{"structure.deps": 1}')
+    row = rows_of(two)["structure"]
+    assert row.repo is None and not any(f.name.endswith("_delta") for f in row.card or [])
