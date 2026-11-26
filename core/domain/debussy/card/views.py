@@ -292,7 +292,7 @@ class Write(BaseModel):
 
 
 class Written(View):
-    """A line written, and what telling the card's handler came to (as for a decision, `Decided`)."""
+    """A line written, and what telling came to (as for a decision, `Decided`): the card's handler, or whom the line answers asked."""
 
     entry: JournalLine
     told: str = ""

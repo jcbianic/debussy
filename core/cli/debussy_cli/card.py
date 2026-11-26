@@ -74,7 +74,7 @@
         required (the board keeps the card out of the step until it is deposited after the demand) or `:optional` (asked, never in the
         way); the last demand of a step replaces the one before. Told to its handler (exit 3 for a session)
     debussy card write --id N --kind K [--to L] TEXT… | --file F [--json]
-        a line of a kind its type declares written to its journal; told to its handler. A kind that answers another (card show
+        a line of a kind its type declares written to its journal; told to its handler, or to whom asked when it answers a line. A kind that answers another (card show
         lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
     debussy card answer --id N --artifact L --question Q [--option O] [--note TEXT] [--closing TEXT] [--json]
     debussy card review --id N --path P --line L [--end-line E] [--side new|old] TEXT... [--json]
@@ -916,7 +916,7 @@ def write(
     file: Annotated[Path | None, typer.Option("--file", help="Read what to write from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Write a line to a card's journal, of a kind its type declares; it is told to its handler. An answer names its line (--to)."""
+    """Write a line to a card's journal, of a kind its type declares; it is told to its handler, an answer to whom asked. An answer names its line (--to)."""
     body = read_text(file) if file else " ".join(text or [])
     if not kind:
         raise invalid("KIND", "give --kind")

@@ -63,7 +63,7 @@ GET    /cards/{id}/artifacts/{n}/source         {lines}: the text of a file arti
 GET    /cards/{id}/links?fresh=                 what GitHub says of the links deposited on it (kept a minute, anew with `fresh`; read on demand, never by GET /cards/{id})
 POST   /cards/{id}/handler                      {text}  a message to its handler, started by it if it has none
 POST   /cards/{id}/relaunch                     its handler asked where the card is, then to go on (started if it has none)
-POST   /cards/{id}/journal                      {kind, text, to?}  a line of a kind its type declares, told to its handler; a kind
+POST   /cards/{id}/journal                      {kind, text, to?}  a line of a kind its type declares, told to its handler (an answer, to whom asked); a kind
                                                  that answers another names the line it answers by its place (`to`), which waits"""
 
 from __future__ import annotations
