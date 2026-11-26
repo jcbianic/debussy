@@ -32,15 +32,32 @@ test("an option with an alert draws a dot, hidden from screen readers, and says 
   assert.equal(plain!.querySelector(".segmented__dot"), null);
 });
 
-test("the chosen option is brought into view, on mount and when it changes", async () => {
-  const seen: string[] = [];
+// The test DOM has no layout: the boxes are given by hand, and the group's scroll is a plain number.
+function laidOut(el: Element, box: { left: number; right: number }) {
+  el.getBoundingClientRect = () => ({ left: box.left, right: box.right, top: 0, bottom: 20, width: box.right - box.left, height: 20, x: box.left, y: 0, toJSON: () => ({}) });
+}
+
+test("a chosen option out of the group's view scrolls the group itself, never the window nor an ancestor", async () => {
+  const called: string[] = [];
   const original = Element.prototype.scrollIntoView;
-  Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.textContent!); };
+  Element.prototype.scrollIntoView = function () { called.push("scrollIntoView"); };
   try {
-    const { set } = await mount(Segmented, { modelValue: "a", options, label: "Pièces" });
-    assert.deepEqual(seen, ["Cadrage"]);
+    const { find, findAll, set } = await mount(Segmented, { modelValue: "a", options, label: "Pièces" });
+    const group = find(".segmented")! as HTMLElement;
+    let scroll = 0;
+    Object.defineProperty(group, "scrollLeft", { get: () => scroll, set: (v: number) => { scroll = v; }, configurable: true });
+    laidOut(group, { left: 100, right: 300 });
+    const [cadrage, plan] = findAll("button");
+    laidOut(cadrage!, { left: 100, right: 180 });   // in view
+    laidOut(plan!, { left: 320, right: 400 });   // 100 px beyond the group's right edge
     await set({ modelValue: "b" });
     await new Promise((r) => setTimeout(r, 2));
-    assert.match(seen.at(-1)!, /^Plan/);
+    assert.equal(scroll, 100);
+    laidOut(plan!, { left: 60, right: 140 });   // now 40 px before its left edge
+    await set({ modelValue: "a" });
+    await set({ modelValue: "b" });
+    await new Promise((r) => setTimeout(r, 2));
+    assert.equal(scroll, 60);
+    assert.deepEqual(called, []);
   } finally { Element.prototype.scrollIntoView = original; }
 });
