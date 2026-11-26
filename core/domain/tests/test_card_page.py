@@ -1039,10 +1039,10 @@ def test_an_artifact_says_whether_its_author_is_a_session_the_director_or_the_en
 
 # ---- the measure (ADR 0070)
 
-METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"]
+METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"]
 
 
-def test_a_card_never_measured_shows_its_seven_metrics_all_absent_in_a_fixed_order(world):
+def test_a_card_never_measured_shows_its_eight_metrics_all_absent_in_a_fixed_order(world):
     world.define("auto", SELF)
     n = world.cards.create(NewCard(title="Une", board="auto")).id
     rows = world.cards.get(str(n)).measure
@@ -1050,7 +1050,7 @@ def test_a_card_never_measured_shows_its_seven_metrics_all_absent_in_a_fixed_ord
     assert all(r.card is None and r.repo is None for r in rows)  # absent, never 0
 
 
-def test_a_measured_card_fills_the_lines_and_concentration_metrics_and_leaves_the_five_others_absent(world):
+def test_a_measured_card_fills_the_lines_and_concentration_metrics_and_leaves_the_six_others_absent(world):
     world.define("auto", SELF)
     n = world.cards.create(NewCard(title="Une", board="auto")).id
     world.cards.measure(str(n), card_branch(world, n))
