@@ -2,7 +2,6 @@
 Steward first, then the agents its `[board] recruits` lists that hold no post, with their department. Read from its active definition
 and from the agents' files, through `Boards.recruits`."""
 
-
 import pytest
 
 from debussy.board import NewBoard, NewRecruit, grammar

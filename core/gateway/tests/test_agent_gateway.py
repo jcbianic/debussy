@@ -6,7 +6,6 @@ from dataclasses import replace
 
 from debussy import git
 from debussy.agent import Assignments, AssignmentTell, Birth, Delegation, Library
-from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 
 
@@ -103,18 +102,12 @@ def test_the_director_makes_an_agent_learn_a_card_of_the_own_board_is_born(world
     assert client.post("/agents/ghost/learn", json={}).status_code == 404
 
 
-def test_an_agents_page_counts_its_missions_and_versions(world, client):
+def test_an_agents_page_counts_its_missions_and_its_comparison_route_is_gone(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "satie.toml").write_text("")
-    world.define("dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = ["satie"]\n[[states]]\nid = "todo"\n')
-    world.cards.create(NewCard(title="Une carte", board="dev"))
-    page = client.get("/agents/satie").json()
-    assert "comparisons" not in page["counts"] and page["counts"] == {
-        "missions": 1,
-        "versions": 1,
-        "given": 0,
-        "received": 0,
-    }
+    world.assignments.tell(AssignmentTell(name="satie-1", text="x", birth=Birth(role="satie", owner="ticket:1")))
+    assert client.get("/agents/satie").json()["counts"] == {"missions": 1, "versions": 1, "given": 0, "received": 0}
+    assert client.get("/agents/satie/comparisons").status_code == 404
 
 
 def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignment(world, client):

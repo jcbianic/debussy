@@ -440,7 +440,7 @@ def test_show_says_the_conditions_the_decisions_and_the_handler(world, cli):
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo: ok (green), fix (note)" in shown
     assert "to migrate: remove types[0].decisions[0].by" in shown  # the former `by`, read
-    assert "  handler: each card is given one, its agent drawn among card-handler (100 %)" in shown
+    assert "  handler: each card is given one, its agent card-handler" in shown
 
 
 def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, cli):
@@ -696,7 +696,7 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
     assert "the instance's own board (self)" in shown and "group" not in shown
 
 
-def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_team_or_to_a_post(world, cli):
+def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_team(world, cli):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     for id in ("debussy", "chopin", "satie"):
         (world.folder.parent / "agents" / f"{id}.toml").write_text("")
@@ -707,11 +707,8 @@ def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_team_or_t
     assert 'recruits = ["debussy"]' in (world.folder / "livraison.toml").read_text()
     assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "satie"]
     assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # of the team already
-    r = cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "Board Steward")
-    assert r.exit_code == 0 and 'steward = ["board-steward", "satie"]' in (world.folder / "livraison.toml").read_text()
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "chopin", "--post", "nope").exit_code == 2  # not a post of the board
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
-    assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin"]
+    assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]
 
 
 def test_dismiss_removes_a_recruit_from_the_team_and_refuses_a_holder(world, cli):
@@ -770,8 +767,8 @@ def test_a_boards_stewards_are_said(world, cli):
     world.define("plain", LIVRAISON)
     r = cli("board", "stewards", "--id", "b")
     assert r.exit_code == 0 and r.output.splitlines() == [
-        "watch: task steward, post gardien (100%), stalled 15m, pool 5: unborn",
-        "stage:landing: stage steward of landing, post lander (100%), after 4h: unborn",
+        "watch: task steward, post gardien, stalled 15m, pool 5: unborn",
+        "stage:landing: stage steward of landing, post lander, after 4h: unborn",
     ]
     data = json.loads(cli("board", "stewards", "--id", "b", "--json").output)
     assert [m["id"] for m in data["stewards"]] == ["watch", "stage:landing"]
@@ -807,9 +804,7 @@ def test_a_steward_is_switched_off_and_on_and_the_file_stays_the_same(world, cli
         + '[[states]]\nid = "landing"\nsteward = "lander"\n',
     )
     r = cli("board", "steward", "off", "--id", "b", "--post", "watch")
-    assert r.exit_code == 0 and r.output.splitlines()[0].startswith(
-        "watch: task steward, post gardien (100%), stalled 15m, pool 5: off since "
-    )
+    assert r.exit_code == 0 and r.output.splitlines()[0].startswith("watch: task steward, post gardien, stalled 15m, pool 5: off since ")
     assert cli("board", "steward", "off", "--id", "b", "--post", "stage:landing", "--json").exit_code == 0
     assert [m["status"] for m in json.loads(cli("board", "stewards", "--id", "b", "--json").output)["stewards"]] == ["off", "off"]
     assert cli("board", "file", "--id", "b").output.strip().endswith(": same")

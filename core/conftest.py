@@ -408,7 +408,7 @@ class World:
             labels=labels,
             posts=lambda: self.boards.posts(),
             recruits=lambda: self.boards.recruited(),
-            works=lambda id, owners=True: self.cards.works(id, owners),
+            works=lambda id: self.cards.works(id),
             reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
             places=lambda owners: {**self.boards.named(owners), **self.cards.named(owners)},
             team=lambda owner: self.team(owner),

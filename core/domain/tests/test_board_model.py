@@ -405,7 +405,9 @@ def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core()
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents=["chef"])
     assert e.value.why.startswith("types[0].handler : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
-    assert (steward := grammar.parse(text).steward) is not None and steward.agent == "chef"  # an adopted definition: its agents are not checked again
+    assert (
+        steward := grammar.parse(text).steward
+    ) is not None and steward.agent == "chef"  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'handler = "card-handler"\n')
     with pytest.raises(DomainError) as e:  # the core declares no agent: the default roles are the instance's, from its templates
         grammar.parse(core, agents=["board-steward"])
@@ -417,11 +419,7 @@ def test_a_post_says_its_brief_in_its_long_form_with_or_without_its_threshold():
     text = minimal(TYPE + "handler = {post}\n")
     p = grammar.parse(text.format(post='{ agents = "satie", brief = "Fais ceci.\\n\\nPuis cela." }')).cards.types[0].handler
     assert p == c.Post("handler", "satie", brief="Fais ceci.\n\nPuis cela.")
-    p = (
-        grammar.parse(text.format(post='{ agents = "satie", threshold = 60, brief = " Fais ceci. " }'))
-        .cards.types[0]
-        .handler
-    )
+    p = grammar.parse(text.format(post='{ agents = "satie", threshold = 60, brief = " Fais ceci. " }')).cards.types[0].handler
     assert p is not None and (p.threshold, p.brief, p.agent) == (60, "Fais ceci.", "satie")
     assert (plain := grammar.parse(text.format(post='"satie"')).cards.types[0].handler) is not None and plain.brief == ""
     assert "types[0].handler.brief : un texte non vide" in refused(text.format(post='{ agents = "satie", brief = " " }'))
@@ -1514,8 +1512,8 @@ def test_a_card_type_says_its_handler_and_no_former_form():
 
 
 def test_the_former_orchestrator_key_reads_as_the_handler_and_says_where_it_is():
-    new = grammar.parse(minimal(TYPE + 'handler = ["satie", "ravel"]\n'))
-    old = grammar.parse(minimal(TYPE + 'orchestrator = ["satie", "ravel"]\n'))
+    new = grammar.parse(minimal(TYPE + 'handler = "satie"\n'))
+    old = grammar.parse(minimal(TYPE + 'orchestrator = "satie"\n'))
     assert old.cards.types[0].handler == new.cards.types[0].handler  # the same post, whose function is the handler's
     assert old.former == (Former("types[0].orchestrator", "handler"),)
     two = grammar.parse(minimal(TYPE + 'orchestrator = "a"\n[[types]]\nid = "u"\nhandler = "b"\n[[types]]\nid = "v"\norchestrator = "c"\n'))

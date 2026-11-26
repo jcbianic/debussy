@@ -1,8 +1,6 @@
-"""The work of a handler post (ADR 0042, D9): a post per card type of a board, its holders, and each card of that type with how it
-ended (its outcome) and how often the Director stepped in, which the Agent brick compares its agents on. Through the interface, on an
+"""The work of a handler post (ADR 0042, D9): a post per card type of a board, and each card of that type with how it
+ended (its outcome) and how often the Director stepped in. Through the interface, on an
 in-memory ledger."""
-
-import itertools
 
 import pytest
 
@@ -16,12 +14,12 @@ name = "Duo"
 [[types]]
 id = "feature"
 label = "Fonctionnalité"
-handler = { satie = 1, poulenc = 1 }
+handler = "satie"
 
 [[types]]
 id = "bug"
 label = "Bogue"
-handler = ["satie"]
+handler = "satie"
 
 [[states]]
 id = "build"
@@ -40,8 +38,6 @@ end = "failure"
 @pytest.fixture
 def duo(world):
     world.define("duo", DUO)
-    drawn = itertools.cycle(["satie", "poulenc"])
-    world.chance = lambda ids, weights: next(drawn)  # the feature cards go to satie, then poulenc, in turn
     return world
 
 
@@ -67,15 +63,12 @@ def test_the_work_of_each_handler_post_an_agent_holds_is_each_card_of_its_type_i
         "Handler des cartes « Fonctionnalité »",
         "handler",
     )
-    assert [(h.agent, h.weight, h.share) for h in feature.holders] == [("satie", 1, 50), ("poulenc", 1, 50)]
     assert [(o.owner, o.outcome, o.interventions) for o in feature.owners] == [
         (f"card:{second}", "failure", 0),
         (f"card:{first}", "success", 1),
     ]
     assert (fixes.post, [(o.owner, o.outcome) for o in fixes.owners]) == ("Handler des cartes « Bogue »", [(f"card:{bug}", "")])
-    assert [w.post for w in duo.cards.works("poulenc")] == ["Handler des cartes « Fonctionnalité »"]
     assert duo.cards.works("ravel") == []
-    assert [(w.post, w.owners) for w in duo.cards.works("poulenc", owners=False)] == [("Handler des cartes « Fonctionnalité »", [])]
 
 
 def test_a_rename_by_the_director_is_no_intervention_on_the_work_of_its_post(duo):
