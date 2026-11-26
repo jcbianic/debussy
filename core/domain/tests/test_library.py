@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from debussy.kernel.errors import DomainError
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, Kind
 from debussy.library import Line, Offer, Upstream
 
 
@@ -151,3 +152,57 @@ def test_a_source_alone_is_read_and_an_unplugged_one_is_not_found(tmp_path: Path
     with pytest.raises(DomainError) as e:
         kind.offered(source="o/c")
     assert e.value.code == "NO_SOURCE"
+
+
+def _git(where: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def _pulled(tmp: Path):
+    """A kind `persona` with one line pulled at the first commit of a source whose copy then moves on."""
+    up = _up(tmp)
+    kind = _open(up, "persona")
+    copy = kind.copy("o/r")
+    copy.mkdir(parents=True)
+    _git(copy, "init", "-q")
+    (copy / "x").mkdir()
+    (copy / "x" / "a").write_text("1")
+    _git(copy, "add", ".")
+    _git(copy, "commit", "-qm", "one")
+    first = _git(copy, "rev-parse", "HEAD")
+    kind.writable().write_text(f'[[source]]\nsource = "o/r"\n[[persona]]\nname = "a"\nsource = "o/r"\npath = "x/a"\nversion = "{first}"\n')
+    return kind, copy
+
+
+def _refusal(act) -> tuple[Kind, str]:
+    with pytest.raises(DomainError) as e:
+        act()
+    return e.value.kind, e.value.code
+
+
+def test_stale_refuses_a_session_an_unknown_name_and_a_line_nothing_moved_under(tmp_path: Path) -> None:
+    kind, copy = _pulled(tmp_path)
+    director, session = Caller("director"), Caller("session", "s")
+    assert _refusal(lambda: kind.stale("a", session)) == (Kind.REFUSED, "DIRECTOR")
+    assert _refusal(lambda: kind.stale("b", director)) == (Kind.NOT_FOUND, "NO_PERSONA")
+    assert _refusal(lambda: kind.stale("a", director)) == (Kind.REFUSED, "CURRENT")
+    (copy / "x" / "a").write_text("2")
+    _git(copy, "commit", "-qam", "two")
+    assert kind.stale("a", director).name == "a"
+
+
+def test_keep_places_the_line_at_the_version_held_and_the_signal_goes_out(tmp_path: Path) -> None:
+    kind, copy = _pulled(tmp_path)
+    director = Caller("director")
+    (copy / "x" / "a").write_text("2")
+    _git(copy, "commit", "-qam", "two")
+    kind.keep("a", director)
+    assert [p.version for p in kind.lines()] == [_git(copy, "rev-parse", "HEAD")]
+    assert _refusal(lambda: kind.keep("a", director)) == (Kind.REFUSED, "CURRENT")
+
+
+def test_stale_without_an_instance_is_refused(tmp_path: Path) -> None:
+    kind = Upstream(None, tmp_path / "runtime").declare("persona", check=lambda n: n, only="Directeur")
+    assert _refusal(lambda: kind.stale("a", Caller("director"))) == (Kind.REFUSED, "NO_INSTANCE")

@@ -422,6 +422,9 @@ FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts aga
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
     "card": {"deposit"},
+    "library": {
+        "stale"
+    },  # card 203 T2: keep's first half; its first user outside is the avatars' replace (T3), which then leaves this list
 }  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
 
 
@@ -596,8 +599,8 @@ INTERFACE = {
     # card 49: + DIRECTOR_WORDS, one definition of what waits for the Director, used by Card
     "library": (
         10,
-        19,
-    ),  # card 203 (T1): + Offer, Declared.offered: what the plugged sources offer of a kind, in order, which each kind reads instead of walking the sources; + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
+        21,
+    ),  # card 203 (T2): + Declared.stale and Declared.keep: the line of a name whose source moved (REFUSED CURRENT otherwise) and its version taken, which every kind uses instead of its own; (T1): + Offer, Declared.offered: what the plugged sources offer of a kind, in order, which each kind reads instead of walking the sources; + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
     "worksite": (
         3,
         11,

@@ -9,6 +9,9 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
                                     the items a source's folder holds of that kind and `looks_for` how a refusal names them; it has the verbs below
     .offered(first=False, source="")    the `Offer`s of the sources plugged, in order (`first`: a name an earlier source offered is not taken
                                     again; `source`: that one alone, NOT_FOUND (NO_SOURCE) when it is not plugged)
+    .stale(name, caller)            the Line of `name` whose source's copy holds another version of its path: REFUSED (DIRECTOR),
+                                    REFUSED (NO_INSTANCE), NOT_FOUND (NO_<KIND>), REFUSED (CURRENT) when nothing moved
+    .keep(name, caller)             `stale`, then the line placed at the version the source's copy holds (the file left as it is)
     .offers(ref)                    what a source's copy offers, `{kind: n}` for each kind declared with `offered` (0 when none)
     .director(caller)               REFUSED (DIRECTOR) unless the Director
     .writable()                     REFUSED (NO_INSTANCE) when there is no lockfile to write; its path otherwise
@@ -33,7 +36,7 @@ import fcntl
 import os
 import shutil
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from debussy import git
@@ -277,6 +280,23 @@ class Declared:
             out.extend(o for o in here if not first or o.name not in seen)
             seen.update(o.name for o in here)
         return out
+
+    def stale(self, name: str, caller: Caller) -> Line:
+        """The line of `name` when its source's copy holds another version of its path; only the Director chooses."""
+        self.director(caller)
+        self.writable()
+        line = next((p for p in self.lines() if p.name == name), None)
+        if line is None:
+            raise not_found(f"NO_{self._kind.upper()}", f"{name} n'est pas tiré d'une bibliothèque")
+        if not self.moved(line):
+            raise refused("CURRENT", f"{name} : la source ne tient pas d'autre version que celle de l'instance")
+        return line
+
+    def keep(self, name: str, caller: Caller) -> None:
+        """The line of `name` placed at the version its source holds now, the file untouched: the signal goes out."""
+        line = self.stale(name, caller)
+        version = self.head(line.source) or line.version
+        self.edit(lambda refs, lines: (refs, [replace(p, version=version) if p.name == line.name else p for p in lines]))
 
     def head(self, ref: str) -> str | None:
         return git.revision(self.copy(ref))
