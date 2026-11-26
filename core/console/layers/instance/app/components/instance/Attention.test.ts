@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { Attention as Item } from "../../utils/instance.ts";
 import Attention from "./Attention.vue";
 
-const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], names: [], ledger: 0, reads: 0 };
+const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], connectors: [], agents: [], names: [], ledger: 0, reads: 0 };
 const item = (over: object): Item => ({ ...facts, ...over }) as unknown as Item;
 const behind = item({ kind: "behind", tone: "warn", by: "tag", count: 1, latest: "0.2.0", running: "0.1.0", updatable: true, act: "update" });
 const changed = item({ kind: "changed", tone: "info", act: "restart", changes: [{ field: "name", running: "A", defined: "B", running_off: [], defined_off: [], reconfigured: false }] });
@@ -76,4 +76,31 @@ test("avatars changed in their source are one line, which leads to the library's
   assert.equal(button(find, "library").textContent, "Voir les mises à jour");
   button(find, "library").click();
   assert.deepEqual(emitted.act, [["library"]]);
+});
+
+const agent = (id: string) => ({ id, name: id.toUpperCase() });
+const trouble = (server: string, status: string, ids: string[]) => ({ server, status, remote: false, agents: ids.map(agent) });
+const failed = item({ kind: "mcp_failed", tone: "bad", connectors: [trouble("github", "failed", ["lead", "scout"]), trouble("slack", "needs-auth", ["lead"])] });
+const unrestricted = item({ kind: "mcp_unrestricted", tone: "info", act: "agents", count: 2, agents: [agent("lead"), agent("scout")] });
+
+test("a connector line names its agents, each a link to its page, once", async () => {
+  const { find, findAll } = await mount(Attention, { items: [failed], busy: "" });
+  const links = findAll("[data-test=attention-mcp_failed] a[data-test=attention-agent]");
+  assert.deepEqual(links.map((l) => [l.getAttribute("href"), l.textContent]), [["/agents/lead", "LEAD"], ["/agents/scout", "SCOUT"]]);
+  assert.match(find("[data-test=attention-mcp_failed]")!.textContent!, /github, slack/);
+});
+
+test("a server that needs a login shows the command to run, and its Copy button emits it", async () => {
+  const { find, findAll, emitted } = await mount(Attention, { items: [failed], busy: "" });
+  assert.deepEqual(findAll("[data-test=attention-command]").map((c) => c.textContent), ["debussy account login --mcp slack"]);   // github only failed: no command
+  (find("[data-test=attention-copy]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.copy, [["debussy account login --mcp slack"]]);
+  assert.match(find("[data-test=attention-copy]")!.getAttribute("aria-label") ?? "", /slack/);
+});
+
+test("the agents that still get the account's connectors lead to the table of agents", async () => {
+  const { find, findAll, emitted } = await mount(Attention, { items: [unrestricted], busy: "" });
+  assert.equal(findAll("[data-test=attention-mcp_unrestricted] a[data-test=attention-agent]").length, 2);
+  (find("[data-test=attention-act-agents]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.act, [["agents"]]);
 });

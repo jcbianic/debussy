@@ -28,6 +28,8 @@ export function quotaReopening(until: string, now: number, zone: string, tongue:
   return { at: hour(until, zone), in: t("shell.attention.quota.in", { span: lasting(left, tongue) }) };
 }
 
+const servers = (a: Attention) => a.connectors.map((c) => c.server).join(", ");
+
 /** The title and the detail of an attention ("" when it has none), from its kind and its facts. */
 export function attentionWords(a: Attention, tongue: Tongue, zone: string = localZone(), now: number = Date.now()): { title: string; detail: string } {
   const { t } = tongue;
@@ -84,6 +86,10 @@ export function attentionWords(a: Attention, tongue: Tongue, zone: string = loca
       title: t("shell.attention.template_changed.title", { n: a.count, names: a.names.join(", ") }),
       detail: "",
     };
+    case "mcp_failed": return { title: t("shell.attention.mcp_failed.title", { servers: servers(a) }), detail: "" };
+    case "mcp_undeclared": return { title: t("shell.attention.mcp_undeclared.title", { servers: servers(a) }), detail: "" };
+    case "mcp_undefined": return { title: t("shell.attention.mcp_undefined.title", { servers: servers(a), file: "mcp.toml" }), detail: a.why };
+    case "mcp_unrestricted": return { title: t("shell.attention.mcp_unrestricted.title", { n: a.count }), detail: t("shell.attention.mcp_unrestricted.detail", { n: a.agents.length }) };
     case "miscast": return {
       title: a.names.length ? t("shell.attention.miscast.named", { names: a.names.join(", ") }) : t("shell.attention.miscast.title"),
       detail: a.why,

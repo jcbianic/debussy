@@ -563,6 +563,19 @@
       "miscast": {
         "title": "La distribution des personas est à revoir",
         "named": "La distribution des personas est à revoir : {names}"
+      },
+      "mcp_failed": {
+        "title": "Connecteur en échec : {servers}"
+      },
+      "mcp_undeclared": {
+        "title": "Connecteur reçu sans être déclaré : {servers}"
+      },
+      "mcp_undefined": {
+        "title": "Connecteur nommé mais non défini dans {file} : {servers}"
+      },
+      "mcp_unrestricted": {
+        "title": "{n} agent reçoit encore les connecteurs du compte | {n} agents reçoivent encore les connecteurs du compte",
+        "detail": "Aucune clé mcp dans son fichier. | Aucune clé mcp dans leur fichier."
       }
     },
     "curtain": {

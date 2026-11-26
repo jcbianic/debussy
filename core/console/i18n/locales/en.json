@@ -563,6 +563,19 @@
       "miscast": {
         "title": "The cast of personas needs a look",
         "named": "The cast of personas needs a look: {names}"
+      },
+      "mcp_failed": {
+        "title": "Connector failed: {servers}"
+      },
+      "mcp_undeclared": {
+        "title": "Connector received without being declared: {servers}"
+      },
+      "mcp_undefined": {
+        "title": "Connector named but not defined in {file}: {servers}"
+      },
+      "mcp_unrestricted": {
+        "title": "{n} agent still gets the account's connectors | {n} agents still get the account's connectors",
+        "detail": "No mcp key in its file. | No mcp key in their file."
       }
     },
     "curtain": {

@@ -21,7 +21,10 @@
     "runs": "Debussy {version} · {engine}",
     "attention": {
       "title": "Needs your attention",
-      "none": "Nothing is waiting for you."
+      "none": "Nothing is waiting for you.",
+      "copy": "Copy the login command for {server}",
+      "copied": "Command copied",
+      "copyFailed": "Could not copy"
     },
     "acts": {
       "restart": "Restart to apply it",
@@ -30,7 +33,8 @@
       "updateConfirm": "Confirm the update and the restart",
       "start": "New session",
       "open": "See the session",
-      "library": "See the updates"
+      "library": "See the updates",
+      "agents": "See the agents"
     },
     "agent": {
       "title": "Manages debussy.toml: the {post} agent"

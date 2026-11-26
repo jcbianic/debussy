@@ -37,6 +37,12 @@ async function act(a: AttentionAct) {
   else if (a === "start") await upkept.start();
   else if (a === "open" && opened) await navigateTo(sessionPath({ id: opened }));
   else if (a === "library") await navigateTo("/library?tab=updates");
+  else if (a === "agents") await navigateTo("/agents");
+}
+const toast = useToast();
+async function copy(text: string) {
+  const done = await copyText(text);
+  toast.add(done ? { title: t("instance.attention.copied"), description: text } : { title: t("instance.attention.copyFailed"), description: text, color: "error" });
 }
 </script>
 
@@ -63,7 +69,7 @@ async function act(a: AttentionAct) {
         <BaseNotice v-if="!about.instance" icon="i-lucide-info"><i18n-t keypath="instance.bare" tag="span"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t></BaseNotice>
         <template v-else>
           <BaseNotice v-for="f in [restartFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
-          <InstanceAttention :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" />
+          <InstanceAttention :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" @copy="copy" />
         </template>
         <div class="instance-panels">
           <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes ?? []"

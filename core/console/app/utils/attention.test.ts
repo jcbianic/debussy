@@ -6,7 +6,7 @@ import { attentionWords, changeSaid, type Attention } from "./attention.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
-const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], template: "", name: "", ledger: 0, reads: 0, window: "", until: "" };
+const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], connectors: [], agents: [], template: "", name: "", ledger: 0, reads: 0, window: "", until: "" };
 const a = (over: object): Attention => ({ ...facts, tone: "warn", ...over }) as unknown as Attention;
 const both = (item: Attention, french: [string, string], english: [string, string]) => {
   const f = attentionWords(item, fr), e = attentionWords(item, en);
@@ -86,6 +86,20 @@ test("a changed definition lists its fields, an extension's off and reconfigured
   both(a({ kind: "miscast", tone: "info", names: [], why: "cast.toml : mal écrit" }),
     ["La distribution des personas est à revoir", "cast.toml : mal écrit"],
     ["The cast of personas needs a look", "cast.toml : mal écrit"]);
+});
+
+test("the connectors' lines name the servers; the agents are drawn by the page, the reading error is the detail", () => {
+  const lead = { id: "lead", name: "Lead" };
+  const c = (server: string, status: string) => ({ server, status, remote: false, agents: [lead] });
+  both(a({ kind: "mcp_failed", tone: "bad", connectors: [c("github", "failed"), c("slack", "needs-auth")] }),
+    ["Connecteur en échec : github, slack", ""], ["Connector failed: github, slack", ""]);
+  both(a({ kind: "mcp_undeclared", tone: "bad", connectors: [c("claude_ai_Gmail", "undeclared")] }),
+    ["Connecteur reçu sans être déclaré : claude_ai_Gmail", ""], ["Connector received without being declared: claude_ai_Gmail", ""]);
+  both(a({ kind: "mcp_undefined", tone: "warn", connectors: [c("ghost", "undefined")], why: "mcp.toml : cassé" }),
+    ["Connecteur nommé mais non défini dans mcp.toml : ghost", "mcp.toml : cassé"], ["Connector named but not defined in mcp.toml: ghost", "mcp.toml : cassé"]);
+  both(a({ kind: "mcp_unrestricted", tone: "info", act: "agents", count: 1, agents: [lead] }),
+    ["1 agent reçoit encore les connecteurs du compte", "Aucune clé mcp dans son fichier."], ["1 agent still gets the account's connectors", "No mcp key in its file."]);
+  assert.equal(attentionWords(a({ kind: "mcp_unrestricted", tone: "info", count: 3, agents: [lead] }), fr).title, "3 agents reçoivent encore les connecteurs du compte");
 });
 
 test("the quota's line counts the cards in line, says when everything resumes, and keeps its former words with none", () => {
