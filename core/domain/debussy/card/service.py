@@ -1163,14 +1163,15 @@ class Cards:
         wants, changes = self._branch(c)
         branch, files, commit = changes.branch, changes.files, changes.commit
         if not branch:
-            raise invalid("DIFF_FILE", f"carte {c.id} : {self._nothing(wants, changes)}, rien à relire")
+            raise invalid("DIFF_FILE", f"carte {c.id} : {self._nothing(wants, changes) or 'pas de branche'}, rien à relire")
         found = []  # each comment with its place in the diff, and where it stands in the batch
         for n, x in enumerate(batch, 1):
             text = x.text.strip()
             if not text or len(text) > d.TEXT_MAX:
                 raise invalid("TEXT", f"commentaire {n} : un texte de 1 à {d.TEXT_MAX} caractères")
             if x.path not in {f.path for f in files}:
-                raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}")
+                lacking = f" ({gap})" if (gap := self._nothing(wants, changes)) else ""
+                raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}{lacking}")
             end = x.end_line or x.line
             if (at := locate(files, x.path, x.side, x.line, end)) is None:
                 what = f"de ligne {x.line}" if end == x.line else f"les lignes {x.line} à {end}"
@@ -1205,14 +1206,14 @@ class Cards:
 
     @staticmethod
     def _nothing(wants: list[bs.Want], changes: Changes) -> str:
-        """What stops a diff, as a refusal says it: the first thing missing in the clones read, and where it was looked for."""
+        """What stops a diff, as a refusal says it: the first thing missing in the clones read, and where it was looked for; empty when nothing is."""
         for w, read in zip(wants, changes.reads, strict=True):
             if (s := bs.said(w, read)).missing:
                 at = f"clone {s.clone}" if s.missing == "clone" else f"{', '.join(s.looked)} dans {s.clone} ({s.missing_from})"
                 return {"clone": f"clone illisible : {s.clone}", "base": f"base introuvable : {at}", "head": f"tête introuvable : {at}"}[
                     s.missing
                 ]
-        return "pas de branche"
+        return ""
 
     def links(self, key: str, fresh: bool = False) -> CardLinks:
         """Every link deposited on the card, with its source read from its address (a pull request by the module Git's rule, the

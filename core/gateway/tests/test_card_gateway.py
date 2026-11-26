@@ -524,8 +524,18 @@ def test_a_card_without_a_branch_has_an_empty_diff_whatever_its_sessions_edited(
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
     world.agent.edit(world.sessions.get("card-1").runs[-1].id, "/w/a.py", "x\n", "y\n")
-    assert client.get("/cards/1/diff").json() == {"card": 1, "branch": "", "files": []}
+    body = client.get("/cards/1/diff").json()
+    assert {k: body[k] for k in ("card", "branch", "files")} == {"card": 1, "branch": "", "files": []}
     assert client.get("/cards/9/diff").status_code == 404
+
+
+def test_the_diff_answers_a_source_per_repository_with_what_is_missing(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    [source] = client.get("/cards/1/diff").json()["sources"]
+    assert source["head"] == "card-1" and source["base"] == "origin/HEAD" and source["source"] == "default"
+    assert source["missing"] in ("clone", "head", "base") and source["missing_from"] in ("", "default")
+    assert set(source) >= {"repository", "clone", "looked", "files", "added", "removed"}
 
 
 def test_a_sessions_home_is_its_card_and_board(client, world):
