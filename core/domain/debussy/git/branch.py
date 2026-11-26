@@ -1,8 +1,14 @@
-"""branch: what a branch changed, read from a clone: `git diff origin/HEAD...<branch>`, the branch found by its name (`<name>` or
-`<name>-…`, the newest if several). The text is read here and understood by `patch`. What a branch is the work of is its caller's.
+"""branch: what a head changed against a base, read from a clone: `git diff <base>...<head>`, both found by the refs asked of it. The
+text is read here and understood by `patch`. What a branch is the work of, and which refs to ask for, is its caller's (ADR 0099).
 
-    branch_changes(repo, name)   the branch found, its files as numbered rows and its last commit; None if there is no branch of that
-                                 name or git does not answer there. Raises nothing."""
+    Ref(name, prefix)                  a ref asked of a clone: empty `name`, the remote's default branch (`refs/remotes/origin/HEAD`);
+                                       `prefix`, the newest local branch `name` or `name-…`; else the exact name, local then `origin/`
+    branch_changes(repo, head, base)   the two refs found (or not, with where each was looked for), the head's files as numbered rows and
+                                       its last commit. Raises nothing, returns no None: git that does not answer is `answered=False`
+
+A clone's refs are listed once (`refs/heads` and `refs/remotes/origin`) and the refs are resolved here, in Python: a name received is
+compared with the list and never passed to git, only a ref found in it is. The diff runs on full refs, with no fallback base: with
+either ref missing, no file."""
 
 from __future__ import annotations
 
@@ -11,20 +17,69 @@ from pathlib import Path
 
 from debussy.git._process import git
 from debussy.git.patch import FilePatch, parse
-from debussy.git.repository import head
+from debussy.git.repository import head as commit_of
+
+_HEADS, _ORIGIN = "refs/heads/", "refs/remotes/origin/"
+
+
+@dataclass(frozen=True)
+class Ref:
+    """A ref asked of a clone. `name` empty: the remote's default branch. `prefix`: the newest local branch named `name` or `name-…`
+    (the default of a head). Otherwise the exact name: `refs/heads/<name>`, then `refs/remotes/origin/<name>`."""
+
+    name: str = ""
+    prefix: bool = False
+
+
+@dataclass(frozen=True)
+class Found:
+    name: str  # the ref found, as a short name (`card-7-work`, `origin/fix/4575`, `origin/HEAD`); empty: not found
+    looked: tuple[str, ...]  # where it was looked for, in order (`refs/heads/card-7`, `refs/heads/card-7-*`)
 
 
 @dataclass(frozen=True)
 class BranchChanges:
-    branch: str  # the branch found: `name`, or `name-…`, the most recent
-    files: tuple[FilePatch, ...]  # what it changed against `origin/HEAD`, three lines of context
-    commit: str  # its last commit, the short id; empty if git cannot say
+    head: Found
+    base: Found
+    files: tuple[FilePatch, ...]  # what the head changed against the base, three lines of context; empty if either ref is missing
+    commit: str  # the head's last commit, the short id; empty if git cannot say
+    answered: bool = True  # False: git does not answer in this folder (absent, not a repository): the clone is not reached
+
+    @property
+    def branch(self) -> str:
+        return self.head.name
 
 
-def branch_changes(repo: Path, name: str) -> BranchChanges | None:
-    listed = git("for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads", folder=repo)
-    found = next((b for b in listed.out.split() if listed.ok and (b == name or b.startswith(f"{name}-"))), "")
-    if not found:
-        return None
-    diff = git("diff", "--no-color", "-U3", f"origin/HEAD...{found}", folder=repo)
-    return BranchChanges(found, tuple(parse(diff.out)) if diff.ok else (), head(repo, found) or "")
+def _short(ref: str) -> str:
+    return ref.removeprefix(_HEADS) if ref.startswith(_HEADS) else ref.removeprefix("refs/remotes/")
+
+
+def _find(ref: Ref, listed: list[str]) -> tuple[str, tuple[str, ...]]:
+    """The full ref found in `listed` (newest first) and the places looked for, in order; the ref is empty when none is there."""
+    places: tuple[str, ...]
+    if not ref.name:
+        places = (f"{_ORIGIN}HEAD",)
+    elif ref.prefix:
+        places = (f"{_HEADS}{ref.name}", f"{_HEADS}{ref.name}-*")
+        return next((r for r in listed if r == places[0] or r.startswith(f"{_HEADS}{ref.name}-")), ""), places
+    else:
+        places = (f"{_HEADS}{ref.name}", f"{_ORIGIN}{ref.name}")
+    return next((p for p in places if p in listed), ""), places
+
+
+_DEFAULT = Ref()
+
+
+def branch_changes(repo: Path, head: Ref, base: Ref = _DEFAULT) -> BranchChanges:
+    listed = git("for-each-ref", "--sort=-committerdate", "--format=%(refname)", "refs/heads", "refs/remotes/origin", folder=repo)
+    refs = listed.out.split() if listed.ok else []
+    h, h_looked = _find(head, refs)
+    b, b_looked = _find(base, refs)
+    if not listed.ok:
+        return BranchChanges(Found("", h_looked), Found("", b_looked), (), "", answered=False)
+    files: tuple[FilePatch, ...] = ()
+    if h and b:
+        diff = git("diff", "--no-color", "-U3", f"{b}...{h}", folder=repo)
+        files = tuple(parse(diff.out)) if diff.ok else ()
+    commit = (commit_of(repo, h) or "") if h else ""
+    return BranchChanges(Found(_short(h) if h else "", h_looked), Found(_short(b) if b else "", b_looked), files, commit)

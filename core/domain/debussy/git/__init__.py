@@ -6,8 +6,9 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
                                              what `gh` said is kept 60 s in memory, `fresh=True` reads anew, an error is never kept
     Gh(gh).pull(url)                         the state and the title of a pull request, or None (what a link deposited shows)
     Issue, IssueProject, Pull, is_pull       what GitHub says, and whether an address is a pull request's
-    branch_changes(repo, name)               what a branch of a card changed against `origin/HEAD` in a clone, as files of numbered rows
-                                             (`FilePatch`) with its last commit (`BranchChanges`), or None
+    branch_changes(repo, head, base)         what a head changed against a base in a clone, the two refs asked as `Ref`s: files of numbered
+                                             rows (`FilePatch`), its last commit, and for each ref what was found or where it was looked
+                                             for (`BranchChanges`, never None: git that does not answer is `answered=False`)
     locate(files, path, side, line, end=None)  where a line (or a range of lines) of those files is: what a comment on the diff is made on
     head(repo, ref)                          the short id of a commit, or None when git cannot say
     publish_pin(folder, version)             the instance's pin committed and pushed: "pushed", "unchanged" or "none"
@@ -29,7 +30,7 @@ Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure
 `git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure), pin.py (the instance's pin, committed and pushed). Nothing else of the core runs `git` or `gh`, nor names a git command to
 anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions."""
 
-from debussy.git.branch import BranchChanges, branch_changes
+from debussy.git.branch import BranchChanges, Ref, branch_changes
 from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull
 from debussy.git.patch import FilePatch, locate
@@ -48,6 +49,7 @@ __all__ = [
     "Issue",
     "IssueProject",
     "Pull",
+    "Ref",
     "Tree",
     "blob",
     "branch_changes",

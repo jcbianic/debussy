@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from debussy.git import branch_changes
+from debussy.git import Ref, branch_changes
 
 CUT = 400  # the rows of one file a diff keeps
 IDENT = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
@@ -36,8 +36,8 @@ def changes(tmp_path):
             git("mv", old, new)
         lay(work)
         git("add", "-A"), git("commit", "-qm", "work", "--allow-empty")
-        found = branch_changes(tmp_path, "card-1")
-        assert found is not None
+        found = branch_changes(tmp_path, Ref("card-1", prefix=True))
+        assert found.head.name == "card-1"
         return list(found.files)
 
     return run

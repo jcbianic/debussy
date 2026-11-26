@@ -36,7 +36,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from debussy import git
-from debussy.git import Pull, Tree, branch_changes
+from debussy.git import Pull, Ref, Tree, branch_changes
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.worksite import model as m
 from debussy.worksite.model import Changes, Drifted, Place, Record, Server, gap, merged
@@ -79,10 +79,11 @@ class Worksites:
             return None
         return Place(home=str(home), works=tuple(map(str, works)))
 
-    def changes(self, branch: str, clones: Sequence[tuple[str, Path]]) -> Changes:
-        """What `branch` changed in each clone, by the prefix its files take (empty for the default repository's), read now by the module
-        Git: a clone where git finds no such branch adds nothing; no branch anywhere, empty `Changes`."""
-        return merged([(prefix, branch_changes(path, branch)) for prefix, path in clones])
+    def changes(self, asked: Sequence[tuple[str, Path, Ref, Ref]]) -> Changes:
+        """What each head changed against its base, clone by clone `(prefix, clone, head, base)`, the prefix being the one its files take
+        (empty for the default repository's), read now by the module Git: a clone where a ref is missing adds no file, and `reads` says
+        which ref and where it was looked for."""
+        return merged([(prefix, branch_changes(path, head, base)) for prefix, path, head, base in asked])
 
     def tree(self, root: Path) -> Tree | None:
         """What git says now of the tree at `root` (its commit, whether it is dirty, its base, what it changed); None when it says nothing."""

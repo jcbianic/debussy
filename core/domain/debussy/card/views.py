@@ -847,6 +847,27 @@ class CardChange(View):
     rows: list[DiffRow]
     truncated: bool
     comments: list[DiffComment] = []
+    repository: str = ""  # the id of the repository it is in, empty for a board that declares none (the instance's)
+
+
+class DiffSource(View):
+    """What the diff of one repository was read on (ADR 0099), one per clone read, in the order of the clones. `head` and `base` are the
+    refs compared when found, else the names asked. `source` is the strongest that gave the head or the base (`declared`, `pull`, `default`).
+    `missing` names the one thing that stops the diff, the clone first, then the base, then the head (empty: nothing); `missing_from` says
+    where that ref came from (empty for a clone) and `looked` where it was looked for (a clone: its path). `files`, `added` and
+    `removed` are the header's counts."""
+
+    repository: str
+    clone: str
+    head: str
+    base: str
+    source: Literal["declared", "pull", "default"]
+    missing: Literal["", "clone", "base", "head"]
+    missing_from: Literal["", "declared", "pull", "default"]
+    looked: list[str]
+    files: int
+    added: int
+    removed: int
 
 
 class CardDiff(View):
@@ -857,6 +878,7 @@ class CardDiff(View):
     card: int
     branch: str = ""
     files: list[CardChange] = []
+    sources: list[DiffSource] = []  # one per repository read: what it was read on and what, if anything, is missing
 
 
 class SessionHome(View):

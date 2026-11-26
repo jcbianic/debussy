@@ -103,6 +103,7 @@ from debussy.agent import Assignments, AssignmentTell, AssignmentView, Learning,
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
+from debussy.card import branches as bs
 from debussy.card import journal as j
 from debussy.card import measure as ms
 from debussy.card import model as d
@@ -1159,10 +1160,10 @@ class Cards:
             raise invalid("REVIEW", f"un lot de revue : {d.REVIEW_MAX} commentaires au plus, pas {len(batch)}")
         with self._lock:
             c = self._live(key)
-        changes = self._branch(c)
+        wants, changes = self._branch(c)
         branch, files, commit = changes.branch, changes.files, changes.commit
         if not branch:
-            raise invalid("DIFF_FILE", f"carte {c.id} : pas de branche, rien à relire")
+            raise invalid("DIFF_FILE", f"carte {c.id} : {self._nothing(wants, changes)}, rien à relire")
         found = []  # each comment with its place in the diff, and where it stands in the batch
         for n, x in enumerate(batch, 1):
             text = x.text.strip()
@@ -1187,15 +1188,31 @@ class Cards:
         told, why = self._pass.tell_handler(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
-    def _branch(self, c: CardEntry) -> Changes:
-        """The card's branch, its files as it changed them and its last commit, read now in its worksite from the board's clones (empty: no
-        branch): the default repository's, where its cards work (the instance's repository while it has no clone), then each connected
-        repository's that is cloned, its files named by its id (`api/src/x.py`)."""
+    def _branch(self, c: CardEntry) -> tuple[list[bs.Want], Changes]:
+        """What the card's diff is read on and what it read, now, in its worksite: for the board's clones, the default repository's, where
+        its cards work (the instance's repository while it has no clone), then each connected repository's that is cloned, the `Want` of
+        each (`branches.wanted`) and what was read there. Its files are named by the repository's id (`api/src/x.py`)."""
         if not c.board:
-            return Changes()
-        default = Path(self._boards.workdir(c.board))
-        clones = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
-        return self._worksite.changes(d.branch(c.id), clones)
+            return [], Changes()
+        repositories = self._boards.repositories(c.board)
+        default_id = next((r.id for r in repositories if r.default), "")
+        clones = [
+            (default_id, True, self._boards.workdir(c.board)),
+            *((r.id, False, r.path) for r in repositories if not r.default and r.present),
+        ]
+        wants = bs.wanted(c.id, clones)
+        return wants, self._worksite.changes([(w.prefix, Path(w.clone), w.head, w.base) for w in wants])
+
+    @staticmethod
+    def _nothing(wants: list[bs.Want], changes: Changes) -> str:
+        """What stops a diff, as a refusal says it: the first thing missing in the clones read, and where it was looked for."""
+        for w, read in zip(wants, changes.reads, strict=True):
+            if (s := bs.said(w, read)).missing:
+                at = f"clone {s.clone}" if s.missing == "clone" else f"{', '.join(s.looked)} dans {s.clone} ({s.missing_from})"
+                return {"clone": f"clone illisible : {s.clone}", "base": f"base introuvable : {at}", "head": f"tête introuvable : {at}"}[
+                    s.missing
+                ]
+        return "pas de branche"
 
     def links(self, key: str, fresh: bool = False) -> CardLinks:
         """Every link deposited on the card, with its source read from its address (a pull request by the module Git's rule, the
@@ -1794,15 +1811,19 @@ class Cards:
         """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released."""
         with self._lock:
             c = self._need(key)
-        changes = self._branch(c)
+        wants, changes = self._branch(c)
         branch, files = changes.branch, changes.files
+        where = {
+            f"{w.prefix}/{f.path}" if w.prefix else f.path: w.repository for w, r in zip(wants, changes.reads, strict=True) for f in r.files
+        }
         with self._lock:
             journal = self._journals.of(d.owner(c.id))
             reviewed = j.reviews(journal, files, self._names(e.actor for e in journal))
         return CardDiff(
             card=c.id,
             branch=branch,
-            files=[CardChange.model_validate({**vars(f), "comments": reviewed[f.path]}) for f in files],
+            files=[CardChange.model_validate({**vars(f), "comments": reviewed[f.path], "repository": where[f.path]}) for f in files],
+            sources=[bs.said(w, read) for w, read in zip(wants, changes.reads, strict=True)],
         )
 
     def artifact(self, key: str, n: str) -> ArtifactFile:

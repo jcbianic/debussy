@@ -38,18 +38,17 @@ class Changes:
     branch: str = ""  # the branch found, empty: none in any clone
     files: tuple[FilePatch, ...] = ()
     commit: str = ""  # the branch's last commit, the short id, of the first clone that has it
+    reads: tuple[BranchChanges, ...] = ()  # what each clone said, in the order asked: its refs found or missing, and why
 
 
-def merged(reads: Sequence[tuple[str, BranchChanges | None]]) -> Changes:
+def merged(reads: Sequence[tuple[str, BranchChanges]]) -> Changes:
     """The branch read in each clone, by the prefix of its files (empty for the default repository, else the repository's id): its files
     together, a connected repository's prefixed (`api/src/x.py`), and the branch and the commit of the first clone that has one."""
     branch, files, commit = "", list[FilePatch](), ""
     for prefix, changes in reads:
-        if changes is None:
-            continue
         files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in changes.files]
         branch, commit = branch or changes.branch, commit or changes.commit
-    return Changes(branch=branch, files=tuple(files), commit=commit)
+    return Changes(branch=branch, files=tuple(files), commit=commit, reads=tuple(c for _, c in reads))
 
 
 @dataclass(frozen=True)

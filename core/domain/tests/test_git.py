@@ -11,6 +11,7 @@ from debussy.git import (
     Issue,
     IssueProject,
     Pull,
+    Ref,
     blob,
     branch_changes,
     changes,
@@ -172,18 +173,21 @@ def a_clone(tmp_path):
     return clone, in_clone
 
 
+CARD = Ref("card-7", prefix=True)
+
+
 def test_a_branch_is_found_by_its_name_and_what_it_changed_read_against_origin_head(tmp_path):
     clone, g = a_clone(tmp_path)
-    assert branch_changes(clone, "card-7") is None
+    assert branch_changes(clone, CARD).head.name == ""
     g("checkout", "-q", "-b", "card-7-work")
     (clone / "a.py").write_text("print(1)\n")
     g("add", "-A")
     g("commit", "-q", "-m", "work")
-    found = branch_changes(clone, "card-7")
-    assert isinstance(found, BranchChanges) and found.branch == "card-7-work"
+    found = branch_changes(clone, CARD)
+    assert isinstance(found, BranchChanges) and found.branch == "card-7-work" and found.base.name == "origin/HEAD"
     assert [f.path for f in found.files] == ["a.py"] and found.commit == g("rev-parse", "--short", "card-7-work")
-    assert branch_changes(clone, "card-70") is None  # `card-7` is not `card-70`'s
-    assert branch_changes(tmp_path / "nowhere", "card-7") is None  # git that says nothing: no branch, and nothing raised
+    assert branch_changes(clone, Ref("card-70", prefix=True)).head.name == ""  # `card-7` is not `card-70`'s
+    assert branch_changes(tmp_path / "nowhere", CARD).answered is False  # git that says nothing: not reached, and nothing raised
 
 
 def test_the_most_recent_branch_of_a_name_is_the_one_found(tmp_path, monkeypatch):
@@ -192,15 +196,44 @@ def test_the_most_recent_branch_of_a_name_is_the_one_found(tmp_path, monkeypatch
         monkeypatch.setenv("GIT_COMMITTER_DATE", f"2026-11-0{day}T10:00:00Z")
         g("checkout", "-q", "-b", branch, "main")
         g("commit", "-q", "--allow-empty", "-m", branch)
-    assert (found := branch_changes(clone, "card-7")) is not None and found.branch == "card-7-later"
+    assert branch_changes(clone, CARD).branch == "card-7-later"
 
 
-def test_a_branch_whose_diff_git_cannot_read_is_found_with_no_files_and_its_commit(tmp_path):
-    clone, g = a_clone(tmp_path)  # no `origin/HEAD` here: the diff fails, the branch is still the branch
+def test_a_missing_base_is_said_with_where_it_was_looked_for_and_no_file(tmp_path):
+    clone, g = a_clone(tmp_path)  # no `origin/HEAD` here: the diff cannot run, the branch is still the branch
     g("remote", "remove", "origin")
     g("checkout", "-q", "-b", "card-9")
-    found = branch_changes(clone, "card-9")
-    assert found is not None and found.files == () and found.commit
+    (clone / "a.py").write_text("x\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "work")
+    found = branch_changes(clone, Ref("card-9", prefix=True))
+    assert found.base.name == "" and found.base.looked == ("refs/remotes/origin/HEAD",)
+    assert found.files == () and found.head.name == "card-9" and found.commit and found.answered
+
+
+def test_a_missing_head_by_prefix_says_both_patterns_it_looked_for(tmp_path):
+    clone, _ = a_clone(tmp_path)
+    found = branch_changes(clone, CARD)
+    assert found.head.name == "" and found.head.looked == ("refs/heads/card-7", "refs/heads/card-7-*")
+    assert found.base.name == "origin/HEAD" and found.files == () and found.commit == ""  # the base is looked for anyway
+
+
+def test_a_declared_name_is_exact_local_then_origin_and_never_a_prefix(tmp_path):
+    clone, g = a_clone(tmp_path)
+    g("checkout", "-q", "-b", "fix/1-x")
+    g("commit", "-q", "--allow-empty", "-m", "x")
+    g("push", "-q", "origin", "fix/1-x")
+    assert branch_changes(clone, Ref("fix/1")).head.name == ""  # `fix/1` is not `fix/1-x`
+    assert branch_changes(clone, Ref("fix/1")).head.looked == ("refs/heads/fix/1", "refs/remotes/origin/fix/1")
+    assert branch_changes(clone, Ref("fix/1-x")).head.name == "fix/1-x"
+    g("checkout", "-q", "main")
+    g("branch", "-q", "-D", "fix/1-x")
+    assert branch_changes(clone, Ref("fix/1-x")).head.name == "origin/fix/1-x"  # only on the remote
+
+
+def test_a_folder_git_does_not_answer_in_is_not_reached_and_raises_nothing(tmp_path):
+    found = branch_changes(tmp_path / "nowhere", CARD)
+    assert found.answered is False and found.files == () and found.head.name == "" and found.base.name == ""
 
 
 def test_a_commit_is_its_short_id_and_none_when_git_cannot_say(tmp_path):
@@ -212,7 +245,7 @@ def test_a_commit_is_its_short_id_and_none_when_git_cannot_say(tmp_path):
 def test_git_that_cannot_run_is_no_commit_and_no_branch_and_raises_nothing(tmp_path, monkeypatch):
     clone, _ = a_clone(tmp_path)
     monkeypatch.setenv("PATH", "")
-    assert head(clone) is None and branch_changes(clone, "card-7") is None
+    assert head(clone) is None and branch_changes(clone, CARD).answered is False
 
 
 def test_git_is_never_left_to_ask_for_a_password(monkeypatch):
