@@ -203,7 +203,7 @@ def junit_cases(text: str) -> list[float]:
     return [float(c.get("time") or 0) for c in ET.fromstring(text).iter("testcase") if c.find("skipped") is None]
 
 
-def tests_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] | None = None) -> dict[str, int]:
+def junit_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] | None = None) -> dict[str, int]:
     """The tests each of `suites` ran and those above a second, from the JUnit files there are; a file missing leaves its suite out, said."""
     found: dict[str, int] = {}
     slow, any_file = 0, False
@@ -245,7 +245,7 @@ def report(
         take("coverage", coverage)
         if "data" in holder:
             take("patch coverage", lambda: patch_figures(runner, core, holder["data"]))
-    found.update(tests_figures(core, say, ("pytest", "console") if fast else None))  # one file missing leaves its own suite out
+    found.update(junit_figures(core, say, ("pytest", "console") if fast else None))  # one file missing leaves its own suite out
     take("python complexity", lambda: complexity_python(runner, core))
     if not fast:
         take("console complexity", lambda: complexity_console(runner, core / "console"))

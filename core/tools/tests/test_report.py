@@ -158,17 +158,17 @@ def test_the_tests_are_counted_by_suite_and_those_above_a_second_are_slow(tmp_pa
     write_junit(tmp_path, "pytest", ("a", 0.2, False), ("b", 1.0, False), ("c", 1.01, False))  # exactly a second is not slow
     write_junit(tmp_path, "console", ("a", 4, False), ("b", 0.0, True))
     write_junit(tmp_path, "e2e", ("a", 30, False))
-    assert rp.tests_figures(tmp_path, print) == {"tests.pytest": 3, "tests.console": 1, "tests.e2e": 1, "tests.slow": 3}
+    assert rp.junit_figures(tmp_path, print) == {"tests.pytest": 3, "tests.console": 1, "tests.e2e": 1, "tests.slow": 3}
 
 
 def test_a_suite_with_no_file_is_left_out_and_said_and_with_none_there_is_no_slow_count(tmp_path):
     said: list[str] = []
-    assert rp.tests_figures(tmp_path, said.append) == {}
+    assert rp.junit_figures(tmp_path, said.append) == {}
     assert len(said) == 3
     write_junit(tmp_path, "e2e", ("a", 5, False))
     (tmp_path / rp.JUNIT["console"]).parent.mkdir(parents=True, exist_ok=True)
     (tmp_path / rp.JUNIT["console"]).write_text("<not xml")  # unreadable is left out like a missing one
-    assert rp.tests_figures(tmp_path, said.append) == {"tests.e2e": 1, "tests.slow": 1}
+    assert rp.junit_figures(tmp_path, said.append) == {"tests.e2e": 1, "tests.slow": 1}
 
 
 def test_the_report_holds_the_tests_beside_the_other_numbers(tmp_path, monkeypatch):
