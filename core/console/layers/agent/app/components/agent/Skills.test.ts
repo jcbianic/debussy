@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { LibrarySkill, SkillDetail, SkillUsage } from "../../utils/agentSkills.ts";
 import Skills from "./Skills.vue";
@@ -67,4 +68,56 @@ test("a refusal and the link to the Library are shown; the detail fold remains",
   assert.match(find("[data-test=agent-skills-error]")!.textContent!, /aucun skill de ce nom/);
   assert.equal(find("[data-test=agent-skills-page]")!.getAttribute("href"), "/library");
   assert.match(find("[data-test=agent-skill-detail]")!.textContent!, /Read the diff\./);
+});
+
+const type = (el: Element, value: string) => { (el as HTMLInputElement).value = value; el.dispatchEvent(new Event("input", { bubbles: true })); };
+const shown = (root: Element | null) => [...root!.querySelectorAll("[data-skill]")].map((b) => b.getAttribute("data-skill"));
+
+test("the search field carries data-search; typing narrows both groups", async () => {
+  const { find } = await mount(Skills, { ...props, usage: [usage[0]] as SkillUsage[], catalogue: [{ ...catalogue[0], description: "Test first" }, { ...catalogue[1], description: "Review a TEST diff" }] as LibrarySkill[] });
+  const field = find("input[data-search]")!;
+  assert.ok(field);
+  type(field, "TEST");
+  await nextTick();
+  assert.deepEqual(shown(find("[data-test=agent-skills-installed]")), ["tdd"]);
+  assert.deepEqual(shown(find("[data-test=agent-skills-available]")), ["review"]);
+  type(field, "tdd");
+  await nextTick();
+  assert.equal(find("[data-test=agent-skills-available]"), null);
+});
+
+const many = [...catalogue, ...["b/one", "c/two", "d/three", "e/four"].map((source, i) => ({ ...catalogue[1], name: `s${i}`, source, state: "library" })) ] as LibrarySkill[];
+
+test("a source filters, combines with the search; six sources make a native select", async () => {
+  const few = await mount(Skills, props);
+  assert.ok(few.find("[data-test=agent-skills-source] button"));
+  const { find, findAll } = await mount(Skills, { ...props, catalogue: many });
+  const select = find("select[data-test=agent-skills-source]") as HTMLSelectElement;
+  assert.deepEqual([...select.options].map((o) => o.value), ["all", "skills/", "acme/s", "b/one", "c/two", "d/three", "e/four"]);
+  select.value = "b/one";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  await nextTick();
+  assert.deepEqual(findAll("[data-skill]").map((b) => b.getAttribute("data-skill")), ["s0"]);
+  type(find("input[data-search]")!, "zzz");
+  await nextTick();
+  assert.match(find("[data-test=agent-skills]")!.textContent!, /Aucun skill ne correspond/);
+});
+
+test("nothing matches: one message and « Effacer » gives everything back", async () => {
+  const { find } = await mount(Skills, props);
+  type(find("input[data-search]")!, "zzz");
+  await nextTick();
+  assert.equal(find("[data-test=agent-skills-none]")!.textContent!.includes("Aucun skill ne correspond"), true);
+  (find("[data-test=agent-skills-clear]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.equal(find("[data-test=agent-skills-none]"), null);
+  assert.deepEqual(shown(find("[data-test=agent-skills-installed]")), ["tdd"]);
+});
+
+test("one group empty under a filter says no match in that group, not the plain empty", async () => {
+  const { find } = await mount(Skills, props);
+  type(find("input[data-search]")!, "tdd");
+  await nextTick();
+  assert.match(find("[data-test=agent-skills-available-none]")!.textContent!, /Aucun skill ne correspond/);
+  assert.equal(find("[data-test=agent-skills-none]"), null);
 });

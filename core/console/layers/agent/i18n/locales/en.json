@@ -403,7 +403,13 @@
       "available": "To install",
       "gone": "no longer in the catalogue",
       "called": "called, not installed",
-      "pull": "Pull and install {name}"
+      "pull": "Pull and install {name}",
+      "search": "Search a skill",
+      "sourceLabel": "Skills' source",
+      "sourceAll": "All",
+      "sourceOwn": "The instance's",
+      "noMatch": "No skill matches",
+      "clear": "Clear"
     },
     "libraryAvatars": {
       "crumb": "Breadcrumb",

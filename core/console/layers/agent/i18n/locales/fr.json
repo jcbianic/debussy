@@ -403,7 +403,13 @@
       "available": "À installer",
       "gone": "plus au catalogue",
       "called": "appelé, pas installé",
-      "pull": "Tirer et installer {name}"
+      "pull": "Tirer et installer {name}",
+      "search": "Chercher un skill",
+      "sourceLabel": "Source des skills",
+      "sourceAll": "Toutes",
+      "sourceOwn": "De l'instance",
+      "noMatch": "Aucun skill ne correspond",
+      "clear": "Effacer"
     },
     "libraryAvatars": {
       "crumb": "Fil d'Ariane",

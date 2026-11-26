@@ -46,10 +46,28 @@ export function agentSkillCards(catalogue: readonly LibrarySkill[], usage: reado
   });
 }
 
-/** The cards in two groups: those installed, then those to install. */
-export const agentSkillGroups = (cards: readonly AgentSkill[]): { installed: AgentSkill[]; available: AgentSkill[] } => ({
-  installed: cards.filter((c) => c.installed), available: cards.filter((c) => !c.installed),
-});
+const OWN = "skills/";
+const matches = (c: AgentSkill, text: string): boolean => {
+  const word = text.trim().toLowerCase();
+  return !word || `${c.name} ${c.skill?.description ?? ""}`.toLowerCase().includes(word);
+};
+const fromSource = (c: AgentSkill, source: string): boolean => source === "all" || c.skill?.source === source;
+
+/** The cards in two groups, those installed then those to install, narrowed by a word of the name or description and by a source:
+ *  `"all"`, `"skills/"` (the instance's) or a library. A card no source holds passes with `"all"` alone. */
+export const agentSkillGroups = (cards: readonly AgentSkill[], text = "", source = "all"): { installed: AgentSkill[]; available: AgentSkill[] } => {
+  const kept = cards.filter((c) => matches(c, text) && fromSource(c, source));
+  return { installed: kept.filter((c) => c.installed), available: kept.filter((c) => !c.installed) };
+};
+
+/** The options of the source filter: all, the instance's (always there), then each library the catalogue holds, by name; each counts the
+ *  cards the search leaves. */
+export function agentSkillSources(cards: readonly AgentSkill[], text: string): { id: string; label: string; count: number }[] {
+  const libraries = [...new Set(cards.flatMap((c) => (c.skill && c.skill.source !== OWN ? [c.skill.source] : [])))].sort((a, b) => a.localeCompare(b));
+  const found = cards.filter((c) => matches(c, text));
+  return [{ id: "all", label: "", count: found.length }, { id: OWN, label: "", count: found.filter((c) => c.skill?.source === OWN).length },
+    ...libraries.map((id) => ({ id, label: id, count: found.filter((c) => c.skill?.source === id).length }))];
+}
 
 /** The rows of the libraries: those of the usage (Utilisés read) when they are fresh, else the plain ones, read with the page: after an act,
  *  or while the usage is read, or when it failed or was not asked. The plain rows' « Utilisés » is null. */

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  agentSkillCards, agentSkillGroups, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
+  agentSkillCards, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
   skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
@@ -227,4 +227,37 @@ test("the agents to install on are narrowed by a word of their name, never of th
   assert.deepEqual(candidatesMatching(all, "  RAV ").map((c) => c.name), ["Ravel", "ravenne"]);
   assert.deepEqual(candidatesMatching(all, "k7m"), []);
   assert.equal(candidatesMatching(all, " "), all);
+});
+
+const own = (name: string, more: Partial<LibrarySkill> = {}) => skill(name, "own", { source: "skills/", ...more });
+const FIND = agentSkillCards(
+  [own("tdd", { description: "Test first", installed: true }), skill("review", "library", { description: "Review a TEST diff" }), skill("plan", "library", { source: "zed/lib", description: "Plan" }), skill("idle", "library", { source: "ann/lib", description: "Nothing" })],
+  [use("pr", { installed: true }), use("verify", { calls: 1, never_used: false })],
+);
+const found = (text: string, source: string) => { const g = agentSkillGroups(FIND, text, source); return [g.installed.map((c) => c.name), g.available.map((c) => c.name)]; };
+
+test("the search matches a word of the name or the description, case and surrounding spaces aside, in both groups", () => {
+  assert.deepEqual(found("  TeSt ", "all"), [["tdd"], ["review"]]);
+  assert.deepEqual(found("plan", "all"), [[], ["plan"]]);
+  assert.deepEqual(found("", "all"), [["pr", "tdd"], ["idle", "plan", "review", "verify"]]);
+});
+
+test("a source keeps the lines of that exact source, and combines with the text", () => {
+  assert.deepEqual(found("", "zed/lib"), [[], ["plan"]]);
+  assert.deepEqual(found("", "skills/"), [["tdd"], []]);
+  assert.deepEqual(found("test", "zed/lib"), [[], []]);
+  assert.deepEqual(found("test", "acme/s"), [[], ["review"]]);
+});
+
+test("a card with no catalogue line passes with all alone, its name searchable", () => {
+  assert.deepEqual(found("verify", "all"), [[], ["verify"]]);
+  assert.deepEqual(found("", "skills/"), [["tdd"], []]);
+  assert.deepEqual(found("pr", "acme/s"), [[], []]);
+});
+
+test("the sources: all, the instance's (always), then each library by name; the counts follow the search", () => {
+  const ids = (text: string) => agentSkillSources(FIND, text).map((o) => [o.id, o.count]);
+  assert.deepEqual(ids(""), [["all", 6], ["skills/", 1], ["acme/s", 1], ["ann/lib", 1], ["zed/lib", 1]]);
+  assert.deepEqual(ids("test"), [["all", 2], ["skills/", 1], ["acme/s", 1], ["ann/lib", 0], ["zed/lib", 0]]);
+  assert.deepEqual(agentSkillSources([], "").map((o) => [o.id, o.count]), [["all", 0], ["skills/", 0]]);
 });
