@@ -48,3 +48,20 @@ test("it counts the zones that wait in its lead, beside the marks", async () => 
   await set({ zones: 2 });
   assert.match(find("[data-test=card-seen-lead]")!.textContent!, /1 conforme · 0 à ajuster · 1 sans avis · 2 zones en attente/);
 });
+
+test("Tout vu lists the pending zones, each with its thumbnail, its place and its note", async () => {
+  const items = [
+    { index: 0, pos: 1, src: "/api/cards/16/artifacts/23", zone: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }, where: "La carte · sans axe", place: "après, zone 10–30 % × 10–30 %", text: "Le bouton déborde." },
+    { index: 2, pos: 0, src: "/api/cards/16/artifacts/21", zone: { x: 0.5, y: 0.5, w: 0, h: 0 }, where: "Le board · mobile · dark", place: "avant, point 50 % × 50 %", text: "Ici." },
+  ];
+  const { find, findAll, emitted } = await mount(CaptureSeen, { ...props, zones: 2, items });
+  const rows = findAll("[data-test=card-seen-zone]");
+  assert.equal(rows.length, 2);
+  assert.match(rows[0]!.textContent!, /La carte · sans axe\s*après, zone 10–30 % × 10–30 %\s*Le bouton déborde\./);
+  assert.equal(rows[0]!.querySelector("[data-test=zone-thumb] img")!.getAttribute("src"), "/api/cards/16/artifacts/23");
+  assert.match(find("[data-test=card-seen-zones-title]")!.textContent!, /Zones en attente · 2/);
+  click(rows[1]!.querySelector("[data-test=zone-thumb]"));
+  assert.deepEqual(emitted.zone, [[2]], "by its place in the buffer");
+  const none = await mount(CaptureSeen, props);
+  assert.equal(none.find("[data-test=card-seen-zones-title]"), null);
+});

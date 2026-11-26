@@ -10,7 +10,7 @@
 // « Tout vu », the summary before the review goes (`CaptureSeen`): a feedback goes on to the next config, ← → and the bar's segments, ‹ ›, the keys and the pills go
 // anywhere (`go`), ⇧← ⇧→ jump to the previous or next key's reference config (`cardCaptureKeyJump`), « n / N » counts the configs and the review; the bar (`CaptureProgress`) is docked at the foot. The brick pairs the sides and gives the
 // commits: this only draws, and adds what waits in the buffer to the mark a proof carries without redoing « the last one counts ».
-import type { CardFeedbackItem, CardMark, CardProof, CardShelf, CardStepRow, CardVersion, CardZone, CardZoneEntry } from "../../utils/cards";
+import type { CardFeedbackItem, CardMark, CardProof, CardShelf, CardSeenZone, CardStepRow, CardVersion, CardZone, CardZoneEntry } from "../../utils/cards";
 type Draft = { artifact: number; text: string; files?: File[] };
 const { t } = useI18n();
 const tongue = useTongue();
@@ -31,6 +31,7 @@ const side = ref<"before" | "after">("after");
 const sweep = ref(50);
 const dragging = ref(false);
 const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen, the page's to hold
+const zoom = ref<number>(VIEWER_ZOOMS[0]);   // the viewer's zoom: held here so that a thumbnail can set it
 const zoning = defineModel<boolean>("zoning", { default: false });   // the Zone mode, the page's to hold (`z`)
 const queue = ref<Record<string, Draft>>({});   // what the Director is writing for each key and config, until it goes to the buffer
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
@@ -77,6 +78,7 @@ function go(at: number) {
   settleZone();
   just.value = null;
   zoned.value = 0;
+  flash.value = null;
   const to = Math.min(Math.max(at, 0), steps.value.length);
   seen.value = to >= steps.value.length;
   const next = steps.value[to];
@@ -162,6 +164,35 @@ function reopen(index: number) {
   emptyHit.value = false;
   zdraft.value = { artifact: item.artifact, version: item.version, side: pane.shot.side === "before" ? "before" : "after", quote: item.quote ?? "", zone: item.zone, text: item.text, index, was: item.text };
 }
+// — Thumbnails (B3): a click opens the capture on the zone: its step, side by side, the zoom that gives it about 70 % of the stage, the stage scrolled to centre it, the zone blinking —
+const flash = ref<number | null>(null);
+const src = (artifact: number) => cardArtifactUrl(props.card, artifact);
+const seenZones = computed<CardSeenZone[]>(() => props.pending.flatMap((item, index) => {
+  const at = item.zone && item.type === props.shelf.type ? steps.value.findIndex((s) => s.proof.before?.id === item.artifact || s.proof.after?.id === item.artifact) : -1;
+  const x = steps.value[at];
+  if (!item.zone || !x) return [];
+  const side = x.proof.before?.id === item.artifact ? "before" : "after";
+  return [{ index, pos: at, src: src(item.artifact), zone: item.zone, where: `${x.key.label} · ${cardConfigText(x.proof.config, tongue.value)}`, place: cardZoneText(item.zone, side, tongue.value), text: item.text }];
+}));
+/** Shows a zone of the capture on screen: `at` is the step it is on, when « Tout vu » asks. */
+async function show(zone: CardZone, find: (e: CardZoneEntry) => boolean, at?: number) {
+  if (at !== undefined && (seen.value || at !== pos.value)) go(at);
+  mode.value = "side";
+  zoom.value = cardZoneZoom(zone, VIEWER_ZOOMS);
+  flash.value = null;
+  await nextTick();
+  const entry = listed.value.find(find);
+  if (!entry) return;
+  flash.value = entry.n;
+  const frame = document.querySelector<HTMLElement>(`[data-test=card-shot-${entry.side}] .card-shot__frame`);
+  const stage = frame?.closest<HTMLElement>(".card-shot__stage");
+  if (!frame || !stage) return;
+  const f = frame.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  stage.scrollLeft += f.left + (zone.x + zone.w / 2) * f.width - (s.left + stage.clientWidth / 2);
+  stage.scrollTop += f.top + (zone.y + zone.h / 2) * f.height - (s.top + stage.clientHeight / 2);
+}
+const showEntry = (e: CardZoneEntry) => show(e.zone, (x) => x.n === e.n && x.state === e.state);
+const showSeen = (index: number) => { const z = seenZones.value.find((x) => x.index === index); if (z) void show(z.zone, (e) => e.index === index && e.state === "pending", z.pos); };
 /** The note written goes to the buffer (a reopened zone is amended); an empty one says to write first. */
 function commitZone() {
   const d = zdraft.value;
@@ -185,7 +216,7 @@ watch([zoneOn, shown, version, against, side], settleZone);
 </script>
 
 <template>
-  <BaseViewer v-model:full="full" class="card-captures" data-test="card-captures" :count="steps.length + 1" :index="pos" @step="step" @jump="(by) => go(cardCaptureKeyJump(rows, pos, by))">
+  <BaseViewer v-model:full="full" v-model:zoom="zoom" class="card-captures" data-test="card-captures" :count="steps.length + 1" :index="pos" @step="step" @jump="(by) => go(cardCaptureKeyJump(rows, pos, by))">
     <template #bar>
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
@@ -242,7 +273,7 @@ watch([zoneOn, shown, version, against, side], settleZone);
             <div v-if="s.shot" class="card-shot__frame">
               <img :src="cardArtifactUrl(card, s.shot.id)" :alt="alt(s.label)">
               <CardCaptureZones
-                :side="s.shot.side === 'before' ? 'before' : 'after'" :active="zoneOn" :zones="zonesOn(s.shot.id)" :draft="draftOf(s.shot.id)" :hot="hot" :empty="emptyHit"
+                :side="s.shot.side === 'before' ? 'before' : 'after'" :active="zoneOn" :zones="zonesOn(s.shot.id)" :draft="draftOf(s.shot.id)" :hot="hot" :empty="emptyHit" :flash="flash"
                 @trace="(zone) => trace(s, zone)" @open="reopen" @hot="hot = $event" @update:text="(text) => { if (zdraft) zdraft.text = text; emptyHit = false; }" @commit="commitZone" @cancel="dropZone" @drop="dropZone"
               />
             </div>
@@ -274,10 +305,10 @@ watch([zoneOn, shown, version, against, side], settleZone);
           <UButton size="sm" color="neutral" variant="outline" :label="t('card.captures.buffer')" :disabled="!writable" data-test="card-buffer-add" @click="buffer()" />
         </div>
         <p class="card-feedback__then" data-test="card-then">{{ t("card.captures.then") }}</p>
-        <CardCaptureZoneList :zones="listed" :hot="hot" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
+        <CardCaptureZoneList :zones="listed" :hot="hot" :src="src" @show="showEntry" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
       </section>
       </template>
-      <CardCaptureSeen v-else :rows="rows" :tally="tally" :zones="pending.filter((i) => i.zone).length" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @send="(summary) => emit('send', summary)" />
+      <CardCaptureSeen v-else :rows="rows" :tally="tally" :zones="pending.filter((i) => i.zone).length" :items="seenZones" :count="count" :to="to" :busy="busy" :failure="failure" @go="go" @zone="showSeen" @send="(summary) => emit('send', summary)" />
       <p v-if="just" class="card-captures__just" role="status" data-test="card-just">{{ t("card.captures.added", just) }} <button v-if="just.moved" type="button" class="card-captures__back" data-test="card-back" @click="go(pos - 1)">{{ t("card.captures.back") }}</button></p>
       <p v-if="zoned" class="card-captures__just" role="status" data-test="card-zone-status">{{ t("card.zone.added", { n: zoned }) }}</p>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>

@@ -2,11 +2,11 @@
 // « Tout vu »: the last step of the walk, the sum-up before the review goes (its lead counts the zones that wait, `zones`, beside the marks). Each config with its state (« En attente » when a mark or a text waits in the
 // buffer) and a « Revoir » that goes back to it (`go`); then the summary field and « Envoyer la revue (n) », through the same `send(summary)` as
 // « Terminer la revue ». Presenter.
-import type { CardStepRow } from "../../utils/cards";
+import type { CardSeenZone, CardStepRow } from "../../utils/cards";
 const { t } = useI18n();
 const tongue = useTongue();
-const props = withDefaults(defineProps<{ rows: readonly CardStepRow[]; tally: { conform: number; adjust: number; none: number; pending: number }; zones?: number; count: number; to: string; busy: boolean; failure: string }>(), { zones: 0 });
-const emit = defineEmits<{ go: [pos: number]; send: [summary: string] }>();
+const props = withDefaults(defineProps<{ rows: readonly CardStepRow[]; tally: { conform: number; adjust: number; none: number; pending: number }; zones?: number; items?: readonly CardSeenZone[]; count: number; to: string; busy: boolean; failure: string }>(), { zones: 0, items: () => [] });
+const emit = defineEmits<{ go: [pos: number]; send: [summary: string]; zone: [index: number] }>();
 const summary = ref("");
 function send() { emit("send", summary.value.trim()); }
 watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) summary.value = ""; });
@@ -27,6 +27,17 @@ const word = (r: CardStepRow) => (r.state.mark === "conform" ? t("card.captures.
         <UButton size="xs" color="neutral" variant="ghost" :label="t('card.captures.reopen')" :data-test="`card-seen-review-${r.pos}`" @click="emit('go', r.pos)" />
       </li>
     </ol>
+    <section v-if="items.length" class="card-seen__zones" data-test="card-seen-zones">
+      <h4 class="label" data-test="card-seen-zones-title">{{ t("card.zone.waitingTitle", { n: items.length }) }}</h4>
+      <ol>
+        <li v-for="i in items" :key="i.index" class="card-seen__zone" data-test="card-seen-zone">
+          <CardCaptureZoneThumb :src="i.src" :zone="i.zone" :label="t('card.zone.openAt', { where: i.where })" @open="emit('zone', i.index)" />
+          <span class="card-seen__zone-where">{{ i.where }}</span>
+          <span class="card-seen__zone-place">{{ i.place }}</span>
+          <p class="card-seen__zone-text" :title="i.text">{{ i.text }}</p>
+        </li>
+      </ol>
+    </section>
     <form v-if="count" class="card-seen__send" :aria-label="t('card.review.finishTitle')" data-test="card-seen-form" @submit.prevent="send">
       <BaseComposer v-model="summary" surface="capture" mode="form" :aria-label="t('card.review.summary')" :placeholder="t('card.review.summaryPlaceholder')" data-test="card-seen-summary" @submit="send" />
       <div class="card-seen__foot">

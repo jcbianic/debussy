@@ -623,6 +623,9 @@
       "drop": "Delete zone {n}",
       "save": "Save",
       "waiting": "{n} zone waiting | {n} zones waiting",
+      "open": "Open the capture on zone {n}",
+      "openAt": "Open the capture on the zone: {where}",
+      "waitingTitle": "Zones waiting · {n}",
       "key": "z"
     },
     "dash": {

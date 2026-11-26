@@ -66,3 +66,13 @@ test("hovering a row tells which zone is hot, and the hot one is marked", async 
   await set({ hot: 2 });
   assert.deepEqual(findAll("[data-test=zone-row]").map((r) => r.hasAttribute("data-hot")), [false, true, false]);
 });
+
+test("a thumbnail and the number open the capture on the zone", async () => {
+  const { findAll, emitted } = await mount(CaptureZoneList, { ...props, src: (artifact: number) => `/api/cards/16/artifacts/${artifact}` });
+  const rows = findAll("[data-test=zone-row]");
+  assert.equal(rows[0]!.querySelector("[data-test=zone-thumb] img")!.getAttribute("src"), "/api/cards/16/artifacts/22");
+  (rows[1]!.querySelector("[data-test=zone-thumb]") as HTMLElement).click();
+  (rows[0]!.querySelector(".zn") as HTMLElement).click();
+  assert.deepEqual(emitted.show, [[zones[1]], [zones[0]]]);
+  assert.equal(rows[2]!.querySelector("[data-test=zone-thumb]"), null, "a draft has no thumbnail yet");
+});

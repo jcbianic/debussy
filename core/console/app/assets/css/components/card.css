@@ -637,6 +637,30 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
   .page__main:has(.card-captures) .card-foot { position: static; }
 }
 /* « Tout vu »: the configs with their state before the review goes. */
+/* The thumbnail of a zone (card 184, B3): the capture's file cropped in CSS around the zone; `--sk-zt-*` are set by `cardZoneFrame`, the box is 5:3 and the image, `--sk-zt-s` times as wide, centred on the crop. */
+.zone-thumb { --sk-ztc: var(--sk-human); position: relative; display: block; flex: none; width: 72px; aspect-ratio: 5 / 3; padding: 0; overflow: hidden; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-sunken); cursor: pointer; }
+.zone-thumb:hover, .zone-thumb:focus-visible { border-color: var(--sk-ztc); }
+.zone-thumb__img { position: absolute; left: 50%; top: 50%; display: block; width: calc(100% * var(--sk-zt-s)); transform: translate(calc(-100% * var(--sk-zt-cx)), calc(-100% * var(--sk-zt-cy))); }
+.zone-thumb__img img { display: block; width: 100%; height: auto; }
+.zone-thumb__zone { position: absolute; left: var(--sk-zt-x); top: var(--sk-zt-y); width: var(--sk-zt-w); height: var(--sk-zt-h); box-sizing: border-box; border: 2px solid var(--sk-ztc); border-radius: 2px; }
+.zone-thumb__zone[data-point] { width: 0; height: 0; border: 0; }
+.zone-thumb__zone[data-point]::before { content: ""; position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--sk-ztc); border-radius: 50%; }
+.note:has(> .zone-thumb) { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.note > .zn { order: -2; }
+.note > .zone-thumb { order: -1; }
+.zn[role="button"] { cursor: pointer; }
+.zone[data-flash] { animation: zone-flash .6s ease-in-out 3; }   /* three blinks, then still: the console rests */
+@keyframes zone-flash { 50% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--sk-zc) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .zone[data-flash] { animation: none; box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-zc) 45%, transparent); } }
+.card-seen__zones { display: flex; flex-direction: column; gap: 6px; }
+.card-seen__zones h4 { margin: 0; }
+.card-seen__zones ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: 10px; }
+.card-seen__zone { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px 10px; font-size: 13px; }
+.card-seen__zone + .card-seen__zone { border-top: 1px solid var(--sk-line); }
+.card-seen__zone .zone-thumb { grid-row: 1 / span 3; width: 96px; }
+.card-seen__zone-where { font-weight: 600; }
+.card-seen__zone-place { color: var(--sk-ink3); font-size: 12px; }
+.card-seen__zone-text { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-seen { display: flex; flex-direction: column; gap: 10px; max-width: 78ch; padding: 14px 16px; border: 1px solid var(--sk-line); border-left: 4px solid var(--sk-ok); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .card-seen__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
 .card-seen__title > :first-child { color: var(--sk-ok); }

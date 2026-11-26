@@ -3,10 +3,10 @@
 // written) and, in zone mode (`active`), the trace: a drag draws a rectangle, a click or a move under 6 px lays a point, a second pointer cancels it (a pinch). Coordinates are
 // proportions of the image's box (`cardZoneOf`), so the zoom changes nothing. The draft's note opens beside it, inside the image: chip « Zone n · après » (✕ drops it), the field
 // (Enter adds, ⇧Enter breaks the line, Escape cancels) and, when it is empty, what to do first (`empty`). A click on a pending zone opens its note (`open`, its place in the buffer);
-// hovering a zone says which (`hot`), as the list does. Presenter: the page of the captures holds the state.
+// hovering a zone says which (`hot`), as the list does; the zone a thumbnail opened the capture on blinks (`flash`, a bounded animation). Presenter: the page of the captures holds the state.
 import type { CardZone, CardZoneEntry } from "../../utils/cards";
 const { t } = useI18n();
-const props = defineProps<{ side: "before" | "after"; active: boolean; zones: readonly CardZoneEntry[]; draft: { n: number; zone: CardZone; text: string } | null; hot: number | null; empty: boolean }>();
+const props = defineProps<{ side: "before" | "after"; active: boolean; zones: readonly CardZoneEntry[]; draft: { n: number; zone: CardZone; text: string } | null; hot: number | null; empty: boolean; flash?: number | null }>();
 const emit = defineEmits<{ trace: [zone: CardZone]; open: [index: number]; hot: [n: number | null]; "update:text": [text: string]; commit: []; cancel: []; drop: [] }>();
 const layer = ref<HTMLElement | null>(null);
 type Point = { x: number; y: number };
@@ -48,7 +48,7 @@ const place = computed(() => {
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="tracing = null"
   >
     <button
-      v-for="z in zones" :key="`${z.state}${z.n}`" type="button" class="zone" :data-state="z.state" :data-point="(z.zone.w === 0 && z.zone.h === 0) || undefined" :data-hot="hot === z.n || undefined"
+      v-for="z in zones" :key="`${z.state}${z.n}`" type="button" class="zone" :data-state="z.state" :data-point="(z.zone.w === 0 && z.zone.h === 0) || undefined" :data-hot="hot === z.n || undefined" :data-flash="flash === z.n || undefined"
       :style="box(z.zone)" :aria-label="label(z)" :title="label(z)" :tabindex="z.state === 'pending' ? 0 : -1" data-test="zone"
       @click="z.index !== undefined && emit('open', z.index)" @pointerenter="emit('hot', z.n)" @pointerleave="emit('hot', null)"
     ><span class="zone__n">{{ z.n }}</span></button>

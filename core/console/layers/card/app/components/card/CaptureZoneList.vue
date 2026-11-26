@@ -3,8 +3,8 @@
 // (its note, in place: `amend`, by its place in the buffer) and a bin (`discard`); a sent zone is read, not edited. Hovering a row tells which zone is hot (`hot`), as the image does. Presenter.
 import type { CardZoneEntry } from "../../utils/cards";
 const { t } = useI18n();
-defineProps<{ zones: readonly CardZoneEntry[]; hot: number | null }>();
-const emit = defineEmits<{ amend: [index: number, text: string]; discard: [index: number]; hot: [n: number | null] }>();
+defineProps<{ zones: readonly CardZoneEntry[]; hot: number | null; src?: (artifact: number) => string }>();
+const emit = defineEmits<{ show: [zone: CardZoneEntry]; amend: [index: number, text: string]; discard: [index: number]; hot: [n: number | null] }>();
 const editing = ref<number | null>(null);   // the number of the zone whose note is being written
 const text = ref("");
 const stateWord = (z: CardZoneEntry) => (z.state === "draft" ? t("card.zone.draft") : z.state === "pending" ? t("card.zone.pending") : t("card.zone.sent"));
@@ -22,7 +22,7 @@ function save(z: CardZoneEntry) {
     <p v-if="!zones.length" class="notes__empty" data-test="zone-list-none">{{ t("card.zone.none") }}</p>
     <ol v-else>
       <li v-for="z in zones" :key="z.n" class="note" :data-state="z.state" :data-hot="hot === z.n || undefined" data-test="zone-row" @pointerenter="emit('hot', z.n)" @pointerleave="emit('hot', null)">
-        <span class="zn" :data-state="z.state">{{ z.n }}</span>
+        <span class="zn" :data-state="z.state" :role="z.state === 'draft' ? undefined : 'button'" :tabindex="z.state === 'draft' ? undefined : 0" @click="z.state !== 'draft' && emit('show', z)" @keydown.enter="z.state !== 'draft' && emit('show', z)">{{ z.n }}</span>
         <div v-if="editing === z.n" class="note__edit" data-test="zone-row-edit" @keydown.esc.stop="editing = null">
           <BaseComposer v-model="text" surface="capture" :about="''" :aria-label="t('card.zone.fieldLabel', { n: z.n })" :label="t('card.zone.save')" icon="i-lucide-check" data-test="zone-row-note" @submit="save(z)" />
         </div>
@@ -30,6 +30,7 @@ function save(z: CardZoneEntry) {
           <div class="note__head">{{ side(z) }} · <span class="state" :data-state="z.state">{{ stateWord(z) }}</span></div>
           <p class="note__text" :title="z.text">{{ z.text }}</p>
         </div>
+        <CardCaptureZoneThumb v-if="src && z.state !== 'draft'" :src="src(z.artifact)" :zone="z.zone" :label="t('card.zone.open', { n: z.n })" @open="emit('show', z)" />
         <div v-if="z.state === 'pending' && editing !== z.n" class="note__acts">
           <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-pencil" :aria-label="t('card.zone.edit', { n: z.n })" :title="t('card.zone.edit', { n: z.n })" data-test="zone-edit" @click="edit(z)" />
           <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="t('card.zone.drop', { n: z.n })" :title="t('card.zone.drop', { n: z.n })" data-test="zone-discard" @click="z.index !== undefined && emit('discard', z.index)" />

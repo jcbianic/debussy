@@ -1252,26 +1252,26 @@ test("« Mode Zone » is z on the artifact page only, where f is, with no other 
 
 test("the frame centres the zone and fits its width", () => {
   const f = cardZoneFrame({ x: 0.4, y: 0.3, w: 0.2, h: 0.1 });
-  assert.equal(f["--zt-cx"], "0.5");
-  assert.equal(f["--zt-cy"], "0.35");
-  assert.equal(f["--zt-s"], "3.125", "the crop is the zone's width plus a margin (0.32), the image is 1 / 0.32 wide");
-  assert.deepEqual([f["--zt-x"], f["--zt-y"], f["--zt-w"], f["--zt-h"]], ["40%", "30%", "20%", "10%"]);
+  assert.equal(f["--sk-zt-cx"], "0.5");
+  assert.equal(f["--sk-zt-cy"], "0.35");
+  assert.equal(f["--sk-zt-s"], "3.125", "the crop is the zone's width plus a margin (0.32), the image is 1 / 0.32 wide");
+  assert.deepEqual([f["--sk-zt-x"], f["--sk-zt-y"], f["--sk-zt-w"], f["--sk-zt-h"]], ["40%", "30%", "20%", "10%"]);
 });
 
 test("a point gets a frame of its own", () => {
   const f = cardZoneFrame({ x: 0.5, y: 0.5, w: 0, h: 0 });
-  assert.equal(f["--zt-s"], "4", "a quarter of the image around it");
-  assert.deepEqual([f["--zt-w"], f["--zt-h"]], ["0%", "0%"]);
+  assert.equal(f["--sk-zt-s"], "4", "a quarter of the image around it");
+  assert.deepEqual([f["--sk-zt-w"], f["--sk-zt-h"]], ["0%", "0%"]);
 });
 
 test("a zone at an edge stays framed", () => {
   const f = cardZoneFrame({ x: 0, y: 0, w: 0.1, h: 0.1 });
-  assert.equal(f["--zt-cx"], "0.125", "the centre is held at half the crop from the edge");
-  assert.equal(f["--zt-cy"], "0.075");
+  assert.equal(f["--sk-zt-cx"], "0.125", "the centre is held at half the crop from the edge");
+  assert.equal(f["--sk-zt-cy"], "0.075");
   const g = cardZoneFrame({ x: 1, y: 1, w: 0, h: 0 });
-  assert.equal(g["--zt-cx"], "0.875");
-  assert.equal(g["--zt-cy"], "0.925");
-  assert.equal(cardZoneFrame({ x: 0, y: 0, w: 1, h: 1 })["--zt-s"], "1", "the whole image never needs more");
+  assert.equal(g["--sk-zt-cx"], "0.875");
+  assert.equal(g["--sk-zt-cy"], "0.925");
+  assert.equal(cardZoneFrame({ x: 0, y: 0, w: 1, h: 1 })["--sk-zt-s"], "1", "the whole image never needs more");
 });
 
 test("a wide zone opens at 100 %, a small one at the zoom that makes it about 70 % of the stage", () => {

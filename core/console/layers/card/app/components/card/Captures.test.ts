@@ -799,3 +799,30 @@ function sentZone(shelf: CardShelf): CardShelf {
   const proofs = v.proofs.map((p, i) => (i === 0 ? { ...p, after: { ...p.after!, comments: [...p.after!.comments, { id: 5, text: "Envoyée", at: "2026-11-10T10:00:00Z", actor: "director", actor_name: "director", mark: null, zone: { x: 0.34, y: 0.1, w: 0.2, h: 0.2 }, line: 0, end_line: 0, anchor: "" }] } } : p));
   return { ...shelf, versions: [{ ...v, proofs }] } as CardShelf;
 }
+
+test("a click on a thumbnail goes to its capture, side by side, zoomed on it, and buffers nothing", async () => {
+  const pending = [{ artifact: 23, type: "screens", version: 1, quote: "Le board · desktop · light", side: "after", text: "Ici.", zone: { x: 0.4, y: 0.4, w: 0.2, h: 0.2 } }];
+  const { find, findAll, emitted } = await mount(Captures, { ...props, pending });
+  click(button(findAll, "Balayage"));
+  for (let i = 0; i < 3; i++) { click(find("[data-test=card-progress-next]")); await Promise.resolve(); }   // « Tout vu », the zone's thumbnail listed
+  click(find("[data-test=card-seen-zone] [data-test=zone-thumb]"));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(find("[data-test=card-seen]"), null);
+  assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-1");
+  assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mode"), "side");
+  assert.equal(findAll(".segmented button[aria-checked=true], .segmented button[aria-pressed=true]").some((b) => b.textContent === "Balayage"), false);
+  assert.equal(find("[data-test=card-captures]")!.getAttribute("data-zoom"), "300");
+  assert.equal(find("[data-test=card-shot-after] [data-test=zone]")!.getAttribute("data-flash"), "true");
+  assert.equal(emitted.buffer, undefined);
+  assert.equal(emitted.discard, undefined);
+  assert.equal(emitted.amend, undefined);
+});
+
+test("a thumbnail in the list of a capture zooms on its zone without leaving the capture", async () => {
+  const pending = [{ artifact: 22, type: "screens", version: 1, quote: "q", side: "after", text: "Ici.", zone: { x: 0.5, y: 0.5, w: 0.4, h: 0.2 } }];
+  const { find } = await mount(Captures, { ...props, pending });
+  click(find("[data-test=zone-row] [data-test=zone-thumb]"));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-0");
+  assert.equal(find("[data-test=card-captures]")!.getAttribute("data-zoom"), "150");
+});

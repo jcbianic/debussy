@@ -6,11 +6,14 @@
 // Zoom (`v-model:zoom`, one of VIEWER_ZOOMS) is the user's to set too. Full screen (`v-model:full`, local when nobody binds it): the whole frame covers the window (`data-full`) and the document asks the browser for
 // its full screen, so what is drawn over the page (the palette, the discussion) stays visible; a browser with no such API (iPhone) leaves the CSS alone, and Escape leaves.
 
-const props = withDefaults(defineProps<{ count?: number; index?: number; autofocus?: boolean }>(), { count: 0, index: 0, autofocus: false });
-const emit = defineEmits<{ step: [by: 1 | -1]; jump: [by: 1 | -1] }>();
+const props = withDefaults(defineProps<{ count?: number; index?: number; autofocus?: boolean; zoom?: number }>(), { count: 0, index: 0, autofocus: false, zoom: undefined });
+const emit = defineEmits<{ step: [by: 1 | -1]; jump: [by: 1 | -1]; "update:zoom": [zoom: number] }>();
 
 const full = defineModel<boolean>("full", { default: false });
-const zoom = defineModel<number>("zoom", { default: VIEWER_ZOOM_DEFAULT });   // like `full`, local when nobody binds it
+// The zoom is a model kept here (updated at once, as two presses in a tick must add up) and followed from its binding when there is one.
+const zoom = ref<number>(props.zoom ?? VIEWER_ZOOM_DEFAULT);
+watch(() => props.zoom, (now) => { if (now !== undefined) zoom.value = now; });
+watch(zoom, (now) => { if (now !== props.zoom) emit("update:zoom", now); });
 const root = ref<HTMLElement | null>(null);
 onMounted(() => { if (props.autofocus) root.value?.focus(); });
 // Synchronous, so that the request leaves while the user's gesture is still on.
