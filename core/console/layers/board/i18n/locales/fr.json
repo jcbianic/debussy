@@ -837,6 +837,8 @@
       "model": "Modèle",
       "grants": "Ce que ce board accorde",
       "tests": "Étapes de test (lancées dans le dépôt)",
+      "servers": "Serveurs (commande lancée sur la carte)",
+      "noServer": "aucun",
       "routines": "Routines (ouvrent des cartes d'elles-mêmes)",
       "cwd": "dans {cwd}",
       "heavy": "lourde, par la file",

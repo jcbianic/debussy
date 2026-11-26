@@ -837,6 +837,8 @@
       "model": "Model",
       "grants": "What this board grants",
       "tests": "Test steps (run in the repository)",
+      "servers": "Servers (command run on a card)",
+      "noServer": "none",
       "routines": "Routines (open cards by themselves)",
       "cwd": "in {cwd}",
       "heavy": "heavy, through the queue",

@@ -205,6 +205,18 @@ class TestStepView(View):
         return cls(id=s.id, argv=list(s.argv), cwd=s.cwd, heavy=s.heavy)
 
 
+class ServerRunView(View):
+    """The command a type's artifact of the form `server` launches (ADR 0097), as the file writes it: `argv`, run without a shell in
+    `cwd` of the work folder of `repository` (empty: the default one)."""
+
+    type: str
+    artifact: str
+    label: str
+    argv: list[str]
+    cwd: str = ""
+    repository: str = ""
+
+
 class WatchView(View):
     """The board's watch (ADR 0046): the post of its task stewards, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
     card must have stood still, unexplained, to be told to one, and the times (`tries`) it is, for one entry in a state, before the
@@ -771,7 +783,7 @@ class BoardPreview(View):
     """The screen of trust of a board a library offers, written nowhere: its file whole (`text`) at `version`, its grammar read (name,
     states, types), each post's answer, the tree of what it depends on (`dependencies`: its agents, then their skills, then their
     avatars, each once), its repository `slots`, which the pull asks to name, and what it grants, as written: its `[[test]]` steps and
-    its routines."""
+    its routines and the command of each of its `servers`."""
 
     word: str
     source: str
@@ -783,5 +795,6 @@ class BoardPreview(View):
     posts: list[PostAnswer]
     tests: list[TestStepView]
     routines: list[RoutineView]
+    servers: list[ServerRunView] = []
     dependencies: list[Dependency] = []
     slots: list[RepositorySlot] = []

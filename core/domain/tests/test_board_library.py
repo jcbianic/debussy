@@ -45,6 +45,33 @@ every = "1d"
 title = "Faire le point"
 """
 
+SERVING = (
+    FLOW.replace('name = "Flux"', 'name = "Serveurs"')
+    + """
+[[types.artifacts]]
+id = "app"
+label = "L'application"
+form = "server"
+run = "pnpm dev --port {port}"
+cwd = "web"
+
+[[types]]
+id = "doc"
+handler = "archivist"
+
+[[types.artifacts]]
+id = "site"
+label = "Le site"
+form = "server"
+run = "make serve"
+repository = "produit"
+
+[[repositories]]
+id = "produit"
+repository = "acme/produit"
+default = true
+"""
+)
 NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('handler = "archivist"', 'handler = "reviewer"')
 GHOST = FLOW.replace('name = "Flux"', 'name = "Fantôme"').replace('handler = "archivist"', 'handler = "ghost"')
 BROKEN = '[board]\nname = "Cassé"\n'  # no state: the grammar refuses it
@@ -97,6 +124,7 @@ def remote(tmp_path):
         ("equipe", TEAM),
         ("ailleurs", FOREIGN),
         ("produit", SLOTTED),
+        ("serveurs", SERVING),
     ):
         (root / "boards" / f"{word}.toml").write_text(text)
     (root / "agents").mkdir()
@@ -148,7 +176,7 @@ def refusal(fn):
 
 def test_a_source_offers_its_boards_by_word_to_pull(lab):
     offered = lab.boards.offered()
-    assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux", "produit"]
+    assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux", "produit", "serveurs"]
     assert [(o.source, o.state, o.board, o.update) for o in offered if o.word == "flux"] == [("acme/boards", "to_pull", "", "")]
 
 
@@ -163,6 +191,18 @@ def test_the_preview_shows_the_grammar_the_posts_the_steps_and_the_routines_and_
     assert p.text == FLOW
     assert not lab.folder.is_dir() or not any(lab.folder.glob("*.toml"))
     assert not (lab.folder.parent / "library.toml").read_text().count("[[board]]")
+
+
+def test_the_screen_of_trust_lists_the_command_of_each_server_type(lab):
+    p = lab.boards.preview("serveurs", "acme/boards")
+    assert [(s.type, s.artifact, s.label, s.argv, s.cwd, s.repository) for s in p.servers] == [
+        ("carte", "app", "L'application", ["pnpm", "dev", "--port", "{port}"], "web", ""),
+        ("doc", "site", "Le site", ["make", "serve"], "", "produit"),
+    ]
+
+
+def test_a_board_without_server_shows_no_server_on_its_screen(lab):
+    assert lab.boards.preview("flux", "acme/boards").servers == []
 
 
 def test_a_post_that_a_source_offers_is_to_pull_and_one_nobody_knows_is_unknown(lab):

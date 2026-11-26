@@ -17,6 +17,7 @@ const screen = {
   dependencies: [node({}), node({ word: "hr", answer: "générique", needed_by: ["types[0].handler"] })],
   tests: [{ id: "unit", argv: ["pytest", "-q"], cwd: "core", heavy: true }],
   routines: [{ id: "nightly", label: "Nightly", every: 1440, title: "Audit" }],
+  servers: [{ type: "feature", artifact: "app", label: "L'application", argv: ["pnpm", "dev", "--port", "{port}"], cwd: "web", repository: "" }],
 } as BoardPreview;
 const developer = node({ word: "developer", answer: "à tirer", source: "acme/s", version: "abc1234", needed_by: ["board.recruits"], grants } as Partial<BoardDependency>);
 const tree = [
@@ -27,6 +28,16 @@ const tree = [
 ];
 
 const mounted = (more: Partial<BoardPreview> = {}) => mount(Screen, { open: true, screen: { ...screen, ...more }, error: "" });
+
+test("each server is drawn as type/artifact : command with its folder, and none says so", async () => {
+  const { findAll } = await mounted();
+  const lines = findAll("[data-test=screen-server]");
+  assert.equal(lines.length, 1);
+  assert.match(lines[0]!.textContent!, /feature\/app : pnpm dev --port \{port\}[\s\S]*web/);
+  const none = await mounted({ servers: [] });
+  assert.equal(none.findAll("[data-test=screen-server]").length, 0);
+  assert.match(none.find("[data-test=screen-grants]")!.textContent!, /Serveurs[\s\S]*aucun/);
+});
 
 test("the screen says the grammar read, each agent's answer and what the board grants, as written, before the file whole", async () => {
   const { find, findAll } = await mounted();
