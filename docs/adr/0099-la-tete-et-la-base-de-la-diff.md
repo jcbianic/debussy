@@ -1,0 +1,99 @@
+# ADR 0099 — La tête et la base de la diff d'une carte, par dépôt
+
+**Statut** : accepté (2026-11-26), le Directeur : Go du cadrage de la carte 189 ; livré en trois tranches (T1 repli lisible, T2
+déclaration, T3 PR). Cet ADR est écrit avant elles et dit déjà ce que les trois tiendront. Amende l'ADR 0053 (D1), l'ADR 0056 (D8),
+l'ADR 0063 (D3) et l'ADR 0083. Il porte le numéro 0099 : le 0098 était pris sur `next` (« les connecteurs MCP d'un agent ») quand il a
+été écrit.
+
+## Le contexte
+
+La diff d'une carte lit `card-<n>` (ou `card-<n>-…`) contre `origin/HEAD`, dans chaque clone, à tous les coups. Deux cas la mettent en
+défaut. Un dépôt qui a sa propre convention de nommage (`fix/4575-…`) n'a pas de `card-<n>` : la diff est vide. Une carte empilée sur
+une autre branche (un correctif sur une branche d'épique, non sur la branche par défaut) montre le travail de l'épique avec le sien.
+
+Et quand rien ne se lit, la diff est muette : un `branch` vide, qui ne dit ni quelle référence manque, ni dans quel clone, ni d'où
+venait le nom cherché. Le Directeur ne sait pas s'il faut pousser, redéclarer ou cloner.
+
+## Les décisions
+
+**D1. La résolution se fait par dépôt, champ par champ, dans l'ordre déclaration > PR déposée > défaut.** La tête et la base sont deux
+champs ; chacun prend la source la plus forte qui le donne. Une déclaration qui ne donne que la tête laisse la base à la PR, puis au
+défaut. La règle est la fonction pure `wanted` de `card/branches.py`, et nulle part ailleurs : le service ne compare aucun nom. Le défaut
+est `card-<n>` (par préfixe) contre la branche par défaut du dépôt distant.
+
+**D2. La carte déclare sa tête et sa base par une ligne de journal `branch`, et le verbe `card branch`.** Une ligne par déclaration,
+sans colonne ni migration (ADR 0062) ; elle porte `repository`, `head` et `base`. La dernière ligne d'un dépôt l'emporte, en entier :
+un `--base` omis veut dire « base non déclarée », pas « base gardée ». C'est le handler qui déclare, par la CLI ; ADR 0047 : une session
+n'écrit que sur sa carte. Il n'y a pas de route de gateway pour déclarer : ce n'est pas au Directeur d'écrire la ligne (ADR 0065). Le
+genre `branch` devient un genre du core, que le journal d'une carte connaît d'avance.
+
+**D3. La PR déposée donne la tête et la base si la déclaration ne les donne pas.** Une PR est rattachée à un dépôt par le
+`owner/name` de son adresse ; la dernière déposée l'emporte. Elle n'est lue que si la déclaration ne donne pas à la fois la tête et la
+base. `gh pr view` lit `headRefName` et `baseRefName` dans le même appel que l'état, donc dans le même cache : 60 s, verrou relâché
+(ADR 0095). Une PR que GitHub ne sait pas lire ne fournit aucun champ, mais son adresse et son numéro restent dits.
+
+**D4. La recherche d'une ref est exacte pour un nom déclaré ou lu dans une PR, par préfixe pour le défaut seul.** Un nom déclaré se
+cherche à `refs/heads/<h>`, puis à `refs/remotes/origin/<h>`, par égalité stricte : `fix/1` ne trouve pas `fix/1-x`. Le défaut d'une tête
+est la branche locale la plus récente nommée `card-<n>` ou `card-<n>-…`. Git liste `refs/heads` et `refs/remotes/origin` en un seul
+appel par clone, et la résolution se fait en Python, dans le module Git. Le nom court se calcule en retirant le préfixe, jamais par
+`%(refname:short)`. La diff part sur des refs complètes (`<base>...<tête>`) et aucun nom reçu n'est passé à git comme argument : on le
+compare à la liste, et seule une ref trouvée dans la liste part dans un appel.
+
+**D5. Le repli dit ce qui manque, sans base de secours.** La vue d'un dépôt (`DiffSource`) porte `missing` (`clone`, `base` ou `head`),
+`missing_from` (d'où venait la référence manquante : `declared`, `pull`, `default`, vide pour un clone) et `looked` (où elle a été
+cherchée, dans l'ordre). Quand plusieurs manquent, `missing` en nomme une seule : le clone, puis la base, puis la tête ; la base est
+cherchée même si la tête est absente, parce qu'une base fausse se voit avant le push. Il n'y a pas de base de secours : sans l'une des
+deux refs, aucun fichier. Une base absente et un clone injoignable s'affichent en `warn` et comptent dans la pastille de la carte ; une
+tête absente est neutre (« carte sans branche », tant que rien n'est poussé). « Aucun changement » ne s'affiche que si les deux refs ont
+été trouvées. La revue (ADR 0053) est validée contre la diff résolue, et son refus dit ce qui manque.
+
+**D6. Le core ne fait aucun `fetch` ; la fraîcheur est dite, pas corrigée.** `stale` vaut vrai quand une base déclarée ou lue dans la
+PR n'a été trouvée que sur `refs/remotes/origin/<b>` ; le défaut `origin/HEAD` ne la déclenche jamais, sinon toutes les cartes l'auraient,
+et il n'y a pas de seuil d'âge. `fetched_at` donne le dernier fetch du clone (la date de `FETCH_HEAD`), s'il est connu. Un fetch est à
+l'agent (ADR 0063).
+
+**D7. Le contrat de la console grandit par champs, jamais de forme.** `CardDiff.sources` : un `DiffSource` par dépôt lu, dans l'ordre des
+clones ; chaque `CardChange` dit son `repository`, son `path` restant préfixé (c'est le nom de la revue) ; `branch` est gardé tel quel.
+Le vocabulaire de `source` (`declared`, `pull`, `default`) est fixé en entier dès la première tranche : le contrat gagne seulement
+des champs aux tranches suivantes (la PR : numéro, adresse, état ; la fraîcheur). Les compteurs de l'en-tête (`files`, `added`,
+`removed`) sont calculés par la brique, la console ne déduit rien. La diff est lue une fois à l'ouverture de la page de la carte, quel que
+soit l'onglet, pour que la pastille existe ; elle n'est relue après un mouvement de la carte que si l'onglet Diff est ouvert. Elle n'est
+pas dans `TOUCHING` : une lecture de plus par carte ouverte, jamais en boucle.
+
+**D8. La carte mère n'est pas une source de base.** Une sous-carte compare sa branche à la branche par défaut, une déclaration ou sa PR,
+jamais à la branche de sa mère (ADR 0069 ne bouge pas : la mère n'a rien de stocké, le lien est à la naissance).
+
+## Les amendements
+
+- **ADR 0053, D1** : la diff vient de la tête et de la base que la carte résout dans chaque dépôt, plus de `card-<n>` contre `origin/HEAD` à
+  tous les coups. Sans tête, sans base ou sans clone lisible, la diff dit laquelle manque, au lieu d'un `branch` vide et muet.
+- **ADR 0056, D8** : une carte touche les dépôts où sa tête existe (déclarée, lue dans la PR, ou `card-<n>`). Le brief le dit. Le
+  `repositories_brief` d'un board à un dépôt reste vide, octet pour octet.
+- **ADR 0063, D3** : le module ne connaît que les refs qu'on lui nomme (`Ref`). Card garde les noms : le défaut `model.branch`, ce qu'elle a
+  déclaré, ce que dit la PR. Le module Git ne gagne aucune commande qu'un agent pourrait lancer : la lecture reste celle de la console.
+- **ADR 0083** (« ce que ses branches ont changé ») : la tête et la base qu'on lui nomme, clone par clone, avec ce qui manque.
+
+## Ce qui reste ouvert
+
+- **La mesure** (`git/tree.py`) et **la référence « avant » des captures** (`artifact/service.py`) supposent toujours `origin/HEAD` ; elles
+  relèveront d'une carte à part.
+- **Une PR venue d'un fork** (une tête dans un autre dépôt) n'est pas traitée : sa tête est introuvable, en neutre.
+- **Une PR fusionnée ou fermée** compte comme une autre ; sa tête a pu disparaître, et l'avis neutre le dit.
+
+## Options écartées
+
+- **Une colonne au ledger** pour la tête et la base : une ligne de journal suffit (ADR 0062), sans migration.
+- **La carte mère comme base** (D8).
+- **Le préfixe pour un nom déclaré** : `fix/1` trouverait `fix/1-x`, une autre branche.
+- **Une base de secours** (la branche par défaut quand la base manque) : elle montrerait une diff fausse en la disant juste.
+- **Un bouton qui lance git**, un `fetch` du core, une route de gateway pour déclarer (D2, D6).
+
+## Les gardes
+
+- `test_the_core_runs_git_only_in_its_module`, `test_the_core_tells_no_agent_a_git_command`,
+  `test_the_core_composes_no_argument_of_a_verb_the_module_git_has`, sans aucune exception ajoutée.
+- `test_every_file_of_a_brick_is_an_adapter_or_pure` (`card/branches.py` est pur), `test_every_file_is_named_on_its_line_of_the_map`,
+  `test_an_interface_grows_only_by_decision` (les pins `git` et `card`).
+- Les tests de `test_git.py` sur de vrais dépôts (D4, D5, D6), ceux de `test_card_activity.py` et de la gateway (D5, D7), de
+  `test_card_branch.py` (D1 à D3, D8), `test_card_ownership.py` (D2), `test_every_template_cites_commands_this_cli_has`, et les tests de
+  la console (`cards.test.ts`, `ChangeRepo.test.ts`, `useCardDiff.test.ts`).
