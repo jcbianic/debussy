@@ -7,7 +7,6 @@ from pydantic import ValidationError
 from debussy.artifact import Zone
 from debussy.card import Comment, NewCard
 from debussy.card import journal as j
-from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -82,7 +81,7 @@ def test_a_zone_on_a_capture_is_written_with_its_place_and_read_back_on_its_side
     assert out.count == 1
     [e] = comments(card)
     assert e.data["zone"] == "0.3400,0.1200,0.2400,0.0800" and e.data["comment"] == "Le bouton déborde."
-    assert e.text == "connexion · device=mobile (c7e03b1), après, zone 34–58 % × 12–20 % : Le bouton déborde."
+    assert e.text == "connexion · device=mobile (c7e03b1), après, zone 34–58 % × 12–20 % : Le bouton déborde."  # noqa: RUF001
     shown = {a.id: a for a in card.cards.get("1").artifacts}
     [c] = shown[after].comments
     assert c.zone == Zone(x=0.34, y=0.12, w=0.24, h=0.08) and c.text == "Le bouton déborde." and c.mark is None
@@ -90,10 +89,10 @@ def test_a_zone_on_a_capture_is_written_with_its_place_and_read_back_on_its_side
 
 
 def test_a_point_is_a_zone_of_no_size_and_reads_as_a_point(card):
-    card.cards.comment("1", Comment(artifact=card.shots["after"].id, zone="0.34,0.12,0,0", text="Ici."), DIRECTOR)
+    card.cards.comment("1", Comment.model_validate({"artifact": card.shots["after"].id, "zone": "0.34,0.12,0,0", "text": "Ici."}), DIRECTOR)
     [e] = comments(card)
     assert e.data["zone"] == "0.3400,0.1200,0.0000,0.0000"
-    assert e.text.endswith("(c7e03b1), après, point 34 % × 12 % : Ici.")
+    assert e.text.endswith("(c7e03b1), après, point 34 % × 12 % : Ici.")  # noqa: RUF001
 
 
 def test_the_handler_is_told_the_key_config_commit_side_and_place_of_a_zone_and_the_capture_s_path(card):
@@ -102,7 +101,7 @@ def test_the_handler_is_told_the_key_config_commit_side_and_place_of_a_zone_and_
     messages = card.sessions.get("card-1").messages
     assert len(messages) == sent + 1
     body = messages[-1].body
-    assert body.startswith("Retour :\n- connexion · device=mobile (c7e03b1), avant, zone 10–40 % × 20–30 % : « Trop serré. »")
+    assert body.startswith("Retour :\n- connexion · device=mobile (c7e03b1), avant, zone 10–40 % × 20–30 % : « Trop serré. »")  # noqa: RUF001
     assert "\n  capture : /" in body and ".png" in body.split("capture : ")[1].split("\n")[0]
     assert "À ajuster" not in body
 
@@ -139,7 +138,7 @@ def test_a_zone_is_refused_without_a_text_with_a_mark_a_line_or_a_box_and_off_a_
         (Comment(artifact=link, zone=z, text="x"), (Kind.INVALID, "COMMENT_FORM")),
     ]
     for req, expected in cases:
-        assert kind_of(lambda: card.cards.comment("1", [Comment(artifact=after, zone=z, text="valide"), req], DIRECTOR)) == expected
+        assert kind_of(lambda req=req: card.cards.comment("1", [Comment(artifact=after, zone=z, text="valide"), req], DIRECTOR)) == expected
     assert len(card.cards.get("1").journal) == before  # all or none
 
 
@@ -148,7 +147,7 @@ def test_a_zone_out_of_the_image_is_refused(value):
     with pytest.raises(ValidationError):
         Zone.model_validate(value)
     with pytest.raises(ValidationError):
-        Comment(artifact=1, text="x", zone=value)
+        Comment.model_validate({"artifact": 1, "text": "x", "zone": value})
 
 
 def test_a_zone_reads_from_its_text_form_and_rounds_to_four_decimals():
