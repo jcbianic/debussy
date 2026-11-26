@@ -383,6 +383,8 @@
       "archivist": "Archiviste de l'état « {state} » ({who}) : prévenu de chaque carte qui y arrive. Ouvrir son panneau.",
       "stage": "Stage Steward de l'état « {state} » ({who}) : prévenu de chaque carte qui y entre{stays}. Ouvrir son panneau.",
       "stays": " et qui y reste {after}",
+      "awaits": "{who} vous attend.",
+      "awaitsShort": "vous attend",
       "archiving": "archiviste",
       "after": "après {after}",
       "inCharge": "{n} en charge"

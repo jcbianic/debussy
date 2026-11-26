@@ -14,7 +14,12 @@ defineEmits<{ open: [key: string] }>();
 const name = computed(() => (props.steward ? boardStewardAgentName(props.steward) : ""));
 const who = computed(() => props.face?.name ?? name.value);
 const off = computed(() => props.steward?.status === "off");
+const awaits = computed(() => !!props.steward?.awaits);   // it waits for the Director in its conversation (a fact, not a line of the journal: the tile and « À traiter » count nothing)
 const title = computed(() => {
+  const base = said.value;
+  return awaits.value ? `${t('board.stage.awaits', { who: who.value })} ${base}` : base;
+});
+const said = computed(() => {
   const state = props.state.label;
   const e = props.steward;
   const text = { state, who: who.value };
@@ -25,7 +30,7 @@ const title = computed(() => {
 </script>
 
 <template>
-  <button v-if="steward" type="button" class="stage-mark" data-test="board-stage-mark" data-watched="true" :data-status="steward.status" :data-archiving="steward.archiving || undefined" :title="title" aria-haspopup="dialog" @click="$emit('open', steward.id)">
+  <button v-if="steward" type="button" class="stage-mark" data-test="board-stage-mark" data-watched="true" :data-status="steward.status" :data-archiving="steward.archiving || undefined" :title="title" :aria-label="awaits ? title : undefined" :data-awaits="awaits || undefined" aria-haspopup="dialog" @click="$emit('open', steward.id)">
     <UIcon :name="steward.archiving ? 'i-lucide-archive' : 'i-lucide-flag'" class="icon-s" />
     <small v-if="steward.archiving">{{ t('board.stage.archiving') }}</small>
     <BasePersonaFace v-if="face" :persona="face" small />
@@ -33,6 +38,7 @@ const title = computed(() => {
     <small v-if="presence" data-test="board-stage-presence">{{ boardPresenceText(presence, tongue) }}</small>
     <small v-if="steward.after">{{ t('board.stage.after', { after: boardMinutesText(steward.after, tongue) }) }}</small>
     <small class="num">{{ t('board.stage.inCharge', { n: steward.in_charge }) }}</small>
+    <span v-if="awaits" class="stage-mark__awaits" role="img" :aria-label="t('board.stage.awaitsShort')" data-test="board-stage-awaits"><UIcon name="i-lucide-message-circle" class="icon-s" /></span>
     <span class="steward-dot" :data-status="steward.status" :title="boardStewardStatus(steward.status, tongue)" role="img" :aria-label="boardStewardStatus(steward.status, tongue)" />
   </button>
 </template>

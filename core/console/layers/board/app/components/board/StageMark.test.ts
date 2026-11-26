@@ -89,3 +89,17 @@ test("a stage steward switched off keeps its mark, struck, and says since when",
   assert.equal(mark.getAttribute("data-status"), "off");
   assert.match(mark.getAttribute("title")!, /suspendu depuis 09:05/);
 });
+
+test("a stage steward that awaits the Director lights a badge in the mark, said in its title and its label", async () => {
+  const { find } = await mount(StageMark, { state: STATE, steward: stage({ awaits: true }) });
+  const mark = find("[data-test=board-stage-mark]")!;
+  assert.ok(find("[data-test=board-stage-awaits]"));
+  assert.match(mark.getAttribute("title")!, /vous attend/);
+  assert.match(mark.getAttribute("aria-label")!, /vous attend/);
+});
+
+test("a stage steward that does not await shows no badge", async () => {
+  const { find } = await mount(StageMark, { state: STATE, steward: stage({ awaits: false }) });
+  assert.equal(find("[data-test=board-stage-awaits]"), null);
+  assert.doesNotMatch(find("[data-test=board-stage-mark]")!.getAttribute("title")!, /vous attend/);
+});

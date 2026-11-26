@@ -648,3 +648,6 @@
 .relief[data-unknown] .relief__node { display: none; }
 .relief__unknown { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; color: var(--sk-ink2); font: 600 12px var(--sk-font-ui); }
 .relief__unknown small { color: var(--sk-ink3); font-weight: 400; font-size: 11.5px; overflow-wrap: anywhere; }
+.stage-mark[data-awaits] { border-color: var(--sk-human); box-shadow: 0 0 0 1px var(--sk-human); }
+.stage-mark__awaits { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: var(--sk-round); background: var(--sk-human); color: var(--sk-human-on); }
+.stage-mark .stage-mark__awaits .icon-s { color: inherit; }
