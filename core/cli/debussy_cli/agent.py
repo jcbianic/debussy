@@ -24,8 +24,6 @@
         assignment owns; refused (3) for an unknown agent or one already in the chain of owners. Prints `<outcome> <name> run <n>`
     debussy agent documents --name ID [--path P] [--json]
         the documents an agent keeps (`owns`, ADR 0068): the paths and the Markdown files under them; with --path, one document's text
-    debussy agent compare --name ID [--json]
-        the agents of each post it holds compared on the post's assignments, by agent and by version, always with their number
     debussy agent costs --name ID [--since DAY] [--until DAY] [--all] [--version N] [--json]
         what a session of an agent costs: mean, median, p90, histogram and the days' series, by default over the last 30 days;
         its own cost and its delegations' (by agent delegated to: how many, cost, mean, share);
@@ -54,7 +52,6 @@ import typer
 
 from debussy.agent import (
     AgentAssignments,
-    AgentComparisons,
     AgentConnectors,
     AgentCosts,
     AgentCreated,
@@ -67,11 +64,10 @@ from debussy.agent import (
     Delegation,
     DocumentList,
     NewAgent,
-    Tallied,
 )
 from debussy.kernel.errors import invalid
 from debussy_cli import learning, skill, wiring
-from debussy_cli.common import Json, caller_of, duration, guarded, named, output
+from debussy_cli.common import Json, caller_of, guarded, named, output
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 agents.add_typer(skill.agent_skill, name="skill")
@@ -436,34 +432,6 @@ def agent_documents(
         return "\n".join(lines) if lines else "this agent keeps no document"
 
     output(docs.listing(name.strip()), as_json, text)
-
-
-@agents.command("compare")
-@guarded
-def compare_agent(name: AgentId = "", as_json: Json = False) -> None:
-    """The agents of each post an agent holds compared on the post's assignments (ADR 0042, D9): for each agent, then each of its
-    versions, how many assignments, how many finished and how (their outcomes), and over the finished ones the mean of their cost (their
-    tree's, delegations included), of their duration (the time a run of their tree went) and of the Director's interventions. A post
-    it no longer holds is not compared; an agent the post no longer holds, whose assignments are there, has a weight of 0."""
-    if not name.strip():
-        raise invalid("AGENT", "donnez un agent : --name <id>")
-
-    def tallied(x: Tallied) -> str:
-        how = ", ".join(f"{o} {n}" for o, n in x.outcomes.items())
-        done = f"{x.finished} finished" + (f" ({how})" if how else "")
-        means = f"  mean ${x.cost_usd:.2f}  {duration(x.work_s)}  {x.interventions:g} intervention(s)" if x.finished else ""
-        return f"{x.assignments} assignment(s), {done}{means}"
-
-    def text(c: AgentComparisons) -> str:
-        lines = []
-        for p in c.posts:
-            lines.append(f"{p.post}  on {p.scope_name} ({p.scope})")
-            for a in p.agents:
-                lines.append(f"  {a.agent}" + (f" as {a.name}" if a.name else "") + f"  weight {a.weight}  {a.share} %  {tallied(a)}")
-                lines += [f"    v{v.number}  {tallied(v)}" for v in a.versions]
-        return "\n".join(lines) if lines else "no post to compare: it holds none whose work is compared"
-
-    output(wiring.debussy().assignments.compared(name.strip()), as_json, text)
 
 
 @agents.command("talk")

@@ -22,7 +22,6 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.agent_assignments("lead", "given", limit=50, offset=0)   # a page of its assignments (`own`), the delegations they gave (`given`) or those it received
                                   # (`received`), newest first, each with its version: `AgentAssignments {assignments, total}`; its page's `counts` say the totals
     assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, the days' series (a session alone, whole, on the day it started)
-    assignments.compared("lead")      # the agents of each post it holds compared on the post's assignments, by agent and by version (ADR 0042, D9)
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
     assignments.labels(["assignment:3"])    what a person reads of the sessions of these owners, « Verdi · steward d'étape landing · Debussy »
     assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
@@ -65,7 +64,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.declared()            the agents a post may name; assignments.kinds(), the kind of post each holds
 
     PostWork(scope=, post=, holders=[PostHolder(…)], owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
-                              a post's work as a brick above says it: what the agents of the post compare on
+                              a post's work as a brick above says it
 
     assignments.learning_brief("lead", Learning(among="last", last=5))   # what a learning of an agent is told (ADR 0042, D8): its file now and the
                                   # assignments chosen, data only; what is opened of it is a brick above's
@@ -124,7 +123,6 @@ from debussy.agent.store import (
 from debussy.agent.templates import remember as remember_commands
 from debussy.agent.views import (
     AgentAssignments,
-    AgentComparisons,
     AgentConnectors,
     AgentCosts,
     AgentCreated,
@@ -163,7 +161,6 @@ from debussy.agent.views import (
     SkillDetail,
     SkillSource,
     SkillUsage,
-    Tallied,
     TemplateView,
     Unfilled,
 )
@@ -236,7 +233,6 @@ __all__ = [
     "SCHEMA_V13",
     "Agent",
     "AgentAssignments",
-    "AgentComparisons",
     "AgentConnectors",
     "AgentCosts",
     "AgentCreated",
@@ -283,7 +279,6 @@ __all__ = [
     "SkillDetail",
     "SkillSource",
     "SkillUsage",
-    "Tallied",
     "TemplateView",
     "Told",
     "Unfilled",

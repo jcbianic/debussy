@@ -14,7 +14,6 @@
       "window30": "Coûts : 30 jours",
       "window90": "Coûts : 90 jours",
       "windowAll": "Coûts : tout",
-      "comparison": "Comparaison",
       "instructions": "Instructions",
       "learn": "Apprendre de ses missions",
       "connectors": "Connecteurs"
@@ -26,7 +25,6 @@
       "skills": "Skills · {n}",
       "documents": "Documents · {n}",
       "costs": "Coûts",
-      "comparison": "Comparaison · {n}",
       "instructions": "Instructions",
       "connectors": "Connecteurs · {n}",
       "toSettle": "{n} à régler"
@@ -38,7 +36,6 @@
       "skills": "ceux installés sur l'agent, leur usage, et le catalogue des bibliothèques de l'instance",
       "documents": "les documents que l'agent garde : les consulter, les éditer, l'interroger",
       "costs": "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution",
-      "comparison": "les agents de chacun de ses postes, comparés sur les missions du poste",
       "instructions": "ce qu'est l'agent, ajouté au prompt système de Claude Code",
       "connectors": "ses connecteurs MCP, leur état et leur dernier run"
     },
@@ -52,11 +49,6 @@
       "d30": "30 jours",
       "d90": "90 jours",
       "all": "Tout"
-    },
-    "outcome": {
-      "success": "{n} réussie | {n} réussies",
-      "failure": "{n} échouée | {n} échouées",
-      "other": "{n} {outcome}"
     },
     "skill": {
       "never": "jamais utilisé",
@@ -91,12 +83,8 @@
     },
     "col": {
       "agent": "Agent",
-      "share": "Part",
       "assignments": "Missions",
-      "outcome": "Issue",
       "meanCost": "Coût moyen",
-      "meanDuration": "Durée moyenne",
-      "interventions": "Interventions du Directeur",
       "delegated": "Agent délégué",
       "delegations": "Délégations",
       "cost": "Coût",
@@ -110,12 +98,6 @@
       "since": "Depuis",
       "sessionShort": "Session",
       "sessionHint": "Une mission travaille dans une session Claude Code. Quand le contexte de la session atteint son seuil, la mission continue dans une session neuve et les précédentes sont archivées. Le lien ouvre la session en cours."
-    },
-    "comparison": {
-      "unreadable": "Impossible de lire la comparaison de cet agent.",
-      "thisAgent": "cet agent",
-      "finished": "dont {n} finie(s)",
-      "over": "sur {n}"
     },
     "costs": {
       "empty": "Aucune session n'a commencé dans cette fenêtre.",
@@ -257,7 +239,6 @@
       "undeclared": "Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses missions restent.",
       "noAssignmentYet": "Aucune mission ne l'a encore joué.",
       "noVersion": "Pas encore de version : une version naît avec une mission.",
-      "noComparison": "Rien à comparer : il ne tient aucun poste de handler.",
       "noInstructions": "Aucune instruction : Claude Code tel qu'il est.",
       "conversation": "Conversation avec {name}",
       "discussion": "Avec le steward · à propos de {name}",

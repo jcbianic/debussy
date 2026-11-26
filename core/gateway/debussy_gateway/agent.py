@@ -11,10 +11,8 @@ GET  /assignments/{key}/persona                                  who speaks in a
 GET  /agents                                                every agent declared (the core's, the instance's) or played, each with its
                                                             assignments and what they cost: a read of files, which the console reads once
 GET  /agents/{id}                                           one agent: its identity, its assignments each with its version, its versions,
-                                                            how many posts it holds compare (`counts`):
+                                                            how many posts it holds (`counts`):
                                                             a read of its file, which the console reads once
-GET  /agents/{id}/comparisons                               the agents of each post it holds compared on the post's assignments (the work of the
-                                                            posts is read: the console reads it when its tab is shown, never polled)
 GET  /agents/{id}/costs?since=&until=&version=              what a session of it costs: mean, median, p90, histogram, the days' series,
                                                             over the last 30 days unless `since`/`until` (days) say otherwise (`since=`
                                                             empty: from the first session); the console reads it when its window changes
@@ -97,7 +95,6 @@ from pydantic import BaseModel
 
 from debussy.agent import (
     AgentAssignments,
-    AgentComparisons,
     AgentCosts,
     AgentDetail,
     AgentListing,
@@ -229,10 +226,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         id: str, among: str = "own", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)
     ) -> AgentAssignments:
         return bricks().assignments.agent_assignments(id, among, limit, offset)
-
-    @r.get("/agents/{id}/comparisons", response_model=AgentComparisons)
-    def agent_comparisons(id: str) -> AgentComparisons:
-        return bricks().assignments.compared(id)
 
     @r.get("/agents/{id}/costs", response_model=AgentCosts)
     def agent_costs(id: str, since: str | None = None, until: str | None = None, version: int | None = Query(None, ge=1)) -> AgentCosts:

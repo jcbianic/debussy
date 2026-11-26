@@ -798,109 +798,6 @@ def test_an_owner_that_is_no_assignment_has_no_persona_and_an_assignment_there_i
     assert kind_of(lambda: world.assignments.persona("assignment:99")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-# ---- the agents of a post compared on its assignments (ADR 0042, D9)
-
-
-def post(*owners, holders=(("lead", 2, 67), ("scout", 1, 33))):
-    """A post's work as a brick above would say it: its holders, and how each owner's work ended."""
-    return agent_brick.PostWork(
-        scope="desk:1",
-        scope_name="Le guichet",
-        post="Chef du guichet",
-        function="chief",
-        holders=[agent_brick.PostHolder(agent=a, weight=w, share=s) for a, w, s in holders],
-        owners=[agent_brick.OwnerWork(owner=o, outcome=out, interventions=n) for o, out, n in owners],
-    )
-
-
-def compared(world, work, id="lead"):
-    """The comparisons of agent `id`, its posts' work given by `work`; its page counts them, without reading them."""
-    world.assignments = agent_brick.Assignments(
-        world.ledger,
-        world.sessions,
-        ids=world.registry,
-        agents=world.folder.parent / "agents",
-        works=lambda _, owners=True: [work],
-        clock=world.clock,
-    )
-    assert world.assignments.agent(id).counts.comparisons == 1
-    return world.assignments.compared(id).posts
-
-
-def worked(world, name, owner, start, end, cost, role="lead"):
-    """An assignment born at `start` whose one run ends at `end`, having cost `cost`."""
-    world.at = f"2026-11-08T{start}Z"
-    told = tell(world, name, "x", Birth(role=role, owner=owner))
-    world.at = f"2026-11-08T{end}Z"
-    world.agent.finish(told.run, cost=cost)
-    world.sessions.sweep()
-    return told
-
-
-def test_the_agents_of_a_post_compare_on_its_assignments_by_agent_and_by_version_always_with_their_number(world):
-    declare(world, "lead", 'instructions = "Tu mènes."\n')
-    worked(world, "lead-1", "ticket:1", "10:00:00", "10:10:00", 1.0)
-    declare(world, "lead", 'instructions = "Tu mènes, vite."\n')  # a new version
-    worked(world, "lead-2", "ticket:2", "11:00:00", "11:20:00", 3.0)
-    world.at = "2026-11-08T12:00:00Z"
-    tell(world, "lead-3", "x", Birth(role="lead", owner="ticket:3"))  # under way: counted, not measured
-    worked(world, "old-4", "ticket:4", "09:00:00", "09:05:00", 0.5, role="old")  # an agent the post no longer holds
-    work = post(("ticket:1", "success", 2), ("ticket:2", "failure", 0), ("ticket:3", "", 1), ("ticket:4", "success", 1))
-    [c] = compared(world, work)
-    assert (c.scope, c.scope_name, c.post, c.function) == ("desk:1", "Le guichet", "Chef du guichet", "chief")
-    rows = [(a.agent, a.weight, a.share, a.assignments, a.finished, a.outcomes, a.cost_usd, a.work_s, a.interventions) for a in c.agents]
-    assert rows == [
-        ("lead", 2, 67, 3, 2, {"failure": 1, "success": 1}, 2.0, 900, 1.0),
-        ("scout", 1, 33, 0, 0, {}, 0.0, 0, 0.0),
-        ("old", 0, 0, 1, 1, {"success": 1}, 0.5, 300, 1.0),
-    ]
-    lead = c.agents[0]
-    assert [(v.number, v.assignments, v.finished, v.outcomes, v.cost_usd, v.work_s, v.interventions) for v in lead.versions] == [
-        (2, 2, 1, {"failure": 1}, 3.0, 1200, 0.0),
-        (1, 1, 1, {"success": 1}, 1.0, 600, 2.0),
-    ]
-    assert c.agents[1].versions == [] and [v.number for v in c.agents[2].versions] == [1]
-
-
-def test_an_assignments_cost_is_its_trees_delegations_included_and_its_duration_the_time_a_run_of_its_tree_went(world):
-    world.at = "2026-11-08T10:00:00Z"
-    lead = tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
-    world.at = "2026-11-08T10:05:00Z"
-    aide = world.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:lead-1", cwd="/w")), DIRECTOR)
-    world.at = "2026-11-08T10:10:00Z"
-    world.agent.finish(lead.run, cost=0.5)
-    world.sessions.sweep()
-    world.at = "2026-11-08T10:20:00Z"
-    world.agent.finish(aide.run, cost=0.25)
-    world.sessions.sweep()  # the end of its sub-session's run wakes lead-1
-    world.at = "2026-11-08T10:25:00Z"
-    world.agent.finish(world.sessions.get("lead-1").runs[-1].id, cost=0.0)
-    world.sessions.sweep()
-    worked(world, "scout-1", "assignment:1", "10:30:00", "10:40:00", 1.0, role="scout")  # a delegation of lead-1
-    [c] = compared(world, post(("ticket:1", "success", 0)))
-    lead_row = c.agents[0]
-    assert (lead_row.agent, lead_row.assignments, lead_row.cost_usd, lead_row.work_s) == ("lead", 1, 1.75, 35 * 60)
-    assert (c.agents[1].agent, c.agents[1].assignments) == ("scout", 0)  # its delegation is lead's work, not one of the post's
-
-
-def test_a_run_still_going_counts_up_to_now_and_an_agent_without_posts_compares_nothing(world):
-    world.at = "2026-11-08T10:00:00Z"
-    tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
-    world.at = "2026-11-08T10:03:00Z"
-    [c] = compared(world, post(("ticket:1", "success", 0)))  # its owner ended while its run still goes
-    assert (c.agents[0].finished, c.agents[0].work_s) == (1, 180)
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry)
-    assert world.assignments.agent("lead").counts.comparisons == 0 and world.assignments.compared("lead").posts == []
-
-
-def test_runs_that_overlap_or_nest_count_once_in_a_duration():
-    from debussy.agent.model import worked
-
-    at = "2026-11-08T10:{}:00Z".format
-    runs = [(at("00"), at("10")), (at("02"), at("05")), (at("08"), at("12")), (at("20"), None)]
-    assert worked(runs, now=at("21")) == 13 * 60
-
-
 # ---- its place in the organisation: its department and its line (ADR 0042, D1, D7)
 
 
@@ -935,23 +832,6 @@ def test_the_agents_of_a_department_are_ordered_by_their_shown_name_then_by_id(w
     declare(world, "c", 'department = "Tech"\n')  # no name: shown by its id
     [tech] = world.assignments.agents().departments
     assert tech.agents == ["b", "d", "c", "a"]
-
-
-def test_an_assignment_that_changed_session_at_its_threshold_counts_all_its_sessions(world):
-    world.at = "2026-11-08T10:00:00Z"
-    first = tell(world, "lead-1", "x", Birth(role="lead", owner="ticket:1"))
-    world.at = "2026-11-08T10:10:00Z"
-    world.agent.usage(first.run, used=150_000, window=200_000)  # 75 %: past the instance's threshold
-    world.agent.finish(first.run, cost=1.0)
-    world.sessions.sweep()
-    world.at = "2026-11-08T10:30:00Z"
-    second = tell(world, "lead-1", "Continue.")
-    assert second.session != first.session  # the same assignment, a new session
-    world.at = "2026-11-08T10:35:00Z"
-    world.agent.finish(second.run, cost=0.5)
-    world.sessions.sweep()
-    [c] = compared(world, post(("ticket:1", "success", 0)))
-    assert (c.agents[0].assignments, c.agents[0].cost_usd, c.agents[0].work_s) == (1, 1.5, 15 * 60)
 
 
 def test_a_brief_makes_a_version(world):

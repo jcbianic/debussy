@@ -2,7 +2,7 @@
 // Orchestrator: an agent's page (ADR 0042, D10). In its rail, who it presents itself as (its face, served by the gateway, its name, its
 // personality), its permissions, its function and the posts it holds; its views, chosen in its header and kept in the URL, a
 // command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
-// delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its connectors (the MCP servers it names or receives, their state and last run, from the ledger alone: read with the page; the line to write in its file is copied by `copyLine`; ADR 0098), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), the comparison (useAgentComparisons, read once when its tab is first shown, its count carried by the page), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
+// delegations (given by its assignments, received; each leading to its current session), its versions, its instructions, its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its connectors (the MCP servers it names or receives, their state and last run, from the ledger alone: read with the page; the line to write in its file is copied by `copyLine`; ADR 0098), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then follows what the gateway opens (useAgentLearning). Read once: the gateway reads its file for
 // it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers, for any agent, « En discuter avec le steward » (his discussions about it with the instance's steward) and « Apprendre de ses missions ». It alone reads and acts (useAgent, useAgentLearning, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
@@ -46,7 +46,6 @@ const copyLine = async (text: string) => {   // the line to write in the agent's
 };
 const documents = useAgentDocuments(id, computed(() => tab.value === "documents"));
 const ask = async (text: string, path: string, files: File[]) => { talk.message.value = text; talk.files.value = files; talk.open.value = true; await talk.tell(id.value, path); };
-const comparison = useAgentComparisons(id, computed(() => tab.value === "comparison"));
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
 useCrumbName(id, () => data.value?.agent.name);   // the crumb says the agent's name, never its id
 const now = useNow();
@@ -54,7 +53,7 @@ await Promise.all([ready, missions.ready, delegations.ready]);
 useCommands(() => agentActs(showTab, () => { learning.open.value = true; }, showWindow));
 const tabs = computed(() =>
   agentTabs(
-    data.value?.counts.missions ?? 0, data.value?.counts.versions ?? 0, data.value?.counts.comparisons ?? 0,
+    data.value?.counts.missions ?? 0, data.value?.counts.versions ?? 0,
     (data.value?.counts.given ?? 0) + (data.value?.counts.received ?? 0), data.value?.agent.skills.length ?? 0, data.value?.agent.owns.length ?? 0,
     { count: data.value ? connectorCount(data.value.connectors, tongue.value) : "0", problems: data.value?.connectors.problems ?? 0 },
     tongue.value,
@@ -112,12 +111,6 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <div class="agent-costs__window"><BaseSegmented :model-value="period" :options="windows" :label="$t('agent.costs.window')" data-test="agent-cost-window" @update:model-value="showWindow" /></div>
       <AgentCosts v-if="costs.data.value" :costs="costs.data.value" />
       <BaseNotice v-else-if="costs.error.value" tone="bad" icon="i-lucide-unplug">{{ $t('agent.costs.unreadable') }}</BaseNotice>
-    </template>
-    <template v-else-if="tab === 'comparison'">
-      <AgentComparison v-if="comparison.data.value?.posts.length" :comparisons="comparison.data.value.posts" :agent="data.agent.id" />
-      <BaseEmpty v-else-if="comparison.data.value">{{ $t('agent.page.noComparison') }}</BaseEmpty>
-      <BaseNotice v-else-if="comparison.error.value" tone="bad" icon="i-lucide-unplug" data-test="agent-comparison-unreadable">{{ $t('agent.comparison.unreadable') }}</BaseNotice>
-      <AgentSkeleton v-else data-test="agent-comparison-skeleton" />
     </template>
     <template v-else>
       <BaseMarkdown v-if="data.agent.instructions" :text="data.agent.instructions" class="agent-instructions" data-test="agent-instructions" />

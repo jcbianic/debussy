@@ -23,14 +23,12 @@
   agents()                   every agent declared, by the instance, or played, or at a post, each completed, with its
                              assignments and what they cost, its department; the posts (a read of files: not for a page that polls)
   agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, how many
-                             posts it holds compare (`counts`, no comparison read: `compared` has that) (a read of the bricks above's)
+                             posts it holds (`counts`) (a read of the bricks above's)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
   skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads the
                              streams of its live runs and of those ended since the last read: never polled)
   library_usage()            the libraries, each with how many of its adopted skills a session called (reads the streams of the
                              instance's runs the first time: asked once a page, never polled)
-  compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
-                             version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
   report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
                              current session of its owner, in the name of the delegation's session; an owner with no session (one
@@ -59,7 +57,7 @@ import json
 import threading
 import tomllib
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -81,7 +79,6 @@ from debussy.agent.templates import Templates
 from debussy.agent.views import (
     AgentAssignment,
     AgentAssignments,
-    AgentComparisons,
     AgentConnectors,
     AgentCosts,
     AgentCounts,
@@ -100,8 +97,6 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
-    ComparedAgent,
-    ComparedVersion,
     ConnectorTrouble,
     ConnectorTroubles,
     CostDay,
@@ -113,7 +108,6 @@ from debussy.agent.views import (
     NewAgent,
     Owned,
     Place,
-    PostComparison,
     PostWork,
     Reach,
     Reached,
@@ -861,7 +855,6 @@ class Assignments:
             counts=AgentCounts(
                 missions=count,
                 versions=len(versions),
-                comparisons=len(self._works(id, owners=False)),
                 given=given,
                 received=received,
             ),
@@ -1029,12 +1022,6 @@ class Assignments:
         whole instance's runs (Session keeps what they called, `skill_calls`): it is asked once a page, never polled."""
         called = {words.bare(c.name) for c in self._sessions.skill_calls()}
         return self.skills.sources(called=called)
-
-    def compared(self, id: str) -> AgentComparisons:
-        """The agents of each post `id` holds compared on the post's assignments (ADR 0042, D9), the posts' work as the bricks above
-        that give them say it (`works`): what each assignment's tree cost and how long a run of it went, read here; how its owner's work
-        ended and how often the Director stepped in, theirs. Their files are read, the lock is not held for it."""
-        return AgentComparisons(posts=[self._compare(w) for w in self._works(d.checked_agent(id))])
 
     def terms(self, owner: str, role: str) -> LaunchTerms | None:
         """What the sessions `owner` holds in `role` are told at each launch: an assignment's (`assignment:<id>`, in its own role), its
@@ -1297,45 +1284,6 @@ class Assignments:
             return self.resolve(ref) if ref else ref
         except DomainError:
             return ref
-
-    def _compare(self, work: PostWork) -> PostComparison:
-        """A post's agents compared on the assignments of its owners: its holders in its order, then the agents it no longer holds
-        whose assignments are among them; each tallied, then by version (numbered among all the agent's assignments), newest first."""
-        told = {key(d.parse_owner(o.owner)): o for o in work.owners}
-        owners = [d.parse_owner(o) for o in told]
-        with self._lock:
-            held = self._store.listed(owners=owners, archived=None) if owners else []
-            played = sorted({a.entry.role for a in held})
-            theirs = {r: self._store.listed(role=r, archived=None) for r in played}
-            measured = self._store.measured([a.entry.id for a in held if a.entry.id is not None])
-        at = self._clock()
-        number = {a.entry.id: v.number for x in theirs.values() for v in d.versions(x) for a in v.assignments}
-        done: dict[str, list[d.Done]] = {}
-        for a in held:
-            cost, runs = measured.get(a.entry.id or 0, (0.0, []))
-            w = told[key(a.entry.owner)]
-            x = d.Done(a.entry.role, number[a.entry.id], cost, d.worked(runs, at), w.outcome, w.interventions)
-            done.setdefault(a.entry.role, []).append(x)
-        holders = {h.agent: h for h in work.holders}
-        agents = []
-        for id in [*holders, *(r for r in played if r not in holders)]:
-            mine = done.get(id, [])
-            h = holders.get(id)
-            versions = [
-                ComparedVersion(number=n, **asdict(d.tally([x for x in mine if x.version == n])))
-                for n in sorted({x.version for x in mine}, reverse=True)
-            ]
-            agents.append(
-                ComparedAgent(
-                    agent=id,
-                    name=self._personas().persona_names.get(id, ""),
-                    weight=h.weight if h else 0,
-                    share=h.share if h else 0,
-                    versions=versions,
-                    **asdict(d.tally(mine)),
-                )
-            )
-        return PostComparison(scope=work.scope, scope_name=work.scope_name, post=work.post, function=work.function, agents=agents)
 
     def _declarations(self, id: str, keepers: Mapping[str, Agent] | None = None) -> tuple[Agent | None, str]:
         """The agent `id` as the instance declares it (None: not there), and why the instance's file does not read. `keepers`: the

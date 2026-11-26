@@ -3,9 +3,8 @@ import assert from "node:assert/strict";
 import {
   agentPlace,
   AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, organisationPath, agentTab, agentTabQuery, agentTabs, costBars, costDays, costWindow, costWindowQuery,
-  comparedOutcomes, comparedRows, emptyLearning, toCostsQuery, toLearningRequest,
+  emptyLearning, toCostsQuery, toLearningRequest,
 } from "./assignments.ts";
-import type { ComparedAgent, PostComparison } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -24,20 +23,19 @@ test("its view is in the URL: its assignments by default, its instructions or it
   assert.equal(agentTab({ view: "versions" }), "versions");
   assert.equal(agentTab({ view: "instructions" }), "instructions");
   assert.equal(agentTab({ view: "learning" }), "assignments");   // the former view: back to the default
-  assert.equal(agentTab({ view: "comparison" }), "comparison");
   assert.equal(agentTab({ view: "delegations" }), "delegations");
   assert.equal(agentTab({ view: "autre" }), "assignments");
   assert.deepEqual(agentTabQuery("assignments"), {});
   assert.deepEqual(agentTabQuery("versions"), { view: "versions" });
-  assert.deepEqual(agentTabs(3, 2, 1, 5, 6, 7, { count: "4", problems: 0 }, FR_TONGUE).map((t) => [t.id, t.label]), [
-    ["assignments", "Missions · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["skills", "Skills · 6"], ["connectors", "Connecteurs · 4"], ["documents", "Documents · 7"], ["costs", "Coûts"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
+  assert.deepEqual(agentTabs(3, 2, 5, 6, 7, { count: "4", problems: 0 }, FR_TONGUE).map((t) => [t.id, t.label]), [
+    ["assignments", "Missions · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["skills", "Skills · 6"], ["connectors", "Connecteurs · 4"], ["documents", "Documents · 7"], ["costs", "Coûts"], ["instructions", "Instructions"],
   ]);
 });
 
 test("a command per view, each showing it, and one that opens « Apprendre de ses missions »", () => {
   assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [
     ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.skills", ["k"]], ["agent.connectors", ["n"]], ["agent.documents", ["m"]], ["agent.costs", ["c"]], ["agent.window.7", ["w 7"]], ["agent.window.30", ["w 3"]],
-    ["agent.window.90", ["w 9"]], ["agent.window.all", ["w a"]], ["agent.comparison", ["o"]], ["agent.instructions", ["i"]],
+    ["agent.window.90", ["w 9"]], ["agent.window.all", ["w a"]], ["agent.instructions", ["i"]],
     ["agent.learn", ["l"]],
   ]);
   const shown: string[] = [];
@@ -45,7 +43,6 @@ test("a command per view, each showing it, and one that opens « Apprendre de se
   acts["agent.versions"]();
   acts["agent.skills"]();
   acts["agent.documents"]();
-  acts["agent.comparison"]();
   acts["agent.instructions"]();
   acts["agent.assignments"]();
   acts["agent.learn"]();
@@ -53,7 +50,7 @@ test("a command per view, each showing it, and one that opens « Apprendre de se
   acts["agent.costs"]();
   acts["agent.window.7"]();
   acts["agent.window.all"]();
-  assert.deepEqual(shown, ["versions", "skills", "documents", "comparison", "instructions", "assignments", "learn", "delegations", "costs", "window 7", "window all"]);
+  assert.deepEqual(shown, ["versions", "skills", "documents", "instructions", "assignments", "learn", "delegations", "costs", "window 7", "window all"]);
 });
 
 test("a learning reads the assignments of its version now by default, and is sent the count only for the last ones", () => {
@@ -61,25 +58,6 @@ test("a learning reads the assignments of its version now by default, and is sen
   assert.deepEqual(toLearningRequest({ among: "last", last: 3 }), { among: "last", last: 3 });
   assert.deepEqual(toLearningRequest({ among: "all", last: 3 }), { among: "all" });
   assert.deepEqual(LEARNING_AMONG.map((a) => a.id), ["version", "last", "all"]);
-});
-
-const tally = { assignments: 2, finished: 1, outcomes: { success: 1 }, cost_usd: 1.5, work_s: 600, interventions: 1 };
-const compared = (o: Partial<ComparedAgent>): ComparedAgent => ({ agent: "satie", name: "", weight: 1, share: 50, versions: [], ...tally, ...o });
-
-test("a post's comparison is a row per agent, by its name, then one per version under it, newest first", () => {
-  const post: PostComparison = {
-    scope: "desk:1", scope_name: "Le guichet", post: "Chef du guichet", function: "handler",
-    agents: [compared({ name: "Satie", versions: [{ number: 2, ...tally }, { number: 1, ...tally, finished: 0 }] }), compared({ agent: "poulenc" })],
-  };
-  assert.deepEqual(comparedRows(post).map((r) => [r.key, r.label, r.version, r.share, r.finished]), [
-    ["satie", "Satie", 0, 50, 1], ["satie-v2", "v2", 2, 50, 1], ["satie-v1", "v1", 1, 50, 0], ["poulenc", "poulenc", 0, 50, 1],
-  ]);
-});
-
-test("the outcomes are said in words, an unknown one as it is", () => {
-  assert.equal(comparedOutcomes({ success: 2, failure: 1 }, FR_TONGUE), "2 réussies · 1 échouée");
-  assert.equal(comparedOutcomes({ abandon: 1 }, FR_TONGUE), "1 abandon");
-  assert.equal(comparedOutcomes({}, FR_TONGUE), "—");
 });
 
 test("the window of the costs is in the URL, 30 days when none; the gateway is asked the first day, or none, or all", () => {
@@ -112,7 +90,7 @@ test("a conversation's place is « instance » for the Director's own, the name 
 });
 
 test("the Connecteurs tab warns, for sight and for screen readers, only when something is to settle", () => {
-  const tab = (problems: number) => agentTabs(0, 0, 0, 0, 0, 0, { count: "compte", problems }, FR_TONGUE).find((t) => t.id === "connectors")!;
+  const tab = (problems: number) => agentTabs(0, 0, 0, 0, 0, { count: "compte", problems }, FR_TONGUE).find((t) => t.id === "connectors")!;
   assert.equal(tab(0).alert, undefined);
   assert.equal(tab(2).alert, "2 à régler");
   assert.equal(tab(0).label, "Connecteurs · compte");
