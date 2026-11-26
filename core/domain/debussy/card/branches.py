@@ -1,13 +1,13 @@
 """branches: on what the diff of a card is read, repository by repository, pure (ADR 0099). The one place that says which head and which
 base a clone is asked for, and what a read that found less than that says.
 
-    wanted(card, clones)   the `Want` of each clone `(repository, default, path)`: the head `card-<n>` by prefix against the remote's
-                           default branch, both from the `default`
+    wanted(card, clones, declared)   the `Want` of each clone `(repository, default, path)`: the head and base the card declares for it,
+                           by exact name, else the head `card-<n>` by prefix against the remote's default branch
     said(want, read)       the `DiffSource` of a clone read: what was compared, what is missing and where it was looked for"""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -30,12 +30,27 @@ class Want:
     base_from: Source
 
 
-def wanted(card: int, clones: Sequence[tuple[str, bool, str]]) -> list[Want]:
-    """What to ask of each clone `(repository id, whether it is the default one, its path)`, in the order given."""
-    return [
-        Want(repo, "" if default else repo, path, Ref(d.branch(card), prefix=True), Ref(), "default", "default")
-        for repo, default, path in clones
-    ]
+def wanted(
+    card: int, clones: Sequence[tuple[str, bool, str]], declared: Mapping[str, tuple[str, str]] | None = None
+) -> list[Want]:
+    """What to ask of each clone `(repository id, whether it is the default one, its path)`, in the order given. For each field the
+    strongest source wins: the card's declaration of the repository (`declared`: its id to `(head, base)`, an empty base undeclared),
+    which is looked for by its exact name, else the default."""
+    out = []
+    for repo, default, path in clones:
+        head, base = (declared or {}).get(repo, ("", ""))
+        out.append(
+            Want(
+                repo,
+                "" if default else repo,
+                path,
+                Ref(head) if head else Ref(d.branch(card), prefix=True),
+                Ref(base) if base else Ref(),
+                "declared" if head else "default",
+                "declared" if base else "default",
+            )
+        )
+    return out
 
 
 def said(w: Want, read: BranchChanges) -> DiffSource:

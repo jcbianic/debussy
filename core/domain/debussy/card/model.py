@@ -63,6 +63,7 @@ type EntryKind = Literal[
     "measured",
     "watch",
     "staged",
+    "branch",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -194,6 +195,25 @@ def branch(card: int) -> str:
 def handler(card: int) -> str:
     """The name of a card's handler."""
     return f"card-{card}"
+
+
+REF_MAX = 200  # a branch name a card declares
+
+
+def checked_ref(name: str) -> str:
+    """A branch name a card declares, trimmed, or refused: one line, no space or control character, no `..`, no leading `-`, no trailing
+    `/`, `REF_MAX` characters at most. It is only ever compared with the clone's list of refs, never given to git."""
+    name = name.strip()
+    if (
+        not name
+        or len(name) > REF_MAX
+        or name.startswith("-")
+        or name.endswith("/")
+        or ".." in name
+        or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in name)
+    ):
+        raise invalid("BRANCH", f"nom de branche invalide : {name[:40]!r} (une ligne, sans espace, ni `..`, ni `-` en tête, {REF_MAX} caractères au plus)")
+    return name
 
 
 def checked_progress(text: str) -> str:

@@ -117,6 +117,7 @@ ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, whi
     "closing": "closes",
     "comment": "says",
     "staged": "hands",
+    "branch": "edits",
 }
 TRACES = ("artifact", "progress")  # the kinds of line that are traces: a deposit, a word on where the card is
 
@@ -456,6 +457,17 @@ def _timed(m: ms.Measure) -> list[MeasureFigure]:
 
 def _figures(named: Mapping[str, int | float]) -> list[MeasureFigure]:
     return [MeasureFigure(name=n, value=v) for n, v in named.items()]
+
+
+def branch_declared(card: int, at: str, actor: Caller, repository: str, head: str, base: str, state: str) -> Entry:
+    """The line a card's declaration of a repository's head and base is (its kind: `branch`), `repository : base ← head`."""
+    text = f"{repository or 'dépôt'} : {base or 'base non déclarée'} ← {head}"
+    return Entry(owner(card), at, actor, "branch", text, data={"repository": repository, "head": head, "base": base}, state=state)
+
+
+def declared(lines: Iterable[Entry]) -> dict[str, tuple[str, str]]:
+    """The head and base each repository was declared, by its id: the last `branch` line of a repository wins, whole."""
+    return {e.data["repository"]: (e.data["head"], e.data["base"]) for e in lines if e.kind == "branch" and "head" in e.data}
 
 
 def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str, files: Sequence[str] = ()) -> Entry:

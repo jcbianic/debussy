@@ -345,6 +345,15 @@ class ReviewComment(BaseModel):
     end_line: int | None = Field(default=None, ge=1)
 
 
+class Branch(BaseModel):
+    """What a card declares of one repository's diff (ADR 0099): the `head` it is read on, the `base` it is compared with (empty: the
+    repository's default branch, not declared), and the repository's id (empty: the default one). A name is a branch's exact name."""
+
+    head: str
+    base: str = ""
+    repository: str = ""
+
+
 class Reviewed(View):
     """A review written in the journal (`count` comments), and what telling the card's handler came to, once for all of them
     (as `Answered`)."""
@@ -879,6 +888,13 @@ class CardDiff(View):
     branch: str = ""
     files: list[CardChange] = []
     sources: list[DiffSource] = []  # one per repository read: what it was read on and what, if anything, is missing
+
+
+class Branched(View):
+    """A declaration written in the journal (`line`) and how its repository is read now (`source`, as `CardDiff.sources` says it)."""
+
+    line: JournalLine
+    source: DiffSource
 
 
 class SessionHome(View):
