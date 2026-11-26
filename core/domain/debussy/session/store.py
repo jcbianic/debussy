@@ -538,8 +538,10 @@ class SessionStore:
             "SELECT s.id, s.name, s.owner_kind, s.owner_ref, s.role, s.status, s.started_at, s.ended_at, s.archived_at IS NOT NULL,"
             " r.result, r.missing, r.status, r.rate_limits, r.ended_at,"
             " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
-            " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending')"
+            " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
+            " h.sender_kind, h.sender_ref"
             " FROM sessions s LEFT JOIN runs r ON r.session_id = s.id AND r.n = (SELECT MAX(x.n) FROM runs x WHERE x.session_id = s.id)"
+            " LEFT JOIN messages h ON h.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered')"
             " WHERE s.id IN (SELECT value FROM json_each(?))",
             (json.dumps(found),),
         ).fetchall()
@@ -562,6 +564,7 @@ class SessionStore:
                 failure=r[9] if r[10] else "",
                 cut_at=(r[13] or "") if cut_by_quota(r[11] or "", r[12] or "", r[10] or "") else "",
                 said="" if r[10] else clipped_title(r[9] or "", SAID_MAX),
+                heard=party_key(Owner(r[16], r[17])) if r[16] else "",
             )
             for r in rows
         ]

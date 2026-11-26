@@ -8,9 +8,11 @@ import pytest
 
 from conftest import World
 from debussy.card import NewCard
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import instant, stamp
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Archive
+from debussy.session import Tell
 
 HEAD = """
 [board]
@@ -191,3 +193,46 @@ def test_a_steward_holds_its_post_by_the_thread_it_was_born_with_never_by_its_na
     from debussy.board import post_of
 
     assert (post_of("task:2"), post_of("stage:review"), post_of("steward"), post_of("")) == ("watch", "stage:review", None, None)
+
+
+def landed(w):
+    """A card entering `landing`: its stage steward is born and told by the engine, then ends its run on a sentence."""
+    w.define("veille", HEAD + STATES)
+    c = str(w.cards.create(NewCard(title="Une", board="veille")).id)
+    w.cards.set_state(c, "landing")
+    w.at = moved(w.at, 5 * 3600)
+    w.cards.sweep()
+    return c, w.cards.stewards("veille").stewards[0].agents[0].current.id
+
+
+def end_run(w, session, said="Voilà, je vous attends."):
+    w.agent.finish(w.sessions.get(session).runs[-1].id, result=said)
+    w.sessions.sweep()
+
+
+def stage(w):
+    return next(m for m in w.cards.stewards("veille").stewards if m.id == "stage:landing")
+
+
+def test_a_stage_steward_awaits_the_director_only_once_it_spoke_last_to_him(world):
+    _, lander = landed(world)
+    assert stage(world).awaits is False  # running: it works on what the engine told it
+    end_run(world, lander)
+    assert stage(world).awaits is False  # its run ended on a sentence, but to the engine: nobody awaited
+    world.sessions.tell(Tell(name="stage-veille-landing", text="Une page."), DIRECTOR)
+    assert stage(world).awaits is False  # the Director's word waits for its place, or it works on it
+    end_run(world, lander, "Reçu, une page.")
+    assert stage(world).awaits is True  # the last word is its own, in an exchange the Director opened
+    world.sessions.tell(Tell(name="stage-veille-landing", text="Merci."), DIRECTOR)
+    assert stage(world).awaits is False
+
+
+def test_what_a_steward_awaits_in_conversation_counts_for_no_card(world):
+    c, lander = landed(world)
+    end_run(world, lander)
+    before = world.cards.counts()
+    world.sessions.tell(Tell(name="stage-veille-landing", text="Une page."), DIRECTOR)
+    end_run(world, lander, "Reçu.")
+    assert stage(world).awaits is True
+    assert world.cards.counts() == before and world.cards.awaiting().cards == []
+    assert world.cards.get(c).activity.word != "asks"

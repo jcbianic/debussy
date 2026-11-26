@@ -1322,6 +1322,9 @@ class StewardState(View):
     agents: list[AssignmentView] = []  # its assignments, the newest first, each with its current session
     status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
     off_since: str = ""
+    awaits: bool = (
+        False  # its current session spoke last in an exchange the Director opened: he is awaited, whatever the cards say (no `asks`)
+    )
     in_charge: int = 0  # the cards told to it
     cost_usd: float = 0.0  # what all its assignments cost, its reliefs' included
     held: int = 0  # the notices a suspended post holds back: the cards due, told when it is on again (0 when it is on)

@@ -1,7 +1,7 @@
 """`Sessions.states`: what a brick above reads of many sessions at once (their status, their messages, their trees), in one read,
 whatever their number, and the same as `find` says of them."""
 
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import LaunchTerms, SessionState, Start, Tell
 
 
@@ -93,3 +93,26 @@ def test_a_run_that_failed_for_want_of_a_tool_says_nothing(world):
     world.sessions.sweep()
     got = world.sessions.states([told.session])[told.session]
     assert got.failure and got.said == "" and got.awaits is False
+
+
+def test_a_session_hears_the_sender_of_the_last_message_delivered_to_it(world):
+    told = world.sessions.tell(Tell(name="s", text="x", owner="ticket:1", role="lead", start=Start(cwd="/w")), DIRECTOR)
+    assert world.sessions.states([told.session])[told.session].heard == "director"
+    world.agent.finish(told.run)
+    world.sessions.sweep()
+    other = Caller("session", make(world, "other", "ticket:2").id)
+    again = world.sessions.tell(Tell(name="s", text="et moi"), other)
+    world.sessions.sweep()
+    assert again.outcome in ("queued", "resumed", "started")
+    assert world.sessions.states([told.session])[told.session].heard == other.ref
+
+
+def test_a_message_that_waits_is_not_yet_heard(world):
+    told = world.sessions.tell(Tell(name="s", text="x", owner="ticket:1", role="lead", start=Start(cwd="/w")), DIRECTOR)
+    world.agent.finish(told.run)
+    world.sessions.sweep()
+    other = Caller("session", make(world, "other", "ticket:2").id)
+    for name in "abcd":  # no place for a run: the message waits
+        world.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+    world.sessions.tell(Tell(name="s", text="en attente"), other)
+    assert world.sessions.states([told.session])[told.session].heard == "director"

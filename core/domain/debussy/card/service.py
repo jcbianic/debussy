@@ -2460,6 +2460,9 @@ class Cards:
         now = self._clock()  # what is due is judged as the pass judges it (`Pass.watch`): its instant passed
         keeps = {w.id for ws in keeping.values() for w in ws if not w.asks}  # kept, its stop not yet the Director's
         known = self._agents.agent_names({h.agent for m in declared for h in m.post.agents})
+        states = self._sessions.states(  # the session each steward plays on now, read once, the lock released
+            {a.current.id for m in declared for a in theirs.get(f"stage:{m.state}" if m.state else "watch", []) if a.current}
+        )
         out = []
         for m in declared:
             key = f"stage:{m.state}" if m.state else "watch"
@@ -2514,6 +2517,7 @@ class Cards:
                     agents=agents,
                     status="off" if suspended else d.steward_status(agents),
                     off_since=off.get(key, ""),
+                    awaits=d.awaits_director(states.get(cur.id) if (cur := next((a.current for a in agents if a.current), None)) else None),
                     in_charge=sum(x.told for x in found),
                     cost_usd=round(sum(a.cost_usd for a in agents), 4),
                     held=sum(not x.told for x in found) if suspended else 0,
