@@ -7,7 +7,7 @@ import json
 import pytest
 
 from debussy.card import NewCard
-from debussy.card.model import HANDLED, Notice, reliefs, stage_way
+from debussy.card.model import HANDLED, Notice, reliefs, stage_outcome, stage_way
 
 TEMPO = """
 [board]
@@ -157,6 +157,13 @@ STATES = ["a", "s", "z"]
 
 def test_the_way_is_forward_back_or_unknown():
     assert [stage_way(STATES, "s", t) for t in ("z", "a", "gone", "", "s")] == ["forward", "back", "", "", ""]
+
+
+def test_a_move_in_the_second_of_the_entry_that_came_before_it_is_not_the_way_out():
+    # A card created and moved at once: the stamps have the second's resolution, the entry and the move before it carry the same one.
+    moves = [("10:00:00", "todo"), ("10:00:00", "landing")]
+    assert stage_outcome("landing", "10:00:00", moves) == ("still", "", "")
+    assert stage_outcome("landing", "10:00:00", [*moves, ("10:00:00", "done")]) == ("left", "done", "10:00:00")
 
 
 def test_a_card_crosses_a_chain_of_three_reliefs_and_leaves_in_the_second():

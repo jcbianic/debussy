@@ -407,8 +407,11 @@ def task_outcome(said: str, current: str | None, asked: bool) -> Literal["lifted
 
 def stage_outcome(state: str, entered: str, moves: Sequence[tuple[str, str]]) -> tuple[Literal["left", "still"], str, str]:
     """Whether a card told to the steward of `state` at its entry (`entered`) left it, to which state and when: read from the card's
-    moves, each (when, state entered), in order. The first move after that entry is the way out; none: still there, nothing to say."""
-    after = [m for m in moves if m[0] > entered or (m[0] == entered and m[1] != state)]
+    moves, each (when, state entered), in order. The first move after that entry is the way out; none: still there, nothing to say. The
+    entry is found by its own move when the card has it, as stamps have the second's resolution: a move of the same second that came
+    before it is not a way out."""
+    own = max((i for i, m in enumerate(moves) if m == (entered, state)), default=-1)
+    after = list(moves[own + 1 :]) if own >= 0 else [m for m in moves if m[0] > entered or (m[0] == entered and m[1] != state)]
     return ("left", after[0][1], after[0][0]) if after else ("still", "", "")
 
 
