@@ -104,10 +104,10 @@ class ArtifactTypeView(View):
     axes: dict[str, list[str]] = {}  # captures: each axis its board declares, with its values; empty: none
     default: dict[str, str] = {}  # captures: the value a capture takes on an axis when it names none; an axis left out: its first value
     skill: str = ""  # the recipe: the skill that knows how to produce and deposit this type (empty: none)
-    run: list[str] = []  # server: the command its launch runs, split; empty for any other form
-    cwd: str = ""  # server: the folder of the repository it runs in; empty: the root
-    repository: str = ""  # server: the id of the board's repository it runs in; empty: the default one
-    recipe: str = ""  # server: the id of the recipe it takes its command from (ADR 0098); empty: its flat keys, the former form
+    run: list[str] = []  # server, or the recipe of captures or a file: the command its launch runs, split; empty for any other form
+    cwd: str = ""  # server or its recipe: the folder of the repository it runs in; empty: the root
+    repository: str = ""  # server or its recipe: the id of the board's repository it runs in; empty: the default one
+    recipe: str = ""  # the id of the recipe it takes its command from (ADR 0099); empty: none, or a server's flat keys, the former form
     ready: int = 0  # server: the seconds its launch has to answer; 0: the default
 
     @classmethod

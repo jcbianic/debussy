@@ -72,7 +72,7 @@ class TestStep:
 class Recipe:
     """A command the board names once (`[[recipes]]`, ADR 0098) and its artifact types cite by `recipe =`: `argv`, split like a shell
     would and run without one, in `cwd` of the work folder of `repository` (empty: the default one); `ready`, the seconds a server
-    it launches has to answer (0: the Chantier's default)."""
+    it launches has to answer (0: the Chantier's default). A recipe that a captures or a file cites has `{out}` in `argv`."""
 
     id: str
     label: str
@@ -80,6 +80,7 @@ class Recipe:
     cwd: str = ""
     repository: str = ""
     ready: int = 0
+    skill: str = ""  # the skill that knows the recipe: the `skill` of the artifact types that cite it
 
 
 @dataclass(frozen=True)

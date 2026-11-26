@@ -236,6 +236,7 @@ class RecipeView(View):
     cwd: str = ""
     repository: str = ""
     ready: int = 0
+    skill: str = ""
     cited_by: list[RecipeUse] = []
 
     @classmethod
@@ -247,6 +248,7 @@ class RecipeView(View):
             cwd=r.cwd,
             repository=r.repository,
             ready=r.ready,
+            skill=r.skill,
             cited_by=[
                 RecipeUse(type=t.id, type_label=t.label, artifact=a.id, artifact_label=a.label)
                 for t in x.cards.types

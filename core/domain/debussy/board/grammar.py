@@ -110,8 +110,11 @@ whose grammar is this module's:
     # launches the dev server on the card's worktree from the page of the artifact, looks at it in a tab, stops it. It cites a recipe
     # of the board (ADR 0098), which says what runs:
     # recipe = "apercu"                                 # required: the id of a [[recipes]] table; its command, folder, repository and delay
-    # `recipe` is refused on any other form, and combined with `run`, `cwd` or `repository`. Those three keys, written on the server
-    # itself, are the former form: still read for a version, and said (`Former`).
+    # `recipe` is refused on any other form but captures and file, and combined with `run`, `cwd` or `repository`. Those three keys,
+    # written on the server itself, are the former form: still read for a version, and said (`Former`).
+    # A captures or a file cites a recipe too, which produces its files: `{out}` in its command, a word or inside one, is the folder it
+    # leaves them in (ADR 0099); a recipe a server cites has none, and one cited by both is refused. Its `skill` becomes the type's, and
+    # the type then declares none of its own.
 
     [[recipes]]                         # optional: the commands the board names once, which its artifact types cite (ADR 0098); each is cited
     id = "apercu"                       # a word
@@ -121,7 +124,9 @@ whose grammar is this module's:
                                         # Debussy asks of the OS (also in PORT): listen on 127.0.0.1:{port}
     cwd = "web"                         # optional: a folder of the repository, relative to its root, never above it
     repository = "api"                  # optional: the id of one of the board's [[repositories]] (default: the default one)
-    ready = "3m"                        # optional: how long a server has to answer on its port, 1m to 30m (default: 60 s)
+    ready = "3m"                        # optional: how long a server has to answer on its port, 1m to 30m (default: 60 s); refused when
+                                        # no server cites the recipe
+    skill = "demo"                      # optional: the name of the skill that knows the recipe, the `skill` of the types that cite it
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -563,7 +568,8 @@ label = "Carte"
 
 FLAT_KEYS = ("run", "cwd", "repository")  # a server's former keys (ADR 0097), now its recipe's (ADR 0098)
 SERVER_KEYS = (*FLAT_KEYS, "recipe")  # an artifact's keys that only the form `server` takes
-RECIPE_KEYS = {"id", "label", "run", "cwd", "repository", "ready"}
+RECIPE_KEYS = {"id", "label", "run", "cwd", "repository", "ready", "skill"}
+RECIPE_FORMS = ("server", "captures", "file")  # the forms that cite a recipe: the first launches it, the others give it `{out}`
 READY_MAX = 30  # minutes: the longest a recipe's server may take to answer
 
 
@@ -579,6 +585,7 @@ class _Reader:
             str, tuple[int, Recipe]
         ] = {}  # the board's `[[recipes]]` by id, each with its place in the file, read before its types
         self.cited: set[str] = set()  # the recipes its artifact types have cited
+        self.served: set[str] = set()  # those of them that a `server` cites: the only ones with a delay to answer in
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
         self.decision_ids: set[str] = set()
         self.paths: dict[str, tuple[Any, Any, str]] = {}  # a type's raw `states` and `from`, and its place, read once the states are
@@ -642,6 +649,10 @@ class _Reader:
         self.repository_ids = {r.id for r in repositories}
         recipes = self.read_recipes(data.get("recipes", []))
         cards = self.cycle(name, data)
+        if late := [i for i, r in enumerate(recipes) if r.ready and r.id not in self.served]:
+            raise self.bad(
+                f"recipes[{late[0]}].ready", "ready est le délai d'un serveur pour répondre : aucun server ne cite cette recette"
+            )
         if unused := [i for i, r in enumerate(recipes) if r.id not in self.cited]:
             raise self.bad(
                 f"recipes[{unused[0]}]", f"la recette {recipes[unused[0]].id!r} n'est citée par aucun type d'artefact (recipe = \"…\")"
@@ -697,6 +708,7 @@ class _Reader:
                     self.directory(x.get("cwd", ""), f"{at}.cwd"),
                     self.known_repository(x.get("repository", ""), f"{at}.repository"),
                     ready,
+                    self.word(x["skill"], f"{at}.skill") if "skill" in x else "",
                 )
             )
         self.unique([r.id for r in found], "recipes")
@@ -1303,9 +1315,19 @@ class _Reader:
         if axes and form != "captures":
             raise self.bad(f"{at}.axes", "des axes ne se déclarent que sur un artefact de forme captures")
         default = self.default(a["default"], axes, f"{at}.default") if "default" in a else ()
-        if form != "server" and (own := [k for k in SERVER_KEYS if k in a]):
+        if form != "server" and (own := [k for k in FLAT_KEYS if k in a]):
             raise self.bad(f"{at}.{own[0]}", f"{own[0]} ne se déclare que sur un artefact de forme server")
-        run, cwd, repository, ready, recipe = self.server(a, at) if form == "server" else ((), "", "", 0, "")
+        if "recipe" in a and form not in RECIPE_FORMS:
+            raise self.bad(f"{at}.recipe", "une recette se cite depuis server, captures ou file")
+        if "recipe" in a and "skill" in a:
+            raise self.bad(f"{at}.skill", "une seule source : le skill de la recette")
+        run: tuple[str, ...] = ()
+        cwd, repository, ready, recipe = "", "", 0, ""
+        if form == "server":
+            run, cwd, repository, ready, recipe = self.server(a, at)
+        elif "recipe" in a:
+            run, cwd, repository, ready, recipe = self.cite(a, at, produces=True)
+        skill = self.word(a["skill"], f"{at}.skill") if "skill" in a else self.recipes[recipe][1].skill if recipe else ""
         return ArtifactType(
             id,
             self.label(a.get("label"), id, f"{at}.label"),
@@ -1316,7 +1338,7 @@ class _Reader:
             description=description,
             axes=axes,
             default=default,
-            skill=self.word(a["skill"], f"{at}.skill") if "skill" in a else "",
+            skill=skill,
             run=run,
             cwd=cwd,
             repository=repository,
@@ -1334,11 +1356,22 @@ class _Reader:
             return self.argv(a.get("run"), f"{at}.run", "un serveur"), self.directory(a.get("cwd", ""), f"{at}.cwd"), repository, 0, ""
         if flat := [k for k in FLAT_KEYS if k in a]:
             raise self.bad(f"{at}.{flat[0]}", f"{flat[0]} et recipe à la fois : la recette porte la commande, le dossier et le dépôt")
+        found = self.cite(a, at, produces=False)
+        self.served.add(found[4])
+        return found
+
+    def cite(self, a: dict[str, Any], at: str, produces: bool) -> tuple[tuple[str, ...], str, str, int, str]:
+        """The recipe an artifact cites, resolved. A recipe that produces files (cited by captures or a file) has `{out}` in its command, one
+        that a server launches has none: a recipe cited by both is refused where the second cites it."""
         word = self.word(a["recipe"], f"{at}.recipe")
         if word not in self.recipes:
             raise self.bad(f"{at}.recipe", f"une recette du board ([[recipes]]), pas {word!r} : {', '.join(self.recipes) or 'aucune'}")
         i, r = self.recipes[word]
-        if any("{out}" in w for w in r.argv):
+        if produces and not any("{out}" in w for w in r.argv):
+            raise self.bad(
+                f"recipes[{i}].run", "une recette citée par captures ou file dit où elle dépose ses fichiers : {out} dans sa commande"
+            )
+        if not produces and any("{out}" in w for w in r.argv):
             raise self.bad(f"recipes[{i}].run", "{out} est le dossier d'une recette qui produit des fichiers : un serveur n'en dépose pas")
         self.cited.add(word)
         return r.argv, r.cwd, r.repository, r.ready, word

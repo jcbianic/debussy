@@ -1830,7 +1830,7 @@ def test_one_recipe_cited_by_two_types_gives_both_the_same_command():
         (RECIPE + RECIPE + CITING, "recipes"),  # two at one id
         (RECIPE.replace("cwd", "dir") + CITING, "recipes[0].dir"),  # an unknown key
         (RECIPE + RECIPE.replace("apercu", "autre") + CITING, "recipes[1]"),  # nobody cites it
-        (RECIPE + CITING.replace("server", "file"), "types[0].artifacts[0].recipe"),  # not on another form
+        (RECIPE + CITING.replace("server", "link"), "types[0].artifacts[0].recipe"),  # not on a form that cites none
         (RECIPE + CITING + 'run = "make"\n', "types[0].artifacts[0].run"),  # a recipe and flat keys
         (RECIPE + CITING + 'cwd = "web"\n', "types[0].artifacts[0].cwd"),
         (RECIPE + CITING + 'repository = ""\n', "types[0].artifacts[0].repository"),
@@ -1857,3 +1857,59 @@ def test_a_server_with_flat_keys_is_still_read_and_said_former():
         "types[0].artifacts[0].run is now `recipe`",
         "types[0].artifacts[0].cwd is now `recipe`",
     ]
+
+
+# ---- the recipe of captures and files (ADR 0099): `{out}` is where they leave what they produce
+
+SHOTS = (
+    '[[recipes]]\nid = "parcours"\nlabel = "Parcours réel (e2e)"\nrun = "env E2E_SHOTS={out} pnpm e2e"\ncwd = "core/console"\n'
+    'skill = "demo"\n'
+)
+CAPTURING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "demo"\nform = "captures"\nrecipe = "parcours"\n'
+
+
+def test_captures_cite_a_recipe_with_out_and_take_its_command_and_skill():
+    d = grammar.parse(minimal(SHOTS + CAPTURING))
+    a = d.cards.types[0].artifacts[0]
+    assert (a.recipe, a.run, a.cwd, a.skill, a.ready) == ("parcours", ("env", "E2E_SHOTS={out}", "pnpm", "e2e"), "core/console", "demo", 0)
+    assert d.recipes[0].skill == "demo"
+
+
+def test_a_file_type_cites_a_recipe_with_out():
+    d = grammar.parse(minimal(SHOTS + CAPTURING.replace("captures", "file")))
+    assert d.cards.types[0].artifacts[0].recipe == "parcours"
+
+
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        (SHOTS.replace("E2E_SHOTS={out}", "E2E_SHOTS=x") + CAPTURING, "recipes[0].run"),  # no {out}
+        (SHOTS + CAPTURING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "parcours"\n', "recipes[0].run"),  # both
+        (SHOTS + 'ready = "3m"\n' + CAPTURING, "recipes[0].ready"),  # ready, no server
+        (SHOTS + CAPTURING.replace("captures", "questionnaire"), "types[0].artifacts[0].recipe"),
+        (SHOTS + CAPTURING.replace("captures", "link"), "types[0].artifacts[0].recipe"),
+        (SHOTS + CAPTURING.replace("captures", "prototype"), "types[0].artifacts[0].recipe"),
+        (SHOTS + CAPTURING.replace("captures", "dag"), "types[0].artifacts[0].recipe"),
+        (SHOTS + CAPTURING + 'skill = "other"\n', "types[0].artifacts[0].skill"),  # one source
+        (SHOTS.replace('skill = "demo"', 'skill = "a b"') + CAPTURING, "recipes[0].skill"),
+    ],
+)
+def test_a_recipe_of_captures_or_files_out_of_the_grammar_is_refused_with_its_place(text, place):
+    assert place in refused(minimal(text))
+
+
+def test_a_recipe_cited_by_a_server_and_by_captures_is_refused_saying_why():
+    both = SHOTS + CAPTURING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "parcours"\n'
+    assert "{out}" in refused(minimal(both))
+
+
+def test_the_card_type_text_says_the_recipe_of_an_artifact():
+    d = grammar.parse(minimal(SHOTS + CAPTURING))
+    text = prompts.card_type(d.cards.types[0], d.recipes)
+    assert "Recette `parcours` « Parcours réel (e2e) » : `env E2E_SHOTS={out} pnpm e2e`, dans `core/console`" in text
+    assert "charge le skill `demo`" in text
+
+
+def test_captures_that_cite_a_recipe_are_still_deposited_by_hand():
+    d = grammar.parse(minimal(SHOTS + CAPTURING))
+    assert d.cards.types[0].artifacts[0].form == "captures"  # nothing in the grammar forbids a deposit yet (T3 does)

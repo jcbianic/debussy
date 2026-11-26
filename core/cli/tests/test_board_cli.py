@@ -874,3 +874,15 @@ def test_show_lists_each_recipe_with_who_cites_it_and_says_a_flat_server_former(
     assert "recipe apercu « Aperçu »: node preview.mjs --port {port} (core/console), ready 3m; cited by work/apercu" in shown
     assert "recipe plain « plain »: make serve; cited by work/site" in shown
     assert "to migrate: types[0].artifacts[3].run is now `recipe`" in shown
+
+
+def test_show_card_type_says_the_recipe_of_an_artifact(world, cli):
+    world.define(
+        "rec",
+        '[board]\nname = "R"\n[[states]]\nid = "todo"\n[[recipes]]\nid = "parcours"\nlabel = "Parcours"\n'
+        'run = "env E2E_SHOTS={out} pnpm e2e"\ncwd = "core/console"\nskill = "demo"\n'
+        '[[types]]\nid = "work"\n[[types.artifacts]]\nid = "demo"\nform = "captures"\nrecipe = "parcours"\n',
+    )
+    out = cli("board", "show", "--id", "rec", "--card-type", "work").output
+    assert "Recette `parcours` « Parcours » : `env E2E_SHOTS={out} pnpm e2e`, dans `core/console`" in out
+    assert "charge le skill `demo`" in out
