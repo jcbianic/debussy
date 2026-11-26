@@ -355,9 +355,7 @@ class AssignmentStore:
         born_of: Sequence[tuple[str, str]] = (),
     ) -> int:
         """How many match, exactly. Without `archived` (which reads the sessions) only the table is read, no row loaded."""
-        sql, args = self._where(
-            owner=owner, role=role, archived=archived, delegation=delegation, given_by=given_by, born_of=born_of
-        )
+        sql, args = self._where(owner=owner, role=role, archived=archived, delegation=delegation, given_by=given_by, born_of=born_of)
         source = "assignments" if archived is None else f"({_LISTED})"
         return int(self._db.execute(f"SELECT COUNT(*) FROM {source} x{sql}", args).fetchone()[0])
 
@@ -520,7 +518,9 @@ class AssignmentStore:
             terms.append("x.owner_kind = 'assignment' AND x.owner_ref IN (SELECT CAST(g.id AS TEXT) FROM assignments g WHERE g.role = ?)")
             args.append(given_by)
         if born_of:
-            terms.append(f"(x.agent, x.args) IN {_PAIRS}")  # the `(agent, args)` a version is made of (one version may have several spellings)
+            terms.append(
+                f"(x.agent, x.args) IN {_PAIRS}"
+            )  # the `(agent, args)` a version is made of (one version may have several spellings)
             args.append(json.dumps([list(pair) for pair in born_of]))
         if archived is not None:
             terms.append(_ARCHIVED if archived else f"NOT {_ARCHIVED}")
