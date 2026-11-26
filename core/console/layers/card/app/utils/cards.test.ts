@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen, cardZoneOf, cardZones, cardZoneText, cardZoneValid } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -1191,4 +1191,54 @@ test("past six configs the rest goes behind +n and the current one stays shown",
   assert.deepEqual(far.shown, [...ps.slice(0, 5), ps[8]!], "the current takes the last visible place");
   assert.deepEqual(far.rest, ps.slice(5, 8));
   assert.deepEqual(cardConfigsShown(ps, ps[5]!, 6).shown, ps.slice(0, 6), "the sixth is already in");
+});
+
+const RECT = { left: 100, top: 50, width: 400, height: 200 };
+
+test("a drag gives a zone in proportions of the image, rounded to 4 decimals, whatever its direction", () => {
+  assert.deepEqual(cardZoneOf({ x: 140, y: 70 }, { x: 300, y: 150 }, RECT), { x: 0.1, y: 0.1, w: 0.4, h: 0.4 });
+  assert.deepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 140, y: 70 }, RECT), { x: 0.1, y: 0.1, w: 0.4, h: 0.4 }, "dragged up and left");
+  assert.deepEqual(cardZoneOf({ x: 101, y: 51 }, { x: 134, y: 117 }, { left: 100, top: 50, width: 300, height: 300 }), { x: 0.0033, y: 0.0033, w: 0.11, h: 0.22 });
+  assert.deepEqual(cardZoneOf({ x: 50, y: 20 }, { x: 700, y: 400 }, RECT), { x: 0, y: 0, w: 1, h: 1 }, "a drag out of the image stops at its edge");
+});
+
+test("a move under 6 px is a point", () => {
+  assert.deepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 300, y: 150 }, RECT), { x: 0.5, y: 0.5, w: 0, h: 0 });
+  assert.deepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 303, y: 154 }, RECT), { x: 0.5, y: 0.5, w: 0, h: 0 });
+  assert.notDeepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 306, y: 150 }, RECT).w, 0, "6 px is a drag");
+});
+
+test("a zone is valid with four numbers in 0..1 that stay in the image", () => {
+  assert.equal(cardZoneValid({ x: 0.3, y: 0.1, w: 0.2, h: 0.1 }), true);
+  assert.equal(cardZoneValid({ x: 0.5, y: 0.5, w: 0, h: 0 }), true);
+  for (const bad of [{ x: 0.9, y: 0, w: 0.2, h: 0 }, { x: 0, y: 0.9, w: 0, h: 0.2 }, { x: -0.1, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 1.1, h: 0 }, { x: "0", y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0 }, null, 3]) assert.equal(cardZoneValid(bad), false, JSON.stringify(bad));
+});
+
+test("a zone reads as zone x–x % × y–y % and a point as point x % × y %, with its side", () => {
+  assert.equal(cardZoneText({ x: 0.34, y: 0.12, w: 0.24, h: 0.08 }, "after", FR_TONGUE), "après, zone 34–58 % × 12–20 %");
+  assert.equal(cardZoneText({ x: 0.34, y: 0.12, w: 0, h: 0 }, "before", FR_TONGUE), "avant, point 34 % × 12 %");
+});
+
+test("zones are numbered sent first in the journal's order, then pending in the buffer's, both sides, the shown artifacts only", () => {
+  const z = (x: number) => ({ x, y: 0.1, w: 0.1, h: 0.1 });
+  const sent = (id: number, x: number) => ({ id, text: `envoyée ${id}`, zone: z(x), mark: null, at: "", actor: "d", actor_name: "d", line: 0, end_line: 0, anchor: "" });
+  const shots = { before: { id: 21, comments: [sent(9, 0.9)] }, after: { id: 22, comments: [sent(7, 0.7), { ...sent(8, 0.8), zone: null }, sent(3, 0.3)] } };
+  const pending = [
+    { artifact: 22, type: "screens", version: 1, text: "texte seul" },
+    { artifact: 22, type: "screens", version: 1, text: "b", zone: z(0.5) },
+    { artifact: 99, type: "screens", version: 1, text: "ailleurs", zone: z(0.2) },
+    { artifact: 21, type: "screens", version: 1, text: "a", zone: z(0.6) },
+    { artifact: 22, type: "other", version: 1, text: "autre type", zone: z(0.4) },
+  ];
+  const got = cardZones(shots as never, pending, "screens");
+  assert.deepEqual(got.map((e) => [e.n, e.side, e.state, e.text, e.index]), [
+    [1, "after", "sent", "envoyée 3", undefined], [2, "after", "sent", "envoyée 7", undefined], [3, "before", "sent", "envoyée 9", undefined],
+    [4, "after", "pending", "b", 1], [5, "before", "pending", "a", 3],
+  ]);
+});
+
+test("a buffer read back keeps a valid zone item and drops a malformed one", () => {
+  const item = { artifact: 22, type: "screens", version: 1, text: "ok", zone: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 } };
+  const raw = JSON.stringify([item, { ...item, text: "hors image", zone: { x: 0.9, y: 0.2, w: 0.3, h: 0.1 } }, { ...item, text: "mal formée", zone: "0.1,0.2" }, { ...item, text: "sans zone", zone: undefined }]);
+  assert.deepEqual(cardFeedbackRead(raw).map((i) => i.text), ["ok", "sans zone"]);
 });

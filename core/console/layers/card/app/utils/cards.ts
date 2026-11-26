@@ -83,7 +83,9 @@ export type CardAnswers = Omit<Schemas["Answers"], "files"> & { files?: File[] }
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a mark (`conform` or `adjust`), or both. */
 export type CardMark = "conform" | "adjust";
-export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; files?: File[] };
+/** A place on a capture, in proportions of the original image (the brick's `Zone`; `w = h = 0` is a point). A zone carries a text and never a mark. */
+export type CardZone = Schemas["Zone"];
+export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; zone?: CardZone; files?: File[] };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -1106,11 +1108,56 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
   try {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
-    const kept = list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))));
+    const kept = list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))) && (c.zone == null || cardZoneValid(c.zone)));
     return kept.map(({ validated, ...c }: CardFeedbackItem & { validated?: boolean }) => (validated && !c.mark ? { ...c, mark: "conform" as const } : c));
   } catch {
     return [];
   }
+}
+
+/** Whether a value is a zone: four numbers in 0..1 that stay in the image (what the brick accepts). */
+export function cardZoneValid(zone: unknown): zone is CardZone {
+  if (!isRecord(zone)) return false;
+  const { x, y, w, h } = zone;
+  if (![x, y, w, h].every((v) => typeof v === "number" && v >= 0 && v <= 1)) return false;
+  return (x as number) + (w as number) <= 1 + 1e-9 && (y as number) + (h as number) <= 1 + 1e-9;
+}
+
+/** The zone a drag draws on an image whose box is `rect` (client coordinates): proportions rounded to 4 decimals, whatever the direction, held in the image; a move of under 6 px is a point. */
+export function cardZoneOf(start: { x: number; y: number }, end: { x: number; y: number }, rect: { left: number; top: number; width: number; height: number }): CardZone {
+  const at = (v: number, from: number, size: number) => Math.min(1, Math.max(0, (v - from) / size));
+  const round = (v: number) => Math.round(v * 1e4) / 1e4;
+  const [x0, y0, x1, y1] = [at(start.x, rect.left, rect.width), at(start.y, rect.top, rect.height), at(end.x, rect.left, rect.width), at(end.y, rect.top, rect.height)];
+  if (Math.hypot(end.x - start.x, end.y - start.y) < 6) return { x: round(x0), y: round(y0), w: 0, h: 0 };
+  const [x, y] = [round(Math.min(x0, x1)), round(Math.min(y0, y1))];
+  return { x, y, w: Math.min(round(Math.abs(x1 - x0)), round(1 - x)), h: Math.min(round(Math.abs(y1 - y0)), round(1 - y)) };
+}
+
+/** A zone as a person reads it, its side first: « après, zone 34–58 % × 12–20 % », or « avant, point 34 % × 12 % » (the brick's line says the same). */
+export function cardZoneText(zone: CardZone, side: "before" | "after", { t }: Tongue): string {
+  const pct = (v: number) => Math.round(v * 100);
+  const where = zone.w === 0 && zone.h === 0
+    ? t("card.zone.point", { x: pct(zone.x), y: pct(zone.y) })
+    : t("card.zone.area", { x1: pct(zone.x), x2: pct(zone.x + zone.w), y1: pct(zone.y), y2: pct(zone.y + zone.h) });
+  return `${side === "before" ? t("card.zone.before") : t("card.zone.after")}, ${where}`;
+}
+
+/** A zone of the capture shown: its number, its side, its state (`sent`, read from the journal, or `pending`, in the buffer at `index`), its place and its note. */
+export type CardZoneEntry = { n: number; side: "before" | "after"; state: "sent" | "pending"; zone: CardZone; text: string; index?: number };
+type ZoneShot = { id: number; comments: readonly { id: number; text: string; zone?: CardZone | null }[] };
+/** The zones of the capture shown, numbered 1 to n: those sent first, in the journal's order (the comment's `id`), then those of the buffer, in the buffer's; both sides, and only
+ *  the artifacts shown (an artifact belongs to one version, so a zone of another one is never counted). */
+export function cardZones(shots: { before?: ZoneShot | null; after?: ZoneShot | null }, pending: readonly CardFeedbackItem[], type: string): CardZoneEntry[] {
+  const sides = (["before", "after"] as const).flatMap((side) => (shots[side] ? [{ side, shot: shots[side]! }] : []));
+  const sent = sides.flatMap(({ side, shot }) => shot.comments.flatMap((c) => (c.zone ? [{ id: c.id, side, zone: c.zone, text: c.text }] : []))).sort((a, b) => a.id - b.id);
+  const waiting = pending.flatMap((item, index) => {
+    const found = item.zone && item.type === type ? sides.find((s) => s.shot.id === item.artifact) : undefined;
+    return found ? [{ side: found.side, zone: item.zone!, text: item.text, index }] : [];
+  });
+  return [
+    ...sent.map((z, i): CardZoneEntry => ({ n: i + 1, side: z.side, state: "sent", zone: z.zone, text: z.text })),
+    ...waiting.map((z, i): CardZoneEntry => ({ n: sent.length + i + 1, side: z.side, state: "pending", zone: z.zone, text: z.text, index: z.index })),
+  ];
 }
 
 /** The buffer with `item` added. A capture holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
