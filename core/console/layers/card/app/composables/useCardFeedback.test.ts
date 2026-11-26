@@ -161,3 +161,14 @@ test("the storage is read once mounted: the first render draws an empty buffer, 
   assert.deepEqual(result.items.value.map((i) => i.text), ["Gardé"], "read once mounted");
   await unmount();
 });
+
+test("a zone item is sent with its zone and no mark", async () => {
+  fresh();
+  gateway.on("POST /api/cards/8/comments", { count: 1 });
+  const { result, unmount } = await mountComposable(() => use("8"));
+  const zone = { x: 0.34, y: 0.12, w: 0.24, h: 0.08 };
+  result.add(item({ text: "Le bouton déborde", zone, quote: "Connexion · mobile" }));
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "Le bouton déborde", zone }]);
+  await unmount();
+});
