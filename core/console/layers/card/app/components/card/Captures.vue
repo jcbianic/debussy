@@ -31,7 +31,7 @@ const side = ref<"before" | "after">("after");
 const sweep = ref(50);
 const dragging = ref(false);
 const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen, the page's to hold
-const zoom = ref<number>(VIEWER_ZOOMS[0]);   // the viewer's zoom: held here so that a thumbnail can set it
+const zoom = ref<number>(VIEWER_ZOOM_DEFAULT);   // the viewer's zoom: held here so that a thumbnail can set it
 const zoning = defineModel<boolean>("zoning", { default: false });   // the Zone mode, the page's to hold (`z`)
 const queue = ref<Record<string, Draft>>({});   // what the Director is writing for each key and config, until it goes to the buffer
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
