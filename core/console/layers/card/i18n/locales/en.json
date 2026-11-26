@@ -323,7 +323,8 @@
       "interactive": "Interactive",
       "observability": "Observability",
       "noSession": "No handler",
-      "label": "The card's course"
+      "label": "The card's course",
+      "diffWarn": "{n} repository without a base | {n} repositories without a base"
     },
     "frieze": {
       "awaits": "awaits your view",
@@ -357,8 +358,26 @@
     "changes": {
       "reading": "Reading the diff…",
       "unread": "The diff is not read.",
-      "noBranch": "No branch: nothing to review.",
-      "none": "No file changed on the branch."
+      "none": "No change",
+      "instance": "The instance's repository",
+      "noRepository": "Card on no board: no repository to read a diff in.",
+      "nothing": "Nothing to compare",
+      "reread": "Read again",
+      "missing": {
+        "base": "Base {name} not found",
+        "head": "Head {name} not found",
+        "clone": "Clone unreadable"
+      },
+      "looked": "Looked for in: {where}",
+      "fix": {
+        "base": {
+          "default": "The repository's default branch (origin/HEAD) is missing in this clone.",
+          "declared": "It comes from the card's declaration: its handler declares it again.",
+          "pull": "It comes from the PR: change its target branch, or declare the base on the card."
+        },
+        "head": "Not in the clone yet: expected until the branch is pushed.",
+        "clone": "Git does not answer in this clone: it is missing, or not a repository."
+      }
     },
     "diff": {
       "commentLine": "Comment on line {line}",

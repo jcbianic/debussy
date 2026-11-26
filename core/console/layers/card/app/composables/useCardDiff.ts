@@ -1,13 +1,15 @@
-// What a card changed, and the file of it that is open on the right, read when its Diff tab is open and read again when the card moved (a run ended, a cost came in, its
-// journal grew), never on a tick: a diff asks the sessions' streams and `git`, which the console does not poll. And the Director's review: the comments
+// What a card changed, and the file of it that is open on the right, read once when the card's page opens, whatever the tab (the Diff tab's warning
+// is in the course), then read again when the card moved (a run ended, a cost came in, its journal grew) only while the Diff tab is open, and once
+// more when it is opened after a move, never on a tick: a diff asks `git`, which the console does not poll. And the Director's review: the comments
 // on lines are queued here, kept in `sessionStorage` per card, and nothing is asked of the gateway until `send` puts them all in one batch.
-import { cardChangeKey, cardKept, cardReviewQueue, cardReviewStore, type CardChange, type CardReviewComment } from "../utils/cards";
+import { cardChangeKey, cardKept, cardReviewQueue, cardReviewStore, type CardChange, type CardDiffSource, type CardReviewComment } from "../utils/cards";
 
 export function useCardDiff(card: () => string, open: () => boolean, moved: () => unknown) {
   const tongue = useTongue();
   const api = useCardsApi();
   const files = ref<CardChange[] | null>(null);   // null: not read yet
   const branch = ref<string | null>(null);   // the branch read, "" when the card has none; null: not read yet
+  const sources = ref<CardDiffSource[]>([]);   // what each repository was read on, and what is missing there
   const busy = ref(false);
   const failure = ref("");
   const chosen = ref<string | null>(null);   // the key of the file the Director chose
@@ -46,6 +48,7 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
       const d = await api.diff(card());
       files.value = d.files;
       branch.value = d.branch;
+      sources.value = d.sources;
       failure.value = "";
     } catch (e) {
       failure.value = errorText(e, tongue.value);
@@ -53,9 +56,14 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
       busy.value = false;
     }
   }
-  watch(card, () => { chosen.value = null; files.value = null; branch.value = null; load(); });
+  watch(card, () => { chosen.value = null; files.value = null; branch.value = null; sources.value = []; load(); void read(); });
   watch(queue, keep, { deep: true });
   onMounted(load);
-  onMounted(() => watch(() => [card(), open(), JSON.stringify(moved())].join("|"), () => { if (open()) void read(); }, { immediate: true }));
-  return { files, branch, busy, failure, selected, select, step, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
+  onMounted(() => {
+    void read();
+    let stale = false;   // the card moved while the Diff tab was shut: read again when it opens
+    watch(() => JSON.stringify(moved()), () => { if (open()) void read(); else stale = true; });
+    watch(open, (now) => { if (now && stale) { stale = false; void read(); } });
+  });
+  return { files, branch, sources, read, busy, failure, selected, select, step, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
 }

@@ -323,7 +323,8 @@
       "interactive": "Interactif",
       "observability": "Observabilité",
       "noSession": "Pas de handler",
-      "label": "Parcours de la carte"
+      "label": "Parcours de la carte",
+      "diffWarn": "{n} dépôt sans base | {n} dépôts sans base"
     },
     "frieze": {
       "awaits": "attend ton avis",
@@ -357,8 +358,26 @@
     "changes": {
       "reading": "Lecture du diff…",
       "unread": "Le diff n'est pas lu.",
-      "noBranch": "Pas de branche : rien à relire.",
-      "none": "Aucun fichier modifié sur la branche."
+      "none": "Aucun changement",
+      "instance": "Dépôt de l'instance",
+      "noRepository": "Carte sur aucun board : aucun dépôt où lire une diff.",
+      "nothing": "Rien à comparer",
+      "reread": "Relire",
+      "missing": {
+        "base": "Base {name} introuvable",
+        "head": "Tête {name} introuvable",
+        "clone": "Clone illisible"
+      },
+      "looked": "Cherchée dans : {where}",
+      "fix": {
+        "base": {
+          "default": "La branche par défaut du dépôt (origin/HEAD) manque dans ce clone.",
+          "declared": "Vient de la déclaration de la carte : son handler la redéclare.",
+          "pull": "Vient de la PR : changez sa branche cible, ou déclarez la base sur la carte."
+        },
+        "head": "Pas encore dans le clone : normal tant que la branche n'est pas poussée.",
+        "clone": "Git ne répond pas dans ce clone : il manque, ou ce n'est pas un dépôt."
+      }
     },
     "diff": {
       "commentLine": "Commenter la ligne {line}",

@@ -1,0 +1,40 @@
+<script setup lang="ts">
+// The head of one repository's diff: where it was read from (the source's icon), `base ← head` as compared, and its counts. What stops the diff
+// is said under it: a missing base or clone as a warning, a missing head (a card with no branch yet) as a plain notice, each with where it was
+// looked for and what to fix; and « Relire », which only asks the page to read the diff again. Nothing is deduced here: the brick says it all.
+import type { CardDiffSource } from "../../utils/cards";
+
+const { t } = useI18n();
+const props = defineProps<{ source: CardDiffSource }>();
+const emit = defineEmits<{ reread: [] }>();
+const mark = computed(() => CARD_SOURCE_ICON[props.source.source]);
+const warned = computed(() => props.source.missing === "base" || props.source.missing === "clone");
+</script>
+
+<template>
+  <section class="card-repo" :data-repo="source.repository" :data-missing="source.missing || undefined" data-test="card-repo">
+    <header class="card-repo__head">
+      <UIcon :name="mark.icon" class="icon-m" :data-muted="mark.muted || undefined" :data-source="source.source" data-test="card-repo-source" />
+      <b>{{ source.repository || t("card.changes.instance") }}</b>
+      <code class="mono card-repo__refs">
+        <span :data-missing="source.missing === 'base' || undefined" data-test="card-repo-base">{{ source.base }}</span> ← <span :data-missing="source.missing === 'head' || undefined" data-test="card-repo-head">{{ source.head }}</span>
+      </code>
+      <span class="card-repo__n num" data-test="card-repo-counts">{{ source.files }} · <i class="card-add">+{{ source.added }}</i> <i class="card-del">−{{ source.removed }}</i></span>
+    </header>
+    <BaseNotice v-if="source.missing" :tone="warned ? 'warn' : undefined" :icon="warned ? 'i-lucide-triangle-alert' : 'i-lucide-info'" data-test="card-repo-notice">
+      <span class="card-repo__why">
+        <b v-if="source.missing === 'base'">{{ t("card.changes.missing.base", { name: source.base }) }}</b>
+        <b v-else-if="source.missing === 'head'">{{ t("card.changes.missing.head", { name: source.head }) }}</b>
+        <b v-else>{{ t("card.changes.missing.clone") }}</b>
+        <small class="mono">{{ t("card.changes.looked", { where: source.looked.join(", ") }) }}</small>
+        <small v-if="source.missing === 'clone'">{{ t("card.changes.fix.clone") }}</small>
+        <small v-else-if="source.missing === 'head'">{{ t("card.changes.fix.head") }}</small>
+        <small v-else-if="source.missing_from === 'declared'">{{ t("card.changes.fix.base.declared") }}</small>
+        <small v-else-if="source.missing_from === 'pull'">{{ t("card.changes.fix.base.pull") }}</small>
+        <small v-else>{{ t("card.changes.fix.base.default") }}</small>
+      </span>
+      <button type="button" class="card-repo__reread" data-test="card-repo-reread" @click="emit('reread')">{{ t("card.changes.reread") }}</button>
+    </BaseNotice>
+    <p v-else-if="!source.files" class="card-repo__none" data-test="card-repo-none">{{ t("card.changes.none") }}</p>
+  </section>
+</template>

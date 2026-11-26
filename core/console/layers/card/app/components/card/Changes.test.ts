@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { CHANGES } from "../../../test/fixtures.ts";
+import { CHANGES, SOURCE } from "../../../test/fixtures.ts";
 import Changes from "./Changes.vue";
 
 test("the files are stacked on the left, the diff of the open one is on the right with no unfolding, and no session or run is named", async () => {
-  const { findAll, find } = await mount(Changes, { files: CHANGES });
+  const { findAll, find } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   const files = findAll("[data-test=card-change]");
   assert.equal(files.length, 2);
   assert.match(files[0]!.textContent!, /tri\.py.*core.*\+1.*−1/);
@@ -18,16 +18,16 @@ test("the files are stacked on the left, the diff of the open one is on the righ
 });
 
 test("each row draws its two numbers, left empty where the brick gave none, and a cut file says so", async () => {
-  const { findAll, find } = await mount(Changes, { files: CHANGES });
+  const { findAll, find } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   const numbers = [...findAll(".diff--rows [data-kind]")].map((s) => [...s.querySelectorAll(".diff__n")].map((n) => n.textContent));
   assert.deepEqual(numbers, [["", ""], ["4", "4"], ["5", ""], ["", "5"]]);
   assert.equal(find("[data-test=card-diff-cut]"), null);
-  const cut = await mount(Changes, { files: [{ ...CHANGES[0]!, truncated: true }] });
+  const cut = await mount(Changes, { files: [{ ...CHANGES[0]!, truncated: true }], sources: [SOURCE] });
   assert.match(cut.find("[data-test=card-diff-cut]")!.textContent!, /tronqué/);
 });
 
 test("the chosen file is the one lit and the one whose diff is drawn; a click asks for another", async () => {
-  const { findAll, find, emitted } = await mount(Changes, { files: CHANGES, selected: CHANGES[1] });
+  const { findAll, find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE], selected: CHANGES[1] });
   const files = findAll("[data-test=card-change]");
   assert.equal(files[1]!.getAttribute("aria-current"), "true");
   assert.match(find("[data-test=card-diff]")!.textContent!, /notes\.md/);
@@ -39,15 +39,15 @@ test("the chosen file is the one lit and the one whose diff is drawn; a click as
 test("nothing read, nothing changed and a failed read each say so", async () => {
   assert.match((await mount(Changes, { files: null })).find("[data-test=card-changes]")!.textContent!, /Le diff n'est pas lu/);
   assert.match((await mount(Changes, { files: null, busy: true })).find("[data-test=card-changes]")!.textContent!, /Lecture du diff/);
-  assert.match((await mount(Changes, { files: [], branch: "card-42" })).find("[data-test=card-changes]")!.textContent!, /Aucun fichier modifié sur la branche/);
-  assert.match((await mount(Changes, { files: [], branch: "" })).find("[data-test=card-changes]")!.textContent!, /Pas de branche : rien à relire\./);
+  assert.match((await mount(Changes, { files: [], sources: [{ ...SOURCE, files: 0 }] })).find("[data-test=card-changes]")!.textContent!, /Aucun changement/);
+  assert.match((await mount(Changes, { files: [], sources: [] })).find("[data-test=card-changes]")!.textContent!, /Carte sur aucun board/);
   assert.match((await mount(Changes, { files: null, failure: "Carte introuvable" })).find("[data-test=card-changes]")!.textContent!, /Carte introuvable/);
 });
 
 const SENT = { line: 5, side: "new" as const, text: "Pourquoi trier ?", at: "2026-11-10T10:00:00Z", actor: "director", actor_name: "Directeur", anchor: "return sorted(xs)", outdated: false };
 
 test("the margin's plus opens a field under its row, and Ctrl+Enter emits the comment on that line and side, the field closing", async () => {
-  const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES });
+  const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   const adds = findAll("[data-test=card-comment-add]");
   assert.equal(adds.length, 3, "a hunk's header has no plus");
   (adds[1] as HTMLButtonElement).click();   // the removed line: its old side
@@ -64,7 +64,7 @@ test("the margin's plus opens a field under its row, and Ctrl+Enter emits the co
 });
 
 test("an empty field emits nothing", async () => {
-  const { findAll, find, emitted } = await mount(Changes, { files: CHANGES });
+  const { findAll, find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   (findAll("[data-test=card-comment-add]")[0] as HTMLButtonElement).click();
   await Promise.resolve();
   assert.equal((find("[data-test=card-comment-queue]") as HTMLButtonElement).disabled, true);
@@ -73,7 +73,7 @@ test("an empty field emits nothing", async () => {
 });
 
 test("the composer's buttons are in a row that `.diff span` (block, no gap) cannot reach, so the CSS' gap spaces them", async () => {
-  const { find } = await mount(Changes, { files: CHANGES });
+  const { find } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   (find("[data-test=card-comment-add]") as HTMLButtonElement).click();
   await Promise.resolve();
   const row = find("[data-test=card-composer] .card-composer__row")!;
@@ -84,7 +84,7 @@ test("the composer's buttons are in a row that `.diff span` (block, no gap) cann
 
 test("sent comments sit under their line, queued ones too, and a file's badge counts its queue", async () => {
   const queue = [{ path: "core/tri.py", line: 5, side: "new" as const, text: "À revoir" }, { path: "notes.md", line: 1, side: "new" as const, text: "ok" }];
-  const { findAll, find } = await mount(Changes, { files: [{ ...CHANGES[0]!, comments: [SENT] }, CHANGES[1]!], queue });
+  const { findAll, find } = await mount(Changes, { files: [{ ...CHANGES[0]!, comments: [SENT] }, CHANGES[1]!], sources: [SOURCE], queue });
   assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur.*Pourquoi trier \?/);
   assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur · 10\/11 11:00/);   // the date as the console writes one, not the ledger's stamp
   assert.doesNotMatch(find("[data-test=card-note-sent]")!.textContent!, /2026-11-10T/);
@@ -97,14 +97,14 @@ test("sent comments sit under their line, queued ones too, and a file's badge co
 
 test("a comment whose line left the diff closes the file, with the line it was made on; a queued one with no row too", async () => {
   const gone = { ...SENT, line: 99, outdated: true };
-  const { find } = await mount(Changes, { files: [{ ...CHANGES[0]!, comments: [gone] }], queue: [{ path: "core/tri.py", line: 77, side: "new", text: "perdu" }] });
+  const { find } = await mount(Changes, { files: [{ ...CHANGES[0]!, comments: [gone] }], sources: [SOURCE], queue: [{ path: "core/tri.py", line: 77, side: "new", text: "perdu" }] });
   assert.match(find("[data-test=card-note-old]")!.textContent!, /ancienne version.*ligne 99.*return sorted/);
   assert.match(find("[data-test=card-note-lost]")!.textContent!, /ligne 77, absente du diff lu.*perdu/);
 });
 
 test("the queue lists what waits, with Retirer, Modifier and Envoyer le lot; it says what the gateway refused", async () => {
   const queue = [{ path: "a.py", line: 3, side: "new" as const, text: "un" }, { path: "b.py", line: 4, side: "old" as const, text: "deux" }];
-  const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES, queue, sendFailure: "Fichier absent du diff" });
+  const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES, sources: [SOURCE], queue, sendFailure: "Fichier absent du diff" });
   assert.match(find("[data-test=card-queue-title]")!.textContent!, /En attente \(2\)/);
   assert.equal(find("[data-test=card-queue]")!.classList.contains("card-queue"), false, "`.card-queue` is the captures' footer: the review's queue has a class of its own");
   const items = findAll("[data-test=card-queued]");
@@ -138,7 +138,7 @@ const drop = async (el: Element | null) => {
 };
 
 test("a file dropped on the field of a row goes up with the comment, and the queue names the files of a comment", async () => {
-  const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES });
+  const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   (findAll("[data-test=card-comment-add]")[1] as HTMLButtonElement).click();
   await Promise.resolve();
   await drop(find("[data-test=card-composer] [data-test=composer]"));
@@ -154,10 +154,35 @@ test("a file dropped on the field of a row goes up with the comment, and the que
 
 test("a queued comment is reworded with its files: they are the field's, and go up with the new text", async () => {
   const queue = [{ path: "a.py", line: 3, side: "new" as const, text: "un", files: [photo] }];
-  const { find, emitted } = await mount(Changes, { files: CHANGES, queue });
+  const { find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE], queue });
   (find("[data-test=card-queued-edit]") as HTMLButtonElement).click();
   await Promise.resolve();
   assert.match(find("[data-test=card-queued] [data-test=chip]")!.textContent!, /photo\.png/);
   (find("[data-test=card-queued-save]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.amend, [[0, "un", [photo]]]);
+});
+
+test("a group per repository, each under its own head, its files below it", async () => {
+  const api = { ...SOURCE, repository: "api", base: "origin/main", head: "fix/4575" };
+  const files = [CHANGES[0]!, { ...CHANGES[1]!, path: "api/notes.md", repository: "api" }];
+  const { findAll } = await mount(Changes, { files, sources: [SOURCE, api] });
+  assert.deepEqual(findAll("[data-test=card-repo]").map((e) => e.getAttribute("data-repo")), ["app", "api"]);
+  assert.equal(findAll("[data-test=card-files]").length, 2);
+  assert.equal(findAll("[data-test=card-files]")[1]!.querySelectorAll("[data-test=card-change]").length, 1);
+});
+
+test("a repository whose base is missing shows no file list, and the right pane says there is nothing to compare when no file is shown", async () => {
+  const lost = { ...SOURCE, missing: "base" as const, missing_from: "default" as const, looked: ["refs/remotes/origin/HEAD"], files: 0 };
+  const { find, findAll, emitted } = await mount(Changes, { files: [], sources: [lost] });
+  assert.equal(findAll("[data-test=card-files]").length, 0);
+  assert.match(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
+  (find("[data-test=card-repo-reread]") as HTMLButtonElement).click();
+  assert.equal(emitted.reread?.length, 1);
+});
+
+test("with files shown, nothing says there is nothing to compare, even when another repository lacks its base", async () => {
+  const lost = { ...SOURCE, repository: "api", missing: "base" as const, missing_from: "pull" as const, looked: ["refs/heads/x"], files: 0 };
+  const { find } = await mount(Changes, { files: CHANGES, sources: [SOURCE, lost] });
+  assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
+  assert.ok(find("[data-test=card-diff]"));
 });
