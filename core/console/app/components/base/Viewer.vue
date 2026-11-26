@@ -1,16 +1,19 @@
 <script setup lang="ts">
 // A frame to look at images: zoom by steps and, when there are several, a step to the
-// previous or the next one. Keys: ← → step, + - 0 zoom. It knows nothing of what it shows: the default slot draws the
+// previous or the next one. Keys: ← → step, ⇧← ⇧→ jump (a larger step, told to its user as `jump`), + - 0 zoom. It knows nothing of what it shows: the default slot draws the
 // stage and is given the zoom (`data-zoom` on the frame sizes every `img` in it), `bar` adds its own controls to the bar. A step is told
 // to its user (`step`), who holds which one is shown. With `autofocus` the frame takes the focus on opening, so the arrows work at once.
-// Full screen (`v-model:full`, local when nobody binds it): the whole frame covers the window (`data-full`) and the document asks the browser for
+// Zoom (`v-model:zoom`, one of VIEWER_ZOOMS) is the user's to set too. Full screen (`v-model:full`, local when nobody binds it): the whole frame covers the window (`data-full`) and the document asks the browser for
 // its full screen, so what is drawn over the page (the palette, the discussion) stays visible; a browser with no such API (iPhone) leaves the CSS alone, and Escape leaves.
 
-const props = withDefaults(defineProps<{ count?: number; index?: number; autofocus?: boolean }>(), { count: 0, index: 0, autofocus: false });
-const emit = defineEmits<{ step: [by: 1 | -1] }>();
+const props = withDefaults(defineProps<{ count?: number; index?: number; autofocus?: boolean; zoom?: number }>(), { count: 0, index: 0, autofocus: false, zoom: undefined });
+const emit = defineEmits<{ step: [by: 1 | -1]; jump: [by: 1 | -1]; "update:zoom": [zoom: number] }>();
 
 const full = defineModel<boolean>("full", { default: false });
-const zoom = ref<number>(VIEWER_ZOOM_DEFAULT);
+// The zoom is a model kept here (updated at once, as two presses in a tick must add up) and followed from its binding when there is one.
+const zoom = ref<number>(props.zoom ?? VIEWER_ZOOM_DEFAULT);
+watch(() => props.zoom, (now) => { if (now !== undefined) zoom.value = now; });
+watch(zoom, (now) => { if (now !== props.zoom) emit("update:zoom", now); });
 const root = ref<HTMLElement | null>(null);
 onMounted(() => { if (props.autofocus) root.value?.focus(); });
 // Synchronous, so that the request leaves while the user's gesture is still on.
@@ -36,8 +39,11 @@ onBeforeUnmount(() => {
 });
 function onKey(e: KeyboardEvent) {
   if ((e.target as HTMLElement).closest("textarea,input")) return;
-  if (e.key === "ArrowRight") emit("step", 1);
-  else if (e.key === "ArrowLeft") emit("step", -1);
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    const by = e.key === "ArrowRight" ? 1 : -1;
+    if (e.shiftKey) emit("jump", by);
+    else emit("step", by);
+  }
   else if (e.key === "+" || e.key === "=") zoom.value = viewerZoomed(zoom.value, 1);
   else if (e.key === "-") zoom.value = viewerZoomed(zoom.value, -1);
   else if (e.key === "0") zoom.value = viewerZoomed(zoom.value, 0);

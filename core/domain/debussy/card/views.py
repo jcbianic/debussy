@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from debussy.agent import AssignmentView
-from debussy.artifact import ArtifactView, Mark, ProofView
+from debussy.artifact import ArtifactView, Mark, ProofView, Zone
 from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
@@ -303,7 +303,8 @@ class Comment(BaseModel):
     """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a mark (`conform` or
     `adjust`, the Director's alone), or both; the former key `validated` is refused, with a word that points to `mark`; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), or a range of lines (`end_line`, from `line` to the
     file's end), a text; on a box of a
-    dag (`box`: its id, `line` 0, no mark), a text, which sends nothing and settles nothing."""
+    dag (`box`: its id, `line` 0, no mark), a text, which sends nothing and settles nothing; on a zone of a capture (`zone`: a place in
+    proportions of the image, `x,y,w,h` as text or the four numbers; a point when `w = h = 0`), a text and never a mark (ADR 0033, card 184)."""
 
     artifact: int
     text: str = ""
@@ -312,6 +313,7 @@ class Comment(BaseModel):
     box: str = ""
     files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
     end_line: int | None = Field(default=None, ge=1)  # the last line of a range that starts at `line`
+    zone: Zone | None = None  # the place of a capture the comment is made on
 
     @model_validator(mode="before")
     @classmethod

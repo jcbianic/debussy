@@ -15,7 +15,7 @@ const emit = defineEmits<{ send: [summary: string]; discard: [index: number]; am
 const total = computed(() => props.groups.reduce((n, g) => n + g.rows.length, 0));
 const sendable = computed(() => props.groups.reduce((n, g) => n + g.rows.filter((r) => r.sendable).length, 0));
 const flagText = (mark: string, g: CardFeedbackGroup) => (mark === "newer" ? t("card.feedback.newer", { n: g.version }) : tongue.value.label(CARD_FEEDBACK_FLAGS[mark]!));
-const where = (item: CardFeedbackItem) => (item.line ? t("card.feedback.atLine", { line: cardSpanText({ line: item.line, end_line: item.end_line }) }) : item.box ? t("card.feedback.box", { box: item.box }) : t("card.feedback.whole"));
+const where = (item: CardFeedbackItem) => (item.zone ? cardZoneText(item.zone, item.side ?? "after", tongue.value) : item.line ? t("card.feedback.atLine", { line: cardSpanText({ line: item.line, end_line: item.end_line }) }) : item.box ? t("card.feedback.box", { box: item.box }) : t("card.feedback.whole"));
 </script>
 
 <template>

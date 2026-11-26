@@ -10,7 +10,10 @@ events of the owner's journal, ADR 0060 D2) is handed in as these views, built b
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from math import isfinite
 from typing import Literal
+
+from pydantic import model_validator
 
 from debussy.artifact.model import NODE_STATES, Artifact, Node, NodeState, Question, Shot, Version, applicable
 from debussy.kernel.caller import key, shown
@@ -59,15 +62,58 @@ class QuestionView(View):
 Mark = Literal["conform", "adjust"]  # the Director's appreciation of a capture's key and config at a commit: the one definition
 
 
+class Zone(View):
+    """A place on a capture, in proportions of the original image (0 to 1, four decimals): `x`, `y` the top-left corner, `w`, `h` the
+    size, inside the image; `w = h = 0` is a point. The one definition and the one parser, of the request, the response and the journal's
+    reading: it also reads the text form `x,y,w,h` (`text` writes it)."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_text(cls, data: object) -> object:
+        """The text form `x,y,w,h` read as the four numbers."""
+        if isinstance(data, str):
+            parts = data.split(",")
+            if len(parts) != 4:
+                raise ValueError("une zone s'écrit x,y,w,h : quatre nombres de 0 à 1")
+            try:
+                return dict(zip("xywh", (float(p) for p in parts), strict=True))
+            except ValueError:
+                raise ValueError("une zone s'écrit x,y,w,h : quatre nombres de 0 à 1") from None
+        return data
+
+    @model_validator(mode="after")
+    def _inside(self) -> Zone:
+        """Rounded to four decimals, each value in 0 to 1 and the zone inside the image."""
+        for k in "xywh":
+            v = getattr(self, k)
+            if not isfinite(v) or not 0 <= v <= 1:
+                raise ValueError(f"zone : {k} entre 0 et 1 (proportions de l'image)")
+            object.__setattr__(self, k, round(v, 4))
+        if self.x + self.w > 1 + 1e-9 or self.y + self.h > 1 + 1e-9:
+            raise ValueError("zone : hors de l'image (x + w et y + h au plus 1)")
+        return self
+
+    @property
+    def text(self) -> str:
+        """The form `x,y,w,h`, four decimals each: what the journal keeps."""
+        return f"{self.x:.4f},{self.y:.4f},{self.w:.4f},{self.h:.4f}"
+
+
 class CommentView(View):
     """A comment on an artifact: its place in the journal (`id`, which orders them), its text (empty on a bare mark), its mark (None:
     none; a line written before marks as `validated` reads `conform`), the line of the
     file it is made on (`end_line`: the last of a range, `line` for one line, 0 with none) and the text of the first line when it was
-    (`line` 0: the artifact as a whole), when and by whom."""
+    (`line` 0: the artifact as a whole), the zone of a capture it is made on (None: none), when and by whom."""
 
     id: int
     text: str
     mark: Mark | None = None
+    zone: Zone | None = None
     line: int = 0
     end_line: int = 0
     anchor: str = ""

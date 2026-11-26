@@ -83,7 +83,9 @@ export type CardAnswers = Omit<Schemas["Answers"], "files"> & { files?: File[] }
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a mark (`conform` or `adjust`), or both. */
 export type CardMark = "conform" | "adjust";
-export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; files?: File[] };
+/** A place on a capture, in proportions of the original image (the brick's `Zone`; `w = h = 0` is a point). A zone carries a text and never a mark. */
+export type CardZone = Schemas["Zone"];
+export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; zone?: CardZone; files?: File[] };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -122,6 +124,38 @@ export type CardStepRow = { pos: number; key: string; keyLabel: string; where: s
 /** A state said in words, for a label: « conforme, en attente d'envoi ». */
 export const cardStepSaid = (s: CardStepState, { t }: Tongue) => [s.mark === "conform" ? t("card.captures.markConform") : s.mark === "adjust" ? t("card.captures.markAdjust") : t("card.captures.noMark"), s.pending ? t("card.captures.waitingSend") : "", s.note ? t("card.captures.noteWaiting") : ""].filter(Boolean).join(", ");
 
+/** A key of the walk as the list of keys draws it: its number, its label, the place of its first config (the reference), its configs' states and how many are appraised. */
+export type CardCaptureKeyRow = { n: number; key: string; label: string; pos: number; configs: number; appraised: number; states: CardStepState[] };
+export function cardCaptureKeyRows(rows: readonly CardStepRow[]): CardCaptureKeyRow[] {
+  const keys: CardCaptureKeyRow[] = [];
+  for (const r of rows) {
+    const last = keys[keys.length - 1];
+    if (last?.key === r.key) {
+      last.configs++;
+      last.states.push(r.state);
+      if (r.state.mark) last.appraised++;
+    } else keys.push({ n: keys.length + 1, key: r.key, label: r.keyLabel, pos: r.pos, configs: 1, appraised: r.state.mark ? 1 : 0, states: [r.state] });
+  }
+  return keys;
+}
+
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** The keys the filter finds: its text in their label, accents and case ignored, or the start of their number; empty, all. */
+export function cardCaptureKeyMatches(keys: readonly CardCaptureKeyRow[], q: string): CardCaptureKeyRow[] {
+  const needle = plain(q.trim());
+  return needle ? keys.filter((k) => plain(k.label).includes(needle) || String(k.n).startsWith(needle)) : [...keys];
+}
+
+/** Where ⇧← (`by` -1) or ⇧→ (+1) goes from `pos`: the reference config of the previous or next key; past the last key, « Tout vu » (`rows.length`); from « Tout vu », back, the last key. */
+export function cardCaptureKeyJump(rows: readonly CardStepRow[], pos: number, by: 1 | -1): number {
+  const keys = cardCaptureKeyRows(rows);
+  if (!keys.length) return pos;
+  if (pos >= rows.length) return by < 0 ? keys[keys.length - 1]!.pos : rows.length;
+  const at = keys.findIndex((k) => k.key === rows[pos]?.key);
+  if (by < 0) return keys[Math.max(0, pos === keys[at]!.pos ? at - 1 : at)]!.pos;
+  return at + 1 >= keys.length ? rows.length : keys[at + 1]!.pos;
+}
+
 /** The count of the walk: configs by mark (`none`: no mark) and how many have something waiting to be sent. */
 export function cardStepsTally(states: readonly CardStepState[]) {
   const tally = { conform: 0, adjust: 0, none: 0, pending: 0 };
@@ -140,6 +174,20 @@ export function cardSweepAt(x: number, rect: { left: number; width: number }): n
 
 /** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
 export const cardConfigText = (config: string, { t }: Tongue) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : t("card.captures.noAxis");
+
+/** A config as the identity line draws it, one entry per axis value: an icon for the common values (a table of presentation, not a grammar: the axes stay the board's), the text itself for any other. No axis: none. */
+const CONFIG_ICONS: Record<string, string> = { desktop: "i-lucide-monitor", bureau: "i-lucide-monitor", mobile: "i-lucide-smartphone", light: "i-lucide-sun", clair: "i-lucide-sun", dark: "i-lucide-moon", sombre: "i-lucide-moon" };
+export function cardConfigIcons(config: string): ({ icon: string } | { text: string })[] {
+  return config ? config.split(",").map((c) => c.split("=")[1] ?? c).map((v) => { const icon = CONFIG_ICONS[v.toLowerCase()]; return icon ? { icon } : { text: v }; }) : [];
+}
+
+/** The configs the identity line shows (`limit` at most) and those behind « +n »; the one `current` stays shown, in the last visible place when it falls past the limit. */
+export function cardConfigsShown<T>(proofs: readonly T[], current: T | undefined, limit: number): { shown: T[]; rest: T[] } {
+  if (proofs.length <= limit) return { shown: [...proofs], rest: [] };
+  const at = current === undefined ? -1 : proofs.indexOf(current);
+  const shown = at >= limit ? [...proofs.slice(0, limit - 1), proofs[at]!] : proofs.slice(0, limit);
+  return { shown, rest: proofs.filter((p) => !shown.includes(p)) };
+}
 
 /** How many of a version's proofs have both sides. */
 export const cardProofsPaired = (proofs: readonly CardProof[]) => proofs.filter((p) => p.before && p.after).length;
@@ -582,8 +630,11 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
 /** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` opens the artifact's page, which is where this one lives. */
 const CARD_VIEWER_FULL = { id: "card.viewer.full", label: tk("card.commands.viewerFull"), icon: "i-lucide-maximize", keys: ["f"] } as const;
 
-/** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, and full screen. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"), list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_VIEWER_FULL] };
+/** The Zone mode of the captures' viewer (`z`, card 184): given an act only where a version of captures is shown, and on the artifact's page alone, like full screen. */
+const CARD_VIEWER_ZONE = { id: "card.viewer.zone", label: tk("card.commands.viewerZone"), icon: "i-lucide-square-dashed", keys: ["z"] } as const;
+
+/** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, full screen and the Zone mode. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"), list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_VIEWER_FULL, CARD_VIEWER_ZONE] };
 
 /** Whether the page of a version draws a viewer: captures, or an image that is not pruned away, of no prototype, questionnaire, dag or link. */
 export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>
@@ -1049,8 +1100,8 @@ export const cardAheadText = (answering: boolean, { t }: Tongue) => (answering ?
 export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });
 
 /** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes and the names of the files it was written with
- *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them). */
-export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; attached?: string[] };
+ *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them); a zone's item also says the `side` of its capture, which is told, not sent. */
+export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; side?: "before" | "after"; attached?: string[] };
 
 /** Where a card's feedback buffer is kept in the browser (`sessionStorage`), one per card. */
 export const cardFeedbackStore = (card: string) => `debussy:card:${card}:feedback`;
@@ -1060,11 +1111,78 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
   try {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
-    const kept = list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))));
+    const kept = list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))) && (c.zone == null || cardZoneValid(c.zone)));
     return kept.map(({ validated, ...c }: CardFeedbackItem & { validated?: boolean }) => (validated && !c.mark ? { ...c, mark: "conform" as const } : c));
   } catch {
     return [];
   }
+}
+
+/** Whether a value is a zone: four numbers in 0..1 that stay in the image (what the brick accepts). */
+export function cardZoneValid(zone: unknown): zone is CardZone {
+  if (!isRecord(zone)) return false;
+  const { x, y, w, h } = zone;
+  if (![x, y, w, h].every((v) => typeof v === "number" && v >= 0 && v <= 1)) return false;
+  return (x as number) + (w as number) <= 1 + 1e-9 && (y as number) + (h as number) <= 1 + 1e-9;
+}
+
+/** The zone a drag draws on an image whose box is `rect` (client coordinates): proportions rounded to 4 decimals, whatever the direction, held in the image; a move of under 6 px is a point. */
+export function cardZoneOf(start: { x: number; y: number }, end: { x: number; y: number }, rect: { left: number; top: number; width: number; height: number }): CardZone {
+  const at = (v: number, from: number, size: number) => Math.min(1, Math.max(0, (v - from) / size));
+  const round = (v: number) => Math.round(v * 1e4) / 1e4;
+  const [x0, y0, x1, y1] = [at(start.x, rect.left, rect.width), at(start.y, rect.top, rect.height), at(end.x, rect.left, rect.width), at(end.y, rect.top, rect.height)];
+  if (Math.hypot(end.x - start.x, end.y - start.y) < 6) return { x: round(x0), y: round(y0), w: 0, h: 0 };
+  const [x, y] = [round(Math.min(x0, x1)), round(Math.min(y0, y1))];
+  return { x, y, w: Math.min(round(Math.abs(x1 - x0)), round(1 - x)), h: Math.min(round(Math.abs(y1 - y0)), round(1 - y)) };
+}
+
+/** A zone waiting in the buffer, as « Tout vu » lists it: its thumbnail's file, where it is, its place in words, its note, `pos`, its step of the walk, and `index`, its place in the buffer. */
+export type CardSeenZone = { index: number; pos: number; src: string; zone: CardZone; where: string; place: string; text: string };
+const round4 = (v: number) => String(+v.toFixed(4));
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** The custom properties of a zone's thumbnail, a crop made in CSS on the capture's own URL (no file, no image size): the image is `--sk-zt-s` times the box wide, centred on `--sk-zt-cx`, `--sk-zt-cy`
+ *  (proportions of the image, held so that the crop stays inside it) and the zone is drawn at `--sk-zt-x`… in the image's box. The crop is the zone's width plus a margin, a quarter of the image at least. */
+export function cardZoneFrame(zone: CardZone): Record<string, string> {
+  const cw = clamp(zone.w + 0.12, 0.25, 1), ch = cw * 0.6;   // the crop's box is a little wider than tall
+  const half = (v: number, span: number) => clamp(v, span / 2, 1 - span / 2);
+  return {
+    "--sk-zt-s": round4(1 / cw),
+    "--sk-zt-cx": round4(half(zone.x + zone.w / 2, cw)),
+    "--sk-zt-cy": round4(half(zone.y + zone.h / 2, ch)),
+    "--sk-zt-x": `${round4(zone.x * 100)}%`, "--sk-zt-y": `${round4(zone.y * 100)}%`, "--sk-zt-w": `${round4(zone.w * 100)}%`, "--sk-zt-h": `${round4(zone.h * 100)}%`,
+  };
+}
+/** The zoom (one of `zooms`, the viewer's) that gives a zone about 70 % of the stage's width, never under the first: a wide zone opens at 100 %, a point counts as a quarter of the image. */
+export function cardZoneZoom(zone: CardZone, zooms: readonly number[]): number {
+  const w = zone.w || 0.25;
+  return [...zooms].reverse().find((z) => (w * z) / 100 <= 0.7) ?? zooms[0]!;
+}
+
+/** A zone as a person reads it, its side first: « après, zone 34–58 % × 12–20 % », or « avant, point 34 % × 12 % » (the brick's line says the same). */
+export function cardZoneText(zone: CardZone, side: "before" | "after", { t }: Tongue): string {
+  const pct = (v: number) => Math.round(v * 100);
+  const where = zone.w === 0 && zone.h === 0
+    ? t("card.zone.point", { x: pct(zone.x), y: pct(zone.y) })
+    : t("card.zone.area", { x1: pct(zone.x), x2: pct(zone.x + zone.w), y1: pct(zone.y), y2: pct(zone.y + zone.h) });
+  return `${side === "before" ? t("card.zone.before") : t("card.zone.after")}, ${where}`;
+}
+
+/** A zone of the capture shown: the artifact (the side's image) it is on, its number, its side, its state (`sent`, read from the journal; `pending`, in the buffer at `index`; `draft`, being written: the page's, never in `cardZones`), its place and its note. */
+export type CardZoneEntry = { artifact: number; n: number; side: "before" | "after"; state: "sent" | "pending" | "draft"; zone: CardZone; text: string; index?: number };
+type ZoneShot = { id: number; side: string; comments: readonly { id: number; text: string; zone?: CardZone | null }[] };
+/** The zones of the capture shown, numbered 1 to n: those sent first, in the journal's order (the comment's `id`), then those of the buffer, in the buffer's. `shots` are the images
+ *  shown (an artifact belongs to one version, so a zone of another one is never counted); each zone takes the side of its image. */
+export function cardZones(shots: readonly ZoneShot[], pending: readonly CardFeedbackItem[], type: string): CardZoneEntry[] {
+  const sideOf = (shot: ZoneShot): "before" | "after" => (shot.side === "before" ? "before" : "after");
+  const sent = shots.flatMap((shot) => shot.comments.flatMap((c) => (c.zone ? [{ id: c.id, artifact: shot.id, side: sideOf(shot), zone: c.zone, text: c.text }] : []))).sort((a, b) => a.id - b.id);
+  const waiting = pending.flatMap((item, index) => {
+    const shot = item.zone && item.type === type ? shots.find((s) => s.id === item.artifact) : undefined;
+    return shot ? [{ artifact: shot.id, side: sideOf(shot), zone: item.zone!, text: item.text, index }] : [];
+  });
+  return [
+    ...sent.map(({ id: _id, ...z }, i): CardZoneEntry => ({ ...z, n: i + 1, state: "sent" })),
+    ...waiting.map((z, i): CardZoneEntry => ({ ...z, n: sent.length + i + 1, state: "pending" })),
+  ];
 }
 
 /** The buffer with `item` added. A capture holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer

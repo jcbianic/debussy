@@ -2771,6 +2771,110 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
   }
 });
 
+test("with 40 keys the foot bar stays one row at 1280 and 390 px, a jump to the last key brings its segment into the track, and the image starts as low as with 3 keys", EACH, async () => {
+  writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS);
+  for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Quarante clés", board: "ecrans" }) })).json();
+  const dir = join(tmp, "quarante");
+  mkdirSync(dir, { recursive: true });
+  const png = solid(40, 60, [90, 120, 160]);
+  const names = Array.from({ length: 40 }, (_, i) => `cle-${i}.png`);
+  for (const n of names) writeFileSync(join(dir, n), png);
+  const manifest = join(dir, "manifeste.toml");
+  writeFileSync(manifest, `commit = "c0ffee2"\n${names.map((n, i) => `[[shots]]\nfile = "${n}"\nkey = "k${i}"\ndescription = "Clé numéro ${i + 1}"\nexpect = ""\nconfig = "device=desktop"\nside = "after"\nref = "card-8"\n`).join("")}`);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...names.flatMap((n) => ["--file", join(dir, n)])).status, 0);
+  const bar = page.locator("[data-test=card-progress]");
+  const oneRow = async () => (await bar.boundingBox()).height;
+  // the same screens on three keys: what sits above the first image must not depend on how many keys there are
+  const three = (await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Trois clés", board: "ecrans" }) })).json()).id;
+  const dir3 = join(tmp, "trois");
+  mkdirSync(dir3, { recursive: true });
+  for (const n of names.slice(0, 3)) writeFileSync(join(dir3, n), png);
+  const manifest3 = join(dir3, "manifeste.toml");
+  writeFileSync(manifest3, `commit = "c0ffee3"\n${names.slice(0, 3).map((n, i) => `[[shots]]\nfile = "${n}"\nkey = "k${i}"\ndescription = "Clé numéro ${i + 1}"\nexpect = ""\nconfig = "device=desktop"\nside = "after"\nref = "card-8"\n`).join("")}`);
+  assert.equal(debussy("card", "artifact", "--id", String(three), "--type", "screens", "--file", manifest3, ...names.slice(0, 3).flatMap((n) => ["--file", join(dir3, n)])).status, 0);
+  const above = async () => { await page.locator("[data-test=card-shots] img").first().waitFor(); return page.evaluate(() => Math.round(document.querySelector("[data-test=card-shots] img").getBoundingClientRect().top - document.querySelector("[data-test=card-captures]").getBoundingClientRect().top)); };
+  const gaps = async (card, full) => {
+    await page.goto(`${BASE}/boards/ecrans/cards/${card}/artifacts/screens/1`);
+    await page.locator("[data-test=card-captures]").waitFor();
+    await hydrated();
+    if (full) { await page.keyboard.press("f"); await page.waitForSelector("[data-test=card-captures][data-full]"); }
+    return above();
+  };
+  try {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const full of [false, true]) {
+        const [a, b] = [await gaps(three, full), await gaps(id, full)];
+        assert.ok(Math.abs(a - b) <= 1, `at ${width} px${full ? ", full screen" : ""} the image starts ${a} px below the frame with 3 keys and ${b} px with 40`);
+      }
+    }
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`);
+      await bar.waitFor();
+      await hydrated();
+      assert.ok(await oneRow() <= 60, `the bar is one row at ${width} px: ${await oneRow()} px`);
+      if (width === 1280) {
+        const shown = await page.evaluate(() => { const t = document.querySelector(".card-progress__track").getBoundingClientRect(); return [...document.querySelectorAll(".card-progress__track [data-test^=card-seg-]")].filter((e) => { const r = e.getBoundingClientRect(); return r.left >= t.left - 1 && r.right <= t.right + 1; }).length; });
+        assert.ok(shown >= 12, `the track shows at least 12 segments at 1280 px with 40 keys (${shown})`);
+      }
+      await page.click("[data-test=card-progress-list]");
+      await page.click("[data-test=card-keys-row-k39]");
+      await page.locator("[data-test=card-seg-39][aria-current=step]").waitFor();
+      const [seg, track] = await Promise.all([page.locator("[data-test=card-seg-39]").boundingBox(), page.locator(".card-progress__track").boundingBox()]);
+      assert.ok(seg.x >= track.x - 1 && seg.x + seg.width <= track.x + track.width + 1, `the last segment is in the track at ${width} px: ${JSON.stringify({ seg, track })}`);
+      assert.ok(await oneRow() <= 60, `still one row after the jump at ${width} px`);
+    }
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
+test("a zone is traced with the mouse, noted, kept across a reload, sent in the review as one line with its place, and drawn neutral once sent", EACH, async () => {
+  writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS);
+  for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des zones", board: "ecrans" }) })).json();
+  const dir = join(tmp, "zones");
+  mkdirSync(dir, { recursive: true });
+  const files = [["avant-mobile.png", [200, 80, 60]], ["apres-mobile.png", [60, 160, 90]], ["apres-desktop.png", [60, 90, 160]]].map(([n, rgb]) => { const f = join(dir, n); writeFileSync(f, solid(300, 500, rgb)); return f; });
+  const manifest = join(dir, "manifeste.toml");
+  writeFileSync(manifest, MANIFEST);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f])).status, 0);
+  const url = `${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`;
+  const after = "[data-test=card-shot-after]";
+  const open = async () => { await page.goto(url); await page.locator("[data-test=card-captures]").waitFor(); await hydrated(); await page.locator(`${after} img`).waitFor(); };
+  await open();
+  await page.click("[data-test=card-zone]");
+  const box = await page.locator(`${after} [data-test=zone-layer]`).boundingBox();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4, { steps: 5 });
+  await page.mouse.up();
+  await page.fill("[data-test=zone-note]", "Le bouton déborde.");
+  await page.keyboard.press("Enter");
+  await page.locator(`${after} [data-test=zone][data-state=pending]`).waitFor();
+  assert.equal(await page.locator(".card-config[aria-pressed=true]").getAttribute("data-test"), "card-config-0", "the config shown does not change");
+  await page.reload();
+  await hydrated();
+  await page.locator(`${after} [data-test=zone][data-state=pending]`).waitFor();   // the buffer survives the reload
+  assert.equal(await page.locator("[data-test=zone-row][data-state=pending]").count(), 1);
+  await page.click(".page-head [data-test=review-finish]");
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.locator(`${after} [data-test=zone][data-state=sent]`).waitFor();
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  const lines = journal.stdout.split("\n").filter((l) => / comment /.test(l));
+  assert.equal(lines.length, 1, journal.stdout);
+  assert.match(lines[0], /après, zone 20–60 % × 20–40 % : Le bouton déborde\./);
+  await open();   // read again: the zone is drawn from the journal, in the neutral tone
+  await page.locator(`${after} [data-test=zone][data-state=sent]`).waitFor();
+  assert.equal(await page.locator("[data-test=zone-row][data-state=sent]").count(), 1);
+  await page.click("[data-test=zone-row] [data-test=zone-thumb]");   // the thumbnail opens the capture on the zone: the zoom that makes it ~70 % of the stage, the zone blinking
+  await page.locator(`${after} [data-test=zone][data-flash]`).waitFor();
+  assert.equal(await page.locator("[data-test=card-captures]").getAttribute("data-zoom"), "150");
+});
+
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
 
 const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n[[types]]\nid = "carte"\n';

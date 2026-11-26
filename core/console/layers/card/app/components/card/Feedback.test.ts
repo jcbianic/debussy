@@ -75,3 +75,13 @@ test("an item is opened, discarded or reworded by its index; a refusal is said",
   assert.deepEqual(emitted.amend, [[1, "Boîte", undefined]]);
   unmount();
 });
+
+test("a zone item says its side and place", async () => {
+  const groups = [{ type: "screens", label: "Les écrans", version: 1, latest: 1, rows: [
+    row(0, { artifact: 22, type: "screens", text: "Le bouton déborde", zone: { x: 0.34, y: 0.12, w: 0.24, h: 0.08 }, side: "after" }),
+    row(1, { artifact: 21, type: "screens", text: "Le menu", zone: { x: 0.34, y: 0.12, w: 0, h: 0 }, side: "before" }),
+  ] }] as unknown as CardFeedbackGroup[];
+  const { findAll, unmount } = await mount(Feedback, { groups, to: "Vivaldi" });
+  assert.deepEqual(findAll("[data-test=card-buffered-quote] .card-buffer__at").map((e) => e.textContent), ["après, zone 34–58 % × 12–20 %", "avant, point 34 % × 12 %"]);
+  unmount();
+});

@@ -22,6 +22,7 @@ const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) 
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
 const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen: the page holds it, `f` toggles it
+const zoning = defineModel<boolean>("zoning", { default: false });   // the captures' Zone mode: the page holds it, `z` toggles it
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 /** The shelf as it was at this version: what was deposited after it is not read here. */
 const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.filter((v) => v.n <= (props.version?.n ?? 0)) }));
@@ -76,7 +77,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         :busy="answering ?? false" :failure="answerFailure ?? ''" shortcut
         @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
       />
-      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" :shelf="upto" :card="card" :count="feedback?.length ?? 0" :pending="feedback ?? []" :to="feedbackTo ?? ''" :busy="commenting ?? false" :failure="commentFailure ?? ''" @buffer="(item) => emit('buffer', item)" @send="(summary) => emit('sendFeedback', summary)" />
+      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" v-model:zoning="zoning" :shelf="upto" :card="card" :count="feedback?.length ?? 0" :pending="feedback ?? []" :to="feedbackTo ?? ''" :busy="commenting ?? false" :failure="commentFailure ?? ''" @buffer="(item) => emit('buffer', item)" @send="(summary) => emit('sendFeedback', summary)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ t("card.artifactPage.pruned", { name: deposit.name }) }}</figcaption></figure>
       <CardServer
         v-else-if="shelf.form === 'server' && server" :server="server" :type="shelf.label" :url="serverUrl ?? ''" :busy="serverBusy" :failure="serverFailure" :now="now"

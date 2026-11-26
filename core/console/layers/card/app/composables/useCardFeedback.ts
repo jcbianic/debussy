@@ -16,7 +16,7 @@ const keep = (card: string, items: CardFeedbackItem[]) => {
   } catch { /* a browser that keeps nothing: the buffer lives as long as the page */ }
 };
 /** What goes to the gateway: the comment alone, without where it was made nor what it quotes. */
-const toComment = ({ artifact, text, mark, line, end_line, box, files }: CardFeedbackItem): CardComment => ({ artifact, text, ...(mark !== undefined ? { mark } : {}), ...(line !== undefined ? { line } : {}), ...(end_line !== undefined && end_line > (line ?? 0) ? { end_line } : {}), ...(box !== undefined ? { box } : {}), ...(files?.length ? { files } : {}) });
+const toComment = ({ artifact, text, mark, line, end_line, box, zone, files }: CardFeedbackItem): CardComment => ({ artifact, text, ...(mark !== undefined ? { mark } : {}), ...(line !== undefined ? { line } : {}), ...(end_line !== undefined && end_line > (line ?? 0) ? { end_line } : {}), ...(box !== undefined ? { box } : {}), ...(zone ? { zone } : {}), ...(files?.length ? { files } : {}) });
 
 export function useCardFeedback(card: () => string, detail: () => Pick<CardDetail, "groups" | "handler"> | null | undefined, refresh: () => Promise<unknown>) {
   const api = useCardsApi();

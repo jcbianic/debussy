@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -1141,4 +1141,144 @@ test("a config's state is said in words for a label", () => {
   assert.equal(cardStepSaid({ mark: "adjust", pending: true, note: false }, tongue), "à ajuster, en attente d'envoi");
   assert.equal(cardStepSaid({ pending: false, note: false }, tongue), "sans avis");
   assert.equal(cardStepSaid({ pending: false, note: true }, tongue), "sans avis, commentaire en attente");
+});
+
+const walkRow = (pos: number, key: string, keyLabel: string, mark?: "conform" | "adjust", pending = false) => ({ pos, key, keyLabel, where: "x", state: { mark, pending, note: false } });
+const walk = [walkRow(0, "a", "Connexion", "conform"), walkRow(1, "a", "Connexion", undefined, true), walkRow(2, "b", "Éléphant"), walkRow(3, "c", "Carte", "adjust")];
+
+test("the key rows count each key's appraised configs and start at its reference config", () => {
+  const rows = cardCaptureKeyRows(walk);
+  assert.deepEqual(rows.map((r) => [r.n, r.key, r.label, r.pos, r.configs, r.appraised]), [[1, "a", "Connexion", 0, 2, 1], [2, "b", "Éléphant", 2, 1, 0], [3, "c", "Carte", 3, 1, 1]]);
+  assert.deepEqual(rows[0]!.states.map((s) => [s.mark, s.pending]), [["conform", false], [undefined, true]]);
+});
+
+test("the key filter ignores accents and case and matches a number's start", () => {
+  const rows = cardCaptureKeyRows(walk);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "ele").map((r) => r.key), ["b"]);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "CARTE").map((r) => r.key), ["c"]);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "2").map((r) => r.key), ["b"]);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "  ").map((r) => r.key), ["a", "b", "c"]);
+  assert.deepEqual(cardCaptureKeyMatches(rows, "zzz"), []);
+});
+
+test("⇧→ from the last key goes to Tout vu and ⇧← from Tout vu to the last key's reference config", () => {
+  assert.equal(cardCaptureKeyJump(walk, 0, 1), 2, "next key's reference");
+  assert.equal(cardCaptureKeyJump(walk, 1, 1), 2);
+  assert.equal(cardCaptureKeyJump(walk, 3, 1), 4, "Tout vu");
+  assert.equal(cardCaptureKeyJump(walk, 4, -1), 3, "the last key");
+  assert.equal(cardCaptureKeyJump(walk, 4, 1), 4);
+  assert.equal(cardCaptureKeyJump(walk, 1, -1), 0, "a key's other config goes back to its own reference");
+  assert.equal(cardCaptureKeyJump(walk, 0, -1), 0);
+  assert.equal(cardCaptureKeyJump(walk, 3, -1), 2);
+});
+
+test("known config values read as icons, any other as text", () => {
+  assert.deepEqual(cardConfigIcons("device=mobile,theme=dark"), [{ icon: "i-lucide-smartphone" }, { icon: "i-lucide-moon" }]);
+  assert.deepEqual(cardConfigIcons("device=desktop,theme=light"), [{ icon: "i-lucide-monitor" }, { icon: "i-lucide-sun" }]);
+  assert.deepEqual(cardConfigIcons("appareil=bureau,theme=sombre"), [{ icon: "i-lucide-monitor" }, { icon: "i-lucide-moon" }]);
+  assert.deepEqual(cardConfigIcons("device=mobile,lang=en"), [{ icon: "i-lucide-smartphone" }, { text: "en" }]);
+  assert.deepEqual(cardConfigIcons("tablet"), [{ text: "tablet" }]);
+  assert.deepEqual(cardConfigIcons(""), [], "no axis: nothing to draw, the caller says it");
+});
+
+test("past six configs the rest goes behind +n and the current one stays shown", () => {
+  const ps = Array.from({ length: 9 }, (_, i) => ({ config: `c=${i}` }));
+  assert.deepEqual(cardConfigsShown(ps.slice(0, 6), ps[0]!, 6), { shown: ps.slice(0, 6), rest: [] });
+  const first = cardConfigsShown(ps, ps[1]!, 6);
+  assert.deepEqual(first.shown, ps.slice(0, 6));
+  assert.deepEqual(first.rest, ps.slice(6));
+  const far = cardConfigsShown(ps, ps[8]!, 6);
+  assert.deepEqual(far.shown, [...ps.slice(0, 5), ps[8]!], "the current takes the last visible place");
+  assert.deepEqual(far.rest, ps.slice(5, 8));
+  assert.deepEqual(cardConfigsShown(ps, ps[5]!, 6).shown, ps.slice(0, 6), "the sixth is already in");
+});
+
+const RECT = { left: 100, top: 50, width: 400, height: 200 };
+
+test("a drag gives a zone in proportions of the image, rounded to 4 decimals, whatever its direction", () => {
+  assert.deepEqual(cardZoneOf({ x: 140, y: 70 }, { x: 300, y: 150 }, RECT), { x: 0.1, y: 0.1, w: 0.4, h: 0.4 });
+  assert.deepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 140, y: 70 }, RECT), { x: 0.1, y: 0.1, w: 0.4, h: 0.4 }, "dragged up and left");
+  assert.deepEqual(cardZoneOf({ x: 101, y: 51 }, { x: 134, y: 117 }, { left: 100, top: 50, width: 300, height: 300 }), { x: 0.0033, y: 0.0033, w: 0.11, h: 0.22 });
+  assert.deepEqual(cardZoneOf({ x: 50, y: 20 }, { x: 700, y: 400 }, RECT), { x: 0, y: 0, w: 1, h: 1 }, "a drag out of the image stops at its edge");
+});
+
+test("a move under 6 px is a point", () => {
+  assert.deepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 300, y: 150 }, RECT), { x: 0.5, y: 0.5, w: 0, h: 0 });
+  assert.deepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 303, y: 154 }, RECT), { x: 0.5, y: 0.5, w: 0, h: 0 });
+  assert.notDeepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 306, y: 150 }, RECT).w, 0, "6 px is a drag");
+});
+
+test("a zone is valid with four numbers in 0..1 that stay in the image", () => {
+  assert.equal(cardZoneValid({ x: 0.3, y: 0.1, w: 0.2, h: 0.1 }), true);
+  assert.equal(cardZoneValid({ x: 0.5, y: 0.5, w: 0, h: 0 }), true);
+  for (const bad of [{ x: 0.9, y: 0, w: 0.2, h: 0 }, { x: 0, y: 0.9, w: 0, h: 0.2 }, { x: -0.1, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 1.1, h: 0 }, { x: "0", y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0 }, null, 3]) assert.equal(cardZoneValid(bad), false, JSON.stringify(bad));
+});
+
+test("a zone reads as zone x–x % × y–y % and a point as point x % × y %, with its side", () => {
+  assert.equal(cardZoneText({ x: 0.34, y: 0.12, w: 0.24, h: 0.08 }, "after", FR_TONGUE), "après, zone 34–58 % × 12–20 %");
+  assert.equal(cardZoneText({ x: 0.34, y: 0.12, w: 0, h: 0 }, "before", FR_TONGUE), "avant, point 34 % × 12 %");
+});
+
+test("zones are numbered sent first in the journal's order, then pending in the buffer's, both sides, the shown artifacts only", () => {
+  const z = (x: number) => ({ x, y: 0.1, w: 0.1, h: 0.1 });
+  const sent = (id: number, x: number) => ({ id, text: `envoyée ${id}`, zone: z(x), mark: null, at: "", actor: "d", actor_name: "d", line: 0, end_line: 0, anchor: "" });
+  const shots = [{ id: 21, side: "before", comments: [sent(9, 0.9)] }, { id: 22, side: "after", comments: [sent(7, 0.7), { ...sent(8, 0.8), zone: null }, sent(3, 0.3)] }];
+  const pending = [
+    { artifact: 22, type: "screens", version: 1, text: "texte seul" },
+    { artifact: 22, type: "screens", version: 1, text: "b", zone: z(0.5) },
+    { artifact: 99, type: "screens", version: 1, text: "ailleurs", zone: z(0.2) },
+    { artifact: 21, type: "screens", version: 1, text: "a", zone: z(0.6) },
+    { artifact: 22, type: "other", version: 1, text: "autre type", zone: z(0.4) },
+  ];
+  const got = cardZones(shots as never, pending, "screens");
+  assert.deepEqual(got.map((e) => [e.n, e.side, e.state, e.text, e.index, e.artifact]), [
+    [1, "after", "sent", "envoyée 3", undefined, 22], [2, "after", "sent", "envoyée 7", undefined, 22], [3, "before", "sent", "envoyée 9", undefined, 21],
+    [4, "after", "pending", "b", 1, 22], [5, "before", "pending", "a", 3, 21],
+  ]);
+});
+
+test("a buffer read back keeps a valid zone item and drops a malformed one", () => {
+  const item = { artifact: 22, type: "screens", version: 1, text: "ok", zone: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 } };
+  const raw = JSON.stringify([item, { ...item, text: "hors image", zone: { x: 0.9, y: 0.2, w: 0.3, h: 0.1 } }, { ...item, text: "mal formée", zone: "0.1,0.2" }, { ...item, text: "sans zone", zone: undefined }]);
+  assert.deepEqual(cardFeedbackRead(raw).map((i) => i.text), ["ok", "sans zone"]);
+});
+
+test("« Mode Zone » is z on the artifact page only, where f is, with no other command on that key", () => {
+  const zone = CARD_ARTIFACT_COMMANDS.list.find((c) => c.id === "card.viewer.zone");
+  assert.deepEqual([zone?.label, zone?.keys], ["card.commands.viewerZone", ["z"]]);
+  assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.viewer.zone"), false);
+  assert.equal(CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys).filter((k) => k === "z").length, 1);
+});
+
+test("the frame centres the zone and fits its width", () => {
+  const f = cardZoneFrame({ x: 0.4, y: 0.3, w: 0.2, h: 0.1 });
+  assert.equal(f["--sk-zt-cx"], "0.5");
+  assert.equal(f["--sk-zt-cy"], "0.35");
+  assert.equal(f["--sk-zt-s"], "3.125", "the crop is the zone's width plus a margin (0.32), the image is 1 / 0.32 wide");
+  assert.deepEqual([f["--sk-zt-x"], f["--sk-zt-y"], f["--sk-zt-w"], f["--sk-zt-h"]], ["40%", "30%", "20%", "10%"]);
+});
+
+test("a point gets a frame of its own", () => {
+  const f = cardZoneFrame({ x: 0.5, y: 0.5, w: 0, h: 0 });
+  assert.equal(f["--sk-zt-s"], "4", "a quarter of the image around it");
+  assert.deepEqual([f["--sk-zt-w"], f["--sk-zt-h"]], ["0%", "0%"]);
+});
+
+test("a zone at an edge stays framed", () => {
+  const f = cardZoneFrame({ x: 0, y: 0, w: 0.1, h: 0.1 });
+  assert.equal(f["--sk-zt-cx"], "0.125", "the centre is held at half the crop from the edge");
+  assert.equal(f["--sk-zt-cy"], "0.075");
+  const g = cardZoneFrame({ x: 1, y: 1, w: 0, h: 0 });
+  assert.equal(g["--sk-zt-cx"], "0.875");
+  assert.equal(g["--sk-zt-cy"], "0.925");
+  assert.equal(cardZoneFrame({ x: 0, y: 0, w: 1, h: 1 })["--sk-zt-s"], "1", "the whole image never needs more");
+});
+
+test("a wide zone opens at 100 %, a small one at the zoom that makes it about 70 % of the stage", () => {
+  const zooms = [100, 150, 200, 300, 400] as const;
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.8, h: 0.2 }, zooms), 100);
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.4, h: 0.2 }, zooms), 150);
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.2, h: 0.2 }, zooms), 300);
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.05, h: 0.05 }, zooms), 400);
+  assert.equal(cardZoneZoom({ x: 0.5, y: 0.5, w: 0, h: 0 }, zooms), 200, "a point is taken as a quarter of the image");
 });

@@ -990,3 +990,25 @@ def test_the_gateway_going_down_stops_every_server(world, tmp_path):
         assert [s.card for s in world.cards.servers().servers] == [1]
     assert world.cards.servers().servers == []  # `debussy stop`, a restart, an update: the lifespan ends, nothing runs on
     assert world.cards.server("1", "app").why == "stop"
+
+
+def test_a_zone_comment_gives_200_and_its_count_and_a_zone_with_a_mark_gives_422(client, world, tmp_path):
+    world.define(
+        "auto",
+        AUTO.replace(
+            '[[types.artifacts]]\nid = "demo"', '[[types.artifacts]]\nid = "screens"\nform = "captures"\n[[types.artifacts]]\nid = "demo"'
+        ),
+    )
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
+    plan.write_text("commit = 'abc1234'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\n")
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    [shot] = world.cards.deposit_set("1", "screens", [plan, png])
+    zone = {"x": 0.34, "y": 0.12, "w": 0.24, "h": 0.08}
+    ok = client.post("/cards/1/comments", json={"artifact": shot.id, "zone": zone, "text": "Déborde."})
+    assert ok.status_code == 200 and ok.json()["count"] == 1 and "zone 34–58 % × 12–20 %" in ok.json()["text"]  # noqa: RUF001
+    assert client.post("/cards/1/comments", json={"artifact": shot.id, "zone": "0.1,0.1,0,0", "text": "Ici"}).status_code == 200
+    assert client.post("/cards/1/comments", json={"artifact": shot.id, "zone": zone, "text": "x", "mark": "conform"}).status_code == 422
+    assert client.post("/cards/1/comments", json={"artifact": shot.id, "zone": {**zone, "w": 0.9}, "text": "x"}).status_code == 422
+    [version] = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens")["versions"]
+    assert [c["zone"] for c in version["proofs"][0]["after"]["comments"]] == [zone, {"x": 0.1, "y": 0.1, "w": 0.0, "h": 0.0}]

@@ -6,7 +6,7 @@ c'est l'orchestrateur, avec le Directeur, qui dépose les preuves à déposer [�
 de l'artefact de type capture, pas ce qu'il doit faire », puis, devant la grammaire seule : « je pensais plus à ce que tu me montres les
 écrans de consultation dans la console ». Amende l'ADR 0022 (une forme de plus) et l'ADR 0025 (un genre de ligne du core de plus, comme
 `reply`). **Amendé** (carte 34) : D2, D3 et D4 ci-dessous — la version est un commit, la clé, la description et le côté sont obligatoires, le
-board déclare les axes, le manifeste n'a plus de plan de preuves. **Amendé** (carte 79) : D6 — la superposition sort, le balayage devient un rideau saisi et glissé sur l'image, le plein écran entre. **Amendé** (carte 126) : D5, partie console — un seul tampon de retours par carte (lignes d'un fichier, captures, boîtes d'un DAG), gardé dans `sessionStorage`, envoyé d'un coup par un seul `POST /cards/{id}/comments` ; le domaine ne change pas. **Amendé** (carte 126, T3) : D5, partie domaine — `line` 0 sans boîte vaut l'artefact entier, pour toute forme sauf le questionnaire (`COMMENT_FORM`) : un texte, jamais de verdict, qui reste celui d'une capture ; le journal écrit `nom : commentaire` (`data.comment`), le message cite le nom et, pour un lien, son adresse. **Amendé** (carte 164, T3) : D5, partie console — les configs se parcourent une à une (`cardCaptureSteps`), puis une étape « Tout vu » ; une barre de progression est collée au bas de la visionneuse.
+board déclare les axes, le manifeste n'a plus de plan de preuves. **Amendé** (carte 79) : D6 — la superposition sort, le balayage devient un rideau saisi et glissé sur l'image, le plein écran entre. **Amendé** (carte 126) : D5, partie console — un seul tampon de retours par carte (lignes d'un fichier, captures, boîtes d'un DAG), gardé dans `sessionStorage`, envoyé d'un coup par un seul `POST /cards/{id}/comments` ; le domaine ne change pas. **Amendé** (carte 126, T3) : D5, partie domaine — `line` 0 sans boîte vaut l'artefact entier, pour toute forme sauf le questionnaire (`COMMENT_FORM`) : un texte, jamais de verdict, qui reste celui d'une capture ; le journal écrit `nom : commentaire` (`data.comment`), le message cite le nom et, pour un lien, son adresse. **Amendé** (carte 164, T3) : D5, partie console — les configs se parcourent une à une (`cardCaptureSteps`), puis une étape « Tout vu » ; une barre de progression est collée au bas de la visionneuse. **Amendé** (carte 184, A) : D5 console et D6 — un seul navigateur, la barre du pied, avec sa liste des clés (`CardCaptureKeys`) et ⇧← ⇧→ qui sautent de clé en clé ; au-dessus de l'image, une seule ligne, celle de la clé et de ses configs ; plus de pastilles de clés ni de « autres configs », plus de ligne « Config n / N » (la barre la dit). Le domaine ne change pas. **Amendé** (carte 184, B) : D5, partie domaine — une zone d'une capture (`Comment.zone`), et l'option écartée « annoter une zone » levée. **Amendé** (carte 184, B2) : D5, partie console — le mode Zone, les quatre états d'une zone sur l'image, et seules les appréciations qui font avancer.
 
 ## Le contexte
 
@@ -66,6 +66,46 @@ l'artefact est la grande vue », et il ne mettait que le cadre en plein écran, 
 plein écran (la palette ⌘K et la discussion restent visibles) et `f` est une commande du keymap (ADR 0031). La console ne calcule
 rien : elle dessine ce que la brique rend.
 
+*(Amendement, carte 184, A.)* **Le navigateur est la barre du pied, et rien d'autre.** Les clés ne sont plus des pastilles au-dessus de l'image : on les
+atteint par la barre (segments, ‹ ›, liste numérotée et filtrée au-delà de 8 clés) et par ⇧← ⇧→ (clé précédente ou suivante, sur sa config de référence ;
+après la dernière, « Tout vu »). Au-dessus de l'image, **une ligne** (`card-captures__id`) : `n. Nom de la clé`, ses configs en icônes (six au plus, la
+référence en tête, un menu `+n` pour les autres, la config courante gardant une place visible ; chacune porte son état en `aria-label` et en `title`), puis
+l'attendu replié sur une ligne, qu'un clic déplie. Les icônes viennent d'une table de présentation (`cardConfigIcons` : `desktop`/`bureau`, `mobile`,
+`light`/`clair`, `dark`/`sombre` ; toute autre valeur s'affiche en texte), jamais d'une règle : les axes restent ceux du board (D3).
+
+*(Amendement, carte 184, B.)* **Une zone est l'adresse qui manquait au retour sur une capture.** `Zone { x, y, w, h }` : des flottants de 0 à 1, en
+proportions de l'image d'origine, arrondis à 4 décimales, `x, y` le coin haut-gauche, `x + w ≤ 1` et `y + h ≤ 1` ; `w = h = 0` désigne un point. Le type est
+défini une fois, dans le module Artefact (`artifact/views.py`, comme `Mark`) : `Comment.zone` et `CommentView.zone` l'utilisent, et son analyseur lit aussi la
+forme texte `x,y,w,h` (`--zone`, `--batch`, relecture du journal). Une zone porte **un texte** et **jamais d'appréciation** ; elle ne va ni avec `line`,
+`end_line` ni `box` (`COMMENT`), se pose sur une capture et rien d'autre (`COMMENT_FORM`), et une zone hors de l'image est refusée (invalid) ; tout ou rien. Une
+session peut en poser une (c'est un texte) ; l'appréciation reste au Directeur. Une zone ne compte pas dans « une appréciation au plus par capture » et laisse
+`ProofView.mark` tel qu'il était. Le **côté** se lit dans `deposit.shot.side` et le **commit** dans `deposit.commit` : rien de déclaré. Le stockage est une ligne
+`comment` du journal, ni table ni migration : `data = { artifact, zone: "0.3400,0.1200,0.2400,0.0800", comment }`, son texte se lisant seul (`clé · config (commit),
+après, zone 34–58 % × 12–20 % : note`, ou `point 34 % × 12 %`) ; une valeur mal formée se relit `None`, jamais une erreur. Le handler reçoit le message du lot (« Retour : »
+et un tiret par élément), la ligne de la zone, le chemin de la capture et ceux des pièces jointes : les coordonnées seules, aucune image recadrée, aucune
+commande ; une zone seule n'ajoute pas la note « à ajuster ». Le journal garde le texte de la zone, pas sa vignette (son vocabulaire est fermé, ADR 0070).
+`debussy card comment --zone X,Y,W,H`.
+
+*(Amendement, carte 184, B2 : D5 console.)* **Le mode Zone.** Un bouton **Zone** (`z`, sur la page d'un artefact comme `f`) dans la barre du viewer : actif en côte à côte et
+entre commits (chaque volet porte les zones de son propre artefact), désactivé en rideau avec sa raison ; un côté absent ou élagué ne prend pas de zone. Dans un calque posé
+sur chaque image (`CardCaptureZones`), glisser trace un rectangle, un clic ou un déplacement de moins de 6 px pose un point, un second doigt annule le tracé ; les
+coordonnées sont normalisées sur la boîte de l'image (`cardZoneOf`), donc indépendantes du zoom. Une note s'ouvre à côté de la zone, dans l'image : Entrée ajoute au
+tampon, Échap annule, une note vide n'est pas ajoutée ; l'item part avec `artifact` du côté, `zone` et jamais de marque, et **la config affichée ne change pas**.
+Quitter la capture avec un brouillon le met au tampon s'il a un texte et l'abandonne sinon. **Quatre états** : en cours de tracé (contour pointillé, sans numéro),
+brouillon (plein, numéroté), dans le tampon (pointillé et point d'accent, un clic rouvre sa note), envoyée (neutre, relue dans `CommentView.zone`). La liste « Zones de
+cette capture » (`CardCaptureZoneList`) donne à chacune son numéro (`cardZones` : les envoyées dans l'ordre du journal, puis celles du tampon), son côté, son état et sa
+note ; une zone du tampon y a un crayon (`amend`) et une corbeille (`discard`). **Seuls 👍 et 👎 font avancer** : une zone, et désormais un texte seul, laissent le
+Directeur sur la capture. La zone part dans le même lot que les appréciations (« Tout vu » les compte). Le tampon garde la zone de l'item (valide, sinon l'item est écarté à
+la relecture) et son côté, dit mais jamais envoyé. Reste les poignées du brouillon et la feuille du bas sur mobile.
+
+*(Amendement, carte 184, B3 : D5 console.)* **La vignette d'une zone.** Un recadrage fait en CSS sur l'URL de l'artefact, sans nouveau fichier ni dimensions d'image
+(`CardCaptureZoneThumb`) : `cardZoneFrame(zone)` donne des propriétés personnalisées (`--sk-zt-*`) — l'image prend `1 / largeur du recadrage` fois la boîte (la largeur de la
+zone plus une marge, un quart de l'image au moins), centrée par une translation en pourcentage de sa propre taille, centre tenu à l'intérieur de l'image — et le contour est
+dessiné dans la boîte de l'image. Elle paraît dans la liste des zones et dans « Tout vu », qui liste les zones en attente (vignette, place, note). **Un clic** sur la
+vignette (ou sur le numéro de la liste) ouvre la capture sur la zone : son étape, le côte à côte, le palier de zoom qui lui donne environ 70 % de la scène
+(`cardZoneZoom(zone, VIEWER_ZOOMS)`), la scène défilée pour la centrer, la zone clignotant trois fois ; rien n'est mis au tampon. `BaseViewer` expose son zoom en
+`v-model:zoom`, local quand personne ne le lie.
+
 ## Options écartées
 
 - Une capture déposée seule avec ses métadonnées en options (`--key`, `--side`…) : un dépôt est une version, un appel par capture
@@ -75,4 +115,4 @@ rien : elle dessine ce que la brique rend.
 - Un plan de preuves dans le manifeste, dépôt après dépôt : il ne vivait que dans son dépôt, et deux dépôts d'un même travail donnaient deux
   versions à moitié vides (D2).
 - Que la console déduise l'appariement et les preuves manquantes : une règle du domaine (ADR 0016).
-- Annoter une zone de l'image : le commentaire porte sur la capture entière ; une zone attend sa seconde utilisation.
+- ~~Annoter une zone de l'image : le commentaire porte sur la capture entière ; une zone attend sa seconde utilisation.~~ Levée par la carte 184 (B) : voir l'amendement de D5.

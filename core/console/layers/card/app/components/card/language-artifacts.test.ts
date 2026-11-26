@@ -88,7 +88,6 @@ test("the captures say their modes, their sides, what is missing and the queue i
     assert.match(text(find, "[data-test=card-band-after]"), /^Aftercard-8/);
     assert.equal(text(find, "[data-test=card-tally]"), "0 looking right · 0 to adjust · 3 unrated");
     assert.equal(text(find, "[data-test=card-mark-adjust]"), "Needs adjusting");
-    assert.equal(text(find, "[data-test=card-feedback-count]"), "0 pending comments");
     assert.match(text(find, "[data-test=review-finish]"), /^Finish your review 0$/);
     assert.equal(find("[data-test=card-note]")!.getAttribute("placeholder"), "A comment on this config (optional with a mark)");
     (findAll(".card-config")[1] as HTMLElement).click();
