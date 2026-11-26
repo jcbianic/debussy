@@ -630,8 +630,11 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
 /** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` opens the artifact's page, which is where this one lives. */
 const CARD_VIEWER_FULL = { id: "card.viewer.full", label: tk("card.commands.viewerFull"), icon: "i-lucide-maximize", keys: ["f"] } as const;
 
-/** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, and full screen. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"), list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_VIEWER_FULL] };
+/** The Zone mode of the captures' viewer (`z`, card 184): given an act only where a version of captures is shown, and on the artifact's page alone, like full screen. */
+const CARD_VIEWER_ZONE = { id: "card.viewer.zone", label: tk("card.commands.viewerZone"), icon: "i-lucide-square-dashed", keys: ["z"] } as const;
+
+/** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, full screen and the Zone mode. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"), list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_VIEWER_FULL, CARD_VIEWER_ZONE] };
 
 /** Whether the page of a version draws a viewer: captures, or an image that is not pruned away, of no prototype, questionnaire, dag or link. */
 export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>

@@ -137,3 +137,25 @@ test("`f` on the page of a viewer goes full screen and back; a questionnaire has
   assert.equal(acts().at(-1), undefined);
   await none.unmount();
 });
+
+test("`z` on the page of a version of captures toggles the zone mode; no other viewer has it; another version leaves it", async () => {
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Preuves", types: [CAPTURES, DEMO, { ...QUESTIONS_WIDE }] }] }));
+  const acts = () => (nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()["card.viewer.zone"]);
+  const n = ref(1);
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("screens"), n));
+  await settle();
+  assert.equal(result.zoning.value, false);
+  acts()[0]!();
+  assert.equal(result.zoning.value, true);
+  acts()[0]!();
+  assert.equal(result.zoning.value, false);
+  acts()[0]!();
+  n.value = 2;
+  await settle();
+  assert.equal(result.zoning.value, false, "another version: out of the mode");
+  await unmount();
+  const image = await mountComposable(() => useCardArtifactPage(ref("1"), ref("demo"), ref(1)));
+  await settle();
+  assert.equal(acts().at(-1), undefined, "an image has no zone");
+  await image.unmount();
+});

@@ -9,7 +9,7 @@ const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
 const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
-const { full, source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk, lines, feedback } = page;
+const { full, zoning, source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk, lines, feedback } = page;
 const { t } = useI18n();
 const now = useNow();
 const served = useCardServer(() => id.value, () => type.value, () => shelf.value?.form === "server");   // a server's page: its state, read while it starts or runs
@@ -38,7 +38,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       <CardReviewFinish v-if="feedback.count.value" :count="feedback.sendable.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" @send="feedback.send" />
     </template>
     <CardArtifactPage
-      v-model:source="source" v-model:full="full" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
+      v-model:source="source" v-model:full="full" v-model:zoning="zoning" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="feedback.sending.value" :comment-failure="feedback.sendFailure.value"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="lines" :feedback="feedback.items.value" :feedback-to="feedback.to.value" :who="who"
       :server="served.server.value" :server-url="serverUrl" :server-busy="served.busy.value" :server-failure="served.failure.value" :server-full="served.full.value" :now="now"

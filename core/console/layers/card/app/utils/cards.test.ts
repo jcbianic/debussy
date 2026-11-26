@@ -1242,3 +1242,10 @@ test("a buffer read back keeps a valid zone item and drops a malformed one", () 
   const raw = JSON.stringify([item, { ...item, text: "hors image", zone: { x: 0.9, y: 0.2, w: 0.3, h: 0.1 } }, { ...item, text: "mal formée", zone: "0.1,0.2" }, { ...item, text: "sans zone", zone: undefined }]);
   assert.deepEqual(cardFeedbackRead(raw).map((i) => i.text), ["ok", "sans zone"]);
 });
+
+test("« Mode Zone » is z on the artifact page only, where f is, with no other command on that key", () => {
+  const zone = CARD_ARTIFACT_COMMANDS.list.find((c) => c.id === "card.viewer.zone");
+  assert.deepEqual([zone?.label, zone?.keys], ["card.commands.viewerZone", ["z"]]);
+  assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.viewer.zone"), false);
+  assert.equal(CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys).filter((k) => k === "z").length, 1);
+});
