@@ -302,6 +302,14 @@
     "home": {
       "title": "Accueil",
       "total": "{n} à traiter",
+      "answers": {
+        "title": "Tes réponses",
+        "sent": "Réponse envoyée",
+        "again": "Redite à {name}",
+        "notTold": "Réponse écrite, pas remise",
+        "refused": "Réponse refusée",
+        "see": "voir #{id}"
+      },
       "awaiting": "À traiter",
       "cardsFailed": "Les cartes qui attendent n'ont pas pu être lues : ce qui est listé ici peut être périmé, et l'absence d'une carte ne dit rien.",
       "attentionFailed": "Ce qui attend l'instance n'a pas pu être lu : l'absence d'une ligne ne dit rien.",

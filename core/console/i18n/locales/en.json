@@ -302,6 +302,14 @@
     "home": {
       "title": "Home",
       "total": "{n} to deal with",
+      "answers": {
+        "title": "Your replies",
+        "sent": "Reply sent",
+        "again": "Told again to {name}",
+        "notTold": "Reply written, not delivered",
+        "refused": "Reply refused",
+        "see": "see #{id}"
+      },
       "awaiting": "To deal with",
       "cardsFailed": "The cards that wait could not be read: what is listed here may be stale, and the absence of a card says nothing.",
       "attentionFailed": "What the instance waits for could not be read: the absence of a line says nothing.",
