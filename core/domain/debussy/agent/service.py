@@ -563,7 +563,13 @@ class Assignments:
         ref = d.parse_owner(owner).ref
         subject = thread.removeprefix("about:") if thread.startswith("about:") else ""  # the agent a thread is about
         prefix, place = (
-            ("steward", ref) if thread == "steward" else ("agent", subject) if subject else ("talk", f"{ref}-{id}" if ref else id)
+            ("steward", ref)
+            if thread == "steward"
+            else ("agent", subject)
+            if subject
+            else ("stage", f"{ref}-{thread.removeprefix('stage-talk:')}")
+            if thread.startswith("stage-talk:")
+            else ("talk", f"{ref}-{id}" if ref else id)
         )  # what the name composed says (a name is made, never read)
         talks = [
             a for a in self.list(owner=owner, role="" if playing else id, archived=None, named=False).assignments if a.thread == thread

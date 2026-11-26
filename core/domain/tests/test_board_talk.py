@@ -146,3 +146,17 @@ def test_a_conversation_is_found_by_its_thread_not_by_its_name(board):
     assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["renamed"]
     board.boards.talk("b", "dev", "deux", DIRECTOR)
     assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["renamed"]  # the same one, still the live one
+
+
+def test_a_stage_steward_tells_the_board_in_a_conversation_of_its_own_post_born_once_then_reused(board):
+    board.boards.tell("b", "Bonjour", DIRECTOR)  # the Director's conversation with the steward
+    lander = board.assignments.tell(
+        AssignmentTell(name="landing-b", text="go", birth=Birth(role="lead", owner="board:b", thread="stage:landing")), DIRECTOR
+    )
+    me = Caller("session", lander.session)
+    first = board.boards.tell("b", "Je cale.", me)
+    assert first.name == "stage-b-landing" and first.session != lander.session
+    assert board.boards.tell("b", "Encore.", me).name == "stage-b-landing"  # reused, not born again
+    assert board.boards.tell("b", "Et le reste ?", DIRECTOR).name == "steward-b"  # the Director's stays where it was
+    threads = {a.name: a.thread for a in board.assignments.owned("board:b").assignments}
+    assert threads["stage-b-landing"] == "stage-talk:landing" and threads["steward-b"] == "steward"

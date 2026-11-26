@@ -575,10 +575,22 @@ class Boards:
         brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---" if problem else ""
         birth = self._steward_birth(b.id, x, brief, opening_title(text) or clipped_title(f"Steward du board {name}"))
+        if (stage := self._stage_of(b.id, caller)) and not conversation and not new:
+            # a stage steward (the lander) speaks in a conversation of its own post, born at its first message, then reused
+            birth = birth.model_copy(update={"thread": f"{STAGE_TALK}{stage}", "relief": False})
         told = self._agents.converse(
             "", text, caller, at=birth, director_only=False, conversation=conversation, new=new, files=files or [], preface=why
         )  # the conversation's own role, whatever the board names now; a conversation at its threshold holds the message
         return self._relieved_now(b, told, caller) if told.outcome == "held" else told
+
+    def _stage_of(self, board: str, caller: Caller) -> str:
+        """The state whose stage steward `caller` is a session of (thread `stage:<state>`, among the board's assignments); empty for the
+        Director, the engine and any other session."""
+        if caller.kind != "session":
+            return ""
+        owned = self._agents.owned(f"board:{board}")
+        mine = {s.owner for s in owned.sessions if s.id == caller.ref}
+        return next((a.thread.removeprefix("stage:") for a in owned.assignments if a.key in mine and a.thread.startswith("stage:")), "")
 
     def _relieved_now(self, b: BoardEntry, told: Told, caller: Caller) -> Told:
         """A message held for the relief of its conversation (its context reached its threshold): the board's conversations at their
@@ -1637,6 +1649,9 @@ def _for(to: tuple[str, str]) -> str:
 def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[AssignmentView]:
     """The board's conversations with its steward, newest first: its assignments born with the thread `steward`."""
     return [a for a in assignments if a.thread == "steward"]
+
+
+STAGE_TALK = "stage-talk:"  # the thread of the conversation a stage steward holds with the board's steward, apart from the post's own
 
 
 def _talk(board: str, a: AssignmentView) -> bool:
