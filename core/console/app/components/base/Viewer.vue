@@ -36,8 +36,11 @@ onBeforeUnmount(() => {
 });
 function onKey(e: KeyboardEvent) {
   if ((e.target as HTMLElement).closest("textarea,input")) return;
-  if (e.key === "ArrowRight") emit(e.shiftKey ? "jump" : "step", 1);
-  else if (e.key === "ArrowLeft") emit(e.shiftKey ? "jump" : "step", -1);
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    const by = e.key === "ArrowRight" ? 1 : -1;
+    if (e.shiftKey) emit("jump", by);
+    else emit("step", by);
+  }
   else if (e.key === "+" || e.key === "=") zoom.value = viewerZoomed(zoom.value, 1);
   else if (e.key === "-") zoom.value = viewerZoomed(zoom.value, -1);
   else if (e.key === "0") zoom.value = viewerZoomed(zoom.value, 0);
