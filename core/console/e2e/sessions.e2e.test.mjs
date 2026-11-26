@@ -2831,6 +2831,47 @@ test("with 40 keys the foot bar stays one row at 1280 and 390 px, a jump to the 
   }
 });
 
+test("a zone is traced with the mouse, noted, kept across a reload, sent in the review as one line with its place, and drawn neutral once sent", EACH, async () => {
+  writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS);
+  for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des zones", board: "ecrans" }) })).json();
+  const dir = join(tmp, "zones");
+  mkdirSync(dir, { recursive: true });
+  const files = [["avant-mobile.png", [200, 80, 60]], ["apres-mobile.png", [60, 160, 90]], ["apres-desktop.png", [60, 90, 160]]].map(([n, rgb]) => { const f = join(dir, n); writeFileSync(f, solid(300, 500, rgb)); return f; });
+  const manifest = join(dir, "manifeste.toml");
+  writeFileSync(manifest, MANIFEST);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f])).status, 0);
+  const url = `${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`;
+  const after = "[data-test=card-shot-after]";
+  const open = async () => { await page.goto(url); await page.locator("[data-test=card-captures]").waitFor(); await hydrated(); await page.locator(`${after} img`).waitFor(); };
+  await open();
+  await page.click("[data-test=card-zone]");
+  const box = await page.locator(`${after} [data-test=zone-layer]`).boundingBox();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4, { steps: 5 });
+  await page.mouse.up();
+  await page.fill("[data-test=zone-note]", "Le bouton déborde.");
+  await page.keyboard.press("Enter");
+  await page.locator(`${after} [data-test=zone][data-state=pending]`).waitFor();
+  assert.equal(await page.locator(".card-config[aria-pressed=true]").getAttribute("data-test"), "card-config-0", "the config shown does not change");
+  await page.reload();
+  await hydrated();
+  await page.locator(`${after} [data-test=zone][data-state=pending]`).waitFor();   // the buffer survives the reload
+  assert.equal(await page.locator("[data-test=zone-row][data-state=pending]").count(), 1);
+  await page.click(".page-head [data-test=review-finish]");
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.locator(`${after} [data-test=zone][data-state=sent]`).waitFor();
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  const lines = journal.stdout.split("\n").filter((l) => l.includes("zone"));
+  assert.equal(lines.length, 1, journal.stdout);
+  assert.match(lines[0], /après, zone 20–60 % × 20–40 % : Le bouton déborde\./);
+  await open();   // read again: the zone is drawn from the journal, in the neutral tone
+  await page.locator(`${after} [data-test=zone][data-state=sent]`).waitFor();
+  assert.equal(await page.locator("[data-test=zone-row][data-state=sent]").count(), 1);
+});
+
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
 
 const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n[[types]]\nid = "carte"\n';
