@@ -32,7 +32,7 @@ end = "success"
 
 [[types]]
 id = "carte"
-handler = ["ravel", "archivist"]
+handler = "archivist"
 
 [[test]]
 id = "unit"
@@ -45,12 +45,12 @@ every = "1d"
 title = "Faire le point"
 """
 
-NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('["ravel", "archivist"]', '["ravel", "reviewer"]')
-GHOST = FLOW.replace('name = "Flux"', 'name = "Fantôme"').replace('["ravel", "archivist"]', '["ghost"]')
+NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('handler = "archivist"', 'handler = "reviewer"')
+GHOST = FLOW.replace('name = "Flux"', 'name = "Fantôme"').replace('handler = "archivist"', 'handler = "ghost"')
 BROKEN = '[board]\nname = "Cassé"\n'  # no state: the grammar refuses it
 CRITIC = 'instructions = "Tu critiques."\n[persona]\nname = "Reviewer"\n'
 TEAM = FLOW.replace('name = "Flux"', 'name = "Équipe"\nrecruits = ["developer"]').replace(
-    'handler = ["ravel", "hr"]', 'handler = "card-handler"\n\n[[types.artifacts]]\nid = "plan"\nskill = "planning"'
+    'handler = "archivist"', 'handler = "card-handler"\n\n[[types.artifacts]]\nid = "plan"\nskill = "planning"'
 )
 FOREIGN = FLOW.replace('name = "Flux"', 'name = "Ailleurs"\nrecruits = ["nv44jn"]')
 SLOTTED = (
@@ -127,7 +127,7 @@ def lab(world, tmp_path, remote):
     world.assignments.avatars = Avatars(instance, tmp_path / "rt", upstream=up)
     world.assignments.templates = Templates(
         instance / "agents", world.registry, runtime=tmp_path / "rt", upstream=up,
-        skills=lambda: world.assignments.skills.installable(),
+        library=world.assignments.skills,
         faces=lambda: {a.name for a in world.assignments.avatars.list() if a.state == "offered"},
     )  # fmt: skip
     world.assignments.templates.know({"card": [], "card show": ["--id"]})  # what `debussy start` writes: the commands the CLI has
@@ -369,7 +369,7 @@ def test_an_agent_whose_source_moved_since_the_screen_is_refused_and_nothing_is_
     commit_all(crew)
     lab.remotes["https://github.com/acme/crew"] = crew
     lab.lib.plug(parse_source("acme/crew"), DIRECTOR)
-    (remote / "boards" / "critique.toml").write_text(FLOW.replace('["ravel", "hr"]', '["critic"]'))
+    (remote / "boards" / "critique.toml").write_text(FLOW.replace('handler = "archivist"', 'handler = "critic"'))
     commit_all(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     shown = lab.boards.preview("critique", "acme/boards")
