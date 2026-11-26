@@ -895,7 +895,10 @@ class Assignments:
                 seen = self._sessions.servers_seen(role=id)
                 states[id] = d.connectors(mine.mcp, set(defined), unreadable, mine.harness or "claude", seen)
         found = d.troubles(states, unreadable)
-        links = lambda ids: [AgentLink(id=i, name=known.names[i]) for i in ids]  # noqa: E731
+
+        def links(ids: Iterable[str]) -> list[AgentLink]:
+            return [AgentLink(id=i, name=known.names[i]) for i in ids]
+
         remote = {n for n, s in defined.items() if s.url}
 
         def shown(ts: list[d.Trouble]) -> list[ConnectorTrouble]:
