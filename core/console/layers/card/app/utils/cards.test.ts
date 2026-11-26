@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen, cardZoneOf, cardZones, cardZoneText, cardZoneValid } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -1248,4 +1248,37 @@ test("« Mode Zone » is z on the artifact page only, where f is, with no other 
   assert.deepEqual([zone?.label, zone?.keys], ["card.commands.viewerZone", ["z"]]);
   assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.viewer.zone"), false);
   assert.equal(CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys).filter((k) => k === "z").length, 1);
+});
+
+test("the frame centres the zone and fits its width", () => {
+  const f = cardZoneFrame({ x: 0.4, y: 0.3, w: 0.2, h: 0.1 });
+  assert.equal(f["--zt-cx"], "0.5");
+  assert.equal(f["--zt-cy"], "0.35");
+  assert.equal(f["--zt-s"], "3.125", "the crop is the zone's width plus a margin (0.32), the image is 1 / 0.32 wide");
+  assert.deepEqual([f["--zt-x"], f["--zt-y"], f["--zt-w"], f["--zt-h"]], ["40%", "30%", "20%", "10%"]);
+});
+
+test("a point gets a frame of its own", () => {
+  const f = cardZoneFrame({ x: 0.5, y: 0.5, w: 0, h: 0 });
+  assert.equal(f["--zt-s"], "4", "a quarter of the image around it");
+  assert.deepEqual([f["--zt-w"], f["--zt-h"]], ["0%", "0%"]);
+});
+
+test("a zone at an edge stays framed", () => {
+  const f = cardZoneFrame({ x: 0, y: 0, w: 0.1, h: 0.1 });
+  assert.equal(f["--zt-cx"], "0.125", "the centre is held at half the crop from the edge");
+  assert.equal(f["--zt-cy"], "0.075");
+  const g = cardZoneFrame({ x: 1, y: 1, w: 0, h: 0 });
+  assert.equal(g["--zt-cx"], "0.875");
+  assert.equal(g["--zt-cy"], "0.925");
+  assert.equal(cardZoneFrame({ x: 0, y: 0, w: 1, h: 1 })["--zt-s"], "1", "the whole image never needs more");
+});
+
+test("a wide zone opens at 100 %, a small one at the zoom that makes it about 70 % of the stage", () => {
+  const zooms = [100, 150, 200, 300, 400] as const;
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.8, h: 0.2 }, zooms), 100);
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.4, h: 0.2 }, zooms), 150);
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.2, h: 0.2 }, zooms), 300);
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.05, h: 0.05 }, zooms), 400);
+  assert.equal(cardZoneZoom({ x: 0.5, y: 0.5, w: 0, h: 0 }, zooms), 200, "a point is taken as a quarter of the image");
 });

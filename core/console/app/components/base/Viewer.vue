@@ -3,14 +3,14 @@
 // previous or the next one. Keys: ← → step, ⇧← ⇧→ jump (a larger step, told to its user as `jump`), + - 0 zoom. It knows nothing of what it shows: the default slot draws the
 // stage and is given the zoom (`data-zoom` on the frame sizes every `img` in it), `bar` adds its own controls to the bar. A step is told
 // to its user (`step`), who holds which one is shown. With `autofocus` the frame takes the focus on opening, so the arrows work at once.
-// Full screen (`v-model:full`, local when nobody binds it): the whole frame covers the window (`data-full`) and the document asks the browser for
+// Zoom (`v-model:zoom`, one of VIEWER_ZOOMS) is the user's to set too. Full screen (`v-model:full`, local when nobody binds it): the whole frame covers the window (`data-full`) and the document asks the browser for
 // its full screen, so what is drawn over the page (the palette, the discussion) stays visible; a browser with no such API (iPhone) leaves the CSS alone, and Escape leaves.
 
 const props = withDefaults(defineProps<{ count?: number; index?: number; autofocus?: boolean }>(), { count: 0, index: 0, autofocus: false });
 const emit = defineEmits<{ step: [by: 1 | -1]; jump: [by: 1 | -1] }>();
 
 const full = defineModel<boolean>("full", { default: false });
-const zoom = ref<number>(VIEWER_ZOOM_DEFAULT);
+const zoom = defineModel<number>("zoom", { default: VIEWER_ZOOM_DEFAULT });   // like `full`, local when nobody binds it
 const root = ref<HTMLElement | null>(null);
 onMounted(() => { if (props.autofocus) root.value?.focus(); });
 // Synchronous, so that the request leaves while the user's gesture is still on.

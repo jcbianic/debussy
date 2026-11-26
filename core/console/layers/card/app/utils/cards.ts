@@ -1136,6 +1136,26 @@ export function cardZoneOf(start: { x: number; y: number }, end: { x: number; y:
   return { x, y, w: Math.min(round(Math.abs(x1 - x0)), round(1 - x)), h: Math.min(round(Math.abs(y1 - y0)), round(1 - y)) };
 }
 
+const round4 = (v: number) => String(+v.toFixed(4));
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** The custom properties of a zone's thumbnail, a crop made in CSS on the capture's own URL (no file, no image size): the image is `--zt-s` times the box wide, centred on `--zt-cx`, `--zt-cy`
+ *  (proportions of the image, held so that the crop stays inside it) and the zone is drawn at `--zt-x`… in the image's box. The crop is the zone's width plus a margin, a quarter of the image at least. */
+export function cardZoneFrame(zone: CardZone): Record<string, string> {
+  const cw = clamp(zone.w + 0.12, 0.25, 1), ch = cw * 0.6;   // the crop's box is a little wider than tall
+  const half = (v: number, span: number) => clamp(v, span / 2, 1 - span / 2);
+  return {
+    "--zt-s": round4(1 / cw),
+    "--zt-cx": round4(half(zone.x + zone.w / 2, cw)),
+    "--zt-cy": round4(half(zone.y + zone.h / 2, ch)),
+    "--zt-x": `${round4(zone.x * 100)}%`, "--zt-y": `${round4(zone.y * 100)}%`, "--zt-w": `${round4(zone.w * 100)}%`, "--zt-h": `${round4(zone.h * 100)}%`,
+  };
+}
+/** The zoom (one of `zooms`, the viewer's) that gives a zone about 70 % of the stage's width, never under the first: a wide zone opens at 100 %, a point counts as a quarter of the image. */
+export function cardZoneZoom(zone: CardZone, zooms: readonly number[]): number {
+  const w = zone.w || 0.25;
+  return [...zooms].reverse().find((z) => (w * z) / 100 <= 0.7) ?? zooms[0]!;
+}
+
 /** A zone as a person reads it, its side first: « après, zone 34–58 % × 12–20 % », or « avant, point 34 % × 12 % » (the brick's line says the same). */
 export function cardZoneText(zone: CardZone, side: "before" | "after", { t }: Tongue): string {
   const pct = (v: number) => Math.round(v * 100);

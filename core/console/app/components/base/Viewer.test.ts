@@ -165,3 +165,16 @@ test("Shift+arrow emits jump, an arrow alone still emits step", async () => {
   assert.deepEqual(emitted.step, [[1]]);
   assert.deepEqual(emitted.jump, [[1], [-1]]);
 });
+
+test("the zoom is a model, local when unbound", async () => {
+  const { find, emitted } = await mount(Viewer);
+  click(find("[data-test=viewer-zoom-in]"));
+  await Promise.resolve();
+  assert.equal(find("[data-test=viewer]")!.getAttribute("data-zoom"), "150", "no one binds it: it stays local");
+  assert.deepEqual(emitted["update:zoom"], [[150]]);
+  const bound = await mount(Viewer, { zoom: 300 });
+  assert.equal(bound.find("[data-test=viewer]")!.getAttribute("data-zoom"), "300", "given by the model");
+  assert.equal(bound.find("[data-test=viewer-zoom-level]")!.textContent, "300 %");
+  await bound.set({ zoom: 200 });
+  assert.equal(bound.find("[data-test=viewer]")!.getAttribute("data-zoom"), "200");
+});
