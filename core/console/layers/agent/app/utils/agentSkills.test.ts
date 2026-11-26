@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  candidatesMatching, installable, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
+  agentSkillCards, agentSkillGroups, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
   skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
@@ -36,14 +36,42 @@ test("a skill's use says never used, or its calls and the day of the last one", 
   assert.equal(skillUse({ calls: 3, never_used: false, last_used: "" }, "UTC", FR_TONGUE), "3 appels · dernier —");
 });
 
-test("an installed skill neither pulled nor the instance's is a problem; the others are not", () => {
-  assert.match(skillProblem({ installed: true, in_catalogue: false }, FR_TONGUE), /ni tiré/);
-  assert.equal(skillProblem({ installed: true, in_catalogue: true }, FR_TONGUE), "");
-  assert.equal(skillProblem({ installed: false, in_catalogue: false }, FR_TONGUE), "");   // called without being installed: nothing to fix
+const use = (name: string, more: Partial<SkillUsage> = {}) =>
+  ({ name, installed: false, in_catalogue: false, calls: 0, last_used: "", never_used: true, ...more }) as SkillUsage;
+
+test("an installed skill of the catalogue is one card with its use, in the installed group", () => {
+  const cards = agentSkillCards([skill("tdd", "pulled", { installed: true })], [use("tdd", { installed: true, in_catalogue: true, calls: 3, never_used: false })]);
+  assert.equal(cards.length, 1);
+  assert.deepEqual([cards[0]!.name, cards[0]!.installed, cards[0]!.problem, cards[0]!.use?.calls], ["tdd", true, "", 3]);
+  assert.deepEqual(agentSkillGroups(cards).installed.map((c) => c.name), ["tdd"]);
 });
 
-test("only the skills not installed yet may be installed", () => {
-  assert.deepEqual(installable([skill("a", "pulled", { installed: true }), skill("b", "library")]).map((s) => s.name), ["b"]);
+test("an installed skill no source holds has no skill line and is gone, still installed", () => {
+  const [c] = agentSkillCards([], [use("pr", { installed: true })]);
+  assert.deepEqual([c!.skill, c!.problem, c!.installed], [null, "gone", true]);
+  assert.deepEqual(agentSkillGroups([c!]).installed.map((x) => x.name), ["pr"]);
+});
+
+test("a skill called without being installed is available, called, and keeps its use; the catalogue line decides, not in_catalogue", () => {
+  const [c] = agentSkillCards([skill("review", "library")], [use("review", { calls: 2, never_used: false, in_catalogue: false })]);
+  assert.deepEqual([c!.problem, c!.use?.calls, c!.skill?.name], ["called", 2, "review"]);
+  assert.deepEqual(agentSkillGroups([c!]).available.map((x) => x.name), ["review"]);
+  const [lone] = agentSkillCards([], [use("verify", { calls: 1, never_used: false })]);
+  assert.deepEqual([lone!.skill, lone!.problem], [null, "called"]);
+  assert.deepEqual(agentSkillGroups([lone!]).available.map((x) => x.name), ["verify"]);
+});
+
+test("a skill never called and not installed has no use; a name in both the usage and the catalogue is one card; cards are sorted by name", () => {
+  const cards = agentSkillCards([skill("zed", "library"), skill("tdd", "pulled", { installed: true })], [use("zed"), use("tdd", { installed: true }), use("alpha", { installed: true })]);
+  assert.deepEqual(cards.map((c) => c.name), ["alpha", "tdd", "zed"]);
+  assert.equal(cards[2]!.use, null);
+});
+
+test("the folder is said only when the source holds two folders or more", () => {
+  const one = agentSkillCards([skill("a", "library", { folder: "x" }), skill("b", "library", { folder: "x" })], []);
+  assert.deepEqual(one.map((c) => c.folder), ["", ""]);
+  const two = agentSkillCards([skill("a", "library", { folder: "x" }), skill("b", "library", { folder: "y" }), skill("c", "library", { source: "other", folder: "z" })], []);
+  assert.deepEqual(two.map((c) => c.folder), ["x", "y", ""]);
 });
 
 test("a skill's state, its update and its agents are said", () => {

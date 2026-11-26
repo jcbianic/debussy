@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { COST_WINDOWS, agentTabs, costBars, costDays, costWindows, learningAmong, runBars } from "./assignments.ts";
 import { askLabel, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
-import { skillAgents, skillProblem, skillState, skillUpdate, skillUse } from "./agentSkills.ts";
+import { skillAgents, skillState, skillUpdate, skillUse } from "./agentSkills.ts";
 import { libraryTabs, sourceLine } from "./library.ts";
 
 const fr = tongueOf("fr");
@@ -16,7 +16,6 @@ test("a skill's use counts its calls, each word agreeing with its number, at 0, 
   assert.deepEqual([0, 1, 2].map((n) => use(fr, n)), ["0 appel · dernier 2026-11-16", "1 appel · dernier 2026-11-16", "2 appels · dernier 2026-11-16"]);
   assert.deepEqual([0, 1, 2].map((n) => use(en, n)), ["0 calls · last 2026-11-16", "1 call · last 2026-11-16", "2 calls · last 2026-11-16"]);
   assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC", en), "never used");
-  assert.match(skillProblem({ installed: true, in_catalogue: false }, en), /^neither pulled nor one of the instance's skills/);
 });
 
 test("a source says its version and what it offers beyond skills, each word agreeing with its number, none at zero", () => {

@@ -54,7 +54,6 @@
     "skill": {
       "never": "jamais utilisé",
       "used": "{n} appel · dernier {last} | {n} appels · dernier {last}",
-      "gone": "ni tiré, ni un skill de l'instance : une session n'en dispose pas (tirez-le)",
       "ownFrom": "fait sien · depuis {origin}",
       "ownInstance": "de l'instance",
       "pulled": "tiré · {version}",
@@ -93,8 +92,6 @@
       "name": "Mission",
       "version": "Version",
       "owner": "Pour",
-      "skill": "Skill",
-      "usage": "Usage",
       "number": "Version",
       "since": "Depuis",
       "sessionShort": "Session",
@@ -393,18 +390,20 @@
     "skills": {
       "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les missions nées après ; le fichier de l'agent est écrit, à committer.",
       "installed": "Installés",
-      "calledNotInstalled": "appelé sans être installé",
-      "uninstall": "Désinstaller",
+      "uninstall": "Désinstaller {name}",
       "noneInstalled": "Aucun skill installé : l'agent n'a que ceux de Claude Code.",
-      "catalogue": "Catalogue",
-      "install": "Installer",
+      "install": "Installer {name}",
       "noneInCatalogue": "Aucun skill : branchez une source sur la page Bibliothèque.",
       "allInstalled": "Tous les skills du catalogue sont installés.",
       "explore": "Explorer : {name}",
       "files": "Fichiers : {files}",
       "close": "Fermer",
       "update": "Mettre à jour",
-      "manage": "Les sources et les mises à jour se gèrent sur la page {link}."
+      "manage": "Les sources et les mises à jour se gèrent sur la page {link}.",
+      "available": "À installer",
+      "gone": "plus au catalogue",
+      "called": "appelé, pas installé",
+      "pull": "Tirer et installer {name}"
     },
     "libraryAvatars": {
       "crumb": "Fil d'Ariane",
