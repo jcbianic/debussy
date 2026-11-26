@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { AgentAssignments, AssignmentView } from "../../utils/assignments.ts";
 import type { Schemas } from "~/utils/gateway.gen";
+import type { AgentDelegations as AgentDelegationsSummary } from "../../utils/agentDelegations.ts";
 import Delegations from "./Delegations.vue";
 
 type SessionView = Schemas["SessionView"];
@@ -61,4 +62,54 @@ test("a list that cannot be read says so in a notice, the other list keeping its
   assert.match(find("[data-test=delegations-given] [data-test=delegations-unreadable]")!.textContent!, /Impossible de lire/);
   assert.equal(find("[data-test=delegations-received] [data-test=delegations-unreadable]"), null);
   assert.ok(find("[data-test=delegations-received] .pager"));
+});
+
+const summary = {
+  given: 4, received: 3,
+  partners: [{ agent: "f1", agent_name: "Farrenc", given: 4, received: 3 }, { agent: "c2", agent_name: "Chopin", given: 0, received: 0 }],
+} as AgentDelegationsSummary;
+const filtered = { ...base, summary, partner: "f1", counts: { given: 9, received: 8 }, given: page([delegation({})], 4), received: page([delegation({})], 3) };
+
+test("an agent with no delegation at all shows one empty, no summary and no table, whatever the summary says", async () => {
+  const { find, findAll } = await mount(Delegations, { ...base, given: null, received: null, summary: null });
+  assert.equal(findAll("[data-test=delegations-none]").length, 1);
+  assert.match(find("[data-test=delegations-none]")!.textContent!, /Aucune délégation/);
+  assert.equal(find("[data-test=delegations-summary]"), null);
+  assert.equal(find("[data-test=delegations-summary-skeleton]"), null);
+  assert.equal(find("[data-test=delegations-given]"), null);
+});
+
+test("with a partner picked a chip names it, never by its id, and its × lets it go; the heads say the filtered counts", async () => {
+  const { find, emitted } = await mount(Delegations, filtered);
+  const chip = find("[data-test=delegations-filter]")!;
+  assert.match(chip.textContent!, /Farrenc/);
+  assert.doesNotMatch(chip.textContent!, /f1/);
+  assert.match(find("[data-test=delegations-given]")!.textContent!, /Données à Farrenc · 4/);
+  assert.match(find("[data-test=delegations-received]")!.textContent!, /Reçues de Farrenc · 3/);
+  (find("[data-test=delegations-clear]") as HTMLButtonElement).click();
+  assert.equal(emitted.clear?.length, 1);
+});
+
+test("the chip's name comes from the table when the summary is not read yet, else is not an id", async () => {
+  const fromTable = await mount(Delegations, { ...filtered, summary: null, given: page([delegation({ role: "f1", role_name: "Farrenc" })], 4) });
+  assert.match(fromTable.find("[data-test=delegations-filter]")!.textContent!, /Farrenc/);
+  const none = await mount(Delegations, { ...filtered, summary: null, given: null });
+  assert.doesNotMatch(none.find("[data-test=delegations-filter]")!.textContent!, /f1/);
+});
+
+test("a way picked reduces the other list to one line that says how many are hidden and shows them again; none, no line", async () => {
+  const { find, emitted } = await mount(Delegations, { ...filtered, side: "given" });
+  assert.equal(find("[data-test=delegations-received]"), null);
+  assert.match(find("[data-test=delegations-received-hidden]")!.textContent!, /3 reçues de Farrenc, masquées/);
+  (find("[data-test=delegations-show]") as HTMLButtonElement).click();
+  assert.equal(emitted.show?.length, 1);
+  const zero = await mount(Delegations, { ...filtered, side: "received", summary: { ...summary, partners: [{ agent: "f1", agent_name: "Farrenc", given: 0, received: 3 }] } });
+  assert.equal(zero.find("[data-test=delegations-given-hidden]"), null);
+  assert.equal(zero.find("[data-test=delegations-given]"), null);
+});
+
+test("the butterfly's pick is passed up", async () => {
+  const { find, emitted } = await mount(Delegations, { ...base, summary, counts: { given: 4, received: 3 }, given: page([], 4), received: page([], 3) });
+  (find("[data-test=partner-line]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.pick?.[0], ["f1", null]);
 });

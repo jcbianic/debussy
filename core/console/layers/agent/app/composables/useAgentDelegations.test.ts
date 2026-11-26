@@ -97,3 +97,62 @@ test("an unreadable list says so, and reload reads both again when shown, else w
   assert.equal(gateway.to(route).length, before + 2);
   await unmount();
 });
+
+const summaryRoute = "GET /api/agents/lead/delegations";
+const summary = { given: 120, received: 3, partners: [{ agent: "ab12cd", agent_name: "Farrenc", given: 120, received: 3 }] };
+
+test("the summary is read once when the tab is first shown, never on a tick, and again on reload", async () => {
+  nuxt.route.query = {};
+  totals.given = 120;
+  gateway.on(route, answer as never);
+  gateway.on(summaryRoute, (() => summary) as never);
+  const shown = ref(false);
+  const { result, unmount } = await mountComposable(() => useAgentDelegations(ref("lead"), shown));
+  await settle();
+  assert.equal(gateway.to(summaryRoute).length, 0);
+  shown.value = true;
+  await settle();
+  assert.equal(gateway.to(summaryRoute).length, 1);
+  assert.equal(result.summary.data.value?.partners[0]?.agent_name, "Farrenc");
+  shown.value = false;
+  await settle();
+  shown.value = true;
+  await settle();
+  assert.equal(gateway.to(summaryRoute).length, 1);
+  await result.reload();
+  assert.equal(gateway.to(summaryRoute).length, 2);
+  await unmount();
+});
+
+test("avec and sens in the address reach both lists; picking resets both pages to 1, picking it again lets it go", async () => {
+  nuxt.route.query = { avec: "ab12cd", sens: "given", given_page: "2", received_page: "1" };
+  totals.given = 120;
+  gateway.on(route, answer as never);
+  gateway.on(summaryRoute, (() => summary) as never);
+  const { result, unmount } = await mountComposable(() => useAgentDelegations(ref("lead"), ref(true)));
+  await settle();
+  assert.deepEqual(queries().find((q) => q?.among === "given"), { among: "given", limit: 50, offset: 50, partner: "ab12cd" });
+  assert.equal(queries().find((q) => q?.among === "received")?.partner, "ab12cd");
+  assert.equal(result.side.value, "given");
+  await result.pick("ab12cd", "received");
+  await settle();
+  assert.equal(nuxt.route.query.sens, "received");
+  assert.equal(nuxt.route.query.given_page, undefined);
+  assert.deepEqual(queries().filter((q) => q?.among === "given").at(-1), { among: "given", limit: 50, offset: 0, partner: "ab12cd" });
+  await result.pick("ab12cd", "received");
+  await settle();
+  assert.equal(nuxt.route.query.avec, undefined);
+  assert.equal(nuxt.route.query.sens, undefined);
+  await unmount();
+});
+
+test("a partner the summary does not know is taken out of the address", async () => {
+  nuxt.route.query = { avec: "zzzzzz", sens: "received" };
+  gateway.on(route, answer as never);
+  gateway.on(summaryRoute, (() => summary) as never);
+  const { unmount } = await mountComposable(() => useAgentDelegations(ref("lead"), ref(true)));
+  await settle();
+  assert.equal(nuxt.route.query.avec, undefined);
+  assert.equal(nuxt.route.query.sens, undefined);
+  await unmount();
+});

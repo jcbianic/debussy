@@ -3,6 +3,7 @@
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
 import type { PersonaView, AgentAssignments, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AssignmentListing, Learning } from "../utils/assignments";
+import type { AgentDelegations } from "../utils/agentDelegations";
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -13,8 +14,10 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   agents: () => gateway<AgentListing>("/api/agents"),
   /** One agent, its assignments and its versions: its file is read, so it is read once, never polled. */
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
-  /** A page of the agent's assignments (`among`: own, given, received), newest first, with how many there are in all: on demand, when its tab is shown. */
-  agentAssignments: (id: string, query: { among: string; limit: number; offset: number }) => gateway<AgentAssignments>(`/api/agents/${encodeURIComponent(id)}/assignments`, { query }),
+  /** A page of the agent's assignments (`among`: own, given, received; `partner`: only those with that agent, never with `own`), newest first, with how many there are in all: on demand, when its tab is shown. */
+  agentAssignments: (id: string, query: { among: string; limit: number; offset: number; partner?: string }) => gateway<AgentAssignments>(`/api/agents/${encodeURIComponent(id)}/assignments`, { query }),
+  /** Its delegations by partner, over the whole history, in one read: how many each way and a line per partner, the most delegations first (no session read). */
+  agentDelegations: (id: string) => gateway<AgentDelegations>(`/api/agents/${encodeURIComponent(id)}/delegations`),
   /** What a session of the agent costs over a window (`since`, `until`: days; none: its last 30 days): on demand, when its window changes. */
   costs: (id: string, query: Record<string, string> = {}) => gateway<AgentCosts>(`/api/agents/${encodeURIComponent(id)}/costs`, { query }),
   /** What the agent did with its skills over all its sessions (reads their streams: on demand, while its tab is shown). */
