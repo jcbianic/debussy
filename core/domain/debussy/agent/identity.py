@@ -176,7 +176,7 @@ class Agent:
     def expects(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> tuple[str, ...]:
         """The tools a session of this agent must have when it starts, as Claude Code's `init` lists them: each one it names, `allowed_tools`
         first, a pattern (`Bash(debussy *)`) for its tool, then the tools a pattern bans in part (`disallowed_tools`, `denied`: a partial
-        ban supposes the tool); less every tool banned whole (`WebFetch`). `Grep` and `Glob` are not expected (this Claude Code gives them
+        ban supposes the tool); less every tool banned whole (`WebFetch`) and every MCP tool (`mcp__…`), whose server may still be starting at `init`. `Grep` and `Glob` are not expected (this Claude Code gives them
         through Bash, no tool of their own) and `Agent` is `Task` there. None named: none expected, `allowed_tools` empty meaning all.
 
         `reads`: given, the agent is read-only (`args`): `WRITERS` are banned whole, so not expected, and Bash is the tool its patterns are."""
@@ -187,7 +187,7 @@ class Agent:
             allowed = tuple(x for t in allowed for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]))
         banned = {_tool(t) for t in (*(self.disallowed_tools or ()), *denied) if "(" not in t}
         named = (*allowed, *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
-        return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
+        return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED and not t.startswith(MCP_PREFIX))
 
     def kit(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None, persona: Persona | None = None) -> Kit:
         """The agent as a session is given it (ADR 0090): its instructions, the tools it has, those it never has, its skills, its model
@@ -217,6 +217,7 @@ class Agent:
         )
 
 
+MCP_PREFIX = "mcp__"  # an MCP tool comes from a server that may not be ready at `init` (listed `pending`): never expected
 UNLISTED = ("Grep", "Glob")  # named by an agent, never in Claude Code's `init.tools` (measured on 2.1.328): its Bash gives them
 
 

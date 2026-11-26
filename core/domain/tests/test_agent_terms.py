@@ -111,3 +111,22 @@ def test_a_launch_takes_the_persona_of_the_day_even_for_a_resumed_assignment(wor
     (root / "cast.toml").write_text("")
     assert a.terms("assignment:1", "lead").kit.instructions == "Tu mènes."
     assert [v.number for v in a.agent("lead").versions] == [1]  # the persona is no part of the version
+
+
+def test_an_mcp_tool_is_never_expected(world):
+    write(world, 'allowed_tools = ["Read", "mcp__github__get_issue"]\n')
+    a = assignments(world)
+    tell(a)
+    assert a.terms("assignment:1", "lead").expects == ("Read",)
+
+
+def test_a_run_whose_mcp_server_is_still_pending_at_init_ends_done_with_nothing_missing(world):
+    write(world, 'allowed_tools = ["Read", "mcp__github__get_issue"]\n')
+    a = assignments(world)
+    told = tell(a)
+    world.agent.init(told.run, mode="bypassPermissions", model="opus", tools=("Read",), servers=(("github", "pending"),))
+    world.agent.finish(told.run, result="Fait.", rc=0)
+    world.sessions.sweep()
+
+    run = world.sessions.get(told.session).runs[-1]
+    assert run.status == "done" and run.missing == []
