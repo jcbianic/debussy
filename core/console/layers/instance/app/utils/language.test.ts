@@ -15,14 +15,10 @@ const ago = (iso: string) => `<${iso}>`;
 test("what a check says is said in English, with their plurals", () => {
   assert.equal(updateLag(check(), en), "2 versions");
   assert.equal(updateLag(check({ behind: ["0.2.1"] }), en), "1 version");
-  assert.equal(updateLag(check({ by: "commit", behind: ["a", "b"] }), en), "2 commits");
-  assert.equal(updateLag(check({ by: "commit", behind: ["a", "b"] }), fr), "2 commits");
   assert.equal(updateVerdict(check({ latest: null }), en).text, "No version of Debussy is published yet.");
   assert.equal(updateVerdict(check(), en).text, "2 versions behind: 0.2.1, 0.2.2.");
   assert.equal(updateVerdict(check({ channel: "nightly", up_to_date: true, behind: [] }), en).text, "Up to date (latest version, nightlies included: 0.2.2).");
-  assert.equal(updateVerdict(check({ by: "commit", behind: ["a"], source: "next" }), en).text, "1 commit behind next (latest: 0.2.2).");
   assert.equal(updatePill(check(), en), "Debussy 0.2.2 available");
-  assert.equal(updatePill(check({ by: "commit", behind: ["a"] }), en), "1 commit to pull");
   assert.equal(instanceHint({ debussy: "0.2.0" } as never, check(), en), "2 versions of Debussy behind");
   assert.equal(instanceEngine({ checkout: null, pinned: "0.2.0" } as never, en), "installed, pinned to v0.2.0");
 });

@@ -24,9 +24,9 @@ from debussy.git import (
     publish_pin,
     revision,
     root,
-    run,
     tags,
     tree,
+    update,
 )
 from debussy.kernel.errors import DomainError, Kind
 
@@ -144,7 +144,7 @@ def test_a_remote_or_a_checkout_that_does_not_answer_is_not_found_and_says_why(m
         return outcome
 
     monkeypatch.setattr(subprocess, "run", failing)
-    for ask, where in ((lambda: tags("u"), "u"), (lambda: run(tmp_path, "fetch"), str(tmp_path))):
+    for ask, where in ((lambda: tags("u"), "u"), (lambda: update(tmp_path), str(tmp_path))):
         with pytest.raises(DomainError) as e:
             ask()
         assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "UPSTREAM") and e.value.why.startswith(f"{where}: ")

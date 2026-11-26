@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import contextlib
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
@@ -44,7 +44,7 @@ from debussy.runtime import backup
 from debussy.runtime.cycle import Cycle, Phase
 from debussy.runtime.pin import NOT_PINNED, pinned, repinned
 from debussy.runtime.store import Engine, RuntimeStore
-from debussy.runtime.update import By, UpdateCheck, Updates, head
+from debussy.runtime.update import UpdateCheck, Updates, head
 
 
 class RuntimeView(View):
@@ -76,7 +76,7 @@ class Runtime:
         self,
         ledger: Ledger,
         checkout: Path | None,
-        updates: Mapping[By, Updates],
+        updates: Updates,
         cycle: Cycle,
         *,
         pyproject: Path | None = None,
@@ -113,10 +113,10 @@ class Runtime:
             self._store.set_engine(engine)
 
     def updates(self, fresh: bool = False) -> UpdateCheck:
-        return self._now().check() if fresh else self._now().known()
+        return self._updates.check() if fresh else self._updates.known()
 
     def last(self) -> UpdateCheck | None:
-        return self._now().last
+        return self._updates.last
 
     def phase(self) -> Phase:
         return self._cycle.phase()
@@ -170,7 +170,7 @@ class Runtime:
 
     def _newest(self) -> str:
         """The newest version the channel offers above the running one, as the last check says it (or one now); UP_TO_DATE when none."""
-        known = self._updates["tag"].known()
+        known = self._updates.known()
         if not known.behind or known.latest is None:
             raise refused("UP_TO_DATE", f"Debussy {known.running} est à jour : son canal n'offre rien au-dessus")
         return known.latest
@@ -180,11 +180,7 @@ class Runtime:
         if not version:
             return self._newest()
         wanted = version.removeprefix("v")
-        offered = self._updates["tag"].known().behind
+        offered = self._updates.known().behind
         if wanted not in offered:
             raise invalid("BAD_VERSION", f"{wanted} : le canal offre {', '.join(offered) or 'rien'}, au-dessus de la version qui tourne")
         return wanted
-
-    def _now(self) -> Updates:
-        """The updates as the instance counts them: its channel's tags."""
-        return self._updates["tag"]

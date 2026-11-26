@@ -1,5 +1,4 @@
-"""Is a newer Debussy there? (ADR 0015 D4, D7): the published tags `vX.Y.Z` of Debussy's repository against the running version, or,
-for a dev instance, the commits of the branch its checkout follows that it does not hold yet."""
+"""Is a newer Debussy there? (ADR 0015 D4, D7): the published tags `vX.Y.Z` of Debussy's repository against the running version."""
 
 import subprocess
 from pathlib import Path
@@ -11,7 +10,7 @@ from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.kernel.instance import FILE, debussy_version, read, released, tagged
 from debussy.kernel.settings import Settings
 from debussy.runtime import update
-from debussy.runtime.update import Updates, commits, releases
+from debussy.runtime.update import UpdateCheck, Updates, releases
 
 TAGS = ["v0.0.0", "v0.2.0", "v0.10.0", "v0.1.0", "nightly", "v1.0.0-rc1"]  # what Debussy's repository publishes, as `git.tags` names them
 
@@ -152,7 +151,7 @@ def test_a_check_that_fails_keeps_the_last_one_known():
     assert u.last is kept
 
 
-# ---- a dev instance: the commits of the branch Debussy's checkout follows
+# ---- the checkout Debussy runs from: its commit is said, never counted
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -175,28 +174,11 @@ def checkout(tmp_path):
     return tmp_path / "checkout"
 
 
-def test_a_dev_instance_is_behind_by_the_commits_its_checkout_does_not_hold_yet_oldest_first(checkout):
-    upstream = checkout.parent / "upstream"
-    here = git(checkout, "rev-parse", "--short", "HEAD")
-    u = Updates(commits(checkout), clock=lambda: "t")
-    c = u.check()
-    assert (c.by, c.running, c.latest, c.behind, c.up_to_date, c.source) == ("commit", here, here, [], True, "origin/v5")
-    a, b = commit(upstream, "a"), commit(upstream, "b")
-    c = u.check()  # fetched: the checkout's remote branch moves, its work tree does not
-    assert (c.running, c.latest, c.behind, c.up_to_date) == (here, b, [a, b], False)
-    assert git(checkout, "rev-parse", "--short", "HEAD") == here
-    commit(checkout, "mine")  # a commit of the checkout's own is no update to take
-    assert u.check().behind == [a, b]
-
-
-def test_a_dev_instance_without_a_branch_to_follow_or_a_checkout_says_why(checkout):
-    git(checkout, "checkout", "-q", "--detach")
-    with pytest.raises(DomainError) as e:
-        Updates(commits(checkout)).check()
-    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "UPSTREAM") and str(checkout) in str(e.value)
-    with pytest.raises(DomainError) as e:
-        Updates(commits(None)).check()
-    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "NO_CHECKOUT")
+def test_an_update_check_is_always_by_tag(checkout):
+    c = Updates(releases("u", running="0.1.0", tags=lambda _: ["0.2.0"]), clock=lambda: "t").check()
+    assert c.by == "tag" and c.behind == ["0.2.0"]
+    with pytest.raises(ValueError, match="commit"):  # no commit any more: a check cannot be built by anything but a tag
+        UpdateCheck(by="commit", channel="stable", running="a", latest="b", behind=["b"], source="s", checked_at="t")  # type: ignore[arg-type]
 
 
 def test_about_says_which_commit_runs_when_debussy_runs_from_a_checkout(world, checkout, tmp_path):

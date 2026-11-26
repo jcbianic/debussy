@@ -20,7 +20,7 @@ instance's module):
                                             # ledger names, version equal or not; read as a plain file, never migrating: the Director is free
     upstream(settings)                      # Debussy's repository, where its versions are published, and that a new instance pins
 
-Behind it: update.py (the versions: tags of Debussy's repository, or commits of its checkout), pin.py (the version the instance's
+Behind it: update.py (the versions: tags of Debussy's repository), pin.py (the version the instance's
 pyproject.toml pins, read and moved: pure), cycle.py (the restart and update cycle: its files and their order, and an update's stages),
 backup.py (the ledger kept before an update), store.py (the engine that serves the ledger, in it: SCHEMA_V2; SCHEMA_V3 drops the former mode table), service.py (`Runtime`).
 
@@ -33,7 +33,6 @@ from pathlib import Path
 from typing import Literal
 
 from debussy.git import publish_pin
-from debussy.git import run as run_git
 from debussy.kernel.clock import now
 from debussy.kernel.errors import refused
 from debussy.kernel.instance import debussy_build, debussy_version
@@ -42,7 +41,7 @@ from debussy.kernel.sqlite import Ledger
 from debussy.runtime.cycle import Cycle, Phase
 from debussy.runtime.service import Restart, Runtime
 from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, read_engine
-from debussy.runtime.update import UPSTREAM, By, UpdateCheck, Updates, commits, releases, remote_tags
+from debussy.runtime.update import UPSTREAM, UpdateCheck, Updates, releases, remote_tags
 
 
 def upstream(settings: Settings) -> str:
@@ -54,20 +53,16 @@ def wire(
     settings: Settings,
     *,
     tags: Callable[[str], Iterable[str]] = remote_tags,
-    git: Callable[..., str] = run_git,
     clock: Callable[[], str] = now,
     running: str = "",
     publish: Callable[[Path, str], Literal["pushed", "unchanged", "none"]] = publish_pin,
 ) -> Runtime:
     """The runtime on the ledger and the settings: the instance's channel, Debussy's repository (`tags`
-    reads its versions: `git ls-remote` here, any list in the tests; `git` reads the commits of Debussy's checkout, a debt that goes with the update by commits), the cycle's files in the runtime's folder. `running`: the version updates are counted from
+    reads its versions: `git ls-remote` here, any list in the tests), the cycle's files in the runtime's folder. `running`: the version updates are counted from
     (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version). `publish` commits and pushes
     the pin of the instance's repository (the module Git's)."""
     channel = settings.instance.channel if settings.instance else "stable"
-    updates: dict[By, Updates] = {
-        "tag": Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock),
-        "commit": Updates(commits(settings.home, channel=channel, git=git), clock=clock),
-    }
+    updates = Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock)
     pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
     cycle = Cycle(settings.runtime, clock=clock)
     return Runtime(

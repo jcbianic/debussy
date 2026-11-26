@@ -13,8 +13,6 @@ const FR_TONGUE = tongueOf("fr");
 
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ by: "tag", channel: "stable", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
-const commits = (behind: string[]): UpdateCheck =>
-  check({ by: "commit", running: "h0", latest: behind.at(-1) ?? "h0", behind, up_to_date: !behind.length, source: "origin/v5" });
 const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.0", icon: null, language: "fr", product: "acme/demo", ports: { gateway: 3151, console: 3150 }, former: [] };
 const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", updatable: false, extensions: [], claude_dir: null, vibe_dir: null, pinned: null, ...o });
 
@@ -33,12 +31,11 @@ test("on the nightly channel, the verdict counts the nightlies and says so", () 
   );
 });
 
-test("a dev instance is behind by the commits of its checkout's branch", () => {
-  assert.deepEqual(updateVerdict(commits([]), FR_TONGUE), { tone: "ok", text: "À jour avec origin/v5 (h0)." });
-  assert.deepEqual(updateVerdict(commits(["a1", "b2"]), FR_TONGUE), { tone: "warn", text: "2 commits en retard sur origin/v5 (dernier : b2)." });
-  assert.equal(updateLag(commits(["a1"]), FR_TONGUE), "1 commit");
-  assert.equal(updatePill(commits(["a1", "b2"]), FR_TONGUE), "2 commits à tirer");
-  assert.equal(updatePill(commits([]), FR_TONGUE), null);
+test("the lag is counted in versions, never in commits", () => {
+  const behind = check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false });
+  assert.equal(updateLag(behind, FR_TONGUE), "2 versions");
+  assert.equal(updatePill(behind, FR_TONGUE), "Debussy 0.3.0 disponible");
+  assert.equal(updatePill(check({}), FR_TONGUE), null);
 });
 
 test("a ledger the code does not read is the attention's own element, and it takes the pill's tone over the verdict", () => {
@@ -74,8 +71,8 @@ test("one version runs on a page: the check's, when it counts by tag, over an Ab
 test("the track of versions: the running one, then those above, the middle ones counted past three", () => {
   assert.deepEqual(instanceVersionTrack(check({})), [{ label: "0.1.0", at: "running" }]);
   assert.deepEqual(instanceVersionTrack(check({ behind: ["0.2.0", "0.3.0"] })).map((s) => s.label), ["0.1.0", "0.2.0", "0.3.0"]);
-  assert.deepEqual(instanceVersionTrack(commits(["a", "b", "c", "d", "e"])), [
-    { label: "h0", at: "running" }, { label: "a", at: "behind" }, { label: "+3", at: "skipped" }, { label: "e", at: "behind" },
+  assert.deepEqual(instanceVersionTrack(check({ behind: ["0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0"] })), [
+    { label: "0.1.0", at: "running" }, { label: "0.2.0", at: "behind" }, { label: "+3", at: "skipped" }, { label: "0.6.0", at: "behind" },
   ]);
 });
 
@@ -165,7 +162,6 @@ test("the versions an installed Debussy may be updated to: those its channel off
   const behind = check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false });
   assert.deepEqual(instanceVersions(about({ updatable: true }), behind), ["0.2.0", "0.3.0"]);
   assert.deepEqual(instanceVersions(about({ updatable: true, checkout: "/src/debussy" }), behind), []);
-  assert.deepEqual(instanceVersions(about({ updatable: true }), commits(["a1"])), []);
   assert.deepEqual(instanceVersions(about({ updatable: false }), behind), []);
   assert.deepEqual(instanceVersions(about({ updatable: true }), null), []);
 });
@@ -260,7 +256,7 @@ test("an update that failed is back with its preparation failed, and the title s
 });
 
 test("the instance's link says the version, the lag when behind", () => {
-  assert.equal(instanceHint(about(), commits(["a1", "b2"]), FR_TONGUE), "2 commits de Debussy en retard");
+  assert.equal(instanceHint(about(), check({ behind: ["0.2.0", "0.3.0"], up_to_date: false }), FR_TONGUE), "2 versions de Debussy en retard");
   assert.equal(instanceHint(about(), check({}), FR_TONGUE), "Debussy 0.1.0");
   assert.equal(instanceHint(about({ checkout: "/c", commit: "h0" }), null, FR_TONGUE), "Debussy 0.1.0+h0");
   assert.equal(instanceHint(null, null, FR_TONGUE), "Debussy");

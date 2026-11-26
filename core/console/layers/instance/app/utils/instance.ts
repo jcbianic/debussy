@@ -15,8 +15,7 @@ export type Instance = Schemas["Instance"];
  * machine (`dev`: the checkout of Debussy a dev instance runs from, null in production; kept in the ledger, not in the definition),
  * and whether the console may update it (`updatable`). */
 export type About = Schemas["About"];
-/** Debussy's versions above the running one: its published tags, or (`by: "commit"`, a dev instance) the commits of the branch its
- * checkout follows. */
+/** Debussy's versions above the running one: the tags its channel publishes. */
 export type UpdateCheck = Schemas["UpdateCheck"];
 /** The instance's upkeep (GET /instance/upkeep): its sessions, its definition and what changed in it, the phase of the restart and
  * update cycle, the pause, the Product, and what waits for the Director. */
@@ -49,19 +48,15 @@ export type DirectorPersona = Schemas["Persona"];
 
 export interface Fact { label: string; value: string; mono?: boolean; changed?: boolean }
 
-/** How many versions (or commits, for a dev instance) Debussy is behind, in words. */
+/** How many versions Debussy is behind, in words. */
 export function updateLag(c: UpdateCheck, { t }: Tongue): string {
-  return c.by === "commit" ? t("instance.update.lagCommit", { n: c.behind.length }) : t("instance.update.lagVersion", { n: c.behind.length });
+  return t("instance.update.lagVersion", { n: c.behind.length });
 }
 
-/** What a check says: up to date, N versions (or commits) behind, or nothing published yet; on the nightly channel, it says so. */
+/** What a check says: up to date, N versions behind, or nothing published yet; on the nightly channel, it says so. */
 export function updateVerdict(c: UpdateCheck, tongue: Tongue): { tone: Tone; text: string } {
   const { t } = tongue;
   if (c.latest === null) return { tone: "neutral", text: t("instance.update.nothing") };
-  if (c.by === "commit") {
-    if (c.up_to_date) return { tone: "ok", text: t("instance.update.commitCurrent", { source: c.source, latest: c.latest }) };
-    return { tone: "warn", text: t("instance.update.commitBehind", { lag: updateLag(c, tongue), source: c.source, latest: c.latest }) };
-  }
   const on = c.channel === "nightly" ? t("instance.update.nightlies") : "";
   if (c.up_to_date) return { tone: "ok", text: t("instance.update.current", { on, latest: c.latest }) };
   return { tone: "warn", text: t("instance.update.behind", { lag: updateLag(c, tongue), on, list: c.behind.join(", ") }) };
@@ -72,7 +67,7 @@ export function updateVerdict(c: UpdateCheck, tongue: Tongue): { tone: Tone; tex
  * check is read again: after an update, the second is the newer). */
 export function debussyVersion(a: About, u?: UpdateCheck | null): string {
   if (a.commit) return `${a.debussy}+${a.commit}`;
-  return u?.by === "tag" ? u.running : a.debussy;
+  return u ? u.running : a.debussy;
 }
 
 /** The attention's element that says the ledger and the code are at odds, if there is one: its words are the domain's, shown as they come. */
@@ -86,7 +81,7 @@ export const instancePillTone = (verdict: Tone | null | undefined, mismatch: Att
 export function updatePill(c: UpdateCheck | null | undefined, tongue: Tongue): string | null {
   const { t } = tongue;
   if (!c?.behind.length) return null;
-  return c.by === "commit" ? t("instance.update.pillCommit", { lag: updateLag(c, tongue) }) : t("instance.update.pillTag", { latest: c.latest });
+  return t("instance.update.pillTag", { latest: c.latest });
 }
 
 /** A stop on the track of versions: the running one, those above, or how many are skipped. */
@@ -187,7 +182,7 @@ export function instanceLastRestart(p: Phase | null | undefined, ago: (iso: stri
 /** The versions an installed Debussy may be updated to, the last the default: those its channel offers above the running one. A checkout
  * and a dev instance update by their commits, which is no choice. */
 export const instanceVersions = (a: About | null | undefined, u: UpdateCheck | null | undefined): string[] =>
-  a?.updatable && !a.checkout && u?.by === "tag" ? [...u.behind] : [];
+  a?.updatable && !a.checkout && u ? [...u.behind] : [];
 
 /** A restart (or an update) is asked or going on: its button waits. */
 export const instanceBusy = (u: Upkeep | null | undefined, kind: Transition["kind"]): boolean =>

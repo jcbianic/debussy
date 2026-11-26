@@ -167,14 +167,13 @@ def check(as_json: Json = False) -> None:
 
 
 def said(c: UpdateCheck) -> str:
-    unit = "commit" if c.by == "commit" else "version"
     if c.latest is None:
         state = "nothing published yet"
     elif c.up_to_date:
         state = f"up to date (latest {c.latest})"
     else:
-        state = f"{len(c.behind)} {unit}{'s' if len(c.behind) > 1 else ''} behind: {', '.join(c.behind)} (latest {c.latest})"
-    mode = " (checkout, dev)" if c.by == "commit" else " (channel nightly)" if c.channel == "nightly" else ""
+        state = f"{len(c.behind)} version{'s' if len(c.behind) > 1 else ''} behind: {', '.join(c.behind)} (latest {c.latest})"
+    mode = " (channel nightly)" if c.channel == "nightly" else ""
     return f"debussy {c.running}{mode}\n{state}\nsource {c.source}"
 
 
