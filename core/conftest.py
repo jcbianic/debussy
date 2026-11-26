@@ -26,6 +26,7 @@ from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
+from debussy.git import committed as git_committed
 from debussy.host import Host, Reading
 from debussy.ids import Ids, is_issued
 from debussy.journal import Journal
@@ -415,7 +416,10 @@ class World:
             threads=THREADS,
             paused=lambda owner: self.aside(owner),
             clock=clock,
+            commit=lambda *a: self.committing(*a),
+            committed=lambda path: git_committed(self.folder.parent, path),
         )
+        self.committing: Callable[..., Any] = lambda id, path, message, caller: None  # the Instance Steward asked to commit a file: nobody, a test plays it
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
