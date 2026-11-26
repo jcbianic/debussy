@@ -585,6 +585,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "id": "lead",
         "instructions": "Tu mènes.",
         "skills": ["pr"],
+        "mcp": None,
         "allowed_tools": None,
         "disallowed_tools": None,
         "model": "opus",
