@@ -6,7 +6,7 @@ c'est l'orchestrateur, avec le Directeur, qui dépose les preuves à déposer [�
 de l'artefact de type capture, pas ce qu'il doit faire », puis, devant la grammaire seule : « je pensais plus à ce que tu me montres les
 écrans de consultation dans la console ». Amende l'ADR 0022 (une forme de plus) et l'ADR 0025 (un genre de ligne du core de plus, comme
 `reply`). **Amendé** (carte 34) : D2, D3 et D4 ci-dessous — la version est un commit, la clé, la description et le côté sont obligatoires, le
-board déclare les axes, le manifeste n'a plus de plan de preuves. **Amendé** (carte 79) : D6 — la superposition sort, le balayage devient un rideau saisi et glissé sur l'image, le plein écran entre. **Amendé** (carte 126) : D5, partie console — un seul tampon de retours par carte (lignes d'un fichier, captures, boîtes d'un DAG), gardé dans `sessionStorage`, envoyé d'un coup par un seul `POST /cards/{id}/comments` ; le domaine ne change pas. **Amendé** (carte 126, T3) : D5, partie domaine — `line` 0 sans boîte vaut l'artefact entier, pour toute forme sauf le questionnaire (`COMMENT_FORM`) : un texte, jamais de verdict, qui reste celui d'une capture ; le journal écrit `nom : commentaire` (`data.comment`), le message cite le nom et, pour un lien, son adresse. **Amendé** (carte 164, T3) : D5, partie console — les configs se parcourent une à une (`cardCaptureSteps`), puis une étape « Tout vu » ; une barre de progression est collée au bas de la visionneuse.
+board déclare les axes, le manifeste n'a plus de plan de preuves. **Amendé** (carte 79) : D6 — la superposition sort, le balayage devient un rideau saisi et glissé sur l'image, le plein écran entre. **Amendé** (carte 126) : D5, partie console — un seul tampon de retours par carte (lignes d'un fichier, captures, boîtes d'un DAG), gardé dans `sessionStorage`, envoyé d'un coup par un seul `POST /cards/{id}/comments` ; le domaine ne change pas. **Amendé** (carte 126, T3) : D5, partie domaine — `line` 0 sans boîte vaut l'artefact entier, pour toute forme sauf le questionnaire (`COMMENT_FORM`) : un texte, jamais de verdict, qui reste celui d'une capture ; le journal écrit `nom : commentaire` (`data.comment`), le message cite le nom et, pour un lien, son adresse. **Amendé** (carte 164, T3) : D5, partie console — les configs se parcourent une à une (`cardCaptureSteps`), puis une étape « Tout vu » ; une barre de progression est collée au bas de la visionneuse. **Amendé** (carte 184, A) : D5 console et D6 — un seul navigateur, la barre du pied, avec sa liste des clés (`CardCaptureKeys`) et ⇧← ⇧→ qui sautent de clé en clé ; au-dessus de l'image, une seule ligne, celle de la clé et de ses configs ; plus de pastilles de clés ni de « autres configs », plus de ligne « Config n / N » (la barre la dit). Le domaine ne change pas.
 
 ## Le contexte
 
@@ -65,6 +65,13 @@ d'envoi, la scène défilant entre les deux). Le plein écran revient : il avait
 l'artefact est la grande vue », et il ne mettait que le cadre en plein écran, avec un `f` lié hors du keymap ; ici c'est le document qui passe en
 plein écran (la palette ⌘K et la discussion restent visibles) et `f` est une commande du keymap (ADR 0031). La console ne calcule
 rien : elle dessine ce que la brique rend.
+
+*(Amendement, carte 184, A.)* **Le navigateur est la barre du pied, et rien d'autre.** Les clés ne sont plus des pastilles au-dessus de l'image : on les
+atteint par la barre (segments, ‹ ›, liste numérotée et filtrée au-delà de 8 clés) et par ⇧← ⇧→ (clé précédente ou suivante, sur sa config de référence ;
+après la dernière, « Tout vu »). Au-dessus de l'image, **une ligne** (`card-captures__id`) : `n. Nom de la clé`, ses configs en icônes (six au plus, la
+référence en tête, un menu `+n` pour les autres, la config courante gardant une place visible ; chacune porte son état en `aria-label` et en `title`), puis
+l'attendu replié sur une ligne, qu'un clic déplie. Les icônes viennent d'une table de présentation (`cardConfigIcons` : `desktop`/`bureau`, `mobile`,
+`light`/`clair`, `dark`/`sombre` ; toute autre valeur s'affiche en texte), jamais d'une règle : les axes restent ceux du board (D3).
 
 ## Options écartées
 
