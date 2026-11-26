@@ -67,3 +67,53 @@ test("uninstalling goes to its route; a skill is explored and its reading closed
   assert.equal(result.detail.value, null);
   await unmount();
 });
+
+test("a refused reading goes to readFailure: failure stays empty and the acts are not busy", async () => {
+  plays();
+  gateway.on("GET /api/skills/ghost", () => { throw gateway.failure(404, "ghost : aucun skill de ce nom"); });
+  const { result, unmount } = await mountComposable(() => useAgentSkills(ref("lead"), ref(true)));
+  await settle();
+  assert.equal(await result.explore("ghost"), false);
+  assert.match(result.readFailure.value, /aucun skill de ce nom/);
+  assert.equal(result.failure.value, "");
+  assert.equal(result.busy.value, false);
+  assert.equal(result.open.value, "ghost");
+  await unmount();
+});
+
+test("a late answer for a does not overwrite the reading of b", async () => {
+  plays();
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  gateway.on("GET /api/skills/a", async () => { await held; return { skill: catalogue[0], text: "# a", files: [], diff: [] }; });
+  gateway.on("GET /api/skills/b", () => ({ skill: catalogue[1], text: "# b", files: [], diff: [] }));
+  const { result, unmount } = await mountComposable(() => useAgentSkills(ref("lead"), ref(true)));
+  await settle();
+  const first = result.explore("a");
+  await settle();
+  await result.explore("b");
+  release();
+  await first;
+  await settle();
+  assert.equal(result.open.value, "b");
+  assert.equal(result.detail.value?.text, "# b");
+  await unmount();
+});
+
+test("retrying is exploring the open skill again; a new reading clears the old errors; an empty name clears everything", async () => {
+  plays();
+  let calls = 0;
+  gateway.on("GET /api/skills/tdd", () => { if (++calls === 1) throw gateway.failure(500, "panne"); return { skill: catalogue[0], text: "# tdd", files: [], diff: [] }; });
+  const { result, unmount } = await mountComposable(() => useAgentSkills(ref("lead"), ref(true)));
+  await settle();
+  await result.explore("tdd");
+  assert.match(result.readFailure.value, /panne/);
+  assert.equal(await result.explore(result.open.value), true);
+  assert.equal(result.readFailure.value, "");
+  assert.equal(result.detail.value?.text, "# tdd");
+  await result.explore("");
+  assert.equal(result.open.value, "");
+  assert.equal(result.detail.value, null);
+  assert.equal(result.readFailure.value, "");
+  await unmount();
+});

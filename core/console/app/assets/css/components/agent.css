@@ -308,3 +308,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-skill-card__description { margin: 0; font-size: 13px; color: var(--sk-ink-soft); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .agent-skill-card__meta { margin: 0; margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--sk-ink-soft); }
 .agent-skill-card__act { position: relative; z-index: 1; align-self: flex-end; }
+.agent-skill-screen { width: min(720px, calc(100vw - 32px)); max-width: none; }
+.agent-skill-screen__body { display: flex; flex-direction: column; gap: 12px; }
+.agent-skill-screen__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--sk-ink-soft); }
+.agent-skill-screen__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }

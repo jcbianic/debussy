@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // An agent's skills (ADR 0066, ADR 0077): cards in two groups, those installed on it (with their use, calls and the last one, or « jamais utilisé »)
-// then those to install from the instance's catalogue (one a library offers is pulled first), a skill explored before it is (its SKILL.md and
-// files). The sources, the pulls and the updates are the page Library's. Presenter: the page acts (useAgentSkills).
+// then those to install from the instance's catalogue (one a library offers is pulled first), a skill read in a dialog before it is (its SKILL.md and
+// files), where it is installed or not too, the dialog staying open. The sources, the pulls and the updates are the page Library's. Presenter: the page acts (useAgentSkills).
 import type { LibrarySkill, SkillDetail, SkillUsage } from "../../utils/agentSkills";
 
-const props = defineProps<{ usage: SkillUsage[]; catalogue: LibrarySkill[]; detail: SkillDetail | null; open: string; busy?: boolean; error?: string }>();
+const props = defineProps<{ usage: SkillUsage[]; catalogue: LibrarySkill[]; detail: SkillDetail | null; open: string; busy?: boolean; error?: string; readError?: string }>();
 defineEmits<{ install: [names: string[]]; uninstall: [names: string[]]; explore: [name: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -23,12 +23,17 @@ const sections = computed(() => [
   { key: "installed", label: t("agent.skills.installed"), cards: groups.value.installed },
   { key: "available", label: t("agent.skills.available"), cards: groups.value.available },
 ]);
+const opened = computed(() => cards.value.find((c) => c.name === props.open && c.skill) ?? null);
+// The card gets the focus back when the dialog closes: it may have changed group, so it is found by its name once drawn again.
+watch(() => props.open, (now, was) => {
+  if (was && !now) void nextTick(() => document.querySelector<HTMLElement>(`[data-skill="${CSS.escape(was)}"]`)?.focus());
+});
 const nothing = computed(() => filtering.value && !sections.value.some((g) => g.cards.length));
 </script>
 
 <template>
   <div class="agent-skills" data-test="agent-skills">
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-circle-alert" data-test="agent-skills-error">{{ error }}</BaseNotice>
+    <BaseNotice v-if="error && !open" tone="bad" icon="i-lucide-circle-alert" data-test="agent-skills-error">{{ error }}</BaseNotice>
     <BaseNotice tone="info" icon="i-lucide-info">
       {{ t("agent.skills.info") }}
       <i18n-t keypath="agent.skills.manage" tag="span"><template #link><NuxtLink to="/library" class="agent-skill-name" data-test="agent-skills-page">{{ t("agent.libraryPage.title") }}</NuxtLink></template></i18n-t>
@@ -55,9 +60,7 @@ const nothing = computed(() => filtering.value && !sections.value.some((g) => g.
             <span v-if="c.use" data-test="agent-skill-use">{{ skillUse(c.use, zone, tongue) }}</span>
           </template>
           <template #act>
-            <UButton v-if="c.installed" size="xs" color="neutral" variant="outline" icon="i-lucide-trash-2" :aria-label="t('agent.skills.uninstall', { name: c.name })" :title="t('agent.skills.uninstall', { name: c.name })" :disabled="busy" data-test="agent-skill-remove" @click="$emit('uninstall', [c.name])" />
-            <UButton v-else-if="c.skill?.state === 'library'" size="xs" icon="i-lucide-download" :aria-label="t('agent.skills.pull', { name: c.name })" :title="t('agent.skills.pull', { name: c.name })" :disabled="busy" data-test="agent-skill-install" @click="$emit('install', [c.name])" />
-            <UButton v-else-if="c.skill" size="xs" icon="i-lucide-plus" :aria-label="t('agent.skills.install', { name: c.name })" :title="t('agent.skills.install', { name: c.name })" :disabled="busy" data-test="agent-skill-install" @click="$emit('install', [c.name])" />
+            <AgentSkillAct :card="c" :busy="busy" @install="$emit('install', $event)" @uninstall="$emit('uninstall', $event)" />
           </template>
         </AgentSkillCard>
       </div>
@@ -67,11 +70,14 @@ const nothing = computed(() => filtering.value && !sections.value.some((g) => g.
       <BaseEmpty v-else>{{ t("agent.skills.allInstalled") }}</BaseEmpty>
     </section>
     </template>
-    <BaseFold v-if="detail" name="agent-skill-detail" :title="t('agent.skills.explore', { name: detail.skill.name })" icon="i-lucide-book-open">
-      <p class="agent-title">{{ detail.skill.description }} · {{ detail.skill.source }}</p>
-      <BaseMarkdown :text="skillBody(detail.text)" class="agent-instructions" />
-      <p v-if="detail.files.length" class="agent-title" data-test="agent-skill-files">{{ t("agent.skills.files", { files: detail.files.join(", ") }) }}</p>
-      <UButton size="xs" color="neutral" variant="outline" :label="t('agent.skills.close')" data-test="agent-skill-close" @click="$emit('explore', '')" />
-    </BaseFold>
+    <AgentSkillScreen v-if="opened?.skill" :open="true" :skill="opened.skill" :detail="detail" :read-error="readError" :error="error"
+                      @update:open="(v: boolean) => { if (!v) $emit('explore', ''); }" @retry="$emit('explore', opened.name)">
+      <template #meta>
+        <span v-if="opened.problem === 'gone'" class="agent-error">{{ t("agent.skills.gone") }}</span>
+        <span v-if="opened.problem === 'called'">⚠ {{ t("agent.skills.calledFull", { n: opened.use?.calls ?? 0 }) }}</span>
+        <span v-if="opened.use">{{ skillUse(opened.use, zone, tongue) }}</span>
+      </template>
+      <template #act><AgentSkillAct :card="opened" large :busy="busy" @install="$emit('install', $event)" @uninstall="$emit('uninstall', $event)" /></template>
+    </AgentSkillScreen>
   </div>
 </template>

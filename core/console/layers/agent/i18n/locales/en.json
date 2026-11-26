@@ -395,9 +395,7 @@
       "install": "Install {name}",
       "noneInCatalogue": "No skill: plug a source in on the Library page.",
       "allInstalled": "Every skill of the catalogue is installed.",
-      "explore": "Explore: {name}",
       "files": "Files: {files}",
-      "close": "Close",
       "update": "Update",
       "manage": "Sources and updates are managed on the {link} page.",
       "available": "To install",
@@ -409,7 +407,10 @@
       "sourceAll": "All",
       "sourceOwn": "The instance's",
       "noMatch": "No skill matches",
-      "clear": "Clear"
+      "clear": "Clear",
+      "retry": "Retry",
+      "openLibrary": "Open in the Library",
+      "calledFull": "called {n} times without being installed"
     },
     "libraryAvatars": {
       "crumb": "Breadcrumb",

@@ -62,12 +62,51 @@ test("the empties: nothing at all, nothing installed, everything installed", asy
   assert.match(all.find("[data-test=agent-skills]")!.textContent!, /Tous les skills du catalogue sont installés/);
 });
 
-test("a refusal and the link to the Library are shown; the detail fold remains", async () => {
-  const detail = { skill: catalogue[1], text: "---\nname: review\n---\n# Review\n\nRead the diff.", files: ["notes.md"], diff: [] } as SkillDetail;
-  const { find } = await mount(Skills, { ...props, detail, error: "ghost : aucun skill de ce nom" });
+const detail = { skill: { ...catalogue[1], installed: false }, text: "---\nname: tdd\n---\n# Tdd\n\nRead the diff.", files: ["notes.md"], diff: [] } as SkillDetail;
+
+test("a refusal outside a dialog is at the top, with the link to the Library; the detail fold is gone", async () => {
+  const { find } = await mount(Skills, { ...props, error: "ghost : aucun skill de ce nom" });
   assert.match(find("[data-test=agent-skills-error]")!.textContent!, /aucun skill de ce nom/);
   assert.equal(find("[data-test=agent-skills-page]")!.getAttribute("href"), "/library");
-  assert.match(find("[data-test=agent-skill-detail]")!.textContent!, /Read the diff\./);
+  assert.equal(find("[data-test=agent-skill-detail]"), null);
+  assert.equal(find("[data-test=skill-screen]"), null);
+});
+
+test("open on an installed skill shows its dialog with Uninstall; the error goes in it, and back to the top once it is closed", async () => {
+  const { find, set } = await mount(Skills, { ...props, open: "tdd", detail: { ...detail, skill: catalogue[0] }, error: "refusé" });
+  const screen = find("[data-test=skill-screen]")!;
+  assert.match(screen.textContent!, /Read the diff\./);
+  assert.ok(screen.querySelector("[data-test=agent-skill-remove]"));
+  assert.match(screen.textContent!, /3 appels/);
+  assert.match(find("[data-test=skill-screen-error]")!.textContent!, /refusé/);
+  assert.equal(find("[data-test=agent-skills-error]"), null);
+  await set({ open: "" });
+  assert.equal(find("[data-test=skill-screen]"), null);
+  assert.match(find("[data-test=agent-skills-error]")!.textContent!, /refusé/);
+});
+
+test("the dialog's own button acts on the skill and emits install, the dialog staying the page's to keep open", async () => {
+  const { find, emitted } = await mount(Skills, { ...props, open: "review", detail });
+  (find("[data-test=skill-screen] [data-test=agent-skill-install]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.install, [[["review"]]]);
+  assert.equal(emitted.explore, undefined);
+});
+
+test("a reading that failed is told in the dialog, and Réessayer asks the same skill again", async () => {
+  const { find, emitted } = await mount(Skills, { ...props, open: "review", readError: "panne" });
+  (find("[data-test=skill-screen-retry]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.explore, [["review"]]);
+});
+
+test("closing the dialog gives the focus back to the card, even when the skill changed group", async () => {
+  document.body.replaceChildren();   // the earlier tests' mounts stay in the document, and the focus looks the card up there
+  const { find, set } = await mount(Skills, { ...props, open: "review", detail });
+  assert.equal(find("[data-skill=review]")!.closest("[data-test=agent-skills-available]") !== null, true);
+  await set({ open: "", usage: [...usage, { name: "review", installed: true, in_catalogue: true, calls: 0, last_used: "", never_used: true }], catalogue: [catalogue[0], { ...catalogue[1], installed: true }] });
+  await new Promise((r) => setTimeout(r, 0));
+  const button = find("[data-skill=review]")!;
+  assert.ok(button.closest("[data-test=agent-skills-installed]"));
+  assert.equal(document.activeElement, button);
 });
 
 const type = (el: Element, value: string) => { (el as HTMLInputElement).value = value; el.dispatchEvent(new Event("input", { bubbles: true })); };

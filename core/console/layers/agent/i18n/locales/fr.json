@@ -395,9 +395,7 @@
       "install": "Installer {name}",
       "noneInCatalogue": "Aucun skill : branchez une source sur la page Bibliothèque.",
       "allInstalled": "Tous les skills du catalogue sont installés.",
-      "explore": "Explorer : {name}",
       "files": "Fichiers : {files}",
-      "close": "Fermer",
       "update": "Mettre à jour",
       "manage": "Les sources et les mises à jour se gèrent sur la page {link}.",
       "available": "À installer",
@@ -409,7 +407,10 @@
       "sourceAll": "Toutes",
       "sourceOwn": "De l'instance",
       "noMatch": "Aucun skill ne correspond",
-      "clear": "Effacer"
+      "clear": "Effacer",
+      "retry": "Réessayer",
+      "openLibrary": "Ouvrir dans la Bibliothèque",
+      "calledFull": "appelé {n} fois sans être installé"
     },
     "libraryAvatars": {
       "crumb": "Fil d'Ariane",
