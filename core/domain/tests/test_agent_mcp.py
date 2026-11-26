@@ -1,4 +1,4 @@
-"""The MCP servers an agent names (`mcp = [...]`) and the instance defines (`mcp.toml`, at its root): what a launch gives (card 185, T1b).
+"""The MCP servers an agent names (`mcp = [...]`) and the instance defines (`mcp.toml`, at its root): what a launch gives.
 Through `Assignments`, the ledger's world and a FakeAgent."""
 
 import pytest

@@ -1,4 +1,4 @@
-"""The local MCP servers of a Kit, in Claude Code's words (card 185, T1b): a config file in the runtime, passed strict; the tools a restricted
+"""The local MCP servers of a Kit, in Claude Code's words: a config file in the runtime, passed strict; the tools a restricted
 agent gains; the values of the variables read from the instance's `.env.local` at each launch, written in that file alone."""
 
 import json

@@ -175,7 +175,7 @@ class ClaudeLocal:
         Claude folder's settings, a plugin of its skills and the file of the repository's context.
 
         A kit that says its MCP servers (`kit.mcp`, even none) passes a config file of them and `--strict-mcp-config`: the account's
-        connectors are left out (measured, card 185). A restricted agent gains `mcp__<server>` for each server given of which it names no
+        connectors are left out (measured). A restricted agent gains `mcp__<server>` for each server given of which it names no
         tool already: a restriction written tool by tool is never widened."""
         never = tuple(t for t in kit.denied if "(" not in t) or None
         scoped = [f"--disallowedTools={t}" for t in kit.denied if "(" in t]

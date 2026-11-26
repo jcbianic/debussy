@@ -186,6 +186,12 @@ model and effort its agent declares. The Agent brick works it out at each launch
 it (ADR 0090). It takes the place of `Launch.args`. French: *kit*.
 _Avoid_: Profile, args
 
+**Connector**:
+An MCP server an agent may use. The instance defines it once in `mcp.toml` at its root (`command`, `args`, and the *names* of the variables
+it is given, whose values stay in `.env.local`); an agent names those it has in its `mcp` key (absent: its sessions keep the account's
+connectors; `[]`: none). A launch gives the session those servers alone, as the Kit's `mcp` (ADR 0098). French: *connecteur*.
+_Avoid_: Plugin, tool (a connector's tools are `mcp__<server>__<tool>`)
+
 **Expected account**:
 The account an instance's sessions are meant to run under, by its email, chosen by the Director and kept in the instance's ledger
 (local to the host, never in `debussy.toml`). When Claude Code is seen logged in to another, the console warns of it: the sessions
