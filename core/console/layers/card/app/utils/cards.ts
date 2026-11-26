@@ -1151,7 +1151,7 @@ type ZoneShot = { id: number; side: string; comments: readonly { id: number; tex
 /** The zones of the capture shown, numbered 1 to n: those sent first, in the journal's order (the comment's `id`), then those of the buffer, in the buffer's. `shots` are the images
  *  shown (an artifact belongs to one version, so a zone of another one is never counted); each zone takes the side of its image. */
 export function cardZones(shots: readonly ZoneShot[], pending: readonly CardFeedbackItem[], type: string): CardZoneEntry[] {
-  const sideOf = (shot: ZoneShot) => (shot.side === "before" ? "before" : "after");
+  const sideOf = (shot: ZoneShot): "before" | "after" => (shot.side === "before" ? "before" : "after");
   const sent = shots.flatMap((shot) => shot.comments.flatMap((c) => (c.zone ? [{ id: c.id, artifact: shot.id, side: sideOf(shot), zone: c.zone, text: c.text }] : []))).sort((a, b) => a.id - b.id);
   const waiting = pending.flatMap((item, index) => {
     const shot = item.zone && item.type === type ? shots.find((s) => s.id === item.artifact) : undefined;
