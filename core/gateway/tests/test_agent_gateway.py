@@ -661,3 +661,11 @@ def test_an_agents_delegations_by_partner_are_read_in_one_call_and_an_unknown_ag
     assert (body["given"], body["received"]) == (2, 0)
     assert [(p["agent"], p["agent_name"], p["given"], p["received"]) for p in body["partners"]] == [("satie", "satie", 2, 0)]
     assert client.get("/agents/ghost/delegations").status_code == 404
+
+
+def test_the_partner_narrows_an_agents_assignments_and_own_with_a_partner_is_422(world, client):
+    _delegating(world)
+    params = {"among": "given", "partner": "satie"}
+    assert client.get("/agents/ravel/assignments", params=params).json()["total"] == 2
+    assert client.get("/agents/ravel/assignments", params={"among": "given", "partner": "faure"}).json()["total"] == 0
+    assert client.get("/agents/ravel/assignments", params={"among": "own", "partner": "satie"}).status_code == 422

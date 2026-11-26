@@ -22,7 +22,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.agent_assignments("lead", "given", limit=50, offset=0)   # a page of its assignments (`own`), the delegations they gave (`given`) or those it received
                                   # (`received`), newest first, each with its version: `AgentAssignments {assignments, total}`; its page's `counts` say the totals
     assignments.delegations("lead")   # the agents it gave to and received from, counted each way over the whole history, one read, no session:
-                                  # `AgentDelegations {given, received, partners}`
+                                  # `AgentDelegations {given, received, partners}`; `agent_assignments(..., partner=)` pages one partner's
     assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, the days' series (a session alone, whole, on the day it started)
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
     assignments.labels(["assignment:3"])    what a person reads of the sessions of these owners, « Verdi · steward d'étape landing · Debussy »
