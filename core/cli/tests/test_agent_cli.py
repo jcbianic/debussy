@@ -183,35 +183,6 @@ def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monk
     assert agent(world, monkeypatch, "show", "--name", "personne", noun="agent").exit_code == 1
 
 
-def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_version_with_their_number(world, monkeypatch):
-    agents = world.folder.parent / "agents"
-    agents.mkdir(exist_ok=True)
-    (agents / "satie.toml").write_text('[persona]\nname = "Satie"\n')
-    (agents / "poulenc.toml").write_text("")
-    world.define(
-        "dev",
-        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = { satie = 3, poulenc = 1 }\n'
-        '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
-    )
-    world.chance = lambda ids, weights: "satie"
-    first = world.cards.create(NewCard(title="Une carte", board="dev")).id
-    world.cards.create(NewCard(title="Une autre", board="dev"))
-    world.cards.set_state(str(first), "done")  # by the Director: an intervention
-    out = agent(world, monkeypatch, "compare", "--name", "satie", noun="agent").output.splitlines()
-    assert out[0] == "Handler des cartes « Travail »  on Dév (board:dev)"
-    assert out[1].startswith("  satie as Satie  weight 3  75 %  2 assignment(s), 1 finished (success 1)  mean $0.00  ")
-    assert out[1].endswith("  1 intervention(s)")
-    assert out[2].startswith("    v1  2 assignment(s), 1 finished (success 1)")
-    assert out[3] == "  poulenc  weight 1  25 %  0 assignment(s), 0 finished"
-    as_json = json.loads(agent(world, monkeypatch, "compare", "--name", "satie", "--json", noun="agent").output)
-    assert [a["agent"] for a in as_json["posts"][0]["agents"]] == ["satie", "poulenc"]
-    assert (
-        agent(world, monkeypatch, "compare", "--name", "ravel", noun="agent").output
-        == "no post to compare: it holds none whose work is compared\n"
-    )
-    assert agent(world, monkeypatch, "compare", noun="agent").exit_code == 2
-
-
 def test_agent_show_prints_its_department_and_list_its_department(world, monkeypatch):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)

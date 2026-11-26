@@ -103,29 +103,18 @@ def test_the_director_makes_an_agent_learn_a_card_of_the_own_board_is_born(world
     assert client.post("/agents/ghost/learn", json={}).status_code == 404
 
 
-def test_an_agents_page_counts_the_comparison_and_its_route_gives_it(world, client):
+def test_an_agents_page_counts_its_missions_and_versions(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "satie.toml").write_text("")
     world.define("dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = ["satie"]\n[[states]]\nid = "todo"\n')
     world.cards.create(NewCard(title="Une carte", board="dev"))
     page = client.get("/agents/satie").json()
-    assert "comparisons" not in page and page["counts"] == {
+    assert "comparisons" not in page["counts"] and page["counts"] == {
         "missions": 1,
         "versions": 1,
-        "comparisons": 1,
         "given": 0,
         "received": 0,
     }
-    [post] = client.get("/agents/satie/comparisons").json()["posts"]
-    assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (
-        "Handler des cartes « Travail »",
-        "satie",
-        1,
-        0,
-    )
-    assert client.get("/agents/ghost/comparisons").json() == {
-        "posts": []
-    }  # as `agent compare`: an agent that holds no post compares nothing
 
 
 def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignment(world, client):

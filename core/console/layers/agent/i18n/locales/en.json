@@ -14,7 +14,6 @@
       "window30": "Costs: 30 days",
       "window90": "Costs: 90 days",
       "windowAll": "Costs: all",
-      "comparison": "Comparison",
       "instructions": "Instructions",
       "learn": "Learn from its missions",
       "connectors": "Connectors"
@@ -26,7 +25,6 @@
       "skills": "Skills · {n}",
       "documents": "Documents · {n}",
       "costs": "Costs",
-      "comparison": "Comparison · {n}",
       "instructions": "Instructions",
       "connectors": "Connectors · {n}",
       "toSettle": "{n} to settle"
@@ -38,7 +36,6 @@
       "skills": "those installed on the agent, their use, and the catalogue of the instance's libraries",
       "documents": "the documents the agent keeps: read them, edit them, ask it about them",
       "costs": "what one of its sessions costs: mean, median, histogram, evolution",
-      "comparison": "the agents of each of its posts, compared on the post's missions",
       "instructions": "what the agent is, added to Claude Code's system prompt",
       "connectors": "its MCP connectors, their state and their last run"
     },
@@ -52,11 +49,6 @@
       "d30": "30 days",
       "d90": "90 days",
       "all": "All"
-    },
-    "outcome": {
-      "success": "{n} succeeded | {n} succeeded",
-      "failure": "{n} failed | {n} failed",
-      "other": "{n} {outcome}"
     },
     "skill": {
       "never": "never used",
@@ -91,12 +83,8 @@
     },
     "col": {
       "agent": "Agent",
-      "share": "Share",
       "assignments": "Missions",
-      "outcome": "Outcome",
       "meanCost": "Mean cost",
-      "meanDuration": "Mean duration",
-      "interventions": "Director's interventions",
       "delegated": "Delegated agent",
       "delegations": "Delegations",
       "cost": "Cost",
@@ -110,12 +98,6 @@
       "since": "Since",
       "sessionShort": "Session",
       "sessionHint": "A mission works in a Claude Code session. When the session's context reaches its threshold, the mission goes on in a new session and the earlier ones are archived. The link opens the current session."
-    },
-    "comparison": {
-      "unreadable": "This agent's comparison cannot be read.",
-      "thisAgent": "this agent",
-      "finished": "of which {n} finished",
-      "over": "of {n}"
     },
     "costs": {
       "empty": "No session started in this window.",
@@ -257,7 +239,6 @@
       "undeclared": "Neither the core nor the instance declares this agent: its file was deleted, or it is declared elsewhere. Its missions remain.",
       "noAssignmentYet": "No mission has played it yet.",
       "noVersion": "No version yet: a version is born with an mission.",
-      "noComparison": "Nothing to compare: it holds no handler post.",
       "noInstructions": "No instruction: Claude Code as it is.",
       "conversation": "Conversation with {name}",
       "discussion": "With the steward · about {name}",

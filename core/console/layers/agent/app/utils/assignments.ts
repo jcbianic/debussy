@@ -21,9 +21,6 @@ export type AgentVersion = AgentDetail["versions"][number];
 export type AgentTalk = { conversation?: string; new?: boolean; document?: string };   // who a message is for: a conversation by its name, or a new one
 export type Learning = Schemas["Learning"];
 export type LearningAmong = NonNullable<Learning["among"]>;
-export type PostComparison = Schemas["PostComparison"];
-export type AgentComparisons = Schemas["AgentComparisons"];
-export type ComparedAgent = Schemas["ComparedAgent"];
 
 /** The agents' page (the former Organisation page): with `agentPath`, the only place that knows its address. */
 export const organisationPath = () => "/agents";
@@ -31,8 +28,8 @@ export const organisationPath = () => "/agents";
 /** An agent's page, by its id. */
 export const agentPath = (id: string) => `${organisationPath()}/${encodeURIComponent(id)}`;
 
-export type AgentTab = "assignments" | "delegations" | "versions" | "skills" | "connectors" | "documents" | "costs" | "comparison" | "instructions";
-const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "skills", "connectors", "documents", "costs", "comparison", "instructions"];
+export type AgentTab = "assignments" | "delegations" | "versions" | "skills" | "connectors" | "documents" | "costs" | "instructions";
+const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "skills", "connectors", "documents", "costs", "instructions"];
 type AgentQuery = Record<string, string | (string | null)[] | null | undefined>;
 const first = (v: AgentQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
 
@@ -45,7 +42,7 @@ export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab ===
 /** The views of an agent's page, each list with its count, said in the reader's language. `connectors`: what its tab counts, and how many of its
  *  connectors are to settle, which marks the tab (`alert`, the words a screen reader gets). */
 export const agentTabs = (
-  assignments: number, versions: number, posts: number, delegations = 0, skills = 0, documents = 0, connectors: { count: string; problems: number } = { count: "0", problems: 0 }, { t }: Tongue,
+  assignments: number, versions: number, delegations = 0, skills = 0, documents = 0, connectors: { count: string; problems: number } = { count: "0", problems: 0 }, { t }: Tongue,
 ): { id: AgentTab; label: string; hint: string; alert?: string }[] => [
   { id: "assignments", label: t("agent.tab.assignments", { n: assignments }), hint: t("agent.tabHint.assignments") },
   { id: "delegations", label: t("agent.tab.delegations", { n: delegations }), hint: t("agent.tabHint.delegations") },
@@ -54,7 +51,6 @@ export const agentTabs = (
   { id: "connectors", label: t("agent.tab.connectors", { n: connectors.count }), hint: t("agent.tabHint.connectors"), ...(connectors.problems ? { alert: t("agent.tab.toSettle", { n: connectors.problems }) } : {}) },
   { id: "documents", label: t("agent.tab.documents", { n: documents }), hint: t("agent.tabHint.documents") },
   { id: "costs", label: t("agent.tab.costs"), hint: t("agent.tabHint.costs") },
-  { id: "comparison", label: t("agent.tab.comparison", { n: posts }), hint: t("agent.tabHint.comparison") },
   { id: "instructions", label: t("agent.tab.instructions"), hint: t("agent.tabHint.instructions") },
 ];
 
@@ -71,7 +67,6 @@ export const AGENT_COMMANDS: PageCommands = { page: tk("agent.one"), list: [
   { id: "agent.window.30", label: tk("agent.commands.window30"), icon: "i-lucide-calendar-range", keys: ["w 3"] },
   { id: "agent.window.90", label: tk("agent.commands.window90"), icon: "i-lucide-calendar-range", keys: ["w 9"] },
   { id: "agent.window.all", label: tk("agent.commands.windowAll"), icon: "i-lucide-calendar-range", keys: ["w a"] },
-  { id: "agent.comparison", label: tk("agent.commands.comparison"), icon: "i-lucide-scale", keys: ["o"] },
   { id: "agent.instructions", label: tk("agent.commands.instructions"), icon: "i-lucide-scroll-text", keys: ["i"] },
   { id: "agent.learn", label: tk("agent.commands.learn"), icon: "i-lucide-sparkles", keys: ["l"] },
 ] };
@@ -79,7 +74,7 @@ export const AGENT_COMMANDS: PageCommands = { page: tk("agent.one"), list: [
 export const agentActs = (show: (t: AgentTab) => void, learn: () => void, window: (w: CostWindow) => void) => ({
   "agent.skills": () => show("skills"), "agent.connectors": () => show("connectors"), "agent.documents": () => show("documents"), "agent.costs": () => show("costs"), "agent.window.7": () => window("7"), "agent.window.30": () => window("30"), "agent.window.90": () => window("90"),
   "agent.window.all": () => window("all"),
-  "agent.assignments": () => show("assignments"), "agent.delegations": () => show("delegations"), "agent.versions": () => show("versions"), "agent.comparison": () => show("comparison"),
+  "agent.assignments": () => show("assignments"), "agent.delegations": () => show("delegations"), "agent.versions": () => show("versions"),
   "agent.instructions": () => show("instructions"), "agent.learn": learn,
 });
 
@@ -96,22 +91,6 @@ export const emptyLearning = (): Required<Learning> => ({ among: "version", last
 
 /** What the gateway is sent: the count only when it counts. */
 export const toLearningRequest = (f: Required<Learning>): Learning => (f.among === "last" ? { among: "last", last: f.last } : { among: f.among });
-
-/** A row of a post's comparison: an agent, then each of its versions under it, the figures the brick tallied (ADR 0042, D9). */
-export type ComparedRow = Omit<ComparedAgent, "versions" | "name"> & { key: string; label: string; version: number };
-
-/** The rows of a post's comparison, in the brick's order: each agent (by its name, else its id), then its versions, newest first. */
-export const comparedRows = (p: PostComparison): ComparedRow[] =>
-  p.agents.flatMap(({ versions, name, ...a }) => [
-    { ...a, key: a.agent, label: name || a.agent, version: 0 },
-    ...versions.map((v) => ({ ...a, ...v, key: `${a.agent}-v${v.number}`, label: `v${v.number}`, version: v.number })),
-  ]);
-
-const OUTCOMES: Record<string, MessageKey> = { success: tk("agent.outcome.success"), failure: tk("agent.outcome.failure") };
-
-/** How the finished assignments ended, in words: « 2 réussies · 1 échouée »; an outcome the console does not know, as the brick above says it. */
-export const comparedOutcomes = (outcomes: Record<string, number>, { label }: Tongue): string =>
-  Object.entries(outcomes).map(([o, n]) => (OUTCOMES[o] ? label(OUTCOMES[o], { n }) : label(tk("agent.outcome.other"), { n, outcome: o }))).join(" · ") || "—";
 
 /** The windows an agent's costs are read over, by the days they take: 30 is the brick's own, "all" starts at the first session. */
 export type CostWindow = "7" | "30" | "90" | "all";

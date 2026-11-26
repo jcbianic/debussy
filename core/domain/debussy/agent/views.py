@@ -520,46 +520,6 @@ class PostWork(BaseModel):
     owners: list[OwnerWork] = []
 
 
-class Tallied(View):
-    """Assignments of a post tallied (`model.tally`): how many, how many ended and how (by outcome), and over those that ended, the mean
-    of their cost (their trees', delegations included), of their duration (the time a run of their tree went, in seconds) and of the
-    Director's interventions. A mean is always shown with the number it is taken on (`finished`)."""
-
-    assignments: int
-    finished: int
-    outcomes: dict[str, int]
-    cost_usd: float
-    work_s: int
-    interventions: float
-
-
-class ComparedVersion(Tallied):
-    """A version of an agent at a post, and its assignments there tallied."""
-
-    number: int  # its `AgentVersion.number`
-
-
-class ComparedAgent(Tallied):
-    """An agent at a post, its assignments there tallied, and by version, newest first. One that no longer holds the post, but whose
-    assignments are among its own, has a weight and a share of 0."""
-
-    agent: str
-    name: str  # its persona's; empty: none
-    weight: int
-    share: int
-    versions: list[ComparedVersion] = []
-
-
-class PostComparison(View):
-    """The agents of a post compared on its assignments (ADR 0042, D9): its holders in the post's order, then those it no longer holds."""
-
-    scope: str
-    scope_name: str
-    post: str
-    function: str
-    agents: list[ComparedAgent] = []
-
-
 class CostBin(View):
     """A bar of the histogram of what a session costs: from `low` to `high` (USD; `high` counts in the last bar only), `count` sessions."""
 
@@ -654,19 +614,11 @@ class AgentCosts(View):
     runs: RunsToSolve
 
 
-class AgentComparisons(View):
-    """The agents of each post an agent holds compared, as `Assignments.compared` answers them."""
-
-    posts: list[PostComparison] = []
-
-
 class AgentCounts(View):
-    """What the tabs of an agent's page count that the page does not carry, exact counts of the ledger: `comparisons`, the posts it holds
-    whose work is compared (`AgentComparisons.posts` has that many), worked out without the comparison's cost; `given` and `received`."""
+    """What the tabs of an agent's page count that the page does not carry, exact counts of the ledger: `given` and `received`."""
 
     missions: int = 0  # its assignments, archived ones too: `Assignments.agent_assignments(among="own")` pages them
     versions: int = 0
-    comparisons: int = 0
     given: int = 0  # the delegations its assignments own: `Assignments.agent_assignments(among="given")` pages them
     received: int = 0  # its assignments that are delegations (a part of its assignments): `among="received"`
 
@@ -744,9 +696,7 @@ class AgentDetail(View):
     agent: AgentView
     posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
     versions: list[AgentVersion] = []
-    counts: AgentCounts = (
-        AgentCounts()
-    )  # what its tabs count that this page does not carry; the comparison itself is `Assignments.compared`
+    counts: AgentCounts = AgentCounts()  # what its tabs count that this page does not carry
     # the Director's conversations with it, newest first, each at its place: its `owner` (the instance's, ADR 0050, or a brick above's, ADR 0079)
     conversations: list[AssignmentView] = []
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived

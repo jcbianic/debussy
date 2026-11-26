@@ -3432,9 +3432,6 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
   assert.match(await crumbs().innerText(), /Agents\s+Board-steward/);
-  await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Steward holds no handler post
-  await page.waitForURL(/view=comparison/);
-  await page.getByText("Rien à comparer").waitFor();
   // « Apprendre » (a command too): the Director chooses which assignments are read again; a card of the instance's own board is born, which
   // the Director is led to, its rail saying which agent it makes learn, whose page that leads to
   await page.keyboard.press("l");

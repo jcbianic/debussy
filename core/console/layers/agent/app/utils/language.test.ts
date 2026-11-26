@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { COST_WINDOWS, agentTabs, comparedOutcomes, costBars, costDays, costWindows, learningAmong, runBars } from "./assignments.ts";
+import { COST_WINDOWS, agentTabs, costBars, costDays, costWindows, learningAmong, runBars } from "./assignments.ts";
 import { askLabel, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
 import { skillAgents, skillProblem, skillState, skillUpdate, skillUse } from "./agentSkills.ts";
 import { libraryTabs, sourceLine } from "./library.ts";
@@ -43,17 +43,9 @@ test("the tabs of the page Library are said in English, and in French", () => {
   assert.deepEqual(libraryTabs([], [], [], [], fr).map((t) => t.label), ["Catalogue (0)", "Sources (0)", "Mises à jour (0)"]);
 });
 
-test("how the assignments ended agrees with each number, at 0, 1 and 2; an outcome the console does not know is said as it comes", () => {
-  const ended = (tongue: typeof fr, n: number) => comparedOutcomes({ success: n, failure: n }, tongue);
-  assert.deepEqual([0, 1, 2].map((n) => ended(fr, n)), ["0 réussie · 0 échouée", "1 réussie · 1 échouée", "2 réussies · 2 échouées"]);
-  assert.deepEqual([0, 1, 2].map((n) => ended(en, n)), ["0 succeeded · 0 failed", "1 succeeded · 1 failed", "2 succeeded · 2 failed"]);
-  assert.equal(comparedOutcomes({ abandon: 2 }, en), "2 abandon");
-  assert.equal(comparedOutcomes({}, en), "—");
-});
-
 test("the tabs, the views, the choices and the windows are said in the reader's language, from their keys", () => {
-  assert.deepEqual(agentTabs(3, 2, 1, 5, 6, 7, { count: "4", problems: 0 }, en).map((t) => t.label), ["Missions · 3", "Delegations · 5", "Versions · 2", "Skills · 6", "Connectors · 4", "Documents · 7", "Costs", "Comparison · 1", "Instructions"]);
-  assert.match(agentTabs(0, 0, 0, 0, 0, 0, { count: "0", problems: 0 }, en)[0]!.hint, /^each with the version of the agent/);
+  assert.deepEqual(agentTabs(3, 2, 5, 6, 7, { count: "4", problems: 0 }, en).map((t) => t.label), ["Missions · 3", "Delegations · 5", "Versions · 2", "Skills · 6", "Connectors · 4", "Documents · 7", "Costs", "Instructions"]);
+  assert.match(agentTabs(0, 0, 0, 0, 0, { count: "0", problems: 0 }, en)[0]!.hint, /^each with the version of the agent/);
   assert.deepEqual(learningAmong(en).map((a) => a.label), ["Since its version", "The latest", "All"]);
   assert.deepEqual(learningAmong(fr).map((a) => a.label), ["Depuis sa version", "Les dernières", "Toutes"]);
   assert.deepEqual(costWindows(en).map((w) => w.label), ["7 days", "30 days", "90 days", "All"]);
