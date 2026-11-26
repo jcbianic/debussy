@@ -50,7 +50,11 @@ def parse_owner(text: str) -> Owner:
     return Owner(kind, ref)
 
 
-OWN_THREADS = {"talk": "conversation", "about": "à propos de {}", "commit": "commit"}  # the threads Agent gives its own conversations (ADR 0050)
+OWN_THREADS = {
+    "talk": "conversation",
+    "about": "à propos de {}",
+    "commit": "commit",
+}  # the threads Agent gives its own conversations (ADR 0050)
 
 
 def said(thread: str, words: Mapping[str, str], agents: Mapping[str, str]) -> str:
@@ -680,6 +684,7 @@ def troubles(states: Mapping[str, Connectors], unreadable: str) -> Troubles:
 
 
 UNCOMMITTED_BEFORE = "Ce fichier portait déjà des modifications qui ne viennent pas de cette écriture : elles partent dans ce commit."  # the line the core adds when the file was not clean before the Director wrote
+
 
 def commit_state(clean: str | None, working: bool, ended: bool, refused: str) -> tuple[str, str]:
     """Where the commit of a file the Director wrote stands, as (state, why), from what is read: `clean`, the short id of the file's last

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The instructions of an agent (card 193, T2): read as Markdown, or edited as the raw text of its file. Saving (Enregistrer, ⌘↵) stays
+// The instructions of an agent: read as Markdown, or edited as the raw text of its file. Saving (Enregistrer, ⌘↵) stays
 // greyed until the text changed; leaving a changed draft asks first; a file that moved meanwhile is a conflict, seen as a gap, from which
 // the Director restarts on the new version with the draft kept (there is no « overwrite »). A write is « written, not committed ».
 // Presenter: the page acts (useAgentInstructions).

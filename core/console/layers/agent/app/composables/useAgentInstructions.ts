@@ -1,4 +1,4 @@
-// The Director's edit of an agent's instructions, from its page (card 193, T2): the text and the fingerprint of the file are read when the
+// The Director's edit of an agent's instructions, from its page: the text and the fingerprint of the file are read when the
 // edit begins, the draft is written under that fingerprint, and a file that moved meanwhile is a conflict (409) that keeps the draft: the
 // Director sees the gap, then restarts from the new fingerprint; nothing is ever written over a file they have not seen. The leave guard
 // (`cancel` asks when the draft changed) is the page's too, through `dirty`. The commit is not here yet: a write is « written ».

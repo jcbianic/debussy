@@ -419,7 +419,9 @@ class World:
             commit=lambda *a: self.committing(*a),
             committed=lambda path: git_committed(self.folder.parent, path),
         )
-        self.committing: Callable[..., Any] = lambda id, path, message, caller: None  # the Instance Steward asked to commit a file: nobody, a test plays it
+        self.committing: Callable[..., Any] = lambda id, path, message, caller: (
+            None
+        )  # the Instance Steward asked to commit a file: nobody, a test plays it
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch

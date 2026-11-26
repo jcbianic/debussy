@@ -683,3 +683,24 @@ def test_instructions_are_read_and_written_by_the_fingerprint_and_a_stale_one_is
     stale = client.put("/agents/lead/instructions", json={"text": "Autre.", "fingerprint": got.json()["fingerprint"]})
     assert stale.status_code == 409 and "CHANGED" in stale.text and (folder / "lead.toml").read_bytes() == kept
     assert client.get("/agents/ghost/instructions").status_code == 404
+
+
+def test_a_put_hands_the_commit_to_the_steward_with_the_message_and_the_get_says_where_it_stands(world, client):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "lead.toml").write_text("instructions = 'Tu mènes.'\n")
+    asked = []
+    world.committing = lambda id, path, message, caller: asked.append((id, path, message))
+    got = client.get("/agents/lead/instructions").json()
+    assert got["commit"] == {"state": "written", "hash": "", "why": ""}  # nothing commits it here: not a repository
+    put = client.put(
+        "/agents/lead/instructions", json={"text": "Tu tranches.", "fingerprint": got["fingerprint"], "message": "lead : tranche"}
+    )
+    assert put.status_code == 200 and put.json()["commit"]["state"] == "written"
+    assert asked == [
+        (
+            "lead",
+            "agents/lead.toml",
+            "lead : tranche\n\nCe fichier portait déjà des modifications qui ne viennent pas de cette écriture : elles partent dans ce commit.",
+        )
+    ]

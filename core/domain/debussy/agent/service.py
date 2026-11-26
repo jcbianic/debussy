@@ -83,7 +83,6 @@ from debussy.agent.views import (
     AgentConnectors,
     AgentCosts,
     AgentCounts,
-    Commit,
     AgentCreated,
     AgentDelegations,
     AgentDetail,
@@ -100,6 +99,7 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    Commit,
     ConnectorTrouble,
     ConnectorTroubles,
     CostDay,
@@ -200,7 +200,10 @@ class Assignments:
             (),
             _Personas(),
         )  # the personas worked out, and the stamps of the files they come from
-        self._commit, self._committed = commit, committed  # the Instance Steward asked to commit a file, and the short id of the file's last commit when it is clean: the brick above's, the module Git's
+        self._commit, self._committed = (
+            commit,
+            committed,
+        )  # the Instance Steward asked to commit a file, and the short id of the file's last commit when it is clean: the brick above's, the module Git's
         self._refused: dict[str, str] = {}  # why the steward could not be asked to commit an agent's file, until the next write
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
@@ -827,15 +830,6 @@ class Assignments:
         if path is None or not path.is_file():
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
         return path, path.read_bytes()
-
-    @staticmethod
-    def _instructions(raw: bytes) -> Instructions:
-        try:
-            table = tomllib.loads(raw.decode())
-        except tomllib.TOMLDecodeError, UnicodeDecodeError:
-            raise invalid("BAD_AGENT", "le fichier de l'agent ne se lit pas : éditez-le à la main") from None
-        text = table.get("instructions")
-        return Instructions(text=text if isinstance(text, str) else "", fingerprint=hashlib.sha256(raw).hexdigest())
 
     def _instructions(self, id: str, path: Path, raw: bytes) -> Instructions:
         try:

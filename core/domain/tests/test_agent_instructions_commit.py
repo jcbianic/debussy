@@ -1,8 +1,7 @@
-"""After the Director writes an agent's instructions, the Instance Steward commits the file (card 193, T3): `set_instructions` asks it through the
+"""After the Director writes an agent's instructions, the Instance Steward commits the file: `set_instructions` asks it through the
 port `commit`, and `instructions` tells where it stands, read again from the repository and from the steward's thread `commit:<id>`: never
 stored, so a restart or a commit made by hand says the truth."""
 
-import os
 import subprocess
 import time
 
@@ -84,7 +83,7 @@ def test_a_clean_file_has_no_fixed_line(world, repo):
 
 
 def test_the_state_follows_the_steward_from_written_to_committing_to_committed(world, repo):
-    steward = Steward(world)
+    Steward(world)
     assert world.assignments.instructions("t").commit.state == "committed"  # clean, committed as it stands
     done = put(world)
     assert done.commit.state == "committing"  # the steward's run goes on

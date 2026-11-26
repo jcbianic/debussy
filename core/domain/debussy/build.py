@@ -288,6 +288,8 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         repo=lambda: product_clone(boards, s),
         paused=lambda owner: cards.aside(owner),
         upstream=upstream,
+        commit=lambda agent, path, message, caller: keeper.commit(agent, path, message, caller),
+        committed=lambda path: git.committed(s.instance.folder, path) if s.instance else None,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
         ledger,

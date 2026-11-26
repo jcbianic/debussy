@@ -250,6 +250,9 @@ class Keeper:
     ) -> Told:
         return self._upkeep.discuss(agent, text, caller, conversation=conversation, new=new, files=files)
 
+    def commit(self, agent: str, path: str, message: str, caller: Caller = DIRECTOR) -> Told:
+        return self._upkeep.commit(agent, path, message, caller)
+
     def verify(self) -> Told:
         return self._upkeep.verify()
 
