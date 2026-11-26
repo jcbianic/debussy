@@ -84,7 +84,7 @@ const views = computed(() => [
           <p class="steward-section"><span class="steward-label">{{ t('board.panel.keepersLabel') }}</span><small>{{ t('board.panel.keepersHint') }}</small></p>
           <BoardStewardKeepers :entry="m" :chosen="keeper" :target="target?.name ?? ''" :now="now" @choose="$emit('choose', $event)" />
         </section>
-        <BoardStewardLine :board="board.id" :queue="queue" :keeper="keeper" :held="m.status === 'off'" @unfilter="$emit('choose', keeper)" />
+        <BoardStewardLine :board="board.id" :queue="queue" :keeper="keeper" :held="m.status === 'off'" :kind="m.kind" @unfilter="$emit('choose', keeper)" />
         <BoardStewardRule :entry="m" :state-label="stateLabel" :now="now" @ask="$emit('ask')" />
       </template>
     </template>

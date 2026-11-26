@@ -80,10 +80,11 @@ test("choosing a keeper, or letting the filter go, is asked; the queue shows onl
   assert.deepEqual(emitted.choose![1], ["task-flux-2"]);   // the page's toggle lets it go
 });
 
-test("a state left is named by its label in the queue of a stage steward", async () => {
-  const entry = stage({ status: "idle", keepers: [keeper("stage-1", "idle")] as never, handled: [{ card: 52, title: "Pagination", at: "2026-11-19T09:05:00Z", outcome: "left", keeper: "", n: 0, since: "", to: "staging" }] as never });
+test("a stage steward's panel queue has no Traitées group", async () => {
+  const entry = stage({ status: "idle", keepers: [keeper("stage-1", "idle")] as never });
   const { find } = await mount(StewardsPanel, { ...base, entry, target: entry.keepers[0] });
-  assert.match(text(find("[data-test=steward-handled]")), /a quitté → Staging/);
+  assert.equal(find("[data-test=steward-handled]"), null);
+  assert.ok(find("[data-test=steward-handled-note]"));
 });
 
 test("the switch turns the panel into the conversation, and back; the rule and the queue give way to the chat", async () => {

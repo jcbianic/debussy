@@ -1297,7 +1297,7 @@ class StewardState(View):
     stopped: int = 0  # the watch's: the cards it has to do with, each once: those kept whose Director is not asked, and `unsaid`
     next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
     next_at: str = ""
-    handled: list[Handled] = []  # the cards it handled, the latest first, bounded
+    handled: list[Handled] = []  # the guard's: the cards it handled, the latest first, bounded; empty for a stage steward (see `reliefs`)
     reliefs: list[Relief] = []  # a stage steward's: its reliefs, the latest first, the unknown one last (empty for the guard)
     reliefs_out: int = 0  # the reliefs older than the last `HANDLED` notices: counted, not drawn
 

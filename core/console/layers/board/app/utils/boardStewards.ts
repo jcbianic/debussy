@@ -126,7 +126,7 @@ export function boardQueue(m: BoardStewardState, keeper: string, now: number, la
     card: c.card, title: c.title, sub: held ? t("board.stewards.queue.held") : (m.kind === "task" ? t("board.stewards.queue.stalledFor", { span: lasting((now - Date.parse(c.since)) / 1000, tongue) }) : t("board.stewards.queue.inStateFor", { span: lasting((now - Date.parse(c.since)) / 1000, tongue) })),
     tone: held ? "warn" : "active", label: held ? t("board.stewards.queue.holding") : boardUntilText(c.at, now, tongue), outline: true, due: c.at,
   }));
-  const handled = m.handled.filter((h) => mine(h.keeper)).map((h): BoardQueueRow => {
+  const handled = m.kind === "stage" ? [] : m.handled.filter((h) => mine(h.keeper)).map((h): BoardQueueRow => {
     const issue = boardIssue(h, label, tongue);
     return { card: h.card, title: h.title, sub: `${t("board.stewards.queue.toldAt", { at: boardClock(h.at) })}${m.kind === "task" && !keeper && h.keeper ? ` · ${h.keeper}` : ""}`, tone: issue.tone, label: issue.label, outline: false };
   });

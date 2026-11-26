@@ -736,7 +736,8 @@
       "upcomingNone": "Rien à venir connu : la prochaine entrée.",
       "upcomingNoneKeeper": "Les cartes à dire n'ont pas encore de steward.",
       "handled": "Traitées",
-      "handledNone": "Aucune carte traitée encore."
+      "handledNone": "Aucune carte traitée encore.",
+      "handledElsewhere": "Les cartes traitées sont rangées par relève, plus haut"
     },
     "keepers": {
       "off": "suspendu avec le poste",

@@ -736,7 +736,8 @@
       "upcomingNone": "Nothing upcoming known: the next entry.",
       "upcomingNoneKeeper": "The cards to tell have no steward yet.",
       "handled": "Handled",
-      "handledNone": "No card handled yet."
+      "handledNone": "No card handled yet.",
+      "handledElsewhere": "Handled cards are filed under their relief, above."
     },
     "keepers": {
       "off": "suspended with the post",

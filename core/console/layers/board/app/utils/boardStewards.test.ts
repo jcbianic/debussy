@@ -116,7 +116,7 @@ test("a stage steward's queue names no keeper and says since when the card is in
   const q = boardQueue(m, "", NOW, label, FR_TONGUE);
   assert.equal(q.current[0]!.sub, "");
   assert.equal(q.upcoming[0]!.sub, "dans l'état depuis 24 min");
-  assert.deepEqual(q.handled.map((r) => [r.sub, r.label]), [["dite à 09:05", "a quitté → STAGING"]]);
+  assert.deepEqual(q.handled, []);   // its cards are under its reliefs
 });
 
 test("the run is its duration and the last step of its trace; none without a run", () => {

@@ -110,7 +110,7 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Lent, Reply, clipped, in_order, stage_outcome, task_outcome
+from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Lent, Reply, clipped, in_order, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -2318,7 +2318,6 @@ class Cards:
         current = {c.id: since for c, since, *_ in candidates}
         now = self._clock()  # what is due is judged as the pass judges it (`Pass.watch`): its instant passed
         keeps = {w.id for ws in keeping.values() for w in ws if not w.asks}  # kept, its stop not yet the Director's
-        by_id = {c.id: c for c in live}
         known = self._agents.agent_names({h.agent for m in declared for h in m.post.agents})
         out = []
         for m in declared:
@@ -2344,12 +2343,7 @@ class Cards:
                 ]
             found.sort(key=lambda x: (not x.told, x.since if x.told else x.at, x.card))
             if m.state:
-                handled = [
-                    Handled(card=c, title=by_id[c].title, at=shifted(k[1], m.after * 60), outcome=out_, to=to)
-                    for c, k in stage_keys.items()
-                    if c in by_id and len(k) == 2 and k[0] == m.state
-                    for out_, to, _ in [stage_outcome(m.state, k[1], [(e.at, e.text) for e in moves[d.owner(c)]])]
-                ]
+                handled: builtins.list[Handled] = []  # a stage steward's cards are under its reliefs
                 held = self._reliefs(m, theirs.get(key, []), every, stage_keys, moves, [s.id for s in cycles.cards.states])
             else:
                 held = ([], 0)
