@@ -6,7 +6,7 @@
 // view of a line (its address `?vue=`); a piece new (`fresh`: its version was not shown yet) has a full mark, a piece read a hollow one; the head slot is « À toi » (`ForYou`); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
 import type { CardDetail } from "../../utils/cards";
 
-const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal" | "handler">; active: string; diff?: number | null; fresh?: readonly string[] }>(), { diff: null, fresh: () => [] });
+const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal" | "handler">; active: string; diff?: number | null; diffWarn?: number; fresh?: readonly string[] }>(), { diff: null, diffWarn: 0, fresh: () => [] });
 const emit = defineEmits<{ select: [tab: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -66,6 +66,7 @@ const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CAR
           >
             <template v-if="r.kind === 'tool'">
               <UIcon :name="TOOLS[r.tab]!.icon" /><span class="card-line__name">{{ tongue.label(TOOLS[r.tab]!.label) }}</span>
+              <span v-if="r.tab === CARD_DIFF_TAB && diffWarn" class="card-line__warn num" role="img" :aria-label="t('card.course.diffWarn', { n: diffWarn }, diffWarn)" :title="t('card.course.diffWarn', { n: diffWarn }, diffWarn)" data-test="card-course-diff-warn"><UIcon name="i-lucide-triangle-alert" />{{ diffWarn }}</span>
               <span v-if="count(r.tab) != null" class="card-line__meta num">{{ count(r.tab) }}</span>
             </template>
             <template v-else>

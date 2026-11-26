@@ -1448,3 +1448,26 @@ def test_card_comment_takes_a_zone_and_refuses_a_malformed_one(world, tmp_path, 
     batch.write_text(f'[{{"artifact": {a}, "zone": "2,2,2,2", "text": "x"}}]')
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2
     assert "--zone" in cli("card", "comment", "--help").output
+
+
+def test_card_branch_writes_the_line_and_prints_the_pair_its_source_and_what_is_missing(world, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    card_branch(world, "1")
+    r = cli("card", "branch", "--id", "1", "--head", "card-1-sujet", "--base", "main")
+    assert r.exit_code == 0 and r.output.strip() == "branch 1 product: main ← card-1-sujet (declared)"
+    assert "main ← card-1-sujet" in cli("card", "show", "--id", "1").output
+    r = cli("card", "branch", "--id", "1", "--head", "fix/later", "--base", "nope")
+    first_line, second = r.output.splitlines()
+    assert r.exit_code == 0 and first_line == "branch 1 product: nope ← fix/later (declared)"
+    assert second.startswith("  base missing: nope (looked: refs/heads/nope, refs/remotes/origin/nope")
+    shown = json.loads(cli("card", "branch", "--id", "1", "--head", "card-1-sujet", "--json").output)
+    assert (shown["line"]["kind"], shown["source"]["head"], shown["source"]["source"]) == ("branch", "card-1-sujet", "declared")
+
+
+def test_card_branch_refuses_an_unknown_repository_a_bad_name_or_no_id(world, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    assert cli("card", "branch", "--id", "1", "--repository", "nope", "--head", "x").exit_code == 2
+    assert cli("card", "branch", "--id", "1", "--head", "a b").exit_code == 2
+    assert cli("card", "branch", "--head", "x").exit_code == 2  # no --id

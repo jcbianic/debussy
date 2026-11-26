@@ -345,6 +345,15 @@ class ReviewComment(BaseModel):
     end_line: int | None = Field(default=None, ge=1)
 
 
+class Branch(BaseModel):
+    """What a card declares of one repository's diff (ADR 0099): the `head` it is read on, the `base` it is compared with (empty: the
+    repository's default branch, not declared), and the repository's id (empty: the default one). A name is a branch's exact name."""
+
+    head: str
+    base: str = ""
+    repository: str = ""
+
+
 class Reviewed(View):
     """A review written in the journal (`count` comments), and what telling the card's handler came to, once for all of them
     (as `Answered`)."""
@@ -847,6 +856,32 @@ class CardChange(View):
     rows: list[DiffRow]
     truncated: bool
     comments: list[DiffComment] = []
+    repository: str = ""  # the id of the repository it is in, empty for a board that declares none (the instance's)
+
+
+class DiffSource(View):
+    """What the diff of one repository was read on (ADR 0099), one per clone read, in the order of the clones. `head` and `base` are the
+    refs compared when found, else the names asked. `source` is the strongest that gave the head or the base (`declared`, `pull`, `default`).
+    `missing` names the one thing that stops the diff, the clone first, then the base, then the head (empty: nothing); `missing_from` says
+    where that ref came from (empty for a clone) and `looked` where it was looked for (a clone: its path). `files`, `added` and
+    `removed` are the header's counts."""
+
+    repository: str
+    clone: str
+    head: str
+    base: str
+    source: Literal["declared", "pull", "default"]
+    missing: Literal["", "clone", "base", "head"]
+    missing_from: Literal["", "declared", "pull", "default"]
+    looked: list[str]
+    files: int
+    added: int
+    removed: int
+    pull: int  # the pull request deposited for the repository: its number (0: none), its address, and its state (empty: GitHub said none)
+    pull_url: str
+    pull_state: str  # open | merged | closed
+    stale: bool  # the base was declared or read in the pull request and found only on `origin/…`: as fresh as the last fetch
+    fetched_at: str  # that last fetch of the clone, a UTC stamp; empty: unknown
 
 
 class CardDiff(View):
@@ -857,6 +892,14 @@ class CardDiff(View):
     card: int
     branch: str = ""
     files: list[CardChange] = []
+    sources: list[DiffSource] = []  # one per repository read: what it was read on and what, if anything, is missing
+
+
+class Branched(View):
+    """A declaration written in the journal (`line`) and how its repository is read now (`source`, as `CardDiff.sources` says it)."""
+
+    line: JournalLine
+    source: DiffSource
 
 
 class SessionHome(View):

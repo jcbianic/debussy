@@ -199,6 +199,8 @@ export const CARD_DIFF_TAB = "diff";
 /** What a card's sessions changed: the files, each with its diff, the oldest session first. */
 export type CardDiff = Schemas["CardDiff"];
 export type CardChange = Schemas["CardChange"];
+/** What the diff of one repository was read on, and what is missing there (the brick says it, ADR 0099). */
+export type CardDiffSource = Schemas["DiffSource"];
 export type CardDiffRow = Schemas["DiffRow"];
 export type CardDiffComment = Schemas["DiffComment"];
 /** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
@@ -1270,3 +1272,17 @@ export function cardNotesByUnit<T extends { line: number; end_line?: number | nu
   }
   return out;
 }
+
+/** The diff's files by repository, in the order of the sources; a source with no file keeps its group. */
+export const cardDiffGroups = (files: readonly CardChange[], sources: readonly CardDiffSource[]) =>
+  sources.map((source) => ({ source, files: files.filter((f) => f.repository === source.repository) }));
+
+/** The repositories whose diff cannot be read for want of a base or of a clone: what the card's Diff tab warns of. A missing head is not one: the card has no branch yet. */
+export const cardDiffWarned = (sources: readonly CardDiffSource[]) => sources.filter((s) => s.missing === "base" || s.missing === "clone").length;
+
+/** The icon of where a source's refs came from, and whether it is muted: the default says the least. */
+export const CARD_SOURCE_ICON: Record<CardDiffSource["source"], { icon: string; muted: boolean }> = {
+  pull: { icon: "i-lucide-git-pull-request", muted: false },
+  declared: { icon: "i-lucide-pin", muted: false },
+  default: { icon: "i-lucide-git-branch", muted: true },
+};

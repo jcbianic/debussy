@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
-import { CHANGES } from "../../test/fixtures.ts";
+import { CHANGES, SOURCE } from "../../test/fixtures.ts";
 import { cardChangeKey } from "../utils/cards.ts";
 import { useCardDiff } from "./useCardDiff.ts";
 
 startEach(import.meta.url);
 
-const read = (files: typeof CHANGES) => gateway.on("GET /api/cards/42/diff", { card: 42, branch: files.length ? "card-42" : "", files });
+const read = (files: typeof CHANGES, sources: unknown[] = [SOURCE]) => gateway.on("GET /api/cards/42/diff", { card: 42, branch: files.length ? "card-42" : "", files, sources });
 const keyOf = (i: number) => cardChangeKey(CHANGES[i]!);
 
 test("the first file is open by default, a choice replaces it, and the steps stop at the ends", async () => {
@@ -46,14 +46,13 @@ test("the chosen file stays open when the diff is read again while it is there, 
 
 test("nothing is chosen while nothing is read, and another card starts again from its first file", async () => {
   read(CHANGES);
-  gateway.on("GET /api/cards/43/diff", { card: 43, branch: "card-43", files: [CHANGES[1]!, CHANGES[0]!] });
+  gateway.on("GET /api/cards/43/diff", { card: 43, branch: "card-43", files: [CHANGES[1]!, CHANGES[0]!], sources: [] });
   const id = ref("42");
   const open = ref(false);
   const { result, unmount } = await mountComposable(() => useCardDiff(() => id.value, () => open.value, () => 0));
   await tick(0);
   const path = () => result.selected.value?.path;
-  assert.equal(result.selected.value, null);
-  assert.equal(gateway.calls.length, 0, "another tab is open");
+  assert.equal(result.selected.value?.path, "core/tri.py", "read once whatever the tab: the course's warning needs it");
   open.value = true;
   await tick(0);
   result.select(keyOf(1));
@@ -64,6 +63,41 @@ test("nothing is chosen while nothing is read, and another card starts again fro
   id.value = "42";
   await tick(0);
   assert.equal(path(), "core/tri.py", "card 42 again: its first, not the choice made on 43");
+  await unmount();
+});
+
+test("the diff is read once when the page opens, whatever the tab, and again after a move only while the Diff tab is open, once more when it opens", async () => {
+  read(CHANGES);
+  const moved = ref(0);
+  const open = ref(false);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => open.value, () => moved.value));
+  await tick(0);
+  const reads = () => gateway.to("GET /api/cards/42/diff").length;
+  assert.equal(reads(), 1);
+  moved.value = 1;
+  await tick(0);
+  assert.equal(reads(), 1, "the tab is shut: a move reads nothing");
+  open.value = true;
+  await tick(0);
+  assert.equal(reads(), 2, "opened after a move: read again");
+  open.value = false;
+  await tick(0);
+  open.value = true;
+  await tick(0);
+  assert.equal(reads(), 2, "nothing moved: opening reads nothing");
+  moved.value = 2;
+  await tick(0);
+  assert.equal(reads(), 3);
+  await result.read();
+  assert.equal(reads(), 4, "`read` is the page's to ask");
+  await unmount();
+});
+
+test("what each repository was read on is kept", async () => {
+  read(CHANGES, [{ ...SOURCE, missing: "base" }]);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => false, () => 0));
+  await tick(0);
+  assert.deepEqual(result.sources.value.map((x) => x.missing), ["base"]);
   await unmount();
 });
 
@@ -110,7 +144,7 @@ test("a queue kept by a reload is read back, and another card starts with its ow
   store.set("debussy:card:42:review", JSON.stringify([C1, { nope: 1 }]));
   store.set("debussy:card:43:review", "not json");
   read(CHANGES);
-  gateway.on("GET /api/cards/43/diff", { card: 43, branch: "card-43", files: CHANGES });
+  gateway.on("GET /api/cards/43/diff", { card: 43, branch: "card-43", files: CHANGES, sources: [] });
   const id = ref("42");
   const { result, unmount } = await mountComposable(() => useCardDiff(() => id.value, () => true, () => 0));
   await tick(0);

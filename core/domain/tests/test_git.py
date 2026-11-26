@@ -1,6 +1,7 @@
 """The module Git (ADR 0063): what Debussy still asks of `gh` and `git` itself, through its interface: the issues and the pull requests
 of GitHub, a branch's diff, Debussy's own repository and checkout, the root of a tree."""
 
+import os
 import subprocess
 
 import pytest
@@ -11,6 +12,7 @@ from debussy.git import (
     Issue,
     IssueProject,
     Pull,
+    Ref,
     blob,
     branch_changes,
     changes,
@@ -21,6 +23,7 @@ from debussy.git import (
     head,
     is_pull,
     publish_pin,
+    pulled,
     revision,
     root,
     tags,
@@ -93,7 +96,7 @@ def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tm
     url = "https://github.com/acme/app/pull/12"
     gh = Gh(fake_gh(tmp_path, '{"state": "MERGED", "title": " Le tableau "}'))
     assert gh.pull(url) == Pull("merged", "Le tableau")
-    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title"]
+    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title,headRefName,baseRefName"]
     assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
     assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
     assert Gh(fake_gh(tmp_path, '{"state": "DRAFT"}')).pull(url) is None and Gh(fake_gh(tmp_path, "[]")).pull(url) is None
@@ -172,18 +175,21 @@ def a_clone(tmp_path):
     return clone, in_clone
 
 
+CARD = Ref("card-7", prefix=True)
+
+
 def test_a_branch_is_found_by_its_name_and_what_it_changed_read_against_origin_head(tmp_path):
     clone, g = a_clone(tmp_path)
-    assert branch_changes(clone, "card-7") is None
+    assert branch_changes(clone, CARD).head.name == ""
     g("checkout", "-q", "-b", "card-7-work")
     (clone / "a.py").write_text("print(1)\n")
     g("add", "-A")
     g("commit", "-q", "-m", "work")
-    found = branch_changes(clone, "card-7")
-    assert isinstance(found, BranchChanges) and found.branch == "card-7-work"
+    found = branch_changes(clone, CARD)
+    assert isinstance(found, BranchChanges) and found.branch == "card-7-work" and found.base.name == "origin/HEAD"
     assert [f.path for f in found.files] == ["a.py"] and found.commit == g("rev-parse", "--short", "card-7-work")
-    assert branch_changes(clone, "card-70") is None  # `card-7` is not `card-70`'s
-    assert branch_changes(tmp_path / "nowhere", "card-7") is None  # git that says nothing: no branch, and nothing raised
+    assert branch_changes(clone, Ref("card-70", prefix=True)).head.name == ""  # `card-7` is not `card-70`'s
+    assert branch_changes(tmp_path / "nowhere", CARD).answered is False  # git that says nothing: not reached, and nothing raised
 
 
 def test_the_most_recent_branch_of_a_name_is_the_one_found(tmp_path, monkeypatch):
@@ -192,15 +198,44 @@ def test_the_most_recent_branch_of_a_name_is_the_one_found(tmp_path, monkeypatch
         monkeypatch.setenv("GIT_COMMITTER_DATE", f"2026-11-0{day}T10:00:00Z")
         g("checkout", "-q", "-b", branch, "main")
         g("commit", "-q", "--allow-empty", "-m", branch)
-    assert (found := branch_changes(clone, "card-7")) is not None and found.branch == "card-7-later"
+    assert branch_changes(clone, CARD).branch == "card-7-later"
 
 
-def test_a_branch_whose_diff_git_cannot_read_is_found_with_no_files_and_its_commit(tmp_path):
-    clone, g = a_clone(tmp_path)  # no `origin/HEAD` here: the diff fails, the branch is still the branch
+def test_a_missing_base_is_said_with_where_it_was_looked_for_and_no_file(tmp_path):
+    clone, g = a_clone(tmp_path)  # no `origin/HEAD` here: the diff cannot run, the branch is still the branch
     g("remote", "remove", "origin")
     g("checkout", "-q", "-b", "card-9")
-    found = branch_changes(clone, "card-9")
-    assert found is not None and found.files == () and found.commit
+    (clone / "a.py").write_text("x\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "work")
+    found = branch_changes(clone, Ref("card-9", prefix=True))
+    assert found.base.name == "" and found.base.looked == ("refs/remotes/origin/HEAD",)
+    assert found.files == () and found.head.name == "card-9" and found.commit and found.answered
+
+
+def test_a_missing_head_by_prefix_says_both_patterns_it_looked_for(tmp_path):
+    clone, _ = a_clone(tmp_path)
+    found = branch_changes(clone, CARD)
+    assert found.head.name == "" and found.head.looked == ("refs/heads/card-7", "refs/heads/card-7-*")
+    assert found.base.name == "origin/HEAD" and found.files == () and found.commit == ""  # the base is looked for anyway
+
+
+def test_a_declared_name_is_exact_local_then_origin_and_never_a_prefix(tmp_path):
+    clone, g = a_clone(tmp_path)
+    g("checkout", "-q", "-b", "fix/1-x")
+    g("commit", "-q", "--allow-empty", "-m", "x")
+    g("push", "-q", "origin", "fix/1-x")
+    assert branch_changes(clone, Ref("fix/1")).head.name == ""  # `fix/1` is not `fix/1-x`
+    assert branch_changes(clone, Ref("fix/1")).head.looked == ("refs/heads/fix/1", "refs/remotes/origin/fix/1")
+    assert branch_changes(clone, Ref("fix/1-x")).head.name == "fix/1-x"
+    g("checkout", "-q", "main")
+    g("branch", "-q", "-D", "fix/1-x")
+    assert branch_changes(clone, Ref("fix/1-x")).head.name == "origin/fix/1-x"  # only on the remote
+
+
+def test_a_folder_git_does_not_answer_in_is_not_reached_and_raises_nothing(tmp_path):
+    found = branch_changes(tmp_path / "nowhere", CARD)
+    assert found.answered is False and found.files == () and found.head.name == "" and found.base.name == ""
 
 
 def test_a_commit_is_its_short_id_and_none_when_git_cannot_say(tmp_path):
@@ -212,7 +247,7 @@ def test_a_commit_is_its_short_id_and_none_when_git_cannot_say(tmp_path):
 def test_git_that_cannot_run_is_no_commit_and_no_branch_and_raises_nothing(tmp_path, monkeypatch):
     clone, _ = a_clone(tmp_path)
     monkeypatch.setenv("PATH", "")
-    assert head(clone) is None and branch_changes(clone, "card-7") is None
+    assert head(clone) is None and branch_changes(clone, CARD).answered is False
 
 
 def test_git_is_never_left_to_ask_for_a_password(monkeypatch):
@@ -650,3 +685,35 @@ def test_a_gh_that_cannot_run_is_not_kept_either(tmp_path):
     assert e.value.kind == Kind.NOT_FOUND
     gh._gh = fake_gh(tmp_path, "[]")
     assert gh.issues("a/b", "open") == ()
+
+
+def test_a_pull_request_says_its_head_and_base_in_the_same_call_and_cache(tmp_path):
+    said = '{"state": "OPEN", "title": "T", "headRefName": "fix/4575-y", "baseRefName": "feature/4569-x"}'
+    gh = Gh(fake_gh(tmp_path, said))
+    assert gh.pull(PR_URL) == Pull("open", "T", "fix/4575-y", "feature/4569-x")
+    assert (tmp_path / "args").read_text().splitlines()[-1] == "state,title,headRefName,baseRefName"
+    (tmp_path / "args").unlink()
+    assert (
+        (p := gh.pull(PR_URL)) is not None and p.head == "fix/4575-y" and not (tmp_path / "args").exists()
+    )  # kept: the second look asks nothing
+    assert Gh(fake_gh(tmp_path, '{"state": "OPEN"}')).pull(PR_URL) == Pull("open", "", "", "")  # a field it omits is empty
+
+
+def test_a_pull_address_gives_its_repository_and_number():
+    assert pulled("https://github.com/Acme/App/pull/412/files") == ("acme/app", 412)
+    assert pulled(PR_URL) == ("acme/app", 12)
+    assert pulled("https://github.com/acme/app/issues/12") is None
+    assert pulled("pas une adresse") is None
+
+
+def test_a_base_found_only_on_the_remote_is_said_remote_with_the_last_fetch(tmp_path):
+    clone, g = a_clone(tmp_path)
+    g("update-ref", "refs/remotes/origin/epic", "HEAD")
+    found = branch_changes(clone, Ref("epic"), Ref("epic"))
+    assert found.head.remote and found.base.remote and found.fetched_at == ""  # never fetched: unknown
+    (clone / ".git" / "FETCH_HEAD").write_text("")
+    os.utime(clone / ".git" / "FETCH_HEAD", (86400, 86400))
+    found = branch_changes(clone, Ref("epic"), Ref())
+    assert found.fetched_at == "1970-01-02T00:00:00Z" and found.base.remote  # origin/HEAD is on the remote too
+    g("branch", "epic")
+    assert branch_changes(clone, Ref("epic")).head.remote is False  # a local branch is found first

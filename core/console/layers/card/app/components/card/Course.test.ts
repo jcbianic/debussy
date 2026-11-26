@@ -159,3 +159,12 @@ test("the head of the column is the slot: « À toi » comes before the course",
   assert.equal(nav.firstElementChild!.textContent, "HEAD");
   assert.equal(nav.lastElementChild!.tagName, "UL");
 });
+
+test("the Diff row warns with the number of repositories without a base, and nothing at 0", async () => {
+  const warn = async (diffWarn: number) => (await mount(Course, { ...PROPS(), diffWarn })).find("[data-test=card-course-diff-warn]");
+  assert.equal(await warn(0), null);
+  const one = (await warn(1))!;
+  assert.equal(one.textContent, "1");
+  assert.match(one.getAttribute("aria-label")!, /1 dépôt sans base/);
+  assert.match((await warn(3))!.getAttribute("aria-label")!, /3 dépôts sans base/);
+});

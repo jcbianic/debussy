@@ -63,6 +63,7 @@ type EntryKind = Literal[
     "measured",
     "watch",
     "staged",
+    "branch",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -194,6 +195,28 @@ def branch(card: int) -> str:
 def handler(card: int) -> str:
     """The name of a card's handler."""
     return f"card-{card}"
+
+
+REF_MAX = 200  # a branch name a card declares
+
+
+def checked_ref(name: str) -> str:
+    """A branch name a card declares, trimmed, or refused: one line, no space or control character, no `..`, no leading `-`, no trailing
+    `/`, `REF_MAX` characters at most. It is only ever compared with the clone's list of refs, never given to git."""
+    name = name.strip()
+    if (
+        not name
+        or len(name) > REF_MAX
+        or name.startswith("-")
+        or name.endswith("/")
+        or ".." in name
+        or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in name)
+    ):
+        raise invalid(
+            "BRANCH",
+            f"nom de branche invalide : {name[:40]!r} (une ligne, sans espace, ni `..`, ni `-` en tête, {REF_MAX} caractères au plus)",
+        )
+    return name
 
 
 def checked_progress(text: str) -> str:
@@ -539,6 +562,14 @@ class Cloned(Protocol):
     present: bool
 
 
+def diff_brief(n: int) -> str:
+    """What a handler is told of the diff of its card, as data (ADR 0099, ADR 0017 A12): no command, its file has it."""
+    return (
+        f"Debussy lit la diff de la carte, dans chaque dépôt, sur la tête et la base que la carte déclare pour ce dépôt, "
+        f"sinon sur la tête et la base de la PR déposée pour ce dépôt, sinon sur `card-{n}` contre la branche par défaut du dépôt distant."
+    )
+
+
 def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
     """What a handler is told of the repositories of its card's board, when it has several (ADR 0056): where each one's clone is,
     and the branch Debussy reads the card's diff on in each, `card-<n>`. How to make it is the agent's (ADR 0063). Empty for one
@@ -550,6 +581,7 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned]) -> str:
         "## Les dépôts du board",
         f"Une carte touche les dépôts où sa branche `card-{n}` existe, dans leur clone ; une carte qui touche deux dépôts a une branche "
         f"`card-{n}` dans chacun. L'ordre de fusion des PR est à toi : dis-le au journal.",
+        diff_brief(n),
     ]
     for r in repositories:
         where = f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"
@@ -567,6 +599,7 @@ def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]]) -> str:
     lines = [
         "## Ses dossiers de travail",
         f"Un par dépôt, à la carte {c.id} seule, hors du clone du board, vides à sa naissance ; sa branche `card-{c.id}` est dans le clone.",
+        diff_brief(c.id),
     ]
     for r, work in places:
         clone = f"{r.path} (présent)" if r.present else f"{r.path or 'nulle part'} (absent : pas encore cloné)"

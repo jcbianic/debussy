@@ -654,6 +654,64 @@ def test_a_review_comments_a_line_of_a_connected_repositorys_file_by_its_prefixe
     assert kinded(lambda: world.cards.review(c, rc(path="x.py", line=2))) == (Kind.INVALID, "DIFF_FILE")
 
 
+def based(repo):
+    """`repo` as a clone: a `main` that is its `origin/HEAD`."""
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "keep.txt").write_text("a\n")
+    _git(repo, "add", "."), _git(repo, "commit", "-qm", "base")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+
+
+def test_a_card_without_its_branch_says_the_head_is_missing_where_and_from_the_default(act):
+    c = new(act)
+    based(act.folder.parent)
+    d = act.cards.diff(c)
+    [s] = d.sources
+    assert (s.missing, s.missing_from, s.head, d.branch) == ("head", "default", f"card-{c}", "")
+    assert s.looked == [f"refs/heads/card-{c}", f"refs/heads/card-{c}-*"] and (s.base, s.source, s.files) == ("origin/HEAD", "default", 0)
+
+
+def test_a_clone_without_origin_head_says_the_base_is_missing_and_shows_no_file(act):
+    c = new(act)
+    repo = act.folder.parent
+    based(repo)
+    _git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+    branched(repo, c, {"new.py": "x\n"})
+    d = act.cards.diff(c)
+    [s] = d.sources
+    assert (s.missing, s.missing_from, s.looked) == ("base", "default", ["refs/remotes/origin/HEAD"])
+    assert d.files == [] and d.branch == f"card-{c}-work" and s.head == f"card-{c}-work"
+
+
+def test_a_folder_git_does_not_answer_in_is_an_unreachable_clone_not_a_card_without_branch(act):
+    c = new(act)  # the instance's folder holds no repository
+    [s] = act.cards.diff(c).sources
+    assert (s.missing, s.missing_from, s.looked) == ("clone", "", [s.clone]) and s.clone
+
+
+def test_every_file_names_its_repository_and_each_source_counts_its_files(world):
+    app, api = two_clones(world)
+    c = new(world)
+    branched(app, c, {"a.py": "1\n"})
+    branched(api, c, {"src/x.py": "1\n2\n", "y.py": "z\n"})
+    d = world.cards.diff(c)
+    assert [(f.path, f.repository) for f in d.files] == [("a.py", "app"), ("api/src/x.py", "api"), ("api/y.py", "api")]
+    assert [(s.repository, s.files, s.added, s.removed, s.missing) for s in d.sources] == [("app", 1, 1, 0, ""), ("api", 2, 3, 0, "")]
+
+
+def test_a_review_on_a_repository_whose_base_is_missing_is_refused_saying_which_and_where(act):
+    c = new(act)
+    repo = act.folder.parent
+    based(repo)
+    _git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+    branched(repo, c, {"a.py": "1\n"})
+    with pytest.raises(DomainError) as e:
+        act.cards.review(c, rc("a.py", 1), DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "DIFF_FILE") and "base" in e.value.why
+    assert "refs/remotes/origin/HEAD" in e.value.why and str(repo) in e.value.why and "default" in e.value.why
+
+
 # ---- the review: comments on lines of the diff (ADR 0053)
 
 

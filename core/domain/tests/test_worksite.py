@@ -4,9 +4,9 @@ clones it is told, what git says of a tree, a pull request's state, and the fold
 from pathlib import Path
 
 from conftest import git
-from debussy.git import Pull
+from debussy.git import Pull, Ref
 from debussy.kernel.errors import refused
-from debussy.worksite import Changes, Worksites
+from debussy.worksite import Worksites
 
 
 def a_clone(path: Path, branch: str = "", changed: str = "a.py") -> Path:
@@ -48,18 +48,24 @@ def test_no_folder_is_made_with_no_root_no_repository_or_a_root_that_cannot_hold
     assert Worksites(tmp_path / "file").open("12", ["api"]) is None
 
 
+def asked(branch, *clones):
+    return [(prefix, path, Ref(branch, prefix=True), Ref()) for prefix, path in clones]
+
+
 def test_a_branch_is_read_in_every_clone_the_connected_ones_prefixed_by_their_id(tmp_path):
     main, api = a_clone(tmp_path / "main", "work-7-a"), a_clone(tmp_path / "api", "work-7-b", changed="x.py")
-    found = Worksites(None).changes("work-7", [("", main), ("api", api)])
+    found = Worksites(None).changes(asked("work-7", ("", main), ("api", api)))
     assert found.branch == "work-7-a" and len(found.commit) >= 7
     assert [(f.path, f.added, f.removed) for f in found.files] == [("a.py", 1, 1), ("api/x.py", 1, 1)]
 
 
 def test_a_clone_without_the_branch_adds_nothing_and_no_branch_anywhere_is_no_change(tmp_path):
     main, api = a_clone(tmp_path / "main"), a_clone(tmp_path / "api", "work-7")
-    found = Worksites(None).changes("work-7", [("", main), ("api", api), ("gone", tmp_path / "nowhere")])
+    found = Worksites(None).changes(asked("work-7", ("", main), ("api", api), ("gone", tmp_path / "nowhere")))
     assert found.branch == "work-7" and [f.path for f in found.files] == ["api/a.py"]
-    assert Worksites(None).changes("work-8", [("", main), ("api", api)]) == Changes()
+    none = Worksites(None).changes(asked("work-8", ("", main), ("api", api)))
+    assert (none.branch, none.files) == ("", ()) and [r.head.name for r in none.reads] == ["", ""]
+    assert [r.answered for r in found.reads] == [True, True, False]  # one read per clone asked, in order
 
 
 def test_a_tree_is_what_git_says_of_it_and_nothing_where_it_says_nothing(tmp_path):

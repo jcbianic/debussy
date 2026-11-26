@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-PULL_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+(?:[/?#]\S*)?")
+PULL_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)(?:[/?#]\S*)?")
 
 
 @dataclass(frozen=True)
@@ -36,12 +36,21 @@ class Issue:
 
 @dataclass(frozen=True)
 class Pull:
-    """A pull request as GitHub tells it, when it is read: whether it is open, merged or closed, and its title."""
+    """A pull request as GitHub tells it, when it is read: whether it is open, merged or closed, its title, and the branches it
+    compares (`head`, `base`: names as GitHub says them, empty when it said none)."""
 
     state: str  # open | merged | closed
     title: str = ""
+    head: str = ""
+    base: str = ""
 
 
 def is_pull(url: str) -> bool:
     """Whether `url` is the address of a pull request of GitHub: the one rule that says a link is a pull request."""
     return PULL_URL.fullmatch(url) is not None
+
+
+def pulled(url: str) -> tuple[str, int] | None:
+    """The repository (`owner/name`, lower case) and the number of the pull request at `url`; None when it is not one."""
+    m = PULL_URL.fullmatch(url)
+    return (m[1].casefold(), int(m[2])) if m else None

@@ -95,6 +95,8 @@
         its handler asked where the card is, then to go on (born if it has none)
     debussy card progress --id N TEXT… [--json]
         where the card is, in a few words on one line: a line of its journal, the last one shown with its activity
+    debussy card branch --id N [--repository R] --head H [--base B] [--json]
+        the head and the base the diff of a repository is read on, when they are not `card-N` against the default branch
 
 A card is its number (`--id 12`); its handler is an assignment it owns (`debussy assignment list --owner card:12`)."""
 
@@ -118,6 +120,7 @@ from debussy.card import (
     Ask,
     AwaitingCards,
     BoardStats,
+    Branch,
     CardActivity,
     CardCost,
     CardDetail,
@@ -1145,6 +1148,30 @@ def progress(
     debussy = wiring.debussy()
     said = debussy.cards.progress(_needed(id), " ".join(text or []), caller_of(debussy))
     output(said, as_json, lambda e: f"progress {id}: {e.text}")
+
+
+@app.command()
+@guarded
+def branch(
+    id: Id = "",
+    head: Annotated[str, typer.Option(help="The branch the diff is read on (its exact name, pushed or not yet).")] = "",
+    base: Annotated[str, typer.Option(help="The branch it is compared with; omitted: the repository's default branch.")] = "",
+    repository: Annotated[str, typer.Option(help="The repository's id on the card's board; omitted: the default one.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Declare the head and the base the card's diff is read on in a repository (the last declaration of a repository wins); says how it reads now."""
+    debussy = wiring.debussy()
+    said = debussy.cards.branch(_needed(id), Branch(head=head, base=base, repository=repository), caller_of(debussy))
+    s = said.source
+
+    def show(b: Any) -> str:
+        out = f"branch {id}{' ' + s.repository if s.repository else ''}: {s.base} ← {s.head} ({s.source})"
+        if s.missing:
+            what = {"clone": s.clone, "base": s.base, "head": s.head}[s.missing]
+            out += f"\n  {s.missing} missing: {what} (looked: {', '.join(s.looked)})"
+        return out
+
+    output(said, as_json, show)
 
 
 def _needed(id: str) -> str:
