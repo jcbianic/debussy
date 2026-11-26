@@ -23,7 +23,7 @@ from __future__ import annotations
 import mimetypes
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Container, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, get_args
 
@@ -963,10 +963,39 @@ def staged(
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
-        title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {named or board}"
-        steward = Steward(board, steward_name(board, c.state), title, o, f"stage:{c.state}")
-        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
+        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), stage_steward(board, c.state, o, named), o.archiving))
     return out
+
+
+def stage_steward(board: str, state: str, o: Posting, named: str = "") -> Steward:
+    """The steward of a state of `board` as `o` posts it (the stage steward, or the archivist of a final state): its name, its title and
+    its thread. What `staged` tells and what an answer to a question it asked is told to (`answer_route`)."""
+    title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {state} du board {named or board}"
+    return Steward(board, steward_name(board, state), title, o, f"stage:{state}")
+
+
+@dataclass(frozen=True)
+class Route:
+    """To whom an answer is told: `kind` `handler` (the card's), `post` (the stage steward of `state`, whoever holds it) or `assignment`
+    (`name`, an agent that holds no stage post). `key`: the author's assignment, empty for the handler (what the answer line keeps as `for`)."""
+
+    kind: Literal["handler", "post", "assignment"] = "handler"
+    state: str = ""
+    name: str = ""
+    key: str = ""
+
+
+def answer_route(session: str, reach: Collection[str], held: tuple[str, str, str, str] | None, board: str) -> Route:
+    """To whom the answer to a line written by `session` goes (an answer is told to whom asked): to the stage steward's post when the
+    author holds one of `board` (`stage:<state>`), to its assignment when it holds another, and to the handler when the author is in its
+    reach (`reach`: the sessions of the handler and its delegations) or is not known (`held` None: key, name, owner and thread of its
+    assignment)."""
+    if held is None or session in reach:
+        return Route()
+    key, name, owner, thread = held
+    if owner == f"board:{board}" and thread.startswith("stage:"):
+        return Route("post", thread.removeprefix("stage:"), name, key)
+    return Route("assignment", "", name, key)
 
 
 def relief_rank(agents: Sequence[Any], key: str) -> int:

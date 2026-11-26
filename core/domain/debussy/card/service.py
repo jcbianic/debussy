@@ -1273,11 +1273,13 @@ class Cards:
 
     def write(self, key: str, req: Write, caller: Caller = DIRECTOR) -> Written:
         """A line written to the card's journal, of a kind its type declares and lets this caller write (its board's rules,
-        `allow_write`); the core's own kinds are its verbs'. Told to its handler, unless it wrote it itself (as a decision)."""
+        `allow_write`); the core's own kinds are its verbs'. Told to its handler, unless it wrote it itself (as a decision), or it
+        answers a line: then told to whom asked (`_asker`), the line keeping its decision (`for`)."""
         self._own(key, caller)
         text = req.text.strip()
         if not text or len(text) > TEXT_MAX:
             raise invalid("TEXT", f"une ligne de journal : un texte de 1 à {TEXT_MAX} caractères")
+        route = self._asker(key, req.to)
         with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
             if not c.board:
@@ -1286,13 +1288,31 @@ class Cards:
             before = self._facts(c, *self._journal(c.id))
             k = cycles.cards.allow_write(before, req.kind, caller.kind, req.to)
             names = keep(c.id, req.files)
-            e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, files=names))
+            kept = {"for": route.key} if route.key else {}
+            e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, kept, names))
             after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
         to = f", ligne {req.to}" if req.to else ""
         body = f"{k.label}{to} : {text}" + (f"\n{after}" if after else "")
-        told, why = self._pass.tell_handler(c, self._with_paths(c, body, names), caller)
+        told, why = self._pass.tell_asker(c, route, self._with_paths(c, body, names), caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
+
+    def _asker(self, key: str, line: int) -> d.Route:
+        """To whom the answer to the line `line` of the card's journal goes (`model.answer_route`); the handler for no line. Read before
+        the lock, the sessions and the agents read apart: the author of the line is its session's, then its assignment's."""
+        if not line:
+            return d.Route()
+        with self._lock:
+            c = self._need(key)
+            author = next((e.actor for e in self._journals.of(d.owner(c.id)) if e.id == line), None)
+        if author is None or author.kind != "session":
+            return d.Route()
+        state = self._sessions.states([author.ref]).get(author.ref)
+        if state is None or not state.owner.startswith("assignment:"):
+            return d.Route()
+        a = self._agents.get(state.owner, named=False).assignment
+        reach = {s.id for s in self._reach(c.id).sessions}
+        return d.answer_route(author.ref, reach, (a.key, a.name, a.owner, a.thread), c.board)
 
     def answer(
         self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR, closing: str = "", files: Sequence[Attachment] = ()

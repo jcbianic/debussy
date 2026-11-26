@@ -511,6 +511,27 @@ class Pass:
             return "", err.why
         return told.outcome, told.why
 
+    def tell_asker(self, c: CardEntry, route: d.Route, text: str, caller: Caller) -> tuple[str, str]:
+        """`text` told to whom `route` names, as `tell_handler` tells the handler (what it came to, and why not): the stage steward of
+        the post, born at this message when it has none, even switched off (an answer is the Director's own gesture), or the asker's
+        assignment, whose reliefs share its name. The handler when the post no longer names a steward."""
+        if route.kind == "assignment":
+            try:
+                told = self._agents.tell(AssignmentTell(name=route.name, text=text), caller)
+            except DomainError as err:
+                return "", err.why
+            return told.outcome, told.why
+        if route.kind == "post":
+            try:
+                o = self._boards.rules(c.board).cards.stage(route.state)
+            except DomainError:
+                o = None
+            if o is not None:
+                m = d.stage_steward(c.board, route.state, o, self._board_name(c.board))
+                told = self.tell_agent(m.board, m.name, m.title, text, m.o, caller, m.thread)
+                return (told.outcome, told.why) if told else ("", "")
+        return self.tell_handler(c, text, caller)
+
     def hold(self, c: CardEntry, text: str) -> bool:
         """`text` kept for the handler of a card put aside, to be told when it resumes; False: the card is not (or no more) aside."""
         with self._lock:
