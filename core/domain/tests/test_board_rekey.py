@@ -9,11 +9,11 @@ BOARDS = {"livraison": "b4n8vz", "poste-master-livraison": "c5q7wm"}
 FILE = """# Le board de livraison : ravel le tient.
 [board]
 name = "Livraison"
-steward = { ravel = 2, satie = 1 }  # ravel d'abord
+steward = "ravel"  # ravel d'abord
 
 [[types]]
 id = "carte"
-handler = { agents = ["ravel"], brief = "ravel et satie, sur livraison" }
+handler = { agents = "ravel", brief = "ravel et satie, sur livraison" }
 
 [[states]]
 id = "todo"
@@ -22,7 +22,7 @@ steward = "satie"
 id = "doing"
 
 [watch]
-steward = ["ravel", "satie"]
+steward = "ravel"
 stalled = "30m"
 """
 
@@ -31,7 +31,7 @@ POSTE = '[board]\nmodel = "poste"\nname = "Requêtes"\nfor = "steward:livraison"
 
 def test_a_file_cites_its_new_ids_and_its_comments_and_its_brief_stay():
     out = grammar.translated(FILE, BOARDS, AGENTS)
-    assert out.count("k7m2qx") == 3 and out.count("p3d9ra") == 3
+    assert out.count("k7m2qx") == 3 and out.count("p3d9ra") == 1
     assert "# Le board de livraison : ravel le tient." in out and "# ravel d'abord" in out
     assert 'brief = "ravel et satie, sur livraison"' in out and 'name = "Livraison"' in out
 
@@ -158,7 +158,7 @@ def test_the_step_on_old_posts_twice_changes_nothing(world, tmp_path):
 
 def test_the_agents_its_recruits_list_are_translated_with_the_comment_beside_them():
     text = FILE.replace(
-        "steward = { ravel = 2, satie = 1 }  # ravel d'abord\n",
+        'steward = "ravel"  # ravel d\'abord\n',
         'steward = "ravel"\nrecruits = ["satie", "ravel"]  # l\'équipe : satie, ravel\n',
     )
     out = grammar.translated(text, BOARDS, AGENTS)
