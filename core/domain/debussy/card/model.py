@@ -540,6 +540,23 @@ def reliefs(
     return made, hidden
 
 
+class Heard(Protocol):
+    """What a session says of whom it speaks to (`SessionState`): it waits for whoever sent it the last message it was given."""
+
+    @property
+    def awaits(self) -> bool: ...
+
+    @property
+    def heard(self) -> str: ...
+
+
+def awaits_director(session: Heard | None) -> bool:
+    """Whether a steward's current session waits for the Director: its last run ended on something said, no message is left for it, and
+    the last it was given came from him (it is not the engine's notice, which nobody answers). The fact behind the pastille of a
+    stage's mark: no card asks, nothing is counted."""
+    return session is not None and session.awaits and session.heard == "director"
+
+
 def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
     """Where a steward is, from its assignments, the newest first: `unborn` with none; `running` when a current session is held, starting
     or running, or has a tree at work; else `failed` when the newest one's session failed or was lost; else `idle`."""

@@ -330,6 +330,7 @@ class SessionState:
     label: str
     said: str = ""  # the last sentence of its last run, one line of 200 characters at most
     awaits: bool = False  # it spoke last (`model.awaits`, as `SessionView.awaits`)
+    heard: str = ""  # who sent the last message delivered to it (`director`, a session's id, `engine`…): whom it speaks to when it awaits
 
     @property
     def live(self) -> bool:
@@ -357,6 +358,7 @@ class SessionState:
             label=x.name,
             said=x.said,
             awaits=d.awaits(x.status, x.pending, x.said != ""),
+            heard=x.heard,
         )
 
 

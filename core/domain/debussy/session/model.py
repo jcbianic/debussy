@@ -341,6 +341,7 @@ class Working(NamedTuple):
     failure: str
     cut_at: str
     said: str  # the last sentence of its last run, on one line (`kernel.text.clipped_title`); empty when that run failed for want of a tool
+    heard: str = ""  # who sent the last message delivered to it, as `kernel.caller.key` says (empty: none was)
 
 
 @dataclass(frozen=True)
