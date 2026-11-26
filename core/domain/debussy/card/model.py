@@ -998,6 +998,30 @@ def answer_route(session: str, reach: Collection[str], held: tuple[str, str, str
     return Route("assignment", "", name, key)
 
 
+RECEIPT_S = 300
+"""How long an answer waits to be taken up before the Director is told it was not received, and how long a receipt stays once it was."""
+
+
+@dataclass(frozen=True)
+class Receipt:
+    """Where an answer stands: `step` (`sent`, `read`, `resumed`), when it is lost (`lost_at`, empty when it cannot be) and until when its
+    receipt is shown after the resumption (`until`, empty before it)."""
+
+    step: Literal["sent", "read", "resumed"]
+    lost_at: str = ""
+    until: str = ""
+
+
+def receipt(at: str, read_at: str, resumed_at: str, running: bool) -> Receipt:
+    """The receipt of the answer given at `at` to a recipient: `sent` once it is written and routed, `read` when a run of the recipient
+    started at `read_at` (at or after `at`; empty: none did), `resumed` when the recipient wrote on the card at `resumed_at`. An answer
+    is lost `RECEIPT_S` after it was given, unless it was resumed or the recipient is in a run (it may be reading it); a resumed one is
+    shown `RECEIPT_S` more."""
+    if resumed_at:
+        return Receipt("resumed", "", shifted(resumed_at, RECEIPT_S))
+    return Receipt("read" if read_at else "sent", "" if running else shifted(at, RECEIPT_S))
+
+
 def relief_rank(agents: Sequence[Any], key: str) -> int:
     """The rank of the assignment `key` among the births of its post (same `post_of(thread)`, archived ones too): 1 for the first;
     0 when `key` is none of `agents`. `agents`: the post's board's assignments, as `Assignments.owned` gives them."""

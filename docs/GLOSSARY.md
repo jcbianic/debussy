@@ -935,6 +935,13 @@ state. The cards that *await* the Director are those whose activity is *awaits* 
 *asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous ». French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
+**Receipt**:
+Where the Director's answer to a question stands, once told to whoever asked it (card 188): *sent* (the line is written and routed), *read*
+(a run of the recipient started at or after it), *resumed* (the recipient wrote on the card after it). The recipient is the holder of
+the author's post now, after a relief. A *sent* or *read* answer is *lost* five minutes after it was given, unless its recipient is in a run;
+a resumed one is shown five minutes more. Computed from the ledger, never kept; an answer to the handler has none. French: *accusé*.
+_Avoid_: Acknowledgement, delivery status
+
 **Wait**:
 What moves for a card outside its handler's run, which the card tells its cycle (`cycle.Wait`, card 50): a delegation at work, a
 job of the queue one of its sessions asked for (running, or in line), or a message that waits a place for one of its sessions. It makes the card *running* or *queued*, never *idle*, and so never *stalled*; it

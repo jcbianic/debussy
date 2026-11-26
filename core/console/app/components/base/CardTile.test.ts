@@ -21,6 +21,7 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   activity: { ...quiet, ...activity },
   awaited: [],
   waiting: [],
+  answered: [],
   outcome: "",
   title_provisional: false,
   ...more,
@@ -82,7 +83,7 @@ test("the stalled badge says who was told and which try, or that nobody was yet"
 });
 
 test("a card that awaits only a line waiting for the Director's answer says which, under its title, and offers to answer on its page", async () => {
-  const line = { id: 14, kind: "question", label: "Question au Directeur", by: "director", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }] };
+  const line = { id: 14, kind: "question", label: "Question au Directeur", by: "director", actor: "session-1", actor_name: "Schubert", at: "2026-11-09T11:50:00Z", text: "Une page ou deux ?", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }] };
   const { find } = await mount(CardTile, props(placed({ word: "asks" }, { waiting: [line] })));
   const message = find("[data-test=board-card-message]")!;
   assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["asks", "attend : Question au Directeur"]);

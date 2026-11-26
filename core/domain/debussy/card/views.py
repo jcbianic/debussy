@@ -930,6 +930,26 @@ class FoundCards(View):
     cards: list[FoundCard]  # best first: the exact number, the cards not archived, the title that starts with the text…
 
 
+class AnswerReceipt(View):
+    """Where the Director's answer to a question stands (`model.receipt`), told to whoever asked: its place (`line`) and the question's
+    (`to`), its recipient (`recipient`, a session: the holder of the author's post now, `recipient_name`), `step` (`sent`, `read`: a run
+    of the recipient started at `read_at`, `resumed`: it wrote on the card at `resumed_at`, saying `said`), when it was given (`at`),
+    when it is lost (`lost_at`: five minutes after, empty when the recipient is in a run or has resumed) and until when the receipt is
+    shown once resumed (`until`)."""
+
+    line: int
+    to: int = 0
+    recipient: str
+    recipient_name: str = ""
+    step: Literal["sent", "read", "resumed"]
+    at: str
+    read_at: str = ""
+    resumed_at: str = ""
+    said: str = ""
+    lost_at: str = ""
+    until: str = ""
+
+
 class PlacedCard(View):
     """A card on its board, the decisions it awaits, the lines of its journal that wait for an answer the Director may write (`waiting`: those, and no other, that
     make it `asks`; the card's own view says all of them), and what it is doing now (what the Director sees on the board without
@@ -940,6 +960,7 @@ class PlacedCard(View):
     activity: CardActivity
     awaited: list[DecisionView] = []
     waiting: list[WaitingLine] = []
+    answered: list[AnswerReceipt] = []  # the answers told to whoever asked, not yet shown for long enough after their resumption
     outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
 
 
@@ -953,6 +974,13 @@ class AwaitingCard(View):
     late: bool = False
     why: str = ""
     waiting: list[WaitingLine] = []  # what the Director may answer on it (`PlacedCard.waiting`), with its author and its whole text
+
+
+class AnsweredCard(View):
+    """An answer of the Director's that is being taken up, with its card (`AwaitingCards.answered`)."""
+
+    card: CardView
+    receipt: AnswerReceipt
 
 
 class AwaitingBoard(View):
@@ -975,6 +1003,9 @@ class AwaitingCards(View):
 
     cards: list[AwaitingCard]
     boards: dict[str, AwaitingBoard] = {}
+    answered: list[
+        AnsweredCard
+    ] = []  # the answers he gave that are not yet taken up, or only just (`PlacedCard.answered`), the latest first
 
 
 WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "gate"]
