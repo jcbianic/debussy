@@ -669,3 +669,17 @@ def test_the_partner_narrows_an_agents_assignments_and_own_with_a_partner_is_422
     assert client.get("/agents/ravel/assignments", params=params).json()["total"] == 2
     assert client.get("/agents/ravel/assignments", params={"among": "given", "partner": "faure"}).json()["total"] == 0
     assert client.get("/agents/ravel/assignments", params={"among": "own", "partner": "satie"}).status_code == 422
+
+
+def test_instructions_are_read_and_written_by_the_fingerprint_and_a_stale_one_is_a_409_that_writes_nothing(world, client):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "lead.toml").write_text("instructions = '''\nTu mènes.\n'''\nmodel = \"opus\"\n")
+    got = client.get("/agents/lead/instructions")
+    assert got.status_code == 200 and got.json()["text"] == "Tu mènes.\n"
+    ok = client.put("/agents/lead/instructions", json={"text": "Tu tranches.", "fingerprint": got.json()["fingerprint"]})
+    assert ok.status_code == 200 and ok.json()["text"] == "Tu tranches."
+    kept = (folder / "lead.toml").read_bytes()
+    stale = client.put("/agents/lead/instructions", json={"text": "Autre.", "fingerprint": got.json()["fingerprint"]})
+    assert stale.status_code == 409 and "CHANGED" in stale.text and (folder / "lead.toml").read_bytes() == kept
+    assert client.get("/agents/ghost/instructions").status_code == 404

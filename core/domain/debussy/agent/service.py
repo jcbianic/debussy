@@ -53,6 +53,7 @@ run (ADR 0042, D5)."""
 from __future__ import annotations
 
 import builtins
+import hashlib
 import json
 import threading
 import tomllib
@@ -105,6 +106,7 @@ from debussy.agent.views import (
     Delegation,
     DelegationPartner,
     DepartmentView,
+    Instructions,
     Learning,
     Miscast,
     NewAgent,
@@ -814,6 +816,40 @@ class Assignments:
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
         path.write_text(identity.with_title(path.read_text(), title, description))
         return next(a for a in self.agents().agents if a.id == id)
+
+    def _kept_file(self, id: str) -> tuple[Path, bytes]:
+        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        if path is None or not path.is_file():
+            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
+        return path, path.read_bytes()
+
+    @staticmethod
+    def _instructions(raw: bytes) -> Instructions:
+        try:
+            table = tomllib.loads(raw.decode())
+        except tomllib.TOMLDecodeError, UnicodeDecodeError:
+            raise invalid("BAD_AGENT", "le fichier de l'agent ne se lit pas : éditez-le à la main") from None
+        text = table.get("instructions")
+        return Instructions(text=text if isinstance(text, str) else "", fingerprint=hashlib.sha256(raw).hexdigest())
+
+    def instructions(self, id: str) -> Instructions:
+        """The text of the instructions of the agent `id` and the fingerprint of its whole file, read with the lock released. NOT_FOUND
+        (`NO_FILE`) for an agent with no file, INVALID (`BAD_AGENT`) for a file that does not read."""
+        return self._instructions(self._kept_file(id)[1])
+
+    def set_instructions(self, id: str, text: str, fingerprint: str, caller: Caller) -> Instructions:
+        """The Director writes the instructions of the agent `id` in its file, the key alone (`identity.with_instructions`: INVALID
+        `BAD_AGENT` when it cannot be done so), if the file is still the one `fingerprint` names; REFUSED (`CHANGED`) otherwise, nothing
+        written. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with no file. The next assignment is born of the new
+        version, one under way keeps its own. The file is written with the lock released; answers what `instructions` says now."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur écrit les instructions d'un agent")
+        path, raw = self._kept_file(id)
+        if hashlib.sha256(raw).hexdigest() != fingerprint:
+            raise refused("CHANGED", f"{AGENTS}/{id}.toml a changé depuis que vous l'avez ouvert : rien n'a été écrit")
+        new = identity.with_instructions(raw.decode(), text)
+        path.write_bytes(new.encode())
+        return self._instructions(new.encode())
 
     def _missing(self, agent: Agent | None) -> list[str]:
         """The skills `agent` installs that the instance does not hold (`Library.needs`: not `here`). Read for an agent's page alone,

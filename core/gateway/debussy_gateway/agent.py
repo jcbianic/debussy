@@ -68,6 +68,9 @@ GET  /agents/{id}/documents                                 the paths it keeps (
 GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
 PUT  /agents/{id}/title                                     the Director writes its persona's title and description, `{title, description}`, an empty one removing
                                                             its key (404 for an agent with no file, 422 for a value or a file that cannot be edited so)
+GET  /agents/{id}/instructions                              `{text, fingerprint}`: the text of its instructions and the sha256 of its whole file (404 no file)
+PUT  /agents/{id}/instructions                              the Director writes `{text, fingerprint}`: the key alone, 409 CHANGED when the file is not the one the
+                                                            fingerprint names (nothing written; the console reads `GET` again), 422 a file that cannot be edited so
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): what it opens is another brick's (`learning_router`);
@@ -109,6 +112,7 @@ from debussy.agent import (
     DocumentList,
     DocumentRead,
     Installed,
+    Instructions,
     LibrarySkill,
     NewPersona,
     PersonaView,
@@ -140,6 +144,11 @@ class Closing(BaseModel):
 class Title(BaseModel):
     title: str
     description: str
+
+
+class InstructionsEdit(BaseModel):
+    text: str
+    fingerprint: str  # the file's, as `GET` gave it: a file changed since is refused (409 CHANGED)
 
 
 class Casting(BaseModel):
@@ -321,6 +330,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/agents/{id}/title", response_model=AgentView)
     def set_agent_title(id: str, body: Title) -> AgentView:
         return bricks().assignments.set_title(id, body.title, body.description, DIRECTOR)
+
+    @r.get("/agents/{id}/instructions", response_model=Instructions)
+    def agent_instructions(id: str) -> Instructions:
+        return bricks().assignments.instructions(id)
+
+    @r.put("/agents/{id}/instructions", response_model=Instructions)
+    def set_agent_instructions(id: str, body: InstructionsEdit) -> Instructions:
+        return bricks().assignments.set_instructions(id, body.text, body.fingerprint, DIRECTOR)
 
     @r.put("/agents/{id}/persona", response_model=AgentView)
     def cast_agent(id: str, body: Casting) -> AgentView:
