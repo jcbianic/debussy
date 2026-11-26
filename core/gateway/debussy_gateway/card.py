@@ -355,6 +355,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def tell_card_handler(id: str, body: CardSay) -> Told:
         return bricks().cards.tell(id, body.text, DIRECTOR, body.files)
 
+    @r.post("/{id}/journal/{line}/retell", response_model=Told)
+    def retell_card_answer(id: str, line: int, body: CardSay = CardSay()) -> Told:  # noqa: B008
+        return bricks().cards.tell(id, body.text, DIRECTOR, body.files, line)
+
     @r.post("/{id}/agents/{agent}/conversations", response_model=Told, status_code=201)
     def talk_about_card(id: str, agent: str, body: CardTalk) -> Told:
         return bricks().cards.converse(id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)

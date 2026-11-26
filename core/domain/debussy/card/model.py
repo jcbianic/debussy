@@ -998,6 +998,12 @@ def answer_route(session: str, reach: Collection[str], held: tuple[str, str, str
     return Route("assignment", "", name, key)
 
 
+def line_told(label: str, to: int, text: str) -> str:
+    """What a line written to a card's journal says to whoever it is told to: its kind's `label`, the place it answers (`to`, 0: none),
+    and its `text`. What `Cards.write` composes, and what an answer not received is told again as."""
+    return f"{label}{f', ligne {to}' if to else ''} : {text}"
+
+
 RECEIPT_S = 300
 """How long an answer waits to be taken up before the Director is told it was not received, and how long a receipt stays once it was."""
 

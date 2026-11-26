@@ -521,16 +521,27 @@ class Pass:
             except DomainError as err:
                 return "", err.why
             return told.outcome, told.why
-        if route.kind == "post":
-            try:
-                o = self._boards.rules(c.board).cards.stage(route.state)
-            except DomainError:
-                o = None
-            if o is not None:
-                m = d.stage_steward(c.board, route.state, o, self._board_name(c.board))
-                born = self.tell_agent(m.board, m.name, m.title, text, m.o, caller, m.thread)
-                return (born.outcome, born.why) if born else ("", "")
+        if route.kind == "post" and (o := self._stage_of(c, route)) is not None:
+            born = self._tell_stage(c, route, o, text, caller)
+            return (born.outcome, born.why) if born else ("", "")
         return self.tell_handler(c, text, caller)
+
+    def _stage_of(self, c: CardEntry, route: d.Route) -> Posting | None:
+        """How the board posts the steward of the state `route` names, None when it no longer does."""
+        try:
+            return self._boards.rules(c.board).cards.stage(route.state)
+        except DomainError:
+            return None
+
+    def tell_post(self, c: CardEntry, route: d.Route, text: str, caller: Caller) -> Told | None:
+        """`text` told to the stage steward of the post `route` names, whoever holds it: born at this message when it has none, even
+        switched off. What it answered; None when the post no longer names a steward, or the steward was refused (the pause)."""
+        o = self._stage_of(c, route)
+        return self._tell_stage(c, route, o, text, caller) if o is not None else None
+
+    def _tell_stage(self, c: CardEntry, route: d.Route, o: Posting, text: str, caller: Caller) -> Told | None:
+        m = d.stage_steward(c.board, route.state, o, self._board_name(c.board))
+        return self.tell_agent(m.board, m.name, m.title, text, m.o, caller, m.thread)
 
     def hold(self, c: CardEntry, text: str) -> bool:
         """`text` kept for the handler of a card put aside, to be told when it resumes; False: the card is not (or no more) aside."""

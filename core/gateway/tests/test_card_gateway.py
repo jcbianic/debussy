@@ -184,7 +184,7 @@ def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
     world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
     client.post("/cards", json={"title": "T", "board": "auto"})
-    assert client.get("/cards/awaiting").json() == {"cards": [], "boards": {}}
+    assert client.get("/cards/awaiting").json() == {"cards": [], "boards": {}, "answered": []}
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
     world.cards.deposit("1", "demo", f)
@@ -195,7 +195,7 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
     tally = {"board": "auto", "total": 1, "asks": 0, "awaits": 1, "failed": 0, "verdict": 1}
     assert client.get("/cards/awaiting").json()["boards"] == {"auto": tally}
     assert client.get("/cards/awaiting", params={"board": "auto"}).json()["boards"] == {"auto": tally}  # one board's, the same figure
-    assert client.get("/cards/awaiting", params={"board": "ailleurs"}).json() == {"cards": [], "boards": {}}
+    assert client.get("/cards/awaiting", params={"board": "ailleurs"}).json() == {"cards": [], "boards": {}, "answered": []}
 
 
 def test_the_cards_of_every_board_are_counted_by_state(client, world):
@@ -1012,3 +1012,44 @@ def test_a_zone_comment_gives_200_and_its_count_and_a_zone_with_a_mark_gives_422
     assert client.post("/cards/1/comments", json={"artifact": shot.id, "zone": {**zone, "w": 0.9}, "text": "x"}).status_code == 422
     [version] = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens")["versions"]
     assert [c["zone"] for c in version["proofs"][0]["after"]["comments"]] == [zone, {"x": 0.1, "y": 0.1, "w": 0.0, "h": 0.0}]
+
+
+STEWARDED = """
+[board]
+name = "Steward"
+[[types]]
+id = "work"
+handler = "card-handler"
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
+answers = "question"
+[[states]]
+id = "build"
+[[states]]
+id = "landing"
+steward = "lander"
+"""
+
+
+def test_an_answer_not_received_is_told_again_by_its_line_and_a_line_that_is_none_is_refused(client, world):
+    world.define("sw", STEWARDED)
+    client.post("/cards", json={"title": "T", "board": "sw"})
+    world.cards.set_state("1", "landing")
+    world.cards.sweep()
+    lander = Caller("session", world.assignments.get("stage-sw-landing").assignment.current.id)
+    asked = world.cards.write("1", Write(kind="question", text="Une page ?"), lander).entry
+    answer = client.post("/cards/1/journal", json={"kind": "answer", "text": "Une seule.", "to": asked.id}).json()["entry"]
+    again = client.post(f"/cards/1/journal/{answer['id']}/retell", json={})
+    assert again.status_code == 200 and (again.json()["session"], again.json()["name"]) == (lander.ref, "stage-sw-landing")
+    assert client.post(f"/cards/1/journal/{asked.id}/retell").status_code == 422  # a question, not an answer told to whom asked
+    handled = world.cards.get("1").handler
+    assert handled is not None
+    own = world.cards.write("1", Write(kind="question", text="Et le reste ?"), Caller("session", handled.id)).entry
+    mine = client.post("/cards/1/journal", json={"kind": "answer", "text": "Rien.", "to": own.id}).json()["entry"]
+    assert client.post(f"/cards/1/journal/{mine['id']}/retell", json={}).status_code == 422  # the handler's own
