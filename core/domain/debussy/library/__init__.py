@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from debussy.kernel.settings import Settings
 from debussy.library.model import FILE, Line, is_folder, parse_source, walkable
-from debussy.library.service import SHORT, Declared, Upstream
+from debussy.library.service import SHORT, Declared, Offer, Upstream
 
-__all__ = ["FILE", "SHORT", "Declared", "Line", "Upstream", "is_folder", "parse_source", "walkable", "wire"]
+__all__ = ["FILE", "SHORT", "Declared", "Line", "Offer", "Upstream", "is_folder", "parse_source", "walkable", "wire"]
 
 
 def wire(settings: Settings) -> Upstream:

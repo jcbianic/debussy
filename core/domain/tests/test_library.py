@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from debussy.library import Line, Upstream
+from debussy.kernel.errors import DomainError
+from debussy.library import Line, Offer, Upstream
 
 
 def _up(tmp: Path) -> Upstream:
@@ -98,10 +99,55 @@ def test_two_processes_pulling_at_once_lose_no_line(tmp_path: Path) -> None:
 def test_a_kind_declared_by_a_test_is_counted_among_a_source_s_offers(tmp_path: Path) -> None:
     up = _up(tmp_path)
     widget = up.declare(
-        "widget", check=lambda n: n, only="Directeur", offered=lambda r: list((r / "widgets").glob("*.toml")), looks_for="widget (widgets/)"
+        "widget",
+        check=lambda n: n,
+        only="Directeur",
+        offered=lambda r: {f.name: f for f in (r / "widgets").glob("*.toml")},
+        looks_for="widget (widgets/)",
     )
     (widget.copy("o/r") / "widgets").mkdir(parents=True)
     assert up.offers("o/r") == {"widget": 0}
     for n in ("a", "b"):
         (widget.copy("o/r") / "widgets" / f"{n}.toml").write_text("")
     assert up.offers("o/r") == {"widget": 2}
+
+
+def _widgets(up: Upstream, refs: dict[str, list[str]]):
+    """A kind `widget` whose keys are `<sub>/<file>`, with the sources plugged in order and the files they hold."""
+    kind = up.declare(
+        "widget", check=lambda n: n, only="Directeur", offered=lambda r: {f.relative_to(r).as_posix(): f for f in sorted(r.rglob("*.toml"))}
+    )
+    kind.writable().write_text("".join(f'[[source]]\nsource = "{ref}"\n' for ref in refs))
+    for ref, files in refs.items():
+        for f in files:
+            (kind.copy(ref) / f).parent.mkdir(parents=True, exist_ok=True)
+            (kind.copy(ref) / f).write_text(ref)
+    return kind
+
+
+def test_what_the_sources_offer_is_read_in_their_order_and_a_source_with_no_copy_offers_nothing(tmp_path: Path) -> None:
+    kind = _widgets(_up(tmp_path), {"o/a": ["a/x.toml", "y.toml"], "o/none": [], "o/b": ["x.toml"]})
+    got = kind.offered()
+    assert [(o.name, o.source, o.path) for o in got] == [
+        ("x.toml", "o/a", "a/x.toml"),
+        ("y.toml", "o/a", "y.toml"),
+        ("x.toml", "o/b", "x.toml"),
+    ]
+    assert all(isinstance(o, Offer) and o.file == kind.copy(o.source) / o.path for o in got)
+
+
+def test_first_drops_a_name_an_earlier_source_offered_by_its_last_segment_and_keeps_a_source_whole(tmp_path: Path) -> None:
+    kind = _widgets(_up(tmp_path), {"o/a": ["a/x.toml", "b/x.toml"], "o/b": ["x.toml", "z.toml"]})
+    assert [(o.source, o.path) for o in kind.offered(first=True)] == [
+        ("o/a", "a/x.toml"),
+        ("o/a", "b/x.toml"),
+        ("o/b", "z.toml"),
+    ]
+
+
+def test_a_source_alone_is_read_and_an_unplugged_one_is_not_found(tmp_path: Path) -> None:
+    kind = _widgets(_up(tmp_path), {"o/a": ["x.toml"], "o/b": ["y.toml"]})
+    assert [o.name for o in kind.offered(source="o/b")] == ["y.toml"]
+    with pytest.raises(DomainError) as e:
+        kind.offered(source="o/c")
+    assert e.value.code == "NO_SOURCE"

@@ -7,6 +7,8 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
     .declare(kind, check=, only=, offered=, looks_for=)   the upstream of one kind: the `kind` of the lines it writes, the rule
                                     `check` gives a name and what is said (`only`) to whoever is not the Director; `offered(root)`
                                     the items a source's folder holds of that kind and `looks_for` how a refusal names them; it has the verbs below
+    .offered(first=False, source="")    the `Offer`s of the sources plugged, in order (`first`: a name an earlier source offered is not taken
+                                    again; `source`: that one alone, NOT_FOUND (NO_SOURCE) when it is not plugged)
     .offers(ref)                    what a source's copy offers, `{kind: n}` for each kind declared with `offered` (0 when none)
     .director(caller)               REFUSED (DIRECTOR) unless the Director
     .writable()                     REFUSED (NO_INSTANCE) when there is no lockfile to write; its path otherwise
@@ -30,7 +32,8 @@ import contextlib
 import fcntl
 import os
 import shutil
-from collections.abc import Callable, Sized
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 from debussy import git
@@ -50,6 +53,17 @@ def _within(copy: Path, folder: str) -> Path | None:
     return root if root.is_dir() and root.resolve().is_relative_to(copy.resolve()) else None
 
 
+@dataclass(frozen=True)
+class Offer:
+    """An item a plugged source offers: its `name` (the last segment of the key the kind gave: an instance is flat), the `source` ref,
+    its `path` in the source's copy (posix) and the `file` itself (absolute)."""
+
+    name: str
+    source: str
+    path: str
+    file: Path
+
+
 class Upstream:
     """The lockfile, the copies and the downloads of the instance, shared by every kind."""
 
@@ -64,7 +78,7 @@ class Upstream:
         self.file, self.home = file, home
         self._migrate()
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
-        self._offered: dict[str, tuple[Callable[[Path], Sized], str]] = {}  # by kind, in the order declared
+        self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}  # by kind, in the order declared
 
     def _migrate(self) -> None:
         """The copies and downloads kept under `runtime/skills/` before the library moved to `runtime/library/`: each folder is renamed
@@ -82,7 +96,7 @@ class Upstream:
         *,
         check: Callable[[str], str],
         only: str,
-        offered: Callable[[Path], Sized] | None = None,
+        offered: Callable[[Path], Mapping[str, Path]] | None = None,
         looks_for: str = "",
     ) -> Declared:
         if offered is not None:
@@ -242,6 +256,27 @@ class Declared:
 
     def offers(self, ref: str) -> dict[str, int]:
         return self._up.offers(ref)
+
+    def offered(self, *, first: bool = False, source: str = "") -> list[Offer]:
+        """What the plugged sources offer of this kind, in their order; a source with no copy or no folder offers nothing. With `first`, a
+        name an earlier source offered is not taken again (within one source, everything stays). With `source`, that source alone."""
+        if self._kind not in self._up._offered:
+            return []
+        found = self._up._offered[self._kind][0]
+        refs = self.refs()
+        if source:
+            self._plugged(source, refs)
+            refs = [source]
+        out: list[Offer] = []
+        seen: set[str] = set()
+        for ref in refs:
+            if (root := self.root(ref)) is None:
+                continue
+            copy = self.copy(ref)
+            here = [Offer(f.name, ref, f.relative_to(copy).as_posix(), f) for f in found(root).values()]
+            out.extend(o for o in here if not first or o.name not in seen)
+            seen.update(o.name for o in here)
+        return out
 
     def head(self, ref: str) -> str | None:
         return git.revision(self.copy(ref))
