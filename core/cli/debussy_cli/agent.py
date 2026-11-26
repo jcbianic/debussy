@@ -265,6 +265,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             f"skills {', '.join(a.skills) or '-'}  tools {', '.join(a.allowed_tools) or 'all'}  never {', '.join(a.disallowed_tools) or '-'}",
             f"department {a.department or '-'}",
             f"{a.assignments} assignment(s)  ${a.cost_usd:.2f}",
+            "MCP: " + ("(account)" if a.mcp is None else ", ".join(a.mcp) or "none") + (f"  ! {a.mcp_problem}" if a.mcp_problem else ""),
             *[f"  ! {x}" for x in (a.error,) if x],
             *[f"post {p.post}  on {p.scope_name} ({p.scope})  weight {p.weight}  {p.share} %" for p in d.posts],
             *[x for x in (a.personality.strip(), a.instructions) if x],

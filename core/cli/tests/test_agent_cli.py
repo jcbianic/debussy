@@ -107,17 +107,35 @@ def test_agent_show_prints_its_identity_its_assignments_with_their_version_and_i
     )
     world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
     out = agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()
-    assert out[:5] == [
+    assert out[:6] == [
         "lead  as Ravel  declared by instance",
         "model opus  effort -  face imagery/ravel.png",
         "skills tdd  tools all  never WebFetch",
         "department -",
         "1 assignment(s)  $0.00",
+        "MCP: (account)",
     ]
-    assert out[5:7] == ["Précis.", "Tu mènes."] and out[7] == "La suite."
+    assert out[6:8] == ["Précis.", "Tu mènes."] and out[8] == "La suite."
     assert out[-2].split() == ["assignment:1", "lead-7", "v1", "for", "ticket:7", "lead-7", "starting", "$0.00"]
     assert out[-1].split()[:6] == ["version", "1", "declared", "1", "assignment(s)", "$0.00"]
     assert json.loads(agent(world, monkeypatch, "show", "--name", "lead", "--json", noun="agent").output)["versions"][0]["number"] == 1
+
+
+def test_agent_show_says_its_mcp_servers(world, monkeypatch):
+    agents = world.folder.parent / "agents"
+    agents.mkdir(exist_ok=True)
+
+    def line(toml, mcp=None):
+        (agents / "lead.toml").write_text(toml)
+        if mcp is not None:
+            (world.folder.parent / "mcp.toml").write_text(mcp)
+        out = agent(world, monkeypatch, "show", "--name", "lead", noun="agent").output.splitlines()
+        return next(x for x in out if x.startswith("MCP"))
+
+    assert line('model = "opus"\n') == "MCP: (account)"
+    assert line("mcp = []\n") == "MCP: none"
+    assert line('mcp = ["github", "notes"]\n') == "MCP: github, notes"
+    assert line('mcp = ["github"]\n', "[github]\ncommand = 1\n").startswith("MCP: github  ! mcp.toml.github : ")
 
 
 def test_agent_show_says_the_posts_it_holds(world, monkeypatch):
@@ -130,7 +148,7 @@ def test_agent_show_says_the_posts_it_holds(world, monkeypatch):
         '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = { satie = 3, poulenc = 1 }\n[[states]]\nid = "todo"\n',
     )
     out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert out[5] == "post Handler des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
+    assert out[6] == "post Handler des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
 
 
 def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monkeypatch):
