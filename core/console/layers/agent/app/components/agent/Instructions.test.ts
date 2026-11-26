@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Instructions from "./Instructions.vue";
 
-const props = { text: "Tu mènes.", editing: false, dirty: false, conflict: false, gap: [] as string[], written: false, asking: false };
+const props = { text: "Tu mènes.", editing: false, dirty: false, conflict: false, gap: [] as string[], commit: null as { state: string; hash: string; why: string } | null, asking: false };
 type Mounted = Awaited<ReturnType<typeof mount>>;
 const click = (m: Mounted, test: string) => (m.find(`[data-test=${test}]`) as HTMLButtonElement).click();
 const key = (m: Mounted, init: KeyboardEventInit) => m.find("[data-test=agent-instructions-draft]")!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
@@ -20,9 +20,34 @@ test("read, the instructions are drawn as Markdown, with the mention that a chan
   assert.ok(none.find("[data-test=agent-instructions-effect]"));
 });
 
-test("a write is told « written, not committed »", async () => {
-  const m = await mount(Instructions, { ...props, written: true });
-  assert.match(m.find("[data-test=agent-instructions-written]")!.textContent!, /Écrit, pas commité/);
+const commit = (state: string, hash = "", why = "") => ({ ...props, commit: { state, hash, why } });
+
+test("the commit is told as it stands: written, committing, committed with its hash, then nothing more to do", async () => {
+  assert.match((await mount(Instructions, commit("written"))).find("[data-test=agent-instructions-written]")!.textContent!, /Écrit/);
+  const going = await mount(Instructions, commit("committing"));
+  assert.match(going.find("[data-test=agent-instructions-committing]")!.textContent!, /Commit en cours/);
+  assert.equal(going.find("[data-test=agent-instructions-retry]"), null);
+  const done = await mount(Instructions, commit("committed", "abc1234"));
+  assert.match(done.find("[data-test=agent-instructions-committed]")!.textContent!, /Commité · abc1234/);
+  assert.equal(done.find("[data-test=agent-instructions-retry]"), null);
+  click(done, "agent-instructions-hash");
+  assert.deepEqual(done.emitted.copy, [["abc1234"]]);
+  assert.equal((await mount(Instructions, props)).find("[data-test=agent-instructions-commit]"), null);
+});
+
+test("a commit that failed says the file is written but not committed, with why, and offers to retry it", async () => {
+  const m = await mount(Instructions, commit("failed", "", "Debussy est en pause"));
+  const said = m.find("[data-test=agent-instructions-failed]")!.textContent!;
+  assert.match(said, /Fichier écrit, pas encore commité/);
+  assert.match(said, /en pause/);
+  click(m, "agent-instructions-retry");
+  assert.equal(m.emitted.retry?.length, 1);
+});
+
+test("the editor offers the commit's message, filled in by the page and free to change", async () => {
+  const m = await mount(Instructions, { ...props, editing: true, draft: "x", dirty: true, message: "agent(lead) : instructions" });
+  const field = m.find("[data-test=agent-instructions-message]") as HTMLInputElement;
+  assert.equal(field.value, "agent(lead) : instructions");
 });
 
 test("being edited, save stays greyed until the text changed, then sends; Cmd+Enter and Escape are the same acts", async () => {

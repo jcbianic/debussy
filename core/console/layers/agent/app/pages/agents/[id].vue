@@ -18,7 +18,7 @@ const id = computed(() => String(route.params.id));
 const tab = computed(() => agentTab(route.query));
 const period = computed(() => costWindow(route.query));
 const { ready, data, error, refresh: refreshPage } = useAgent(id);
-const instructions = useAgentInstructions(id, refreshPage);
+const instructions = useAgentInstructions(id, refreshPage, () => tab.value === "instructions");
 const { t } = useI18n();
 const leaves = () => !instructions.dirty.value || window.confirm(t("agent.instructions.abandon"));   // a changed draft is not lost without being asked
 const showTab = (to: AgentTab) => { if (to !== "instructions" && !leaves()) return; return router.replace({ query: { ...agentTabQuery(to), ...(to === "costs" ? costWindowQuery(period.value) : {}) } }); };
@@ -118,10 +118,10 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <BaseNotice v-else-if="costs.error.value" tone="bad" icon="i-lucide-unplug">{{ $t('agent.costs.unreadable') }}</BaseNotice>
     </template>
     <template v-else>
-      <AgentInstructions v-model:draft="instructions.draft.value" :text="data.agent.instructions" :editing="instructions.editing.value" :dirty="instructions.dirty.value"
-                         :conflict="!!instructions.conflict.value" :gap="instructions.gap.value" :written="instructions.written.value" :asking="instructions.asking.value"
+      <AgentInstructions v-model:draft="instructions.draft.value" v-model:message="instructions.message.value" :text="data.agent.instructions" :editing="instructions.editing.value" :dirty="instructions.dirty.value"
+                         :conflict="!!instructions.conflict.value" :gap="instructions.gap.value" :commit="instructions.commit.value" :asking="instructions.asking.value"
                          :busy="instructions.busy.value" :error="instructions.failure.value" @edit="instructions.edit" @save="instructions.save" @cancel="instructions.cancel"
-                         @abandon="instructions.abandon" @keep="instructions.keep" @restart="instructions.restart" />
+                         @abandon="instructions.abandon" @keep="instructions.keep" @restart="instructions.restart" @retry="instructions.retry" @copy="copy" />
     </template>
     <template #rail><AgentRail v-model:editing="editingRole" v-model:choosing="choosing" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" :personas="persona.personas.value" :faces="persona.faces.value" :persona-busy="persona.busy.value" :persona-error="persona.failure.value" @copy="copy" @save="saveRole" @cast="persona.cast" @write="writePersona" @drop="persona.drop" /></template>
     <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="$t('agent.page.conversation', { name: data.agent.name || data.agent.id })" :conversations="talk.conversations.value" :session="talk.session.value"

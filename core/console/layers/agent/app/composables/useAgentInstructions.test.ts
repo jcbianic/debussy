@@ -1,14 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, startEach } from "../../../../test/composable.ts";
+import { ref } from "vue";
+import { gateway, mountComposable, settle, startEach, tick } from "../../../../test/composable.ts";
 import { useAgentInstructions } from "./useAgentInstructions.ts";
 
 startEach(import.meta.url);
 
-const at = (text: string, fingerprint: string) => ({ text, fingerprint });
+const state = (s: string, hash = "", why = "") => ({ state: s, hash, why });
+const at = (text: string, fingerprint: string, commit = state("committed", "abc1234")) => ({ text, fingerprint, commit });
 const GET = "GET /api/agents/lead/instructions";
 const PUT = "PUT /api/agents/lead/instructions";
-const mount = (refresh = async () => {}) => mountComposable(() => useAgentInstructions({ value: "lead" } as never, refresh));
+const mount = (refresh = async () => {}) => mountComposable(() => useAgentInstructions(ref("lead"), refresh));
 
 test("an edit reads the file's text and fingerprint when it begins; save is not possible until the text changed", async () => {
   gateway.on(GET, () => at("Tu mènes.", "f1"));
@@ -21,18 +23,16 @@ test("an edit reads the file's text and fingerprint when it begins; save is not 
   await unmount();
 });
 
-test("a save sends the draft with the fingerprint it began from, closes the editor and says it is written, not committed", async () => {
+test("a save sends the draft with the fingerprint it began from and the message, closes the editor and says where the commit stands", async () => {
   gateway.on(GET, () => at("Tu mènes.", "f1"));
-  gateway.on(PUT, () => at("Tu tranches.", "f2"));
+  gateway.on(PUT, () => at("Tu tranches.", "f2", state("committing")));
   let refreshed = 0;
   const { result, unmount } = await mount(async () => { refreshed++; });
   await result.edit();
   result.draft.value = "Tu tranches.";
   assert.equal(await result.save(), true);
-  assert.deepEqual(gateway.to(PUT)[0]?.body, { text: "Tu tranches.", fingerprint: "f1" });
-  assert.deepEqual([result.editing.value, result.written.value, refreshed], [false, true, 1]);
-  await result.edit();
-  assert.equal(result.written.value, false);   // a new edit forgets the last one's mention
+  assert.deepEqual(gateway.to(PUT)[0]?.body, { text: "Tu tranches.", fingerprint: "f1", message: "agent(lead) : instructions" });
+  assert.deepEqual([result.editing.value, result.commit.value?.state, refreshed], [false, "committing", 1]);
   await unmount();
 });
 
@@ -90,5 +90,56 @@ test("an unreadable file says why and opens nothing", async () => {
   const { result, unmount } = await mount();
   assert.equal(await result.edit(), false);
   assert.deepEqual([result.editing.value, result.failure.value], [false, "pas de fichier"]);
+  await unmount();
+});
+
+test("the message of the commit is offered filled in, and what the Director writes there is what is sent", async () => {
+  gateway.on(GET, () => at("a", "f1"));
+  gateway.on(PUT, () => at("b", "f2", state("committing")));
+  const { result, unmount } = await mount();
+  await result.edit();
+  assert.equal(result.message.value, "agent(lead) : instructions");
+  result.draft.value = "b"; result.message.value = "lead : plus de rigueur";
+  await result.save();
+  assert.equal((gateway.to(PUT)[0]?.body as { message: string }).message, "lead : plus de rigueur");
+  await unmount();
+});
+
+test("the commit is read when the tab is shown, again every 2 s while it is going, and no more once it is committed", async () => {
+  let now = state("committing");
+  gateway.on(GET, () => at("a", "f1", now));
+  const { result, unmount } = await mount();
+  await settle();
+  assert.equal(result.commit.value?.state, "committing");
+  const first = gateway.to(GET).length;
+  await tick(2000);
+  assert.equal(gateway.to(GET).length, first + 1);
+  now = state("committed", "abc1234");
+  await tick(2000);
+  assert.equal(result.commit.value?.hash, "abc1234");
+  const atRest = gateway.to(GET).length;
+  await tick(60_000);
+  assert.equal(gateway.to(GET).length, atRest, "committed: the console rests");
+  await unmount();
+});
+
+test("a tab that is not shown reads nothing", async () => {
+  gateway.on(GET, () => at("a", "f1"));
+  const { result, unmount } = await mountComposable(() => useAgentInstructions(ref("lead"), async () => {}, () => false));
+  await settle();
+  assert.equal(gateway.to(GET).length, 0);
+  assert.equal(result.commit.value, null);
+  await unmount();
+});
+
+test("retrying sends the same text under the file's present fingerprint, with the message, and shows the answer", async () => {
+  gateway.on(GET, () => at("Tu tranches.", "f2", state("failed", "", "en pause")));
+  gateway.on(PUT, () => at("Tu tranches.", "f2", state("committing")));
+  const { result, unmount } = await mount();
+  await settle();
+  assert.equal(result.commit.value?.why, "en pause");
+  assert.equal(await result.retry(), true);
+  assert.deepEqual(gateway.to(PUT)[0]?.body, { text: "Tu tranches.", fingerprint: "f2", message: "agent(lead) : instructions" });
+  assert.equal(result.commit.value?.state, "committing");
   await unmount();
 });

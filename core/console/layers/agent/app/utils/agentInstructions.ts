@@ -2,6 +2,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 
 export type Instructions = Schemas["Instructions"];
+export type InstructionsCommit = Instructions["commit"];
 
 const split = (text: string) => (text === "" ? [] : text.split("\n"));
 
