@@ -613,10 +613,15 @@ const CARD_DAG_MOVES = [
   { id: "card.dag.after", label: tk("card.commands.dagAfter"), icon: "i-lucide-arrow-down", keys: ["arrowdown"] },
 ] as const;
 
-/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the page of the open tab's artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
+/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the next hunk (J) and the previous one (K), the next comment (m) and the previous one (M), the file read (v), the page of the open tab's artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.diff.next", label: tk("card.commands.diffNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: tk("card.commands.diffPrevious"), icon: "i-lucide-chevron-up", keys: ["k"] },
+  { id: "card.diff.hunkNext", label: tk("card.commands.diffHunkNext"), icon: "i-lucide-chevrons-down", keys: ["shift+j"] },
+  { id: "card.diff.hunkPrevious", label: tk("card.commands.diffHunkPrevious"), icon: "i-lucide-chevrons-up", keys: ["shift+k"] },
+  { id: "card.diff.noteNext", label: tk("card.commands.diffNoteNext"), icon: "i-lucide-message-square-arrow-down", keys: ["m"] },
+  { id: "card.diff.notePrevious", label: tk("card.commands.diffNotePrevious"), icon: "i-lucide-message-square-arrow-up", keys: ["shift+m"] },
+  { id: "card.diff.seen", label: tk("card.commands.diffSeen"), icon: "i-lucide-circle-check", keys: ["v"] },
   { id: "card.artifact.open", label: tk("card.commands.artifactOpen"), icon: "i-lucide-maximize", keys: ["f"] },
   { id: "card.decide", label: tk("card.commands.decide"), icon: "i-lucide-gavel", keys: ["d"] },
   { id: "card.course.previous", label: tk("card.commands.coursePrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
@@ -642,12 +647,12 @@ export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"),
 export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>
   form === "captures" || (!["prototype", "questionnaire", "dag", "link"].includes(form) && !!deposit && !deposit.pruned && cardArtifactIsImage(deposit));
 
-/** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
+/** Their acts: those of the Diff tab, handed in one object: `step` (the next and the previous file, only with two files or more to go between, it takes 1 or −1) and `seen` (`v`: the open file read, then the next unseen one, only with a file open) and `hunk` (`J` and `K`, 1 or −1: a hunk of the open file, only with a file open) and `note` (`m` and `M`: a comment, only with a file), the artifact's page, only when
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
  *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »), `back`, given only with a box open
  *  (otherwise Échap is left to the page), `next`, given only when another box waits, and `decide`, given only when a decision awaits. */
-export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void, decide?: () => void, course?: (by: number) => void, forYou?: () => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next, "card.decide": decide,
+export const cardActs = (diff?: { step?: (by: number) => void; seen?: () => void; hunk?: (by: 1 | -1) => void; note?: (by: 1 | -1) => void }, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void, decide?: () => void, course?: (by: number) => void, forYou?: () => void) => ({
+  "card.diff.next": diff?.step && (() => diff.step!(1)), "card.diff.previous": diff?.step && (() => diff.step!(-1)), "card.diff.hunkNext": diff?.hunk && (() => diff.hunk!(1)), "card.diff.hunkPrevious": diff?.hunk && (() => diff.hunk!(-1)), "card.diff.noteNext": diff?.note && (() => diff.note!(1)), "card.diff.notePrevious": diff?.note && (() => diff.note!(-1)), "card.diff.seen": diff?.seen, "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next, "card.decide": decide,
   "card.course.previous": course && (() => course(-1)), "card.course.next": course && (() => course(1)),
   "card.forYou.next": forYou,
 });
@@ -1276,10 +1281,6 @@ export function cardNotesByUnit<T extends { line: number; end_line?: number | nu
   }
   return out;
 }
-
-/** The diff's files by repository, in the order of the sources; a source with no file keeps its group. */
-export const cardDiffGroups = (files: readonly CardChange[], sources: readonly CardDiffSource[]) =>
-  sources.map((source) => ({ source, files: files.filter((f) => f.repository === source.repository) }));
 
 /** The repositories whose diff cannot be read for want of a base or of a clone: what the card's Diff tab warns of. A missing head is not one: the card has no branch yet. */
 export const cardDiffWarned = (sources: readonly CardDiffSource[]) => sources.filter((s) => s.missing === "base" || s.missing === "clone").length;

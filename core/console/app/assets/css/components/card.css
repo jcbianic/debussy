@@ -76,15 +76,30 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 /* The course's column, beside the open view's panel; under 900 px, above it. */
 .card-split { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 24px; align-items: start; }
 .card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.card-changes__cols { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 16px; align-items: start; }
-.card-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.card-changed { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-changes__cols { display: grid; grid-template-columns: minmax(180px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
+/* The summary: its head (the total, the grouping, the filter) and the groups below it; from 1100 px it stays under the page's compact header and scrolls on its own. */
+.card-summary__head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; background: var(--sk-docked); }
+.card-summary__total { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 12.5px; }
+.card-summary__total .num { font-size: 11.5px; }
+.card-summary__fold { display: none; margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--sk-ink2); cursor: pointer; }
+.card-summary__list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card-summary__none { margin: 0; color: var(--sk-ink3); font-size: 12px; }
+.card-files { display: flex; flex-direction: column; gap: 6px; }
+.card-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.card-group__head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.card-group__head:hover { background: var(--sk-raised); }
+.card-group__head b { min-width: 0; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.card-group__n { margin-left: auto; font-size: 11px; white-space: nowrap; }
+.card-changed { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 6px; width: 100%; padding: 4px 8px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .card-changed:hover { background: var(--sk-raised); }
 .card-changed[aria-current] { background: var(--sk-raised); color: var(--sk-ink); }
-.card-changed__name { display: flex; flex-direction: column; min-width: 0; }
-.card-changed__name b, .card-changed__name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-changed__name small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; }
-.card-changed__n { font-size: 11.5px; }
+.card-changed__icon { color: var(--sk-ink3); }
+.card-changed__icon[data-kind="write"] { color: var(--sk-ok); }
+.card-changed__name { display: flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.card-changed__name b { flex: none; font-weight: 500; }
+.card-changed__name small { min-width: 0; overflow: hidden; color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.card-changed__n { font-size: 11.5px; white-space: nowrap; }
+.card-changed__sent { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--sk-raised); color: var(--sk-ink2); font-size: 11px; line-height: 18px; text-align: center; }
 /* One repository's diff: its head (where it was read from, base ← head, counts) and what is missing under it. */
 .card-repo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card-repo__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 12.5px; }
@@ -100,11 +115,12 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-repo__why small { font-size: 11.5px; }
 .card-repo__reread { margin-top: 4px; padding: 0; border: 0; background: none; color: var(--sk-accent); font: inherit; font-size: 11.5px; cursor: pointer; }
 .card-repo__none { margin: 0; color: var(--sk-ink3); font-size: 11.5px; }
-.card-diff { min-width: 0; }
-.card-diff__head { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.card-diff { --sk-diff-head: 40px; min-width: 0; }
+.card-diff__head { display: flex; align-items: center; gap: 12px; position: sticky; top: var(--sk-dock-compact); z-index: 5; box-sizing: border-box; height: var(--sk-diff-head); padding: 0 8px; background: var(--sk-docked); border-bottom: 1px solid var(--sk-line); font-size: 12.5px; }
 .card-diff__head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .card-diff__cut { margin: 0 0 8px; color: var(--sk-warn); font-size: 11.5px; }
-@media (max-width: 1100px) { .card-changes__cols { grid-template-columns: minmax(0, 1fr); } .card-files { max-height: 200px; overflow-y: auto; } }
+@media (min-width: 1101px) { .card-changes__side { position: sticky; top: var(--sk-dock-compact); z-index: 6; max-height: calc(100dvh - var(--sk-dock-compact) - 16px); overflow-y: auto; background: var(--sk-docked); } .card-summary__head { position: sticky; top: 0; z-index: 1; } }
+@media (max-width: 1100px) { .card-changes__cols { grid-template-columns: minmax(0, 1fr); } .card-summary__list { max-height: 260px; overflow-y: auto; } .card-summary__list[data-shut] { display: none; } .card-summary__fold { display: inline-flex; } }
 .card-add { color: var(--sk-ok); font-style: normal; }
 .card-del { color: var(--sk-bad); font-style: normal; }
 .card-dash .journal { --sk-journal-top: var(--sk-dock-compact); }   /* a day's header under the compact header */
@@ -186,6 +202,11 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
      covers it. Under 901 px the page scrolls and the foot sticks to the window's bottom (below). */
   @media (min-width: 901px) {
     .card-dash[data-fill] > .card-foot { position: static; margin-top: 0; }
+    /* The Diff's panel scrolls by itself, already under the header: what sticks in it sticks at its top edge, not 108px down it (card 201). */
+    .card-split[data-fill]:not([data-talk]) .card-panel .card-diff__head { top: 0; }
+  }
+  @media (min-width: 1101px) {
+    .card-split[data-fill]:not([data-talk]) .card-panel .card-changes__side { top: 0; max-height: calc(100dvh - var(--sk-dock-compact) - 32px); }
   }
   @media (max-width: 900px) {
     .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); }
@@ -817,7 +838,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-recap li[data-open] span { color: var(--sk-human); }
 
 /* The review of the diff: the margin's « + », the field under a line, the notes, the queue. */
-.card-changed__badge { grid-column: 2; justify-self: end; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--sk-accent); color: var(--sk-on-accent); font-size: 11px; line-height: 18px; text-align: center; }
+.card-changed__badge { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--sk-accent); color: var(--sk-on-accent); font-size: 11px; line-height: 18px; text-align: center; }
 .diff__gut { display: flex; align-items: center; justify-content: center; }
 .card-diff__add { visibility: hidden; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; line-height: 1; cursor: pointer; }
 .diff--rows [data-kind]:hover .card-diff__add, .card-diff__add:focus-visible { visibility: visible; }
@@ -1271,3 +1292,35 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .srv__log { flex: 1; min-height: 0; max-height: 380px; margin: 0; padding: 12px 14px; overflow: auto; border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink); font: 12px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .srv__acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .card-artifact > .srv { flex: 1; min-height: 0; }
+
+/* The Diff's « seen » (card 201, T2): a mark by each file and in the diff's head, the progress in the summary's head and by group, the foot of the diff. */
+.card-changed-row { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; }
+.card-read { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-line2); cursor: pointer; }
+.card-read:hover { color: var(--sk-ink2); }
+.card-read[aria-checked="true"] { color: var(--sk-accent); }
+.card-changed-row[data-seen] .card-changed__name { color: var(--sk-ink3); }
+.card-changed-row[data-seen] .card-changed__name b { font-weight: 400; }
+.card-group__seen { font-size: 11px; color: var(--sk-ink3); white-space: nowrap; }
+.card-group__seen[data-done], .card-summary__seen[data-done] { color: var(--sk-ok); }
+.card-summary__seen { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--sk-ink2); }
+.card-summary__total .card-summary__seen { margin-left: auto; }
+.card-summary__total .card-summary__fold { margin-left: 0; }
+.card-diff__head .num { white-space: nowrap; }
+.card-diff__head b + .num { margin-left: auto; }
+.card-diff__hunk, .card-diff__rank { color: var(--sk-ink2); font-size: 11.5px; }
+.card-diff__rank { padding-left: 8px; border-left: 1px solid var(--sk-line); }
+/* The head of the open file sticks under the page's header (`--sk-dock-compact`): its height is fixed so that a row brought to the screen stops right under it (`scroll-margin-top`, on top of the page's `scroll-padding-top`), and `ChangeDiff` measures the line a hunk is read at from it. */
+.diff--rows [data-row] { scroll-margin-top: var(--sk-diff-head); }
+/* The lines of a comment reached by `m`, `M` or the queue: lit once (the console rests), a still ring under reduced motion. */
+.diff--rows [data-flash], .card-note[data-flash] { animation: card-flash 1.4s ease-out 1; }
+@keyframes card-flash { 0%, 40% { background: color-mix(in oklab, var(--sk-accent) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .diff--rows [data-flash], .card-note[data-flash] { animation: none; box-shadow: inset 0 0 0 1px var(--sk-accent); } }
+.card-review-queue__goto { padding: 0; border: 0; background: none; color: var(--sk-ink3); font-size: 11.5px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.card-review-queue__goto:hover:not(:disabled) { color: var(--sk-accent); text-decoration: underline; }
+.card-review-queue__goto:disabled { cursor: not-allowed; opacity: .6; text-decoration: line-through; }
+.diff--rows [data-kind="hunk"][data-current] { box-shadow: inset 3px 0 0 var(--sk-accent); color: var(--sk-accent); }
+.card-diff__head .card-read { flex: none; width: 22px; height: 22px; }
+.card-diff__foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--sk-line); }
+.card-diff__next { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 0; border-radius: var(--sk-radius); background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; font-size: 12.5px; cursor: pointer; }
+.card-diff__next kbd { padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; background: transparent; color: inherit; font-size: 10.5px; }
+.card-diff__after { color: var(--sk-ink3); font-size: 12px; }

@@ -881,6 +881,9 @@ class CardChange(View):
     truncated: bool
     comments: list[DiffComment] = []
     repository: str = ""  # the id of the repository it is in, empty for a board that declares none (the instance's)
+    nature: Literal["source", "test", "config", "docs", "generated"] = (
+        "source"  # what it is for a reader, by its path (`measure.nature_of`)
+    )
 
 
 class DiffSource(View):

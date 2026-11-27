@@ -1,0 +1,45 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import ChangeQueue from "./ChangeQueue.vue";
+
+const QUEUE = [{ path: "a.py", line: 3, side: "new" as const, text: "un" }, { path: "gone.py", line: 4, end_line: 6, side: "new" as const, text: "deux" }];
+const present = (path: string) => path === "a.py";
+
+test("each entry is a button that asks to go to its comment, by its index", async () => {
+  const { findAll, emitted } = await mount(ChangeQueue, { queue: QUEUE, present });
+  const goto = findAll("[data-test=card-queued-goto]") as HTMLButtonElement[];
+  assert.equal(goto.length, 2);
+  assert.match(goto[0]!.textContent!, /a\.py:3/);
+  assert.equal(goto[0]!.disabled, false);
+  goto[0]!.click();
+  assert.deepEqual(emitted.goto, [[0]]);
+});
+
+test("the entry of a file that is not in the diff cannot be clicked, and its title says why", async () => {
+  const { findAll, emitted } = await mount(ChangeQueue, { queue: QUEUE, present });
+  const gone = findAll("[data-test=card-queued-goto]")[1] as HTMLButtonElement;
+  assert.equal(gone.disabled, true);
+  assert.match(gone.title, /plus dans le diff/);
+  gone.click();
+  assert.equal(emitted.goto, undefined);
+});
+
+test("with no way to tell, every entry can be clicked", async () => {
+  const { findAll } = await mount(ChangeQueue, { queue: QUEUE });
+  assert.deepEqual((findAll("[data-test=card-queued-goto]") as HTMLButtonElement[]).map((b) => b.disabled), [false, false]);
+});
+
+test("modifying and removing still work beside the button", async () => {
+  const { findAll, find, emitted, set } = await mount(ChangeQueue, { queue: QUEUE, present });
+  (findAll("[data-test=card-queued-discard]")[1] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.discard, [[1]]);
+  (findAll("[data-test=card-queued-edit]")[0] as HTMLButtonElement).click();
+  await set({});
+  const ta = find("[data-test=card-queued] textarea") as HTMLTextAreaElement;
+  ta.value = "uno";
+  ta.dispatchEvent(new Event("input"));
+  await set({});
+  (find("[data-test=card-queued-save]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.amend?.[0]?.slice(0, 2), [0, "uno"]);
+});

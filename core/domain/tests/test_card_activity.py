@@ -583,6 +583,40 @@ def test_a_cards_diff_is_what_its_branch_changed_in_numbered_rows(act):
     assert not files["keep.txt"].truncated
 
 
+NATURES = {
+    "core/a.py": "source",
+    "core/console/A.vue": "source",
+    "tests/test_a.py": "test",
+    "e2e/run.mjs": "test",
+    "c.spec.ts": "test",
+    "foo_test.go": "test",
+    "core/console/test/mount.ts": "source",
+    "tests/fixtures/x.json": "config",
+    "uv.lock": "generated",
+    "core/console/pnpm-lock.yaml": "generated",
+    "app/gateway.gen.ts": "generated",
+    "dist/app.js": "generated",
+    ".gitignore": "config",
+    "pyproject.toml": "config",
+    "docs/a.md": "docs",
+    "README.md": "docs",
+}
+
+
+def test_a_changed_file_says_its_nature_by_its_path(act):
+    c = new(act)
+    repo = act.folder.parent
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "keep.txt").write_text("a\n")
+    _git(repo, "add", "."), _git(repo, "commit", "-qm", "base")
+    (
+        _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD"),
+        _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
+    )
+    branched(repo, c, dict.fromkeys(NATURES, "x\n"))
+    assert {f.path: f.nature for f in act.cards.diff(c).files} == NATURES
+
+
 APP_API = (
     ACT + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"\n'
 )

@@ -2,13 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { CHANGES, SOURCE } from "../../../test/fixtures.ts";
+import { cardDiffContents } from "../../utils/cardDiffContents.ts";
 import Changes from "./Changes.vue";
 
 test("the files are stacked on the left, the diff of the open one is on the right with no unfolding, and no session or run is named", async () => {
   const { findAll, find } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   const files = findAll("[data-test=card-change]");
   assert.equal(files.length, 2);
-  assert.match(files[0]!.textContent!, /tri\.py.*core.*\+1.*−1/);
+  assert.match(files[0]!.textContent!, /core.*tri\.py.*\+1.*−1/);
   assert.match(files[1]!.textContent!, /notes\.md.*\+2.*−0/);
   assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /run \d|card-1|aide/);
   assert.equal(files[0]!.getAttribute("aria-current"), "true");   // the first by default
@@ -162,6 +163,31 @@ test("a queued comment is reworded with its files: they are the field's, and go 
   assert.deepEqual(emitted.amend, [[0, "un", [photo]]]);
 });
 
+test("the head says the total over every repository, then the selector and the filter, which ask the reading", async () => {
+  const api = { ...SOURCE, repository: "api" };
+  const files = [CHANGES[0]!, { ...CHANGES[1]!, path: "api/notes.md", repository: "api", added: 5 }];
+  const { find, findAll, emitted, set } = await mount(Changes, { files, sources: [SOURCE, api] });
+  assert.match(find("[data-test=card-summary-total]")!.textContent!, /2 fichiers.*\+6.*−1/);
+  assert.deepEqual([...findAll(".segmented button")].map((b) => b.textContent), ["Module", "Nature", "Dossier"]);
+  assert.equal(find(".segmented [aria-pressed=true]")!.textContent, "Module");
+  (findAll(".segmented button")[1] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.act, [[{ by: "nature" }]]);
+  const input = find("[data-test=card-summary-filter]") as HTMLInputElement;
+  input.value = "tri";
+  input.dispatchEvent(new Event("input"));
+  await set({});
+  assert.deepEqual(emitted.act!.at(-1), [{ filter: "tri" }]);
+});
+
+test("a filter that empties every group says so, with the way to clear it", async () => {
+  const contents = cardDiffContents(CHANGES, [SOURCE], { by: "module", filter: "zzz", toggled: new Set(), queue: [], seen: () => false });
+  const { find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE], reading: { contents, by: "module", filter: "zzz" } });
+  assert.match(find("[data-test=card-summary-none]")!.textContent!, /Aucun fichier ne correspond/);
+  assert.equal(find("[data-test=card-change]"), null);
+  (find("[data-test=card-summary-clear]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.act, [[{ filter: "" }]]);
+});
+
 test("a group per repository, each under its own head, its files below it", async () => {
   const api = { ...SOURCE, repository: "api", base: "origin/main", head: "fix/4575" };
   const files = [CHANGES[0]!, { ...CHANGES[1]!, path: "api/notes.md", repository: "api" }];
@@ -185,4 +211,41 @@ test("with files shown, nothing says there is nothing to compare, even when anot
   const { find } = await mount(Changes, { files: CHANGES, sources: [SOURCE, lost] });
   assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
   assert.ok(find("[data-test=card-diff]"));
+});
+
+test("the head counts the files seen over all of them, with no filter nor fold, and is marked done when all are", async () => {
+  const seen = (c: { path: string }) => c.path === "notes.md";
+  const reading = (filter: string) => ({ contents: cardDiffContents(CHANGES, [SOURCE], { by: "module", filter, toggled: new Set(), queue: [], seen }), by: "module" as const, filter });
+  const part = await mount(Changes, { files: CHANGES, sources: [SOURCE], reading: reading("tri") });
+  assert.equal(part.find("[data-test=card-summary-seen]")!.textContent!.trim(), "1/2", "the filter leaves the count whole");
+  assert.equal(part.find("[data-test=card-summary-seen]")!.hasAttribute("data-done"), false);
+  const all = await mount(Changes, { files: CHANGES, sources: [SOURCE], reading: { ...reading(""), contents: cardDiffContents(CHANGES, [SOURCE], { by: "module", filter: "", toggled: new Set(), queue: [], seen: () => true }) } });
+  assert.equal(all.find("[data-test=card-summary-seen]")!.hasAttribute("data-done"), true);
+});
+
+test("the foot of the diff marks the open file seen and goes on, naming the next unseen file; the mark of the head asks the same turn-over", async () => {
+  const { find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
+  assert.match(find("[data-test=card-diff-next]")!.textContent!, /Vu → suivant/);
+  assert.match(find("[data-test=card-diff-foot]")!.textContent!, /notes\.md/);
+  (find("[data-test=card-diff-next]") as HTMLButtonElement).click();
+  (find("[data-test=card-diff-seen]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.act, [[{ move: { unseen: true } }], [{ seen: "core/tri.py", on: true }]]);
+});
+
+test("the head of the diff says the open file's rank in the order shown, a dash when the filter hides it", async () => {
+  const contents = (filter: string) => cardDiffContents(CHANGES, [SOURCE], { by: "module", filter, toggled: new Set(), queue: [], seen: () => false });
+  const rank = (m: { find: (s: string) => Element | null }) => m.find("[data-test=card-diff-rank]")!.textContent!.trim();
+  const all = await mount(Changes, { files: CHANGES, sources: [SOURCE], selected: CHANGES[1], reading: { contents: contents(""), by: "module", filter: "" } });
+  assert.equal(rank(all), "2/2");
+  const hidden = await mount(Changes, { files: CHANGES, sources: [SOURCE], selected: CHANGES[1], reading: { contents: contents("tri"), by: "module", filter: "tri" } });
+  assert.equal(rank(hidden), "–/1");
+});
+
+test("a click on the queue's entry asks to go to its comment; the entry of a file out of the diff cannot be clicked", async () => {
+  const queue = [{ path: "notes.md", line: 2, side: "new" as const, text: "un" }, { path: "gone.py", line: 4, side: "new" as const, text: "deux" }];
+  const { findAll, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE], queue });
+  const goto = findAll("[data-test=card-queued-goto]") as HTMLButtonElement[];
+  assert.deepEqual(goto.map((b) => b.disabled), [false, true]);
+  goto[0]!.click();
+  assert.deepEqual(emitted.act, [[{ move: { queued: 0 } }]]);
 });

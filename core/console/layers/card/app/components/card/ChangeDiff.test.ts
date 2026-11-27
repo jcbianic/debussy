@@ -6,7 +6,7 @@ import ChangeDiff from "./ChangeDiff.vue";
 
 const row = (kind: "hunk" | "add" | "del" | "ctx", old: number | null, nw: number | null, text = `l${old ?? ""}${nw ?? ""}`) => ({ kind, old, new: nw, text });
 // rows: 0 hunk, 1 ctx 4, 2 del 5, 3 add 5, 4 add 6, 5 add 7, 6 ctx 8/9, 7 add 11 (the line 10 is not in the diff)
-const FILE: CardChange = { path: "core/tri.py", kind: "edit", added: 4, removed: 1, truncated: false, comments: [], repository: "app", rows: [
+const FILE: CardChange = { path: "core/tri.py", nature: "source", kind: "edit", added: 4, removed: 1, truncated: false, comments: [], repository: "app", rows: [
   row("hunk", null, null, "@@ -4,5 +4,8 @@"), row("ctx", 4, 4), row("del", 5, null), row("add", null, 5), row("add", null, 6), row("add", null, 7), row("ctx", 8, 9), row("add", null, 11),
 ] };
 const sent = (more: Partial<CardDiffComment> = {}): CardDiffComment => ({ text: "Pourquoi ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 5, end_line: 7, side: "new", anchor: "l5\nl6\nl7", outdated: false, ...more });
@@ -217,5 +217,114 @@ test("another file starts from nothing", async () => {
   assert.equal(findAll("[data-test=card-composer]").length, 0);
   await click(plus(findAll, 3), true);   // the last « + » of the other file does not count
   assert.deepEqual(marked(findAll), [3]);
+  unmount();
+});
+
+test("the head carries the mark of the file, which asks to turn it over", async () => {
+  const on = await mount(ChangeDiff, { file: FILE, seen: true });
+  const mark = on.find("[data-test=card-diff-seen]") as HTMLButtonElement;
+  assert.equal(mark.getAttribute("aria-checked"), "true");
+  mark.click();
+  assert.deepEqual(on.emitted.act, [[{ seen: "core/tri.py", on: false }]]);
+  const off = await mount(ChangeDiff, { file: FILE });
+  assert.equal(off.find("[data-test=card-diff-seen]")!.getAttribute("aria-checked"), "false");
+});
+
+test("the foot of an unseen file offers « Vu → suivant » or « Vu » when none is left, and emits its act; a seen file has none", async () => {
+  const next = await mount(ChangeDiff, { file: FILE, next: { ...FILE, path: "core/b.py" } });
+  assert.match(next.find("[data-test=card-diff-next]")!.textContent!, /Vu → suivant/);
+  (next.find("[data-test=card-diff-next]") as HTMLButtonElement).click();
+  assert.deepEqual(next.emitted.act, [[{ move: { unseen: true } }]]);
+  const last = await mount(ChangeDiff, { file: FILE });
+  assert.doesNotMatch(last.find("[data-test=card-diff-next]")!.textContent!, /suivant/);
+  const seen = await mount(ChangeDiff, { file: FILE, seen: true });
+  assert.equal(seen.find("[data-test=card-diff-next]"), null);
+});
+
+// The browser's observer, reduced to what the diff asks of it: what it watches and the entries it is told of (the hunks' band, then the end of the file's).
+type Entry = { target: Element; isIntersecting: boolean; boundingClientRect: { top: number } };
+const observers: FakeObserver[] = [];
+class FakeObserver {
+  observed: Element[] = [];
+  notify: (entries: Entry[]) => void;
+  constructor(notify: (entries: Entry[]) => void) { this.notify = notify; observers.push(this); }
+  observe(el: Element) { this.observed.push(el); }
+  disconnect() { /* nothing is kept */ }
+}
+const watching = () => { observers.length = 0; (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver; };
+const unwatching = () => { delete (globalThis as Record<string, unknown>).IntersectionObserver; };
+// rows: 0 hunk, 1 ctx, 2 add, 3 hunk, 4 add, 5 hunk, 6 add
+const HUNKS: CardChange = { ...FILE, rows: [row("hunk", null, null, "@@ -1,2 +1,3 @@"), row("ctx", 1, 1), row("add", null, 2), row("hunk", null, null, "@@ -9,1 +10,2 @@"), row("add", null, 10), row("hunk", null, null, "@@ -20,1 +22,2 @@"), row("add", null, 22)] };
+const at = (target: Element, isIntersecting: boolean, top: number): Entry => ({ target, isIntersecting, boundingClientRect: { top } });
+
+test("the head says the hunk being read and the file's rank in the order shown, and lights the hunk's head as the page scrolls", async () => {
+  watching();
+  try {
+    const { find, findAll, emitted, unmount } = await mount(ChangeDiff, { file: HUNKS, rank: { at: 1, of: 3 } });
+    assert.match(find("[data-test=card-diff-hunk]")!.textContent!, /1\/3/);
+    assert.match(find("[data-test=card-diff-rank]")!.textContent!, /2\/3/);
+    const hunks = findAll("[data-kind=hunk]");
+    assert.deepEqual(observers[0]!.observed, hunks, "the hunks' heads are watched, and nothing else");
+    assert.deepEqual(findAll("[data-current]"), [hunks[0]]);
+    observers[0]!.notify([at(hunks[1]!, true, 80)]);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(find("[data-test=card-diff-hunk]")!.textContent!, /2\/3/);
+    assert.deepEqual(findAll("[data-current]"), [hunks[1]]);
+    assert.deepEqual(emitted.act, [[{ here: { hunk: 1, past: false, end: false } }]]);
+    observers[0]!.notify([at(hunks[1]!, false, -20)]);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(emitted.act!.at(-1), [{ here: { hunk: 1, past: true, end: false } }]);
+    observers[1]!.notify([at(observers[1]!.observed[0]!, true, 600)]);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(emitted.act!.at(-1), [{ here: { hunk: 2, past: false, end: true } }]);
+    unmount();
+  } finally { unwatching(); }
+});
+
+test("a file with no hunk says a dash, and a file the filter hides says its rank is unknown", async () => {
+  const none = await mount(ChangeDiff, { file: { ...FILE, rows: [] }, rank: { at: -1, of: 3 } });
+  assert.match(none.find("[data-test=card-diff-hunk]")!.textContent!, /–/);
+  assert.match(none.find("[data-test=card-diff-rank]")!.textContent!, /–\/3/);
+  assert.deepEqual(none.findAll("[data-current]"), []);
+  none.unmount();
+  const alone = await mount(ChangeDiff, { file: FILE });
+  assert.equal(alone.find("[data-test=card-diff-rank]"), null, "no rank given, none drawn");
+  alone.unmount();
+});
+
+test("the focus brings its row under the head, each time its sequence number changes, and a row of another file nothing", async () => {
+  const brought: Element[] = [];
+  const proto = Element.prototype as unknown as { scrollIntoView?: (o?: unknown) => void };
+  const before = proto.scrollIntoView;
+  proto.scrollIntoView = function (this: Element) { brought.push(this); };
+  try {
+    const { findAll, set, unmount } = await mount(ChangeDiff, { file: HUNKS, focus: null });
+    assert.deepEqual(brought, []);
+    await set({ focus: { path: "core/tri.py", row: 3, seq: 1, flash: null } });
+    assert.deepEqual(brought, [findAll("[data-test=card-row]")[3]]);
+    await set({ focus: { path: "core/tri.py", row: 3, seq: 1, flash: null } });
+    assert.equal(brought.length, 1, "the same sequence number: nothing again");
+    await set({ focus: { path: "core/tri.py", row: 3, seq: 2, flash: null } });
+    assert.equal(brought.length, 2);
+    await set({ focus: { path: "elsewhere.py", row: 0, seq: 3, flash: null } });
+    assert.equal(brought.length, 2);
+    unmount();
+  } finally { proto.scrollIntoView = before; }
+});
+
+test("the range a comment was reached on is lit with its notes, once: only the file the focus is for, and only when it names a range", async () => {
+  const queued = [{ path: "core/tri.py", line: 1, end_line: 2, side: "new" as const, text: "ici" }, { path: "core/tri.py", line: 10, side: "new" as const, text: "là" }];
+  const { findAll, find, set, unmount } = await mount(ChangeDiff, { file: HUNKS, queued, focus: null });
+  const lit = () => findAll("[data-test=card-row]").flatMap((r, i) => (r.hasAttribute("data-flash") ? [i] : []));
+  assert.deepEqual(lit(), []);
+  await set({ focus: { path: "core/tri.py", row: 1, seq: 1, flash: { line: 1, end_line: 2, side: "new" } } });
+  assert.deepEqual(lit(), [1, 2]);
+  const notes = findAll("[data-test=card-note-queued]");
+  assert.deepEqual(notes.map((n) => n.hasAttribute("data-flash")), [true, false], "the note of the range, not the other");
+  await set({ focus: { path: "core/tri.py", row: 3, seq: 2, flash: null } });
+  assert.deepEqual(lit(), []);
+  await set({ focus: { path: "elsewhere.py", row: 1, seq: 3, flash: { line: 1, end_line: 2, side: "new" } } });
+  assert.deepEqual(lit(), []);
+  assert.equal(find("[data-flash]"), null);
   unmount();
 });

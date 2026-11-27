@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom, cardDiffGroups, cardDiffWarned } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom, cardDiffWarned } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -1296,14 +1296,44 @@ test("a wide zone opens at 100 %, a small one at the zoom that makes it about 70
 
 const SOURCE = { repository: "app", clone: "/c/app", head: "card-7", base: "origin/HEAD", source: "default" as const, missing: "" as const, missing_from: "" as const, looked: [], files: 0, added: 0, removed: 0 };
 
-test("the diff's files are grouped by repository in the order of the sources, a source with no file keeping its group", () => {
-  const file = (path: string, repository: string) => ({ path, repository }) as never;
-  const groups = cardDiffGroups([file("a.py", "app"), file("api/x.py", "api"), file("b.py", "app")], [{ ...SOURCE, repository: "api" }, SOURCE, { ...SOURCE, repository: "empty" }]);
-  assert.deepEqual(groups.map((g) => [g.source.repository, g.files.map((f) => f.path)]), [["api", ["api/x.py"]], ["app", ["a.py", "b.py"]], ["empty", []]]);
-});
-
 test("the diff's warning counts the repositories without a base or a clone, never one without a head", () => {
   assert.equal(cardDiffWarned([]), 0);
   assert.equal(cardDiffWarned([SOURCE, { ...SOURCE, missing: "head" }]), 0);
   assert.equal(cardDiffWarned([{ ...SOURCE, missing: "base" }, { ...SOURCE, missing: "clone" }, { ...SOURCE, missing: "head" }, SOURCE]), 2);
+});
+
+test("v reads the file in the Diff: declared on the card, given an act only with the diff's acts, and the step apart", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.seen")?.keys, ["v"]);
+  assert.equal(cardActs()["card.diff.seen"], undefined);
+  assert.equal(cardActs({ step: () => {} })["card.diff.seen"], undefined);
+  const seen = () => {};
+  assert.equal(cardActs({ seen })["card.diff.seen"], seen);
+  assert.equal(cardActs({ seen })["card.diff.next"], undefined);
+  const steps: number[] = [];
+  cardActs({ step: (by) => steps.push(by) })["card.diff.previous"]?.();
+  assert.deepEqual(steps, [-1]);
+});
+
+test("J and K bring the next and the previous hunk of the Diff: declared on the card, given an act only with the diff's hunk act", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.hunkNext")?.keys, ["shift+j"]);
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.hunkPrevious")?.keys, ["shift+k"]);
+  assert.equal(cardActs()["card.diff.hunkNext"], undefined);
+  assert.equal(cardActs({ step: () => {} })["card.diff.hunkPrevious"], undefined);
+  const moves: number[] = [];
+  const acts = cardActs({ hunk: (by) => moves.push(by) });
+  acts["card.diff.hunkNext"]?.();
+  acts["card.diff.hunkPrevious"]?.();
+  assert.deepEqual(moves, [1, -1]);
+});
+
+test("m and M go to the next and the previous comment of the Diff: declared on the card, given an act only with the diff's note act", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.noteNext")?.keys, ["m"]);
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.notePrevious")?.keys, ["shift+m"]);
+  assert.equal(cardActs()["card.diff.noteNext"], undefined);
+  assert.equal(cardActs({ hunk: () => {} })["card.diff.notePrevious"], undefined);
+  const moves: number[] = [];
+  const acts = cardActs({ note: (by) => moves.push(by) });
+  acts["card.diff.noteNext"]?.();
+  acts["card.diff.notePrevious"]?.();
+  assert.deepEqual(moves, [1, -1]);
 });

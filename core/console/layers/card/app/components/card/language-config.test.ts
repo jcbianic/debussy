@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
-import { AWAITED, CHANGES, DEMO, GROUPS, WAITING } from "../../../test/fixtures.ts";
+import { AWAITED, CHANGES, DEMO, GROUPS, SOURCE, WAITING } from "../../../test/fixtures.ts";
+import { cardDiffContents } from "../../utils/cardDiffContents.ts";
 import ChangeFiles from "./ChangeFiles.vue";
 import ChangeQueue from "./ChangeQueue.vue";
 import Course from "./Course.vue";
@@ -85,7 +86,9 @@ test("the review's queue and its files count the comments in English, at 0, 1 an
     assert.match(text(none.find, ".card-review-queue__none"), /No comment queued\. Nothing is sent until you click “Send the batch”\./);
     const two = await mount(ChangeQueue, { queue: [comment("a"), comment("b")], sending: true });
     assert.equal(text(two.find, "[data-test=card-queue-send]"), "Sending…");
-    const pending = (n: number) => mount(ChangeFiles, { files: CHANGES, selected: CHANGES[0], pending: { "core/tri.py": n } });
+    const pending = (n: number) => mount(ChangeFiles, {
+      groups: cardDiffContents(CHANGES, [SOURCE], { by: "module", filter: "", toggled: new Set(), seen: () => false, queue: Array.from({ length: n }, () => comment("q")) }).sections[0]!.groups, by: "module", selected: CHANGES[0],
+    });
     assert.equal((await pending(1)).find("[data-test=card-change-pending]")!.getAttribute("title"), "1 comment queued");
     assert.equal((await pending(2)).find("[data-test=card-change-pending]")!.getAttribute("title"), "2 comments queued");
   });

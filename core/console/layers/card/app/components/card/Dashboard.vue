@@ -3,6 +3,8 @@
 // open (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the measure, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
+import type { CardDiffBy, CardDiffContents } from "../../utils/cardDiffContents";
+import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardChange, CardChoice, CardDiffSource, CardDetail, CardFeedbackItem, CardForYouEntry, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
@@ -18,7 +20,7 @@ const props = defineProps<{
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; feedbackCount?: number; feedbackItems?: readonly CardFeedbackItem[]; feedbackTo?: string; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
-  changes?: readonly CardChange[] | null; changesSources?: readonly CardDiffSource[] | null; changesFile?: CardChange | null; changesBusy?: boolean; changesFailure?: string;
+  changes?: readonly CardChange[] | null; changesReading?: { contents: CardDiffContents; by: CardDiffBy; filter: string; focus?: CardDiffFocus | null }; changesSources?: readonly CardDiffSource[] | null; changesFile?: CardChange | null; changesBusy?: boolean; changesFailure?: string;
   review?: readonly CardReviewComment[]; reviewing?: boolean; reviewFailure?: string;
   forYou?: readonly CardForYouEntry[]; newPieces?: readonly string[];   // « À toi » and the pieces new, which the page reads from the browser
 }>();
@@ -37,7 +39,7 @@ const joined = defineModel<string | null>("joined", { default: null });
 const joinMessage = defineModel<string>("joinMessage", { default: "" });
 const joinFiles = defineModel<File[]>("joinFiles", { default: () => [] });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ reread: []; want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; sendFeedback: [summary: string]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; joinTell: []; tidy: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
+const emit = defineEmits<{ reread: []; want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; sendFeedback: [summary: string]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; joinTell: []; tidy: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; diffAct: [a: CardDiffAct]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
 // The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const TALK_VIEWS = computed(() => [
@@ -222,9 +224,9 @@ watch(() => props.detail.card.id, () => { early.value = false; });
             <h2>{{ t("card.tabs.diff") }}</h2>
             <small>{{ t("card.panel.diffHint") }}</small>
           </header>
-          <CardChanges :files="changes ?? null" :sources="changesSources ?? []" :selected="changesFile" :busy="changesBusy" :failure="changesFailure"
+          <CardChanges :files="changes ?? null" :sources="changesSources ?? []" :reading="changesReading" :selected="changesFile" :busy="changesBusy" :failure="changesFailure"
             :queue="review" :sending="reviewing" :send-failure="reviewFailure"
-            @reread="emit('reread')" @select="(k) => emit('file', k)" @comment="(c) => emit('review', c)" @send="emit('sendReview')" @discard="(i) => emit('discardReview', i)" @amend="(i, t, f) => emit('amendReview', i, t, f)"
+            @reread="emit('reread')" @select="(k) => emit('file', k)" @act="(a) => emit('diffAct', a)" @comment="(c) => emit('review', c)" @send="emit('sendReview')" @discard="(i) => emit('discardReview', i)" @amend="(i, t, f) => emit('amendReview', i, t, f)"
           />
         </template>
         <template v-else-if="tab === CARD_METRICS_TAB">

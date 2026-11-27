@@ -4,6 +4,7 @@ journal's line `measured` keeps and says. The same tree always gives the same fi
 
     measure(tree)   a `Measure`: the commit, whether the tree is dirty, its base, the files touched (`Touched`) and the lines by kind
     kind_of(path)   `source`, `test`, or empty (docs, lockfiles, configuration: not measured), by one rule for every language
+    nature_of(path) `source`, `test`, `config`, `docs` or `generated`, by the path alone (the diff's grouping; a test is `kind_of`'s)
     grown(m)        the files above the p95 of their kind that the card makes grow (the card's reading of the concentration)
     read_report(text)   the report of named numbers a repository's step wrote (`name -> number`), read without knowing any tool's format: what
                         is no finite number is ignored, and a text that is no flat JSON object is unreadable
@@ -82,11 +83,36 @@ class Measure:
     hot_share: float = 0.0  # their share of the weight of every file the window touched
 
 
-def kind_of(path: str) -> str:
+def _is_test(path: str) -> bool:
     *folders, name = path.split("/")
-    if posixpath.splitext(name)[1] not in CODE:
+    return bool(TEST_FOLDERS & set(folders)) or any(fnmatch.fnmatchcase(name, g) for g in TEST_NAMES)
+
+
+def kind_of(path: str) -> str:
+    if posixpath.splitext(path)[1] not in CODE:
         return ""
-    return "test" if TEST_FOLDERS & set(folders) or any(fnmatch.fnmatchcase(name, g) for g in TEST_NAMES) else "source"
+    return "test" if _is_test(path) else "source"
+
+
+type Nature = Literal["source", "test", "config", "docs", "generated"]
+GENERATED = ("*.lock", "*-lock.yaml", "*-lock.json", "*.min.*", "*.gen.*")
+GENERATED_FOLDERS = frozenset({"dist", ".nuxt"})
+CONFIG = ("*.json", "*.yaml", "*.yml", "*.toml", "*.ini", "*.cfg")
+
+
+def nature_of(path: str) -> Nature:
+    """What a changed file is for the reader of a diff: generated, test (the rule `kind_of` applies), docs, configuration, else source.
+    The first that matches wins, by the path alone."""
+    *folders, name = path.split("/")
+    if GENERATED_FOLDERS & set(folders) or any(fnmatch.fnmatchcase(name, g) for g in GENERATED):
+        return "generated"
+    if _is_test(path) and (posixpath.splitext(name)[1] in CODE or not any(fnmatch.fnmatchcase(name, g) for g in CONFIG)):
+        return "test"
+    if name.endswith(".md") or "docs" in folders:
+        return "docs"
+    if any(fnmatch.fnmatchcase(name, g) for g in CONFIG) or name.startswith("."):
+        return "config"
+    return "source"
 
 
 def _concentration(sizes: list[int]) -> tuple[int, float]:
