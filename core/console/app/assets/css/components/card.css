@@ -202,6 +202,11 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
      covers it. Under 901 px the page scrolls and the foot sticks to the window's bottom (below). */
   @media (min-width: 901px) {
     .card-dash[data-fill] > .card-foot { position: static; margin-top: 0; }
+    /* The Diff's panel scrolls by itself, already under the header: what sticks in it sticks at its top edge, not 108px down it (card 201). */
+    .card-split[data-fill]:not([data-talk]) .card-panel .card-diff__head { top: 0; }
+  }
+  @media (min-width: 1101px) {
+    .card-split[data-fill]:not([data-talk]) .card-panel .card-changes__side { top: 0; max-height: calc(100dvh - var(--sk-dock-compact) - 32px); }
   }
   @media (max-width: 900px) {
     .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); }
