@@ -56,7 +56,7 @@ test("an address naming a version the agent never had falls back to the list", a
 test("each row of the list ends on a chevron that says it opens, with no label in the header", async () => {
   const { find, findAll } = await mount(Versions, { versions: both, open: null, at: detail.at });
   const rows = findAll("[data-test=agent-version]");
-  for (const row of rows) assert.ok(row.querySelector("td:last-child [data-test=version-open]"), "a chevron ends the row");
+  for (const row of rows) assert.ok(row.querySelector("td:last-child button[data-test=version-open][aria-label]"), "a chevron ends the row, a button that says what it opens");
   assert.equal(find("thead th:last-child")!.textContent!.trim(), "");
   assert.equal(findAll("[data-test=version-open]").length, rows.length);
 });

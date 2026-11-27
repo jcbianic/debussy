@@ -93,6 +93,7 @@
       "disallowed": "Never allowed",
       "none": "none",
       "all": "all",
+      "open": "Open v{n}",
       "changes": "What changed since the previous version",
       "first": "First version: nothing before it.",
       "unchanged": "Nothing changed.",

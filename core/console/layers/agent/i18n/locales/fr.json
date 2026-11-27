@@ -93,6 +93,7 @@
       "disallowed": "Jamais permis",
       "none": "aucun",
       "all": "tous",
+      "open": "Ouvrir v{n}",
       "changes": "Ce qui a changé depuis la version précédente",
       "first": "Première version : rien avant elle.",
       "unchanged": "Rien n'a changé.",

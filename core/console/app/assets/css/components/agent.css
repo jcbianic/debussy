@@ -314,8 +314,12 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-skill-screen__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 
 /* The versions' list: a row opens its version; its chevron ends it, and the row lights up under the pointer. */
-.agent-versions tbody tr:hover td { background: var(--sk-surface); }
-.agent-versions .agent-version__open { width: 1%; text-align: right; color: var(--sk-ink2); }
+.agent-version__id { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.agent-versions .agent-version__open { width: 1%; padding-left: 0; }
+.agent-version__go { display: inline-flex; padding: 4px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; transition: color .14s, transform .14s; }
+.agent-versions tbody tr:hover .agent-version__go, .agent-version__go:focus-visible { color: var(--sk-ink); transform: translateX(2px); }
+@media (max-width: 640px) { .agent-versions .agent-version__since { display: none; } }   /* a small screen keeps the figures in view */
+
 .version-content { display: flex; flex-direction: column; gap: 12px; margin: 12px 0; }
 .version-content__perms { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
 .version-content__perms dt { color: var(--sk-ink2); }
