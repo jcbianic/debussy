@@ -1,4 +1,6 @@
+import { appendFileSync, mkdirSync } from "node:fs";
 import { createServer } from "node:net";
+import { join } from "node:path";
 
 // The environment the e2e hands to `debussy start`: the shell's, less what ties Debussy to another checkout or instance (`DEBUSSY_*`, a session's, and `VIRTUAL_ENV`).
 export function cleanEnv(shell) {
@@ -58,4 +60,21 @@ export function onKilled(teardown) {
       tidying.then(() => process.exit(128 + n));
     });
   }
+}
+
+const toml = (text) => JSON.stringify(String(text));   // a JSON string is a TOML basic string
+
+/**
+ * A capture of the journey for the card's demo: `<key>-<side>[-<config>].png` in `$E2E_SHOTS`, and its `[[shots]]` entry in `manifeste.toml` there.
+ * It does nothing without `E2E_SHOTS`. It never writes a `commit`: Debussy reads it from the tree it ran on.
+ */
+export async function demoShot(page, { key, side, description, expect, config }) {
+  const dir = process.env.E2E_SHOTS;
+  if (!dir) return;
+  const file = `${key}-${side}${config ? `-${config}` : ""}.png`;
+  mkdirSync(dir, { recursive: true });
+  await page.screenshot({ path: join(dir, file) });
+  const fields = { file, key, side, description, expect, config };
+  const lines = Object.entries(fields).filter(([, v]) => v).map(([k, v]) => `${k} = ${toml(v)}`);
+  appendFileSync(join(dir, "manifeste.toml"), `[[shots]]\n${lines.join("\n")}\n\n`);
 }
