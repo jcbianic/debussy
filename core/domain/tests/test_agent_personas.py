@@ -68,7 +68,7 @@ def test_an_agent_without_persona_is_named_by_its_title_then_its_template_then_u
     bare = agent(world, "")
     assert world.assignments.agent_names([titled, templated, bare]) == {titled: "Chef", templated: "hr", bare: "agent sans nom"}
     assert world.assignments.persona(f"assignment:{launch_id(world, bare)}").has_face is False
-    instructions = launch(world, bare, "b-1", "ticket:2").kit.instructions
+    instructions = launch(world, bare, "b-1", "ticket:2").kit.prompt()
     assert "Tu t'appelles" not in instructions and "Rigoureuse" not in instructions
 
 
@@ -106,7 +106,7 @@ def test_a_double_written_by_hand_is_signalled_and_both_agents_launch(world):
     persona(world, "farrenc", FARRENC)
     cast(world, **{one: "farrenc", two: "farrenc"})
     for n, id in enumerate((one, two)):
-        assert "Tu t'appelles Farrenc." in launch(world, id, f"d-{n}", f"ticket:{n}").kit.instructions
+        assert "Tu t'appelles Farrenc." in launch(world, id, f"d-{n}", f"ticket:{n}").kit.prompt()
     assert world.assignments.miscast().doubles == ["farrenc"]
 
 

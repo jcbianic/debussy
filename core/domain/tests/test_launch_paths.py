@@ -30,8 +30,8 @@ def lead(world):
 
 
 def given(launch):
-    """What a launch gives the run as the agent's text: the Kit's persona and instructions (199-4 moves this to `kit.prompt()`)."""
-    return launch.kit.instructions
+    """What a launch gives the run as the agent's text: the Kit's persona and instructions, joined."""
+    return launch.kit.prompt()
 
 
 def tell(world, text="Commence.", birth=LEAD, name="lead-7"):

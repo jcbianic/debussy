@@ -192,7 +192,7 @@ class VibeLocal:
 
     def _profile(self, kit: Kit) -> str:
         """The profile of the kit's instructions and skills, written once for what it holds; its name, or "" when the kit has neither."""
-        instructions = kit.instructions
+        instructions = kit.prompt()
         if kit.isolated and kit.context_file:  # Vibe reads no CLAUDE.md: the repository's context goes in as instructions
             context = Path(kit.context_file).read_text()
             instructions = f"{instructions}\n\n{context}" if instructions else context

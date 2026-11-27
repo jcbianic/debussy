@@ -107,7 +107,8 @@ def test_an_agent_is_given_to_a_session_as_a_kit_in_no_harness_s_words():
     kit = agent.kit(persona=Persona("ravel", "Ravel", "imagery/ravel.png", "Précis, bref."))
     assert kit == Kit(
         agent="lead",
-        instructions="Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes.",
+        persona="Tu t'appelles Ravel.\nPrécis, bref.",
+        instructions="Tu mènes.",
         tools=("Bash(debussy *)", "Read"),
         denied=("WebFetch",),
         skills=("tdd", "pr"),
@@ -278,15 +279,15 @@ def test_title_and_description_make_neither_prompt_nor_kit_nor_version():
 
     base = parse_agent("lead", {"instructions": "Tu mènes."}, "x")
     other = parse_agent("lead", {"instructions": "Tu mènes.", "title": "Lead", "description": "Mène.\nVite."}, "x")
-    assert (base.prompt(), base.kit()) == (other.prompt(), other.kit())
+    assert (base.persona_text(), base.kit()) == (other.persona_text(), other.kit())
     assert fingerprint(base.kept()) == fingerprint(other.kept())
     assert changed(base.kept(), other.kept()) == []
 
 
 def test_the_former_block_names_no_word_and_a_persona_of_the_day_says_its_prompt():
     ravel = Persona("ravel", "Ravel", None, "Précis.")
-    assert Agent("lead", instructions="Tu mènes.").prompt(ravel) == "Tu t'appelles Ravel.\nPrécis.\n\nTu mènes."
-    assert Agent("lead", instructions="Tu mènes.").prompt() == "Tu mènes."
+    assert Agent("lead", instructions="Tu mènes.").kit(persona=ravel).prompt() == "Tu t'appelles Ravel.\nPrécis.\n\nTu mènes."
+    assert Agent("lead", instructions="Tu mènes.").kit().prompt() == "Tu mènes."
 
 
 def test_an_agent_that_writes_no_tools_has_every_tool():

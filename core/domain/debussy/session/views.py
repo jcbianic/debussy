@@ -35,7 +35,8 @@ class Kit(BaseModel):
     """What a session is given to run on, in the words of no harness (ADR 0090, D3): the Agent brick works it out at each launch and
     each harness's adapter translates it. Tools are named as Claude Code names them (D4).
 
-    `agent`: its id. `instructions`: what the agent is, added to the harness's own. `tools`: the only tools it has, None for all (a
+    `agent`: its id. `persona`: who plays the agent, in Agent's words, kept apart so that it can be shown apart; each harness puts it before
+    `instructions` (`prompt`). `instructions`: what the agent is, added to the harness's own. `tools`: the only tools it has, None for all (a
     read-only agent's already folded by Agent). `denied`: the tools it never has, whole ones and patterns (`Bash(rm *)`) together.
     `skills`: the names of its skills, when it is not isolated (None: not said). `folders`: the skills installed on it, by name, each at
     its folder, when it is `isolated` (its own skills alone, the repository's out). `context_file`: the file the Agent brick wrote of the
@@ -44,6 +45,7 @@ class Kit(BaseModel):
     `{}`, strict with no server; the values of the variables are never in it."""
 
     agent: str = ""
+    persona: str = ""
     instructions: str = ""
     tools: tuple[str, ...] | None = None
     denied: tuple[str, ...] = ()
@@ -54,6 +56,10 @@ class Kit(BaseModel):
     model: str = ""
     effort: str = ""
     mcp: dict[str, McpServer] | None = None
+
+    def prompt(self) -> str:
+        """What the harness adds to its own instructions: the persona, then the instructions, a blank line between, empty parts left out."""
+        return "\n\n".join(x for x in (self.persona, self.instructions) if x)
 
 
 class Start(BaseModel):

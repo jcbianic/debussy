@@ -205,8 +205,8 @@ class ClaudeLocal:
             args += ["--agents", json.dumps({kit.agent: agent}, ensure_ascii=False), "--agent", kit.agent]
         if kit.mcp is not None:
             args += ["--mcp-config", str(self._servers(kit.mcp)), "--strict-mcp-config"]
-        if kit.instructions:
-            args += ["--append-system-prompt", kit.instructions]
+        if kit.prompt():
+            args += ["--append-system-prompt", kit.prompt()]
         if kit.isolated:
             args += ["--setting-sources", ""]
             if hooks := self._hooks():
