@@ -6041,6 +6041,7 @@ test("an agent's Skills tab by the keyboard: « / » searches, Enter opens the s
   for (const [name, description] of [["relecture", "Relire un texte"], ["tri", "Trier des fichiers"]]) {
     assert.equal(debussy("skills", "write", "--skill", name, "--description", description).status, 0);
   }
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
   await page.goto(`${BASE}/agents/${id}?view=skills`);
   await hydrated();
   await page.locator("[data-skill=relecture]").waitFor();
