@@ -979,7 +979,7 @@ def too_long(lines: list[str], *, prefix: str, limit: int) -> list[str]:
 
 def test_every_line_of_the_map_is_short():
     lines = (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()
-    assert not (long := too_long(lines, prefix="core/domain/", limit=MAP_LINE_MAX)), "\n".join(long)
+    assert not (long := too_long(lines, prefix="core/", limit=MAP_LINE_MAX)), "\n".join(long)
 
 
 def test_the_length_guard_bites():
@@ -988,7 +988,9 @@ def test_the_length_guard_bites():
     assert too_long([line + " " * 200], prefix="core/domain/", limit=200) == [
         f"core/domain/debussy/host/ is {len(line) + 200} characters, over 200"
     ]
-    assert too_long(["    core/cli/debussy_cli/    " + "x" * 300], prefix="core/domain/", limit=200) == []  # the edges' lines are T3's
+    edge = "    core/cli/debussy_cli/    " + "x" * 300
+    assert too_long([edge], prefix="core/", limit=200) == [f"core/cli/debussy_cli/ is {len(edge)} characters, over 200"]  # the edges' and the console's too
+    assert too_long(["    docs/adr/    " + "x" * 300], prefix="core/", limit=200) == []  # a line that is not the map's is not this guard's
 
 
 # Each package's docstring (`__init__.py`, read by `ast`, never imported) names every file of its folder, `__init__` aside: a file added
