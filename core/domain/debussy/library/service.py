@@ -276,7 +276,7 @@ class Declared:
             if (root := self.root(ref)) is None:
                 continue
             copy = self.copy(ref)
-            here = [Offer(f.name, ref, f.relative_to(copy).as_posix(), f) for f in found(root).values()]
+            here = [Offer(k.rsplit("/", 1)[-1], ref, f.relative_to(copy).as_posix(), f) for k, f in found(root).items()]
             out.extend(o for o in here if not first or o.name not in seen)
             seen.update(o.name for o in here)
         return out

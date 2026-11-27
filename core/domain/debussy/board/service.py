@@ -86,7 +86,7 @@ from debussy.agent import (
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
-from debussy.board.files import FOLDER, LIMIT, SUFFIX, BoardFiles, declared, offers
+from debussy.board.files import FOLDER, LIMIT, SUFFIX, BoardFiles, declared
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.rules import Rules, cycles
 from debussy.board.store import BoardStore
@@ -255,19 +255,17 @@ class Boards:
         """Every board the plugged libraries offer in `boards/`, pulled or not (a read of the copies, never polled)."""
         lib = self._library()
         found = []
-        for ref in lib.refs():
-            root = lib.root(ref)
-            for word, file in (offers(root) if root is not None else {}).items():
-                made = self._pulled(lib, ref, file.relative_to(lib.copy(ref)).as_posix())
-                found.append(
-                    BoardOffer(
-                        word=word,
-                        source=ref,
-                        state="pulled" if made else "to_pull",
-                        board=made.name if made else "",
-                        update=lib.moved(made) if made else "",
-                    )
+        for o in lib.offered():
+            made = self._pulled(lib, o.source, o.path)
+            found.append(
+                BoardOffer(
+                    word=o.name,
+                    source=o.source,
+                    state="pulled" if made else "to_pull",
+                    board=made.name if made else "",
+                    update=lib.moved(made) if made else "",
                 )
+            )
         return found
 
     def preview(self, word: str, source: str) -> BoardPreview:
@@ -340,14 +338,10 @@ class Boards:
     def _load(self, word: str, source: str) -> tuple[str, str, str, BoardPreview]:
         """(version, path, text, screen) of the board `word` of `source` at the version its copy holds."""
         lib = self._library()
-        refs = lib.refs()
-        if source not in refs:
-            raise not_found("NO_SOURCE", f"{source!r} n'est pas branchée ; les bibliothèques : {', '.join(refs) or 'aucune'}")
-        root = lib.root(source)
-        found = offers(root) if root is not None else {}
+        found = {o.name: o for o in lib.offered(source=source)}
         if word not in found:
             raise not_found("NO_BOARD", f"{source} n'offre pas de board {word!r} ; elle offre : {', '.join(found) or 'aucun'}")
-        path = found[word].relative_to(lib.copy(source)).as_posix()
+        path = found[word].path
         version, data = lib.blob(source, path, LIMIT)
         try:
             text = data.decode()
