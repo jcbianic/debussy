@@ -2,6 +2,8 @@
 finished card, the median time to deliver and the failure rate over 30 d, and the count of cards delivered, failed and under way.
 Through the interface, on an in-memory ledger, the clock held still by the test."""
 
+from typing import Any
+
 import pytest
 
 from debussy.board import SetCapacity, SetPause
@@ -193,7 +195,7 @@ POSTE = '[board]\nmodel = "poste"\nname = "Courrier"\n'
 FREE = Caller("session", "id-0099")  # a session no card owns
 
 
-def lines(w, now=NOW) -> dict[str, "object"]:
+def lines(w, now=NOW) -> dict[str, Any]:
     w.at = now
     found: BoardLines = w.cards.lines()
     return {b.board: b for b in found.boards}
