@@ -509,6 +509,27 @@ test("a conversation with an agent, answered by the fake claude, is a thread at 
   assert.match(await panel.locator("[data-test=thread-page]").getAttribute("href"), /^\/observability\/sessions\//);
 });
 
+test("`agent learn` makes a thread « apprentissage » on the Home, at its stage, with no emitted id and a page to lead to", EACH, async () => {
+  const id = agentNamed("Fil d'apprentissage");
+  const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Une mission pour apprendre." }) });
+  assert.ok(told.ok, `the agent has an assignment to learn from: ${told.status}`);
+  const learn = await gateway(`/agents/${id}/learn`, { method: "POST", headers: json, body: JSON.stringify({ among: "last", last: 5 }) });
+  assert.equal(learn.status, 201, "the learning card is born on the instance's own board");
+  const card = (await learn.json()).id;
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
+  await page.goto(BASE);
+  const row = page.locator(`[data-test=thread][data-key="card:${card}"]`);
+  await row.waitFor({ timeout: 30000 });
+  assert.equal(await row.locator("[data-test=thread-type]").getAttribute("title"), "Apprentissage");
+  assert.match(await row.locator("[data-test=thread-step]").innerText(), /Brouillon/, "its stage is the board's first state");
+  assert.match(await row.locator("[data-test=thread-step] .sr-only").innerText(), /Étape 1 sur \d+ : Brouillon/);
+  assert.equal((await row.innerText()).includes(id), false, "no emitted id in the row");
+  assert.equal(await page.locator(`[data-test=home-group-${SELF}]`).count(), 0, "its card is no group of « À traiter »");
+  await row.locator("[data-test=thread-open]").click();
+  await page.waitForURL(new RegExp(`/cards/${card}$`));
+});
+
 test("the index is empty at first, with the shell of the V2: sidebar and header", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.getByText("Aucune session.").waitFor();
