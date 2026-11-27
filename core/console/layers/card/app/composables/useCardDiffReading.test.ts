@@ -194,3 +194,66 @@ test("a file step or a choice brings the file to its top, and K from the head of
   assert.deepEqual(result.focus.value, { path: "core/tri.py", row: 4, seq: 3, flash: null });
   await unmount();
 });
+
+// Comments: tri.py has a sent one on line 5, notes.md a queued one on line 2, and the lock file (folded, generated) a queued one on line 1.
+const LOCK = { ...FILES[0]!, path: "uv.lock", nature: "generated", rows: [{ kind: "hunk", old: null, new: null, text: "@@" } as never, { kind: "add", old: null, new: 1, text: "x" } as never] } as typeof FILES[number];
+const SENT = { line: 5, end_line: null, side: "new", text: "s", at: "", actor: "d", actor_name: "D", anchor: "", outdated: false } as never;
+const NOTED = [{ ...FILES[0]!, comments: [SENT] }, FILES[1]!, LOCK];
+const QUEUE = [{ path: "notes.md", line: 2, side: "new" as const, text: "q" }, { path: "uv.lock", line: 1, side: "new" as const, text: "l" }, { path: "gone.py", line: 1, side: "new" as const, text: "g" }];
+const noted = () => mountComposable(() => useCardDiffReading(() => "42", ref(NOTED), ref([SOURCE]), ref(QUEUE)));
+
+test("a click on the queue opens the file at the comment's line, lights it, and unfolds the group the file is folded in", async () => {
+  const { result, unmount } = await noted();
+  const lock = () => result.contents.value.sections[0]!.groups.at(-1)!;
+  assert.equal(lock().folded, true);
+  assert.equal(result.act({ move: { queued: 1 } }), null);
+  assert.equal(result.selected.value?.path, "uv.lock");
+  assert.equal(lock().folded, false, "the group opens");
+  assert.deepEqual(result.focus.value, { path: "uv.lock", row: 1, seq: 1, flash: { line: 1, end_line: 1, side: "new" } });
+  result.act({ filter: "notes" });
+  result.act({ move: { queued: 0 } });
+  assert.equal(result.selected.value?.path, "notes.md");
+  assert.equal(result.filter.value, "notes", "the filter stays");
+  assert.equal(result.focus.value?.seq, 2);
+  await unmount();
+});
+
+test("a queued comment of a file out of the diff goes nowhere", async () => {
+  const { result, unmount } = await noted();
+  const before = result.selected.value;
+  assert.equal(result.act({ move: { queued: 2 } }), null);
+  assert.equal(result.selected.value, before);
+  assert.equal(result.focus.value, null);
+  await unmount();
+});
+
+test("m goes from comment to comment, starting from the last one reached, says k/n, and unfolds a group", async () => {
+  const { result, unmount } = await noted();
+  assert.deepEqual(result.act({ move: { note: 1 } }), { note: 1, of: 3 });
+  assert.equal(result.selected.value?.path, "core/tri.py");
+  assert.deepEqual(result.focus.value, { path: "core/tri.py", row: 3, seq: 1, flash: { line: 5, end_line: 5, side: "new" } });
+  assert.deepEqual(result.act({ move: { note: 1 } }), { note: 2, of: 3 });
+  assert.equal(result.selected.value?.path, "notes.md");
+  assert.deepEqual(result.act({ move: { note: 1 } }), { note: 3, of: 3 });
+  assert.equal(result.selected.value?.path, "uv.lock");
+  assert.equal(result.contents.value.sections[0]!.groups.at(-1)!.folded, false);
+  assert.deepEqual(result.act({ move: { note: -1 } }), { note: 2, of: 3 }, "M goes back");
+  assert.equal(result.selected.value?.path, "notes.md");
+  await unmount();
+});
+
+test("moving by file, by hunk or by choice forgets the last comment reached", async () => {
+  const { result, unmount } = await noted();
+  result.act({ move: { note: 1 } });
+  result.act({ move: { note: 1 } });
+  result.select("core/tri.py");
+  result.act({ here: { hunk: 0, past: false, end: false } });
+  assert.deepEqual(result.act({ move: { note: 1 } }), { note: 1, of: 3 }, "from the hunk being read: the first comment after it");
+  await unmount();
+});
+
+test("no comment says so", async () => {
+  const { result, unmount } = await reading();
+  assert.equal(result.act({ move: { note: 1 } }), "noNote");
+  await unmount();
+});
