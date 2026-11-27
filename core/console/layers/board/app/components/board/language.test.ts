@@ -75,7 +75,7 @@ test("the header's pill counts what is to decide and the answers, each agreeing,
 });
 
 test("the rail says its definition and its delay in English", async () => {
-  const detail = { board: { id: "flux", name: "Flux", updated_at: "2026-01-01T10:00:00Z", watch: {}, steward: null, types: [], states: [], activity: { first: "", late: 5 }, issues: [], repositories: [] }, definition: "", steward: null, conversations: [], sessions: [], journal: [] } as unknown as BoardDetail;
+  const detail = { board: { id: "flux", name: "Flux", updated_at: "2026-01-01T10:00:00Z", watch: {}, steward: null, types: [], states: [], activity: { first: "", late: 5 }, issues: [], repositories: [], recipes: [] }, definition: "", steward: null, conversations: [], sessions: [], journal: [] } as unknown as BoardDetail;
   await inLanguage("en", async () => {
     const { find } = await mount(Rail, { detail });
     assert.match(text(find, "[data-test=board-facts]"), /Definition[\s\S]*Delay\s*after 5 min waiting for the Director/);

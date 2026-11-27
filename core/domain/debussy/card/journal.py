@@ -156,6 +156,8 @@ class Words:
     ends: Mapping[str, str] = field(default_factory=dict)  # how a card ends at each state that ends one
     director_asks: frozenset[str] = frozenset()  # the kinds of line the Director may answer: a line of one waits on him until answered
 
+    recipes: Mapping[str, str] = field(default_factory=dict)  # the board's recipes now, id to label
+
     @property
     def artifacts(self) -> dict[str, str]:
         return {t.id: t.label for t in self.types}
@@ -662,6 +664,9 @@ class Notes:
     follow: Mapping[int, Mapping[str, tuple[Sequence[CommentView], str, int]]] = field(
         default_factory=dict
     )  # each of those boxes: its comments, how far its last send went, the version that took it
+    made: Mapping[int, Mapping[str, str]] = field(
+        default_factory=dict
+    )  # what the line of a deposit a recipe made says: recipe, job, commit
 
 
 def _mark(data: Mapping[str, str]) -> Mark | None:
@@ -706,7 +711,8 @@ def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[
             if e.data.get("box") and place in held:
                 boxed.setdefault((held[place].deposit.type, e.data["box"]), []).append(said)
     sends = [(e.id, r.artifact, r.question) for e in found if e.kind == "reply" and e.id is not None and (r := replied(e))]
-    return Notes(_replies(found, held, names), comments, _states(found, held, names), boxes.follow(held, sends, boxed, working))
+    made = {e.id: e.data for e in found if e.kind == "artifact" and e.id is not None and e.id in held and e.data.get("recipe")}
+    return Notes(_replies(found, held, names), comments, _states(found, held, names), boxes.follow(held, sends, boxed, working), made)
 
 
 def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
@@ -719,6 +725,8 @@ def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes)
         notes.comments.get(a.place, []),
         notes.states.get(a.place),
         notes.follow.get(a.place),
+        notes.made.get(a.place),
+        words.recipes.get(notes.made.get(a.place, {}).get("recipe", ""), ""),
     )
 
 

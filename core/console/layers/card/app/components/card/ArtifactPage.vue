@@ -58,6 +58,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
     <BaseEmpty v-if="!version" data-test="artifact-missing">{{ t("card.artifactPage.missing") }}</BaseEmpty>
     <BaseNotice v-else-if="shelf.form === 'link'" icon="i-lucide-link" data-test="artifact-nolink">{{ t("card.artifactPage.noLink") }}</BaseNotice>
     <template v-else>
+      <CardArtifactRecipe v-if="deposit?.recipe" :recipe-label="deposit.recipe_label" :job="deposit.job" :commit="deposit.commit" />
       <div v-if="tools" class="card-artifact__tools" data-test="artifact-tools">
         <div v-if="several" class="card-artifact__files" data-test="artifact-files">
           <BaseSegmented :model-value="String(deposit?.id)" :options="files" :label="t('card.artifactPage.files')" @update:model-value="emit('file', Number($event))" />

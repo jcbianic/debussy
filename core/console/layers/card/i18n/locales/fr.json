@@ -996,6 +996,9 @@
       },
       "copied": "Copié",
       "copyFailed": "Copie impossible"
+    },
+    "recipe": {
+      "by": "par la recette {recipe} · job #{job} · {commit}"
     }
   }
 }

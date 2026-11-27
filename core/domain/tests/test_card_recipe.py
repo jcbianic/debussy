@@ -234,3 +234,38 @@ def test_a_server_with_a_recipe_is_still_deposited_by_its_commit(card):
 def test_a_job_that_failed_shows_failed_in_the_history(card):
     job, _ = run(card, rc=2)
     assert [(x.id, x.ending, x.code, x.cwd) for x in card.cards._history([card.cards.get("1").handler.id])][-1][:3] == (job, "failed", 2)
+
+
+def shown(w, type="demo"):
+    """The artifacts of the card as its page reads them."""
+    return [a for a in w.cards.get("1").artifacts if a.type == type]
+
+
+def test_an_artifact_produced_by_a_recipe_says_its_recipe_job_and_commit(card):
+    job, _ = run(card, "docs", files={"a.md": "a"})
+    card.cards.produce("1", "docs", job, handler(card))
+    [a] = shown(card, "docs")
+    assert (a.recipe, a.recipe_label, a.job, a.commit) == ("docs", "docs", job, COMMIT)  # a recipe with no label is read by its id
+    job2, _ = run(card)
+    card.cards.produce("1", "demo", job2, handler(card))
+    assert [(a.recipe, a.recipe_label, a.job, a.commit) for a in shown(card)] == [("parcours", "Parcours réel", job2, COMMIT)]
+
+
+def test_an_artifact_deposited_by_hand_says_no_recipe(card, tmp_path):
+    f = tmp_path / "a.md"
+    f.write_text("x")
+    card.cards.deposit_set("1", "notes", [f], handler(card))
+    [a] = shown(card, "notes")
+    assert (a.recipe, a.recipe_label, a.job) == ("", "", 0)
+
+
+def test_a_recipe_renamed_since_is_shown_by_its_label_now(card):
+    job, _ = run(card)
+    card.cards.produce("1", "demo", job, handler(card))
+    card.define("self", BOARD.replace('label = "Parcours réel"', 'label = "Parcours neuf"'))
+    assert shown(card)[0].recipe_label == "Parcours neuf"
+    card.define(
+        "self",
+        BOARD.replace('id = "parcours"\nlabel = "Parcours réel"\n', 'id = "autre"\n').replace('recipe = "parcours"', 'recipe = "autre"'),
+    )
+    assert shown(card)[0].recipe_label == "parcours"  # the recipe is gone: its id stays

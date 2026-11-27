@@ -3697,6 +3697,7 @@ class Cards:
                 answers={k.id: k.answers for k in t.journal if k.answers},
                 ends={s.id: end for s in cycles.cards.states if (end := cycles.cards.outcome(s.id))},
                 director_asks=frozenset(k.answers for k in t.journal if k.answers and k.by in ("", DIRECTOR_ONLY)),
+                recipes=self._boards.rules(c.board).recipes,
             )
         return found
 
