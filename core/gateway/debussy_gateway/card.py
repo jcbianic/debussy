@@ -1,14 +1,19 @@
 """card: the Card brick over HTTP. Each route parses, calls `Cards`, returns its view; the director is the caller.
 
-GET    /cards?board=&state=&q=&agent=&archived=&all=&limit=&offset=
+GET    /cards?board=&state=&q=&agent=&asked_from=&open=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
                                                  newest first (limit: 50, at most 200), and how many match (agent: the cards it serves on the
-                                                 board, 422 BOARD without one)
+                                                 board, 422 BOARD without one; asked_from: the requests asked from that place, a key, 422 ORIGIN
+                                                 for a wrong form; open: neither archived nor at an end state of their board)
 GET    /cards/search?q=&limit=                  the cards that match `q` (a number, `99` or `#99`, words of the title or the brief; case and accents ignored), every
                                                  board: the exact number first, the archived last, `limit` of them (8, from 1 to 50; 422 beyond); no `q`: the
                                                  latest not archived; the ledger alone, never a brief (the palette's and the mentions' read)
 POST   /cards                                   {title?, brief?, board?, state?, files?: [{name, data (base64)}]}  create (201): a title or a brief
                                                  (422 for neither); the files are kept with the brief and told to its handler (422 FILES past the bounds)
+POST   /cards/requests                          {text, files?, asked_from?}  a request for an evolution (201 `Requested`: the card and the session of its handler,
+                                                 empty while the board's capacity holds it back): a card of the instance's own board, asked from `board:<id>`,
+                                                 `agent:<id>`, `card:<n>` or `instance` (the default); 409 NO_SELF_BOARD, 404 ORIGIN (an unknown place),
+                                                 422 ORIGIN (a wrong form), 422 TEXT
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 POST   /agents/{id}/learn                       {among?, last?}  a card of the instance's own board that makes the agent learn (201, `learning_router`);
@@ -103,9 +108,11 @@ from debussy.card import (
     Decided,
     FoundCards,
     NewCard,
+    NewRequest,
     Pruned,
     QualityTrend,
     RecapView,
+    Requested,
     ReviewComment,
     Reviewed,
     ServersView,
@@ -169,13 +176,24 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         state: str = "",
         q: str = "",
         agent: str = "",
+        asked_from: str = "",
+        open: bool = False,
         archived: bool = False,
         all: bool = False,
         limit: int = Query(50, ge=0, le=200),
         offset: int = Query(0, ge=0),
     ) -> CardListing:
         return bricks().cards.list(
-            board=board, state=state, query=q, agent=agent, archived=None if all else archived, limit=limit, offset=offset, activity=True
+            board=board,
+            state=state,
+            query=q,
+            agent=agent,
+            asked_from=asked_from,
+            open=open,
+            archived=None if all else archived,
+            limit=limit,
+            offset=offset,
+            activity=True,
         )
 
     @r.get("/search", response_model=FoundCards)  # before `/{id}`
@@ -189,6 +207,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("", response_model=CardView, status_code=201)
     def create_card(body: NewCard) -> CardView:
         return bricks().cards.create(body, DIRECTOR)
+
+    @r.post("/requests", response_model=Requested, status_code=201)
+    def request_card(body: NewRequest) -> Requested:
+        return bricks().cards.request(body, DIRECTOR)
 
     @r.post("/arm", response_model=CardView, status_code=201)
     def arm_card(body: Arm) -> CardView:

@@ -3570,18 +3570,23 @@ class Cards:
 
     def _asked(self, found: Iterable[CardEntry]) -> dict[str, str]:
         """The name of each place the requests among `found` were asked from, by key, once for all of them: a board's, an agent's, a
-        card's title; a place that is gone, or that has no name, is left out (the view then shows its key)."""
-        places = [(c.asked_from, *d.asked_from(c.asked_from)) for c in found if c.asked_from]
-        shown = {key: key for key, kind, _ in places if kind == "instance"}
-        boards = self._board_names(ref for _, kind, ref in places if kind == "board")
-        agents = {ref for _, kind, ref in places if kind == "agent"}
+        card's title; a place that is gone is left out (the view then shows its key)."""
+        places = {c.asked_from: d.asked_from(c.asked_from) for c in found if c.asked_from}
+        shown = {key: key for key, (kind, _) in places.items() if kind == "instance"}
+        agents = {ref for kind, ref in places.values() if kind == "agent"}
         names = self._agents.agent_names(agents) if agents else {}
         with self._lock:
-            titles = {c.id: c.title for c in self._store.cards(int(ref) for _, kind, ref in places if kind == "card").values()}
-        for key, kind, ref in places:
-            name = {"board": boards.get(ref), "agent": names.get(ref), "card": titles.get(int(ref)) if kind == "card" else None}.get(kind)
-            if kind != "instance" and name and name != ref:
-                shown[key] = name
+            titles = {c.id: c.title for c in self._store.cards(int(ref) for kind, ref in places.values() if kind == "card").values()}
+        for key, (kind, ref) in places.items():
+            if kind == "board":
+                try:
+                    shown[key] = self._boards.rules(ref).name
+                except DomainError:
+                    pass
+            elif kind == "agent" and (names[ref] != ref or self._agents.known(ref)):
+                shown[key] = names[ref]
+            elif kind == "card" and int(ref) in titles:
+                shown[key] = titles[int(ref)]
         return shown
 
     def _learned(self, found: Iterable[CardEntry]) -> dict[str, str]:
