@@ -93,3 +93,8 @@ test("the missions of the version come under the instructions, folded", async ()
   assert.ok(fold, "a fold of the missions");
   assert.equal(fold.getAttribute("data-open"), null);
 });
+
+test("the missions of one version leave out the version column, all the same", async () => {
+  const { findAll } = await mount(Versions, { ...detail, missions: { assignments: [mission(8)], total: 1 } });
+  assert.deepEqual(findAll("[data-test=assignments] thead th").map((th) => th.textContent!.trim()), ["Mission", "Pour", "Session", "Coût"]);
+});

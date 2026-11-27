@@ -44,7 +44,7 @@ const bounds = computed(() => pageBounds(props.missions?.total ?? 0, props.at.pa
     <AgentVersionContent :version="opened" :before="before" />
     <BaseFold v-model:open="folded" name="version-missions" :title="$t('agent.version.missionsTitle')" icon="i-lucide-list-checks" :count="opened.assignments">
       <template v-if="missions">
-        <AgentTable :assignments="missions.assignments" :owners="owners" version />
+        <AgentTable :assignments="missions.assignments" :owners="owners" one-version />
         <BasePager :page="bounds.page" :pages="bounds.pages" :from="bounds.from" :to="bounds.to" :total="missions.total" :size="at.size" :sizes="PAGE_SIZES"
                    @page="$emit('page', $event)" @size="$emit('size', $event)" />
       </template>
