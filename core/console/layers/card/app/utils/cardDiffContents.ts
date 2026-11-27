@@ -16,7 +16,7 @@ export type CardDiffGroup = {
 };
 export type CardDiffSection = { source: CardDiffSource; groups: CardDiffGroup[] };
 /** `order`: what `j`/`k` walk (the filter applied, the folded groups skipped). `every`: all, filters and folds apart. Both in the order shown. */
-export type CardDiffContents = { sections: CardDiffSection[]; files: number; added: number; removed: number; seen: number; order: readonly CardDiffEntry[]; every: readonly CardDiffEntry[] };
+export type CardDiffContents = { sections: CardDiffSection[]; files: number; added: number; removed: number; seen: number; order: readonly CardDiffEntry[]; every: readonly CardDiffEntry[]; queue: readonly CardReviewComment[] };
 export type CardDiffView = { by: CardDiffBy; filter: string; toggled: ReadonlySet<string>; queue: readonly CardReviewComment[]; seen: (c: CardChange) => boolean };
 
 const NATURES: readonly CardChange["nature"][] = ["source", "test", "config", "docs", "generated"];
@@ -94,5 +94,6 @@ export function cardDiffContents(files: readonly CardChange[], sources: readonly
     seen: everyone.filter((e) => e.seen).length,
     order: sections.flatMap((s) => s.groups.filter((g) => !g.folded).flatMap((g) => g.entries)),
     every: everyone,
+    queue: view.queue,
   };
 }
