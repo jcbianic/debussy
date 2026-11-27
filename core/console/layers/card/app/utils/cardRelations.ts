@@ -155,15 +155,15 @@ function centreLabel(kind: CardRingKind, g: { x: number; y: number; r: number },
   return { dx, dy: -3, anchor: start ? "start" : "end", box: { x: g.x + (start ? dx : dx - w), y: g.y - 14, w, h: compact ? 18 : 30 } };
 }
 
-const TAG_AT = 0.58, TAG_CHARS = 18, TAG_CHAR_W = 6.1, TAG_PAD = 18;
+const TAG_AT = 0.58, TAG_CHARS = 18, TAG_CHAR_W = 6.1, TAG_CHAR_W_COMPACT = 7.8, TAG_PAD = 18;  // the text is 10px on the desktop, 13px in compact (card.css): 0.6 em a character
 /** The pill a line carries, 58% of the way to the bubble (at the middle a slanting line bites the centre's label): « steward · <post> » for a steward, « hors handler » for a
  * lateral exchange, none else. Its width follows its text; a post name longer than 18 characters is cut with an ellipsis, the whole in `full`. */
-function lineTag(p: CardRelationParty | undefined, e: CardRelationsEdge, tongue: Tongue): CardRelationsTag | undefined {
+function lineTag(p: CardRelationParty | undefined, e: CardRelationsEdge, tongue: Tongue, compact: boolean): CardRelationsTag | undefined {
   const { t } = tongue, post = p?.kind === "steward" ? cardStewardPost(p, tongue) : "";
   if (!post && !e.lateral) return undefined;
   const full = post ? t("card.relations.postTag", { post }) : t("card.relations.offHandlerTag");
   const text = post && post.length > TAG_CHARS ? t("card.relations.postTag", { post: `${post.slice(0, TAG_CHARS - 1)}…` }) : full;
-  return { text, full, kind: post ? "post" : "off", x: e.x1 + TAG_AT * (e.x2 - e.x1), y: e.y1 + TAG_AT * (e.y2 - e.y1), w: Math.round(text.length * TAG_CHAR_W + TAG_PAD) };
+  return { text, full, kind: post ? "post" : "off", x: e.x1 + TAG_AT * (e.x2 - e.x1), y: e.y1 + TAG_AT * (e.y2 - e.y1), w: Math.round(text.length * (compact ? TAG_CHAR_W_COMPACT : TAG_CHAR_W) + TAG_PAD) };
 }
 
 let remembered: { key: string; placed: RingsPlaced } | null = null;
@@ -202,7 +202,7 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
     live: cardPartyState(party(r, p.key) ?? ({ states: [] } as never)) === "running" || (centreRuns && p.slot === "top"),
     lateral: (exchangeOf(r, centre, p.key)?.lateral ?? 0) > 0,
   }));
-  if (tongue) for (const e of edges) { const tag = lineTag(party(r, e.key), e, tongue); if (tag) e.tag = tag; }
+  if (tongue) for (const e of edges) { const tag = lineTag(party(r, e.key), e, tongue, compact); if (tag) e.tag = tag; }
   // The centre's rings on the circle: MCP at 9 o'clock, Tools at 10, Skills at 11 and Artefacts at 8.
   const rings: CardRelationsRing[] = [];
   const ringR = compact ? 28 : 30;

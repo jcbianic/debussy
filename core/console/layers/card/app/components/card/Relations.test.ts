@@ -565,7 +565,7 @@ test("a steward's tooltip is a delegation's plus its post and « hors coût de l
   const tip = tipOf(find, "assignment:9");
   assert.match(tip, /steward du board · landing/);
   assert.match(tip, /hors coût de la carte/);
-  assert.match(tip, /Schubert\nlander\n/);
+  assert.match(tip, /lander\nSchubert\n/);
   assert.match(nodes(find, "assignment:9")!.getAttribute("aria-label")!, /steward du board · landing/);
   assert.doesNotMatch(tipOf(find, "assignment:2"), /steward|hors coût/);
 });

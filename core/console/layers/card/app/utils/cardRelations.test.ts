@@ -751,7 +751,7 @@ test("a steward whose exchange is not off the handler is drawn on the right, one
 
 test("a steward is labelled by its name, its role, and its card work, the cost saying what is counted apart on the board", () => {
   const r = stewarded();
-  assert.deepEqual(cardRelationsLabel(r, "assignment:1", "assignment:9", "UTC", FR_TONGUE), ["Schubert", "lander", "10:02–10:25 · ↓1 ↑1 · $0.41 + sur le board"]);
+  assert.deepEqual(cardRelationsLabel(r, "assignment:1", "assignment:9", "UTC", FR_TONGUE), ["lander", "Schubert", "10:02–10:25 · ↓1 ↑1 · $0.41 + sur le board"]);
   const shared = stewarded({ board_runs: 2, cost_usd: 0 });
   assert.equal(cardRelationsLabel(shared, "assignment:1", "assignment:9", "UTC", FR_TONGUE)[2]?.endsWith("· sur le board"), true);
   const alone = stewarded({ board_runs: 0 });
@@ -805,6 +805,20 @@ test("a lateral line to an outside contact keeps its « hors handler » tag, now
   assert.ok(Math.abs(e.tag!.x - (e.x1 + 0.58 * (e.x2 - e.x1))) < 0.01);
   assert.equal(e.tag!.w, Math.round("hors handler".length * 6.1 + 18));
   assert.equal(edgeOf(r, "assignment:2").tag, undefined);
+});
+
+test("on a narrow stage (< 600) the tag is as wide as its text in the compact size, 13px of a 0.6 em face, so the text stays in its pill", () => {
+  const COMPACT_CHAR_W = 0.6 * 13, PAD = 18;
+  const post = edgeOf(stewarded(), "assignment:9", 500);
+  assert.equal(post.tag?.text, "steward · landing");
+  assert.ok(post.tag!.w >= post.tag!.text.length * COMPACT_CHAR_W + PAD, `${post.tag!.w} for ${post.tag!.text.length} characters`);
+  const r = card(2);
+  r.parties.push(party("session:x", { kind: "other", name: "x", depth: 0, cost_usd: 0, states: [] }) as never);
+  r.exchanges.push({ ...exchange("session:x", "assignment:1", ["m1"]), lateral: 1 } as never);
+  const off = edgeOf(r, "session:x", 500);
+  assert.equal(off.tag?.text, "hors handler");
+  assert.ok(off.tag!.w >= off.tag!.text.length * COMPACT_CHAR_W + PAD, `${off.tag!.w} for ${off.tag!.text.length} characters`);
+  assert.ok(post.tag!.w > edgeOf(stewarded(), "assignment:9", 900).tag!.w, "wider than on the desktop, where the text is 10px");
 });
 
 test("a steward is said « steward du board · landing » for a screen reader, and « Schubert · lander » in the legend, with a post pill only when a steward is around", () => {

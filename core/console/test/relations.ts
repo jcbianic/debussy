@@ -73,11 +73,12 @@ function staircase(): CardRelationsRead {
   return r;
 }
 
-/** The handler (assignment:1) wrote to Schubert, the lander steward of the board (post `landing`), who answered. `o` overrides Schubert's fields. */
+/** The handler (assignment:1) wrote to Schubert, the lander steward of the board (post `landing`), who answered. `o` overrides Schubert's fields.
+ * Named as the service names a steward: by its role (`name`), its persona beside it. */
 function stewarded(o: object = {}): CardRelationsRead {
   const r = card(1);
   r.parties.push(
-    party("assignment:9", { kind: "steward", name: "Schubert", agent: "lander", role: "lander", persona: "Schubert", owner: "board:42", depth: 0, cost_usd: 0.41, post: "stage:landing", post_name: "landing", board_runs: 1,
+    party("assignment:9", { kind: "steward", name: "lander", agent: "lander", role: "lander", persona: "Schubert", owner: "board:42", depth: 0, cost_usd: 0.41, post: "stage:landing", post_name: "landing", board_runs: 1,
       runs: [{ session: "s9", n: 1, status: "done", started_at: T(2), ended_at: T(15), by: "", by_name: "" }, { session: "s9", n: 2, status: "done", started_at: T(20), ended_at: T(25), by: "", by_name: "" }], ...o }) as never,
   );
   r.messages.push(message("m20", "assignment:9", "assignment:1", { at: T(3) }) as never, message("m21", "assignment:1", "assignment:9", { at: T(4) }) as never);
