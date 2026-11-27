@@ -946,7 +946,7 @@ def test_every_brick_and_module_is_named_where_a_reader_looks():
 
 
 def test_the_reader_guard_bites():
-    full = {
+    full: dict[str, Any] = {
         "docstring": "    host/  the Host brick",
         "lines": ["core/domain/debussy/host/        the Host brick"],
         "glossary": "**Host**:",
@@ -958,7 +958,9 @@ def test_the_reader_guard_bites():
     assert len(where_a_reader_looks("host", brick=True, **{**full, "glossary": ""})) == 1
     assert len(where_a_reader_looks("host", brick=True, **{**full, "brick_entry": "*Session*"})) == 1
     assert where_a_reader_looks("host", brick=False, **{**full, "brick_entry": ""}) == []  # a module is not listed among the bricks
-    fused = ["core/domain/debussy/agent/        the Agent brick  core/domain/debussy/host/        the Host brick"]  # #1008: a line in another
+    fused = [
+        "core/domain/debussy/agent/        the Agent brick  core/domain/debussy/host/        the Host brick"
+    ]  # #1008: a line in another
     assert len(where_a_reader_looks("host", brick=True, **{**full, "lines": fused})) == 1
 
 
@@ -968,7 +970,11 @@ MAP_LINE_MAX = 200
 
 
 def too_long(lines: list[str], *, prefix: str, limit: int) -> list[str]:
-    return [f"{line.split()[0]} is {len(line)} characters, over {limit}" for line in lines if line.lstrip().startswith(prefix) and len(line) > limit]
+    return [
+        f"{line.split()[0]} is {len(line)} characters, over {limit}"
+        for line in lines
+        if line.lstrip().startswith(prefix) and len(line) > limit
+    ]
 
 
 def test_every_line_of_the_map_is_short():
@@ -979,13 +985,15 @@ def test_every_line_of_the_map_is_short():
 def test_the_length_guard_bites():
     line = "    core/domain/debussy/host/    the Host brick"
     assert too_long([line], prefix="core/domain/", limit=200) == []
-    assert too_long([line + " " * 200], prefix="core/domain/", limit=200) == [f"core/domain/debussy/host/ is {len(line) + 200} characters, over 200"]
+    assert too_long([line + " " * 200], prefix="core/domain/", limit=200) == [
+        f"core/domain/debussy/host/ is {len(line) + 200} characters, over 200"
+    ]
     assert too_long(["    core/cli/debussy_cli/    " + "x" * 300], prefix="core/domain/", limit=200) == []  # the edges' lines are T3's
 
 
 # Each package's docstring (`__init__.py`, read by `ast`, never imported) names every file of its folder, `__init__` aside: a file added
 # without its words fails here, not in a reader's search. The packages come from the disk, so a new one is guarded from its creation.
-PACKAGES = sorted(p.parent for p in DOMAIN.glob("*/__init__.py")) + [CLI, GATEWAY]
+PACKAGES = [*sorted(p.parent for p in DOMAIN.glob("*/__init__.py")), CLI, GATEWAY]
 
 
 def not_named(files: list[str], docstring: str) -> list[str]:
