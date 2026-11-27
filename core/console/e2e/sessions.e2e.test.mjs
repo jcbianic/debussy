@@ -453,6 +453,28 @@ test("the home page is the Director's: it redirects nowhere, shows the health ba
   await page.locator("[data-test=home-health]").waitFor();
 });
 
+test("the home band counts what awaits the Director, and is calm, a tick that says so, when nothing does", EACH, async () => {
+  await page.goto(BASE);
+  await page.locator("[data-test=home-band]").waitFor();
+  await page.locator("[data-test=home-band]:not([aria-busy])").waitFor();   // the reads are done: no dashes
+  const awaiting = await (await page.request.get(`${BASE}/api/cards/awaiting`)).json();
+  const hand = page.locator("[data-test=home-band] [data-filter=hand]");
+  const total = await page.locator("[data-test=home-total]").count();   // the card's and the instance's own: the calm needs both at nothing
+  assert.deepEqual(await page.locator("[data-test=home-band] button[data-filter]").evaluateAll((b) => b.map((x) => x.dataset.filter)), ["hand", "agent", "queued", "failed"]);
+  if (total === 0) {
+    assert.equal(await hand.locator(".band__n").innerText(), "✓");
+    await hand.getByText("Rien ne t'attend").waitFor();
+    assert.equal(await page.locator("[data-test=home-band]").getAttribute("data-calm"), "");
+  } else {
+    assert.equal(await page.locator("[data-test=home-band]").getAttribute("data-calm"), null);
+    assert.equal(await hand.locator(".band__n").innerText(), String(awaiting.cards.length));
+  }
+  await hand.click();
+  assert.equal(await hand.getAttribute("aria-pressed"), "true");   // a counter is a filter: pressed, and pressed again lets go
+  await hand.click();
+  assert.equal(await hand.getAttribute("aria-pressed"), "false");
+});
+
 test("the home has a line for each working board, and none for a post's board nor for the instance's own", EACH, async () => {
   const work = await boardNamed("Ligne de travail", () => '[board]\nname = "Ligne de travail"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   const post = await boardNamed("Courrier du steward", () => '[board]\nmodel = "poste"\nname = "Courrier du steward"\n');
@@ -5304,7 +5326,7 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     await waiting.waitFor();
     assert.match(await waiting.innerText(), /file en pause/);
     await page.goto(BASE);
-    await page.locator("[data-test=home-health-queue]").getByText("file en pause").waitFor();
+    await page.locator("[data-test=home-health-said]").getByText("file en pause").waitFor();   // the light says the worst part, here the line
     await page.goto(`${BASE}/observability/queue`);
     await page.locator("[data-test=queue-pause]").click();   // « Relancer la file »
     await page.locator("[data-test=queue-working] [data-test^=queue-job-]").waitFor();

@@ -344,10 +344,6 @@
       "seeInstance": "See on the Instance page",
       "answer": "Answer",
       "decide": "Decide",
-      "calm": "Nothing to deal with",
-      "calmSaid": "Nothing waits for your decision.",
-      "resume": "Resume the board {name}",
-      "noBoard": "No board: define one on the Instance page",
       "health": "Is it running?",
       "look": "See why",
       "healthOk": "It runs.",
@@ -390,6 +386,22 @@
         "failedCards": "failed",
         "delivered": "delivered over 7 days",
         "cards": "Cards waiting on {name}"
+      },
+      "band": {
+        "label": "What awaits you, what runs",
+        "hand": "Yours",
+        "agent": "Running",
+        "queued": "Queued",
+        "failed": "Failed",
+        "calm": "Nothing awaits you",
+        "reading": "Reading…"
+      },
+      "fresh": {
+        "label": "New instance",
+        "said": "Nothing runs yet.",
+        "hint": "Start with the instance's steward: it helps you define a first board. Conversations, requests and learnings will show up here.",
+        "steward": "Talk to the steward",
+        "board": "Define a board"
       }
     },
     "keys": {

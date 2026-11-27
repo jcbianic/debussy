@@ -4,7 +4,7 @@
 // told apart from one that found nothing: `cards` and `attention` are `loading`, `failed` or `ok`, and nothing waits (`calm`) only when
 // both read. The instance's upkeep keeps its last good answer when a later read fails: its failure shows only if it never read.
 import type { InjectionKey } from "vue";
-import { homeBoardLines, homeBoardOf, homeGroups, homeHealth, type HomeRead, type HomeReads } from "../utils/home";
+import { homeBand, homeBoardLines, homeGroups, homeHealth, type HomeFilter, type HomeRead, type HomeReads } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -18,7 +18,6 @@ export function provideHome(reads: HomeReads): void {
 export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   if (!reads) throw new Error("useHome: the layout provides nothing (provideHome)");
   const tongue = useTongue();
-  const last = usePref<string>("last-board", "");   // the last board the Director opened (the route middleware remembers it)
   const cards = computed<HomeRead>(() => (reads.cardsError.value ? "failed" : reads.cards.value ? "ok" : "loading"));
   const attention = computed<HomeRead>(() => (reads.upkeep.value ? "ok" : reads.upkeep.value === null ? "failed" : "loading"));
   const items = computed(() => reads.upkeep.value?.attention ?? []);
@@ -37,8 +36,13 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     capacity: reads.capacityError.value ? null : reads.capacity.value, host: reads.hostError.value ? null : reads.host.value, quota: reads.quota.value,
     held: reads.upkeep.value ? heldWhy(items.value.find((a) => a.kind === "queue_held")) : null,
   }, tongue.value));
-  /** The board to go back to when nothing waits: the last one opened, else the first the list gives; none when there is no board. */
-  const resume = computed(() => reads.boards.value.find((b) => b.id === last.value) ?? reads.boards.value[0] ?? null);
+  // The band. What runs, waits and failed are the threads' (card 205, T4b): 0 until they are read. Loading until the cards and the attention are read; a read that failed is not loading, and is never calm.
+  const loading = computed(() => cards.value === "loading" || attention.value === "loading");
+  const band = computed(() => homeBand({ loading: loading.value, hand: reads.cards.value?.length ?? 0, agent: 0, queued: 0, failed: 0, calm: calm.value, quota: reads.quota.value }, tongue.value));
+  const filter = ref<HomeFilter | "">("");
+  const pick = (key: HomeFilter) => { filter.value = filter.value === key ? "" : key; };
+  // A new instance has no board and nothing to attend to; a board list that was not read (or failed) may hide one, so it is never new then.
+  const fresh = computed(() => boardsRead.value === "ok" && lined.value.size === 0 && reads.boards.value.length === 0 && cards.value === "ok" && attention.value === "ok" && total.value === 0);
   const relaunch = () => reads.relaunch?.();
   const relaunching = computed(() => reads.relaunching?.value ?? false);
   const refusedAt = computed(() => reads.refusedAt?.value ?? "");
@@ -61,14 +65,8 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     toast.add(said.outcome === "held" ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.again", { name: said.name }) });
     await reads.refresh?.();
   };
-  return { boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, resume, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy };
+  return { boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */
 const heldWhy = (a: { why?: string } | undefined): string => a?.why ?? "";
-
-/** The board a path opens, kept as the last one visited (the Home's « reprendre »): called by the route middleware. */
-export function rememberBoard(path: string): void {
-  const id = homeBoardOf(path);
-  if (id) usePref<string>("last-board", "").value = id;
-}

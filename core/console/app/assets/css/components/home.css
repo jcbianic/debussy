@@ -1,19 +1,53 @@
-/* The Home (pages/index.vue): the light « Ça tourne ? » as a band, then « À traiter »: a group per board, a line per card that waits. Still: no
+/* The Home (pages/index.vue): the band (the light « Ça tourne ? », four counters, the quota), then « À traiter »: a group per board, a line per card that waits. Still: no
    animation. A level is a tone of the palette (--sk-ok, --sk-warn, --sk-bad), « unknown » the neutral ink. */
-.home { display: grid; gap: 20px; max-width: 920px; }
+.home { container: home / inline-size; display: grid; gap: 20px; max-width: 920px; }
 
-.home-health { --sk-home-level: var(--sk-ink3); display: grid; gap: 8px; padding: 12px 16px; border: var(--sk-stroke) solid var(--sk-line); border-left: 4px solid var(--sk-home-level); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
-.home-health[data-level="ok"] { --sk-home-level: var(--sk-ok); }
-.home-health[data-level="warn"] { --sk-home-level: var(--sk-warn); }
-.home-health[data-level="bad"] { --sk-home-level: var(--sk-bad); }
-.home-health__said { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; }
-.home-health__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sk-home-level); }
-.home-health__parts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
-.home-health__part { display: inline-flex; gap: 6px; color: var(--sk-ink2); font-size: 12.5px; text-decoration: none; }
-.home-health__part:hover { color: var(--sk-ink); text-decoration: underline; }
-.home-health__label { color: var(--sk-ink3); font: 600 10.5px/18px var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
-.home-health__part[data-level="warn"] .home-health__value { color: var(--sk-warn); }
-.home-health__part[data-level="bad"] .home-health__value { color: var(--sk-bad); }
+/* The band: the light, four counters that filter, the quota and the place of « + Demande ». A level is a tone of the palette; the gauge is a bar of the level. */
+.band { display: flex; align-items: stretch; flex-wrap: wrap; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.band__health { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-right: 1px solid var(--sk-line); color: inherit; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.band__health b { font-weight: 500; }
+.band__health:hover { background: var(--sk-sunk); }
+.band__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sk-band-level, var(--sk-ink3)); }
+.band__health[data-level="ok"] { --sk-band-level: var(--sk-ok); }
+.band__health[data-level="warn"] { --sk-band-level: var(--sk-warn); }
+.band__health[data-level="bad"] { --sk-band-level: var(--sk-bad); }
+.band__counts { display: flex; flex: 1 1 auto; }
+.band__count { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border: 0; border-right: 1px solid var(--sk-line); background: none; color: var(--sk-ink2); cursor: pointer; text-align: left; }
+.band__count:hover { background: var(--sk-sunk); }
+.band__count[aria-pressed="true"] { background: var(--sk-raised); color: var(--sk-ink); box-shadow: inset 0 -2px 0 var(--sk-ink); }
+.band__n { color: var(--sk-ink); font: 600 20px/1 var(--sk-font-mono); }
+.band__label { font-size: 12px; line-height: 1.2; }
+.band__count[data-tone="human"] .band__n, .band__count[data-tone="human"] > .icon-s { color: var(--sk-human); }
+.band__count[data-tone="bad"] .band__n, .band__count[data-tone="bad"] > .icon-s { color: var(--sk-bad); }
+.band__count[data-tone="ok"] .band__n { color: var(--sk-ok); }
+.band__count[data-zero] .band__n, .band__count[data-zero] > .icon-s { color: var(--sk-ink3); font-weight: 400; }
+.band__quota { display: flex; align-items: center; gap: 10px; margin-left: auto; padding: 6px 14px; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
+.band__gauge { width: 72px; height: 6px; border-radius: 99px; background: var(--sk-sunk); overflow: hidden; }
+.band__gauge i { display: block; height: 100%; background: var(--sk-band-gauge, var(--sk-ok)); }
+.band__gauge[data-level="warn"] { --sk-band-gauge: var(--sk-warn); }
+.band__gauge[data-level="bad"] { --sk-band-gauge: var(--sk-bad); }
+.band__demand:not(:empty) { display: flex; align-items: center; padding: 6px 12px; border-left: 1px solid var(--sk-line); }
+
+/* A new instance. */
+.home-fresh { display: grid; justify-items: start; gap: 10px; padding: 22px 20px; border: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-surface); }
+.home-fresh p { margin: 0; color: var(--sk-ink2); font-size: 14px; }
+.home-fresh .home-fresh__said { color: var(--sk-ink); font: var(--sk-title-weight) 20px/1.3 var(--sk-font-display); }
+.home-fresh__acts { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+
+/* Under 720 px the band is tiles: the four counters in a row, the light and the quota below. */
+@container home (max-width: 720px) {
+  .band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .band__health { grid-column: 1 / -1; order: 2; padding: 7px 12px; border-top: 1px solid var(--sk-line); border-right: 0; font-size: 13px; }
+  .band__counts { display: contents; }
+  .band__count { flex-direction: column; align-items: flex-start; gap: 3px; padding: 9px 10px; }
+  .band__count:nth-child(4) { border-right: 0; }
+  .band__count > .icon-s { display: none; }
+  .band__n { font-size: 22px; }
+  .band__label { font-size: 11.5px; }
+  .band__quota { grid-column: 1 / -1; order: 3; margin: 0; padding: 7px 12px; border-top: 1px solid var(--sk-line); }
+  .band__gauge { flex: 1; }
+  .band__demand:not(:empty) { grid-column: 1 / -1; order: 4; border-left: 0; border-top: 1px solid var(--sk-line); }
+}
 
 .home-awaiting { display: grid; gap: 16px; }
 .home-quiet { margin: 0; color: var(--sk-ink3); font-size: 13.5px; }
@@ -42,9 +76,6 @@
 .home-row__text .home-row__refused { padding-left: 8px; border-left: 3px solid var(--sk-warn); color: var(--sk-ink); }
 .home-row__go { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font-size: 13px; font-weight: 500; white-space: nowrap; }
 
-.home-calm { display: grid; justify-items: start; gap: 10px; padding: 22px 20px; border: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-surface); }
-.home-calm__said { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--sk-ok); font: var(--sk-title-weight) 20px/1.3 var(--sk-font-display); }
-.home-calm__said b { color: var(--sk-ink); font-weight: inherit; }
 .home-calm__go { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font-size: 14px; font-weight: 500; text-decoration: none; }
 .home-calm__go:hover { text-decoration: underline; }
 .home-row--asks { align-items: flex-start; }

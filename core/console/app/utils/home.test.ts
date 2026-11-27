@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
-import { homeBoardLines, homeBoardOf, homeGesture, homeGroups, homeHealth } from "./home.ts";
+import { readFileSync } from "node:fs";
+import { homeBand, homeBoardLines, homeGesture, homeGroups, homeHealth } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -102,14 +103,6 @@ test("each part leads to the tab of Observabilité that watches it", () => {
   assert.deepEqual(read().parts.map((p) => p.to), ["/observability/sessions", "/observability/host", "/observability/quota", "/observability/queue"]);
 });
 
-test("the board of a path is the one it opens, or none", () => {
-  assert.equal(homeBoardOf("/boards/debussy"), "debussy");
-  assert.equal(homeBoardOf("/boards/debussy/cards/12?vue=x"), "debussy");
-  assert.equal(homeBoardOf("/boards/a%20b"), "a b");
-  assert.equal(homeBoardOf("/instance/boards/debussy"), "");
-  assert.equal(homeBoardOf("/"), "");
-});
-
 test("in English, the light and its parts speak English", () => {
   const en = tongueOf("en");
   assert.equal(homeGesture({ word: "asks" }, en), "Answer");
@@ -131,4 +124,60 @@ test("the lines are joined to the look of their board and ordered as the list of
 test("a line carries the cards of its board that wait, the longest wait first, and none of another board's", () => {
   const [d] = homeBoardLines([line("debussy", { awaiting: 2 })], boards, [wait(1, "debussy", "2026-11-17T10:00:00Z"), wait(2, "site", "2026-11-10T10:00:00Z"), wait(3, "debussy", "2026-11-15T10:00:00Z")]);
   assert.deepEqual(d!.cards.map((a) => a.card.id), [3, 1]);
+});
+
+// The band: the Director's hand, what runs, waits and failed, the quota's gauge, and whether all is calm.
+const band = (o: Record<string, unknown> = {}) => homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: false, quota: { level: "ok", reading: { windows: [{ used: 0.62, reset: false }] } } as never, ...o }, FR_TONGUE);
+
+test("the four counters are the hand, what runs, what waits and what failed, each with its tone: a zero has none, the hand is human, a failure bad", () => {
+  const b = band({ hand: 3, agent: 2, queued: 1, failed: 4 });
+  assert.deepEqual(b.counts.map((c) => [c.key, c.n, c.tone, c.zero]), [["hand", 3, "human", false], ["agent", 2, "", false], ["queued", 1, "", false], ["failed", 4, "bad", false]]);
+  assert.deepEqual(band().counts.map((c) => [c.n, c.tone, c.zero]), [[0, "", true], [0, "", true], [0, "", true], [0, "", true]]);
+});
+
+test("calm turns the hand into a tick that says nothing awaits, in the ok tone and with no zero mark", () => {
+  const [hand] = band({ calm: true }).counts;
+  assert.deepEqual([hand!.tone, hand!.zero, hand!.said], ["ok", false, "Rien ne t'attend"]);
+  assert.equal(band({ calm: true }).calm, true);
+  assert.equal(band({ hand: 1 }).counts[0]!.said, "À toi");
+});
+
+test("while the reads are not done the counters have no figure, never a zero", () => {
+  const b = band({ loading: true });
+  assert.deepEqual(b.counts.map((c) => c.n), [null, null, null, null]);
+  assert.equal(b.counts.some((c) => c.zero), false);
+  assert.equal(b.calm, false);
+});
+
+test("the quota gauge takes the level the brick judged and the most used window that did not start again", () => {
+  const q = band({ quota: { level: "warn", reading: { windows: [{ used: 0.4, reset: false }, { used: 0.91, reset: false }, { used: 0.99, reset: true }] } } }).quota;
+  assert.deepEqual([q.state, q.level, q.pct, q.said], ["ok", "warn", 91, "91 %"]);
+});
+
+test("a quota never measured says so and draws no gauge: neutral, or no reading, or only windows that started again", () => {
+  assert.deepEqual([band({ quota: { level: "neutral", reading: null } }).quota.state, band({ quota: { level: "neutral", reading: null } }).quota.said], ["none", "pas encore mesuré"]);
+  assert.equal(band({ quota: { level: "ok", reading: null } }).quota.state, "none");
+  assert.equal(band({ quota: { level: "ok", reading: { windows: [{ used: 0.5, reset: true }] } } }).quota.state, "none");
+});
+
+test("a quota that could not be read says unreadable, and one not read yet says nothing yet", () => {
+  assert.deepEqual([band({ quota: null }).quota.state, band({ quota: null }).quota.said], ["unreadable", "lecture impossible"]);
+  assert.deepEqual([band({ quota: undefined }).quota.state, band({ quota: undefined }).quota.said], ["loading", "–"]);
+});
+
+test("the light leads to the tab of its worst part", () => {
+  const h = homeHealth({ capacity: { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false } as never, host: { level: "bad" } as never, quota: { level: "ok" } as never, held: "" }, FR_TONGUE);
+  assert.equal(h.to, "/observability/host");
+});
+
+test("in English, the band speaks English", () => {
+  const b = homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: true, quota: null }, tongueOf("en"));
+  assert.equal(b.counts[0]!.said, "Nothing awaits you");
+  assert.equal(b.quota.said, "cannot be read");
+});
+
+test("the Home says « tu » everywhere: no « vous », « votre » or « vos » in its French", () => {
+  const fr = JSON.parse(readFileSync(new URL("../../i18n/locales/fr.json", import.meta.url), "utf8")) as { shell: { home: unknown } };
+  const said = JSON.stringify(fr.shell.home);
+  assert.doesNotMatch(said, /\b(vous|votre|vos)\b/i);
 });

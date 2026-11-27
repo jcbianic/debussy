@@ -344,10 +344,6 @@
       "seeInstance": "Voir sur la page Instance",
       "answer": "Répondre",
       "decide": "Trancher",
-      "calm": "Rien à traiter",
-      "calmSaid": "Rien n'attend votre décision.",
-      "resume": "Reprendre le board {name}",
-      "noBoard": "Aucun board : en définir un sur la page Instance",
       "health": "Ça tourne ?",
       "look": "Voir pourquoi",
       "healthOk": "Ça tourne.",
@@ -390,6 +386,22 @@
         "failedCards": "échouées",
         "delivered": "livrées sur 7 jours",
         "cards": "Cartes en attente sur {name}"
+      },
+      "band": {
+        "label": "Ce qui t'attend, ce qui tourne",
+        "hand": "À toi",
+        "agent": "En cours",
+        "queued": "En file",
+        "failed": "Échoué",
+        "calm": "Rien ne t'attend",
+        "reading": "Lecture…"
+      },
+      "fresh": {
+        "label": "Instance neuve",
+        "said": "Rien ne tourne encore.",
+        "hint": "Commence par le steward de l'instance : il t'aide à définir un premier board. Les conversations, demandes et apprentissages apparaîtront ici.",
+        "steward": "Parler au steward",
+        "board": "Définir un board"
       }
     },
     "keys": {

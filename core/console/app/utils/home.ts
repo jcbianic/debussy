@@ -1,5 +1,5 @@
-// The Home's presentation, with no Vue or Nuxt at run time (types aside): the cards that await the Director set out by board, and the one light that says whether
-// Debussy runs. The domain computed what waits (`/cards/awaiting`, the instance's attention) and each level (capacity, machine, quota): this
+// The Home's presentation, with no Vue or Nuxt at run time (types aside): the cards that await the Director set out by board, the one light that says whether
+// Debussy runs, and the band of figures above them. The domain computed what waits (`/cards/awaiting`, the instance's attention) and each level (capacity, machine, quota): this
 // only groups, orders groups and takes the worst of the levels already judged. A read that failed is « unknown », never « ok ».
 import type { Ref } from "vue";
 import type { Schemas } from "./gateway.gen";
@@ -74,7 +74,8 @@ export const homeGesture = (a: Pick<Awaiting, "word">, { t }: Tongue): string =>
 
 export type HomeLevel = "ok" | "warn" | "bad" | "unknown";
 export interface HomePart { id: "capacity" | "host" | "quota" | "queue"; label: string; level: HomeLevel | "none"; said: string; to: string }
-export interface HomeHealth { level: HomeLevel; headline: string; parts: HomePart[] }
+/** `to`: the tab of Observabilité that watches the worst part. */
+export interface HomeHealth { level: HomeLevel; headline: string; parts: HomePart[]; to: string }
 
 const RANK: Record<HomeLevel, number> = { ok: 0, unknown: 1, warn: 2, bad: 3 };
 const HOST_WORDS: Record<Host["level"], MessageKey> = { ok: tk("shell.home.hostOk"), warn: tk("shell.home.hostWarn"), bad: tk("shell.home.hostBad") };
@@ -119,11 +120,41 @@ export function homeHealth(i: { capacity: Capacity | null | undefined; host: Hos
   const level = worst.level;
   const why = { part: worst.label.toLowerCase(), said: worst.said };
   const headline = level === "ok" ? t("shell.home.healthOk") : level === "unknown" ? t("shell.home.healthUnknown", why) : level === "bad" ? t("shell.home.healthBad", why) : t("shell.home.healthWarn", why);
-  return { level, headline, parts };
+  return { level, headline, parts, to: worst.to };
 }
 
-/** The board a path opens (`/boards/<id>…`), or none: what the Home remembers as the last board visited. */
-export function homeBoardOf(path: string): string {
-  const id = /^\/boards\/([^/?#]+)/.exec(path)?.[1];
-  return id ? decodeURIComponent(id) : "";
+/** The four counters of the band, in order: what awaits the Director, what runs, what waits in line, what failed. Each one filters the threads. */
+export type HomeFilter = "hand" | "agent" | "queued" | "failed";
+const COUNTERS: readonly { key: HomeFilter; tone: HomeCount["tone"] | ((n: number) => HomeCount["tone"]) }[] = [
+  { key: "hand", tone: (n) => (n ? "human" : "") }, { key: "agent", tone: "" }, { key: "queued", tone: "" }, { key: "failed", tone: (n) => (n ? "bad" : "") },
+];
+/** `n`: null while the reads are not done (no figure, never a zero); `said`: its label; `zero`: a figure of 0, drawn dim (never the calm tick). */
+export interface HomeCount { key: HomeFilter; n: number | null; tone: "" | "human" | "bad" | "ok"; zero: boolean; said: string }
+/** The gauge: `loading` (not read yet), `unreadable` (the read failed), `none` (nothing measured yet) or `ok` with the figure and the level the brick judged. */
+export interface HomeQuota { state: "loading" | "unreadable" | "none" | "ok"; level: "ok" | "warn" | "bad"; pct: number; said: string }
+export interface HomeBand { counts: HomeCount[]; calm: boolean; quota: HomeQuota }
+
+const COUNT_WORDS: Record<HomeFilter, MessageKey> = { hand: tk("shell.home.band.hand"), agent: tk("shell.home.band.agent"), queued: tk("shell.home.band.queued"), failed: tk("shell.home.band.failed") };
+
+function bandQuota(q: Quota | null | undefined, { t }: Tongue): HomeQuota {
+  const base = { level: "ok", pct: 0 } as const;
+  if (q === undefined) return { ...base, state: "loading", said: "–" };
+  if (q === null) return { ...base, state: "unreadable", said: t("shell.home.unreadable") };
+  // The most used window that did not start again since it was read: its figure is the one that can hold the runs.
+  const used = (q.reading?.windows ?? []).filter((w) => !w.reset).map((w) => w.used);
+  if (q.level === "neutral" || !used.length) return { ...base, state: "none", said: t("shell.home.quotaNone") };
+  const pct = Math.round(Math.max(...used) * 100);
+  return { state: "ok", level: q.level, pct, said: `${pct} %` };
+}
+
+/** The band: the figures as the Director's reads gave them (the threads' ones are 0 until the threads are read), whether nothing awaits (`calm`, judged by the Home on both reads) and the quota's gauge. Only a presentation. */
+export function homeBand(i: { loading: boolean; hand: number; agent: number; queued: number; failed: number; calm: boolean; quota: Quota | null | undefined }, tongue: Tongue): HomeBand {
+  const { t, label } = tongue;
+  const counts = COUNTERS.map(({ key, tone }): HomeCount => {
+    const n = i[key];
+    if (i.loading) return { key, n: null, tone: "", zero: false, said: label(COUNT_WORDS[key]) };
+    if (key === "hand" && i.calm) return { key, n, tone: "ok", zero: false, said: t("shell.home.band.calm") };
+    return { key, n, tone: typeof tone === "function" ? tone(n) : tone, zero: n === 0, said: label(COUNT_WORDS[key]) };
+  });
+  return { counts, calm: !i.loading && i.calm, quota: bandQuota(i.quota, tongue) };
 }

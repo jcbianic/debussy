@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, nuxt, settle, startEach } from "../../test/composable.ts";
 import type { HomeReads } from "../utils/home.ts";
-import { rememberBoard, useHome } from "./useHome.ts";
+import { useHome } from "./useHome.ts";
 
 startEach(import.meta.url);
 
@@ -29,25 +29,56 @@ test("the cards that await are grouped by board and counted with what the instan
   await unmount();
 });
 
-test("nothing awaits and both reads said so: calm, with the first board to go back to", async () => {
+test("nothing awaits and both reads said so: calm, and the band says so", async () => {
   const { result, unmount } = await open(reads());
   assert.equal(result.calm.value, true);
-  assert.equal(result.resume.value?.id, "debussy");
   assert.equal(result.health.value.level, "ok");
+  assert.equal(result.band.value.calm, true);
+  assert.equal(result.fresh.value, false, "a board exists");
   await unmount();
 });
 
-test("the last board opened is the one to go back to, found by the path of a page", async () => {
-  const { result, unmount } = await open(reads());
-  rememberBoard("/boards/site/cards/4");
-  rememberBoard("/instance");
-  assert.equal(result.resume.value?.id, "site");
+test("the hand of the band counts the cards that await, and the filters it presses are the Director's pick, toggled", async () => {
+  const { result, unmount } = await open(reads({ cards: ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z")]) }));
+  assert.deepEqual(result.band.value.counts.map((c) => c.n), [2, 0, 0, 0], "no thread is read yet: what runs, waits and failed are 0");
+  assert.equal(result.band.value.calm, false);
+  assert.equal(result.filter.value, "");
+  result.pick("failed");
+  assert.equal(result.filter.value, "failed");
+  result.pick("failed");
+  assert.equal(result.filter.value, "", "the same counter again lets go");
   await unmount();
 });
 
-test("without a board there is nothing to go back to", async () => {
-  const { result, unmount } = await open(reads({ boards: ref([]) }));
-  assert.equal(result.resume.value, null);
+test("until the cards and the attention are read the band is loading, and a failed read is not loading", async () => {
+  const loading = await open(reads({ cards: ref(undefined) }));
+  assert.equal(loading.result.loading.value, true);
+  assert.equal(loading.result.band.value.counts[0]!.n, null);
+  await loading.unmount();
+  const failed = await open(reads({ cardsError: ref(new Error("502")) }));
+  assert.equal(failed.result.loading.value, false);
+  assert.equal(failed.result.band.value.calm, false);
+  await failed.unmount();
+});
+
+test("an instance with no board, no card and nothing to attend to is new, once its reads are done", async () => {
+  const fresh = await open(reads({ boards: ref([]), lines: ref([]) }));
+  assert.equal(fresh.result.fresh.value, true);
+  await fresh.unmount();
+  const unread = await open(reads({ boards: ref([]), lines: ref(undefined) }));
+  assert.equal(unread.result.fresh.value, false, "the lines are not read: a board may exist");
+  await unread.unmount();
+  const failed = await open(reads({ boards: ref([]), lines: ref(undefined), linesError: ref(new Error("500")) }));
+  assert.equal(failed.result.fresh.value, false, "a failed read is not « nothing »");
+  await failed.unmount();
+  const busy = await open(reads({ boards: ref([]), lines: ref([]), cards: ref([wait(1, "debussy", "2026-11-17T10:00:00Z")]) }));
+  assert.equal(busy.result.fresh.value, false);
+  await busy.unmount();
+});
+
+test("the quota of the band is the one the layout read", async () => {
+  const { result, unmount } = await open(reads({ quota: ref({ level: "bad", reading: { windows: [{ used: 0.97, reset: false }] } }) }));
+  assert.deepEqual([result.band.value.quota.pct, result.band.value.quota.level], [97, "bad"]);
   await unmount();
 });
 
