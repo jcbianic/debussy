@@ -86,3 +86,15 @@ test("the MCP panel's states: being read, no MCP configured, no call, unreadable
   const final = await mount(RelationsInstruments, { ...base, kind: "mcp", read: servers({ mcp_timed: false }), replay: true });
   assert.match(final.find("[data-test=instruments-head]")!.nextElementSibling!.textContent!, /MCP : total final/);
 });
+
+test("a steward's shared runs are told in the foot of the panel, « + n runs sur le board », and its servers are said of the board", async () => {
+  const foot = async (o: object) => (await mount(RelationsInstruments, { ...base, ...o })).find("[data-test=instruments-board]")?.textContent;
+  assert.equal(await foot({ read: instruments({ board_runs: 2 }) }), "+ 2 runs sur le board");
+  assert.equal(await foot({ read: instruments({ board_runs: 1 }), kind: "skills" }), "+ 1 run sur le board");
+  assert.equal(await foot({ read: instruments() }), undefined);
+  assert.equal(await foot({ read: undefined }), undefined);
+  const { find } = await mount(RelationsInstruments, { ...base, kind: "mcp", read: servers({ servers_of_board: true }) });
+  assert.match(find("[data-test=instruments-head]")!.nextElementSibling!.textContent!, /sur le board/);
+  assert.doesNotMatch(find("[data-test=instruments-server][data-server=sentry]")!.textContent!, /en échec/);
+  assert.equal(find("[data-test=instruments-server][data-server=sentry]")!.getAttribute("data-tone"), null);
+});

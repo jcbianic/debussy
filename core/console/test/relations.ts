@@ -39,7 +39,7 @@ function instruments(o: object = {}): CardInstrumentsRead {
       { name: "Bash", uses: 5, commands: [{ name: "sed", uses: 3 }, { name: "grep", uses: 2 }], calls: [call(1, "sed -n 1p a", { command: "sed" }), call(1, "grep x a", { command: "grep" }), call(2, "sed -n 2p a", { command: "sed" }), call(2, "sed -n 3p a", { command: "sed" }), call(3, "grep y a", { command: "grep", ok: false })] },
       { name: "Read", uses: 2, commands: [], calls: [call(1, "a.py"), call(2, "b.py")] },
     ],
-    skills: [{ name: "tdd", uses: 2, at: [T(1), T(2)] }], connectors: [], mcp: "none", mcp_timed: true, ...o,
+    skills: [{ name: "tdd", uses: 2, at: [T(1), T(2)] }], connectors: [], mcp: "none", mcp_timed: true, board_runs: 0, servers_of_board: false, ...o,
   } as unknown as CardInstrumentsRead;
 }
 

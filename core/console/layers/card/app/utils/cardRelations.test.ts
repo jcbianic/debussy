@@ -249,6 +249,34 @@ test("a ring says what it holds: how many tools and calls, none, unreadable, or 
   assert.equal(cardInstrumentsSummary(undefined, "tools", FR_TONGUE), "se lit…");
 });
 
+test("a steward's rings say what is on the board: its shared runs after its tools and skills, its servers always", () => {
+  const shared = (o: object = {}) => instruments({ board_runs: 2, ...o });
+  assert.equal(cardInstrumentsSummary(shared(), "tools", FR_TONGUE), "2 outils · 7 appels + sur le board");
+  assert.equal(cardInstrumentsSummary(shared({ skills: [] }), "skills", FR_TONGUE), "aucun + sur le board");
+  assert.equal(cardInstrumentsSummary(instruments(), "tools", FR_TONGUE), "2 outils · 7 appels", "a mission has no board part");
+  assert.equal(cardInstrumentsSummary(servers({ servers_of_board: true }), "mcp", FR_TONGUE), "7 appels · 2 serveurs · sur le board", "its failures are the board's: not counted");
+  assert.equal(cardInstrumentsSummary(instruments({ mcp: "none", servers_of_board: true }), "mcp", FR_TONGUE), "sur le board");
+  assert.equal(cardInstrumentsSummary(instruments({ mcp: "unreadable", servers_of_board: true }), "mcp", FR_TONGUE), "sur le board");
+  assert.equal(cardInstrumentsEmpty(shared({ tools: [] }), "tools", "t3", FR_TONGUE), "aucun outil appelé + sur le board");
+  assert.equal(cardInstrumentsEmpty(shared({ skills: [] }), "skills", "t3", FR_TONGUE), "aucun skill activé par t3 + sur le board");
+  assert.equal(cardInstrumentsEmpty(instruments({ mcp: "none", servers_of_board: true }), "mcp", "t3", FR_TONGUE), "sur le board");
+  assert.equal(cardInstrumentsEmpty(shared(), "tools", "t3", FR_TONGUE), "", "there is something to list");
+});
+
+test("the rows of a steward's open ring end on a pill that is no button: « + n runs sur le board »; its servers are said of the board", () => {
+  const last = cardInstrumentRows(instruments({ board_runs: 2 }), "tools", FR_TONGUE).at(-1)!;
+  assert.deepEqual([last.id, last.label, last.empty], ["board", "+ 2 runs sur le board", true]);
+  assert.equal(cardInstrumentRows(instruments({ board_runs: 1 }), "skills", FR_TONGUE).at(-1)!.label, "+ 1 run sur le board");
+  assert.equal(cardInstrumentRows(instruments(), "tools", FR_TONGUE).some((r) => r.empty), false);
+  const mcp = cardInstrumentRows(servers({ servers_of_board: true }), "mcp", FR_TONGUE).filter((r) => !r.sub);
+  assert.deepEqual(mcp.map((r) => [r.label, r.tone]), [["github · sur le board", undefined], ["sentry · sur le board", undefined], ["linear · sur le board", undefined]]);
+});
+
+test("a read keeps its board fields when it is read as of a moment", () => {
+  const at = cardInstrumentsAt(instruments({ board_runs: 3, servers_of_board: true }), Date.parse(T(1)));
+  assert.deepEqual([at.board_runs, at.servers_of_board], [3, true]);
+});
+
 test("the states of an open ring: reading, unreadable, no tool called, no skill activated", () => {
   assert.equal(cardInstrumentsEmpty(undefined, "tools", "t3", FR_TONGUE), "Les outils se lisent…");
   assert.equal(cardInstrumentsEmpty(undefined, "skills", "t3", FR_TONGUE), "Les skills se lisent…");
