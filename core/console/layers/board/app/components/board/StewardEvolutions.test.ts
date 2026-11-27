@@ -5,7 +5,7 @@ import StewardEvolutions from "./StewardEvolutions.vue";
 
 const card = (id: number, title: string, state = "cadrage") => ({ id, title, state, asked_from: "board:prod" });
 const base = {
-  requests: [card(212, "Le Master signale les cartes sans handler", "construction"), card(209, "Colonne Revue : limite à 3", "validation")],
+  requests: [card(212, "Le steward signale les cartes sans handler", "construction"), card(209, "Colonne Revue : limite à 3", "validation")],
   activity: { 212: { handler_name: "Boulanger" }, 209: { handler_name: "Boulanger" } },
   selected: 0, asking: false,
 };
@@ -15,7 +15,7 @@ test("it lists the open requests of the board, a row each with its number, its t
   const rows = findAll("[data-test=evolution-row]");
   assert.equal(rows.length, 2);
   assert.match(rows[0]!.textContent!, /212/);
-  assert.match(rows[0]!.textContent!, /Le Master signale les cartes sans handler/);
+  assert.match(rows[0]!.textContent!, /Le steward signale les cartes sans handler/);
   assert.match(rows[0]!.textContent!, /construction/);
   assert.match(rows[0]!.textContent!, /Boulanger/);
   assert.equal(find("[data-test=evolutions-count]")!.textContent!.trim(), "2");
