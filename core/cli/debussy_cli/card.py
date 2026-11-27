@@ -3,6 +3,10 @@
     debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
         a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
+    debussy card request TEXT [--from ORIGIN] [--json]
+        a request for an evolution (ADR 0101): a card of the instance's own board, TEXT its brief, its handler started. ORIGIN says where it is
+        asked from: `board:<id>`, `agent:<id>`, `card:<n>` or `instance` (the default). Prints `requested <id> « <title> » on <board>`; exit 3
+        when the instance has no board `self`, exit 1 for an origin that does not exist, 2 for one of a wrong form
     debussy card split --id N --title T [--title T …] [--brief B …] [--type T …] [--json]
         the card cut into 2 to 20 sub-cards, born together on its board (ADR 0069): the n-th --brief and --type go with the n-th --title
         (none, or one per title; one --type is for all). Once, while the card is at its birth state; the Director's and its handler's
@@ -33,8 +37,9 @@
     debussy card instruments --id N [--party NAME] [--json]
         what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors (MCP servers, each with its tools);
         the party is the name or key of any mission of the card, an assignment (default: its handler). Read from their traces: dearer than the others
-    debussy card list [--board B [--agent A]] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
-        the cards not archived, newest first (-a: the archived ones too; --agent: those A serves on the board, as its count in `board show`)
+    debussy card list [--board B [--agent A]] [--state S] [-q TEXT] [--from ORIGIN] [--open] [-a] [--limit N] [--offset N] [--json]
+        the cards not archived, newest first (-a: the archived ones too; --agent: those A serves on the board, as its count in `board show`;
+        --from: the requests asked from that place; --open: neither archived nor at an end state of their board)
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card type --id N --to T [--json]
@@ -136,6 +141,7 @@ from debussy.card import (
     Decided,
     Deposited,
     NewCard,
+    NewRequest,
     QualityTrend,
     ReviewComment,
     Reviewed,
@@ -285,6 +291,25 @@ def create(
     req = NewCard.model_validate({"title": title, "brief": brief, "board": board, "state": state, "type": type, "ask": asked(ask, to)})
     debussy = wiring.debussy()
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"created {c.id} « {c.title} »")
+
+
+@app.command()
+@guarded
+def request(
+    text: Annotated[str, typer.Argument(help="What is asked, in free text: its first line is the card's provisional title.")],
+    asked_from: Annotated[
+        str, typer.Option("--from", help="Where it is asked from: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`.")
+    ] = "instance",
+    as_json: Json = False,
+) -> None:
+    """Ask for an evolution: a card of the instance's own board, its handler started."""
+    debussy = wiring.debussy()
+    req = NewRequest(text=text, asked_from=asked_from)
+    output(
+        debussy.cards.request(req, caller_of(debussy)),
+        as_json,
+        lambda r: f"requested {r.card.id} « {r.card.title} » on {r.card.board}",
+    )
 
 
 Board = Annotated[str, typer.Option("--board", help="The board, by id.")]
@@ -557,6 +582,10 @@ def list_(
     state: Annotated[str, typer.Option(help="Only this state.")] = "",
     agent: Annotated[str, typer.Option(help="With --board: only the cards this agent serves there.")] = "",
     query: Annotated[str, typer.Option("--query", "-q", help="Only the cards whose title or brief contains this text.")] = "",
+    asked_from: Annotated[
+        str, typer.Option("--from", help="Only the requests asked from this place: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`.")
+    ] = "",
+    open_: Annotated[bool, typer.Option("--open", help="Only the cards neither archived nor at an end state of their board.")] = False,
     every: Annotated[bool, typer.Option("-a", "--all", help="Archived cards too.")] = False,
     limit: Annotated[int, typer.Option(min=0, help="At most N cards (0: all).")] = 0,
     offset: Annotated[int, typer.Option(min=0, help="Skip the first N cards.")] = 0,
@@ -569,7 +598,15 @@ def list_(
         return "\n".join([*rows, f"-- {len(listing.cards)} of {listing.total} card(s)"])
 
     listing = wiring.debussy().cards.list(
-        board=board, state=state, query=query, agent=agent, archived=None if every else False, limit=limit, offset=offset
+        board=board,
+        state=state,
+        query=query,
+        agent=agent,
+        asked_from=asked_from,
+        open=open_,
+        archived=None if every else False,
+        limit=limit,
+        offset=offset,
     )
     output(listing, as_json, text)
 
