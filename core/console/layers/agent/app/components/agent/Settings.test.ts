@@ -107,6 +107,7 @@ test("an agent on Vibe reads Vibe's defaults as facts, with the lock line, and h
   const text = find("[data-test=agent-settings]")!.textContent!;
   assert.match(text, /Modèle[\s\S]*défaut de Mistral Vibe[\s\S]*Effort[\s\S]*défaut de Mistral Vibe/);
   assert.match(text, /viendra avec la liste de ses modèles/);
+  assert.match(find("[data-test=agent-rail-settings]")!.textContent!, /Réglages\s*défauts de Vibe/);
   assert.equal(find("[data-test=agent-model]"), null);
   assert.equal(find("[data-test=agent-effort]"), null);
 });

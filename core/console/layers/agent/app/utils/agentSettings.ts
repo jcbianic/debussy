@@ -15,11 +15,12 @@ const FROM = {
 };
 const listed = (id: string) => MODELS.some((m) => m.id === id);
 
-/** The fold's head, closed or open: what will run, « opus · high », « sonnet », « Opus 5.5 »; for an agent on Vibe, its words. */
-export const headCount = (s: AgentSettings, harness: string): { text: string } | { key: MessageKey } => {
-  if (harness === "vibe") return { key: tk("agent.settings.vibeCount") };
+/** The fold's head, closed or open: what will run, « opus · high », « sonnet », « Opus 5.5 »; null for an agent on Vibe, whose words
+ * (`agent.settings.vibeCount`) the component says. */
+export const headCount = (s: AgentSettings, harness: string): string | null => {
+  if (harness === "vibe") return null;
   const model = listed(s.model) ? s.model : modelName(s.model);
-  return { text: s.effort ? `${model} · ${s.effort}` : model };
+  return s.effort ? `${model} · ${s.effort}` : model;
 };
 
 /** The segment pressed of each group: what the file writes; « Default » (empty) when the value comes from the instance or the harness. */

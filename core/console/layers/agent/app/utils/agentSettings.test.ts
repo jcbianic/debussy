@@ -5,16 +5,16 @@ import { effortSource, handWritten, headCount, modelSource, pressed, type AgentS
 const s = (o: Partial<AgentSettings>): AgentSettings => ({ model: "sonnet", model_from: "instance", effort: "", effort_from: "harness", ...o });
 
 test("the fold's head says what will run: the model alone, with the effort when the file writes one", () => {
-  assert.deepEqual(headCount(s({}), "claude"), { text: "sonnet" });
-  assert.deepEqual(headCount(s({ model: "opus", model_from: "agent", effort: "high", effort_from: "agent" }), "claude"), { text: "opus · high" });
+  assert.deepEqual(headCount(s({}), "claude"), "sonnet");
+  assert.deepEqual(headCount(s({ model: "opus", model_from: "agent", effort: "high", effort_from: "agent" }), "claude"), "opus · high");
 });
 
 test("a model written by hand outside the list is read as a person says it in the head", () => {
-  assert.deepEqual(headCount(s({ model: "claude-opus-5-5", model_from: "agent" }), "claude"), { text: "Opus 5.5" });
+  assert.deepEqual(headCount(s({ model: "claude-opus-5-5", model_from: "agent" }), "claude"), "Opus 5.5");
 });
 
-test("an agent on Vibe says « Vibe's defaults » in the head, whatever its file holds", () => {
-  assert.deepEqual(headCount(s({ model: "", model_from: "harness" }), "vibe"), { key: "agent.settings.vibeCount" });
+test("an agent on Vibe says nothing of a model in the head (the component says « Vibe's defaults »), whatever its file holds", () => {
+  assert.deepEqual(headCount(s({ model: "", model_from: "harness" }), "vibe"), null);
 });
 
 test("a segment is pressed only for what the file writes: « Default » (empty) when the value comes from the instance or the harness", () => {
