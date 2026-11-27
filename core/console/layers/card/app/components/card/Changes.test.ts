@@ -240,3 +240,12 @@ test("the head of the diff says the open file's rank in the order shown, a dash 
   const hidden = await mount(Changes, { files: CHANGES, sources: [SOURCE], selected: CHANGES[1], reading: { contents: contents("tri"), by: "module", filter: "tri" } });
   assert.equal(rank(hidden), "–/1");
 });
+
+test("a click on the queue's entry asks to go to its comment; the entry of a file out of the diff cannot be clicked", async () => {
+  const queue = [{ path: "notes.md", line: 2, side: "new" as const, text: "un" }, { path: "gone.py", line: 4, side: "new" as const, text: "deux" }];
+  const { findAll, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE], queue });
+  const goto = findAll("[data-test=card-queued-goto]") as HTMLButtonElement[];
+  assert.deepEqual(goto.map((b) => b.disabled), [false, true]);
+  goto[0]!.click();
+  assert.deepEqual(emitted.act, [[{ move: { queued: 0 } }]]);
+});

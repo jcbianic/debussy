@@ -1306,6 +1306,13 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-diff__rank { padding-left: 8px; border-left: 1px solid var(--sk-line); }
 /* The head of the open file sticks under the page's header (`--sk-dock-compact`): its height is fixed so that a row brought to the screen stops right under it (`scroll-margin-top`, on top of the page's `scroll-padding-top`), and `ChangeDiff` measures the line a hunk is read at from it. */
 .diff--rows [data-row] { scroll-margin-top: var(--sk-diff-head); }
+/* The lines of a comment reached by `m`, `M` or the queue: lit once (the console rests), a still ring under reduced motion. */
+.diff--rows [data-flash], .card-note[data-flash] { animation: card-flash 1.4s ease-out 1; }
+@keyframes card-flash { 0%, 40% { background: color-mix(in oklab, var(--sk-accent) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .diff--rows [data-flash], .card-note[data-flash] { animation: none; box-shadow: inset 0 0 0 1px var(--sk-accent); } }
+.card-review-queue__goto { padding: 0; border: 0; background: none; color: var(--sk-ink3); font-size: 11.5px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.card-review-queue__goto:hover:not(:disabled) { color: var(--sk-accent); text-decoration: underline; }
+.card-review-queue__goto:disabled { cursor: not-allowed; opacity: .6; text-decoration: line-through; }
 .diff--rows [data-kind="hunk"][data-current] { box-shadow: inset 3px 0 0 var(--sk-accent); color: var(--sk-accent); }
 .card-diff__head .card-read { flex: none; width: 22px; height: 22px; }
 .card-diff__foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--sk-line); }

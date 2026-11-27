@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, tick, startEach } from "../../../../test/composable.ts";
 import { CHANGES, SOURCE } from "../../test/fixtures.ts";
 import { cardChangeKey } from "../utils/cards.ts";
 import { useCardDiff } from "./useCardDiff.ts";
@@ -248,5 +248,19 @@ test("a hunk move goes to the next file's first hunk and the diff is told what t
   result.hunk(1);   // the last file, the last hunk: nothing moves
   assert.equal(result.selected.value?.path, "notes.md");
   assert.equal(focus()?.seq, 1);
+  await unmount();
+});
+
+test("a comment move comes back as a toast, « Commentaire k/n » or « Aucun commentaire »", async () => {
+  read(CHANGES);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  result.note(1);
+  assert.match(nuxt.toasts.at(-1)?.title ?? "", /Aucun commentaire/);
+  result.enqueue({ path: "notes.md", line: 2, side: "new", text: "q" });
+  await tick(0);
+  result.note(1);
+  assert.equal(result.selected.value?.path, "notes.md");
+  assert.match(nuxt.toasts.at(-1)?.title ?? "", /Commentaire 1\/1/);
   await unmount();
 });

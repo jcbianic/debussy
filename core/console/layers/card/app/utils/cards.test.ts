@@ -1325,3 +1325,15 @@ test("J and K bring the next and the previous hunk of the Diff: declared on the 
   acts["card.diff.hunkPrevious"]?.();
   assert.deepEqual(moves, [1, -1]);
 });
+
+test("m and M go to the next and the previous comment of the Diff: declared on the card, given an act only with the diff's note act", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.noteNext")?.keys, ["m"]);
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.notePrevious")?.keys, ["shift+m"]);
+  assert.equal(cardActs()["card.diff.noteNext"], undefined);
+  assert.equal(cardActs({ hunk: () => {} })["card.diff.notePrevious"], undefined);
+  const moves: number[] = [];
+  const acts = cardActs({ note: (by) => moves.push(by) });
+  acts["card.diff.noteNext"]?.();
+  acts["card.diff.notePrevious"]?.();
+  assert.deepEqual(moves, [1, -1]);
+});

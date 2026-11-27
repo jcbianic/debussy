@@ -10,7 +10,7 @@
 // not seen marks it and goes to the next unseen one (`act`), naming it. The head sticks under the page's: it says the hunk being read and the file's rank
 // in the order shown (`rank`; its `at` is −1 when the filter hides the file). The hunk being read is the one whose head reached the line under the sticky
 // head (`useReading`, no listener on `window`), lit in the margin and told to the reading (`act`, `{ here }`), which `J` and `K` start from; `focus` is what
-// they ask in return: a row of the file to bring under the head (null: the file's top), each time its `seq` changes.
+// they ask in return: a row of the file to bring under the head (null: the file's top), each time its `seq` changes; its `flash`, the lines of a comment reached, are lit with the notes on them (`data-flash`, an animation that plays once, played again at each `seq`).
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import type { CardChange, CardReviewComment } from "../../utils/cards";
 const { shortTime } = useFormat();
@@ -42,11 +42,15 @@ const rows = computed(() => { let heads = -1; return props.file.rows.map((r, i) 
   return {
     r, i, spot, hunk: r.kind === "hunk" ? heads : -1,
     marked: !!range.value && covers(range.value)(spot),
+    flash: !!lit.value && covers(lit.value)(spot),
     noted: [...sent, ...queued].some((c) => many(c) && covers(c)(spot)),
     last: !!range.value && !!spot && cardSpotKey(endOf(range.value)) === cardSpotKey(spot),
     sent: sent.filter(ends), queued: queued.filter(ends),
   };
 }); });
+/** The lines a comment was reached on, when the focus is for this file. */
+const lit = computed(() => (props.focus && props.focus.path === props.file.path ? props.focus.flash : null));
+const flashed = (c: { line: number; end_line?: number | null; side: string }) => !!lit.value && c.side === lit.value.side && c.line === lit.value.line && (c.end_line ?? c.line) === lit.value.end_line;
 const hunks = computed(() => props.file.rows.filter((r) => r.kind === "hunk").length);
 const lost = computed(() => mine.value.filter((c) => !whole(c)));
 const old = computed(() => props.file.comments.filter((c) => c.outdated || !whole(c)));
@@ -65,9 +69,10 @@ watch(() => `${reading.value.at}|${reading.value.past}|${reading.value.end}`, ()
 watch(() => props.focus?.seq, async () => {
   const f = props.focus;
   if (!f || f.path !== props.file.path || !root.value) return;
+  for (const on of root.value.querySelectorAll("[data-flash]")) { on.removeAttribute("data-flash"); void (on as HTMLElement).offsetWidth; on.setAttribute("data-flash", ""); }   // the same lines again: the animation plays again
   const el = f.row === null ? root.value : root.value.querySelector(`[data-row="${f.row}"]`);
   if (!el || (f.row === null && el.getBoundingClientRect().top >= line())) return;
-  el.scrollIntoView({ block: "start", behavior: f.row !== null && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+  el.scrollIntoView({ block: "start", behavior: f.row !== null && !f.flash && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 }, { flush: "post" });
 function single(spot: Spot): Range { return { ...spot, end_line: spot.line }; }
 function close() { range.value = null; start.value = null; draft.value = ""; }
@@ -135,15 +140,15 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
     </header>
     <div class="diff diff--rows mono" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
       <template v-for="(x, i) in rows" :key="i">
-        <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked || undefined" :data-noted="x.noted || undefined" :data-current="(x.hunk >= 0 && x.hunk === reading.at) || undefined" data-test="card-row">
+        <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked || undefined" :data-noted="x.noted || undefined" :data-flash="x.flash || undefined" :data-current="(x.hunk >= 0 && x.hunk === reading.at) || undefined" data-test="card-row">
           <span class="diff__gut">
             <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
           </span>
           <i class="diff__n" data-side="old">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ x.r.new ?? "" }}</i><code>{{ x.r.text || " " }}</code>
         </div>
         <div v-if="x.sent.length || x.queued.length || (x.last && range && !dragging)" class="card-notes" data-test="card-notes">
-          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>
-          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>{{ t("card.diff.queued") }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}<small v-if="c.files?.length" data-test="card-note-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></p>
+          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" :data-flash="flashed(c) || undefined" data-test="card-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>
+          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued :data-flash="flashed(c) || undefined" data-test="card-note-queued"><small>{{ t("card.diff.queued") }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}<small v-if="c.files?.length" data-test="card-note-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></p>
           <form v-if="x.last && range && !dragging" class="card-composer" data-test="card-composer" @submit.prevent="add">
             <BaseComposer v-model="draft" v-model:files="attached" surface="review-line" mode="form" :aria-label="t('card.diff.yourCommentOn', { label })" :placeholder="range.end_line > range.line ? t('card.diff.placeholderRange') : t('card.diff.placeholder')" autofocus @keydown.esc="close" @submit="add" />
             <div class="card-composer__row">

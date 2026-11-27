@@ -311,3 +311,20 @@ test("the focus brings its row under the head, each time its sequence number cha
     unmount();
   } finally { proto.scrollIntoView = before; }
 });
+
+test("the range a comment was reached on is lit with its notes, once: only the file the focus is for, and only when it names a range", async () => {
+  const queued = [{ path: "core/tri.py", line: 1, end_line: 2, side: "new" as const, text: "ici" }, { path: "core/tri.py", line: 10, side: "new" as const, text: "là" }];
+  const { findAll, find, set, unmount } = await mount(ChangeDiff, { file: HUNKS, queued, focus: null });
+  const lit = () => findAll("[data-test=card-row]").flatMap((r, i) => (r.hasAttribute("data-flash") ? [i] : []));
+  assert.deepEqual(lit(), []);
+  await set({ focus: { path: "core/tri.py", row: 1, seq: 1, flash: { line: 1, end_line: 2, side: "new" } } });
+  assert.deepEqual(lit(), [1, 2]);
+  const notes = findAll("[data-test=card-note-queued]");
+  assert.deepEqual(notes.map((n) => n.hasAttribute("data-flash")), [true, false], "the note of the range, not the other");
+  await set({ focus: { path: "core/tri.py", row: 3, seq: 2, flash: null } });
+  assert.deepEqual(lit(), []);
+  await set({ focus: { path: "elsewhere.py", row: 1, seq: 3, flash: { line: 1, end_line: 2, side: "new" } } });
+  assert.deepEqual(lit(), []);
+  assert.equal(find("[data-flash]"), null);
+  unmount();
+});
