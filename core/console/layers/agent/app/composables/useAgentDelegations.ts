@@ -2,7 +2,7 @@
 // `received_page`, …): when the tab is first shown (on the server too when the address asks for it), never on a tick. A page read is not
 // read again: leaving the tab and coming back to it shows what was read; a list is read again only when its own params change, or on
 // `reload` (both lists, at once if the tab is shown, else when it next is). A page beyond the last is brought back to it.
-// The summary (card 194: every partner, one read over the whole history, one line each) is read the same way, once when the tab is first
+// The summary (194: every partner, one read over the whole history, one line each) is read the same way, once when the tab is first
 // shown and on `reload`. The partner a person picked (`avec`, an agent's id) and the way (`sens`, `given` or `received`) are in the address,
 // written by `router.replace`: they go to both lists, and picking one puts both back to page 1. A partner the summary does not know is let go.
 import type { AgentAssignments, Among } from "../utils/assignments";

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// An agent's delegations (ADR 0042, D2, D7): first the butterfly of its partners (card 194, `AgentDelegationSummary`), then those its
+// An agent's delegations (ADR 0042, D2, D7): first the butterfly of its partners (194, `AgentDelegationSummary`), then those its
 // assignments gave, each with the agent it went to, and those it received, each with the assignment it works for; each leads to its
 // current session (`AgentTable`). Each list is one page of them, the newest first, under a pager of its own that stays whenever the list has
 // a delegation; its head says its exact count, which the page carries. A partner picked in the butterfly (`partner`, and its `side`) narrows
