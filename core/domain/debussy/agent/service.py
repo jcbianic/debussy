@@ -236,7 +236,7 @@ class Assignments:
         self._journal = journal or Journal(ledger)  # where a merge is written
         if agents is not None and agents.is_dir():
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
-        self._folder = Folder(agents)  # the instance's files, read again only when they change
+        self._folder = Folder(agents, home)  # the instance's files, read again only when they change
         self.templates = Templates(
             agents,
             self._ids,
@@ -815,7 +815,7 @@ class Assignments:
 
     def set_title(self, id: str, title: str, description: str, caller: Caller) -> AgentView:
         """The Director writes the title and the description of the persona of the agent `id` in its file, an empty one removing its key,
-        nothing else of the file touched (`identity.with_title`: INVALID `BAD_AGENT` when it cannot be done so, or a value is wrong). The
+        nothing else of the file touched (`Folder.write`, `identity.with_keys`: INVALID `BAD_AGENT` when it cannot be done so, or a value is wrong). The
         persona is no part of what an assignment keeps: no version is made. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with
         no file. The file is written with the lock released; answers the agent as `agents` lists it."""
         if caller.kind != "director":
@@ -823,7 +823,7 @@ class Assignments:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         if path is None or not path.is_file():
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
-        path.write_text(identity.with_title(path.read_text(), title, description))
+        self._folder.write(id, {"title": title, "description": description})
         return next(a for a in self.agents().agents if a.id == id)
 
     def _kept_file(self, id: str) -> tuple[Path, bytes]:

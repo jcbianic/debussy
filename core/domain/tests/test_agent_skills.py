@@ -536,7 +536,7 @@ def test_skills_are_installed_in_the_agents_file_a_librarys_pulled_first_an_unkn
     assert library.install("lead", ["tdd"], DIRECTOR) == ["tdd"]
     assert by_name(library, "lead")["tdd"].state == "pulled" and by_name(library, "lead")["tdd"].installed
     assert library.install("lead", ["pr", "tdd"], DIRECTOR) == ["tdd", "pr"]
-    assert library.installed("lead") == ["tdd", "pr"] and file.read_text().endswith(before)
+    assert library.installed("lead") == ["tdd", "pr"] and file.read_text() == before.replace("\n[persona]", '\nskills = ["tdd", "pr"]\n[persona]')
     assert library.uninstall("lead", ["tdd"], DIRECTOR) == ["pr"]
     assert refusal(lambda: library.uninstall("lead", ["tdd"], DIRECTOR)) == (Kind.NOT_FOUND, "NOT_INSTALLED")
     assert refusal(lambda: library.install("lead", ["tdd"], SESSION)) == (Kind.REFUSED, "DIRECTOR")

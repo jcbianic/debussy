@@ -41,8 +41,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from debussy.agent import avatars, context, personas, templates
+from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent
-from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, locked, new_skill, set_skills, skills_of
+from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, locked, new_skill, skills_of
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillNeed, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -118,6 +119,7 @@ class Library:
         upstream: Upstream | None = None,
     ):
         self._agents = agents
+        self._files = Folder(agents, runtime)  # the one door that writes an agent's file
         self._own = agents.parent / OWN if agents is not None else None
         shared = upstream
         if shared is None:  # on its own, it still counts what a source offers of the other kinds
@@ -379,8 +381,7 @@ class Library:
         if unknown:
             raise not_found("NO_SKILL", self._unknown(unknown, found))
         self.pull([n for n in names if found[n].view.state == "library"], caller)
-        current = self.installed(id)
-        return self._set(id, [*current, *[n for n in dict.fromkeys(names) if n not in current]])
+        return self._set(id, lambda current: [*current, *[n for n in dict.fromkeys(names) if n not in current]])
 
     def uninstall(self, id: str, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         self._director(caller)
@@ -390,7 +391,7 @@ class Library:
             raise not_found(
                 "NOT_INSTALLED", f"{', '.join(missing)} n'est pas installé sur {id} ; installés : {', '.join(current) or 'aucun'}"
             )
-        return self._set(id, [n for n in current if n not in names])
+        return self._set(id, lambda held: [n for n in held if n not in names])
 
     # ------------------------------------------------------------------------------------------------------------------ a session
 
@@ -536,8 +537,14 @@ class Library:
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
         return path.read_text()
 
-    def _set(self, id: str, names: builtins.list[str]) -> builtins.list[str]:
-        text = self._text(id)
-        assert self._agents is not None
-        (self._agents / f"{id}.toml").write_text(set_skills(text, names))
-        return names
+    def _set(self, id: str, change: Callable[[builtins.list[str]], builtins.list[str]]) -> builtins.list[str]:
+        """The skills of the agent `id` once `change` has made them of those its file installs when the write holds its lock: two installs lose none."""
+        self._text(id)
+        made: builtins.list[str] = []
+
+        def skills(text: str) -> builtins.list[str]:
+            made[:] = change(skills_of(text))
+            return made
+
+        self._files.write(id, {"skills": skills})
+        return made
