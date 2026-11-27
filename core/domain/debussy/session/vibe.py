@@ -21,6 +21,9 @@ run's environment is the work's (`kernel.work`), without `MISTRAL_API_KEY` of th
 move; a clean HOME would take the agent's git identity and `gh` login with it, so the profile's `enabled_skills` filters instead (a list
 that is empty enables all: an agent with no skill is given a name no skill has).
 
+At `--resume` whether the profile of the birth stays or the new `--agent` applies is not measured (no key in `<vibe_dir>/.env`, card 199): it
+is held as Claude Code's, the birth's instructions remaining.
+
 The run's files are <logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code, .out/ for Vibe's export and journal."""
 
 from __future__ import annotations
