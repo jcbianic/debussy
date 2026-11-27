@@ -669,3 +669,11 @@ def test_the_partner_narrows_an_agents_assignments_and_own_with_a_partner_is_422
     assert client.get("/agents/ravel/assignments", params=params).json()["total"] == 2
     assert client.get("/agents/ravel/assignments", params={"among": "given", "partner": "faure"}).json()["total"] == 0
     assert client.get("/agents/ravel/assignments", params={"among": "own", "partner": "satie"}).status_code == 422
+
+
+def test_one_agent_read_says_its_harness(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('harness = "vibe"\n')
+    (world.folder.parent / "agents" / "plain.toml").write_text('model = "opus"\n')
+    assert client.get("/agents/lead").json()["agent"]["harness"] == "vibe"
+    assert client.get("/agents/plain").json()["agent"]["harness"] == "claude"
