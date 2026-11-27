@@ -44,6 +44,22 @@ def test_past_the_instance_s_threshold_the_same_assignment_starts_a_new_session_
     assert world.assignments.owned("ticket:7").assignments[0].sessions == 2  # still one assignment for its owner
 
 
+def test_a_relief_s_first_message_has_the_brief_as_its_preamble_and_the_succession_note_as_its_text(world):
+    first = tell(world.assignments, "Commence.")
+    ends(world, first, 150_000, result="Étape 1 faite.")
+    second = tell(world.assignments, "Continue.")
+
+    m = world.sessions.get(second.session).messages[0]
+    assert m.preamble == "Tu mènes le ticket 7." and m.text.startswith("Tu prends la suite")
+
+
+def test_a_birth_with_no_text_has_the_brief_as_its_preamble_and_an_empty_text(world):
+    told = world.assignments.tell(AssignmentTell(birth=LEAD))
+
+    m = world.sessions.get(told.session).messages[0]
+    assert (m.preamble, m.text) == ("Tu mènes le ticket 7.", "")
+
+
 def test_below_its_threshold_the_session_is_resumed(world):
     first = tell(world.assignments, "Commence.")
     ends(world, first, 130_000)  # 65 %

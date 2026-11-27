@@ -112,6 +112,14 @@ test("the exchange of the centre with a delegation, word for word: ↓ the order
   assert.match(view.summary, /délégation · ↓1 ↑1 · entré n° 1/);
 });
 
+test("a message reduced to its brief keeps the brief and carries an empty body, which the panel does not draw", () => {
+  const r = card(1);
+  r.messages.push(message("m6", "assignment:1", "assignment:2", { preamble: "You are d1", text: "" }) as never);
+  r.exchanges[1] = exchange("assignment:1", "assignment:2", ["m6"], 1, 0) as never;
+  const view = cardExchangeView(r, "assignment:1", "assignment:2", "UTC", undefined, FR_TONGUE)!;
+  assert.deepEqual([view.items[0]!.body, view.items[0]!.brief?.text], ["", "You are d1"]);
+});
+
 test("the Director's exchange: his messages down, the card's journal lines up, the journal named as the place they are written", () => {
   const r = card(1);
   r.messages.push(message("j3", "assignment:1", "director", { kind: "journal", label: "Rapport", text: "built" }) as never);

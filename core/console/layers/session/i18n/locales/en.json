@@ -196,7 +196,7 @@
       "modelAsked": "model asked for: the run did not say which one served it",
       "debussyTitle": "the Debussy that launched this run",
       "debussyUnknown": "unknown",
-      "preamble": "System instructions · {n} lines",
+      "brief": "Brief · {n} lines",
       "read": "read by this run"
     },
     "runNav": {

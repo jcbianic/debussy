@@ -26,6 +26,12 @@ test("an item's brief is drawn apart from what was written, and only when there 
   assert.equal(find("[data-item=m1] [data-test=link-body]")!.textContent, "text m1", "the body does not repeat the brief");
 });
 
+test("an item reduced to its brief draws no empty body", async () => {
+  const { find } = await mount(LinkPanel, { view: view([item("m1", { body: "", brief: { label: "brief de naissance", text: "You are d1" } })]), item: null });
+  assert.ok(find("[data-item=m1] [data-test=link-brief]"));
+  assert.equal(find("[data-item=m1] [data-test=link-body]"), null);
+});
+
 test("the page may put its own buttons under the header, in the actions slot", async () => {
   const { find } = await mount(LinkPanel, { view: view([item("m1")]), item: null }, { actions: () => h("button", { "data-test": "mine" }, "Centrer") });
   assert.ok(find(".linkpanel__head + [data-test=link-actions] [data-test=mine]"));

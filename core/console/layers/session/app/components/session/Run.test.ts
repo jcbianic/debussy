@@ -105,10 +105,17 @@ test("what its start put before the text is folded above the bubble, on its side
   const told = { ...asked, body: "Tu relis.\n\n---\n\nVas-y.", preamble: "Tu relis.\nEt tu dis.", text: "Vas-y." };
   const { find } = await mount(Run, { session: "s", run: run({ asked: [told] }), now });
   const fold = find(".chat__said .persona__body > details[data-test=preamble]");
-  assert.match(fold?.querySelector("summary")?.textContent ?? "", /Instructions système · 2 lignes/);
+  assert.match(fold?.querySelector("summary")?.textContent ?? "", /Brief · 2 lignes/);
   assert.equal(fold?.hasAttribute("open"), false);
   assert.equal(fold?.querySelector(".chat__preamble-text")?.textContent, "Tu relis.\nEt tu dis.");
   assert.equal(find(".chat__said [data-test=bubble]")?.textContent, "Vas-y.");
+});
+
+test("a message reduced to its brief draws the fold and no empty bubble", async () => {
+  const told = { ...asked, body: "Tu relis.", preamble: "Tu relis.", text: "", files: [] };
+  const { find } = await mount(Run, { session: "s", run: run({ asked: [told] }), now });
+  assert.ok(find(".chat__said details[data-test=preamble]"));
+  assert.equal(find(".chat__said [data-test=bubble]"), null);
 });
 
 test("a message with no preamble draws no fold", async () => {

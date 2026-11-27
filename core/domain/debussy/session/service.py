@@ -762,9 +762,7 @@ class Sessions:
             s = self._succeed(s, terms, caller, at)
             created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
-        self._store.add_message(
-            Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions) if req.text.strip() else 0)
-        )
+        self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions)))
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
@@ -844,8 +842,9 @@ class Sessions:
         self._store.save_session(n)
         self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
         self._carry_title(s, n, at)
-        first = d.SEPARATOR.join(x for x in (r.instructions.strip(), d.succession_note(s, runs[-1] if runs else None)) if x)
-        self._store.add_message(Message(n.id, at, first, by=caller))
+        brief = r.instructions.strip()
+        first = d.SEPARATOR.join(x for x in (brief, d.succession_note(s, runs[-1] if runs else None)) if x)
+        self._store.add_message(Message(n.id, at, first, by=caller, lead=len(brief)))
         for m in pending:
             body = d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names])
             self._store.add_message(Message(n.id, m.at, body, by=m.by))
