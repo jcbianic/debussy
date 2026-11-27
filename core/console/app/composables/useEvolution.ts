@@ -1,0 +1,23 @@
+// The request for an evolution (ADR 0101), as the shell offers it to every layer: whether the instance has a board of its own to receive one
+// (`is_self`, read once: absent until read, and when it cannot be), the request itself (a card of that board, its handler started: the card and
+// the session come back), and the open requests that came from a place. The shell names no brick: each layer mounts the gesture through it
+// (AskEvolution) with its own place, `board:<id>`, `agent:<id>`, `card:<n>` or `instance`.
+export function useEvolution() {
+  const gateway = useGateway();   // with the Director's session (ADR 0027)
+  const has = ref(false);
+  if (!import.meta.server) {
+    gateway<{ boards: { is_self: boolean }[] }>("/api/boards").then((l) => { has.value = l.boards.some((b) => b.is_self); }, () => { has.value = false; });
+  }
+  return {
+    /** Whether the gesture is offered: the instance has a board of its own. */
+    available: computed(() => has.value),
+    /** A request asked from `from`: the card born, and the session of its handler (empty while the board's capacity holds it back). */
+    async ask(text: string, files: File[], from: string): Promise<Schemas["Requested"]> {
+      return gateway<Schemas["Requested"]>("/api/cards/requests", { method: "POST", body: { text, files: await Promise.all(files.map(toUpload)), asked_from: from } });
+    },
+    /** The requests asked from `from` that are still open (neither archived nor at an end state of their board). */
+    open(from: string): Promise<Schemas["CardListing"]> {
+      return gateway<Schemas["CardListing"]>("/api/cards", { query: { asked_from: from, open: true } });
+    },
+  };
+}
