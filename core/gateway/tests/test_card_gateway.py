@@ -1100,3 +1100,19 @@ def test_an_answer_not_received_is_told_again_by_its_line_and_a_line_that_is_non
     own = world.cards.write("1", Write(kind="question", text="Et le reste ?"), Caller("session", handled.id)).entry
     mine = client.post("/cards/1/journal", json={"kind": "answer", "text": "Rien.", "to": own.id}).json()["entry"]
     assert client.post(f"/cards/1/journal/{mine['id']}/retell", json={}).status_code == 422  # the handler's own
+
+
+def test_every_working_board_has_a_line_and_stats_is_not_taken_for_a_card(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    got = client.get("/cards/stats")
+    assert got.status_code == 200
+    [line] = got.json()["boards"]
+    assert (line["board"], line["running"], line["awaiting"], line["delivered_7d"], line["paused"], line["problem"]) == (
+        "auto",
+        1,
+        0,
+        0,
+        False,
+        "",
+    )

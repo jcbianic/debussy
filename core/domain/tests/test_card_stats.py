@@ -172,7 +172,9 @@ def test_the_queries_of_stats_do_not_depend_on_the_sessions_nor_on_their_depth(w
 
 # ---- every working board on one line (card 205, T2)
 
-LINES = STATS.replace("[[states]]", """[[types.journal]]
+LINES = STATS.replace(
+    "[[states]]",
+    """[[types.journal]]
 id = "question"
 label = "Question au Directeur"
 by = "session"
@@ -183,7 +185,9 @@ label = "Réponse du Directeur"
 by = "director"
 answers = "question"
 
-[[states]]""", 1).replace('"Chiffres"', '"Lignes"')
+[[states]]""",
+    1,
+).replace('"Chiffres"', '"Lignes"')
 SELF = '[board]\nname = "Soi"\nself = true\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[states]]\nid = "framing"\n[[states]]\nid = "done"\nend = "success"\n'
 POSTE = '[board]\nmodel = "poste"\nname = "Courrier"\n'
 FREE = Caller("session", "id-0099")  # a session no card owns
