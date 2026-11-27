@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../test/mount.ts";
+import { homeThreads, homeThreadView, THREAD_TYPES, type HomeScope, type HomeThread } from "../../utils/home.ts";
+import Threads from "./Threads.vue";
+
+const NOW = Date.parse("2026-11-27T12:00:00Z");
+const conv = (key: string, kind: string, who: string, minutes: number, o: Record<string, unknown> = {}) =>
+  ({ kind, board: "", board_name: "", about: "", about_name: "", assignment: { key, name: key, title: `Titre ${key}`, label: key, role_name: "Agent", current: { id: `s-${key}` }, hand: { who, since: new Date(NOW - minutes * 60_000).toISOString(), said: "" } }, ...o }) as never;
+const props = (list: unknown[], o: { scope?: HomeScope; types?: string[]; read?: string; cards?: number } = {}) => {
+  const types = (o.types ?? [...THREAD_TYPES]) as never;
+  return { view: homeThreadView(homeThreads(list as never, NOW), o.scope ?? "", types), scope: o.scope ?? "", types, read: o.read ?? "ok", cards: o.cards ?? 0 };
+};
+const mixed = [conv("a", "talk", "director", 125), conv("b", "talk", "director", 5), conv("c", "steward", "agent", 5), conv("d", "instance", "failed", 5), conv("e", "talk", "closed", 30 * 60), conv("f", "talk", "idle", 5)];
+
+test("the list draws the rows in the order given, one per thread", async () => {
+  const { findAll } = await mount(Threads, props(mixed));
+  assert.deepEqual(findAll("li[data-test=thread]").map((l) => l.getAttribute("data-key")), ["a", "b", "d", "c", "f"]);
+});
+
+test("each state filter shows its count, « Tout » and « Clos » none, and choosing one emits it", async () => {
+  const { find, findAll, emitted } = await mount(Threads, props(mixed));
+  const buttons = findAll("[data-test=threads-scope] button");
+  assert.deepEqual(buttons.map((b) => b.textContent!.replace(/\s+/g, " ").trim()), ["Tout", "À toi 2", "En cours 1", "En file", "Échoué 1", "Clos"]);
+  (buttons[4] as HTMLElement).click();
+  assert.deepEqual(emitted.scope, [["failed"]]);
+  assert.equal(find("[data-test=threads-scope] [aria-pressed=true]")!.textContent!.trim(), "Tout");
+});
+
+test("a type is toggled by its button, which says whether it is shown, and « Tous les types sont masqués » offers to show them again", async () => {
+  const { find, findAll, emitted } = await mount(Threads, props(mixed, { types: ["board"] }));
+  assert.deepEqual(findAll("[data-test=threads-types] button").map((b) => b.getAttribute("aria-pressed")), ["false", "true", "false"]);
+  (findAll("[data-test=threads-types] button")[0] as HTMLElement).click();
+  assert.deepEqual(emitted.type, [["conversation"]]);
+  const none = await mount(Threads, props(mixed, { types: [] }));
+  assert.match(none.find("[data-test=threads-empty]")!.textContent!, /Tous les types sont masqués/);
+  (none.find("[data-test=threads-all-types]") as HTMLElement).click();
+  assert.equal(none.emitted.types!.length, 1);
+  assert.ok(find("[data-test=home-threads]"));
+});
+
+test("each filter has its empty state, and the hand's also says how many cards wait on the boards", async () => {
+  const only = [conv("x", "talk", "idle", 5)];
+  const says = async (scope: HomeScope, cards = 0) => (await mount(Threads, props(only, { scope, cards }))).find("[data-test=threads-empty]")!.textContent!;
+  assert.match(await says("hand"), /Aucun fil n'attend ta réponse/);
+  assert.match(await says("hand", 2), /2 cartes attendent sur les boards/);
+  assert.match(await says("queued"), /La file est vide/);
+  assert.match(await says("failed"), /Aucun fil en échec/);
+  assert.match(await says("closed"), /Aucun fil clos ces 7 derniers jours/);
+  assert.match(await says("agent"), /ne travaille/);
+  assert.match((await mount(Threads, props([], { scope: "" }))).find("[data-test=threads-empty]")!.textContent!, /Aucun fil ouvert ni clos depuis 24 h/);
+});
+
+test("the closed threads past 24 hours are counted in the foot, which leads to « Clos »", async () => {
+  const { find, emitted } = await mount(Threads, props(mixed));
+  assert.match(find("[data-test=threads-foot]")!.textContent!, /1 fil clos depuis plus de 24 h/);
+  (find("[data-test=threads-foot] button") as HTMLElement).click();
+  assert.deepEqual(emitted.scope, [["closed"]]);
+  const plural = await mount(Threads, props([...mixed, conv("g", "talk", "closed", 40 * 60)]));
+  assert.match(plural.find("[data-test=threads-foot]")!.textContent!, /2 fils clos depuis plus de 24 h/);
+  assert.equal((await mount(Threads, props(mixed, { scope: "closed" }))).find("[data-test=threads-foot]"), null);
+});
+
+test("opening a row, or asking for its page, is told to the Home with the thread", async () => {
+  const { find, emitted } = await mount(Threads, props(mixed));
+  const open = find("li[data-key=a] [data-test=thread-open]") as HTMLElement;
+  open.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  open.dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true }));
+  assert.equal((emitted.open![0]![0] as HomeThread).key, "a");
+  assert.equal((emitted.page![0]![0] as HomeThread).key, "a");
+});
+
+test("a read that failed says so and is never an empty list; while it loads, the rows are ghosts", async () => {
+  const failed = await mount(Threads, props([], { read: "failed" }));
+  assert.ok(failed.find("[data-test=threads-failed]"));
+  assert.equal(failed.find("[data-test=threads-empty]"), null);
+  const loading = await mount(Threads, props([], { read: "loading" }));
+  assert.equal(loading.find("[data-test=threads-loading]")!.getAttribute("aria-busy"), "true");
+  assert.equal(loading.find("[data-test=threads-empty]"), null);
+});

@@ -402,6 +402,45 @@
         "hint": "Commence par le steward de l'instance : il t'aide à définir un premier board. Les conversations, demandes et apprentissages apparaîtront ici.",
         "steward": "Parler au steward",
         "board": "Définir un board"
+      },
+      "threads": {
+        "title": "Fils",
+        "scope": "Hors board",
+        "label": "Filtrer par état",
+        "typesLabel": "Filtrer par type",
+        "all": "Tout",
+        "hand": "À toi",
+        "agent": "En cours",
+        "queued": "En file",
+        "failed": "Échoué",
+        "closed": "Clos",
+        "idle": "Au repos",
+        "types": {
+          "conversation": "Conversation",
+          "board": "Steward du board",
+          "instance": "Steward de l'instance"
+        },
+        "typeHidden": "{type} (masqués)",
+        "failedRead": "Les fils n'ont pas pu être lus : l'absence d'une ligne ne dit rien.",
+        "reading": "Lecture des fils",
+        "typesOff": "Tous les types sont masqués.",
+        "showTypes": "Tout afficher",
+        "empty": {
+          "all": "Aucun fil ouvert ni clos depuis 24 h.",
+          "hand": "Aucun fil n'attend ta réponse.",
+          "agent": "Aucun agent ne travaille sur un fil en ce moment.",
+          "queued": "La file est vide.",
+          "failed": "Aucun fil en échec.",
+          "closed": "Aucun fil clos ces 7 derniers jours."
+        },
+        "cardsWait": "Mais {n} carte attend sur les boards : déplie son ✋.|Mais {n} cartes attendent sur les boards : déplie leur ✋.",
+        "seeAll": "Voir tous les fils",
+        "seeClosed": "Voir les clos sur 7 jours",
+        "hidden": "{n} fil clos depuis plus de 24 h, masqué.|{n} fils clos depuis plus de 24 h, masqués.",
+        "seeWeek": "Voir les 7 derniers jours",
+        "age": "Dernier fait",
+        "page": "Ouvrir la page du fil (⌘ clic)",
+        "tell": " : {type}, {state}"
       }
     },
     "keys": {

@@ -402,6 +402,45 @@
         "hint": "Start with the instance's steward: it helps you define a first board. Conversations, requests and learnings will show up here.",
         "steward": "Talk to the steward",
         "board": "Define a board"
+      },
+      "threads": {
+        "title": "Threads",
+        "scope": "Off board",
+        "label": "Filter by state",
+        "typesLabel": "Filter by type",
+        "all": "All",
+        "hand": "Yours",
+        "agent": "Running",
+        "queued": "Queued",
+        "failed": "Failed",
+        "closed": "Closed",
+        "idle": "At rest",
+        "types": {
+          "conversation": "Conversation",
+          "board": "Board steward",
+          "instance": "Instance steward"
+        },
+        "typeHidden": "{type} (hidden)",
+        "failedRead": "The threads could not be read: a missing line says nothing.",
+        "reading": "Reading the threads",
+        "typesOff": "Every type is hidden.",
+        "showTypes": "Show all",
+        "empty": {
+          "all": "No thread open, nor closed in the last 24 h.",
+          "hand": "No thread awaits your reply.",
+          "agent": "No agent is working on a thread right now.",
+          "queued": "The line is empty.",
+          "failed": "No thread has failed.",
+          "closed": "No thread closed in the last 7 days."
+        },
+        "cardsWait": "But {n} card waits on the boards: unfold its ✋.|But {n} cards wait on the boards: unfold their ✋.",
+        "seeAll": "See every thread",
+        "seeClosed": "See the closed ones over 7 days",
+        "hidden": "{n} thread closed for over 24 h, hidden.|{n} threads closed for over 24 h, hidden.",
+        "seeWeek": "See the last 7 days",
+        "age": "Last fact",
+        "page": "Open the thread's page (⌘ click)",
+        "tell": ": {type}, {state}"
       }
     },
     "keys": {
