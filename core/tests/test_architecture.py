@@ -911,17 +911,18 @@ def test_the_guard_bites():
     assert not ABOVE_SESSION.search("dashboard, clipboard, cardinal, discard, swimlane, plane")
 
 
-# What a reader looks for, and finds: every brick and module is named in the package's docstring, in AGENTS.md's map and in the glossary,
-# and the glossary's Brick entry lists the bricks. A brick added without them fails here, not in a reader's confusion.
+# What a reader looks for, and finds: every brick and module is named in the package's docstring, on a line of AGENTS.md's map of its own
+# (a line that begins with its path: a line fused into another is the defect of #1008) and in the glossary, and the glossary's Brick entry
+# lists the bricks. A brick added without them fails here, not in a reader's confusion.
 ROOT = CORE.parent
 
 
-def where_a_reader_looks(name: str, *, brick: bool, docstring: str, agents: str, glossary: str, brick_entry: str) -> list[str]:
+def where_a_reader_looks(name: str, *, brick: bool, docstring: str, lines: list[str], glossary: str, brick_entry: str) -> list[str]:
     missing = []
     if f"{name}/" not in docstring:
         missing.append(f"the docstring of debussy/__init__.py does not name `{name}/`")
-    if f"core/domain/debussy/{name}/" not in agents:
-        missing.append(f"AGENTS.md has no line for `core/domain/debussy/{name}/`")
+    if not any(line.startswith(f"core/domain/debussy/{name}/") for line in lines):
+        missing.append(f"AGENTS.md has no line that begins with `core/domain/debussy/{name}/`")
     if f"**{name.capitalize()}**:" not in glossary:
         missing.append(f"docs/GLOSSARY.md has no entry **{name.capitalize()}**")
     if brick and f"*{name.capitalize()}*" not in brick_entry:
@@ -931,13 +932,14 @@ def where_a_reader_looks(name: str, *, brick: bool, docstring: str, agents: str,
 
 def test_every_brick_and_module_is_named_where_a_reader_looks():
     docstring = importlib.import_module("debussy").__doc__ or ""
-    agents, glossary = (ROOT / "AGENTS.md").read_text(encoding="utf-8"), (ROOT / "docs" / "GLOSSARY.md").read_text(encoding="utf-8")
+    lines = [line.strip() for line in (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()]
+    glossary = (ROOT / "docs" / "GLOSSARY.md").read_text(encoding="utf-8")
     [brick_entry] = re.findall(r"^\*\*Brick\*\*:\n(.*?)\n\n", glossary, re.DOTALL | re.MULTILINE)
     missing = [
         line
         for name in [*bricks(), *MODULES]
         for line in where_a_reader_looks(
-            name, brick=name in bricks(), docstring=docstring, agents=agents, glossary=glossary, brick_entry=brick_entry
+            name, brick=name in bricks(), docstring=docstring, lines=lines, glossary=glossary, brick_entry=brick_entry
         )
     ]
     assert not missing, "\n".join(missing)
@@ -946,16 +948,39 @@ def test_every_brick_and_module_is_named_where_a_reader_looks():
 def test_the_reader_guard_bites():
     full = {
         "docstring": "    host/  the Host brick",
-        "agents": "core/domain/debussy/host/ ",
+        "lines": ["core/domain/debussy/host/        the Host brick"],
         "glossary": "**Host**:",
         "brick_entry": "*Host*",
     }
     assert where_a_reader_looks("host", brick=True, **full) == []
     assert len(where_a_reader_looks("host", brick=True, **{**full, "docstring": ""})) == 1
-    assert len(where_a_reader_looks("host", brick=True, **{**full, "agents": ""})) == 1
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "lines": []})) == 1
     assert len(where_a_reader_looks("host", brick=True, **{**full, "glossary": ""})) == 1
     assert len(where_a_reader_looks("host", brick=True, **{**full, "brick_entry": "*Session*"})) == 1
     assert where_a_reader_looks("host", brick=False, **{**full, "brick_entry": ""}) == []  # a module is not listed among the bricks
+    fused = ["core/domain/debussy/agent/        the Agent brick  core/domain/debussy/host/        the Host brick"]  # #1008: a line in another
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "lines": fused})) == 1
+
+
+# A line of the map says a path, a role, a layer and a founding ADR, and no more: what does not fit belongs to the docstring of the file it
+# describes. The limit is the first thing to give when a line drifts back toward a list of verbs.
+MAP_LINE_MAX = 200
+
+
+def too_long(lines: list[str], *, prefix: str, limit: int) -> list[str]:
+    return [f"{line.split()[0]} is {len(line)} characters, over {limit}" for line in lines if line.lstrip().startswith(prefix) and len(line) > limit]
+
+
+def test_every_line_of_the_map_is_short():
+    lines = (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()
+    assert not (long := too_long(lines, prefix="core/domain/", limit=MAP_LINE_MAX)), "\n".join(long)
+
+
+def test_the_length_guard_bites():
+    line = "    core/domain/debussy/host/    the Host brick"
+    assert too_long([line], prefix="core/domain/", limit=200) == []
+    assert too_long([line + " " * 200], prefix="core/domain/", limit=200) == [f"core/domain/debussy/host/ is {len(line) + 200} characters, over 200"]
+    assert too_long(["    core/cli/debussy_cli/    " + "x" * 300], prefix="core/domain/", limit=200) == []  # the edges' lines are T3's
 
 
 # Each package's docstring (`__init__.py`, read by `ast`, never imported) names every file of its folder, `__init__` aside: a file added
