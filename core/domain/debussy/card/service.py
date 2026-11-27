@@ -89,6 +89,7 @@ ledger."""
 from __future__ import annotations
 
 import builtins
+import contextlib
 import os
 import tempfile
 import time
@@ -396,7 +397,9 @@ class Cards:
         board = self._self_board("un apprentissage")
         brief = self._agents.learning_brief(agent, req)
         title = clipped_title(f"Apprendre : {self._agents.agent_names([agent])[agent]}")
-        return self._add(CardEntry(title, "", brief=brief, board=board, requester=caller, learns=agent, asked_from=f"agent:{agent}"), "", caller)
+        return self._add(
+            CardEntry(title, "", brief=brief, board=board, requester=caller, learns=agent, asked_from=f"agent:{agent}"), "", caller
+        )
 
     def request(self, req: NewRequest, caller: Caller = DIRECTOR) -> Requested:
         """A request for an evolution (ADR 0101): a card of the instance's own board (`Boards.own`), at the type it is born in, its text
@@ -409,7 +412,9 @@ class Cards:
         board = self._self_board("une demande d'évolution")
         self._origin_exists(kind, ref, req.asked_from)
         card = self._add(
-            CardEntry(opening_title(brief, at=d.PROVISIONAL_MAX), "", brief=brief, board=board, requester=caller, asked_from=req.asked_from),
+            CardEntry(
+                opening_title(brief, at=d.PROVISIONAL_MAX), "", brief=brief, board=board, requester=caller, asked_from=req.asked_from
+            ),
             "",
             caller,
             provisional=True,
@@ -2168,7 +2173,15 @@ class Cards:
                 total, found = len(every), every[offset : offset + limit if limit else None]
             else:
                 found = self._store.listed(
-                    board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, limit=limit, offset=offset, by=by
+                    board=board,
+                    state=state,
+                    query=query,
+                    archived=archived,
+                    ids=ids,
+                    asked_from=asked_from,
+                    limit=limit,
+                    offset=offset,
+                    by=by,
                 )
                 total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from)
             names, boards = self._names(c.requester for c in found), self._board_names([*(c.board for c in found), board])
@@ -3579,10 +3592,8 @@ class Cards:
             titles = {c.id: c.title for c in self._store.cards(int(ref) for kind, ref in places.values() if kind == "card").values()}
         for key, (kind, ref) in places.items():
             if kind == "board":
-                try:
+                with contextlib.suppress(DomainError):  # a board gone, or one that does not read, has no name to show
                     shown[key] = self._boards.rules(ref).name
-                except DomainError:
-                    pass
             elif kind == "agent" and (names[ref] != ref or self._agents.known(ref)):
                 shown[key] = names[ref]
             elif kind == "card" and int(ref) in titles:

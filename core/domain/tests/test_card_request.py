@@ -92,7 +92,7 @@ def test_no_session_is_given_while_the_board_s_capacity_holds_the_handler_back(i
 
 def test_a_session_may_ask_for_an_evolution(instance):
     w = instance
-    w.define("work", OTHER.replace("[[types]]\nid = \"work\"\n", "[[types]]\nid = \"work\"\nhandler = \"card-handler\"\n"))
+    w.define("work", OTHER.replace('[[types]]\nid = "work"\n', '[[types]]\nid = "work"\nhandler = "card-handler"\n'))
     mine = w.cards.create(NewCard(title="Un travail", board="work"))
     session = w.cards.get(str(mine.id)).handler.id
     got = w.cards.request(NewRequest(text="Il manque un filtre", asked_from=f"card:{mine.id}"), Caller("session", session))
