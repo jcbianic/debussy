@@ -390,8 +390,7 @@ class Library:
         """`names` installed on the agent `id`: its file's `skills`, completed, the order kept; one a library offers and the instance has
         not pulled is pulled first. NOT_FOUND (NO_SKILL) naming those no library holds, before anything is written. Takes effect for the
         sessions born after: an assignment keeps its launch. In the same write, `Skill` joins the `allowed_tools` the file writes (non-empty,
-        with no `Skill` in it), unless the agent or `denied` (the instance's) forbids that tool: the skills are then installed, not callable
-        (card 208)."""
+        with no `Skill` in it), unless the agent or `denied` (the instance's) forbids that tool: the skills are then installed, not callable."""
         self._director(caller)
         self._text(id)
         found = self._found()
