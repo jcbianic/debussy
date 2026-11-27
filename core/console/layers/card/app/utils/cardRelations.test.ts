@@ -820,8 +820,9 @@ test("a steward is said « steward du board · landing » for a screen reader, a
   assert.equal(cardRelationsLegend(r, "assignment:2", FR_TONGUE).some((l) => l.post), false, "a steward that is not around the centre is not in its legend");
 });
 
-test("a steward's tooltip line and its aria say what is not counted in the card", () => {
-  assert.equal(cardPartyPost(stewarded(), FR_TONGUE), "steward du board · landing");
-  assert.equal(cardPartyPost(stewarded({ post: "watch", post_name: "" }), FR_TONGUE), "steward du board · tâche");
+test("the line that says a party is a steward is « steward du board · <post> », and only a steward has it", () => {
+  const schubert = (o: object = {}) => stewarded(o).parties.find((p) => p.key === "assignment:9")!;
+  assert.equal(cardPartyPost(schubert(), FR_TONGUE), "steward du board · landing");
+  assert.equal(cardPartyPost(schubert({ post: "watch", post_name: "" }), FR_TONGUE), "steward du board · tâche");
   assert.equal(cardPartyPost(card(1).parties[1]!, FR_TONGUE), "");
 });

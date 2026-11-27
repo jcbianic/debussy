@@ -454,7 +454,7 @@ test("an exchange with a contact beyond the handler is a dashed warn line with a
   const edge = (k: string) => find(`[data-test=relations-edge][data-key="${k}"]`)!;
   assert.equal(edge("assignment:3").getAttribute("data-lateral"), "true");
   assert.equal(edge("assignment:2").getAttribute("data-lateral"), null);
-  assert.deepEqual(findAll("[data-test=relations-offhandler]").map((e) => e.textContent), ["hors handler"]);
+  assert.deepEqual(findAll("[data-test=relations-offhandler] text").map((e) => e.textContent), ["hors handler"]);
   click(find("[data-test=relations-offhandler]"));
   assert.deepEqual(emitted.select, [["assignment:3"]]);
 });
@@ -555,7 +555,7 @@ test("a line to a session with no card keeps the off-handler pill, in the warn t
   r.parties.push(relationsFixture.party("session:x", { kind: "other", name: "x", depth: 0, cost_usd: 0, states: [] }) as never);
   r.exchanges.push({ ...relationsFixture.exchange("session:x", "assignment:1", ["m1"]), lateral: 1 } as never);
   const { find, findAll } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null });
-  assert.deepEqual(findAll("[data-test=relations-offhandler]").map((e) => e.textContent), ["hors handler"]);
+  assert.deepEqual(findAll("[data-test=relations-offhandler] text").map((e) => e.textContent), ["hors handler"]);
   assert.equal(find("[data-test=relations-offhandler]")!.getAttribute("data-post"), null);
   assert.equal(find("[data-test=relations-post]"), null);
 });

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const css = readFileSync(fileURLToPath(new URL("../../../../../app/assets/css/components/card.css", import.meta.url)), "utf8");
-const rules = [...css.matchAll(/(^|\})\s*([^{}@]+)\{([^}]*)\}/g)].map((m) => ({ sel: m[2]!.trim(), body: m[3]!.trim() }));
+const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]!.replace(/\/\*.*?\*\//gs, "").trim(), body: m[2]!.trim() }));
 const of = (re: RegExp) => rules.filter((r) => re.test(r.sel));
 
 test("the post tag takes its outline and its text from the role's tone, and never the warn colour", () => {

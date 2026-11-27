@@ -32,7 +32,7 @@ watch(stage, (e) => {
 }, { flush: "post" });
 onBeforeUnmount(() => sizer?.disconnect());
 
-const layout = computed(() => cardRelationsLayout(props.relations, props.centre, width.value, props.selected));
+const layout = computed(() => cardRelationsLayout(props.relations, props.centre, width.value, props.selected, tongue.value));
 
 // ---- the glide and the signs: every bubble and line has a shown pose that follows its target; a frame runs only while one is not there.
 const calm = computed(() => props.reduced ?? (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches));
@@ -157,7 +157,7 @@ const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
     ...n, i, p, hue: cardPartyHue(p, hues.value), state, mark, d, face: p.has_face && p.agent ? agentFaceUrl(p.agent) : "",
     lines: full.slice(0, n.label.lines), aria: cardRelationsAria(props.relations, props.centre, n.key, tongue.value),
     badge: cardPartyBadge(p, tongue.value), ghosts: Math.max(0, Math.min(2, (p.missions ?? []).length - 1)),
-    tip: [...full, [cardPartyBadge(p, tongue.value)].filter(Boolean), [cardAlsoNote(props.relations, p, tongue.value)].filter(Boolean), [CARD_STATE_WORD[state] ? tongue.value.label(CARD_STATE_WORD[state]!) : ""].filter(Boolean)].flat().join("\n"),
+    tip: [...full, [cardPartyPost(p, tongue.value), p.kind === "steward" ? t("card.relations.outOfCost") : ""].filter(Boolean), [cardPartyBadge(p, tongue.value)].filter(Boolean), [cardAlsoNote(props.relations, p, tongue.value)].filter(Boolean), [CARD_STATE_WORD[state] ? tongue.value.label(CARD_STATE_WORD[state]!) : ""].filter(Boolean)].flat().join("\n"),
     dim: props.selected !== null && props.selected !== props.centre && n.key !== props.centre && n.key !== props.selected,
   }];
 }));
@@ -252,7 +252,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
         >
           <line class="card-rel__line" :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2" :stroke-width="e.width + (e.key === selected ? 1.5 : 0)" />
           <line class="card-rel__hit" :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2" />
-          <g v-if="e.lateral" class="card-rel__offhandler" :transform="`translate(${((e.x1 + e.x2) / 2).toFixed(1)} ${((e.y1 + e.y2) / 2).toFixed(1)})`" data-test="relations-offhandler"><rect x="-34" y="-9" width="68" height="18" rx="9" /><text>{{ t("card.relations.offHandlerTag") }}</text></g>
+          <g v-if="e.tag" class="card-rel__offhandler" :data-post="e.tag.kind === 'post' || undefined" :transform="`translate(${e.tag.x.toFixed(1)} ${e.tag.y.toFixed(1)})`" :data-test="e.tag.kind === 'post' ? 'relations-post' : 'relations-offhandler'"><title>{{ e.tag.full }}</title><rect :x="-e.tag.w / 2" y="-9" :width="e.tag.w" height="18" rx="9" /><text>{{ e.tag.text }}</text></g>
         </g>
         <g
           v-for="g in rings" :key="`${g.who}-${g.kind}`" class="card-rel__ring" :data-who="g.who" :data-kind="g.kind" :data-mini="g.mini || undefined" :data-empty="g.empty || undefined" :data-unread="g.unread || undefined"
@@ -332,7 +332,10 @@ const y = (side: string, n: number, i: number, running: boolean) =>
     </div>
     <slot name="frieze" />
     <div class="card-rel__legend" data-test="relations-legend">
-      <span v-for="l in legend" :key="l.label" :data-hue="l.hue" data-test="relations-legend-role"><i />{{ l.label }}</span>
+      <template v-for="l in legend" :key="l.label">
+        <span v-if="l.post" :data-hue="l.hue" data-test="relations-legend-post"><b class="card-rel__lg-post">{{ l.label }}</b></span>
+        <span v-else :data-hue="l.hue" data-test="relations-legend-role"><i />{{ l.label }}</span>
+      </template>
       <span>{{ t("card.relations.legendOrder") }}</span><span>{{ t("card.relations.legendArea") }}</span><span>{{ t("card.relations.legendLine") }}</span><span><i class="card-rel__lg-sq" />{{ t("card.relations.legendDeposit") }}</span><span>{{ t("card.relations.legendStacked") }}</span><span>{{ t("card.relations.legendRing") }}</span><span>{{ t("card.relations.legendDone") }}</span>
     </div>
   </div>
