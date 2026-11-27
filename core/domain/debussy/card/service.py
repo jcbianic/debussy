@@ -3146,38 +3146,14 @@ class Cards:
 
     def relations(self, key: str) -> CardRelations:
         """Who worked on the card, with whom, and what they said (`CardRelations`): the Director, its handler, the delegations in
-        the order of their first exchange, and any other that wrote to them; each party's runs and states, each exchange word for word
+        the order of their first exchange, the stewards of its board that wrote to them or were written to (named by their persona, their
+        runs, states and cost those of their work on this card), and any other that wrote to them; each exchange word for word
         (the messages its sessions received, the lines of its journal its sessions signed, which go to the Director). From the ledger
         alone: no file, no process, nothing read of a session's trace."""
         with self._lock:
             c = self._need(key)
             journal, held = self._journal(c.id)
-        reach = self._reach(c.id)
-        cycles = self._cycles(c)
-        words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
-        missions = self._missions(reach)
-        ignored = {s.id for s in reach.direct} | set(self._below(reach))  # given by hand: they belong to no party
-        ours = ignored | {x for m in missions for x in m.sessions}  # the sessions of the card: what they sent to each other is received
-        members = []
-        for m in missions:
-            runs, received = [], []
-            told = [
-                rel.Sent(x.id, x.at, x.to, x.to_name, x.text, x.preamble)
-                for x in self._sessions.sent(list(m.sessions))
-                if x.to not in ours  # outside the card, the others are among what its sessions received
-            ]
-            for sid in m.sessions:
-                got = self._sessions.get(sid)
-                runs += [rel.Run(r.id, sid, r.n, r.status, r.started_at, r.ended_at) for r in got.runs]
-                received += [
-                    rel.Said(x.id, x.at, x.sender, x.sender_name, sid, x.text, x.preamble, x.run) for x in got.messages if x.id is not None
-                ]
-            try:
-                p = self._agents.persona(m.key)
-            except DomainError:
-                p = None
-            persona, face = (p.name, p.has_face) if p else ("", False)
-            members.append(replace(m, persona=persona, has_face=face, runs=runs, received=received, sent=told))
+        members, stewards, ignored, words = self._parties(c, self._reach(c.id))
         found = versions(held.values(), j.seals(journal, words))  # what the card's page and its recap count by
         number = {a.place: n for vs in found.values() for n, v in enumerate(vs, 1) for a in v.artifacts}
         lines = [
@@ -3196,7 +3172,104 @@ class Cards:
             for e in journal
             if e.actor.kind == "session"
         ]
-        return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored)
+        return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored, stewards)
+
+    def _parties(self, c: CardEntry, reach: _Reach) -> tuple[builtins.list[rel.Member], builtins.list[rel.Member], set[str], Words]:
+        """What `relations` and `instruments` read of the parties: the card's missions with their runs, messages and persona, the stewards
+        of its board that exchanged with them (`_stewards`), the sessions given by hand (`ignored`: no party's) and the board's words."""
+        cycles = self._cycles(c)
+        words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
+        missions = self._missions(reach)
+        ignored = {s.id for s in reach.direct} | set(self._below(reach))  # given by hand: they belong to no party
+        ours = ignored | {x for m in missions for x in m.sessions}  # the sessions of the card: what they sent to each other is received
+        told: dict[str, builtins.list[rel.Sent]] = {}
+        heard: dict[str, builtins.list[rel.Said]] = {}
+        for m in missions:
+            told[m.key] = [rel.Sent(x.id, x.at, x.to, x.to_name, x.text, x.preamble) for x in self._sessions.sent(list(m.sessions))]
+        members = []
+        for m in missions:
+            runs, received = [], []
+            for sid in m.sessions:
+                got = self._sessions.get(sid)
+                runs += [rel.Run(r.id, sid, r.n, r.status, r.started_at, r.ended_at, r.cost_usd) for r in got.runs]
+                received += [
+                    rel.Said(x.id, x.at, x.sender, x.sender_name, sid, x.text, x.preamble, x.run) for x in got.messages if x.id is not None
+                ]
+            heard[m.key] = received
+            try:
+                p = self._agents.persona(m.key)
+            except DomainError:
+                p = None
+            persona, face = (p.name, p.has_face) if p else ("", False)
+            members.append(replace(m, persona=persona, has_face=face, runs=runs, received=received))
+        stewards = self._stewards(c, words, {x.to for ms in told.values() for x in ms}, heard)
+        steward_sessions = {sid for m in stewards for sid in m.sessions}
+        members = [
+            replace(m, sent=[x for x in told[m.key] if x.to not in ours and x.to not in steward_sessions])  # to a steward: it is among what it received
+            for m in members
+        ]
+        return members, stewards, ignored, words
+
+    def _stewards(
+        self,
+        c: CardEntry,
+        words: Words,
+        told: set[str],
+        heard: Mapping[str, builtins.list[rel.Said]],
+    ) -> builtins.list[rel.Member]:
+        """The stewards of the card's board (a stage's, a task's, the archivist: an assignment of the board whose thread has a post) that
+        exchanged with a session of the card: it wrote to one (`heard`: what the missions received) or was written to (`told`: the sessions
+        they sent to). Only the sessions that did are read, `sent` once per session, and what they received and sent is cut to the card's
+        window, from its birth to its end. The Board Steward and the recruits (no post) are no steward here."""
+        owned = self._agents.owned_by([f"board:{c.board}"])[f"board:{c.board}"]
+        posts = {a.key: (a, post) for a in owned.assignments if (post := post_of(a.thread)) is not None}
+        spoke = {x.sender for rs in heard.values() for x in rs} | told
+        sessions = [s for s in owned.sessions if s.owner in posts and s.id in spoke]
+        if not sessions:
+            return []
+        start, end = c.created_at, c.archived_at or self._clock()
+        found = []
+        for key in dict.fromkeys(s.owner for s in sessions):
+            a, post = posts[key]
+            mine = [s for s in sessions if s.owner == key]
+            runs, received, sent = [], [], []
+            for s in mine:
+                got = self._sessions.get(s.id)
+                runs += [rel.Run(r.id, s.id, r.n, r.status, r.started_at, r.ended_at, r.cost_usd) for r in got.runs]
+                received += [
+                    rel.Said(x.id, x.at, x.sender, x.sender_name, s.id, x.text, x.preamble, x.run)
+                    for x in got.messages
+                    if x.id is not None and start <= x.at <= end
+                ]
+                sent += [
+                    rel.Sent(x.id, x.at, x.to, x.to_name, x.text, x.preamble, s.id) for x in self._sessions.sent([s.id]) if start <= x.at <= end
+                ]
+            try:
+                p = self._agents.persona(key)
+            except DomainError:
+                p = None
+            state = post.removeprefix("stage:") if post != "watch" else ""
+            found.append(
+                rel.Member(
+                    key,
+                    a.role_name or a.role,
+                    a.owner,
+                    a.owner_name,
+                    0,
+                    agent=a.role,
+                    persona=p.name if p else "",
+                    has_face=p.has_face if p else False,
+                    archived=a.archived,
+                    sessions=[s.id for s in mine],
+                    runs=runs,
+                    received=received,
+                    sent=sent,
+                    born_at=a.born_at,
+                    post=post,
+                    post_name=words.states.get(state, state) if state else "",
+                )
+            )
+        return found
 
     def _missions(self, reach: _Reach) -> builtins.list[rel.Member]:
         """The missions of a card: its assignments, at any depth (ADR 0089), nothing else. `cost_usd` is the whole of its sessions'

@@ -784,7 +784,7 @@ def test_a_party_costs_its_sessions_and_their_sub_sessions_and_the_parties_add_u
     world.sessions.sweep()
     got = world.cards.relations(str(card))
     assert [p.cost_usd for p in got.parties if p.kind == "assignment"] == [3.0, 4.0]
-    assert sum(p.cost_usd for p in got.parties) == world.cards.cost(str(card)).total_usd == 7.0
+    assert sum(p.cost_usd for p in got.parties if p.kind == "assignment") == world.cards.cost(str(card)).total_usd == 7.0  # the missions add up to it
 
 
 def test_a_card_of_before_opens_and_its_sub_sessions_are_the_last_entry_of_its_agents_without_agent(world, card):
@@ -797,3 +797,96 @@ def test_a_card_of_before_opens_and_its_sub_sessions_are_the_last_entry_of_its_a
     last = detail.agents[-1]
     assert (last.id, last.name) == ("", "Sans agent")
     assert far.session in [x.id for x in last.sessions]
+
+
+# A steward of the board, through the service: a party of the card with the work it did on it.
+
+STEWARDED = """
+[board]
+name = "Steward"
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "landing"
+label = "Atterrissage"
+steward = "lander"
+"""
+POST = "stage-stewarded-landing"
+
+
+@pytest.fixture
+def landing(world):
+    """Card 1 in `landing`, its stage steward born."""
+    world.define("stewarded", STEWARDED)
+    world.at = "2026-11-08T10:00:00Z"
+    card = world.cards.create(NewCard(title="Une carte", board="stewarded")).id
+    at(world, "10:01:00")
+    world.cards.set_state(str(card), "landing")
+    world.cards.sweep()
+    return card
+
+
+def lander(world):
+    return world.assignments.get(POST).assignment.current.id
+
+
+def test_the_stage_steward_that_wrote_to_the_handler_is_a_steward_party_with_its_persona_and_its_card_runs(world, landing):
+    card, boss = landing, f"card-{landing}"
+    me, mine = world.sessions.get(boss).session.id, lander(world)
+    at(world, "10:02:00")
+    say(world, boss, "Prêt à atterrir ?", mine)
+    at(world, "10:03:00")
+    say(world, POST, "Oui.", me)
+    at(world, "10:04:00")
+    world.agent.finish(world.sessions.get(mine).runs[-1].id, cost=0.4)
+    world.sessions.sweep()
+    got = world.cards.relations(str(card))
+    [p] = [p for p in got.parties if p.kind == "steward"]
+    assert (p.post, p.post_name, p.agent, p.owner, p.depth) == ("stage:landing", "Atterrissage", "lander", f"board:stewarded", 0)
+    assert p.name == world.assignments.get(POST).assignment.role_name and p.runs
+    assert not any(m.lateral for m in got.messages) and {m.text for m in got.messages} >= {"Prêt à atterrir ?", "Oui."}
+    assert [(e.a_name, e.b_name) for e in got.exchanges if p.name in (e.a_name, e.b_name)][0][1] == p.name
+
+
+def test_a_steward_s_messages_out_of_the_card_s_window_are_not_read(world):
+    world.define("stewarded", STEWARDED)
+    world.at = "2026-11-08T09:00:00Z"
+    first = world.cards.create(NewCard(title="Avant", board="stewarded")).id
+    world.cards.set_state(str(first), "landing")
+    world.cards.sweep()
+    mine = lander(world)
+    at(world, "09:02:00")
+    say(world, f"card-{first}", "Prêt pour la première ?", mine)  # before the second card exists
+    at(world, "10:00:00")
+    second = world.cards.create(NewCard(title="Après", board="stewarded")).id
+    at(world, "10:02:00")
+    say(world, f"card-{second}", "Prêt pour la seconde ?", mine)  # the same run, still going
+    at(world, "10:03:00")
+    world.agent.finish(world.sessions.get(mine).runs[-1].id, cost=0.3)
+    world.sessions.sweep()
+    got = world.cards.relations(str(second))
+    [p] = [p for p in got.parties if p.kind == "steward"]
+    assert (p.cost_usd, p.board_runs, [r.n for r in p.runs]) == (0.3, 0, [1])  # what it told before the card was born does not share its run
+    assert [m.text for m in got.messages if m.sender_name == p.name] == ["Prêt pour la seconde ?"]
+
+
+def test_a_steward_s_cost_shows_on_its_party_and_stays_out_of_the_card_s_cost(world, landing):
+    boss = f"card-{landing}"
+    me, mine = world.sessions.get(boss).session.id, lander(world)
+    at(world, "10:02:00")
+    say(world, boss, "Prêt ?", mine)
+    at(world, "10:03:00")
+    world.agent.finish(world.sessions.get(mine).runs[-1].id, cost=0.41)
+    world.agent.finish(world.sessions.get(boss).runs[-1].id, cost=1.0)
+    world.sessions.sweep()
+    got = world.cards.relations(str(landing))
+    [p] = [p for p in got.parties if p.kind == "steward"]
+    assert p.cost_usd == 0.41 and p.board_runs == 0
+    assert sum(q.cost_usd for q in got.parties if q.kind == "assignment") == world.cards.cost(str(landing)).total_usd == 1.0
