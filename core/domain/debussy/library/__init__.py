@@ -6,7 +6,12 @@ source, a line of the lockfile and the kinds of item an owner declares; it hides
     .offers(ref)                    what a source offers, `{kind: n}`, for the kinds that say how to count it (ADR 0093)
     Declared.offered(first=, source=); .stale(name, caller); .keep(name, caller)    the items the sources offer (`Offer`: name, source, path, file),
                                     the line whose source moved, and that line kept at the source's version: once for every kind
-    parse_source, is_folder, walkable, Line, FILE, SHORT    the words of a source and of a line pulled (`walkable`: whether a step of a path may be walked)"""
+    parse_source, is_folder, walkable, Line, FILE, SHORT    the words of a source and of a line pulled (`walkable`: whether a step of a path may be walked)
+
+`model.py`: the words of what an instance pulls from a repository, and the file that says it (pure; the upstream reads and
+    writes the files).
+`service.py`: what an instance pulls from a repository, and keeps there (ADR 0077, ADR 0088).
+"""
 
 from __future__ import annotations
 

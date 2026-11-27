@@ -25,7 +25,10 @@ the ledger; and those kept), store.py (its tables), service.py (`Accounts`). The
 Code reports it in the stream of every run (ADR 0020).
 
 DEBUSSY_CLAUDE   the `claude` executable, the one the sessions run (default: claude)
-DEBUSSY_CLAUDE_DIR   the instance's Claude Code folder, whose login this brick shows and changes (`Settings.claude_dir`)"""
+DEBUSSY_CLAUDE_DIR   the instance's Claude Code folder, whose login this brick shows and changes (`Settings.claude_dir`)
+
+`vibe.py`: the Mistral Vibe account, behind the port (provider.py).
+"""
 
 from __future__ import annotations
 

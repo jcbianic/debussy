@@ -17,7 +17,10 @@ places, the order its readers judge on.
 No line is rewritten, and none removed while its owner stays: the ledger refuses it (two triggers of its table). `purge` removes the
 journal of an owner that is itself deleted, in its transaction (SCHEMA_V2).
 
-Behind it: model.py (`Entry`, the owner's form, pure), views.py (`Line`, `Page`, pure), store.py (its table), service.py (`Journal`)."""
+Behind it: model.py (`Entry`, the owner's form, pure), views.py (`Line`, `Page`, pure), store.py (its table), service.py (`Journal`).
+
+`digest.py`: what a scope did over some UTC days, counted, pure.
+"""
 
 from debussy.journal.model import Entry
 from debussy.journal.service import ALL, Every, Journal, Reader

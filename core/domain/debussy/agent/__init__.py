@@ -96,7 +96,20 @@ Its interface is this package, and nothing else may be imported from outside the
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
 learning.py (what a learning is told: the assignments chosen, the agent's file now), templates.py (the templates of `templates/`: the files
-the package carries, what the instance pulls of them). Refusals are `kernel.errors.DomainError`s."""
+the package carries, what the instance pulls of them). Refusals are `kernel.errors.DomainError`s.
+
+`avatars.py`: the images an instance pulls from a library (ADR 0088).
+`connectors.py`: the MCP servers the instance defines, `mcp.toml` at its root (ADR 0097; an adapter: it reads a file).
+`context.py`: the instructions a folder's `CLAUDE.md` files give, read by Debussy (an adapter: it reads files).
+`conversation.py`: how a message finds its conversation (pure).
+`documents.py`: the documents an agent keeps (`owns`, ADR 0068), read and edited from its page.
+`fiche.py`: what the instance's steward is told about an agent when the Director opens a discussion about it (pure).
+`folder.py`: the instance's `agents/` folder, read once until it changes.
+`library.py`: the skills an agent can have (ADR 0066, ADR 0077).
+`personas.py`: who plays each agent of the instance, read (ADR 0096).
+`rewording.py`: an agent rewords a draft when the Director asks it, and only proposes (ADR 0081).
+`skills.py`: the words and the rules of an agent's skills (pure; the library reads the files).
+"""
 
 from __future__ import annotations
 

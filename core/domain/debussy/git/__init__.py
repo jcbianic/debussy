@@ -31,7 +31,11 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
 `git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure), pin.py (the instance's pin, committed and pushed). Nothing else of the core runs `git` or `gh`, nor names a git command to
-anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions."""
+anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions.
+
+`reads.py`: what a read-only agent may run (card 42, ADR 0079), as the patterns Claude Code takes for a tool: the commands that
+    read a repository, GitHub and Debussy, and none that writes.
+"""
 
 from debussy.git.branch import BranchChanges, Ref, branch_changes
 from debussy.git.github import GH, Gh

@@ -67,7 +67,20 @@ another brick, an extension):
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
 card keeps of itself, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
-the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
+the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s.
+
+`boxes.py`: what a card says of the boxes of a dag it holds (ADR 0025, D2 quater): their states from its deposits and its
+    answers, what may be sent and rewritten, how a box sent is followed, and the one message the handler is told.
+`branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0099).
+`measure.py`: what a card's tree measures, as the core computes it (ADR 0070): the kind of each file (source, test, or not
+    measured), the lines of each kind and what the card added and removed in each.
+`pass_.py`: The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who
+    waits and what is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a
+    routine's state and the cards the due ones open (`routine`, `open_due`), a card's handler started (`start`) and how it is
+    addressed (`handler`, `address`, `repositories_brief`).
+`prune.py`: which files of a card's earlier versions can go, and which stay (pure; ADR 0055).
+`stats.py`: what a board has cost and delivered, pure.
+"""
 
 from __future__ import annotations
 

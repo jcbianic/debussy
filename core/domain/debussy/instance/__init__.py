@@ -39,7 +39,13 @@ the module (the CLI, the gateway, `debussy.build`):
 
 Behind it: palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
-update), attention.py (what waits for the Director, pure), service.py (`Keeper`)."""
+update), attention.py (what waits for the Director, pure), service.py (`Keeper`).
+
+`rekey.py`: what the instance rewrites outside the ledger once the ids are emitted (ADR 0076, the one migration; `Upkeep.rekey`
+    runs it): its `debussy.toml` under the new ids, the folders of the runtime built on an old id, and the report that says what
+    it did and what it did not touch.
+`rename.py`: the instance's name, as `debussy.toml` writes it (`debussy instance rename`).
+"""
 
 from __future__ import annotations
 

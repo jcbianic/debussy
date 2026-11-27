@@ -4,4 +4,20 @@
     session.py   the Session brick's routes, /sessions/…
     director.py  the Director's door before every route: a session of a day, opened by their login or key (ADR 0027)
 
-Adding a brick: its router module here, its line in `app.ROUTERS`."""
+Adding a brick: its router module here, its line in `app.ROUTERS`.
+
+`account.py`: the Account brick over HTTP, the Claude Code account the sessions run under (`debussy.account`).
+`agent.py`: the Agent brick over HTTP.
+`board.py`: the Board brick over HTTP.
+`card.py`: the Card brick over HTTP.
+`changes.py`: the stream that tells the console the ledger changed (ADR 0087), so that it reads again what it shows when there
+    is something new rather than every 2 s.
+`extension.py`: the routes the instance's extensions add to the gateway, found by entry point (ADR 0057, D7).
+`host.py`: the Host brick over HTTP.
+`instance.py`: the instance Debussy runs for, over HTTP (ADR 0015).
+`journal.py`: the module Journal over HTTP (ADR 0070).
+`limits.py`: the most a person may type where the console asks it, each brick's own numbers, served so the console never copies
+    them.
+`openapi.py`: the gateway's contract, its OpenAPI document as JSON, printed.
+`queue.py`: the Queue brick over HTTP.
+"""

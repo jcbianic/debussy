@@ -70,7 +70,18 @@ Behind it, the brick's own files: model.py (its words that are not its cycle's, 
 into a definition and the module Cycle's values), records.py (what the ledger keeps of a
 board, pure), store.py (its tables), files.py (the definitions' files),
 service.py (`Boards`), rules.py (`Rules`, what is its own on a definition read once, and its `cycles`), views.py (what crosses the interface).
-Refusals are `kernel.errors.DomainError`s."""
+Refusals are `kernel.errors.DomainError`s.
+
+`poste.py`: the model of a post's board (ADR 0051), pure.
+`preview.py`: the screen of trust of a board a library offers (ADR 0093, D5), pure: what the grammar read of its file, what the
+    instance answers for each agent its posts take, and the tree of what it depends on, put in one view.
+`prompts.py`: what the Board brick tells its agents first (the data of their birth, where to read it again and, for now, the
+    grammars pushed to the stewards that write a board's file; never what to do, which is their agent's instructions, written in
+    the instance's agent from a template: ADR 0017, A12), pure: the steward of a board (`brief`; when its board is initiated,
+    `founding`; when its file no longer reads, `unreadable` and `repair`; when it is asked a card type, `type_prompt`), the
+    handler of a card (`handler`, which sends it to `workflow` and `card_type`, the board's two reads), the stage steward of a
+    state (`stage`) and a task steward (`task_steward`).
+"""
 
 from __future__ import annotations
 
