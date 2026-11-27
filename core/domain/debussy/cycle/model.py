@@ -2,7 +2,7 @@
 the ledger, nor names a brick.
 
 The parts of a cycle (`State`, `Column`, `CardType` and what a type carries: its types of artifact, its decisions, the kinds of line of
-its journal, the `Post` of its handlers), the conditions of a state (`Deposited`, `Decided`, `Demanded`)
+its journal, the `Post` of its handlers), the conditions of a state (`Deposited`, `Decided`, `Demanded`, `Tested`: a clean `measured` line after the last `state` line, card 187)
 and their judgement (`holds`), the facts a cycle judges a card on (`Facts`, folded from its journal by `fold`), what it waits
 for and what it is doing (`Waiting`, `Doing`), how a board weighs its activity (`Activity`, `activity`, `Watch`), and the order it gives the cards of a state (`Sort`). The cycle they make
 up, and its judgement, are `judge`'s."""
