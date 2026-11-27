@@ -830,7 +830,7 @@ def installing(world, library, remote, names, skills="", tools='allowed_tools = 
 
 
 def test_installing_a_skill_the_agent_cannot_call_installs_it_and_says_why(world, library, remote):
-    done = installing(world, library, remote, ["tdd"])
+    done = installing(world, library, remote, ["tdd"], tools='allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     assert done.skills == ["tdd"] and done.uncallable == {"tdd": "no_tool"}
     assert world.assignments.skills.installed("lead") == ["tdd"]
     locked = installing(world, library, remote, ["tdd"], tools='allowed_tools = ["Read", "Skill"]\n')
@@ -838,7 +838,7 @@ def test_installing_a_skill_the_agent_cannot_call_installs_it_and_says_why(world
 
 
 def test_only_the_skills_just_installed_are_announced(world, library, remote):
-    done = installing(world, library, remote, ["pr"], skills='skills = ["tdd"]\n')
+    done = installing(world, library, remote, ["pr"], skills='skills = ["tdd"]\n', tools='allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     assert done.skills == ["tdd", "pr"] and done.uncallable == {"pr": "no_tool"}  # tdd, installed before, is not announced
     assert installing(world, library, remote, ["tdd"], tools="").uncallable == {"tdd": "human_only"}
     assert installing(world, library, remote, ["pr"], tools="").uncallable == {}  # callable: nothing said
@@ -849,4 +849,35 @@ def test_installing_reads_no_session(world, library, remote, monkeypatch):
         raise AssertionError("install read a session")
 
     monkeypatch.setattr(world.assignments._sessions, "skill_calls", fail)
-    assert installing(world, library, remote, ["tdd"]).uncallable == {"tdd": "no_tool"}
+    assert installing(world, library, remote, ["tdd"], tools='allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n').uncallable == {"tdd": "no_tool"}
+
+
+# ---- the Skill tool given at install (card 208)
+
+
+def tools_of(world):
+    return tomllib.loads((world.folder.parent / "agents" / "lead.toml").read_text()).get("allowed_tools")
+
+
+def test_installing_a_skill_adds_the_skill_tool_to_the_tools_the_file_writes(world, library, remote):
+    done = installing(world, library, remote, ["pr"])  # allowed_tools = ["Read"]
+    assert tools_of(world) == ["Read", "Skill"] and done.uncallable == {}
+    installing(world, library, remote, ["pr"])  # again: not added twice
+    assert tools_of(world) == ["Read", "Skill"]
+
+
+def test_installing_touches_no_tool_when_none_is_written_or_the_file_has_skill_already(world, library, remote):
+    installing(world, library, remote, ["pr"], tools="allowed_tools = []\n")
+    assert tools_of(world) == []
+    installing(world, library, remote, ["pr"], tools="")
+    assert tools_of(world) is None
+    installing(world, library, remote, ["pr"], tools='allowed_tools = ["Skill(pr)"]\n')
+    assert tools_of(world) == ["Skill(pr)"]
+
+
+def test_installing_adds_no_skill_tool_the_agent_or_the_instance_forbids_and_still_says_no_tool(world, library, remote):
+    done = installing(world, library, remote, ["pr"], tools='allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
+    assert tools_of(world) == ["Read"] and done.uncallable == {"pr": "no_tool"}
+    world.assignments._denied = ("Skill",)
+    done = installing(world, library, remote, ["pr"])
+    assert tools_of(world) == ["Read"] and done.uncallable == {"pr": "no_tool"}

@@ -1243,7 +1243,7 @@ class Assignments:
     def install_skills(self, id: str, names: list[str], caller: Caller) -> Installed:
         """`names` installed on the agent `id` (`Library.install`), and, among those just named, the ones its sessions could not call
         and why (card 204): announced, never refused. Reads the files alone, no session."""
-        done = self.skills.install(id, names, caller)
+        done = self.skills.install(id, names, caller, self._denied)
         why = self._uncallable(id)
         return Installed(agent=id, skills=done, uncallable={n: why[n] for n in dict.fromkeys(names) if n in why})
 
