@@ -70,12 +70,15 @@
     },
     "rail": {
       "learns": "Makes {name} learn",
+      "asked": "Asked from {name}",
+      "askedInstance": "Asked from the instance",
       "jobs": {
         "list": "Live jobs of the card",
         "queued": "queued #{place} · {span}"
       },
       "summary": "In progress",
       "agents": "Conversations",
+      "evolve": "Ask for an evolution",
       "awaitsOne": "1 waiting",
       "awaitsYou": "awaits you",
       "newMessage": "new",

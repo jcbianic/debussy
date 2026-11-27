@@ -211,13 +211,27 @@ SCHEMA_V22 = """
     CREATE INDEX cards_learns ON cards(learns) WHERE learns != '';
 """
 
+# Where a request for an evolution was asked from (ADR 0101), a key (`board:<id>`, `agent:<id>`, `card:<n>`, `instance`), fixed at birth;
+# empty for any other card. What lists the requests of a place. The cards that make an agent learn were requests from that agent.
+SCHEMA_V23 = """
+    ALTER TABLE cards ADD COLUMN asked_from TEXT NOT NULL DEFAULT '';
+    CREATE INDEX cards_asked_from ON cards(asked_from) WHERE asked_from != '';
+    UPDATE cards SET asked_from = 'agent:' || learns WHERE learns != '';
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
 
 def _where(
-    board: str, state: str, query: str, archived: bool | None, outside: Sequence[str] = (), ids: Iterable[int] | None = None
+    board: str,
+    state: str,
+    query: str,
+    archived: bool | None,
+    outside: Sequence[str] = (),
+    ids: Iterable[int] | None = None,
+    asked_from: str = "",
 ) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
@@ -230,6 +244,9 @@ def _where(
         if value:
             terms.append(f"{column}=?")
             args.append(value)
+    if asked_from:  # `asked_from != ''` is the WHERE of the partial index `cards_asked_from`, word for word
+        terms.append("asked_from != '' AND asked_from=?")
+        args.append(asked_from)
     if outside:
         terms.append(f"state NOT IN ({', '.join('?' * len(outside))})")
         args += outside
@@ -261,8 +278,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns, asked_from)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -279,6 +296,7 @@ class CardStore:
                 c.parent,
                 c.brief_files,
                 c.learns,
+                c.asked_from,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
@@ -336,6 +354,7 @@ class CardStore:
         archived: bool | None = False,
         outside: Sequence[str] = (),
         ids: Iterable[int] | None = None,
+        asked_from: str = "",
         limit: int = 0,
         offset: int = 0,
         by: Literal["newest", "entered"] = "newest",
@@ -343,7 +362,7 @@ class CardStore:
         """The cards, newest first; `archived` False (the default) or True keeps only the cards not archived or the archived ones, None
         all of them; `outside`, the states to leave out; `ids`, only these numbers (None: any); `by` "entered", the last entry into
         the state first, the cards with no date last, the highest number first among equals (`Sort.key`'s order, within one group)."""
-        where, args = _where(board, state, query, archived, outside, ids)
+        where, args = _where(board, state, query, archived, outside, ids, asked_from)
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
         args += [limit or -1, offset] if page else []
         order = "state_at = '', state_at DESC, id DESC" if by == "entered" else "id DESC"
@@ -375,9 +394,16 @@ class CardStore:
         return [(str(r[0]), str(r[1]), int(r[2])) for r in self._db.execute(sql)]
 
     def counted(
-        self, *, board: str = "", state: str = "", query: str = "", archived: bool | None = False, ids: Iterable[int] | None = None
+        self,
+        *,
+        board: str = "",
+        state: str = "",
+        query: str = "",
+        archived: bool | None = False,
+        ids: Iterable[int] | None = None,
+        asked_from: str = "",
     ) -> int:
-        where, args = _where(board, state, query, archived, ids=ids)
+        where, args = _where(board, state, query, archived, ids=ids, asked_from=asked_from)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])
 
     def open_count(self, board: str, ended: Sequence[str]) -> int:
@@ -519,4 +545,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         parent=r["parent"],
         brief_files=r["brief_files"],
         learns=r["learns"],
+        asked_from=r["asked_from"],
     )

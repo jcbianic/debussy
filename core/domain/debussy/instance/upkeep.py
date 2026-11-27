@@ -172,7 +172,7 @@ Ne corrige rien dans l'état de Debussy. Si la définition de l'instance ou un b
 
 DISCUSSION = """Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fait bien ou mal, ce qu'il faudrait lui changer. Tu ne modifies rien : ni `agents/{id}.toml`, ni un autre fichier du dépôt. {evolution} La fiche ci-dessous est celle de la naissance de ce fil : relis l'agent, au pointeur qui la clôt, avant de conclure."""
 
-EVOLUTION = "Une évolution décidée avec le Directeur devient une carte du board « {name} » (`{board}`), énoncée avec le diff voulu de `agents/{id}.toml` ; elle sera exécutée plus tard, pas par toi."
+EVOLUTION = "Une évolution décidée avec le Directeur devient une carte du board « {name} » (`{board}`), demandée par `card request --from agent:{id}` et énoncée avec le diff voulu de `agents/{id}.toml` ; elle sera exécutée plus tard, pas par toi."
 NO_OWN_BOARD = "L'instance n'a pas de board self (aucun `boards/<id>.toml` ne dit `self = true`) : une évolution décidée avec le Directeur ne peut pas encore devenir une carte ; énonce-la au Directeur avec le diff voulu de `agents/{id}.toml`."
 
 
@@ -183,11 +183,14 @@ def discussion(agent: str, board: tuple[str, str] | None) -> str:
     return DISCUSSION.format(id=agent, evolution=said)
 
 
-def brief(i: Instance, runtime: Path) -> str:
+OWN_BOARD = "Le board de l'instance : `{board}`. Une demande d'évolution faite d'ici porte l'origine `instance`."
+
+
+def brief(i: Instance, runtime: Path, own: str = "") -> str:
     """What the instance's session is told before anything else, its role saying what it is: what it works on, what to set up, what not
-    to touch, how to restart."""
+    to touch, how to restart, and the instance's own board when it has one (`own`: its id, ADR 0101)."""
     product = i.product or "(aucun : à demander au Directeur)"
-    return f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
+    told = f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
 - `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `language` (facultatif : `fr`, par défaut, ou `en` : la langue de la console pour un navigateur qui n'a rien choisi), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `steward` (facultatif : les agents de son poste d'Instance Steward, le poste `instance-steward` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent `instance-steward`, générique tant que l'instance n'a pas tiré son template). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
 - `pyproject.toml` : la version de Debussy qu'elle fait tourner, épinglée par un tag (une instance de dev : le checkout de Debussy). N'y touche pas : mettre Debussy à jour est un acte du Directeur.
 - `README.md` (ce qu'est l'instance, pour un humain) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'ils manquent.
@@ -199,6 +202,7 @@ Pour la mettre en place :
 3. Écris ou complète `README.md` et `CLAUDE.md`.
 
 Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses tables `[shortcuts]`, que la console relit seule). Après l'avoir vérifié (`debussy instance show` relit le fichier, et refuse un fichier faux), redémarre-le avec `debussy instance restart`, ou dis au Directeur qu'il peut le faire depuis la console : la passerelle et la console reviennent en quelques secondes, et ta session continue."""
+    return f"{told}\n\n{OWN_BOARD.format(board=own)}" if own else told
 
 
 class Upkeep:
@@ -305,13 +309,17 @@ class Upkeep:
         restart = [c for c in state.changes if c.field not in HOT]
         return done.model_copy(update={"agents": self._reread(), "problem": state.problem, "applied": applied, "restart": restart})
 
+    def _own(self) -> str:
+        """The id of the instance's own board, empty when it has none (or no Board to ask)."""
+        return self._boards.own() if self._boards is not None else ""
+
     def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "", files: Sequence[Attachment] = ()) -> Told:
         """A new subject of the instance: a new conversation of its steward, played by the steward's agent; `subject`: what it is about,
         told after the brief and before the text (the shortcuts'), and `topic`, its title when the text says none; `files`: attached to
         the first message (ADR 0043)."""
         i, text = self._need(), text.strip()
         steward = self._steward(i, caller)
-        told = "\n\n---\n\n".join(part for part in (brief(i, self._folder), subject) if part)
+        told = "\n\n---\n\n".join(part for part in (brief(i, self._folder, self._own()), subject) if part)
         born = Birth(role=steward.role, owner=steward.key, title=title(i, text, topic), cwd=str(i.folder), brief=told, thread="steward")
         return self._agents.converse("", text, caller, at=born, new=True, director_only=False, files=files)
 
@@ -333,11 +341,11 @@ class Upkeep:
         i = self._need()
         detail = self._agents.agent(agent)  # NOT_FOUND `UNKNOWN`
         steward = self._steward(i, caller)
-        own = self._boards.own() if self._boards is not None else ""
+        own = self._own()
         board = (own, self._boards.rules(own).name) if own and self._boards is not None else None
         told = "\n\n---\n\n".join(
             (
-                brief(i, self._folder),
+                brief(i, self._folder, self._own()),
                 discussion(agent, board),
                 agent_fiche(detail, self._agents.agent_assignments(agent, "own", limit=10).assignments),
             )
@@ -365,7 +373,7 @@ class Upkeep:
             owner=steward.key,
             title=clipped_title(f"Commit de {path}"),
             cwd=str(i.folder),
-            brief=brief(i, self._folder),
+            brief=brief(i, self._folder, self._own()),
             thread=f"commit:{agent}",
         )
         return self._agents.converse("", text, caller, at=born, director_only=False)
@@ -417,8 +425,11 @@ class Upkeep:
     # ------------------------------------------------------------------------------------------------------------------ internals
 
     def _requests(self) -> str:
-        """The board of post that holds the Instance Steward's requests, by its `for`; empty when there is none yet."""
+        """The board that holds the Instance Steward's requests: the instance's own board when it has one (ADR 0101), else the board of
+        post whose `for` names it; empty when there is none yet."""
         assert self._boards is not None
+        if own := self._boards.own():
+            return own
         return next((b.id for b in self._boards.list().boards if self._boards.addressee(b.id) == ("instance", "")), "")
 
     def _unclean(self) -> list[ReloadedBoard]:

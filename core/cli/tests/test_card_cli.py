@@ -1487,3 +1487,36 @@ def test_card_branch_refuses_an_unknown_repository_a_bad_name_or_no_id(world, cl
     assert cli("card", "branch", "--id", "1", "--repository", "nope", "--head", "x").exit_code == 2
     assert cli("card", "branch", "--id", "1", "--head", "a b").exit_code == 2
     assert cli("card", "branch", "--head", "x").exit_code == 2  # no --id
+
+
+OWN = '[board]\nname = "Auto-amélioration"\nself = true\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[states]]\nid = "framing"\n[[states]]\nid = "done"\nend = "success"\n'
+
+
+def test_a_request_prints_its_number_and_refuses_without_an_own_board_or_with_a_bad_origin(world, cli):
+    world.add_board("garden", "todo")
+    r = cli("card", "request", "Un filtre sur la liste", "--from", "board:garden")
+    assert r.exit_code == 3 and "NO_SELF_BOARD" in r.output + (r.stderr or "")  # refused: the instance has no board `self`
+    world.define("own", OWN)
+    r = cli("card", "request", "Un filtre sur la liste", "--from", "board:garden")
+    assert r.exit_code == 0 and r.output.strip() == "requested 1 « Un filtre sur la liste » on own"
+    card = world.cards.get("1").card
+    assert (card.board, card.asked_from, card.brief) == ("own", "board:garden", "Un filtre sur la liste")
+    assert cli("card", "request", "Sans origine").exit_code == 0 and world.cards.get("2").card.asked_from == "instance"  # the default
+    assert "asked from board:garden" in cli("card", "show", "--id", "1").output  # `show` says where a request came from
+    assert cli("card", "request", "Mal placée", "--from", "nowhere").exit_code == 2  # invalid
+    assert cli("card", "request", "Inconnue", "--from", "board:ghost").exit_code == 1  # not found
+    assert cli("card", "request").exit_code == 2  # no text
+    assert json.loads(cli("card", "request", "En json", "--from", "instance", "--json").output)["card"]["id"] == 3
+
+
+def test_the_cards_are_listed_by_origin_and_openness(world, cli):
+    world.add_board("garden", "todo")
+    world.define("own", OWN)
+    cli("card", "request", "Un", "--from", "board:garden")
+    cli("card", "request", "Deux", "--from", "board:garden")
+    cli("card", "request", "Trois", "--from", "instance")
+    world.cards.set_state("2", "done")
+    listed = lambda *a: [x["id"] for x in json.loads(cli("card", "list", *a, "--json").output)["cards"]]  # noqa: E731
+    assert listed("--from", "board:garden") == [2, 1] and listed("--from", "board:garden", "--open") == [1]
+    assert listed("--from", "instance") == [3] and listed("--open") == [3, 1]
+    assert cli("card", "list", "--from", "nowhere").exit_code == 2

@@ -15,13 +15,13 @@ const props = withDefaults(
     detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string; asking?: boolean; askFailure?: string;
     now?: number; links?: Readonly<Record<number, CardLinkState>>; cost?: CardCost | null; timeline?: CardTimelineView | null;
     feedback?: readonly CardFeedbackGroup[]; feedbackTo?: string; feedbackWho?: Voice; feedbackSending?: boolean; feedbackFailure?: string;
-    unread?: boolean; talking?: boolean; talkFailure?: string; talked?: string; relieving?: boolean; relieveFailure?: string;
+    unread?: boolean; evolve?: boolean; talking?: boolean; talkFailure?: string; talked?: string; relieving?: boolean; relieveFailure?: string;
   }>(),
-  { feedback: () => [], feedbackTo: "", feedbackWho: () => directorVoice(null), feedbackSending: false, feedbackFailure: "", unread: false, writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
+  { feedback: () => [], feedbackTo: "", feedbackWho: () => directorVoice(null), feedbackSending: false, feedbackFailure: "", unread: false, evolve: false, writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const metricsOpen = defineModel<boolean>("metrics", { default: false });
-const emit = defineEmits<{ type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }]; relieve: [reason: string]; sendFeedback: [summary: string]; discardFeedback: [index: number]; amendFeedback: [index: number, text: string, files?: File[]]; openFeedback: [group: CardFeedbackGroup, item: CardFeedbackItem] }>();
+const emit = defineEmits<{ evolve: []; type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }]; relieve: [reason: string]; sendFeedback: [summary: string]; discardFeedback: [index: number]; amendFeedback: [index: number, text: string, files?: File[]]; openFeedback: [group: CardFeedbackGroup, item: CardFeedbackItem] }>();
 const lineFiles = computed({ get: () => line.value.files ?? [], set: (files: File[]) => { line.value = { ...line.value, files }; } });
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
@@ -64,6 +64,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
   </BaseFold>
   <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-message-circle" :count="detail.agents.length" :flag="agentsFlag">
     <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />
+    <UButton v-if="evolve" size="sm" color="neutral" variant="outline" icon="i-lucide-sprout" :label="t('card.rail.evolve')" data-test="rail-evolve" @click="emit('evolve')" />
     <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
   </BaseFold>
   <BaseFold name="card-rail-cost" :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>

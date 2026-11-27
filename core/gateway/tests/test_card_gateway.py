@@ -52,6 +52,43 @@ def test_a_card_is_created_from_a_brief_alone_and_refused_with_neither_title_nor
     assert client.post("/cards", json={}).status_code == 422
 
 
+OWN = '[board]\nname = "Auto-amélioration"\nself = true\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[states]]\nid = "framing"\n[[states]]\nid = "done"\nend = "success"\n'
+
+
+def test_a_request_is_a_card_of_the_own_board_asked_from_a_place_and_refused_as_the_brick_says(client, world):
+    world.add_board("garden", "todo")
+    body = {"text": "Un filtre\n\nSur la liste.", "asked_from": "board:garden"}
+    r = client.post("/cards/requests", json=body)
+    assert r.status_code == 409 and r.json()["code"] == "NO_SELF_BOARD"  # the instance has no board `self`
+    world.define("own", OWN)
+    r = client.post("/cards/requests", json=body)
+    assert r.status_code == 201
+    got = r.json()
+    assert (got["card"]["board"], got["card"]["asked_from"], got["card"]["asked_from_name"], got["card"]["title"]) == (
+        "own",
+        "board:garden",
+        "garden",
+        "Un filtre",
+    )
+    assert got["session"] and got["session"] == client.get(f"/cards/{got['card']['id']}").json()["handler"]["id"]
+    assert client.post("/cards/requests", json={**body, "asked_from": "nowhere"}).status_code == 422
+    assert client.post("/cards/requests", json={**body, "asked_from": "board:ghost"}).status_code == 404
+    assert client.post("/cards/requests", json={"text": " "}).status_code == 422
+    assert client.post("/cards/requests", json={"text": "Du neuf"}).json()["card"]["asked_from"] == "instance"  # the default origin
+
+
+def test_the_listing_filters_the_requests_of_a_place_and_the_open_ones(client, world):
+    world.add_board("garden", "todo")
+    world.define("own", OWN)
+    ask = lambda text, origin: client.post("/cards/requests", json={"text": text, "asked_from": origin}).json()["card"]["id"]  # noqa: E731
+    one, two, three = ask("Un", "board:garden"), ask("Deux", "board:garden"), ask("Trois", "instance")
+    world.cards.set_state(str(two), "done")
+    ids = lambda **params: [x["id"] for x in client.get("/cards", params=params).json()["cards"]]  # noqa: E731
+    assert ids(asked_from="board:garden") == [two, one] and ids(asked_from="board:garden", open="true") == [one]
+    assert ids(asked_from="instance") == [three] and ids(open="true") == [three, one]
+    assert client.get("/cards", params={"asked_from": "nowhere"}).status_code == 422
+
+
 def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world):
     world.add_board("self", "todo", "draft")
     r = client.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})

@@ -201,8 +201,8 @@
     "evolve": {
       "label": "Faire évoluer",
       "menu": "Faire évoluer l'agent",
-      "discuss": "En discuter avec le steward",
-      "discussHint": "Rien n'est modifié ; une décision devient une demande suivie à part.",
+      "ask": "Demander une évolution",
+      "askHint": "Ouvre une demande suivie, avec son handler, où vous êtes mené.",
       "learn": "Apprendre de ses missions",
       "learnHint": "Ouvre un suivi dans l'instance : un agent y relit ses missions et propose un changement."
     },

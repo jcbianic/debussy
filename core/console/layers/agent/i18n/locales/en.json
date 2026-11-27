@@ -201,8 +201,8 @@
     "evolve": {
       "label": "Evolve",
       "menu": "Make the agent evolve",
-      "discuss": "Discuss with the steward",
-      "discussHint": "Nothing is changed; a decision becomes a request followed apart.",
+      "ask": "Ask for an evolution",
+      "askHint": "Opens a tracked request, with its handler, where you are led.",
       "learn": "Learn from its missions",
       "learnHint": "Opens a follow-up in the instance: an agent reads its missions again and proposes a change there."
     },

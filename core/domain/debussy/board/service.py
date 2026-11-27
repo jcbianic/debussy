@@ -566,7 +566,7 @@ class Boards:
         if x is not None and x.steward is None:
             raise refused("NO_STEWARD", f"le board {b.id} n'a pas de steward (steward = false dans son fichier) : personne à qui parler")
         name = x.name if x else b.name
-        brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
+        brief = prompts.brief(b.id, x, groups, requests, self.own()) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---" if problem else ""
         birth = self._steward_birth(b.id, x, brief, opening_title(text) or clipped_title(f"Steward du board {name}"))
         if (stage := self._stage_of(b.id, caller)) and not conversation and not new:
@@ -739,7 +739,7 @@ class Boards:
             with self._lock:
                 groups = tuple(self._store.groups(b.id))
                 requests = self._requests_of(b.id)
-            brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
+            brief = prompts.brief(b.id, x, groups, requests, self.own()) if x else prompts.repair(b.id, problem)
             return self._steward_birth(b.id, x, brief, (a.current.title if a.current else "") or a.title)  # the title its steward gave it
         post = d.post_of(a.thread) if x is not None else None
         if post is None:
@@ -821,14 +821,15 @@ class Boards:
         """The board deleted, with its cards, their journals, deposits and files, its file and its own rows: the Director's
         act, and not undone. The sessions of its steward, its authors and its cards are stopped if they run and archived, never destroyed;
         one that cannot be stopped refuses before its own cards go. A post's board (the Instance Steward's, a Board Steward's of a board
-        that is there) is the core's, refused; the requests of the board's own Board Steward go with it. The file goes after the work and before the board's rows, so that a failure at any step
+        that is there) is the core's, refused unless the instance has an own board, which holds the requests of its posts (ADR 0101); the requests of the board's own Board Steward go with it. The file goes after the work and before the board's rows, so that a failure at any step
         is repaired by asking again, and the pass never registers a board that is going."""
         if caller.kind == "session":
             raise refused("DIRECTOR_ONLY", "seul le Directeur supprime un board")
         files = self._folder()
         with self._lock:
             b = self._need(key)
-            if (to := poste.addressee_of(b.definition)) is not None and (to[0] == "instance" or self._store.board(to[1]) is not None):
+            to = poste.addressee_of(b.definition)
+            if to is not None and (to[0] == "instance" or self._store.board(to[1]) is not None) and not self.own():
                 raise refused("POSTE", f"le board {b.id} est celui d'un poste : il ne se supprime pas, il tient les requêtes de son poste")
         gone = self.removal(b.id)
         self._agents.retire([f"board:{b.id}"], caller, f"le board {b.id} est supprimé")
@@ -883,7 +884,10 @@ class Boards:
         active definitions in the ledger alone (one that no longer reads is left out): each with its agent. What the Agent brick shows of the organisation, and of each agent."""
         with self._lock:
             found = self._store.listed()
+        own = self.own()
         asked = {to[1]: b.id for b in found if (to := poste.addressee_of(b.definition)) is not None and to[0] == "steward"}
+        if own:  # no board of post: a Board Steward's requests are the own board's cards
+            asked = {b.id: own for b in found}
         held = []
         for b in found:
             try:
@@ -1157,10 +1161,12 @@ class Boards:
 
     def _write_posts(self) -> bool:
         """The file of each post's board that has none, written from the model (ADR 0051, D5): the Instance Steward's, and the Board Steward's
-        of each board that has one. A file says whose requests it holds (`for`), whatever its id: a post with such a file gets no other.
+        of each board that has one; none when the instance has an own board (ADR 0101). A file says whose requests it holds (`for`), whatever its id: a post with such a file gets no other.
         A file that is there is never written over; one that went
         while its board stays is written again at the board's id, and a post with none gets an id emitted (ADR 0076)."""
         assert self._files is not None
+        if self.own():  # the instance's own board takes the requests of its posts (ADR 0101): no board of post is made, none made again
+            return False
         with self._lock:
             boards = self._store.listed()
         wanted: dict[tuple[str, str], str] = {("instance", ""): "Requêtes de l'Instance Steward"}
@@ -1292,7 +1298,7 @@ class Boards:
         on its facts. A board whose file its Board Steward still writes is not there yet, and says so; refused when its definition
         no longer reads."""
         id, x = self._active(board)
-        return Rules.of(id, x, self._archive())
+        return Rules.of(id, x, self._archive(), self.own)
 
     def cycles(self, board: str) -> Cycles:
         """The board's cycles, its active definition read once from the ledger alone, as `rules` reads it: what `build.py` hands Card
@@ -1505,7 +1511,10 @@ class Boards:
         return _conversations(self._agents.list(owner=f"board:{id}", named=False).assignments, id)
 
     def _requests_of(self, board: str) -> str:
-        """The id of the board of post that holds the requests of `board`'s Board Steward, by its `for`; empty when there is none yet."""
+        """The id of the board that holds the requests of `board`'s Board Steward: the instance's own board when it has one (ADR 0101), else
+        the board of post whose `for` names it; empty when there is none yet."""
+        if own := self.own():
+            return own
         return next((b.id for b in self._store.listed() if poste.addressee_of(b.definition) == ("steward", board)), "")
 
     def _not_emitted(self, id: str) -> bool:

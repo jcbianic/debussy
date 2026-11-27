@@ -4,6 +4,7 @@
 affectations à ses agents, mais on ne peut ni lui adresser une demande ni suivre ce qu'il a à faire. Cette décision pose le modèle et
 les deux clés de grammaire qu'il demande ; l'écriture des fichiers, le réveil du poste et la console sont les tranches suivantes de la
 carte.
+**Amendé par l'ADR 0101 (2026-11-27), D9** : une instance qui a un board self n'a plus de boards de poste : le core n'en écrit aucun, n'en réécrit aucun, laisse supprimer ceux qui restent, et les requêtes de ses postes sont les cartes du board self. Le modèle reste pour les instances sans board self.
 **Amendé par l'ADR 0076 (2026-11-19), D5** : le board de poste dit `for` (à qui il est) ; plus de préfixe `poste-` réservé ni d'id composé, son id est émis.
 
 ## Les décisions

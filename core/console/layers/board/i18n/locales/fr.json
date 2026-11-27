@@ -890,6 +890,20 @@
       "cwd": "dans {cwd}",
       "ready": "délai {n} s",
       "citedBy": "citée par {by}"
+    },
+    "evolutions": {
+      "label": "Évolutions demandées depuis ce board",
+      "title": "Évolutions",
+      "ask": "Demander",
+      "askTitle": "Demander une évolution : ouvre une carte sur le board de l'instance",
+      "open": "Ouvrir la conversation de la carte {n}",
+      "none": "Aucune évolution ouverte.",
+      "card": "carte {n}",
+      "cardTitle": "Ouvrir la carte {n} sur le board de l'instance",
+      "waiting": "en attente de place : son handler répondra ici dès qu'il en aura une.",
+      "back": "Revenir aux conversations",
+      "requestEmpty": "Votre message ouvre une carte sur le board de l'instance. Son handler vous répond dans ce panneau.",
+      "reading": "La conversation se lit."
     }
   }
 }

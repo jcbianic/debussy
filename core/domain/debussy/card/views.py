@@ -60,6 +60,15 @@ class NewCard(BaseModel):
     files: list[Attachment] = []  # kept with the brief and told to its handler at their paths (ADR 0080); Session's bounds, per text
 
 
+class NewRequest(BaseModel):
+    """A request for an evolution (ADR 0101): its text, which becomes the brief of a card of the instance's own board, the files kept with
+    it, and where it was asked from, a key: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`."""
+
+    text: str = ""
+    files: list[Attachment] = []  # kept with the brief and told to its handler at their paths (ADR 0080)
+    asked_from: str = "instance"
+
+
 class SubCard(BaseModel):
     """One piece of a split: its title, its brief and its card type (default: the board's first), as a new card's."""
 
@@ -106,12 +115,19 @@ class CardView(View):
     brief_files: list[FileRef] = []  # the files it was created with (ADR 0080), served by `Cards.attachment`
     learns: str = ""  # the agent it makes learn (ADR 0042, D8), its id; empty: none
     learns_name: str = ""  # that agent's name, what a person reads (its id when it has none)
+    asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request
+    asked_from_name: str = ""  # that place's name, what a person reads (its key when it is gone)
 
     @classmethod
     def of(
-        cls, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None, agents: Mapping[str, str] | None = None
+        cls,
+        c: CardEntry,
+        names: Mapping[str, str],
+        boards: Mapping[str, str] | None = None,
+        agents: Mapping[str, str] | None = None,
+        asked: Mapping[str, str] | None = None,
     ) -> CardView:
-        """`names`: the names of the sessions among its parties (`Sessions.names`); `boards`: the boards' names, by id; `agents`: the agents' names, by id."""
+        """`names`: the names of the sessions among its parties (`Sessions.names`); `boards`: the boards' names, by id; `agents`: the agents' names, by id; `asked`: the names of the places requests were asked from, by key."""
         return cls(
             id=c.id,
             title=c.title,
@@ -133,7 +149,17 @@ class CardView(View):
             brief_files=brief_files(c),
             learns=c.learns,
             learns_name=(agents or {}).get(c.learns) or c.learns,
+            asked_from=c.asked_from,
+            asked_from_name=(asked or {}).get(c.asked_from) or c.asked_from,
         )
+
+
+class Requested(View):
+    """A request made: the card it is, and the session of its handler (empty while the board's capacity holds the handler back: it starts
+    when a place frees)."""
+
+    card: CardView
+    session: str = ""
 
 
 class DriftView(View):

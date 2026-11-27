@@ -110,8 +110,16 @@ test("the console's commands are those it has an act for now; up is a way to go,
   assert.deepEqual(cs[0]!.keys, ["meta+k", "?"]);
 });
 
+test("the request for an evolution is a gesture of the console that exists only when the layout gives it an act (the instance has a board of its own)", () => {
+  const act = () => undefined;
+  const none = consoleCommands({ palette: act }, FR_TONGUE);
+  assert.equal(none.find((c) => c.id === "evolution.ask"), undefined);
+  const [ask] = consoleCommands({ "evolution.ask": act }, FR_TONGUE);
+  assert.deepEqual([ask!.id, ask!.group, ask!.label, ask!.keys], ["evolution.ask", "console", "Demander une évolution", []]);
+});
+
 test("the console's own keys never collide, and the shortcut that opens the palette is ⌘K or ?", () => {
-  const keys = Object.values(CONSOLE_COMMANDS).flatMap((c) => c.keys);
+  const keys = Object.values(CONSOLE_COMMANDS).flatMap((c) => c.keys);   // « Demander une évolution » has none by default: the instance may choose one
   assert.equal(new Set(keys).size, keys.length);
   assert.deepEqual(CONSOLE_COMMANDS.palette.keys, ["meta+k", "?"]);
   assert.deepEqual(CONSOLE_COMMANDS.sidebar.keys, ["meta+b"]);
@@ -142,7 +150,7 @@ test("a page's commands act while it gives them an act: those without one are ne
 });
 
 test("the catalogue has every command, the console's gestures whether they act here or not, each page's with the keys that act there", () => {
-  assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
+  assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["evolution.ask", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
   const global = [{ id: "go.sessions", label: "Sessions", group: "go" as const, keys: ["g s"] }, { id: "up", label: "Remonter", group: "go" as const, keys: ["u"] }];
   const pages = [
     { page: tk("session.one"), list: [{ id: "session.chat", label: tk("session.commands.chat"), keys: ["c", "u"] }] },

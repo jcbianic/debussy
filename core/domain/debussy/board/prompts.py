@@ -91,10 +91,16 @@ CAPTURES = (
 )
 
 
-def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = (), requests: str = "") -> str:
+def _own(own: str, asked_from: str) -> list[str]:
+    """Where the instance's own board is, when it has one (`own`, its id: ADR 0101), and the key a request for an evolution made from
+    here carries; nothing without one. Data, not a rule, and no command: what to do with it is the agents' instructions (ADR 0017, A12)."""
+    return [f"Le board de l'instance : `{own}`. Une demande d'évolution faite d'ici porte l'origine `{asked_from}`."] if own else []
+
+
+def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = (), requests: str = "", own: str = "") -> str:
     """What a board's steward is told first, its opening message (ADR 0032, D7 bis): the board in a few lines (and its issue groups, which
-    the ledger keeps), where to read it again and the board that holds the requests made of its steward (`requests`: its id, which says
-    nothing; empty when it has none yet). What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
+    the ledger keeps), where to read it again, the board that holds the requests made of its steward (`requests`: its id, which says
+    nothing; empty when it has none yet) and the instance's own board (`own`, empty when it has none). What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
     return "\n".join(
         [
             *_described(id, d),
@@ -102,7 +108,8 @@ def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = (), requests:
             *_team(d),
             "",
             f"Le board lui-même et son journal : `debussy board show --id {id}`.",
-            *([f"Les requêtes qu'on t'adresse sont les cartes du board `{requests}`."] if requests else []),
+            *([f"Les requêtes qu'on t'adresse sont les cartes du board `{requests}`."] if requests and requests != own else []),
+            *_own(own, f"board:{id}"),
         ]
     )
 
@@ -112,9 +119,10 @@ def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = (), requests:
 TESTING = ["", "Ce board déclare des étapes de test : `debussy test --list` les dit, sans rien lancer."]
 
 
-def handler(id: str, d: Definition, t: CardType) -> str:
+def handler(id: str, d: Definition, t: CardType, own: str = "") -> str:
     """What the handler of a card of type `t` is told first, before its card: not the board, but where to read it, with two commands
-    (`workflow` and `card_type` say what they print), and where its test steps are, if the board declares some."""
+    (`workflow` and `card_type` say what they print), where its test steps are, if the board declares some, and the instance's own board
+    (`own`, empty when it has none)."""
     return "\n".join(
         [
             f"## Le board « {d.name} » (`{id}`)",
@@ -124,6 +132,7 @@ def handler(id: str, d: Definition, t: CardType) -> str:
             f"- `debussy board show --id {id} --card-type {t.id}` : le type de ta carte (`{t.id}`), ce qu'elle porte et ce que prend son journal.",
             *_team(d),
             *(TESTING if d.tests else []),
+            *(["", *_own(own, "card:<n>")] if own else []),
         ]
     )
 

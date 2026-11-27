@@ -6,6 +6,7 @@ outside the pure rules' import contract."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from debussy.board import definition, prompts
@@ -45,11 +46,13 @@ class Posts:
         x: definition.Definition,
         cycle: Cycle,
         archive: Archive | None = None,
+        own: Callable[[], str] = lambda: "",
     ):
         """`board`: the board's id; `x`: its definition, which a handler's brief describes; `cycle`: the cycle whose posts these are; `archive`:
-        the instance's `[archive]`, whose archivist holds the stage steward's post at the final states that name none (ADR 0055)."""
+        the instance's `[archive]`, whose archivist holds the stage steward's post at the final states that name none (ADR 0055); `own`: the
+        id of the instance's own board, empty when it has none, asked only when a handler's brief is made (ADR 0101)."""
         self._board, self._x, self._cycle = board, x, cycle
-        self._archive = archive
+        self._archive, self._own = archive, own
 
     def handler(self, type: str = "") -> Posting | None:
         """What a card of this type is given as its handler (its agent and its brief), or None when its type
@@ -58,7 +61,7 @@ class Posts:
         if t.handler is None:
             return None
         role = t.handler.agent
-        brief = _told(t.handler, prompts.handler(self._board, self._x, t))
+        brief = _told(t.handler, prompts.handler(self._board, self._x, t, self._own()))
         return Posting(role=role, brief=brief, threshold=t.handler.threshold)
 
     def stage(self, state: str) -> Posting | None:
@@ -131,12 +134,12 @@ class Rules:
     recipes: dict[str, str] = field(default_factory=dict)  # its recipes' labels by id (ADR 0099), which a card shows on what a recipe made
 
     @classmethod
-    def of(cls, board: str, x: definition.Definition, archive: Archive | None = None) -> Rules:
-        """`archive`: the instance's, for its cards' final states."""
+    def of(cls, board: str, x: definition.Definition, archive: Archive | None = None, own: Callable[[], str] = lambda: "") -> Rules:
+        """`archive`: the instance's, for its cards' final states; `own`: the instance's own board, for its handlers' briefs."""
         return cls(
             name=x.name,
             icon=x.icon,
-            cards=Posts(board, x, x.cards, archive=archive),
+            cards=Posts(board, x, x.cards, archive=archive, own=own),
             routines=[RoutineView.of(y) for y in x.routines],
             steward=x.steward is not None,
             recipes={r.id: r.label for r in x.recipes},

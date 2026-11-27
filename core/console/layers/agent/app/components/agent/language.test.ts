@@ -84,9 +84,9 @@ test("the page Skills' views say their words in English", async () => {
 
 test("the menu Evolve speaks English", async () => {
   await inLanguage("en", async () => {
-    const { find } = await mount(Evolve);
+    const { find } = await mount(Evolve, { ask: true });
     assert.match(find("[data-test=agent-evolve]")!.textContent!, /Evolve/);
-    assert.match(find("[data-test=agent-evolve-discuss]")!.textContent!, /Discuss with the steward[\s\S]*Nothing is changed; a decision becomes a request followed apart\./);
+    assert.match(find("[data-test=agent-evolve-ask]")!.textContent!, /Ask for an evolution[\s\S]*Opens a tracked request, with its handler, where you are led\./);
     assert.match(find("[data-test=agent-evolve-learn]")!.textContent!, /Learn from its missions[\s\S]*Opens a follow-up in the instance: an agent reads its missions again and proposes a change there\./);
   });
 });

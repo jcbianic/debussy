@@ -655,3 +655,13 @@
 .stage-mark[data-awaits] { border-color: var(--sk-human); box-shadow: 0 0 0 1px var(--sk-human); }
 .stage-mark__awaits { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: var(--sk-round); background: var(--sk-human); color: var(--sk-human-on); }
 .stage-mark .stage-mark__awaits .icon-s { color: inherit; }
+
+/* The requests for an evolution in the steward's panel (ADR 0101): a section under the conversations, the request's bar above its handler's chat. */
+.board-talk__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; overflow-y: auto; }
+.board-evolutions { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--sk-line); }
+.board-evolutions__head { display: flex; align-items: center; gap: 8px; }
+.board-evolutions__title { font: 600 10.5px var(--sk-font-mono); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink3); }
+.board-evolutions__count { margin-right: auto; color: var(--sk-ok); font-size: 12px; font-weight: 600; }
+.board-evolutions__state { padding: 0 7px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); font-size: 11px; white-space: nowrap; }
+.board-evolutions__none { margin: 0; color: var(--sk-ink3); font-size: 12.5px; }
+.board-evolution__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; }

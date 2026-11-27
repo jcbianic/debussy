@@ -37,3 +37,13 @@ test("a file dropped on the composer of a new session is the page's", async () =
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(emitted["update:files"]?.at(-1), [[photo]]);
 });
+
+test("the request for an evolution is offered beside the new subject when the instance can receive it, and asks the page to open it", async () => {
+  const base = { sessions: [], busy: false, failure: "", now: NOW, modelValue: "", files: [] };
+  const without = await mount(Sessions, base);
+  assert.equal(without.find("[data-test=instance-evolve]"), null);
+  const { find, emitted } = await mount(Sessions, { ...base, evolve: true });
+  assert.match(find("[data-test=instance-evolve]")!.textContent!, /Demander une évolution/);
+  (find("[data-test=instance-evolve]") as HTMLButtonElement).click();
+  assert.equal(emitted.evolve?.length, 1);
+});

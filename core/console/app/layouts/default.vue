@@ -67,6 +67,7 @@ const typed = ref("");   // what the palette's field holds: the cards it finds a
 const { cards: found, answered } = useCardSearch(typed);
 watch(palette, (shown) => { if (!shown) typed.value = ""; });   // closed: the next opening starts from an empty field
 const overlays = useOverlays();   // what the extensions' layers draw over the page (none, unless an extension is on)
+const evolution = useEvolutionDialog(() => "instance");   // the palette's « Demander une évolution » (ADR 0101), asked from the instance; absent without a board of its own
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observabilityTabs = useObservabilityTabs();
@@ -77,6 +78,7 @@ const { bound, run } = useKeymap({
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
+    "evolution.ask": evolution.available.value ? () => (evolution.open.value = true) : undefined,
     search: focusSearch,
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
@@ -119,6 +121,8 @@ await settledReads();   // what the header and the sidebar draw is read before t
     </div>
     <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :busy="fab.adding.busy.value"
                      :error="fab.adding.failure.value" @submit="fab.add" />
+    <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
+                            :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>

@@ -753,6 +753,17 @@ class Assignments:
         agents with no file stay the ledger's. A verb of that migration alone, removed once every instance has passed it."""
         return self.templates.rekey(agents)
 
+    def known(self, id: str) -> bool:
+        """Whether the instance knows the agent `id`: it declares it (a file), or an assignment plays it (the rule of `learning_brief`)."""
+        try:
+            d.checked_agent(id)
+        except DomainError:
+            return False
+        with self._lock:
+            held = self._store.listed(role=id, archived=None)
+        mine, error = self._declarations(id)
+        return bool(mine is not None or error or held)
+
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts and have no file in the instance, each with the template to pull (a read of files and of the bricks
         above's posts: the instance's upkeep, never a page that polls)."""

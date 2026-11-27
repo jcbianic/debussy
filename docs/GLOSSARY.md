@@ -258,7 +258,7 @@ session that delegated is woken to go on. A session whose tree's root works for 
 _Avoid_: Subagent (Claude Code's native subagent is a step inside a run: no name, never woken, never archived), child, worker
 
 **Learning card**:
-A card of the instance's own board (`self = true`) born from an agent instead of an issue, when the Director asks that agent to learn from its assignments: `cards.learns` keeps the agent, fixed at birth, and the brief carries what the learning is told. One open card per agent (`LEARNING`). Its handler leads the change to a pull request the Director merges; the core proposes and decides nothing. French: *carte d'apprentissage*. See ADR 0029 (amended), ADR 0042 D8.
+A card of the instance's own board (`self = true`) born from an agent instead of an issue, when the Director asks that agent to learn from its assignments (a **request** asked from that agent, ADR 0101): `cards.learns` keeps the agent, fixed at birth, and the brief carries what the learning is told. One open card per agent (`LEARNING`). Its handler leads the change to a pull request the Director merges; the core proposes and decides nothing. French: *carte d'apprentissage*. See ADR 0029 (amended), ADR 0042 D8.
 _Avoid_: Proposal, learning (the former `hr` path)
 
 **Link**:
@@ -1044,12 +1044,20 @@ deletion of a board (which takes the post board that names it) and what is asked
 neither composed nor prefixed (ADR 0076, amending 0051, D5). French: *`for` (board de poste)*.
 _Avoid_: Owner (a card's, an assignment's), parent, target
 
-**Request** (*requête*):
-The card of a post's board, of its only type `requete`, which has no handler: its title is what is asked of the post, its brief the
-detail, its journal what the post notes of it. It goes through four states, each one step from the next: *cadrage* (where it is born),
-*en-cours*, *fait* (an end state, success) and *sans-suite* (an end state, failure: declined, withdrawn or abandoned; the cause is in the
-journal's note). Not the **demand** (ADR 0044), which asks for artifacts for a step ahead of a card. French: *requête*.
+**Request** (*demande d'évolution*, *requête*):
+A card of the instance's own board (`self = true`), born by `Cards.request` from a place (**asked from**): its text is the brief, its
+title provisional, its handler started, its type the board's first; open to the Director and to any session (ADR 0101). In an instance
+with no board `self`, a request is, as before, a card of a post's board, of its only type `requete`, which has no handler: its title is
+what is asked of the post, its brief the detail, its journal what the post notes of it; it goes through *cadrage* (where it is born),
+*en-cours*, *fait* (an end state, success) and *sans-suite* (an end state, failure; the cause is in the journal's note) (ADR 0051). Not
+the **demand** (ADR 0044), which asks for artifacts for a step ahead of a card. French: *demande*, *requête*.
 _Avoid_: Demand, ticket, task
+
+**Asked from** (*demandée depuis*):
+Where a **request** was made, a key kept on the card (`cards.asked_from`, fixed at birth) and in the `created` line of its journal:
+`board:<id>`, `agent:<id>`, `card:<n>` or `instance`. A **learning card** is asked from its agent. `CardView.asked_from_name` is the
+place's name (the key when it is gone); `Cards.list(asked_from=…, open=…)` lists the requests of a place. ADR 0101. French: *demandée depuis*.
+_Avoid_: Origin, source, requester (the party that created the card)
 
 **Arm**:
 Creating a card from an issue of GitHub, through what any card's creation goes through: its board does not know where a card

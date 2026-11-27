@@ -25,7 +25,8 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   /** Who a message from the panel is for. */
   const target = computed<BoardTalk | undefined>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : undefined));
 
-  const id = computed(() => (open.value ? session.value?.id ?? "" : ""));
+  const evolution = useBoardEvolution(detail, open);   // a request's handler takes the place of the steward's conversation here
+  const id = computed(() => (open.value ? (evolution.mode.value === "card" ? evolution.session.value : session.value?.id ?? "") : ""));
   const read = usePolledRead(() => `board-steward-${id.value}`, () => (id.value ? api.steward(id.value) : Promise.resolve(null)), {
     watch: [id], when: () => !!id.value,
   });
@@ -43,7 +44,7 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   const who = useChatWho(() => read.data.value?.messages);
   const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, persona.value, who.value, tongue.value) : null));
   /** Show a conversation of the board's. */
-  const pick = (name: string) => { picked.value = name; fresh.value = false; };
+  const pick = (name: string) => { picked.value = name; fresh.value = false; evolution.leave(); };
   /** Show the conversation `by` rows below the one shown (above when negative), stopping at the ends; with none shown, the first. */
   const step = (by: number) => {
     const rows = walkable.value;
@@ -52,7 +53,7 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
     if (next) pick(next.name);
   };
   /** Begin another one: its first message makes it born. */
-  const begin = () => { fresh.value = true; };
+  const begin = () => { fresh.value = true; evolution.leave(); };
   /** Read again now: after a message told to a conversation outside the panel. */
   const refresh = () => read.refresh();
   /** After a message told from the panel: a new conversation, born by it, is the one shown. */
@@ -75,5 +76,5 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
     await api.annotateSteward(session.value.id, title);
     await Promise.all([reload(), read.refresh()]);
   });
-  return { retitling, retitle, open, fresh, stewardPersona, conversations, walkable, tally, selected, session, target, archived, closing, chat, pick, step, begin, refresh, told, close };
+  return { evolution, sessionName: computed(() => read.data.value?.session.name ?? ""), retitling, retitle, open, fresh, stewardPersona, conversations, walkable, tally, selected, session, target, archived, closing, chat, pick, step, begin, refresh, told, close };
 }

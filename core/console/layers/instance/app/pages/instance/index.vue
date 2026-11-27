@@ -10,6 +10,7 @@ import type { JournalLine } from "~/utils/journal";
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance") }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
+const evolution = useEvolutionDialog(() => "instance");   // « Demander une évolution » (ADR 0101), asked from the instance
 const avatar = useInstanceAvatar();   // the Director's image
 const keys = useInstanceShortcuts();   // the console's shortcuts the instance chooses: a line, and their page
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
@@ -81,7 +82,9 @@ async function copy(text: string) {
                                 :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" :apply-error="applyFailure"
                                 :versions="instanceVersions(about, update)" @check="check" @apply="apply" />
           <InstanceSessions v-if="about.instance" v-model="draft" v-model:files="upkept.files.value" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
-                            @start="upkept.start" />
+                            :evolve="evolution.available.value" @start="upkept.start" @evolve="evolution.open.value = true" />
+          <BaseAskEvolutionDialog v-if="about.instance" v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
+                                  :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
           <InstanceBoards v-if="about.instance" />
           <InstanceLibrary v-if="about.instance" />
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />

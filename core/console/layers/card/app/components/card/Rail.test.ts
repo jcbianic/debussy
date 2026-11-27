@@ -6,7 +6,7 @@ import { detail as fixture } from "../../../test/fixtures.ts";
 import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { id: 1, title: "T", brief: "", brief_files: [], learns: "", learns_name: "", state: "todo", state_at: "", board, board_name: board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  card: { id: 1, title: "T", brief: "", brief_files: [], learns: "", learns_name: "", asked_from: "", asked_from_name: "", state: "todo", state_at: "", board, board_name: board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
@@ -321,4 +321,13 @@ test("the description is a fold right after « where is it? », open, its text c
   assert.ok(titles().includes("Description"), "files alone keep it");
   await set({ detail: { ...withBrief, card: { ...withBrief.card, brief: "", brief_files: [] } } });
   assert.equal(titles().includes("Description"), false);
+});
+
+test("the request for an evolution is offered in the card's conversations when the instance can receive it, and asks the page to open it", async () => {
+  const props = { detail: { ...detail(null, "flux"), demands: [], ask_steps: [] }, busy: false, failure: "" };
+  assert.equal((await mount(Rail, props)).find("[data-test=rail-evolve]"), null);
+  const { find, emitted } = await mount(Rail, { ...props, evolve: true });
+  assert.match(find("[data-test=rail-evolve]")!.textContent!, /Demander une évolution/);
+  (find("[data-test=rail-evolve]") as HTMLButtonElement).click();
+  assert.equal(emitted.evolve?.length, 1);
 });

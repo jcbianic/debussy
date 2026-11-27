@@ -523,6 +523,31 @@ def test_the_discussion_names_the_instance_s_own_board(world, lead):
     assert "devient une carte du board « Deux » (`deux`)" in first and "pas par toi" in first and "conservatorium" not in first
 
 
+def test_the_discussion_says_to_ask_for_the_evolution_with_card_request_from_the_agent(world, lead):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
+    lead.reload()
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    first = prompts(world)[-1]
+    told = first[first.index("Le Directeur discute avec toi") :].split("\n\n---\n\n")[0]
+    assert "`card request --from agent:lead`" in told and "devient une carte du board « Deux » (`deux`)" in told
+
+
+def test_the_instance_steward_is_told_the_own_board_and_where_to_ask_from_when_there_is_one(world, lead):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
+    lead.reload()
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    first = prompts(world)[-1]
+    told = first.split("Le Directeur discute")[0]
+    assert "Le board de l'instance : `deux`" in told and "l'origine `instance`" in told and "card request" not in told
+
+
+def test_the_instance_steward_is_told_no_own_board_when_there_is_none(world, lead):
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    assert "Le board de l'instance" not in prompts(world)[-1]
+
+
 def test_without_an_own_board_the_discussion_says_there_is_none(world, lead):
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]
@@ -538,3 +563,11 @@ def test_a_commit_is_asked_of_the_steward_on_the_thread_of_the_file_with_its_pat
     assert thread.role == STEWARD and thread.cwd.endswith("demo")
     asked = prompts(world)[0]
     assert "agents/k7m2qx.toml" in asked and "agent(k7m2qx) : instructions" in asked and "git" not in asked
+
+
+def test_the_instance_steward_s_requests_are_the_own_board_s_cards_when_there_is_one(world, lead):
+    assert [p.requests for p in lead.posts()] != ["deux"]
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
+    lead.reload()
+    assert [p.requests for p in lead.posts()] == ["deux"]

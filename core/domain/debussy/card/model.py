@@ -21,6 +21,7 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 from __future__ import annotations
 
 import mimetypes
+import re
 import shlex
 import unicodedata
 from collections import Counter
@@ -104,6 +105,9 @@ class CardEntry:
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
     brief_files: str = ""  # the names its media keeps the files of its brief under, one per line (ADR 0080), fixed at birth
     learns: str = ""  # the agent it makes learn (ADR 0042, D8), the id, fixed at birth; empty: none
+    asked_from: str = (
+        ""  # where a request for an evolution was asked from (ADR 0101), a key (`asked_from_key`), fixed at birth; empty: none
+    )
 
 
 @dataclass(frozen=True)
@@ -149,6 +153,24 @@ def key(text: str) -> int:
     if not text.isdigit() or text.startswith("0"):
         raise not_found("UNKNOWN", f"pas de carte {text!r} : une carte se désigne par son numéro")
     return int(text)
+
+
+ORIGINS = ("board", "agent", "card")  # the places a request is asked from, besides the instance itself (ADR 0101)
+_ORIGIN = re.compile(r"(?P<kind>board|agent|card):(?P<ref>[^\s:]{1,64})")
+
+
+def asked_from(text: str) -> tuple[str, str]:
+    """Where a request is asked from, as a caller typed it, read into its kind and its reference: `instance` (no reference), `board:<id>`,
+    `agent:<id>`, `card:<n>` (a number of 18 digits at most, which a ledger's integer holds); INVALID (ORIGIN) for any other form. Its form only: that the place exists is for the brick that
+    knows it (ADR 0101)."""
+    if text == "instance":
+        return "instance", ""
+    found = _ORIGIN.fullmatch(text)
+    if found is None or (
+        found["kind"] == "card" and (not found["ref"].isdigit() or found["ref"].startswith("0") or len(found["ref"]) > 18)
+    ):
+        raise invalid("ORIGIN", f"origine invalide {text!r} : `board:<id>`, `agent:<id>`, `card:<n>` ou `instance`")
+    return found["kind"], found["ref"]
 
 
 def own_card(home: int, card: int) -> None:

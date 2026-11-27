@@ -70,12 +70,15 @@
     },
     "rail": {
       "learns": "Fait apprendre {name}",
+      "asked": "Demandée depuis {name}",
+      "askedInstance": "Demandée depuis l'instance",
       "jobs": {
         "list": "Jobs vivants de la carte",
         "queued": "en file n° {place} · {span}"
       },
       "summary": "En cours",
       "agents": "Conversations",
+      "evolve": "Demander une évolution",
       "awaitsOne": "1 attend",
       "awaitsYou": "t'attend",
       "newMessage": "nouveau",

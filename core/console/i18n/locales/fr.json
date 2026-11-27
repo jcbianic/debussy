@@ -388,6 +388,7 @@
       "palette": "Palette des commandes et des raccourcis",
       "search": "Chercher dans la page",
       "newCard": "Nouvelle carte, sur n'importe quel board",
+      "askEvolution": "Demander une évolution",
       "up": "Remonter d'un niveau",
       "sidebar": "Barre latérale : replier, déplier",
       "rail": "Panneau de la page : replier, déplier"
@@ -636,6 +637,13 @@
     "copyId": {
       "title": "Copier l'identifiant {id}",
       "label": "Copier l'identifiant"
+    },
+    "evolution": {
+      "title": "Demander une évolution",
+      "card": "carte",
+      "send": "Ouvrir la carte",
+      "write": "Quelle évolution ?",
+      "hint": "Le message ouvre une carte sur le board de l'instance ; son handler répond ici."
     }
   }
 }
