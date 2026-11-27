@@ -6,7 +6,7 @@ import ChangeDiff from "./ChangeDiff.vue";
 
 const row = (kind: "hunk" | "add" | "del" | "ctx", old: number | null, nw: number | null, text = `l${old ?? ""}${nw ?? ""}`) => ({ kind, old, new: nw, text });
 // rows: 0 hunk, 1 ctx 4, 2 del 5, 3 add 5, 4 add 6, 5 add 7, 6 ctx 8/9, 7 add 11 (the line 10 is not in the diff)
-const FILE: CardChange = { path: "core/tri.py", kind: "edit", added: 4, removed: 1, truncated: false, comments: [], repository: "app", rows: [
+const FILE: CardChange = { path: "core/tri.py", nature: "source", kind: "edit", added: 4, removed: 1, truncated: false, comments: [], repository: "app", rows: [
   row("hunk", null, null, "@@ -4,5 +4,8 @@"), row("ctx", 4, 4), row("del", 5, null), row("add", null, 5), row("add", null, 6), row("add", null, 7), row("ctx", 8, 9), row("add", null, 11),
 ] };
 const sent = (more: Partial<CardDiffComment> = {}): CardDiffComment => ({ text: "Pourquoi ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 5, end_line: 7, side: "new", anchor: "l5\nl6\nl7", outdated: false, ...more });

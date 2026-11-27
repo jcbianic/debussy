@@ -23,7 +23,7 @@ const emit = defineEmits<{ select: [key: string]; act: [a: CardDiffAct] }>();
       <ul v-if="!g.folded" role="list">
         <li v-for="e in g.entries" :key="cardChangeKey(e.change)">
           <button type="button" class="card-changed" :aria-current="e.change === selected || undefined" data-test="card-change" @click="emit('select', cardChangeKey(e.change))">
-            <UIcon :name="e.change.kind === 'write' ? 'i-lucide-file-plus' : 'i-lucide-pencil'" class="card-changed__icon" :title="t(e.change.kind === 'write' ? 'card.changes.write' : 'card.changes.edit')" :data-kind="e.change.kind" data-test="card-change-kind" />
+            <UIcon :name="e.change.kind === 'write' ? 'i-lucide-file-plus' : 'i-lucide-pencil'" class="card-changed__icon" :title="label(e.change.kind === 'write' ? tk('card.changes.write') : tk('card.changes.edit'))" :data-kind="e.change.kind" data-test="card-change-kind" />
             <span class="card-changed__name"><small v-if="by !== 'folder' && e.parent" class="mono" data-test="card-change-parent">{{ e.parent }}</small><b>{{ cardFileName(e.change.path).name }}</b></span>
             <span v-if="e.sent" class="card-changed__sent" :title="t('card.files.sent', { n: e.sent }, e.sent)" data-test="card-change-sent">{{ e.sent }}</span>
             <span v-if="e.queued.length" class="card-changed__badge" :title="t('card.files.pending', { n: e.queued.length })" data-test="card-change-pending">{{ e.queued.length }}</span>

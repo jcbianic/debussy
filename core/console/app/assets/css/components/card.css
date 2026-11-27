@@ -94,7 +94,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-changed:hover { background: var(--sk-raised); }
 .card-changed[aria-current] { background: var(--sk-raised); color: var(--sk-ink); }
 .card-changed__icon { color: var(--sk-ink3); }
-.card-changed__icon[data-kind=write] { color: var(--sk-ok); }
+.card-changed__icon[data-kind="write"] { color: var(--sk-ok); }
 .card-changed__name { display: flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .card-changed__name b { flex: none; font-weight: 500; }
 .card-changed__name small { min-width: 0; overflow: hidden; color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; text-overflow: ellipsis; direction: rtl; text-align: left; }

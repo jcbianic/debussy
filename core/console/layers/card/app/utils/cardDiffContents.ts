@@ -2,7 +2,7 @@
 // the keyboard walks. Pure: it is handed the files, the repositories they were read in and the reader's choices, and gives everything back at once.
 // The rule of a file's nature is the brick's (`CardChange.nature`); the module of a file, the folder, the sorts, the filter and the folding of the
 // generated are this file's alone.
-import type { MessageKey } from "~/utils/i18n";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { CardChange, CardDiffSource, CardReviewComment } from "./cards.ts";
 
 /** How the summary groups the files. `module` is a part of the repository's tree, not the glossary's Module. */
@@ -21,7 +21,7 @@ export type CardDiffView = { by: CardDiffBy; filter: string; toggled: ReadonlySe
 
 const NATURES: readonly CardChange["nature"][] = ["source", "test", "config", "docs", "generated"];
 const NATURE_LABEL: Record<CardChange["nature"], MessageKey> = {
-  source: "card.changes.nature.source", test: "card.changes.nature.test", config: "card.changes.nature.config", docs: "card.changes.nature.docs", generated: "card.changes.generated",
+  source: tk("card.changes.nature.source"), test: tk("card.changes.nature.test"), config: tk("card.changes.nature.config"), docs: tk("card.changes.nature.docs"), generated: tk("card.changes.generated"),
 };
 const dirOf = (path: string) => path.split("/").slice(0, -1);
 const byPath = (a: CardChange, b: CardChange) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -54,12 +54,12 @@ function sectionGroups(files: readonly CardChange[], by: CardDiffBy, keep: (c: C
   const prefix = prefixOf(files.filter((c) => c.nature !== "generated"));
   const moduleRank = (c: CardChange) => { const m = moduleOf(c, prefix); return `${m.rank}${m.name}`; };
   const place = (c: CardChange): Placed => {
-    if (c.nature === "generated") return { key: "generated", kind: "generated", name: "", label: "card.changes.generated", title: "", rank: "9", sort: byPath };
+    if (c.nature === "generated") return { key: "generated", kind: "generated", name: "", label: tk("card.changes.generated"), title: "", rank: "9", sort: byPath };
     if (by === "nature") return { key: c.nature, kind: "nature", name: "", label: NATURE_LABEL[c.nature], title: "", rank: String(natureRank(c)), sort: (a, b) => (moduleRank(a) < moduleRank(b) ? -1 : moduleRank(a) > moduleRank(b) ? 1 : byPath(a, b)) };
     if (by === "folder") { const d = dirOf(c.path).join("/"); return { key: d, kind: "folder", name: d || "/", label: null, title: d, rank: d ? `0${d}` : "1", sort: (a, b) => { const [x, y] = [a.path.split("/").at(-1)!, b.path.split("/").at(-1)!]; return x < y ? -1 : x > y ? 1 : 0; } }; }
     const m = moduleOf(c, prefix);
     const root = m.rank === 2;
-    return { key: `${m.rank}:${m.name}`, kind: root ? "root" : "module", name: m.name, label: root ? "card.changes.root" : null, title: m.rank === 0 ? prefix.join("/") : "", rank: `${m.rank}${m.name}`, sort: (a, b) => natureRank(a) - natureRank(b) || byPath(a, b) };
+    return { key: `${m.rank}:${m.name}`, kind: root ? "root" : "module", name: m.name, label: root ? tk("card.changes.root") : null, title: m.rank === 0 ? prefix.join("/") : "", rank: `${m.rank}${m.name}`, sort: (a, b) => natureRank(a) - natureRank(b) || byPath(a, b) };
   };
   const map = new Map<string, { p: Placed; files: CardChange[] }>();
   for (const c of files.filter(keep)) {

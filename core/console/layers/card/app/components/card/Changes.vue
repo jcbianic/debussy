@@ -9,14 +9,15 @@ import type { CardDiffAct } from "../../utils/cardDiffMove";
 import type { CardChange, CardDiffSource, CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
+const label = useLabel();
 const props = defineProps<{ reading?: { contents: CardDiffContents; by: CardDiffBy; filter: string }; files: readonly CardChange[] | null; sources?: readonly CardDiffSource[]; selected?: CardChange | null; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean; sendFailure?: string }>();
 const emit = defineEmits<{ reread: []; select: [key: string]; act: [a: CardDiffAct]; comment: [c: CardReviewComment]; send: []; discard: [index: number]; amend: [index: number, text: string, files: File[]] }>();
 const contents = computed(() => props.reading?.contents ?? cardDiffContents(props.files ?? [], props.sources ?? [], { by: "module", filter: "", toggled: new Set(), queue: props.queue ?? [] }));
 const by = computed(() => props.reading?.by ?? "module");
 const filter = computed(() => props.reading?.filter ?? "");
 const open = computed(() => props.selected ?? contents.value.order[0]?.change ?? props.files?.[0] ?? null);
-const BY_LABEL = { module: "card.changes.byModule", nature: "card.changes.byNature", folder: "card.changes.byFolder" } as const;
-const options = computed(() => CARD_DIFF_BY.map((id) => ({ id, label: t(BY_LABEL[id]) })));
+const BY_LABEL = { module: tk("card.changes.byModule"), nature: tk("card.changes.byNature"), folder: tk("card.changes.byFolder") };
+const options = computed(() => CARD_DIFF_BY.map((id) => ({ id, label: label(BY_LABEL[id]) })));
 const shut = ref(false);   // under 1100 px the list folds under its head; wider, it is always open
 const nothing = computed(() => !!filter.value.trim() && !contents.value.sections.some((x) => x.groups.length));
 const lacking = computed(() => (props.sources ?? []).some((x) => x.missing));
