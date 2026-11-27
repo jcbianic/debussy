@@ -456,7 +456,7 @@ class Library:
 
     def _found(self) -> dict[str, _Found]:
         """The catalogue, by name: the instance's skills, then the pinned ones, then what the libraries offer."""
-        refs, pins = self._up.refs(), self._up.lines()
+        pins = self._up.lines()
         held = self._holders()
         found: dict[str, _Found] = {}
         made = {p.name: p for p in pins if p.own}
@@ -489,23 +489,18 @@ class Library:
                 agents=held.get(pin.name, []),
             )
             found[pin.name] = _Found(view, shown, pin)
-        for ref in refs:
-            if (root := self._up.root(ref)) is None:
+        for o in self._up.offered(first=True):
+            if o.name in found:
                 continue
-            copy = self._up.copy(ref)
-            for name, offered in _scan(root).items():
-                if name in found:
-                    continue
-                rel = offered.relative_to(copy).as_posix()
-                view = LibrarySkill(
-                    name=name,
-                    description=_described(offered),
-                    source=ref,
-                    path="" if rel == "." else rel,
-                    folder=_parent(offered.relative_to(root)),
-                    agents=held.get(name, []),
-                )
-                found[name] = _Found(view, offered, None)
+            view = LibrarySkill(
+                name=o.name,
+                description=_described(o.file),
+                source=o.source,
+                path="" if o.path == "." else o.path,
+                folder=_parent(o.path, parse_source(o.source).folder),
+                agents=held.get(o.name, []),
+            )
+            found[o.name] = _Found(view, o.file, None)
         return dict(sorted(found.items(), key=lambda kv: (kv[1].view.state != "own", kv[0])))
 
     def _need(self, name: str) -> _Found:
