@@ -389,7 +389,6 @@
       "seenNext": "Seen → next",
       "seenProgress": "{seen} file seen of {n} | {seen} files seen of {n}",
       "seenGroup": "{seen} seen of {n} | {seen} seen of {n}",
-      "seenDone": "Everything is seen",
       "root": "root",
       "generated": "Generated",
       "nature": { "source": "Source", "test": "Tests", "config": "Config", "docs": "Docs" },
