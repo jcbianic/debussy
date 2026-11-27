@@ -301,9 +301,10 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-set__row { display: flex; align-items: center; gap: 8px; margin: 0; }
 .agent-set__source { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; margin: 0; color: var(--sk-ink2); font-size: 12px; line-height: 1.4; }
 .agent-set__source code { color: var(--sk-ink); font-size: 11.5px; }
-/* The groups wrap onto several lines, a model outside the list making a sixth segment. */
+/* A group holds on one line in the 320 px rail (Default and five efforts, 8 px of padding where base.css gives 12); it wraps only when a model
+   outside the list makes a sixth segment. */
 .agent-set .segmented { display: flex; flex-wrap: wrap; gap: var(--sk-stroke); overflow: hidden; background: var(--sk-line2); }
-.agent-set .segmented button { flex: 1 1 auto; border-left: 0; }
+.agent-set .segmented button { flex: 1 1 auto; padding: 5px 8px; border-left: 0; }
 /* What the settings hold for: « Enregistré. » comes after a save, in the `info` tone, then fades by itself (an animation, no timer). */
 .agent-note { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0; padding: 6px 8px; border-radius: 8px; color: var(--sk-ink2); font-size: 12px; line-height: 1.4; }
 .agent-note[data-flash] { animation: agent-note-flash 2.4s ease-out both; }
