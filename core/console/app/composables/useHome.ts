@@ -4,7 +4,7 @@
 // told apart from one that found nothing: `cards` and `attention` are `loading`, `failed` or `ok`, and nothing waits (`calm`) only when
 // both read. The instance's upkeep keeps its last good answer when a later read fails: its failure shows only if it never read.
 import type { InjectionKey } from "vue";
-import { homeBand, homeBoardLines, homeCardThreads, homeGroups, homeHealth, homeThreadCounts, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadType } from "../utils/home";
+import { homeBand, homeCanReply, homeBoardLines, homeCardThreads, homeGroups, homeHealth, homeThreadCounts, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -97,7 +97,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     talk: (d) => `/api/agents/${d.agent}/conversations`, recruit: (d) => `/api/boards/${d.board}/recruits/${d.agent}/conversations`, steward: (d) => `/api/boards/${d.board}/steward`,
     about: (d) => `/api/agents/${d.about}/discuss`, instance: (_, session) => `/api/sessions/${session}/messages`,
   };
-  const canReply = (th: HomeThread) => (th.door ? th.door.kind !== "instance" || !!th.session : !!th.waiting?.length);
+  const canReply = homeCanReply;
   const composing = ref("");   // the thread whose composer is open although it is not at the Director's hand (« Relancer »)
   const compose = (th: HomeThread | null) => { composing.value = th?.key ?? ""; };
   const reply = async (th: HomeThread, text: string): Promise<boolean> => {
@@ -137,7 +137,18 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   };
   const openPull = (card: number) => { const url = pulls.value[card]; if (url) void navigateTo(url, { external: true, open: { target: "_blank" } }); };
   const decideThread = (th: HomeThread) => { if (th.card) void navigateTo(`/cards/${th.card}`); };   // the verdict is taken on the card's page
-  return { canReply, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
+  /** A row's gesture, to the act that does it. */
+  const act = (a: ThreadAct) => {
+    if (a.act === "answer") return answer(a.card, a.reply);
+    if (a.act === "send") return reply(a.thread, a.text);
+    if (a.act === "close") return close(a.thread, a.outcome);
+    if (a.act === "relaunch") return relaunchThread(a.thread);
+    if (a.act === "cancel") return compose(null);
+    if (a.act === "decide") return decideThread(a.thread);
+    if (a.act === "pull") return openPull(a.thread.card ?? 0);
+    if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);   // « opened »: the menu needs the card's pull request
+  };
+  return { act, canReply, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */

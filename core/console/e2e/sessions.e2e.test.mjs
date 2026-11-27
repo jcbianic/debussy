@@ -505,8 +505,40 @@ test("a conversation with an agent, answered by the fake claude, is a thread at 
   const panel = page.locator("[role=dialog]:not([data-test=rail-peek])");
   await panel.locator("[data-test=thread-title]").waitFor();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Parle-moi du fil du soir.").first().waitFor({ timeout: 20000 });
-  assert.equal(await panel.locator("[data-test=talk]").count(), 0, "read, not written");
+  assert.equal(await panel.locator("[data-test=talk]").count(), 0, "the thread's own composer is not the session page's");
+  assert.equal(await panel.locator("[data-test=panel-reply]").count(), 1, "the thread is at the Director's hand: the panel replies");
   assert.match(await panel.locator("[data-test=thread-page]").getAttribute("href"), /^\/observability\/sessions\//);
+});
+
+test("a reply written in place under a conversation at the Director's hand sends it by its door and the thread goes back to work (« En cours »)", EACH, async () => {
+  const id = agentNamed("Fil de réponse");
+  const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Ouvre le fil de réponse." }) });
+  assert.ok(told.ok, `the conversation is asked: ${told.status}`);
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
+  await page.goto(BASE);
+  const row = page.locator("[data-test=thread][data-state=director]", { hasText: "Ouvre le fil de réponse." });
+  await row.waitFor({ timeout: 30000 });
+  assert.ok((await row.locator("[data-test=thread-said]").innerText()).length > 0, "what the agent said is shown above the composer");
+  await row.locator("textarea").fill("Continue. [lent]");   // "[lent]" keeps the run going long enough to see it
+  await row.locator("textarea").press("Control+Enter");
+  await page.locator("[data-test=thread][data-state=agent]", { hasText: "Ouvre le fil de réponse." }).waitFor({ timeout: 30000 });
+  assert.equal(await page.locator("[data-test=thread][data-state=director]", { hasText: "Ouvre le fil de réponse." }).count(), 0, "it is no longer at the Director's hand");
+});
+
+test("the menu of a thread closes a conversation as done: it leaves « Tout » for « Clos »", EACH, async () => {
+  const id = agentNamed("Fil à clore");
+  const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Un fil à clore." }) });
+  assert.ok(told.ok, `the conversation is asked: ${told.status}`);
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
+  await page.goto(BASE);
+  const row = page.locator("[data-test=thread]", { hasText: "Un fil à clore." });
+  await row.locator("[data-test=thread-open]").waitFor({ timeout: 30000 });
+  await row.locator("[data-test=thread-menu]").click();
+  await page.locator("[role=menuitem][data-act=close-done]").click();
+  await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).waitFor({ timeout: 30000 });
+  assert.match(await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).locator("[data-test=thread-open] .sr-only").innerText(), /Clos/);
 });
 
 test("`agent learn` makes a thread « apprentissage » on the Home, at its stage, with no emitted id and a page to lead to", EACH, async () => {
@@ -6374,6 +6406,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
       // addresses it is given (`board show --id …`): it is written for it, and the guard reads what is written for the Director.
       body.querySelectorAll("[data-test=preamble]").forEach((e) => e.remove());
       body.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });   // (the fake claude answers by repeating what it was told)
+      body.querySelectorAll("[data-test=thread-said]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
       const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
         .filter((t) => !/Copier l'identifiant|\.toml/.test(t));   // tooltips and names for readers, but the addresses that say they are: the copy button, a file's path
       return `${body.textContent} ${said.join(" ")}`;

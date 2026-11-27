@@ -1,10 +1,13 @@
 <script setup lang="ts">
 // A thread as a row of 44 px: the state (the border and an icon), the type, its agent and title (the whole row opens it), a card's stage (dots and its name), its place, and its age. A click opens the
-// thread; a click with ⌘ or Ctrl asks for its page instead (only when there is a session or a card to lead to). Presenter: the Home gives the thread, already worked out.
-import type { HomeThread, ThreadState, ThreadType } from "~/utils/home";
+// thread; a click with ⌘ or Ctrl asks for its page instead (only when there is a session or a card to lead to). Its menu ⋯ holds the other gestures (`ThreadMenu`), and under it a reply in place
+// (`ThreadReply`) when the thread is at the Director's hand and can be replied to (`homeCanReply`), or when its composer was asked (`composing`: « Relancer » on a conversation). The gestures
+// other than opening leave as one `act` (`ThreadAct`). Presenter: the Home gives the thread, already worked out, and acts.
+import type { HomeThread, ThreadAct, ThreadState, ThreadType } from "~/utils/home";
 
-const props = defineProps<{ thread: HomeThread }>();
-const emit = defineEmits<{ open: [thread: HomeThread]; page: [thread: HomeThread] }>();
+const props = withDefaults(defineProps<{ thread: HomeThread; composing?: boolean; pull?: string; busy?: boolean; failure?: string }>(), { composing: false, pull: undefined, busy: false, failure: "" });
+const emit = defineEmits<{ open: [thread: HomeThread]; page: [thread: HomeThread]; act: [a: ThreadAct] }>();
+const replying = computed(() => homeCanReply(props.thread) && (props.composing || props.thread.state === "director"));
 const { t } = useI18n();
 const { lasting } = useFormat();
 const label = useLabel();
@@ -39,6 +42,8 @@ const click = (e: MouseEvent) => {
       </span>
       <span v-if="thread.place" class="thread__place" :title="thread.place" data-test="thread-place"><span>{{ thread.place }}</span></span>
       <time class="thread__age num" :title="t('shell.home.threads.age')" data-test="thread-age">{{ lasting(Math.max(60, thread.minutes * 60)) }}</time>
+      <HomeThreadMenu :thread="thread" :pull="pull" @open="emit('open', thread)" @page="emit('page', thread)" @opened="emit('act', { act: 'opened', thread })" @relaunch="emit('act', { act: 'relaunch', thread })" @pull="emit('act', { act: 'pull', thread })" @decide="emit('act', { act: 'decide', thread })" @close="(outcome) => emit('act', { act: 'close', thread, outcome })" />
     </div>
+    <HomeThreadReply v-if="replying" :thread="thread" :busy="busy" :failure="failure" :cancellable="composing" @send="(text) => emit('act', { act: 'send', thread, text })" @answer="(card, reply) => emit('act', { act: 'answer', card, reply })" @cancel="emit('act', { act: 'cancel', thread })" />
   </li>
 </template>

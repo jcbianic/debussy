@@ -6,6 +6,8 @@
 // (ADR 0031): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
+import type { HomeReads, HomeThread } from "~/utils/home";
+
 const { t } = useI18n();
 const boardsNav = useBoardNav();   // a board defined, an entry each
 const operationNav = [useAgentNav(), useLibraryNav(), useObservabilityNav()];   // an entry each
@@ -60,9 +62,14 @@ const conversations = useInstanceConversations(onHome);   // the Home's threads:
 const { boards } = useBoardList();
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));   // the instance's own board and the post boards: their cards are threads
 const cardThreads = useCardsOfBoards(() => threadBoards.value, onHome);   // the Home's learnings and requests: one call per board
-const thread = useSessionThread();   // the panel a click on a thread opens, in reading
+const thread = useSessionThread();   // the panel a click on a thread opens: the conversation read, and replied to by the door of its kind when the thread is at the Director's hand
+const panelled = shallowRef<HomeThread | null>(null);   // the thread the panel was opened on
+const panelText = ref("");
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };   // the sidebar's act, then the lines read again
-provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined), openThread: (th) => thread.show({ session: th.session, title: th.title }), boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
+const homeReads: HomeReads = { cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined), openThread: (th) => { panelled.value = th; panelText.value = ""; thread.show({ session: th.session, title: th.title }); }, refreshThreads: () => Promise.all([conversations.refresh(), cardThreads.refresh(), awaiting.refresh()]), boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt };   // `steward.ready` is awaited below: no upkeep after it is a read that failed
+provideHome(homeReads);
+const home = useHome(homeReads);   // its doors, for the panel's reply: the Home's page takes the same reads
+const tellPanel = async () => { if (panelled.value && panelText.value.trim() && (await home.reply(panelled.value, panelText.value.trim()))) panelText.value = ""; };
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));
@@ -129,7 +136,11 @@ await settledReads();   // what the header and the sidebar draw is read before t
                      :error="fab.adding.failure.value" @submit="fab.add" />
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
-    <SessionThread v-model:open="thread.open.value" :title="thread.title.value" :session="thread.session.value" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null" />
+    <SessionThread v-model:open="thread.open.value" :title="thread.title.value" :session="thread.session.value" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
+      <template v-if="panelled && home.canReply(panelled) && panelled.door" #footer>
+        <BaseComposer v-model="panelText" surface="reply" :busy="home.answering.value" :label="t('shell.home.threads.reply.send')" :placeholder="t('shell.home.threads.reply.placeholder', { agent: panelled.agent })" data-test="panel-reply" @submit="tellPanel" />
+      </template>
+    </SessionThread>
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>

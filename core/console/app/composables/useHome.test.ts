@@ -474,3 +474,25 @@ test("Trancher leads to the card, where the verdict is taken", async () => {
   assert.equal(nuxt.navigations[0], "/cards/7");
   await unmount();
 });
+
+test("a row's gestures reach their acts: the menu opening reads a learning's PR, a send replies, a closing closes, a cancel closes the composer", async () => {
+  gateway.on("GET /api/cards/7/links", { links: [] });
+  gateway.on("POST /api/agents/ag1/conversations", told);
+  gateway.on("POST /api/assignments/assignment%3Aa1/close", {});
+  gateway.on("POST /api/cards/12/journal", written());
+  const { result, unmount } = await open(reads());
+  await result.act({ act: "opened", thread: hthread({ type: "learning", card: 7, door: undefined }) });
+  assert.equal(gateway.to("GET /api/cards/7/links").length, 1);
+  await result.act({ act: "opened", thread: hthread({ type: "request", card: 8, door: undefined }) });
+  assert.equal(gateway.calls.filter((c) => c.path.startsWith("/api/cards/8")).length, 0, "only a learning shows a PR: nothing read for a request");
+  await result.act({ act: "send", thread: hthread(), text: "Oui" });
+  await result.act({ act: "close", thread: hthread(), outcome: "done" });
+  await result.act({ act: "answer", card: 12, reply: { kind: "answer", to: 4, text: "Oui." } });
+  assert.equal(gateway.to("POST /api/agents/ag1/conversations").length, 1);
+  assert.equal(gateway.to("POST /api/assignments/assignment%3Aa1/close").length, 1);
+  assert.equal(gateway.to("POST /api/cards/12/journal").length, 1);
+  result.compose(hthread());
+  await result.act({ act: "cancel", thread: hthread() });
+  assert.equal(result.composing.value, "");
+  await unmount();
+});

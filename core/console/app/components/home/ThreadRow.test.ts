@@ -74,3 +74,60 @@ test("a thread with no agent says no empty « · », and a card's thread has no 
   (find("[data-test=thread-open]") as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true }));
   assert.equal(emitted.page!.length, 1, "its card's page");
 });
+
+// The gestures (card 205, T6).
+const DOOR = { kind: "talk" as const, agent: "a", board: "", name: "n", about: "" };
+const click = (el: Element | null) => (el as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+test("a conversation at the Director's hand that can be replied to opens its reply under its row", async () => {
+  const m = await mount(ThreadRow, { thread: thread({ state: "director", said: "Tu valides ?", door: DOOR }) });
+  assert.equal(m.find("[data-test=thread-said]")!.textContent!.trim(), "Tu valides ?");
+  const idle = await mount(ThreadRow, { thread: thread({ state: "director" }) });
+  assert.equal(idle.find("[data-test=thread-said]"), null, "no door: nothing to reply by");
+  const agent = await mount(ThreadRow, { thread: thread({ state: "agent", said: "x" }) });
+  assert.equal(agent.find("[data-test=thread-said]"), null, "not at the Director's hand: no reply open");
+});
+
+test("a thread whose composer was asked (« Relancer ») shows it whatever its state, and cancelling says so", async () => {
+  const th = thread({ state: "failed", door: DOOR });
+  const m = await mount(ThreadRow, { thread: th, composing: true });
+  assert.ok(m.find("[data-surface=reply]"));
+  click(m.find("[data-test=thread-reply-cancel]"));
+  assert.deepEqual(m.emitted.act![0], [{ act: "cancel", thread: th }]);
+});
+
+test("the menu's gestures leave the row as one `act` carrying the thread", async () => {
+  const th = thread({ state: "failed" });
+  const m = await mount(ThreadRow, { thread: th });
+  click(m.find("[data-test=thread-menu]"));
+  await m.set({});
+  click(m.find("[data-act=relaunch]"));
+  click(m.find("[data-test=thread-menu]"));
+  await m.set({});
+  click(m.find("[data-act=close-done]"));
+  assert.deepEqual(m.emitted.act!.map((a) => a[0]), [{ act: "opened", thread: th }, { act: "relaunch", thread: th }, { act: "opened", thread: th }, { act: "close", thread: th, outcome: "done" }]);
+});
+
+test("the menu's open and page are the row's own events, so that a click and the menu do the same", async () => {
+  const m = await mount(ThreadRow, { thread: thread() });
+  click(m.find("[data-test=thread-menu]"));
+  await m.set({});
+  click(m.find("[data-act=open]"));
+  click(m.find("[data-test=thread-menu]"));
+  await m.set({});
+  click(m.find("[data-act=page]"));
+  assert.equal(m.emitted.open!.length, 1);
+  assert.equal(m.emitted.page!.length, 1);
+});
+
+test("a reply sent from the row leaves as `act` send, with the thread and the text", async () => {
+  const th = thread({ state: "director", door: DOOR });
+  const m = await mount(ThreadRow, { thread: th });
+  const area = m.find("[data-surface=reply] textarea") as HTMLTextAreaElement;
+  area.value = "Oui";
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+  await m.set({});
+  area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+  await m.set({});
+  assert.deepEqual(m.emitted.act![0], [{ act: "send", thread: th, text: "Oui" }]);
+});

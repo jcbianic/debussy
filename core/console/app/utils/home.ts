@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 import type { Schemas } from "./gateway.gen";
 import type { Tongue } from "./format.ts";
 import { tk, type MessageKey } from "./i18n.ts";
+import type { AskReply } from "./receipt.ts";
 
 type Awaiting = Schemas["AwaitingCard"];
 type Capacity = Schemas["Capacity"];
@@ -181,6 +182,14 @@ export interface HomeStep { at: number; of: number; label: string }
 /** A thread as a row: `key` (the assignment's, or `card:<n>`), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given). `session`: the session that is read, "" when there is none yet.
  * A card's thread (T5) has its number in `card` (0 for a conversation), its `step` (null when its state is no stage: the one it was abandoned in) and, closed, its `outcome` (the state's end). */
 export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: "" | "success" | "failure"; said?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][] }
+/** A gesture on a thread, as its row says it to the Home (T6): the menu's, a reply sent or a question answered, the composer cancelled, and the menu opened (what it needs is read then). */
+export type ThreadAct =
+  | { act: "relaunch" | "pull" | "decide" | "cancel" | "opened"; thread: HomeThread }
+  | { act: "close"; thread: HomeThread; outcome: "done" | "dropped" }
+  | { act: "send"; thread: HomeThread; text: string }
+  | { act: "answer"; card: number; reply: AskReply };
+/** Whether a thread can be replied to in place: a conversation by its door (an instance's subject is spoken to through its session, which must exist), a card by the questions that wait on it. */
+export const homeCanReply = (th: HomeThread): boolean => (th.door ? th.door.kind !== "instance" || !!th.session : !!th.waiting?.length);
 /** What a conversation is spoken to by (T6): its kind, the agent it plays (`agent`, an id), the board it is held at, its name and the agent a discussion is about; the layout picks the door of each kind. `said`: what it last said when it is at the Director's hand. */
 export interface HomeDoor { kind: Conversation["kind"]; agent: string; board: string; name: string; about: string }
 

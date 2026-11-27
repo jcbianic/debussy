@@ -451,6 +451,24 @@
         "outcome": {
           "success": "abouti",
           "failure": "abandonné"
+        },
+        "menu": {
+          "label": "Gestes sur « {title} »",
+          "open": "Ouvrir le fil",
+          "click": "clic",
+          "page": "Ouvrir sa page",
+          "metaClick": "⌘ clic",
+          "relaunch": "Relancer",
+          "pull": "Ouvrir la PR",
+          "decide": "Trancher",
+          "close": "Clore",
+          "done": "Fait",
+          "dropped": "Abandonné"
+        },
+        "reply": {
+          "placeholder": "Ta réponse à {agent}…",
+          "send": "Envoyer",
+          "cancel": "Annuler"
         }
       }
     },

@@ -451,6 +451,24 @@
         "outcome": {
           "success": "succeeded",
           "failure": "abandoned"
+        },
+        "menu": {
+          "label": "Actions on “{title}”",
+          "open": "Open the thread",
+          "click": "click",
+          "page": "Open its page",
+          "metaClick": "⌘ click",
+          "relaunch": "Relaunch",
+          "pull": "Open the PR",
+          "decide": "Rule on it",
+          "close": "Close",
+          "done": "Done",
+          "dropped": "Dropped"
+        },
+        "reply": {
+          "placeholder": "Your reply to {agent}…",
+          "send": "Send",
+          "cancel": "Cancel"
         }
       }
     },

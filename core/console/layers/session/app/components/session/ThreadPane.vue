@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // The content of the panel that reads a thread, with no drawer (`SessionThread` puts it in a slideover): the thread's title, who speaks in it, the way to its session's page,
-// the cross, and what was said and done in it, run by run, drawn by this layer's chat. In reading: it has no composer. A read that failed says so. Presenter: the layout reads it.
+// the cross, and what was said and done in it, run by run, drawn by this layer's chat. In reading, unless the layout gives it a `footer` (the composer a conversation is replied by, T6: the layout holds the doors, this layer names none). A read that failed says so. Presenter: the layout reads it.
 import type { Persona } from "~/utils/persona";
 
 defineProps<{ title: string; session: string; chat: Chat | null; error: boolean; now: number; persona: Persona | null }>();
 defineEmits<{ close: [] }>();
+const slots = useSlots();
 const { t } = useI18n();
 </script>
 
@@ -17,7 +18,9 @@ const { t } = useI18n();
   </header>
   <div class="talk__body">
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-circle-alert" data-test="thread-failed">{{ t('session.thread.failed') }}</BaseNotice>
-    <SessionChat v-else-if="chat" :chat="chat" :session="session" :now="now" />
+    <SessionChat v-else-if="chat" :chat="chat" :session="session" :now="now">
+      <template v-if="slots.footer" #footer><slot name="footer" /></template>
+    </SessionChat>
     <BaseEmpty v-else data-test="thread-reading">{{ t('session.thread.reading') }}</BaseEmpty>
   </div>
 </template>

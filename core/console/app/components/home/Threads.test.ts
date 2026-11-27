@@ -79,3 +79,10 @@ test("while the threads load the rows are ghosts, and a source that failed says 
   assert.equal(failed.findAll("li[data-test=thread]").length, 5, "the other sources are shown as usual");
   assert.equal((await mount(Threads, props(mixed))).find("[data-test=threads-failed]"), null);
 });
+
+test("a row's gesture goes up as it is, and the composer asked and the pull request read reach the row they are for", async () => {
+  const { find, emitted, findAll } = await mount(Threads, { ...props([conv("a", "talk", "failed", 5, { assignment: { key: "a", name: "n", title: "T", label: "a", role: "ag", role_name: "Agent", current: { id: "s" }, hand: { who: "failed", since: new Date(NOW).toISOString(), said: "" } } })]), composing: "a" });
+  assert.equal(findAll("[data-test=thread-reply-cancel]").length, 1, "its composer is the one asked");
+  (find("[data-test=thread-reply-cancel]") as HTMLElement).click();
+  assert.equal((emitted.act![0]![0] as { act: string }).act, "cancel");
+});

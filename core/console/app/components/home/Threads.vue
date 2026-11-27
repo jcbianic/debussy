@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // « Fils »: the conversations held off the boards, the learnings and the requests of the post boards, as the Home orders them (`homeThreadView`: yours first, then what failed, what works, what waits, what rests, what
 // is closed). A segmented filter by state (the band's counters are its shortcuts) and a toggle per type; the foot counts the threads closed for more than 24 h, which
-// « Clos » shows over 7 days. A source that failed says so, one notice each, and the others are shown as usual: a missing line is never taken for « nothing ». Presenter: the view, the scope, the types kept and the notices come from the Home.
-import type { HomeRead, HomeScope, HomeSource, HomeThread, HomeThreadView, ThreadType } from "~/utils/home";
+// « Clos » shows over 7 days. A source that failed says so, one notice each, and the others are shown as usual: a missing line is never taken for « nothing ». The gestures of a row (`ThreadAct`) go up as they are. Presenter: the view, the scope, the types kept, the notices, the composer asked and the pull requests read come from the Home.
+import type { HomeRead, HomeScope, HomeSource, HomeThread, HomeThreadView, ThreadAct, ThreadType } from "~/utils/home";
 
-const props = withDefaults(defineProps<{ view: HomeThreadView; scope: HomeScope; types: readonly ThreadType[]; read: HomeRead; cards: number; notices?: readonly HomeSource[] }>(), { notices: () => [] });
-const emit = defineEmits<{ scope: [scope: HomeScope]; type: [type: ThreadType]; types: []; open: [thread: HomeThread]; page: [thread: HomeThread] }>();
+const props = withDefaults(defineProps<{ view: HomeThreadView; scope: HomeScope; types: readonly ThreadType[]; read: HomeRead; cards: number; notices?: readonly HomeSource[]; composing?: string; pulls?: Readonly<Record<number, string>>; busy?: boolean; failure?: string }>(), { notices: () => [], composing: "", pulls: () => ({}), busy: false, failure: "" });
+const emit = defineEmits<{ scope: [scope: HomeScope]; type: [type: ThreadType]; types: []; open: [thread: HomeThread]; page: [thread: HomeThread]; act: [a: ThreadAct] }>();
 const { t } = useI18n();
 const counted = (id: "hand" | "agent" | "queued" | "failed", word: string) => (props.view.counts[id] ? `${word} ${props.view.counts[id]}` : word);
 const scopes = computed(() => [
@@ -40,7 +40,7 @@ const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
     </div>
     <template v-else>
       <ul v-if="view.rows.length" class="threads__list">
-        <HomeThreadRow v-for="th in view.rows" :key="th.key" :thread="th" @open="emit('open', $event)" @page="emit('page', $event)" />
+        <HomeThreadRow v-for="th in view.rows" :key="th.key" :thread="th" :composing="composing === th.key" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :failure="failure" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
       </ul>
       <div v-else class="threads__empty" data-test="threads-empty">
         <template v-if="view.typesOff">

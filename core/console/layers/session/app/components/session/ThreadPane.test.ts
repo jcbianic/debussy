@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { ref } from "vue";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import ThreadPane from "./ThreadPane.vue";
@@ -26,4 +27,13 @@ test("the cross asks to close it", async () => {
   const { find, emitted } = await mount(ThreadPane, base);
   (find("[data-test=thread-close]") as HTMLElement).click();
   assert.deepEqual(emitted.close, [[]]);
+});
+
+test("a footer the layout gives is drawn under the conversation once it is read, and not before", async () => {
+  (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });   // this layer's scroll helper, stood in for (its own tests are its)
+  const chat = { runs: [], queue: [], last: null, persona: null } as never;
+  const withChat = await mount(ThreadPane, { ...base, chat }, { footer: () => "RÉPONSE" });
+  assert.match(withChat.find(".chat__footer")!.textContent!, /RÉPONSE/);
+  const reading = await mount(ThreadPane, base, { footer: () => "RÉPONSE" });
+  assert.doesNotMatch(reading.find(".talk__body")!.textContent!, /RÉPONSE/);
 });
