@@ -85,3 +85,13 @@ test("not busy, nothing is disabled nor beating", async () => {
   const { findAll } = await mount(Segmented, { modelValue: "b", options, label: "Pièces" });
   assert.equal(findAll("button").some((b) => b.hasAttribute("disabled") || b.hasAttribute("data-busy")), false);
 });
+
+test("an option with an image draws it as a decorative <img>, its label beside it", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "a", options: [{ id: "a", label: "Claude Code", image: "/providers/claude.svg" }, { id: "b", label: "Mistral Vibe" }], label: "Harnais" });
+  const [withImage, plain] = findAll("button");
+  const img = withImage!.querySelector("img")!;
+  assert.equal(img.getAttribute("src"), "/providers/claude.svg");
+  assert.equal(img.getAttribute("alt"), "");
+  assert.match(withImage!.textContent!, /Claude Code/);
+  assert.equal(plain!.querySelector("img"), null);
+});
