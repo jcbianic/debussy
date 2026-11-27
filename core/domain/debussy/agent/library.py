@@ -39,8 +39,8 @@ import shutil
 import tomllib
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from debussy.agent import avatars, context, personas, templates
 from debussy.agent.folder import Folder

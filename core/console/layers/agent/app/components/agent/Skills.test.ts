@@ -26,7 +26,7 @@ test("two groups, installed then to install, each with its cards", async () => {
 });
 
 test("an installed skill the agent cannot call says why; one it can says nothing", async () => {
-  const { find } = await mount(Skills, props);
+  await mount(Skills, props);
   const card = (n: string) => [...document.querySelectorAll("[data-test=skill-card]")].find((c) => c.querySelector(".agent-skill-name")?.textContent?.trim() === n)!;
   assert.equal(card("tdd").querySelector("[data-test=agent-skill-uncallable]"), null);
   assert.match(card("pr").querySelector("[data-test=agent-skill-uncallable]")!.textContent!, /non appelable : outil Skill absent/);
