@@ -322,3 +322,12 @@ test("the description is a fold right after « where is it? », open, its text c
   await set({ detail: { ...withBrief, card: { ...withBrief.card, brief: "", brief_files: [] } } });
   assert.equal(titles().includes("Description"), false);
 });
+
+test("the request for an evolution is offered in the card's conversations when the instance can receive it, and asks the page to open it", async () => {
+  const props = { detail: { ...detail(null, "flux"), demands: [], ask_steps: [] }, busy: false, failure: "" };
+  assert.equal((await mount(Rail, props)).find("[data-test=rail-evolve]"), null);
+  const { find, emitted } = await mount(Rail, { ...props, evolve: true });
+  assert.match(find("[data-test=rail-evolve]")!.textContent!, /Demander une évolution/);
+  (find("[data-test=rail-evolve]") as HTMLButtonElement).click();
+  assert.equal(emitted.evolve?.length, 1);
+});

@@ -17,6 +17,7 @@ const now = useNow();
 const { director } = useDirectorSpeaker();
 const reviewer = computed(() => directorVoice(director.value));
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
+const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander une évolution » (ADR 0101), asked from this card
 </script>
 
 <template>
@@ -50,12 +51,14 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     />
     <template #rail>
       <CardRail
-        v-model:line="line" v-model:metrics="metricsOpen" :detail="data" :feedback="feedback.rows.value" :feedback-to="feedback.to.value" :feedback-who="reviewer" :feedback-sending="feedback.sending.value" :feedback-failure="feedback.sendFailure.value" :unread="unread" :busy="busy" :failure="failure" :asking="asking.busy.value"
+        v-model:line="line" :evolve="evolution.available.value" @evolve="evolution.open.value = true" v-model:metrics="metricsOpen" :detail="data" :feedback="feedback.rows.value" :feedback-to="feedback.to.value" :feedback-who="reviewer" :feedback-sending="feedback.sending.value" :feedback-failure="feedback.sendFailure.value" :unread="unread" :busy="busy" :failure="failure" :asking="asking.busy.value"
         :ask-failure="asking.failure.value" :writing="writing.busy.value"
         :wrote="writing.failure.value" :now="now" :links="links.states.value" :cost="cost" :timeline="timeline" :talking="talking.busy.value" :talk-failure="talking.failure.value" :talked="talked" :relieving="relieving.busy.value" :relieve-failure="relieving.failure.value"
         @send-feedback="feedback.send" @discard-feedback="feedback.discard" @amend-feedback="feedback.amend" @open-feedback="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))" @type="setType" @archive="archive" @unarchive="unarchive" @write="write" @demand="demand" @open="setTab" @decide="unfoldVerdict" @talk="talk" @relieve="relieving.relieve"
       />
     </template>
+    <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" :from="`card:${data.card.id}`" :from-name="data.card.title" :target="evolution.target.value"
+                            :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
   </AppPage>
   <AppPage v-else wide>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("card.page.notFound", { id }) }}</BaseNotice>

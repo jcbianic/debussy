@@ -76,6 +76,7 @@
       },
       "summary": "En cours",
       "agents": "Conversations",
+      "evolve": "Demander une évolution",
       "awaitsOne": "1 attend",
       "awaitsYou": "t'attend",
       "newMessage": "nouveau",
