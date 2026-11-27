@@ -267,6 +267,9 @@ export function homeThreadCounts(threads: readonly HomeThread[], cards: number):
   return { hand: n("director") + cards, agent: n("agent"), queued: n("queued"), failed: n("failed") };
 }
 
+/** The hand away from the Home: the cards that wait, as the sidebar counts them (`/cards/counts`), and the conversations at the Director's hand (the same rule as the threads'), which is what the rail and the tab's title say. */
+export const homeHandOff = (cards: number, conversations: readonly Conversation[] | undefined, now: number): number => homeThreadCounts(homeThreads(conversations ?? [], now), cards).hand;
+
 export interface HomeThreadView { rows: HomeThread[]; counts: Record<HomeFilter, number>; hiddenClosed: number; typesOff: boolean }
 
 /** What the list shows under a scope and the types kept: the order of P10, « Tout » leaving out what is closed for more than 24 h (counted in `hiddenClosed`, its foot) and « Clos » reaching 7 days; the counts are of every type. */

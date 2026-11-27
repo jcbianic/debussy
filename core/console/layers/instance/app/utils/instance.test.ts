@@ -111,6 +111,13 @@ test("the tab's title is the page's then the instance's", () => {
   assert.equal(instanceTitle("Sessions", null), "Sessions · Debussy");
 });
 
+test("the tab's title starts with what awaits the Director, and with nothing at 0", () => {
+  assert.equal(instanceTitle("Accueil", about(), 3), "(3) Accueil · Démo");
+  assert.equal(instanceTitle(undefined, about(), 12), "(12) Démo");
+  assert.equal(instanceTitle("Accueil", about(), 0), "Accueil · Démo");
+  assert.equal(instanceTitle("Accueil", about(), null), "Accueil · Démo", "not read yet");
+});
+
 test("where Debussy runs from, in a word, and the Product's page", () => {
   assert.equal(instanceEngine(about(), FR_TONGUE), "installé");
   assert.equal(instanceEngine(about({ pinned: "0.2.0-nightly.3" }), FR_TONGUE), "installé, épinglé sur v0.2.0-nightly.3");

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { readFileSync } from "node:fs";
-import { homeBand, homeBoardLines, homeGesture, homeCardThreads, homeGroups, homeHealth, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
+import { homeBand, homeBoardLines, homeGesture, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -319,4 +319,11 @@ test("a card's thread carries the questions that wait on it, to be answered in p
   const [t] = homeCardThreads([{ failed: false, board: "self", listing: listing([card(5, "self", "cadrage", 30, { learns: "a" })], { 5: { word: "asks" } }) }] as never, [SELF] as never, awaiting, TNOW);
   assert.deepEqual(t!.waiting, [line]);
   assert.equal(t!.door, undefined);
+});
+
+test("off the Home the hand is the cards counted by the sidebar and the conversations at the Director's hand, no more", () => {
+  const conv = (key: string, who: string) => ({ kind: "talk", board: "", board_name: "", about: "", about_name: "", assignment: { key, name: key, role: "a", role_name: "A", title: "", label: "", hand: { who, since: "2026-11-27T10:00:00Z", said: "" }, current: null } }) as never;
+  assert.equal(homeHandOff(2, [conv("a", "director"), conv("b", "agent"), conv("c", "director"), conv("d", "closed")], 0), 4);
+  assert.equal(homeHandOff(0, undefined, 0), 0, "conversations not read yet");
+  assert.equal(homeHandOff(0, [conv("a", "director"), conv("a", "director")], 0), 1, "one assignment is one thread");
 });

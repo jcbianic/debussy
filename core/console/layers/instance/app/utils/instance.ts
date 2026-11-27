@@ -128,10 +128,11 @@ export function instanceBrand(a: About | null | undefined, stamp = 0): Brand {
   return a?.instance ? { name: a.instance.name, logo: instanceIconUrl(a.instance, stamp), by: "Debussy" } : { name: "Debussy", logo: null, by: "console" };
 }
 
-/** The tab's title: the page's, then whom the console runs for. */
-export function instanceTitle(page: string | null | undefined, a: About | null | undefined): string {
+/** The tab's title: the page's, then whom the console runs for, behind what awaits the Director when something does (`(3) Accueil · Démo`). */
+export function instanceTitle(page: string | null | undefined, a: About | null | undefined, hand?: number | null): string {
   const name = displayName(a);
-  return page && page !== name ? `${page} · ${name}` : name;
+  const title = page && page !== name ? `${page} · ${name}` : name;
+  return hand ? `(${hand}) ${title}` : title;
 }
 
 /** The Product's GitHub page. */
