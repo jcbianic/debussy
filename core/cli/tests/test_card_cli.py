@@ -1502,6 +1502,7 @@ def test_a_request_prints_its_number_and_refuses_without_an_own_board_or_with_a_
     card = world.cards.get("1").card
     assert (card.board, card.asked_from, card.brief) == ("own", "board:garden", "Un filtre sur la liste")
     assert cli("card", "request", "Sans origine").exit_code == 0 and world.cards.get("2").card.asked_from == "instance"  # the default
+    assert "asked from board:garden" in cli("card", "show", "--id", "1").output  # `show` says where a request came from
     assert cli("card", "request", "Mal placée", "--from", "nowhere").exit_code == 2  # invalid
     assert cli("card", "request", "Inconnue", "--from", "board:ghost").exit_code == 1  # not found
     assert cli("card", "request").exit_code == 2  # no text

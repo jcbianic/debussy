@@ -3588,8 +3588,11 @@ class Cards:
         shown = {key: key for key, (kind, _) in places.items() if kind == "instance"}
         agents = {ref for kind, ref in places.values() if kind == "agent"}
         names = self._agents.agent_names(agents) if agents else {}
-        with self._lock:
-            titles = {c.id: c.title for c in self._store.cards(int(ref) for kind, ref in places.values() if kind == "card").values()}
+        cards = [int(ref) for kind, ref in places.values() if kind == "card"]
+        titles: dict[int, str] = {}
+        if cards:  # no query when no card of the page was asked from a card
+            with self._lock:
+                titles = {c.id: c.title for c in self._store.cards(cards).values()}
         for key, (kind, ref) in places.items():
             if kind == "board":
                 with contextlib.suppress(DomainError):  # a board gone, or one that does not read, has no name to show
