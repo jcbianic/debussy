@@ -117,6 +117,15 @@ class Reworded(View):
     why: str = ""
 
 
+class Hand(View):
+    """Whose turn it is in a conversation (`model.hand`): `who` is `director`, `agent`, `queued`, `failed`, `idle` or `closed`; `since`
+    its last fact (closing, end of the last run, message waiting, birth); `said` the last sentence it spoke when `who` is `director`."""
+
+    who: Literal["director", "agent", "queued", "failed", "idle", "closed"]
+    since: str
+    said: str = ""
+
+
 class AssignmentView(View):
     id: int
     key: str  # `assignment:<id>`: what a link follows and an owner names
@@ -142,6 +151,7 @@ class AssignmentView(View):
     read_only: bool = False  # it was born read-only (`Birth.read_only`): what a brick above reads to hold its sessions off what writes
 
     outcome: str = ""  # how it was closed, `done` or `dropped`: only while it is archived (ADR 0092, D3)
+    hand: Hand  # whose turn it is, worked out once (`model.hand`), the same in every read
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -159,6 +169,8 @@ class AssignmentView(View):
         its context reached its threshold, as the service reads it; `role_name`: its agent's name, from the agent's file."""
         a = x.entry
         assert a.id is not None
+        c = current
+        working = c is not None and (c.live or c.tree_active > 0 or c.tree_pending > 0)
         return cls(
             id=a.id,
             key=f"assignment:{a.id}",
@@ -183,6 +195,7 @@ class AssignmentView(View):
             due=due,
             read_only=a.read_only,
             outcome=a.outcome if x.archived else "",
+            hand=Hand.model_validate(d.hand(archived=x.archived, current=current, working=working, born_at=a.born_at)._asdict()),
         )
 
 

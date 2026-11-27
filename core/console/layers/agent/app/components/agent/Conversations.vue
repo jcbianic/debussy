@@ -22,7 +22,7 @@ const rowAttrs = () => ({ "data-test": "conversation-row" });
       <span v-if="row.current" class="agent-session">
         <SessionLink :session="row.current" />
         <SessionStatus :status="row.current.status" />
-        <span v-if="row.current.awaits" class="agent-title" data-test="conversation-awaits">{{ t('agent.conversations.awaits') }}</span>
+        <span v-if="row.hand.who === 'director'" class="agent-title" data-test="conversation-awaits">{{ t('agent.conversations.awaits') }}</span>
       </span>
       <span v-else class="agent-none">{{ t('agent.table.none') }}</span>
     </template>

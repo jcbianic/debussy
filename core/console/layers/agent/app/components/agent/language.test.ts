@@ -92,7 +92,7 @@ test("the menu Evolve speaks English", async () => {
 });
 
 test("the table of discussions with the steward speaks English", async () => {
-  const thread = { id: 1, key: "assignment:1", name: "agent-air", owner: "director", archived: false, current: { id: "id-1", name: "agent-air", status: "done", awaits: true } } as never;
+  const thread = { id: 1, key: "assignment:1", name: "agent-air", owner: "director", archived: false, current: { id: "id-1", name: "agent-air", status: "done", awaits: true }, hand: { who: "director", since: "2026-11-09T10:00:00Z", said: "" } } as never;
   await inLanguage("en", async () => {
     const { find } = await mount(Discussions, { discussions: [thread] });
     assert.match(find("[data-test=discussions]")!.textContent!, /Discussion[\s\S]*Current session/);

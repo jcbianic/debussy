@@ -407,7 +407,9 @@ class Listed:
     failure: str = ""  # the result of its last run when the engine failed it for a tool missing at launch; "" otherwise
     cut_at: str = ""  # when the quota cut its last run; "" when it did not
     heard: str = ""  # who sent the last message delivered to it, as `kernel.caller.key` says (empty: none was)
-    last_said: str = ""  # the last sentence of its last run, one line (`SAID_MAX` characters); empty when that run failed for want of a tool
+    last_said: str = (
+        ""  # the last sentence of its last run, one line (`SAID_MAX` characters); empty when that run failed for want of a tool
+    )
 
 
 @dataclass(frozen=True)

@@ -403,7 +403,9 @@ class SessionView(View):
     failure: str = ""  # why the engine stopped its last run, a tool missing at launch (its result); "" when it did not
     cut_at: str = ""  # when the quota cut its last run (the session is `held` for it, ADR 0094); "" when it did not
     heard: str = ""  # who sent the last message delivered to it (`director`, a session's id, `engine`…): whom it speaks to when it awaits
-    said: str = ""  # the last sentence of its last run, one line of 200 characters at most; "" when that run said nothing or failed for a tool
+    said: str = (
+        ""  # the last sentence of its last run, one line of 200 characters at most; "" when that run said nothing or failed for a tool
+    )
     archived_at: str | None = None  # when it was archived; None while it is not
 
     @property

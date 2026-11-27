@@ -1,5 +1,5 @@
 """`Sessions.find` says what `states` says of a session's last word: whom it heard last, what it said (one line, 200 characters at
-most) and when it was archived, so that a brick above reads one definition of « whose turn » from any read of sessions (card 205, T1)."""
+most) and when it was archived, so that a brick above reads one definition of « whose turn » from any read of sessions."""
 
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import Start, Tell
