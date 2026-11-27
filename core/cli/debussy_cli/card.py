@@ -503,6 +503,10 @@ def relations(id: Id = "", as_json: Json = False) -> None:
             who = " · ".join(x for x in (p.persona, p.agent) if x)
             state = p.states[-1].state if p.states else "-"
             off = sum(1 for m in r.messages if m.lateral and m.sender == p.key)
+            worked = p.kind in ("assignment", "steward")  # the Director and the others have no state, runs or cost
+            post = f"steward · {p.post.removeprefix('stage:') if p.post != 'watch' else 'task'}" if p.kind == "steward" else ""
+            cost = f"${p.cost_usd:.2f}" if p.cost_usd or not p.board_runs else ""
+            cost += (" + " if cost else "") + "board" if p.board_runs else ""
             lines.append(
                 "  ".join(
                     x
@@ -511,9 +515,10 @@ def relations(id: Id = "", as_json: Json = False) -> None:
                         p.name,
                         who,
                         f"{len(p.missions)} missions" if len(p.missions) > 1 else "",
-                        state if p.kind == "assignment" else "",
-                        f"{len(p.runs)} run(s)" if p.kind == "assignment" else "",
-                        f"${p.cost_usd:.2f}" if p.kind == "assignment" else "",
+                        post,
+                        state if worked else "",
+                        f"{len(p.runs)} run(s)" if worked else "",
+                        cost if worked else "",
                         ", ".join(f"{a.label} v{a.version}" for a in p.artifacts),
                         f"↓{down} ↑{up}" if e else "",
                         f"{off} off-handler" if off else "",

@@ -1394,6 +1394,45 @@ def test_relations_says_off_handler_on_the_line_of_a_party_that_wrote_outside_on
     ] == [True, True]
 
 
+STEWARDED = """
+[board]
+name = "Steward"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "landing"
+steward = "lander"
+"""
+
+
+def test_relations_shows_a_steward_with_its_post_state_runs_and_cost_and_no_off_handler(world, cli):
+    world.define("steward", STEWARDED)
+    world.at = "2026-11-08T10:00:00Z"
+    cli("card", "create", "--title", "T", "--board", "steward")
+    world.cards.set_state("1", "landing")
+    world.cards.sweep()
+    handler = world.cards.get("1").handler.id
+    post = world.assignments.get("stage-steward-landing").assignment
+    steward = post.current.id
+    world.sessions.tell(Tell(name="card-1", text="Prêt ?"), Caller("session", steward))
+    world.sessions.tell(Tell(name=post.name, text="Oui."), Caller("session", handler))
+    world.at = "2026-11-08T10:05:00Z"
+    world.agent.finish(world.sessions.get(steward).runs[-1].id, cost=0.41)
+    world.sessions.sweep()
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    [line] = [x for x in out if "steward ·" in x]
+    assert "lander · lander  steward · landing  running  2 run(s)  $0.41 + board" in line  # its second run is on, unpriced: counted apart
+    assert not any("off-handler" in x for x in out)
+    got = json.loads(cli("card", "relations", "--id", "1", "--json").output)
+    assert [p["kind"] for p in got["parties"]] == ["director", "assignment", "steward"]
+
+
 SERVED = """
 [board]
 name = "Serveur"
