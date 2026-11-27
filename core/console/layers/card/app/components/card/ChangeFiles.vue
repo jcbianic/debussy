@@ -23,8 +23,8 @@ const emit = defineEmits<{ select: [key: string]; act: [a: CardDiffAct] }>();
         <span class="card-group__n num"><i class="card-add">+{{ g.added }}</i> <i class="card-del">−{{ g.removed }}</i></span>
       </button>
       <ul v-if="!g.folded" role="list">
-        <li v-for="e in g.entries" :key="cardChangeKey(e.change)" class="card-file" :data-seen="e.seen || undefined">
-          <button type="button" class="card-seen" role="checkbox" :aria-checked="e.seen" :title="e.seen ? t('card.changes.seenUnmark', { name: cardFileName(e.change.path).name }) : t('card.changes.seenMark', { name: cardFileName(e.change.path).name })" :aria-label="t('card.changes.seen') + ' : ' + cardFileName(e.change.path).name" data-test="card-change-seen" @click="emit('act', { seen: e.change.path, on: !e.seen })">
+        <li v-for="e in g.entries" :key="cardChangeKey(e.change)" class="card-changed-row" :data-seen="e.seen || undefined">
+          <button type="button" class="card-read" role="checkbox" :aria-checked="e.seen" :title="e.seen ? t('card.changes.seenUnmark', { name: cardFileName(e.change.path).name }) : t('card.changes.seenMark', { name: cardFileName(e.change.path).name })" :aria-label="t('card.changes.seen') + ' : ' + cardFileName(e.change.path).name" data-test="card-change-seen" @click="emit('act', { seen: e.change.path, on: !e.seen })">
             <UIcon :name="e.seen ? 'i-lucide-circle-check' : 'i-lucide-circle'" aria-hidden="true" />
           </button>
           <button type="button" class="card-changed" :aria-current="e.change === selected || undefined" data-test="card-change" @click="emit('select', cardChangeKey(e.change))">

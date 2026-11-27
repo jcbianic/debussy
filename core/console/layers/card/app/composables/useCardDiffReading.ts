@@ -51,7 +51,7 @@ export function useCardDiffReading(card: () => string, files: Ref<CardChange[] |
       try { globalThis.localStorage?.setItem(CARD_DIFF_BY_STORE, a.by); } catch { /* a browser that keeps nothing: the choice lasts the page */ }
     } else if ("filter" in a) filter.value = a.filter;
     else if ("fold" in a) { const t = new Set(toggled.value); if (!t.delete(a.fold)) t.add(a.fold); toggled.value = t; }
-    else if ("move" in a) step(a.move.file);
+    else if ("move" in a && "file" in a.move) step(a.move.file);
     return null;
   };
   const load = () => { try { seen.value = cardDiffSeenRead(globalThis.localStorage?.getItem(cardDiffSeenStore(card())) ?? null); } catch { seen.value = {}; } };

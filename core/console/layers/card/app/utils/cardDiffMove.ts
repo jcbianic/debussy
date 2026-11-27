@@ -31,7 +31,8 @@ export function cardDiffMove(contents: CardDiffContents, place: CardDiffPlace, m
 }
 
 /** What a move that could not go on says, in the reader's words. */
-export const cardDiffSaidText = (said: CardDiffSaid, { t }: Tongue): string => t(SAID[said]);
-const SAID: Record<CardDiffSaid, ReturnType<typeof tk>> = {
-  first: tk("card.changes.said.first"), last: tk("card.changes.said.last"), allSeen: tk("card.changes.said.allSeen"), noneLeft: tk("card.changes.said.noneLeft"),
-};
+export function cardDiffSaidText(said: CardDiffSaid, { label }: Tongue): string {
+  if (said === "first") return label(tk("card.changes.said.first"));
+  if (said === "last") return label(tk("card.changes.said.last"));
+  return label(said === "allSeen" ? tk("card.changes.said.allSeen") : tk("card.changes.said.noneLeft"));
+}
