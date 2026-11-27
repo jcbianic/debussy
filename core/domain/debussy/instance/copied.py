@@ -68,19 +68,15 @@ class Copied[V: View]:
 
     def list(self) -> list[V]:
         lines = {p.name: p for p in self._lib.lines()}
-        found, offered = [self._pulled(p) for _, p in sorted(lines.items())], set[str]()
-        for ref in self._lib.refs():
-            root = self._lib.root(ref)
-            for word, file in (offers(root, self._name) if root is not None else {}).items():
-                path = file.relative_to(self._lib.copy(ref)).as_posix()
-                if word in lines or word in offered:
-                    continue
-                try:
-                    version, data = self._lib.blob(ref, path, LIMIT)
-                    found.append(self._screen(word, ref, version, data))
-                    offered.add(word)
-                except DomainError:
-                    continue  # a file that does not read is not offered: its preview says why
+        found = [self._pulled(p) for _, p in sorted(lines.items())]
+        for o in self._lib.offered(first=True):
+            if o.name in lines:
+                continue
+            try:
+                version, data = self._lib.blob(o.source, o.path, LIMIT)
+                found.append(self._screen(o.name, o.source, version, data))
+            except DomainError:
+                continue  # a file that does not read is not offered: its preview says why
         return found
 
     def preview(self, word: str, source: str) -> V:
@@ -102,21 +98,16 @@ class Copied[V: View]:
             raise refused("EXISTS", f"{self._the} {word} ({self._name}/{word}{SUFFIX}) est déjà dans l'instance : le fichier fait foi")
         self._folder.mkdir(exist_ok=True)
         file.write_bytes(text)
-        root = self._lib.root(source)
-        here = (Path(root) / self._name).relative_to(self._lib.copy(source)).as_posix() + "/" if root is not None else f"{self._name}/"
-        self._lib.edit(lambda refs, lines: (refs, [*lines, Line(word, source, f"{here}{word}{SUFFIX}", commit)]))
+        path = next(o.path for o in self._lib.offered(source=source) if o.name == word)
+        self._lib.edit(lambda refs, lines: (refs, [*lines, Line(word, source, path, commit)]))
         return shown.model_copy(update={"state": "pulled"})
 
     def _load(self, word: str, source: str) -> tuple[str, bytes, V]:
         """(version, file, screen) of the item `word` of `source` at the version its copy holds."""
-        refs = self._lib.refs()
-        if source not in refs:
-            raise not_found("NO_SOURCE", f"{source!r} n'est pas branchée ; les bibliothèques : {', '.join(refs) or 'aucune'}")
-        root = self._lib.root(source)
-        found = offers(root, self._name) if root is not None else {}
+        found = {o.name: o for o in self._lib.offered(source=source)}
         if word not in found:
             raise not_found(self._missing, f"{source} n'offre pas de {self._kind} {word!r} ; elle offre : {', '.join(found) or 'rien'}")
-        version, data = self._lib.blob(source, found[word].relative_to(self._lib.copy(source)).as_posix(), LIMIT)
+        version, data = self._lib.blob(source, found[word].path, LIMIT)
         return version, data, self._screen(word, source, version, data)
 
     def _screen(self, word: str, source: str, version: str, data: bytes) -> V:
