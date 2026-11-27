@@ -130,6 +130,7 @@ from debussy.board.views import (
     Unloaded,
     Workflow,
     WorkflowText,
+    WorkingBoard,
 )
 from debussy.cycle import Cycles
 from debussy.ids import Ids, is_issued
@@ -1279,6 +1280,14 @@ class Boards:
             unloaded=self._unloaded(known),
             pending=pending,
         )
+
+    def working(self) -> builtins.list[WorkingBoard]:
+        """The boards that do work, by id: neither a post's board (ADR 0051) nor the instance's own (`self = true`). From the ledger alone, under
+        its lock, no file and no agent read: what the console's Home polls (card 205), which `list` is not."""
+        with self._lock:
+            found = [b for b in self._store.listed() if not poste.takes_model(b.definition) and not _is_self(b.definition)]
+            halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
+        return [WorkingBoard(id=b.id, name=b.name, paused=halted[b.id], problem=_problem(b.definition)) for b in found]
 
     def named(self, owners: Iterable[str]) -> dict[str, str]:
         """The name of each board among these owners (`board:<id>`), read from the ledger alone; any other owner, or a board there is

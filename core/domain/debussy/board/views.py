@@ -637,6 +637,16 @@ class Unloaded(View):
     problem: str
 
 
+class WorkingBoard(View):
+    """A board that does work, as the ledger keeps it and nothing else (`Boards.working`): its id and name, whether it is paused, and
+    why its definition no longer reads (empty: it does)."""
+
+    id: str
+    name: str
+    paused: bool = False
+    problem: str = ""
+
+
 class Pending(View):
     """A board being created: its Board Steward writing its file, until the pass registers it."""
 

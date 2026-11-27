@@ -2915,15 +2915,13 @@ class Cards:
         return CardCounts(boards=boards, awaiting={b: t.total for b, t in self.awaiting().boards.items()})
 
     def lines(self) -> BoardLines:
-        """Each working board on one line (`BoardLine`), in the order of the instance's boards: a post's board and the instance's own
+        """Each working board on one line (`BoardLine`), by board id (the console orders them as it orders its boards): a post's board and the instance's own
         have none (their requests and learnings are threads of the Home). Its figures are each board's own reading of its cards in
         progress, so `awaiting` is what `awaiting` counts, plus the cards that reached a success state within `st.WEEK`. A board that no
         longer reads says why and counts nothing. Cheap, from the ledger alone: the console polls it."""
         now = self._clock()
         found = []
-        for b in self._boards.list().boards:
-            if b.post or b.is_self:
-                continue
+        for b in self._boards.working():
             if b.problem:
                 found.append(BoardLine(board=b.id, board_name=b.name, problem=b.problem))
                 continue
