@@ -25,7 +25,7 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   /** Who a message from the panel is for. */
   const target = computed<BoardTalk | undefined>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : undefined));
 
-  const evolution = useBoardEvolution(detail, open);   // a request's handler is shown in the same chat, in place of the steward's conversation
+  const evolution = useBoardEvolution(detail, open);   // a request's handler takes the place of the steward's conversation here
   const id = computed(() => (open.value ? (evolution.mode.value === "card" ? evolution.session.value : session.value?.id ?? "") : ""));
   const read = usePolledRead(() => `board-steward-${id.value}`, () => (id.value ? api.steward(id.value) : Promise.resolve(null)), {
     watch: [id], when: () => !!id.value,
