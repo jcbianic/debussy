@@ -32,7 +32,7 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
                                     NOT_FOUND (UPSTREAM) when the copy cannot say
 
 Each kind is declared by its owner: `Library` (`agent/library.py`), `Avatars`, `Personas` and `Templates` (Agent's), `Boards` (`board/files.py`)
-and `Copied` (`instance/copied.py`). `build.py` builds the instance's `Upstream` with `wire(settings)` and hands it to Agent."""
+and `Copied` (`instance/copied.py`). `build.py` builds the instance's `Upstream` with `wire(settings)` and hands it to Agent, Board and the instance module."""
 
 from __future__ import annotations
 

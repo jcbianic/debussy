@@ -989,7 +989,9 @@ def test_the_length_guard_bites():
         f"core/domain/debussy/host/ is {len(line) + 200} characters, over 200"
     ]
     edge = "    core/cli/debussy_cli/    " + "x" * 300
-    assert too_long([edge], prefix="core/", limit=200) == [f"core/cli/debussy_cli/ is {len(edge)} characters, over 200"]  # the edges' and the console's too
+    assert too_long([edge], prefix="core/", limit=200) == [
+        f"core/cli/debussy_cli/ is {len(edge)} characters, over 200"
+    ]  # the edges' and the console's too
     assert too_long(["    docs/adr/    " + "x" * 300], prefix="core/", limit=200) == []  # a line that is not the map's is not this guard's
 
 

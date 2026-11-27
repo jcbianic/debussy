@@ -2,7 +2,7 @@
 // (components/agent/) presenters, its composables the gateway's relay (/assignments), utils/assignments.ts its shapes. No CSS here: the look lives
 // in the shell's app/assets/css/.
 //
-// The tab Missions of the Observabilité page was called Affectations before card 89: its URL (`/observability/assignments`), the command
+// The tab Missions of the Observabilité page used to be called Affectations: its URL (`/observability/assignments`), the command
 // ids and the types keep the old word.
 //
 // The agents' page was the Organisation page (`/organisation`, `/organisation/<id>`): the old address is permanent, in both ways it can be reached.
