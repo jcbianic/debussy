@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The panel that reads a thread (card 205, T4b), drawn by the layout over any page: a drawer around `SessionThreadPane`, which takes the same props. The dialog's own `title` is
+// The panel that reads a thread (the Home's threads), drawn by the layout over any page: a drawer around `SessionThreadPane`, which takes the same props. The dialog's own `title` is
 // hidden: it is the dialog's accessible name. Presenter: the layout reads the session (`useSessionThread`).
 import type { Persona } from "~/utils/persona";
 

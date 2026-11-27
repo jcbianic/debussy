@@ -1,4 +1,4 @@
-// The panel that reads a thread (card 205, T4b): the session a conversation runs on, shown beside the page it was chosen on, in reading. Held by the layout: `show` opens it
+// The panel that reads a thread (the Home's threads): the session a conversation runs on, shown beside the page it was chosen on, in reading. Held by the layout: `show` opens it
 // on a session and its title, `close` lets go. Read while it is open only: the session, again and again, its trace while a run goes and when a run starts or ends, and the
 // conversation drawn from both by this layer's own rule (`buildChat`). It writes nothing: replying is T6's.
 /** `session`: the id of the session to read; `title`: what the panel is called. */
