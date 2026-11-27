@@ -4,7 +4,7 @@
 // command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
 // delegations (given by its assignments, received; each leading to its current session), its versions, its instructions, its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its connectors (the MCP servers it names or receives, their state and last run, from the ledger alone: read with the page; the line to write in its file is copied by `copyLine`; ADR 0098), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then follows what the gateway opens (useAgentLearning). Read once: the gateway reads its file for
-// it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers, for any agent, « En discuter avec le steward » (his discussions about it with the instance's steward) and « Apprendre de ses missions ». It alone reads and acts (useAgent, useAgentLearning, useAgentConversation); the agent/ components only show.
+// it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers, for any agent, « Demander une évolution » (a card of the instance's own board, `agent:<id>`, ADR 0101; the discussions already opened with the steward stay readable under « Discussions avec le steward ») and « Apprendre de ses missions ». It alone reads and acts (useAgent, useAgentLearning, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, agentVersion, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 const copy = useCopyId();
@@ -32,6 +32,7 @@ const versionMissions = useAgentMissions(id, computed(() => tab.value === "versi
 const delegations = useAgentDelegations(id, computed(() => tab.value === "delegations"));
 const refresh = async () => { await refreshPage(); await Promise.all([missions.reload(), delegations.reload(), versionMissions.reload()]); };   // the light answer and the tab open; one not open is read again when it is
 const learning = useAgentLearning(id);
+const evolution = useEvolutionDialog(() => `agent:${id.value}`);   // « Demander une évolution » (ADR 0101): a card of the instance's own board, asked from this agent
 const role = useAgentTitle(id, refresh);
 const settings = useAgentSettings(id, refresh);
 const editingRole = ref(false);
@@ -80,7 +81,9 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" :label="$t('agent.page.agentViewLabel')" data-test="agent-tab" @update:model-value="showTab" />
       <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" :title="$t('agent.page.talkTitle')" @talk="talk.open.value = true" />
-      <AgentEvolve @discuss="discuss.open.value = true" @learn="learning.open.value = true" />
+      <AgentEvolve :ask="evolution.available.value" @ask="evolution.open.value = true" @learn="learning.open.value = true" />
+      <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" :from="`agent:${id}`" :from-name="data.agent.name || data.agent.id" :target="evolution.target.value"
+                              :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
     <BaseNotice v-if="!data.agent.declared_by.length && !data.agent.error" tone="warn" icon="i-lucide-file-question" data-test="agent-undeclared">

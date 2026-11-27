@@ -388,6 +388,7 @@
       "palette": "Command and shortcut palette",
       "search": "Search the page",
       "newCard": "New card, on any board",
+      "askEvolution": "Ask for an evolution",
       "up": "Go up one level",
       "sidebar": "Sidebar: fold, unfold",
       "rail": "Page panel: fold, unfold"
@@ -638,6 +639,7 @@
       "label": "Copy the id"
     },
     "evolution": {
+      "title": "Ask for an evolution",
       "card": "card",
       "send": "Open the card",
       "write": "What evolution?",
