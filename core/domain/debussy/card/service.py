@@ -393,12 +393,7 @@ class Cards:
         card of that agent's learning is open (LEARNING); the refusals of `learning_brief` pass as they are (UNKNOWN, NOTHING)."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
-        if not (board := self._boards.own()):
-            raise refused(
-                "NO_SELF_BOARD",
-                "l'instance n'a pas de board self : un apprentissage est une carte de ce board ; "
-                "déclarez `self = true` dans le `boards/<id>.toml` d'un board",
-            )
+        board = self._self_board("un apprentissage")
         brief = self._agents.learning_brief(agent, req)
         title = clipped_title(f"Apprendre : {self._agents.agent_names([agent])[agent]}")
         return self._add(CardEntry(title, "", brief=brief, board=board, requester=caller, learns=agent), "", caller)
@@ -407,8 +402,12 @@ class Cards:
         """A request for an evolution (ADR 0101): a card of the instance's own board (`Boards.own`), at the type it is born in, its text
         its brief (its title provisional, from the text), its files kept, where it was asked from kept on it and in the line `created` of
         its journal, its handler started. Open to any caller (creating a card is free, ADR 0047, D4)."""
-        board = self._boards.own()
         brief = req.text.strip()
+        if not brief:
+            raise invalid("TEXT", "une demande d'évolution se dit en quelques mots : son texte est vide")
+        kind, ref = d.asked_from(req.asked_from)
+        board = self._self_board("une demande d'évolution")
+        self._origin_exists(kind, ref, req.asked_from)
         card = self._add(
             CardEntry(opening_title(brief, at=d.PROVISIONAL_MAX), "", brief=brief, board=board, requester=caller, asked_from=req.asked_from),
             "",
@@ -417,6 +416,37 @@ class Cards:
             files=req.files,
         )
         return Requested(card=card, session=self._handler_session(card.id))
+
+    def _self_board(self, what: str) -> str:
+        """The instance's own board, or refused (NO_SELF_BOARD) when it has none: what `learn` and `request` share."""
+        if not (board := self._boards.own()):
+            raise refused(
+                "NO_SELF_BOARD",
+                f"l'instance n'a pas de board self : {what} est une carte de ce board ; "
+                "déclarez `self = true` dans le `boards/<id>.toml` d'un board",
+            )
+        return board
+
+    def _origin_exists(self, kind: str, ref: str, text: str) -> None:
+        """The place a request is asked from exists, as the brick that knows it says (a card, a board, an agent): else NOT_FOUND (ORIGIN)."""
+        if kind == "board":
+            try:
+                self._boards.get(ref)
+            except DomainError as e:
+                if e.kind != Kind.NOT_FOUND:
+                    raise
+                found = False
+            else:
+                found = True
+        elif kind == "agent":
+            found = self._agents.known(ref)
+        elif kind == "card":
+            with self._lock:
+                found = self._store.card(int(ref)) is not None
+        else:
+            found = True
+        if not found:
+            raise not_found("ORIGIN", f"origine {text!r} : {kind} {ref} n'existe pas")
 
     def _handler_session(self, card: int) -> str:
         """The id of the session of the card's handler, empty while it has none."""

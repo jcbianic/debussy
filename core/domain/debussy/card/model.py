@@ -21,6 +21,7 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 from __future__ import annotations
 
 import mimetypes
+import re
 import shlex
 import unicodedata
 from collections import Counter
@@ -150,6 +151,22 @@ def key(text: str) -> int:
     if not text.isdigit() or text.startswith("0"):
         raise not_found("UNKNOWN", f"pas de carte {text!r} : une carte se désigne par son numéro")
     return int(text)
+
+
+ORIGINS = ("board", "agent", "card")  # the places a request is asked from, besides the instance itself (ADR 0101)
+_ORIGIN = re.compile(r"(?P<kind>board|agent|card):(?P<ref>[^\s:]{1,64})")
+
+
+def asked_from(text: str) -> tuple[str, str]:
+    """Where a request is asked from, as a caller typed it, read into its kind and its reference: `instance` (no reference), `board:<id>`,
+    `agent:<id>`, `card:<n>` (a number); INVALID (ORIGIN) for any other form. Its form only: that the place exists is for the brick that
+    knows it (ADR 0101)."""
+    if text == "instance":
+        return "instance", ""
+    found = _ORIGIN.fullmatch(text)
+    if found is None or (found["kind"] == "card" and (not found["ref"].isdigit() or found["ref"].startswith("0"))):
+        raise invalid("ORIGIN", f"origine invalide {text!r} : `board:<id>`, `agent:<id>`, `card:<n>` ou `instance`")
+    return found["kind"], found["ref"]
 
 
 def own_card(home: int, card: int) -> None:

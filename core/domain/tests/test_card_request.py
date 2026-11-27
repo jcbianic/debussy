@@ -97,3 +97,40 @@ def test_a_session_may_ask_for_an_evolution(instance):
     session = w.cards.get(str(mine.id)).handler.id
     got = w.cards.request(NewRequest(text="Il manque un filtre", asked_from=f"card:{mine.id}"), Caller("session", session))
     assert got.card.requester == session and got.card.asked_from == f"card:{mine.id}"
+
+
+def test_without_an_own_board_nothing_is_born(world):
+    world.define("a", OTHER)
+    e = refusal(lambda: world.cards.request(NewRequest(text="Une évolution")))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NO_SELF_BOARD") and "self = true" in e.why
+    assert world.cards.list().cards == []
+
+
+@pytest.mark.parametrize("origin", ["", "nowhere", "board:", "board:Un Board", "card:abc", "card:0", "agent:", "instance:x", "BOARD:other"])
+def test_an_origin_of_a_wrong_form_is_refused(instance, origin):
+    e = refusal(lambda: instance.cards.request(NewRequest(text="Une évolution", asked_from=origin)))
+    assert (e.kind, e.code) == (Kind.INVALID, "ORIGIN")
+    assert instance.cards.list().cards == []
+
+
+@pytest.mark.parametrize("origin", ["board:ghost", "agent:ghost", "card:99"])
+def test_an_origin_that_does_not_exist_is_refused(instance, origin):
+    e = refusal(lambda: instance.cards.request(NewRequest(text="Une évolution", asked_from=origin)))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "ORIGIN") and origin.split(":")[1] in e.why
+    assert instance.cards.list().cards == []
+
+
+def test_a_known_origin_of_each_kind_is_taken(instance):
+    w = instance
+    mine = w.cards.create(NewCard(title="Un travail", board="other"))
+    (w.folder.parent / "agents").mkdir(exist_ok=True)
+    (w.folder.parent / "agents" / "lead.toml").write_text('instructions = "Tu mènes."\n')
+    w.registry.adopt(["lead"], "agent")
+    for origin in ("instance", "board:other", "board:own", f"card:{mine.id}", "agent:lead"):
+        assert w.cards.request(NewRequest(text="Une évolution", asked_from=origin)).card.asked_from == origin
+
+
+def test_a_request_with_no_text_is_refused(instance):
+    e = refusal(lambda: instance.cards.request(NewRequest(text="  \n ")))
+    assert (e.kind, e.code) == (Kind.INVALID, "TEXT")
+    assert instance.cards.list().cards == []
