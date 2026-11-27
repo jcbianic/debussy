@@ -67,7 +67,7 @@ from debussy.agent import (
     Unfilled,
     agent_fiche,
 )
-from debussy.board import Boards, Synced, read_post
+from debussy.board import BoardConversation, Boards, Synced, read_post
 from debussy.cycle import Post
 from debussy.ids import Ids
 from debussy.instance import rekey
@@ -227,6 +227,10 @@ Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses
     return f"{told}\n\n{OWN_BOARD.format(board=own)}" if own else told
 
 
+def _at_board(c: BoardConversation) -> Conversation:
+    return Conversation(kind=c.kind, board=c.board, board_name=c.board_name, assignment=c.assignment)
+
+
 class Upkeep:
     def __init__(
         self,
@@ -264,18 +268,10 @@ class Upkeep:
             for a in self._agents.list(owner="director", archived=None, named=False).assignments
             if a.thread == "talk"
         ]
-        boards = (
-            [Conversation(kind=c.kind, board=c.board, board_name=c.board_name, assignment=c.assignment) for c in self._boards.conversations()]
-            if self._boards is not None
-            else []
-        )
+        boards = [_at_board(c) for c in self._boards.conversations()] if self._boards is not None else []
         found = [*talks, *boards, *self._own()]
         today = self._clock()
-        recent = [
-            c
-            for c in found
-            if not c.assignment.archived or seconds(c.assignment.hand.since, today) < WINDOW_DAYS * 86400
-        ]
+        recent = [c for c in found if not c.assignment.archived or seconds(c.assignment.hand.since, today) < WINDOW_DAYS * 86400]
         names = self._agents.agent_names({c.about for c in recent if c.about})
         return Conversations(conversations=[c.model_copy(update={"about_name": names[c.about]}) if c.about else c for c in recent])
 

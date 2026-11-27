@@ -92,12 +92,12 @@ from debussy.board.rules import Rules, cycles
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
+    BoardConversation,
     BoardCreated,
     BoardDetail,
     BoardLineView,
     BoardListing,
     BoardOffer,
-    BoardConversation,
     BoardPreview,
     BoardView,
     CapacityView,

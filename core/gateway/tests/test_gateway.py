@@ -228,6 +228,14 @@ def test_update_check_serves_the_last_check_or_a_fresh_one_and_an_unreachable_up
     assert r.status_code == 404 and r.json()["code"] == "UPSTREAM"
 
 
+def test_the_instance_lists_its_conversations_each_with_whose_turn_it_is(demo):
+    assert demo.get("/instance/conversations").json() == {"conversations": []}
+    subject = demo.post("/instance/sessions", json={"text": "Un sujet."}).json()
+    [one] = demo.get("/instance/conversations").json()["conversations"]
+    assert one["kind"] == "instance" and one["assignment"]["name"] == subject["name"] and one["assignment"]["hand"]["who"]
+    assert (one["board"], one["about"]) == ("", "")
+
+
 def test_the_console_starts_sessions_of_the_instance_and_reads_what_its_upkeep_says(demo):
     st = demo.get("/instance/upkeep").json()
     assert st["defined"] == demo.get("/instance").json()["instance"] and st["sessions"] == [] and st["attention"]
