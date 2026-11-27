@@ -97,6 +97,7 @@ from debussy.board.views import (
     BoardLineView,
     BoardListing,
     BoardOffer,
+    BoardConversation,
     BoardPreview,
     BoardView,
     CapacityView,
@@ -1288,6 +1289,20 @@ class Boards:
             found = [b for b in self._store.listed() if not poste.takes_model(b.definition) and not _is_self(b.definition)]
             halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
         return [WorkingBoard(id=b.id, name=b.name, paused=halted[b.id], problem=_problem(b.definition)) for b in found]
+
+    def conversations(self) -> builtins.list[BoardConversation]:
+        """The conversations of every working board (`working`) with its steward and with its recruits, archived ones too, newest first
+        within a board: no relief of a stage or a task steward, none for a post's board. Told by the thread each was born with, from
+        the ledger alone, the agents' files not read (`named=False`): what the Home polls (card 205, T4a)."""
+        found: builtins.list[BoardConversation] = []
+        for b in self.working():
+            owned = self._agents.list(owner=f"board:{b.id}", archived=None, named=False).assignments
+            found += [
+                BoardConversation(kind="steward" if a.thread == "steward" else "recruit", board=b.id, board_name=b.name, assignment=a)
+                for a in owned
+                if a.thread in ("steward", "talk")
+            ]
+        return found
 
     def named(self, owners: Iterable[str]) -> dict[str, str]:
         """The name of each board among these owners (`board:<id>`), read from the ledger alone; any other owner, or a board there is

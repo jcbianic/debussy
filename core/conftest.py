@@ -650,6 +650,7 @@ class World:
             quota_queued=lambda: self.cards.quota_queued(),
             extensions=extensions,
             upstream=upstream,
+            clock=lambda: self.clock(),
         )
 
     def runtime_for(self, settings):

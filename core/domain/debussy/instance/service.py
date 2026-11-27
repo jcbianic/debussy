@@ -61,7 +61,7 @@ from debussy.instance.copied import Copied
 from debussy.instance.palette import PaletteView
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
-from debussy.instance.upkeep import Rekeyed, Reloaded, Upkeep, UpkeepState
+from debussy.instance.upkeep import Conversations, Rekeyed, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.extension import Extension
@@ -255,6 +255,9 @@ class Keeper:
 
     def verify(self) -> Told:
         return self._upkeep.verify()
+
+    def conversations(self) -> Conversations:
+        return self._upkeep.conversations()
 
     def posts(self) -> list[AgentPost]:
         return self._upkeep.posts()

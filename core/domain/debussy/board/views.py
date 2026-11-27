@@ -647,6 +647,16 @@ class WorkingBoard(View):
     problem: str = ""
 
 
+class BoardConversation(View):
+    """A conversation of a working board, as `Boards.conversations` gives it: with the board's steward (`steward`) or with one of its
+    recruits (`recruit`), the board's id and name, and the assignment, whose `hand` says whose turn it is."""
+
+    kind: Literal["steward", "recruit"]
+    board: str
+    board_name: str
+    assignment: AssignmentView
+
+
 class Pending(View):
     """A board being created: its Board Steward writing its file, until the pass registers it."""
 
