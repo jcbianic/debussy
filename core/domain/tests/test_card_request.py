@@ -4,7 +4,7 @@ the world's ledger (a FakeAgent runs nothing)."""
 
 import pytest
 
-from debussy.board import HANDLER_ROLE
+from debussy.board import HANDLER_ROLE, SetCapacity
 from debussy.card import NewCard, NewRequest
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -68,3 +68,32 @@ def test_a_request_is_a_card_of_the_own_board_at_its_first_type_that_says_where_
     assert card.title == "Ajoute un filtre"
     created = w.journal.last([f"card:{card.id}"], ["created"])[f"card:{card.id}"]
     assert created.data["asked_from"] == "board:other"
+
+
+def test_the_handler_is_started_and_its_work_is_the_card_s(instance):
+    w = instance
+    got = w.cards.request(NewRequest(text="Ajoute un filtre", asked_from="instance"))
+    detail = w.cards.get(str(got.card.id))
+    assert detail.handler is not None and detail.handler.role == HANDLER_ROLE
+    assert got.session and got.session == detail.handler.id
+    assert "Ajoute un filtre" in w.sessions.get(got.session).messages[0].body
+    assert w.cards.timeline(str(got.card.id)).runs == 1  # the conversation is in the card's timeline, and so in its cost
+    assert w.cards.cost(str(got.card.id)).card == got.card.id
+
+
+def test_no_session_is_given_while_the_board_s_capacity_holds_the_handler_back(instance):
+    w = instance
+    w.boards.set_capacity("own", SetCapacity(value=1))
+    first = w.cards.request(NewRequest(text="Première"))
+    second = w.cards.request(NewRequest(text="Seconde"))
+    assert first.session and second.session == ""
+    assert w.cards.get(str(second.card.id)).handler is None  # it starts when a place frees
+
+
+def test_a_session_may_ask_for_an_evolution(instance):
+    w = instance
+    w.define("work", OTHER.replace("[[types]]\nid = \"work\"\n", "[[types]]\nid = \"work\"\nhandler = \"card-handler\"\n"))
+    mine = w.cards.create(NewCard(title="Un travail", board="work"))
+    session = w.cards.get(str(mine.id)).handler.id
+    got = w.cards.request(NewRequest(text="Il manque un filtre", asked_from=f"card:{mine.id}"), Caller("session", session))
+    assert got.card.requester == session and got.card.asked_from == f"card:{mine.id}"
