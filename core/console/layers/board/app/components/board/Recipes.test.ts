@@ -24,3 +24,12 @@ test("the delay of a server alone is said", async () => {
   const { findAll } = await mount(Recipes, { recipes: [recipe({ id: "apercu", ready: 180 })] });
   assert.match(findAll("[data-test=board-recipe-ready]")[0]!.textContent!, /180/);
 });
+
+test("each recipe is read on separate lines: label, command, folder and delay together, then who cites it", async () => {
+  const { find } = await mount(Recipes, { recipes: [recipe({ ready: 180 })] });
+  const li = find("[data-test=board-recipe]")!;
+  const lines = [...li.children].map((e) => e.tagName.toLowerCase());
+  assert.deepEqual(lines, ["strong", "code", "small", "small"]);
+  assert.match(li.querySelector("[data-test=board-recipe-where]")!.textContent!, /core\/console\s*·\s*délai 180 s/);
+  assert.match(li.querySelector("[data-test=board-recipe-run]")!.className, /board-recipes__run/);
+});
