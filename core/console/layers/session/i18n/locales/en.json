@@ -127,25 +127,6 @@
       "threadHelp": "the line of work the session belongs to",
       "threadPlaceholder": "optional"
     },
-    "model": {
-      "default": "Default",
-      "fable": "Fable",
-      "opus": "Opus",
-      "sonnet": "Sonnet",
-      "haiku": "Haiku",
-      "fableHint": "the most capable",
-      "opusHint": "long reasoning",
-      "sonnetHint": "the right balance",
-      "haikuHint": "fast and frugal"
-    },
-    "effort": {
-      "default": "Default",
-      "low": "Low",
-      "medium": "Medium",
-      "high": "High",
-      "xhigh": "Very high",
-      "max": "Max"
-    },
     "fact": {
       "title": "Title",
       "owner": "Owner",
