@@ -2,6 +2,7 @@
 // instance's, an agent's learning), which of them is on, and whether a form holds what its choice needs. The doors that carry each one are the layout's
 // (`useHomeDemand`): the shell names no brick. Tested by `pnpm test`.
 import type { Tongue } from "./format.ts";
+import { tk, type MessageKey } from "./i18n.ts";
 import type { Schemas } from "./gateway.gen.ts";
 
 export type DemandKind = "board" | "instance" | "learn";
@@ -17,12 +18,12 @@ export const emptyDemand = (): DemandForm => ({ kind: "", board: "", agent: "", 
 export const demandBoards = <B extends DemandBoard>(boards: readonly B[]): B[] => boards.filter((b) => !b.is_self && b.model !== "poste" && !!b.steward);
 
 /** The three choices in order, each off with its reason when it cannot be made: no board with a steward, Debussy running without an instance, no agent to learn. */
-export function demandChoices(i: { boards: readonly DemandBoard[]; instance: boolean; agents: number }, { t }: Tongue): DemandChoice[] {
-  const off = (is: boolean, why: Parameters<typeof t>[0]) => (is ? {} : { disabled: true, hint: t(why) });
+export function demandChoices(i: { boards: readonly DemandBoard[]; instance: boolean; agents: number }, { t, label }: Tongue): DemandChoice[] {
+  const off = (is: boolean, why: MessageKey) => (is ? {} : { disabled: true, hint: label(why) });
   return [
-    { id: "board", label: t("shell.home.demand.board"), ...off(demandBoards(i.boards).length > 0, "shell.home.demand.noBoard") },
-    { id: "instance", label: t("shell.home.demand.instance"), ...off(i.instance, "shell.home.demand.noInstance") },
-    { id: "learn", label: t("shell.home.demand.learn"), ...off(i.agents > 0, "shell.home.demand.noAgent") },
+    { id: "board", label: t("shell.home.demand.board"), ...off(demandBoards(i.boards).length > 0, tk("shell.home.demand.noBoard")) },
+    { id: "instance", label: t("shell.home.demand.instance"), ...off(i.instance, tk("shell.home.demand.noInstance")) },
+    { id: "learn", label: t("shell.home.demand.learn"), ...off(i.agents > 0, tk("shell.home.demand.noAgent")) },
   ];
 }
 

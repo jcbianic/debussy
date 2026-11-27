@@ -8,9 +8,10 @@ const props = defineProps<{ choices: readonly DemandChoice[]; boards: readonly {
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<DemandForm>("form", { required: true });
 const set = (patch: Partial<DemandForm>) => { form.value = { ...form.value, ...patch }; };
-const AMONG = [{ id: "version", key: "shell.home.demand.version" }, { id: "last", key: "shell.home.demand.last" }, { id: "all", key: "shell.home.demand.all" }] as const;
+const AMONG = [{ id: "version", key: tk("shell.home.demand.version") }, { id: "last", key: tk("shell.home.demand.last") }, { id: "all", key: tk("shell.home.demand.all") }] as const;
 const { t } = useI18n();
-const among = computed(() => AMONG.map((a) => ({ id: a.id, label: t(a.key) })));
+const label = useLabel();
+const among = computed(() => AMONG.map((a) => ({ id: a.id, label: label(a.key) })));
 const kinds = computed(() => props.choices.map((c) => ({ id: c.id, label: c.label, disabled: c.disabled, hint: c.hint })));
 defineEmits<{ submit: [] }>();
 </script>
@@ -41,7 +42,7 @@ defineEmits<{ submit: [] }>();
       </UFormField>
     </template>
     <UFormField v-if="form.kind === 'board' || form.kind === 'instance'" :label="t('shell.home.demand.text')">
-      <BaseComposer surface="reply" mode="form" :model-value="form.text" :placeholder="t(form.kind === 'board' ? 'shell.home.demand.boardText' : 'shell.home.demand.instanceText')" autofocus data-test="home-demand-text" @update:model-value="(v) => set({ text: v })" @submit="demandReady(form) && $emit('submit')" />
+      <BaseComposer surface="reply" mode="form" :model-value="form.text" :placeholder="form.kind === 'board' ? t('shell.home.demand.boardText') : t('shell.home.demand.instanceText')" autofocus data-test="home-demand-text" @update:model-value="(v) => set({ text: v })" @submit="demandReady(form) && $emit('submit')" />
     </UFormField>
   </BaseFormDialog>
 </template>

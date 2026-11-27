@@ -427,7 +427,6 @@
         "learnHelp": "The agent rereads these assignments and proposes how it should evolve in a card. One open learning per agent.",
         "send": "Send",
         "sent": "Request sent. It is followed in the threads.",
-        "refused": "Request refused",
         "none": "No request possible: talk to the instance's steward first."
       },
       "threads": {

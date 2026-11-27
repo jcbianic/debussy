@@ -427,7 +427,6 @@
         "learnHelp": "L'agent relit ces missions et propose son évolution dans une carte. Un seul apprentissage ouvert par agent.",
         "send": "Envoyer",
         "sent": "Demande envoyée. Elle est suivie dans les fils.",
-        "refused": "Demande refusée",
         "none": "Aucune demande possible : parle d'abord au steward de l'instance."
       },
       "threads": {

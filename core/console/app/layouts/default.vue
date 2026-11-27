@@ -83,7 +83,10 @@ const tellPanel = async () => { if (panelled.value && panelText.value.trim() && 
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));
-useHead({ titleTemplate: (title) => instanceTitle(title, about.value, hand.value), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon }] });
+useHead(() => {   // a getter: what the title says of the hand (read here, so that the head is made again when it moves) is tracked
+  const [named, waiting] = [about.value, hand.value];
+  return { titleTemplate: (title) => instanceTitle(title, named, waiting), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon.value }] };
+});
 
 const palette = usePalette();
 const typed = ref("");   // what the palette's field holds: the cards it finds are asked of the gateway (useCardSearch)
