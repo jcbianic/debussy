@@ -95,3 +95,10 @@ test("an option with an image draws it as a decorative <img>, its label beside i
   assert.match(withImage!.textContent!, /Claude Code/);
   assert.equal(plain!.querySelector("img"), null);
 });
+
+test("a disabled option says its hint in a tooltip and to screen readers", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "a", options: [{ id: "a", label: "A" }, { id: "b", label: "B", disabled: true, hint: "Clé manquante" }], label: "Pièces" });
+  const b = findAll("button")[1]!;
+  assert.equal(b.getAttribute("title"), "Clé manquante");
+  assert.equal(b.querySelector(".sr-only")!.textContent!.trim(), "(Clé manquante)");
+});

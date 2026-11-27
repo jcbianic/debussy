@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // An agent's rail: who it presents itself as (its face, its name, its short title, its personality), what it may do (who declares it, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
 // of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when its persona of the day names none (or it does not load): its initial is drawn then, as the badge does.
-import type { AgentPost, AgentView, PersonaView } from "../../utils/assignments";
+import type { AgentDetail, AgentPost, AgentView, PersonaView } from "../../utils/assignments";
 import type { AgentSettings as SettingsView } from "../../utils/agentSettings.ts";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 
-const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[]; busy?: boolean; error?: string; personas?: PersonaView[]; faces?: string[]; personaBusy?: boolean; personaError?: string; settings: SettingsView; settingsBusy?: boolean; settingsFailure?: string; settingsSaved?: number }>();
+const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[]; busy?: boolean; error?: string; personas?: PersonaView[]; faces?: string[]; personaBusy?: boolean; personaError?: string; settings: SettingsView; settingsBusy?: boolean; settingsFailure?: string; settingsSaved?: number; harnesses?: AgentDetail["harnesses"]; settingsRefused?: string; settingsDropped?: { key: string; value: string }[] }>();
 const emit = defineEmits<{
   copy: [id: string]; save: [title: string, description: string];
-  edit: [change: { model?: string; effort?: string }];
+  edit: [change: { harness?: string; model?: string; effort?: string }];
   cast: [word: string]; write: [word: string, name: string, face: string, personality: string, to: string]; drop: [word: string];
 }>();
 // Who plays the agent is chosen here (ADR 0096): `choosing` opens the choice (the address' `?persona=pick` does), `editing a persona` the form.
@@ -79,7 +79,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: p.sc
       <p v-if="agent.department" data-test="agent-department">{{ $t('agent.rail.department') }} · <NuxtLink :to="`${organisationPath()}?view=departments`" class="agent-link">{{ agent.department }}</NuxtLink></p>
     </div>
   </BaseFold>
-  <AgentSettings :agent="agent" :settings="settings" :busy="settingsBusy" :failure="settingsFailure" :saved="settingsSaved" @edit="(change) => $emit('edit', change)" />
+  <AgentSettings :agent="agent" :settings="settings" :busy="settingsBusy" :failure="settingsFailure" :saved="settingsSaved" :harnesses="harnesses" :refused="settingsRefused" :dropped="settingsDropped" @edit="(change) => $emit('edit', change)" />
   <BaseFold name="agent-rail-permissions" :title="$t('agent.rail.permissions')" icon="i-lucide-shield">
     <BaseFacts :facts="facts" data-test="agent-permissions" />
   </BaseFold>

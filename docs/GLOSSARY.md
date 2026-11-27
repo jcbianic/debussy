@@ -175,7 +175,7 @@ _Avoid_: Pace (that is a window's state), throttle, quota
 
 **Harness**:
 The agent CLI a session runs on: `claude` (Claude Code) or `vibe` (Mistral Vibe). It is fixed at the session's birth, from the `harness` key
-of its agent's file (absent: `claude`), like its owner and its role, and a relief keeps it. Each harness has one adapter in the Session
+of its agent's file (absent: `claude`), like its owner and its role, and a relief keeps it. The Director changes an agent's harness from its page: the model and the effort leave the file in the same write, and the switch is refused while the harness cannot launch (ADR 0090, amended); sessions in progress keep theirs. Each harness has one adapter in the Session
 brick, which translates the **Kit** into its command line (ADR 0090). French: *harnais*.
 _Avoid_: Runtime (a Debussy running on a host, ADR 0064), provider, engine
 

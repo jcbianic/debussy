@@ -1,17 +1,17 @@
 <script setup lang="ts">
-// The fold of an agent's settings: the harness its sessions run on (its logo and its name, read only for now), then the model and the
+// The fold of an agent's settings: the harness its sessions run on (`SettingsHarness`: two halves, the switch confirmed in the fold), then the model and the
 // effort, each a group of segments with the line that says where its value comes from. A click emits `edit` with the one field changed
 // (« Default » is the empty value); the page writes the file. While it writes (`busy`) every segment is disabled and the one chosen beats;
 // on a refusal (`failure`) the segment is back on the file's value. A model the list does not hold is a sixth segment, which stays as long
 // as the page is open. An agent on Vibe, with no file or with a file that does not read, has no control: its values and its reason.
-// The harness is shown by the shell's words (`harnessShown`): the agent layer reads no session key.
-import type { AgentView } from "../../utils/assignments";
+import type { AgentDetail, AgentView } from "../../utils/assignments";
+import SettingsHarness from "./SettingsHarness.vue";
 import { effortSource, handWritten, headCount, modelSource, pressed, type AgentSettings, type Source } from "../../utils/agentSettings.ts";
 import { harnessShown } from "../../../../../app/utils/provider.ts";
 import { EFFORTS, MODELS, modelName } from "../../../../../app/utils/models.ts";
 
-const props = defineProps<{ agent: AgentView; settings: AgentSettings; busy?: boolean; failure?: string; saved?: number }>();
-const emit = defineEmits<{ edit: [change: { model?: string; effort?: string }] }>();
+const props = defineProps<{ agent: AgentView; settings: AgentSettings; busy?: boolean; failure?: string; saved?: number; harnesses?: AgentDetail["harnesses"]; refused?: string; dropped?: { key: string; value: string }[] }>();
+const emit = defineEmits<{ edit: [change: { harness?: string; model?: string; effort?: string }] }>();
 const label = useLabel();
 const { t } = useI18n();
 const harness = computed(() => harnessShown(props.agent.harness));
@@ -44,7 +44,8 @@ const facts = computed(() => [
 <template>
   <BaseFold name="agent-rail-settings" :title="$t('agent.settings.title')" icon="i-lucide-sliders-horizontal" :count="head">
     <div class="agent-settings" data-test="agent-settings">
-      <div class="agent-set">
+      <SettingsHarness v-if="harnesses?.length && !readonly" :agent="agent" :harnesses="harnesses" :busy="busy" :refused="refused" :dropped="dropped" @edit="(change) => emit('edit', change)" />
+      <div v-else class="agent-set">
         <p class="agent-set__label">{{ $t('agent.settings.harness') }}</p>
         <p class="agent-set__row" data-test="agent-harness"><img :src="harness.logo" alt="" width="14" height="14">{{ label(harness.label) }}</p>
       </div>

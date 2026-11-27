@@ -232,6 +232,29 @@
         "hand": "écrit à la main, hors liste",
         "claude": "défaut de Claude Code",
         "vibe": "défaut de Mistral Vibe"
+      },
+      "account": "Connecter le compte",
+      "dropped": "modèle {model} et effort {effort} retirés : ils ne valent pas pour {harness}.",
+      "droppedOne": "{key} {value} retiré : il ne vaut pas pour {harness}.",
+      "refused": "Refusé : {why} {name} reste sur Claude Code.",
+      "confirm": {
+        "title": "Passer {name} sur {harness} ?",
+        "drops": "Remis au défaut",
+        "unheld": "{harness} ne tient pas, pour cet agent",
+        "none": "Rien : {what}.",
+        "noneDrops": "il n'a ni modèle ni effort écrits",
+        "noneUnheld": "tout ce que son fichier déclare est tenu",
+        "go": "Passer à {harness}",
+        "cancel": "Annuler",
+        "key": {
+          "model": "modèle",
+          "effort": "effort"
+        }
+      },
+      "unheld": {
+        "pattern": "l'interdit {name}",
+        "connector": "le connecteur {name}",
+        "relief": "la relève au seuil de contexte"
       }
     },
     "rail": {

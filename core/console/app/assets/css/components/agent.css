@@ -363,3 +363,18 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 @keyframes agent-note-flash { from { background: color-mix(in oklab, var(--sk-info) 14%, transparent); color: var(--sk-ink); } to { background: transparent; color: var(--sk-ink2); } }
 @keyframes agent-note-saved { 0%, 85% { opacity: 1; } 100% { opacity: 0; font-size: 0; } }
 @media (prefers-reduced-motion: reduce) { .agent-note[data-flash] { animation: none; } }
+
+/* The harness group: two equal halves, each with its logo; a harness that cannot launch is greyed (card 196, T4b). */
+.agent-set .segmented--harness button { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; }
+.segmented__image { width: 16px; height: 16px; flex: none; }
+.segmented--harness button[disabled] .segmented__image { filter: grayscale(1); opacity: .6; }
+.segmented--harness button[disabled] { cursor: not-allowed; }
+.agent-set__source a { color: var(--sk-ink); text-decoration: underline; }
+
+/* The confirmation of a switch of harness, in the fold: the one write that asks first. */
+.agent-confirm { display: grid; gap: 4px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: 8px; background: var(--sk-line2); font-size: 12px; line-height: 1.4; }
+.agent-confirm__title { margin: 0; font-weight: 600; }
+.agent-confirm__label { margin: 4px 0 0; color: var(--sk-ink2); font-weight: 600; }
+.agent-confirm__list { margin: 0; padding-left: 16px; }
+.agent-confirm__none { margin: 0; color: var(--sk-ink2); }
+.agent-confirm__actions { display: flex; gap: 8px; margin-top: 6px; }
