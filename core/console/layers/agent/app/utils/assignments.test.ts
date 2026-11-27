@@ -109,6 +109,7 @@ test("the instructions of two versions differ line by line: kept, removed, added
     { kind: "same", text: "a" }, { kind: "del", text: "b" }, { kind: "same", text: "c" }, { kind: "add", text: "d" },
   ]);
   assert.deepEqual(lineDiff("", "x"), [{ kind: "add", text: "x" }]);
+  assert.deepEqual(lineDiff("a\nb", "a\nc").map((l) => l.kind), ["same", "del", "add"], "a line replaced reads removed, then added");
   assert.ok(lineDiff("a\nb", "a\nb").every((l) => l.kind === "same"));
 });
 

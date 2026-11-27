@@ -42,7 +42,7 @@ export const agentVersion = (query: AgentQuery): number | null => {
   return agentTab(query) === "versions" ? n : null;
 };
 
-/** Two texts line by line (the longest common run kept): each line `same`, `del` (only before) or `add` (only after). */
+/** Two texts line by line (the longest common run kept): each line `same`, `del` (only before) or `add` (only after), a line removed before the one that replaces it. */
 export const lineDiff = (before: string, after: string): { kind: "same" | "del" | "add"; text: string }[] => {
   const a = before ? before.split("\n") : [], b = after ? after.split("\n") : [];
   const lcs = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
@@ -51,8 +51,8 @@ export const lineDiff = (before: string, after: string): { kind: "same" | "del" 
   let i = 0, j = 0;
   while (i < a.length || j < b.length) {
     if (i < a.length && j < b.length && a[i] === b[j]) { out.push({ kind: "same", text: a[i++]! }); j++; }
-    else if (j < b.length && (i === a.length || lcs[i]![j + 1]! >= lcs[i + 1]![j]!)) out.push({ kind: "add", text: b[j++]! });
-    else out.push({ kind: "del", text: a[i++]! });
+    else if (i < a.length && (j === b.length || lcs[i + 1]![j]! >= lcs[i]![j + 1]!)) out.push({ kind: "del", text: a[i++]! });
+    else out.push({ kind: "add", text: b[j++]! });
   }
   return out;
 };
