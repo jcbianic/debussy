@@ -453,6 +453,17 @@ test("the home page is the Director's: it redirects nowhere, shows the health ba
   await page.locator("[data-test=home-health]").waitFor();
 });
 
+test("the home has a line for each working board, and none for a post's board nor for the instance's own", EACH, async () => {
+  const work = await boardNamed("Ligne de travail", () => '[board]\nname = "Ligne de travail"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  const post = await boardNamed("Courrier du steward", () => '[board]\nmodel = "poste"\nname = "Courrier du steward"\n');
+  await page.goto(BASE);
+  await page.locator(`[data-test=home-board-${work}]`).waitFor();
+  assert.equal(await page.locator(`[data-test=home-board-${work}-name]`).innerText(), "Ligne de travail");
+  assert.equal(await page.locator(`[data-test=home-board-${post}]`).count(), 0, "a post's board has no line");
+  assert.equal(await page.locator(`[data-test=home-board-${SELF}]`).count(), 0, "the instance's own board has no line");
+  assert.equal(await page.locator(`[data-test=home-board-${work}-hand]`).count(), 0, "nothing waits: the hand is only a zero");
+});
+
 test("the index is empty at first, with the shell of the V2: sidebar and header", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.getByText("Aucune session.").waitFor();

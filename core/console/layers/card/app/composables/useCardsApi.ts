@@ -14,6 +14,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   list: (query: Record<string, string | number> = {}) => gateway<CardListing>("/api/cards", { query }),
   /** The cards that await the Director, on every board, the longest wait first. */
   awaiting: () => gateway<CardsAwaiting>("/api/cards/awaiting"),
+  /** Every working board on one line (awaiting, running, queued, failed, delivered over 7 days): the ledger alone, one call. */
+  lines: () => gateway<Schemas["BoardLines"]>("/api/cards/stats"),
   detail: (id: string) => gateway<CardDetail>(at(id)),
   /** What its sessions changed: dearer than the detail (their streams are read), asked apart. */
   diff: (id: string) => gateway<CardDiff>(`${at(id)}/diff`),

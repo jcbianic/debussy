@@ -10,6 +10,7 @@ type Awaiting = Schemas["AwaitingCard"];
 type Capacity = Schemas["Capacity"];
 type Host = Schemas["HostView"];
 type Quota = Schemas["Quota"];
+type Line = Schemas["BoardLine"];
 
 /** How a read stands: not done, failed, or done. */
 export type HomeRead = "loading" | "failed" | "ok";
@@ -20,6 +21,8 @@ export interface HomeReads {
   cards: Reading<Schemas["AwaitingCard"][] | undefined>; cardsError: Reading<unknown>;
   boards: Reading<readonly Pick<Schemas["BoardView"], "id" | "name" | "color" | "icon">[]>;
   upkeep: Reading<Pick<Schemas["UpkeepState"], "attention"> | null | undefined>;
+  /** The working boards, one line each (`/cards/stats`): undefined until the first read; `linesError` set when the last read failed. Its act: a board resumed. */
+  lines?: Reading<readonly Line[] | undefined>; linesError?: Reading<unknown>; resumeBoard?: (id: string) => Promise<unknown>;
   capacity: Reading<Schemas["Capacity"] | undefined>; capacityError: Reading<unknown>;
   host: Reading<Schemas["HostView"] | undefined>; hostError: Reading<unknown>;
   quota: Reading<Schemas["Quota"] | null | undefined>;
@@ -34,6 +37,22 @@ export interface HomeBoard { id: string; name: string; color: string; icon: stri
 export interface HomeGroup { board: HomeBoard; cards: Awaiting[]; late: number }
 
 const at = (a: Awaiting) => Date.parse(a.since) || 0;
+
+/** A working board on its line: the brick's figures, the board's look, and the cards of it that wait (the hand unfolds them). */
+export interface HomeBoardLine { board: HomeBoard; line: Line; cards: Awaiting[] }
+
+/** The lines in the order of the list of boards (the bar's), a board the list does not know last and drawn by the name the line gives; each with its board's cards that wait, the longest wait first. Only a presentation: the figures and which board has a line are the brick's. */
+export function homeBoardLines(lines: readonly Line[], boards: readonly HomeBoard[], cards: readonly Awaiting[]): HomeBoardLine[] {
+  const rank = new Map(boards.map((b, i) => [b.id, i]));
+  const known = new Map(boards.map((b) => [b.id, b]));
+  return lines
+    .map((line) => ({
+      board: known.get(line.board) ?? { id: line.board, name: line.board_name || line.board, color: "", icon: "" },
+      line,
+      cards: cards.filter((a) => a.card.board === line.board).sort((x, y) => at(x) - at(y)),
+    }))
+    .sort((x, y) => (rank.get(x.board.id) ?? boards.length) - (rank.get(y.board.id) ?? boards.length));
+}
 
 /** The cards by board: each group's cards the longest wait first, the groups ordered by their longest wait. Only a presentation: which
  * cards wait, and whether one is late, are the brick's. A board the list does not know is drawn by its id. */

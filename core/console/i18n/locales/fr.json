@@ -375,7 +375,22 @@
       "queueFree": "file libre",
       "relaunch": "Relancer maintenant",
       "relaunching": "Lecture du quota…",
-      "seeQuota": "Voir le quota"
+      "seeQuota": "Voir le quota",
+      "boards": {
+        "title": "Boards",
+        "failed": "Les chiffres des boards n'ont pas pu être lus : l'absence d'une ligne ne dit rien.",
+        "none": "Aucun board de travail.",
+        "unreadable": "illisible",
+        "paused": "en pause",
+        "resume": "Reprendre le board",
+        "unfold": "Déplier les cartes en attente ({n})",
+        "awaiting": "t'attend",
+        "running": "en cours",
+        "queued": "en file",
+        "failedCards": "échouées",
+        "delivered": "livrées sur 7 jours",
+        "cards": "Cartes en attente sur {name}"
+      }
     },
     "keys": {
       "page": "Page {page}"

@@ -55,8 +55,10 @@ const leave = () => logout().then(() => reloadQuota());   // the header's card: 
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
 const awaiting = useCardsAwaiting(onHome);   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
+const stats = useCardStats(onHome);   // the Home's boards, one line each: one call, whatever the number of boards
 const { boards } = useBoardList();
-provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
+const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };   // the sidebar's act, then the lines read again
+provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));

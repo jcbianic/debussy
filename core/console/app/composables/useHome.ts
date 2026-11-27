@@ -4,7 +4,7 @@
 // told apart from one that found nothing: `cards` and `attention` are `loading`, `failed` or `ok`, and nothing waits (`calm`) only when
 // both read. The instance's upkeep keeps its last good answer when a later read fails: its failure shows only if it never read.
 import type { InjectionKey } from "vue";
-import { homeBoardOf, homeGroups, homeHealth, type HomeRead, type HomeReads } from "../utils/home";
+import { homeBoardLines, homeBoardOf, homeGroups, homeHealth, type HomeRead, type HomeReads } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -22,7 +22,15 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const cards = computed<HomeRead>(() => (reads.cardsError.value ? "failed" : reads.cards.value ? "ok" : "loading"));
   const attention = computed<HomeRead>(() => (reads.upkeep.value ? "ok" : reads.upkeep.value === null ? "failed" : "loading"));
   const items = computed(() => reads.upkeep.value?.attention ?? []);
-  const groups = computed(() => homeGroups(reads.cards.value ?? [], reads.boards.value.map((b) => ({ id: b.id, name: b.name, color: b.color, icon: b.icon }))));
+  const looks = computed(() => reads.boards.value.map((b) => ({ id: b.id, name: b.name, color: b.color, icon: b.icon })));
+  const boardsRead = computed<HomeRead>(() => (reads.linesError?.value ? "failed" : reads.lines?.value ? "ok" : "loading"));
+  const lined = computed(() => new Set((reads.lines?.value ?? []).map((l) => l.board)));
+  // A board with a line holds its waiting cards there; the cards of any other (the instance's own board, a post's) stay in groups until they are threads (card 205, T5), and so do all of them while the lines are not read.
+  const groups = computed(() => homeGroups((reads.cards.value ?? []).filter((a) => !lined.value.has(a.card.board)), looks.value));
+  const boardLines = computed(() => homeBoardLines(reads.lines?.value ?? [], looks.value, reads.cards.value ?? []));
+  const unfolded = ref<string[]>([]);
+  const unfold = (board: string) => { unfolded.value = unfolded.value.includes(board) ? unfolded.value.filter((b) => b !== board) : [...unfolded.value, board]; };
+  const resumeBoard = async (board: string) => { await reads.resumeBoard?.(board); };
   const total = computed(() => (reads.cards.value?.length ?? 0) + items.value.length);
   const calm = computed(() => cards.value === "ok" && attention.value === "ok" && total.value === 0);
   const health = computed(() => homeHealth({
@@ -53,7 +61,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     toast.add(said.outcome === "held" ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.again", { name: said.name }) });
     await reads.refresh?.();
   };
-  return { cards, attention, items, groups, total, calm, health, resume, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy };
+  return { boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, resume, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */

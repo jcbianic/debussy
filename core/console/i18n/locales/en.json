@@ -375,7 +375,22 @@
       "queueFree": "queue free",
       "relaunch": "Relaunch now",
       "relaunching": "Reading the quota…",
-      "seeQuota": "See the quota"
+      "seeQuota": "See the quota",
+      "boards": {
+        "title": "Boards",
+        "failed": "The boards' figures could not be read: a missing line says nothing.",
+        "none": "No working board.",
+        "unreadable": "unreadable",
+        "paused": "paused",
+        "resume": "Resume the board",
+        "unfold": "Unfold the waiting cards ({n})",
+        "awaiting": "waiting for you",
+        "running": "running",
+        "queued": "queued",
+        "failedCards": "failed",
+        "delivered": "delivered over 7 days",
+        "cards": "Cards waiting on {name}"
+      }
     },
     "keys": {
       "page": "{page} page"

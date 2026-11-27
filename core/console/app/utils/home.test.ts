@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
-import { homeBoardOf, homeGesture, homeGroups, homeHealth } from "./home.ts";
+import { homeBoardLines, homeBoardOf, homeGesture, homeGroups, homeHealth } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -118,4 +118,17 @@ test("in English, the light and its parts speak English", () => {
   const h = homeHealth({ capacity: { running: 3, cap: 3, waiting: 2, paused: false, budget_held: false } as never, host: host("ok"), quota: quota("bad"), held: false } as never, en);
   assert.equal(h.headline, "It is stuck: quota, quota reached.");
   assert.equal(h.parts[0]!.said, "3/3 running, 2 waiting");
+});
+
+const line = (id: string, o: Record<string, unknown> = {}) => ({ board: id, board_name: id.toUpperCase(), awaiting: 0, running: 0, queued: 0, failed: 0, delivered_7d: 0, paused: false, problem: "", ...o }) as never;
+
+test("the lines are joined to the look of their board and ordered as the list of boards is, a board the list lacks last", () => {
+  const lines = homeBoardLines([line("ghost"), line("site"), line("debussy")], boards, []);
+  assert.deepEqual(lines.map((l) => l.board.id), ["debussy", "site", "ghost"]);
+  assert.deepEqual([lines[0]!.board.color, lines[0]!.board.icon, lines[2]!.board.name], ["violet", "rocket", "GHOST"]);
+});
+
+test("a line carries the cards of its board that wait, the longest wait first, and none of another board's", () => {
+  const [d] = homeBoardLines([line("debussy", { awaiting: 2 })], boards, [wait(1, "debussy", "2026-11-17T10:00:00Z"), wait(2, "site", "2026-11-10T10:00:00Z"), wait(3, "debussy", "2026-11-15T10:00:00Z")]);
+  assert.deepEqual(d!.cards.map((a) => a.card.id), [3, 1]);
 });

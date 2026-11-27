@@ -22,7 +22,7 @@ test("the cards that await are grouped by board and counted with what the instan
   const { result, unmount } = await open(reads({
     cards: ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z")]), upkeep: ref({ attention: [attention("behind")] }),
   }));
-  assert.deepEqual(result.groups.value.map((g) => [g.board.name, g.cards.length]), [["DEBUSSY", 1], ["SITE", 1]]);
+  assert.deepEqual(result.groups.value.map((g) => [g.board.name, g.cards.length]), [["DEBUSSY", 1], ["SITE", 1]], "no line read: every card stays in its group");
   assert.equal(result.total.value, 3);
   assert.equal(result.calm.value, false);
   assert.deepEqual([result.cards.value, result.attention.value], ["ok", "ok"]);
@@ -135,4 +135,51 @@ test("the answers given come from the read of the cards that await", async () =>
   const none = await open(reads());
   assert.equal(none.result.answered.value.length, 0);
   await none.unmount();
+});
+
+const line = (id: string, o: Record<string, unknown> = {}) => ({ board: id, board_name: id, awaiting: 0, running: 0, queued: 0, failed: 0, delivered_7d: 0, paused: false, problem: "", ...o });
+
+test("a board that has a line holds its waiting cards in it, not in a group: the others stay grouped", async () => {
+  const { result, unmount } = await open(reads({
+    cards: ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z")]), lines: ref([line("site", { awaiting: 1 })]), linesError: ref(undefined),
+  }));
+  assert.deepEqual(result.groups.value.map((g) => g.board.id), ["debussy"]);
+  assert.deepEqual(result.boardLines.value.map((l) => [l.board.id, l.cards.length]), [["site", 1]]);
+  assert.equal(result.total.value, 2, "a card is counted once, whichever way it is drawn");
+  await unmount();
+});
+
+test("the hand of a board unfolds and folds its cards", async () => {
+  const { result, unmount } = await open(reads({ lines: ref([line("site")]), linesError: ref(undefined) }));
+  assert.deepEqual(result.unfolded.value, []);
+  result.unfold("site");
+  assert.deepEqual(result.unfolded.value, ["site"]);
+  result.unfold("site");
+  assert.deepEqual(result.unfolded.value, []);
+  await unmount();
+});
+
+test("a failed read of the lines tells the boards apart and nothing else disappears: the cards stay grouped and the light keeps its verdict", async () => {
+  const { result, unmount } = await open(reads({
+    cards: ref([wait(1, "site", "2026-11-17T10:00:00Z")]), lines: ref(undefined), linesError: ref(new Error("502")),
+  }));
+  assert.equal(result.boardsRead.value, "failed");
+  assert.deepEqual(result.groups.value.map((g) => g.board.id), ["site"]);
+  assert.equal(result.cards.value, "ok");
+  assert.equal(result.health.value.level, "ok");
+  await unmount();
+});
+
+test("lines not read yet are loading", async () => {
+  const { result, unmount } = await open(reads({ lines: ref(undefined), linesError: ref(undefined) }));
+  assert.equal(result.boardsRead.value, "loading");
+  await unmount();
+});
+
+test("resuming a board is the layout's act, then the lines are read again", async () => {
+  const done: string[] = [];
+  const { result, unmount } = await open(reads({ lines: ref([line("site", { paused: true })]), linesError: ref(undefined), resumeBoard: async (id: string) => { done.push(id); } }));
+  await result.resumeBoard("site");
+  assert.deepEqual(done, ["site"]);
+  await unmount();
 });

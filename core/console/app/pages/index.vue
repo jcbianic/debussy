@@ -15,6 +15,7 @@ const now = useNow();
     <template #meta><span v-if="home.total.value" class="num" data-test="home-total">{{ $t('shell.home.total', { n: home.total.value }) }}</span></template>
     <div class="home">
       <HomeHealth :health="home.health.value" />
+      <HomeBoards :lines="home.boardLines.value" :read="home.boardsRead.value" :unfolded="home.unfolded.value" :now="now" :answering="home.answering.value" @unfold="home.unfold" @reply="home.answer" @resume="home.resumeBoard" />
       <HomeCalm v-if="home.calm.value" :resume="home.resume.value" />
       <HomeAwaiting v-if="!home.calm.value || home.answered.value.length" :groups="home.groups.value" :items="home.items.value" :cards="home.cards.value" :attention="home.attention.value" :now="now" :relaunching="home.relaunching.value" :refused-at="home.refusedAt.value" :answered="home.answered.value" :answering="home.answering.value" @relaunch="home.relaunch()" @reply="home.answer" @retell="home.retell" />
     </div>
