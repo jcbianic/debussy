@@ -14,7 +14,7 @@ const attention = (kind: string) => ({ kind, tone: "warn", act: "", session: "",
 const reads = (o: Record<string, unknown> = {}) => ({
   cards: ref([]), cardsError: ref(undefined), boards: ref([board("debussy"), board("site")]), upkeep: ref({ attention: [] }),
   capacity: ref({ running: 1, cap: 3, waiting: 0, paused: false, budget_held: false }), capacityError: ref(undefined),
-  host: ref({ level: "ok" }), hostError: ref(undefined), quota: ref({ level: "ok" }), ...o,
+  host: ref({ level: "ok" }), hostError: ref(undefined), quota: ref({ level: "ok" }), conversations: ref([]), conversationsError: ref(undefined), ...o,
 }) as unknown as HomeReads;
 const open = async (r: HomeReads) => { const m = await mountComposable(() => useHome(r)); await settle(); return m; };
 
@@ -212,5 +212,88 @@ test("resuming a board is the layout's act, then the lines are read again", asyn
   const { result, unmount } = await open(reads({ lines: ref([line("site", { paused: true })]), linesError: ref(undefined), resumeBoard: async (id: string) => { done.push(id); } }));
   await result.resumeBoard("site");
   assert.deepEqual(done, ["site"]);
+  await unmount();
+});
+
+// The threads (card 205, T4b).
+const thread = (key: string, who: string, kind = "talk", o: Record<string, unknown> = {}) =>
+  ({ kind, board: "", board_name: "", about: "", about_name: "", assignment: { key, name: key, title: `Titre ${key}`, label: key, role_name: "Agent", current: { id: `s-${key}` }, hand: { who, since: new Date(Date.now() - 600_000).toISOString(), said: "" } }, ...o }) as never;
+
+test("the conversations become threads in the order of the brick's hands, under the scope and the types the Director kept", async () => {
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "agent"), thread("b", "director"), thread("c", "failed", "steward", { board_name: "Debussy" })]) }));
+  assert.equal(result.threadsRead.value, "ok");
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "c", "a"]);
+  result.pick("failed");
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["c"]);
+  result.setScope("");
+  result.toggleType("board");
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["b", "a"], "the board's steward is hidden");
+  result.allTypes();
+  assert.equal(result.threadView.value.rows.length, 3);
+  await unmount();
+});
+
+test("the band counts the threads: what runs, what waits in line and what failed, and the hand adds the cards, a thread of the Director's counted once", async () => {
+  const { result, unmount } = await open(reads({
+    cards: ref([wait(1, "site", "2026-11-17T10:00:00Z")]),
+    conversations: ref([thread("a", "director"), thread("a", "director"), thread("b", "agent"), thread("c", "agent"), thread("d", "queued"), thread("e", "failed"), thread("f", "idle")]),
+  }));
+  assert.deepEqual(result.band.value.counts.map((c) => c.n), [2, 2, 1, 1]);
+  assert.equal(result.total.value, 2, "a card and a thread: what awaits the Director");
+  assert.equal(result.calm.value, false);
+  await unmount();
+});
+
+test("a thread at the Director's hand is not calm, and one at rest is", async () => {
+  const mine = await open(reads({ conversations: ref([thread("a", "director")]) }));
+  assert.equal(mine.result.calm.value, false);
+  await mine.unmount();
+  const rest = await open(reads({ conversations: ref([thread("a", "idle"), thread("b", "agent")]) }));
+  assert.equal(rest.result.calm.value, true);
+  await rest.unmount();
+});
+
+test("a failed read of the conversations is one notice for the threads: never calm, not loading, and the boards stay as they are", async () => {
+  const { result, unmount } = await open(reads({
+    conversations: ref(undefined), conversationsError: ref(new Error("500")),
+    lines: ref([{ board: "debussy", board_name: "Debussy", awaiting: 0, running: 1, queued: 0, failed: 0, delivered_7d: 0, paused: false, problem: "" }]),
+  }));
+  assert.equal(result.threadsRead.value, "failed");
+  assert.equal(result.calm.value, false);
+  assert.equal(result.loading.value, false);
+  assert.equal(result.boardsRead.value, "ok");
+  assert.deepEqual(result.boardLines.value.map((l) => l.board.id), ["debussy"]);
+  assert.equal(result.fresh.value, false);
+  await unmount();
+});
+
+test("conversations not read yet are loading, never none", async () => {
+  const { result, unmount } = await open(reads({ conversations: ref(undefined) }));
+  assert.equal(result.threadsRead.value, "loading");
+  assert.equal(result.loading.value, true);
+  assert.equal(result.calm.value, false);
+  await unmount();
+});
+
+test("an instance with a conversation is not new", async () => {
+  const { result, unmount } = await open(reads({ boards: ref([]), lines: ref([]), conversations: ref([thread("a", "idle")]) }));
+  assert.equal(result.fresh.value, false);
+  await unmount();
+});
+
+test("a click on a thread asks the layout's panel to open it; ⌘-click goes to the thread's session page", async () => {
+  const opened: string[] = [];
+  const { result, unmount } = await open(reads({ conversations: ref([thread("a", "director")]), openThread: (t: { key: string }) => { opened.push(t.key); } }));
+  const [row] = result.threadView.value.rows;
+  result.openThread(row!);
+  assert.deepEqual(opened, ["a"]);
+  result.pageThread(row!);
+  assert.deepEqual(nuxt.navigations.at(-1), "/observability/sessions/s-a");
+  await unmount();
+});
+
+test("the cards that wait on the boards are counted for the hand's empty state", async () => {
+  const { result, unmount } = await open(reads({ cards: ref([wait(1, "site", "2026-11-17T10:00:00Z")]) }));
+  assert.equal(result.cardsWaiting.value, 1);
   await unmount();
 });

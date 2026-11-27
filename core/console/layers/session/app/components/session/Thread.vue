@@ -1,0 +1,16 @@
+<script setup lang="ts">
+// The panel that reads a thread (card 205, T4b), drawn by the layout over any page: a drawer around `SessionThreadPane`, which takes the same props. The dialog's own `title` is
+// hidden: it is the dialog's accessible name. Presenter: the layout reads the session (`useSessionThread`).
+import type { Persona } from "~/utils/persona";
+
+defineProps<{ title: string; session: string; chat: Chat | null; error: boolean; now: number; persona: Persona | null }>();
+const open = defineModel<boolean>("open", { required: true });
+</script>
+
+<template>
+  <USlideover v-model:open="open" :title="title" :ui="{ content: 'talk' }">
+    <template #content="{ close }">
+      <SessionThreadPane :title="title" :session="session" :chat="chat" :error="error" :now="now" :persona="persona" @close="close" />
+    </template>
+  </USlideover>
+</template>

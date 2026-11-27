@@ -56,9 +56,11 @@ const { about, update, check, checking, failure, apply, applying, applyFailure }
 const now = useNow();
 const awaiting = useCardsAwaiting(onHome);   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
 const stats = useCardStats(onHome);   // the Home's boards, one line each: one call, whatever the number of boards
+const conversations = useInstanceConversations(onHome);   // the Home's threads: the instance's conversations, one call
+const thread = useSessionThread();   // the panel a click on a thread opens, in reading
 const { boards } = useBoardList();
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };   // the sidebar's act, then the lines read again
-provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
+provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, conversations: conversations.conversations, conversationsError: conversations.error, openThread: (th) => thread.show({ session: th.session, title: th.title }), boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));
@@ -125,6 +127,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
                      :error="fab.adding.failure.value" @submit="fab.add" />
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
+    <SessionThread v-model:open="thread.open.value" :title="thread.title.value" :session="thread.session.value" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null" />
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>

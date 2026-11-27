@@ -4,7 +4,7 @@
 // told apart from one that found nothing: `cards` and `attention` are `loading`, `failed` or `ok`, and nothing waits (`calm`) only when
 // both read. The instance's upkeep keeps its last good answer when a later read fails: its failure shows only if it never read.
 import type { InjectionKey } from "vue";
-import { homeBand, homeBoardLines, homeGroups, homeHealth, type HomeFilter, type HomeRead, type HomeReads } from "../utils/home";
+import { homeBand, homeBoardLines, homeGroups, homeHealth, homeThreadCounts, homeThreadView, homeThreads, THREAD_TYPES, type HomeFilter, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadType } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -30,19 +30,34 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const unfolded = ref<string[]>([]);
   const unfold = (board: string) => { unfolded.value = unfolded.value.includes(board) ? unfolded.value.filter((b) => b !== board) : [...unfolded.value, board]; };
   const resumeBoard = async (board: string) => { await reads.resumeBoard?.(board); };
-  const total = computed(() => (reads.cards.value?.length ?? 0) + items.value.length);
-  const calm = computed(() => cards.value === "ok" && attention.value === "ok" && total.value === 0);
+  // The threads: the instance's conversations, one per assignment, aged by the clock; whose turn it is is the brick's (`hand`).
+  const now = useNow();
+  const threadsRead = computed<HomeRead>(() => (reads.conversationsError.value ? "failed" : reads.conversations.value ? "ok" : "loading"));
+  const threads = computed(() => homeThreads(reads.conversations.value ?? [], now.value));
+  const counts = computed(() => homeThreadCounts(threads.value, reads.cards.value?.length ?? 0));
+  // What awaits the Director: the cards, what the instance says, and the threads at their hand (one count, the hand's, which the band shows too).
+  const total = computed(() => counts.value.hand + items.value.length);
+  const calm = computed(() => cards.value === "ok" && attention.value === "ok" && threadsRead.value === "ok" && total.value === 0);
+  const scope = ref<HomeScope>("");
+  const types = ref<ThreadType[]>([...THREAD_TYPES]);
+  const threadView = computed(() => homeThreadView(threads.value, scope.value, types.value));
+  const toggleType = (type: ThreadType) => { types.value = types.value.includes(type) ? types.value.filter((k) => k !== type) : THREAD_TYPES.filter((k) => k === type || types.value.includes(k)); };
+  const allTypes = () => { types.value = [...THREAD_TYPES]; };
+  const openThread = (thread: HomeThread) => { reads.openThread?.(thread); };
+  const pageThread = (thread: HomeThread) => { if (thread.session) void navigateTo(sessionPath({ id: thread.session })); };
+  const cardsWaiting = computed(() => reads.cards.value?.length ?? 0);
+  const setScope = (s: HomeScope) => { scope.value = s; };
   const health = computed(() => homeHealth({
     capacity: reads.capacityError.value ? null : reads.capacity.value, host: reads.hostError.value ? null : reads.host.value, quota: reads.quota.value,
     held: reads.upkeep.value ? heldWhy(items.value.find((a) => a.kind === "queue_held")) : null,
   }, tongue.value));
-  // The band. What runs, waits and failed are the threads' (card 205, T4b): 0 until they are read. Loading until the cards and the attention are read; a read that failed is not loading, and is never calm.
-  const loading = computed(() => cards.value === "loading" || attention.value === "loading");
-  const band = computed(() => homeBand({ loading: loading.value, hand: reads.cards.value?.length ?? 0, agent: 0, queued: 0, failed: 0, calm: calm.value, quota: reads.quota.value }, tongue.value));
-  const filter = ref<HomeFilter | "">("");
-  const pick = (key: HomeFilter) => { filter.value = filter.value === key ? "" : key; };
+  // The band. What runs, waits and failed are the threads'. Loading until the cards, the attention and the threads are read; a read that failed is not loading, and is never calm.
+  const loading = computed(() => cards.value === "loading" || attention.value === "loading" || threadsRead.value === "loading");
+  const band = computed(() => homeBand({ loading: loading.value, ...counts.value, calm: calm.value, quota: reads.quota.value }, tongue.value));
+  const filter = scope;
+  const pick = (key: HomeFilter) => { scope.value = scope.value === key ? "" : key; };
   // A new instance has no board and nothing to attend to; a board list that was not read (or failed) may hide one, so it is never new then.
-  const fresh = computed(() => boardsRead.value === "ok" && lined.value.size === 0 && reads.boards.value.length === 0 && cards.value === "ok" && attention.value === "ok" && total.value === 0);
+  const fresh = computed(() => boardsRead.value === "ok" && lined.value.size === 0 && reads.boards.value.length === 0 && cards.value === "ok" && attention.value === "ok" && threadsRead.value === "ok" && threads.value.length === 0 && total.value === 0);
   const relaunch = () => reads.relaunch?.();
   const relaunching = computed(() => reads.relaunching?.value ?? false);
   const refusedAt = computed(() => reads.refusedAt?.value ?? "");
@@ -65,7 +80,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     toast.add(said.outcome === "held" ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.again", { name: said.name }) });
     await reads.refresh?.();
   };
-  return { boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh };
+  return { boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */

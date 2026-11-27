@@ -3,9 +3,9 @@
 // (what awaits the Director, what runs, what waits in line, what failed), each a button that filters the threads below, the quota's gauge, and the place of
 // « + Demande » (a slot, empty until a demand can be made). Calm turns the hand into a tick. While the reads are not done the figures are dashes.
 // Presenter: it computes nothing, the Home hands it the verdict, the figures and the filter pressed.
-import type { HomeBand, HomeFilter, HomeHealth } from "~/utils/home";
+import type { HomeBand, HomeFilter, HomeHealth, HomeScope } from "~/utils/home";
 
-defineProps<{ band: HomeBand; health: HomeHealth; filter: HomeFilter | ""; loading?: boolean }>();
+defineProps<{ band: HomeBand; health: HomeHealth; filter: HomeScope; loading?: boolean }>();
 const emit = defineEmits<{ filter: [key: HomeFilter] }>();
 const ICONS: Record<HomeFilter, string> = { hand: "i-lucide-hand", agent: "i-lucide-play", queued: "i-lucide-pause", failed: "i-lucide-circle-alert" };
 </script>

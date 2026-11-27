@@ -336,6 +336,12 @@
         "mark": "donné, pas appliqué",
         "title": "Run repris : un autre texte a été donné, la session garde celui de sa naissance. Il prendra effet à la prochaine relève."
       }
+    },
+    "thread": {
+      "page": "Session",
+      "close": "Fermer",
+      "failed": "La conversation n'a pas pu être lue.",
+      "reading": "La conversation se lit…"
     }
   }
 }

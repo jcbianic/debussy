@@ -1,6 +1,8 @@
 /* The Home (pages/index.vue): the band (the light « Ça tourne ? », four counters, the quota), then « À traiter »: a group per board, a line per card that waits. Still: no
    animation. A level is a tone of the palette (--sk-ok, --sk-warn, --sk-bad), « unknown » the neutral ink. */
-.home { container: home / inline-size; display: grid; gap: 20px; max-width: 920px; }
+.home { container: home / inline-size; display: grid; gap: 20px; max-width: 1180px; }
+.home__body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+.home__side { display: grid; gap: 16px; min-width: 0; }
 
 /* The band: the light, four counters that filter, the quota and the place of « + Demande ». A level is a tone of the palette; the gauge is a bar of the level. */
 .band { display: flex; align-items: stretch; flex-wrap: wrap; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
@@ -109,3 +111,60 @@
 .home-boards__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 8px 12px; border-top: 1px solid var(--sk-line); color: var(--sk-ink3); font-size: 11.5px; }
 .home-boards__legend span { display: inline-flex; align-items: center; gap: 4px; }
 @container boards (max-width: 400px) { .home-board__stat { min-width: 28px; padding: 2px; } }
+
+/* « Fils » : les conversations hors board, une ligne de 44 px chacune, liseré selon l'état. */
+.threads { min-width: 0; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.threads__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
+.threads__head h2 { margin: 0 6px 0 0; font: var(--sk-title-weight) 17px/1.2 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); }
+.threads__head h2 small { margin-left: 6px; color: var(--sk-ink3); font: 12px var(--sk-font-mono); }
+.threads__types { display: inline-flex; gap: 2px; margin-left: auto; }
+.threads__types button { display: inline-grid; place-items: center; width: 30px; height: 28px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
+.threads__types button:hover { color: var(--sk-ink); }
+.threads__types button[aria-pressed="true"] { border-color: var(--sk-line2); background: var(--sk-raised); color: var(--sk-ink); }
+.threads .notice { margin: 10px 12px; }
+.threads__list { margin: 0; padding: 0; list-style: none; }
+.thread { position: relative; border-top: 1px solid var(--sk-line); }
+.thread:first-child { border-top: 0; }
+.thread[data-state="director"] { box-shadow: inset 3px 0 0 var(--sk-human); }
+.thread[data-state="failed"] { box-shadow: inset 3px 0 0 var(--sk-bad); }
+.thread__line { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 12px; }
+.thread:hover .thread__line { background: color-mix(in oklab, var(--sk-sunk) 55%, transparent); }
+.thread__state, .thread__type { display: inline-grid; place-items: center; flex: none; width: 18px; color: var(--sk-ink2); }
+.thread__state[data-s="director"] { color: var(--sk-human); }
+.thread__state[data-s="failed"] { color: var(--sk-bad); }
+.thread__state[data-s="agent"] { color: var(--sk-accent); }
+.thread__state[data-s="queued"], .thread__state[data-s="idle"], .thread__state[data-s="closed"] { color: var(--sk-ink3); }
+.thread__main { display: flex; flex: 1 1 auto; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.thread__agent { flex: none; color: var(--sk-ink2); font-size: 13px; }
+.thread__open { all: unset; overflow: hidden; cursor: pointer; font-size: 14px; font-weight: 500; text-overflow: ellipsis; }
+.thread__open::after { content: ""; position: absolute; inset: 0; }   /* the whole row opens the thread */
+.thread__open:focus-visible { outline: none; }
+.thread:has(.thread__open:focus-visible) { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
+.thread[data-state="closed"] .thread__open, .thread[data-state="closed"] .thread__agent, .thread[data-state="idle"] .thread__open { color: var(--sk-ink3); font-weight: 400; }
+.thread__place { display: inline-flex; flex: none; max-width: 120px; overflow: hidden; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
+.thread__place span { overflow: hidden; text-overflow: ellipsis; }
+.thread__age { flex: none; min-width: 44px; color: var(--sk-ink2); font: 12px var(--sk-font-mono); text-align: right; }
+.thread__said { margin: 0; padding: 0 12px 10px 48px; color: var(--sk-ink2); font-size: 12.5px; overflow-wrap: anywhere; }
+.threads__empty { display: grid; justify-items: start; gap: 10px; margin: 12px; padding: 22px 20px; border: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); }
+.threads__empty p { margin: 0; }
+.threads__empty .threads__said { color: var(--sk-ink); font: var(--sk-title-weight) 18px/1.3 var(--sk-font-display); }
+.threads__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 9px 12px; border-top: 1px solid var(--sk-line); color: var(--sk-ink3); font-size: 12.5px; }
+.threads .link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--sk-accent); font: 600 12.5px var(--sk-font-ui); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.threads__ghost { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-top: 1px solid var(--sk-line); }
+.threads__ghost:first-child { border-top: 0; }
+.threads__ghost i { display: block; width: 18px; height: 10px; border-radius: 99px; background: var(--sk-sunk); }
+
+/* Under 880 px the boards go under the threads. */
+@container home (max-width: 880px) { .home__body { grid-template-columns: minmax(0, 1fr); } }
+/* Under 720 px a thread is two rows: the state, the type and the title above, the place and the age below. */
+@container home (max-width: 720px) {
+  .thread__line { display: grid; grid-template-columns: 18px 18px minmax(0, 1fr); grid-template-areas: "state type main" ". . sub"; gap: 3px 8px; padding: 9px 12px; }
+  .thread__state { grid-area: state; }
+  .thread__type { grid-area: type; }
+  .thread__main { grid-area: main; align-items: flex-start; white-space: normal; }
+  .thread__open { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  .thread__agent { display: none; }
+  .thread__place, .thread__age { grid-area: sub; min-width: 0; text-align: left; }
+  .thread__place + .thread__age { margin-left: 8px; }
+  .thread__said { padding-left: 12px; }
+}

@@ -8,13 +8,11 @@ const props = defineProps<{ thread: HomeThread }>();
 const emit = defineEmits<{ open: [thread: HomeThread]; page: [thread: HomeThread] }>();
 const { t } = useI18n();
 const { lasting } = useFormat();
-const STATES: Record<ThreadState, { icon: string; word: string }> = {
-  director: { icon: "i-lucide-hand", word: "hand" }, agent: { icon: "i-lucide-play", word: "agent" }, queued: { icon: "i-lucide-pause", word: "queued" },
-  failed: { icon: "i-lucide-circle-alert", word: "failed" }, idle: { icon: "i-lucide-moon", word: "idle" }, closed: { icon: "i-lucide-check", word: "closed" },
-};
+const label = useLabel();
+const ICONS: Record<ThreadState, string> = { director: "i-lucide-hand", agent: "i-lucide-play", queued: "i-lucide-pause", failed: "i-lucide-circle-alert", idle: "i-lucide-moon", closed: "i-lucide-check" };
 const TYPES: Record<ThreadType, string> = { conversation: "i-lucide-message-circle", board: "i-lucide-layout-dashboard", instance: "i-lucide-landmark" };
-const state = computed(() => t(`shell.home.threads.${STATES[props.thread.state].word}` as never));
-const type = computed(() => t(`shell.home.threads.types.${props.thread.type}` as never));
+const state = computed(() => label(THREAD_STATE_WORDS[props.thread.state]));
+const type = computed(() => label(THREAD_TYPE_WORDS[props.thread.type]));
 const click = (e: MouseEvent) => {
   if (!(e.metaKey || e.ctrlKey)) return emit("open", props.thread);
   if (props.thread.session) emit("page", props.thread);
@@ -24,7 +22,7 @@ const click = (e: MouseEvent) => {
 <template>
   <li class="thread" :data-state="thread.state" data-test="thread" :data-key="thread.key">
     <div class="thread__line">
-      <span class="thread__state" :data-s="thread.state" :title="state" data-test="thread-state"><UIcon :name="STATES[thread.state].icon" class="icon-s" /></span>
+      <span class="thread__state" :data-s="thread.state" :title="state" data-test="thread-state"><UIcon :name="ICONS[thread.state]" class="icon-s" /></span>
       <span class="thread__type" :title="type" data-test="thread-type"><UIcon :name="TYPES[thread.type]" class="icon-s" /></span>
       <span class="thread__main">
         <span class="thread__agent" data-test="thread-agent">{{ thread.agent }} ·</span>

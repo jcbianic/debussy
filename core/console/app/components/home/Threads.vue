@@ -17,9 +17,10 @@ const scopes = computed(() => [
   { id: "closed" as HomeScope, label: t("shell.home.threads.closed") },
 ]);
 const ICONS: Record<ThreadType, string> = { conversation: "i-lucide-message-circle", board: "i-lucide-layout-dashboard", instance: "i-lucide-landmark" };
-const typeName = (k: ThreadType) => t(`shell.home.threads.types.${k}` as never);
+const label = useLabel();
+const typeName = (k: ThreadType) => label(THREAD_TYPE_WORDS[k]);
 const shown = (k: ThreadType) => props.types.includes(k);
-const empty = computed(() => t(`shell.home.threads.empty.${props.scope === "" ? "all" : props.scope}` as never));
+const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
 </script>
 
 <template>

@@ -31,7 +31,9 @@ export interface HomeReads {
   /** The answers given and not yet resumed (`/cards/awaiting`), and the read of the cards again once one is given or told again. */
   answered?: Reading<Schemas["AnsweredCard"][] | undefined>; refresh?: () => Promise<unknown>;
   /** The instance's conversations (`/instance/conversations`): undefined until the first read; `conversationsError` set when the last read failed. */
-  conversations?: Reading<readonly Conversation[] | undefined>; conversationsError?: Reading<unknown>;
+  conversations: Reading<readonly Conversation[] | undefined>; conversationsError: Reading<unknown>;
+  /** The layout's panel, which a click on a thread opens (the thread read, not its page). */
+  openThread?: (thread: HomeThread) => void;
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
 }
 
@@ -214,3 +216,14 @@ export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope,
   const hiddenClosed = scope === "" ? kept.filter((t) => t.state === "closed" && t.minutes >= DAY).length : 0;
   return { rows, counts: homeThreadCounts(threads, 0), hiddenClosed, typesOff: types.length === 0 };
 }
+
+/** The words of a thread, as keys carried by data (translated by `useLabel`): its state, its type, and what a scope says when it lists nothing. */
+export const THREAD_STATE_WORDS: Record<ThreadState, MessageKey> = {
+  director: tk("shell.home.threads.hand"), agent: tk("shell.home.threads.agent"), queued: tk("shell.home.threads.queued"),
+  failed: tk("shell.home.threads.failed"), idle: tk("shell.home.threads.idle"), closed: tk("shell.home.threads.closed"),
+};
+export const THREAD_TYPE_WORDS: Record<ThreadType, MessageKey> = { conversation: tk("shell.home.threads.types.conversation"), board: tk("shell.home.threads.types.board"), instance: tk("shell.home.threads.types.instance") };
+export const THREAD_EMPTY_WORDS: Record<HomeScope, MessageKey> = {
+  "": tk("shell.home.threads.empty.all"), hand: tk("shell.home.threads.empty.hand"), agent: tk("shell.home.threads.empty.agent"), queued: tk("shell.home.threads.empty.queued"),
+  failed: tk("shell.home.threads.empty.failed"), closed: tk("shell.home.threads.empty.closed"),
+};

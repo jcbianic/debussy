@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The Home, where `/`, the brand and the login lead. It answers the Director's one question on arrival: what is expected of me, and does it
-// run without me? « À traiter » is the page (the cards that wait, by board, and what the instance says waits), the band above it says what awaits, what runs and whether it runs.
+// run without me? The threads (the conversations held off the boards) are the page, beside the boards' lines; « À traiter » keeps the cards of the boards with no line and what the instance says waits; the band above says what awaits, what runs and whether it runs.
 // The band above carries the light, the counters and the quota; a new instance (nothing yet) is told how to start, and when nothing awaits the band says so.
 // It takes what the layout reads (useHome: the shell names no brick) and computes no rule of the domain; the acts with a stake stay on their pages.
 definePageMeta({ crumbs: [{ label: tk("shell.home.title") }] });
@@ -18,7 +18,13 @@ const now = useNow();
       <HomeBand :band="home.band.value" :health="home.health.value" :filter="home.filter.value" :loading="home.loading.value" @filter="home.pick" />
       <HomeFresh v-if="home.fresh.value" />
       <template v-else>
-        <HomeBoards :lines="home.boardLines.value" :read="home.boardsRead.value" :unfolded="home.unfolded.value" :now="now" :answering="home.answering.value" @unfold="home.unfold" @reply="home.answer" @resume="home.resumeBoard" />
+        <div class="home__body">
+          <HomeThreads :view="home.threadView.value" :scope="home.scope.value" :types="home.types.value" :read="home.threadsRead.value" :cards="home.cardsWaiting.value"
+                       @scope="home.setScope" @type="home.toggleType" @types="home.allTypes" @open="home.openThread" @page="home.pageThread" />
+          <div class="home__side">
+            <HomeBoards :lines="home.boardLines.value" :read="home.boardsRead.value" :unfolded="home.unfolded.value" :now="now" :answering="home.answering.value" @unfold="home.unfold" @reply="home.answer" @resume="home.resumeBoard" />
+          </div>
+        </div>
         <HomeAwaiting v-if="!home.calm.value || home.answered.value.length" :groups="home.groups.value" :items="home.items.value" :cards="home.cards.value" :attention="home.attention.value" :now="now" :relaunching="home.relaunching.value" :refused-at="home.refusedAt.value" :answered="home.answered.value" :answering="home.answering.value" @relaunch="home.relaunch()" @reply="home.answer" @retell="home.retell" />
       </template>
     </div>
