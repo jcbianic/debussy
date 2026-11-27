@@ -2,7 +2,8 @@
 
     app.py       the root: mounts a noun per brick, and the verbs of no brick (`start`, `stop`, `update`, `test`, `whoami`)
     session.py   `debussy session tell|show|list|stop|archive|sweep`
-    start.py     `debussy start`: the ledger, then the gateway and the console together (stack.py: where and what it runs); `debussy stop`
+    start.py     `debussy start`: the ledger, then the gateway and the console together (stack.py: where and what it runs); `debussy stop`.
+                 It writes the commands the CLI has, `commands()`, into `<runtime>/cli-commands.json`: the domain judges the commands cited
     checkout.py  `debussy update` (pull, sync, the console's build) and `debussy test` (every check before pushing)
     common.py    what every noun shares: the exit codes (one mapping from a `DomainError`'s kind), printing, the derived caller
     wiring.py    where the CLI gets Debussy, the settings and the stack (tests replace them)
