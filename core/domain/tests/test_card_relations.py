@@ -579,7 +579,7 @@ def test_the_handler_writing_to_a_steward_of_the_board_is_not_off_the_handler_bu
     lander = steward(received=[said(1, "t1", "s-assignment:1", "s-steward")])
     got = rel.relations(1, "a", "b", True, [boss], stewards=[lander])
     assert {m.id: (m.to_name, m.lateral) for m in got.messages} == {"m1": ("Schubert", False), "m2": ("other-handler", True)}
-    assert {e.b_name: e.lateral for e in got.exchanges} == {"Schubert": 0, "other-handler": 1}
+    assert {(e.a_name, e.b_name): e.lateral for e in got.exchanges} == {("card-1", "Schubert"): 0, ("other-handler", "card-1"): 1}
     assert [p.kind for p in got.parties][-2:] == ["steward", "other"]
 
 

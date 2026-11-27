@@ -1714,11 +1714,13 @@ class RelationParty(View):
     """Who took part in a card: the Director, an agent under one parent (ADR 0089: its missions, the assignments of the card, and their sessions, one party; the handler at depth 0, a delegation at depth 1, 2…), or another (the engine, a session of no card). `key`:
     `director`, the key of the party's oldest mission (`assignment:<id>`), `engine:…`, or a session's id; `owner`: the key of the
     parent party, `card:<n>` for the card's own; `entered`: its rank among the delegations by first exchange (1, 2…; 0 for the others);
-    `missions`: its assignments, the oldest first; `cost_usd`: what its own sessions cost, with their sub-sessions', not their delegates' (those are parties); `also`: the keys of the other parties of the same agent, under other parents."""
+    `missions`: its assignments, the oldest first; `cost_usd`: what its own sessions cost, with their sub-sessions', not their delegates' (those are parties); `also`: the keys of the other parties of the same agent, under other parents.
+    A `steward` is a steward of the card's board (of a state, of a task, the archivist) that exchanged with a party of the card: its `post` (`stage:<state>` or `watch`) and `post_name` (the state's label, empty for `watch`), its `runs` and `states` those of its work on THIS card, its `cost_usd` those of its card runs that served only the card, and `board_runs` the card runs counted apart (shared with
+    the board's other work, or unpriced): the cost is then a floor. Its cost is out of the card's cost: the missions add up to it, not the stewards."""
 
     key: str
     name: str
-    kind: Literal["director", "assignment", "other"]
+    kind: Literal["director", "assignment", "steward", "other"]
     agent: str = ""
     role: str = ""
     persona: str = ""
@@ -1735,6 +1737,9 @@ class RelationParty(View):
     artifacts: list[RelationArtifact] = []
     missions: list[RelationMission] = []
     also: list[str] = []
+    post: str = ""
+    post_name: str = ""
+    board_runs: int = 0
 
 
 class RelationMessage(View):
@@ -1777,7 +1782,7 @@ class RelationExchange(View):
 
 class CardRelations(View):
     """Who worked on a card, with whom, and what they said, from the registry alone. `parties`: the Director, the card's own
-    assignments, the delegations by entry, then the others; `messages` in time; `exchanges` by first message. `root`: its handler's
+    assignments, the delegations by entry, the stewards of its board that exchanged with them, then the others; `messages` in time; `exchanges` by first message. `root`: its handler's
     assignment ("" when it has none)."""
 
     card: int

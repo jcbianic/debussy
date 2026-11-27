@@ -3,7 +3,8 @@ handed what the registry holds of the card's missions (`Member`: their sessions,
 the lines of its journal, and returns the brick's view (`CardRelations`).
 
     parties      the Director; the card's missions (its assignments), each with its depth
-                 (its handler at 0, a delegation at 1, 2…), one party whatever its number of sessions; and any other sender (the engine, a session of no card), by its key and its name
+                 (its handler at 0, a delegation at 1, 2…), one party whatever its number of sessions; the stewards of its board
+                 that exchanged with them (one party per post and agent, its runs those of its work on the card, `steward_runs`); and any other sender (the engine, a session of no card), by its key and its name
     messages     what each session of each mission received, put on the parties of its sender and its receiver; a line of the
                  journal signed by a session of a party goes from that party to the Director (a `deposit` when it deposits an
                  artifact: its type and version, which the party's `artifacts` group). A message between two sessions of one
@@ -13,6 +14,7 @@ the lines of its journal, and returns the brick's view (`CardRelations`).
                  party, else the one that entered first; ranged by first message
     entered      the delegations, numbered by the order of their first exchange
     by           what set a run off: the sender of the first message it read, not the last one received before it
+    off handler  `lateral`: a message of a mission to anyone but its parent and delegates; the steward of a board is not off the handler
     states       a step function: `running` during a run; `idle` between two runs or while a delegation of its own runs; then, after
                  its last run, `done`, `failed` (that run failed or was lost) or `archived` (all its sessions are)"""
 
@@ -56,6 +58,7 @@ class Run:
     status: str
     started_at: str
     ended_at: str | None = None
+    cost_usd: float | None = None  # none when the run does not say
 
 
 @dataclass(frozen=True)
@@ -83,6 +86,7 @@ class Sent:
     to_name: str
     text: str
     preamble: str = ""
+    session: str = ""  # the session that sent it
 
 
 @dataclass(frozen=True)
@@ -107,6 +111,8 @@ class Member:
     sent: Sequence[Sent] = ()
     title: str = ""
     born_at: str = ""
+    post: str = ""  # a steward's: `stage:<state>` or `watch`
+    post_name: str = ""
 
 
 @dataclass(frozen=True)
@@ -148,14 +154,23 @@ def relations(
     members: Sequence[Member],
     lines: Iterable[Line] = (),
     ignored: Collection[str] = (),
+    stewards: Sequence[Member] = (),
 ) -> CardRelations:
     """The card's relations. `members`: its missions (assignments), the card's own first (the oldest is its handler), then the delegations;
-    `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (given by hand, and their sub-sessions)."""
+    `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (given by hand, and their sub-sessions);
+    `stewards`: the stewards of the card's board that exchanged with it, one `Member` per assignment (owner `board:<id>`), what they
+    received and sent read within the card's window. What a steward exchanged with anything but a session of the card only says whether
+    its run is shared (`steward_runs`): it makes no party and no message."""
     assignments = members
     members, missions, also = _group(assignments)
+    inside = {s for m in members for s in m.sessions} | set(ignored)
+    board, board_runs = _stewards(stewards, inside)
     of = {s: m for m in members for s in m.sessions}
+    steward = {m.key for m in board}
+    mine = set(of)  # the sessions of the card's parties: all a steward brings to it is what it exchanged with these
+    of |= {s: m for m in board for s in m.sessions}
     owner = {m.key: m.owner for m in members}
-    names = {DIRECTOR: DIRECTOR_NAME, **{m.key: m.name for m in members}}
+    names = {DIRECTOR: DIRECTOR_NAME, **{m.key: m.name for m in (*members, *board)}}
     other: dict[str, tuple[str, str]] = {}  # the parties that are none of the above, by key: their name
 
     def party(sender: str, name: str) -> str | None:
@@ -174,6 +189,10 @@ def relations(
         for x in m.received:
             if (a := party(x.sender, x.sender_name)) is not None and a != m.key:
                 said.append(_Said(f"m{x.id}", x.at, "message", a, m.key, x.preamble, x.text, "", x.run, (0, x.id)))
+    for m in board:
+        for x in m.received:
+            if x.sender in mine:
+                said.append(_Said(f"m{x.id}", x.at, "message", of[x.sender].key, m.key, x.preamble, x.text, "", x.run, (0, x.id)))
     for m in members:
         for y in m.sent:
             if y.to in of or y.to in ignored:  # to a party, it is among what its party received
@@ -208,7 +227,7 @@ def relations(
         first.setdefault(s.sender, s.at)
         first.setdefault(s.to, s.at)
 
-    runs = {r.id: (m, r) for m in members for r in m.runs}
+    runs = {r.id: (m, r) for m in (*members, *board) for r in m.runs}
     by = {}  # a run's trigger: the first message it read
     for s in said:
         if s.run and s.run not in by:
@@ -220,7 +239,13 @@ def relations(
 
     def lateral(s: _Said) -> bool:
         """A message a mission of the card sent to anyone but its parent party and its own delegates (the Director too): a signal."""
-        return s.kind == "message" and s.sender in owner and s.to != owner[s.sender] and owner.get(s.to) != s.sender
+        return (
+            s.kind == "message"
+            and s.sender in owner
+            and s.to != owner[s.sender]
+            and owner.get(s.to) != s.sender
+            and s.to not in steward  # a steward of the board is a party of the card, not the outside
+        )
 
     messages = [
         RelationMessage(
@@ -247,7 +272,12 @@ def relations(
     entry = {m.key: i for i, m in enumerate((m for m in delegations if m.key in first), 1)}
     cards = [m for m in members if m.depth == 0]
     members_in_order = [*cards, *delegations]
-    kind: dict[str, str] = {DIRECTOR: "director", **{m.key: "assignment" for m in members}, **dict.fromkeys(other, "other")}
+    kind: dict[str, str] = {
+        DIRECTOR: "director",
+        **{m.key: "assignment" for m in members},
+        **dict.fromkeys(steward, "steward"),
+        **dict.fromkeys(other, "other"),
+    }
 
     parties = [
         RelationParty(key=DIRECTOR, name=DIRECTOR_NAME, kind="director", first_at=first.get(DIRECTOR, "")),
@@ -266,6 +296,10 @@ def relations(
             for m in members_in_order
         ),
         *(
+            _steward_party(m, first.get(m.key, ""), by, names, board_runs[m.key], _states(m, []))
+            for m in sorted(board, key=lambda m: (m.key not in first, first.get(m.key, ""), m.key))
+        ),
+        *(
             RelationParty(key=k, name=n, kind="other", first_at=first.get(k, ""))
             for k, n in sorted(other.values(), key=lambda v: (first.get(v[0], ""), v[0]))
         ),
@@ -282,6 +316,8 @@ def relations(
             return (y, x)
         if (kind[x] == "other") != (kind[y] == "other"):
             return (x, y) if kind[x] == "other" else (y, x)
+        if (kind[x] == "steward") != (kind[y] == "steward"):
+            return (y, x) if kind[x] == "steward" else (x, y)  # a steward is below the party of the card it spoke to
         return (x, y) if (first.get(x, ""), position[x]) <= (first.get(y, ""), position[y]) else (y, x)
 
     found: dict[tuple[str, str], list[_Said]] = {}
@@ -316,6 +352,47 @@ def relations(
     )
 
 
+def steward_runs(steward: Member, card: Collection[str]) -> dict[str, bool]:
+    """The runs of a steward of the board that are the card's, by run id, each with whether it is shared. THE rule, written once.
+    `card`: the sessions of the card (its missions' and the given by hand). A run is the card's when it read a message a session of the
+    card sent, or when the steward wrote to one of them while it ran (its session's run, `started_at <= at < ended_at`, an open run having no
+    end). It is shared when it also read or wrote to a session outside the card: the Director and the engine (`engine:*`) never share."""
+    card_runs: dict[str, bool] = {}
+    for r in steward.runs:
+        mine = [(x.sender, True) for x in steward.received if x.run == r.id]
+        mine += [(y.to, False) for y in steward.sent if y.session == r.session and r.started_at <= y.at and (r.ended_at is None or y.at < r.ended_at)]
+        if any(who in card for who, _ in mine):
+            card_runs[r.id] = any(who not in card and who != DIRECTOR and not who.startswith("engine:") for who, _ in mine)
+    return card_runs
+
+
+def _stewards(given: Sequence[Member], card: Collection[str]) -> tuple[list[Member], dict[str, int]]:
+    """The stewards as parties: those of one post and one agent make one, under the key and the name of the oldest, its runs its card
+    runs (`steward_runs`), its cost those of its card runs that are not shared (an unpriced run is not), and, by key, how many card runs
+    are counted apart (shared or unpriced)."""
+    groups: dict[tuple[str, str], list[Member]] = {}
+    for m in sorted(given, key=lambda m: (m.born_at, m.key)):
+        groups.setdefault((m.post, m.agent), []).append(m)
+    out, apart = [], {}
+    for group in groups.values():
+        one = _merge(group, {})
+        shared = steward_runs(one, card)
+        runs = [r for r in one.runs if r.id in shared]
+        alone = [r for r in runs if not shared[r.id] and r.cost_usd is not None]
+        out.append(replace(one, runs=runs, cost_usd=round(sum(r.cost_usd or 0.0 for r in alone), 6)))
+        apart[one.key] = len(runs) - len(alone)
+    return out, apart
+
+
+def _steward_party(m: Member, first_at: str, by: Mapping[str, str], names: Mapping[str, str], apart: int, states: list[RelationState]) -> RelationParty:
+    """A steward as a party: a delegation's detail (`_party`), its post and the card runs counted apart."""
+    done = {r.session for r in m.runs}
+    one = replace(m, sessions=[s for s in m.sessions if s in done])  # the sessions that worked on the card
+    return _party(one, 0, first_at, by, names, states, [], [], [], "steward").model_copy(
+        update={"post": m.post, "post_name": m.post_name, "board_runs": apart}
+    )
+
+
 def _artifacts(deposits: Iterable[_Said]) -> list[RelationArtifact]:
     """A party's deposits by type, in the order of the first of each, each with the version of its last."""
     found: dict[str, list[_Said]] = {}
@@ -334,12 +411,13 @@ def _party(
     artifacts: list[RelationArtifact],
     missions: list[RelationMission],
     also: list[str],
+    kind: Literal["assignment", "steward"] = "assignment",
 ) -> RelationParty:
     runs = sorted((r for r in m.runs), key=lambda r: (r.started_at, r.session, r.n))
     return RelationParty(
         key=m.key,
         name=m.name,
-        kind="assignment",
+        kind=kind,
         agent=m.agent,
         role=m.agent,
         persona=m.persona,
