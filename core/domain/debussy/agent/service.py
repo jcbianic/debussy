@@ -841,7 +841,7 @@ class Assignments:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         if path is None or not path.is_file():
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
-        keys = {k: getattr(req, k) for k in ("model", "effort") if k in req.model_fields_set}
+        keys: dict[str, str | None] = {k: getattr(req, k) for k in ("model", "effort") if k in req.model_fields_set}
         try:
             mine = self._folder.read(id, lambda p, text: identity.parse(id, tomllib.loads(text), str(p)))
         except DomainError, tomllib.TOMLDecodeError:
@@ -915,7 +915,7 @@ class Assignments:
     def _harness_model(self, agent: Agent | None) -> str:
         """What the harness of `agent` gives its sessions when its file names no model (`Sessions.harnesses`)."""
         harness = (agent.harness if agent else None) or "claude"
-        held: list[HarnessView] = self._sessions.harnesses()
+        held: Sequence[HarnessView] = self._sessions.harnesses()
         return next((h.model for h in held if h.harness == harness), "")
 
     def _connectors_of(self, id: str, mine: Agent | None, error: str, unreadable: str) -> AgentConnectors:

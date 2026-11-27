@@ -572,7 +572,7 @@ class Sessions:
             families=[FamilyCostView(family=f.model, cost_usd=f.cost_usd, estimated=f.estimated) for f in families],
         )
 
-    def harnesses(self) -> list[HarnessView]:
+    def harnesses(self) -> Sequence[HarnessView]:
         """The harnesses a session may run on, each with the model it gets when none is named: the instance's for `claude`, none otherwise."""
         return [HarnessView(harness=h, model=self._model if h == "claude" else "") for h in d.HARNESSES]
 
