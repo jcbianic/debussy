@@ -250,6 +250,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "grimp" },
     { name = "httpx" },
     { name = "import-linter" },
     { name = "mypy" },
@@ -268,6 +269,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "grimp", specifier = ">=3" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "import-linter", specifier = ">=2.16" },
     { name = "mypy", specifier = ">=2.4.1" },

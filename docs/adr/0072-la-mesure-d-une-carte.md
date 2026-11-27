@@ -56,7 +56,7 @@ La suite complète à chaque carte coûterait environ 7 minutes de machine parta
   la console sont absentes, et les comptes de tests excluent les tests lents et l'e2e. Le rapport rapide ne lit ni la couverture, ni
   ESLint, ni le JUnit e2e, même si une suite complète antérieure en a laissé les fichiers. Rien d'autre ne change : un checkout isolé ne
   mesure rien, une étape en échec n'écrit rien, un rapport en échec ne fait rien échouer.
-- **D8** : la mesure finale d'une carte est sa dernière ligne `measured`, prise par `--fast` avant la validation. Elle porte sur `next` à
+- **D8** : la mesure finale d'une carte est sa dernière ligne `measured` avant la validation, rapide ou complète. Elle porte sur `next` à
   la base de la carte, plus la carte, à un rebase près. Aucun test ne tourne après la fusion.
 - **D9** : les 4 semaines d'observation repartent du premier jour mesuré après la fusion de T1. La première mesure rapide se compare à
   une référence prise par la suite complète : ses deltas de tests ne disent rien.
