@@ -218,7 +218,21 @@
       "title": "Réglages",
       "harness": "Harnais",
       "model": "Modèle",
-      "effort": "Effort"
+      "effort": "Effort",
+      "vibeCount": "défauts de Vibe",
+      "vibeDefault": "défaut de Mistral Vibe",
+      "vibeLocked": "Le choix du modèle et de l'effort de Vibe viendra avec la liste de ses modèles.",
+      "noFile": "Cet agent n'a pas de fichier : son modèle et son effort ne se règlent qu'une fois son fichier écrit.",
+      "unreadable": "Son fichier ne se lit pas ({why}) : il se corrige à la main.",
+      "saved": "Enregistré.",
+      "applies": "Vaut pour ses prochaines sessions.",
+      "from": {
+        "instance": "défaut de l'instance",
+        "agent": "fixé pour l'agent",
+        "hand": "écrit à la main, hors liste",
+        "claude": "défaut de Claude Code",
+        "vibe": "défaut de Mistral Vibe"
+      }
     },
     "rail": {
       "persona": "Persona",

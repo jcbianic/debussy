@@ -218,7 +218,21 @@
       "title": "Settings",
       "harness": "Harness",
       "model": "Model",
-      "effort": "Effort"
+      "effort": "Effort",
+      "vibeCount": "Vibe defaults",
+      "vibeDefault": "Mistral Vibe default",
+      "vibeLocked": "Choosing Vibe's model and effort will come with the list of its models.",
+      "noFile": "This agent has no file: its model and effort can be set once its file is written.",
+      "unreadable": "Its file does not read ({why}): fix it by hand.",
+      "saved": "Saved.",
+      "applies": "Applies to its next sessions.",
+      "from": {
+        "instance": "the instance's default",
+        "agent": "set for the agent",
+        "hand": "written by hand, not in the list",
+        "claude": "Claude Code's default",
+        "vibe": "Mistral Vibe's default"
+      }
     },
     "rail": {
       "persona": "Persona",
