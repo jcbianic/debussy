@@ -269,10 +269,11 @@ def checked_harness(harness: str) -> str:
     return harness or "claude"
 
 
-def resumes(harness: str, native: str, has_runs: bool) -> bool:
-    """Whether a run is a resume: the session has run before and its harness can find it again. A harness that gives its own id (Vibe)
+def resumes(harness: str, native: str, launched: bool) -> bool:
+    """Whether a run is a resume: a run of the session reached its harness before (a launch that failed is no birth: Claude Code
+    fails a `--resume` of an id it never saw), and the harness can find it again. A harness that gives its own id (Vibe)
     resumes by it, so a session that never learned it opens a new session of the harness (ADR 0090, D6)."""
-    return has_runs and (harness == "claude" or bool(native))
+    return launched and (harness == "claude" or bool(native))
 
 
 @dataclass(frozen=True)

@@ -890,8 +890,9 @@ class Sessions:
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)
-        resume = d.resumes(s.harness, s.native, bool(runs))
-        if runs and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
+        launched = any(r.pid is not None for r in runs)  # a run that failed to launch never reached its harness: this is a birth
+        resume = d.resumes(s.harness, s.native, launched)
+        if launched and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
             self._act("launch", caller, s.id, run.id, detail=f"pas d'id natif du harnais {s.harness} : session neuve de ce harnais", at=at)
         prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
         return _Launching(
