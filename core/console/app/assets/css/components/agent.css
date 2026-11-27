@@ -365,7 +365,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) { .agent-note[data-flash] { animation: none; } }
 
 /* The harness group: two equal halves, each with its logo; a harness that cannot launch is greyed (card 196, T4b). */
-.agent-set .segmented--harness button { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; }
+.agent-set .segmented--harness button { display: inline-flex; flex: 1 1 0; padding: 8px; font-size: 13.5px; align-items: center; justify-content: center; gap: 6px; }
 .segmented__image { width: 16px; height: 16px; flex: none; }
 .segmented--harness button[disabled] .segmented__image { filter: grayscale(1); opacity: .6; }
 .segmented--harness button[disabled] { cursor: not-allowed; }
