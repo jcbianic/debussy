@@ -6,6 +6,7 @@
 // This is the one write that asks first. After a success the page says what was dropped; on a refusal, why, and that the agent stays put.
 import type { AgentDetail, AgentView } from "../../utils/assignments";
 import { harnessShown } from "../../../../../app/utils/provider.ts";
+import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 
 const props = defineProps<{ agent: AgentView; harnesses: AgentDetail["harnesses"]; busy?: boolean; refused?: string; dropped?: { key: string; value: string }[] }>();
 const emit = defineEmits<{ edit: [change: { harness: string }] }>();
@@ -18,6 +19,8 @@ const options = computed(() => props.harnesses.map((h) => ({
 })));
 const reason = computed(() => props.harnesses.find((h) => h.harness !== current.value && h.why)?.why ?? "");
 
+const KEY: Record<string, MessageKey> = { model: tk("agent.settings.confirm.key.model"), effort: tk("agent.settings.confirm.key.effort") };
+const UNHELD: Record<string, MessageKey> = { pattern: tk("agent.settings.unheld.pattern"), connector: tk("agent.settings.unheld.connector"), relief: tk("agent.settings.unheld.relief") };
 const asked = ref("");   // the harness the confirmation is about, "" when closed
 const root = ref<HTMLElement | null>(null);
 const target = computed(() => props.harnesses.find((h) => h.harness === asked.value));
@@ -31,8 +34,8 @@ const close = () => {
   nextTick(() => root.value?.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.focus());
 };
 const confirm = () => { const harness = asked.value; asked.value = ""; emit("edit", { harness }); };
-const keyName = (k: string) => t(`agent.settings.confirm.key.${k}`);
-const unheldText = (u: { kind: string; name: string }) => t(`agent.settings.unheld.${u.kind}`, { name: u.name });
+const keyName = (k: string) => (KEY[k] ? t(KEY[k]) : k);
+const unheldText = (u: { kind: string; name: string }) => (UNHELD[u.kind] ? t(UNHELD[u.kind]!, { name: u.name }) : u.name);
 const droppedText = computed(() => {
   const d = props.dropped ?? [];
   const harness = name(current.value);
