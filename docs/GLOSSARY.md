@@ -628,3 +628,78 @@ _Avoid_: Check, job
 The machine a running Debussy runs on, as its brick holds it: its **measures** (CPU, memory, swap, disk, each ok, warn or bad) read now,
 and their history. French: *hôte*.
 _Avoid_: Server, node
+
+### Console
+
+**Shell**:
+The console's `app/`: its layout, its frame, its base components, its look, and the deep modules every layer uses to read, act, write,
+bind keys and speak the reader's language and time; it names no brick, but in the layout. French: *coque*.
+_Avoid_: Socle, kernel, core, app
+
+**Layer** (of the console):
+A brick's Nuxt layer, `layers/<brick>/` (the instance and each extension have one too), which reaches another layer through its
+**interface** alone. French: *couche*.
+_Avoid_: Module, feature, plugin
+
+**Interface** (of a layer):
+What another layer may use of it, listed and pinned in `layers/<brick>/interface.json` (ADR 0104): its addresses, and the regions and
+presenters it offers; the rest is its own, even what Nuxt auto-imports. French: *interface*.
+_Avoid_: Surface (a **composer**'s place), API, exports
+
+**Page**:
+A route of a layer: it reads its **address** into identifiers, declares its meta and places its regions and presenters in the **page
+frame**. French: *page*.
+_Avoid_: View, screen, route
+
+**Region**:
+A part of a page that does its work alone (ADR 0104), `<Name>Region.vue` and its composable: identifiers in, it reads, reads again and
+acts, and emits almost nothing. French: *région*.
+_Avoid_: Container, panel, section, island
+
+**Presenter**:
+A component with no effect, props in and events out, at most 20 entries (ADR 0104). French: *présentateur*.
+_Avoid_: Dumb component, view, widget
+
+**Relay**:
+A layer's `use<Brick>Api`: one function per route of its brick, with no rule, called by its layer's composables alone. French: *relais*.
+_Avoid_: Client, service, API
+
+**Read** (of the console):
+What a page or a region asks of the gateway under a key (`usePolledRead`): shared by whoever reads the key, read again when the ledger
+moves (ADR 0087), never while the tab is hidden. French: *lecture*.
+_Avoid_: Fetch, query, subscription, poll
+
+**Act**:
+What the console sends the gateway on a gesture of the Director (`useAct`): its failure said, never retried. French: *acte*.
+_Avoid_: Action, mutation, command
+
+**Command**:
+What the console does on demand, known by its id, its label and its keys (ADR 0031); not a command of the CLI. French: *commande*.
+_Avoid_: Action, hotkey, shortcut (a command's keys)
+
+**Address**:
+A page's URL, written by its layer alone (`cardPath`), which also keeps the page's choices (`?vue=`): with a read, the only state two
+regions share. French: *adresse*.
+_Avoid_: Link, route, path
+
+**Page frame**:
+What the shell gives every page (`<AppPage>`): its width, its header and its **rail** of **folds**, which the page fills and never
+wires. French: *cadre*, *rail*, *pli*.
+_Avoid_: Layout, sidebar, drawer
+
+**Composer**:
+The one field where the Director writes (`<BaseComposer>`); where it sits is its **surface** (ADR 0081). French: *surface d'écriture*.
+_Avoid_: Textarea, input, editor
+
+**Message catalogue**:
+A layer's texts in French and English, each key under its layer's prefix (ADR 0082). French: *catalogue*.
+_Avoid_: Translations, strings
+
+**Pure model**:
+What a layer computes to draw (`utils/`), with no effect and no rule of the domain, one file per concept. French: *modèle pur*.
+_Avoid_: Model alone (a session's), helpers, business logic
+
+**Deep module**:
+A design word, not a part of Debussy: a small interface over much behaviour (AGENTS.md); a brick, a layer and a region are meant to be
+one. French: *module profond*.
+_Avoid_: Module alone (the domain's)
