@@ -599,7 +599,14 @@ def test_a_steward_is_a_party_of_its_own_kind_after_the_missions_and_before_the_
     got = rel.relations(1, "a", "b", True, [boss, kid], stewards=[lander])
     assert [p.kind for p in got.parties] == ["director", "assignment", "assignment", "steward", "other"]
     p = got.parties[3]
-    assert (p.key, p.name, p.post, p.post_name, p.agent, p.role) == ("assignment:9", "Schubert", "stage:landing", "Landing", "lander", "lander")
+    assert (p.key, p.name, p.post, p.post_name, p.agent, p.role) == (
+        "assignment:9",
+        "Schubert",
+        "stage:landing",
+        "Landing",
+        "lander",
+        "lander",
+    )
     assert (p.persona, p.has_face, p.owner, p.depth, p.entered, p.first_at) == ("lander", True, "board:1", 0, 0, "t1")
 
 
@@ -627,7 +634,10 @@ def test_a_steward_run_that_also_read_or_wrote_outside_the_card_is_shared_but_th
             said(5, "t5", "s-card", "s-steward", run="r3"),
             said(6, "t5", "engine:sweep", "s-steward", run="r3"),
         ],
-        sent=[rel.Sent(7, "t7", "s-card", "card", "x", session="s-steward"), rel.Sent(8, "t7", "s-elsewhere", "e", "x", session="s-steward")],
+        sent=[
+            rel.Sent(7, "t7", "s-card", "card", "x", session="s-steward"),
+            rel.Sent(8, "t7", "s-elsewhere", "e", "x", session="s-steward"),
+        ],
     )
     assert rel.steward_runs(lander, {"s-card"}) == {"r1": True, "r2": False, "r3": False, "r4": True}
 
@@ -674,7 +684,7 @@ def test_a_steward_s_runs_and_states_are_its_card_runs_and_the_handler_run_it_se
     [p] = [p for p in got.parties if p.kind == "steward"]
     assert [(r.n, r.by, r.by_name) for r in p.runs] == [(1, "assignment:1", "card-1")]
     assert [(s.at, s.state) for s in p.states] == [("t1", "running"), ("t2", "done")]
-    [h] = [r for r in got.parties[1].runs]
+    [h] = got.parties[1].runs
     assert (h.by, h.by_name) == ("assignment:9", "Schubert")
 
 
@@ -709,13 +719,23 @@ def test_the_reliefs_of_one_post_and_one_agent_make_one_steward_party_and_two_po
     boss = member("assignment:1", "card-1", depth=0, owner="card:1", sessions=["s-card"])
     got = rel.relations(1, "a", "b", True, [boss], stewards=[new, old, other])
     mine = [p for p in got.parties if p.kind == "steward"]
-    assert [(p.key, p.post, p.sessions, len(p.runs)) for p in mine] == [("assignment:9", "stage:landing", 2, 2), ("assignment:11", "stage:review", 1, 1)]
+    assert [(p.key, p.post, p.sessions, len(p.runs)) for p in mine] == [
+        ("assignment:9", "stage:landing", 2, 2),
+        ("assignment:11", "stage:review", 1, 1),
+    ]
 
 
 def test_what_a_steward_exchanged_outside_the_card_makes_no_party_and_no_message():
     lander = steward(
-        received=[said(1, "t1", "s-card", "s-steward", run="r1"), said(2, "t1", "s-elsewhere", "s-steward", run="r1"), said(3, "t1", "director", "s-steward")],
-        sent=[rel.Sent(4, "t1", "s-elsewhere", "e", "x", session="s-steward"), rel.Sent(5, "t1", "s-other-steward", "o", "x", session="s-steward")],
+        received=[
+            said(1, "t1", "s-card", "s-steward", run="r1"),
+            said(2, "t1", "s-elsewhere", "s-steward", run="r1"),
+            said(3, "t1", "director", "s-steward"),
+        ],
+        sent=[
+            rel.Sent(4, "t1", "s-elsewhere", "e", "x", session="s-steward"),
+            rel.Sent(5, "t1", "s-other-steward", "o", "x", session="s-steward"),
+        ],
         runs=[run("r1", "t1", "t2")],
     )
     boss = member("assignment:1", "card-1", depth=0, owner="card:1", sessions=["s-card"])
@@ -784,7 +804,9 @@ def test_a_party_costs_its_sessions_and_their_sub_sessions_and_the_parties_add_u
     world.sessions.sweep()
     got = world.cards.relations(str(card))
     assert [p.cost_usd for p in got.parties if p.kind == "assignment"] == [3.0, 4.0]
-    assert sum(p.cost_usd for p in got.parties if p.kind == "assignment") == world.cards.cost(str(card)).total_usd == 7.0  # the missions add up to it
+    assert (
+        sum(p.cost_usd for p in got.parties if p.kind == "assignment") == world.cards.cost(str(card)).total_usd == 7.0
+    )  # the missions add up to it
 
 
 def test_a_card_of_before_opens_and_its_sub_sessions_are_the_last_entry_of_its_agents_without_agent(world, card):
@@ -849,10 +871,10 @@ def test_the_stage_steward_that_wrote_to_the_handler_is_a_steward_party_with_its
     world.sessions.sweep()
     got = world.cards.relations(str(card))
     [p] = [p for p in got.parties if p.kind == "steward"]
-    assert (p.post, p.post_name, p.agent, p.owner, p.depth) == ("stage:landing", "Atterrissage", "lander", f"board:stewarded", 0)
+    assert (p.post, p.post_name, p.agent, p.owner, p.depth) == ("stage:landing", "Atterrissage", "lander", "board:stewarded", 0)
     assert p.name == world.assignments.get(POST).assignment.role_name and p.runs
     assert not any(m.lateral for m in got.messages) and {m.text for m in got.messages} >= {"Prêt à atterrir ?", "Oui."}
-    assert [(e.a_name, e.b_name) for e in got.exchanges if p.name in (e.a_name, e.b_name)][0][1] == p.name
+    assert next((e.a_name, e.b_name) for e in got.exchanges if p.name in (e.a_name, e.b_name))[1] == p.name
 
 
 def test_a_steward_s_messages_out_of_the_card_s_window_are_not_read(world):
@@ -873,13 +895,16 @@ def test_a_steward_s_messages_out_of_the_card_s_window_are_not_read(world):
     world.sessions.sweep()
     got = world.cards.relations(str(second))
     [p] = [p for p in got.parties if p.kind == "steward"]
-    assert (p.cost_usd, p.board_runs, [r.n for r in p.runs]) == (0.3, 0, [1])  # what it told before the card was born does not share its run
+    assert (p.cost_usd, p.board_runs, [r.n for r in p.runs]) == (
+        0.3,
+        0,
+        [1],
+    )  # what it told before the card was born does not share its run
     assert [m.text for m in got.messages if m.sender_name == p.name] == ["Prêt pour la seconde ?"]
 
 
 def test_a_steward_s_cost_shows_on_its_party_and_stays_out_of_the_card_s_cost(world, landing):
-    boss = f"card-{landing}"
-    me, mine = world.sessions.get(boss).session.id, lander(world)
+    boss, mine = f"card-{landing}", lander(world)
     at(world, "10:02:00")
     say(world, boss, "Prêt ?", mine)
     at(world, "10:03:00")

@@ -3205,7 +3205,9 @@ class Cards:
         stewards = self._stewards(c, words, {x.to for ms in told.values() for x in ms}, heard)
         steward_sessions = {sid for m in stewards for sid in m.sessions}
         members = [
-            replace(m, sent=[x for x in told[m.key] if x.to not in ours and x.to not in steward_sessions])  # to a steward: it is among what it received
+            replace(
+                m, sent=[x for x in told[m.key] if x.to not in ours and x.to not in steward_sessions]
+            )  # to a steward: it is among what it received
             for m in members
         ]
         return members, stewards, ignored, words
@@ -3242,7 +3244,9 @@ class Cards:
                     if x.id is not None and start <= x.at <= end
                 ]
                 sent += [
-                    rel.Sent(x.id, x.at, x.to, x.to_name, x.text, x.preamble, s.id) for x in self._sessions.sent([s.id]) if start <= x.at <= end
+                    rel.Sent(x.id, x.at, x.to, x.to_name, x.text, x.preamble, s.id)
+                    for x in self._sessions.sent([s.id])
+                    if start <= x.at <= end
                 ]
             try:
                 p = self._agents.persona(key)

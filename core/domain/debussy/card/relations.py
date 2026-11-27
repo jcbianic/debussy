@@ -360,7 +360,11 @@ def steward_runs(steward: Member, card: Collection[str]) -> dict[str, bool]:
     card_runs: dict[str, bool] = {}
     for r in steward.runs:
         mine = [(x.sender, True) for x in steward.received if x.run == r.id]
-        mine += [(y.to, False) for y in steward.sent if y.session == r.session and r.started_at <= y.at and (r.ended_at is None or y.at < r.ended_at)]
+        mine += [
+            (y.to, False)
+            for y in steward.sent
+            if y.session == r.session and r.started_at <= y.at and (r.ended_at is None or y.at < r.ended_at)
+        ]
         if any(who in card for who, _ in mine):
             card_runs[r.id] = any(who not in card and who != DIRECTOR and not who.startswith("engine:") for who, _ in mine)
     return card_runs
@@ -384,7 +388,9 @@ def _stewards(given: Sequence[Member], card: Collection[str]) -> tuple[list[Memb
     return out, apart
 
 
-def _steward_party(m: Member, first_at: str, by: Mapping[str, str], names: Mapping[str, str], apart: int, states: list[RelationState]) -> RelationParty:
+def _steward_party(
+    m: Member, first_at: str, by: Mapping[str, str], names: Mapping[str, str], apart: int, states: list[RelationState]
+) -> RelationParty:
     """A steward as a party: a delegation's detail (`_party`), its post and the card runs counted apart."""
     done = {r.session for r in m.runs}
     one = replace(m, sessions=[s for s in m.sessions if s in done])  # the sessions that worked on the card
