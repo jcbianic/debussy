@@ -563,3 +563,11 @@ def test_a_commit_is_asked_of_the_steward_on_the_thread_of_the_file_with_its_pat
     assert thread.role == STEWARD and thread.cwd.endswith("demo")
     asked = prompts(world)[0]
     assert "agents/k7m2qx.toml" in asked and "agent(k7m2qx) : instructions" in asked and "git" not in asked
+
+
+def test_the_instance_steward_s_requests_are_the_own_board_s_cards_when_there_is_one(world, lead):
+    assert [p.requests for p in lead.posts()] != ["deux"]
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
+    lead.reload()
+    assert [p.requests for p in lead.posts()] == ["deux"]

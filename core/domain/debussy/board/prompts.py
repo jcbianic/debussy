@@ -108,7 +108,7 @@ def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = (), requests:
             *_team(d),
             "",
             f"Le board lui-même et son journal : `debussy board show --id {id}`.",
-            *([f"Les requêtes qu'on t'adresse sont les cartes du board `{requests}`."] if requests else []),
+            *([f"Les requêtes qu'on t'adresse sont les cartes du board `{requests}`."] if requests and requests != own else []),
             *_own(own, f"board:{id}"),
         ]
     )

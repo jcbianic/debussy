@@ -425,8 +425,11 @@ class Upkeep:
     # ------------------------------------------------------------------------------------------------------------------ internals
 
     def _requests(self) -> str:
-        """The board of post that holds the Instance Steward's requests, by its `for`; empty when there is none yet."""
+        """The board that holds the Instance Steward's requests: the instance's own board when it has one (ADR 0101), else the board of
+        post whose `for` names it; empty when there is none yet."""
         assert self._boards is not None
+        if own := self._boards.own():
+            return own
         return next((b.id for b in self._boards.list().boards if self._boards.addressee(b.id) == ("instance", "")), "")
 
     def _unclean(self) -> list[ReloadedBoard]:

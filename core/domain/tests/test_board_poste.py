@@ -315,3 +315,53 @@ def test_the_pure_model_reads_ids_as_the_board_does():
     from debussy.board import model
 
     assert (poste.ID.pattern, poste.ID_MAX) == (model.ID.pattern, model.ID_MAX)
+
+
+# ---- an instance with an own board has no board of post (ADR 0101, card 206)
+
+OWN = TWO.replace('name = "Livraison"', 'name = "Auto-amélioration"\nself = true')
+
+
+def posts_of(world):
+    return [b.id for b in world.boards.list().boards if world.boards.addressee(b.id) is not None]
+
+
+def test_with_an_own_board_the_pass_writes_no_file_of_post_and_does_not_make_a_deleted_one_again(world):
+    world.define("moi", OWN)
+    world.define("livraison", TWO)
+    world.boards.sync()
+    assert posts_of(world) == [] and sorted(p.name for p in world.folder.glob("*.toml")) == ["livraison.toml", "moi.toml"]
+    (world.folder / "zz9.toml").write_text(post_file("Courrier", "steward:livraison"))
+    world.boards.sync()
+    (world.folder / "zz9.toml").unlink()
+    world.boards.sync()
+    assert not (world.folder / "zz9.toml").exists()  # a file that went is not written again
+
+
+def test_with_an_own_board_every_request_of_a_post_goes_to_it(world):
+    world.define("moi", OWN)
+    world.define("livraison", TWO)
+    assert [p.requests for p in world.boards.posts() if p.scope == "board:livraison"] == ["moi"]
+
+
+def test_without_an_own_board_nothing_changes(world):
+    world.define("livraison", TWO)
+    assert len(posts_of(world)) == 2
+
+
+def test_a_board_of_post_may_be_deleted_with_an_own_board_and_still_not_without(world):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "zz9.toml").write_text(post_file("Courrier", "steward:livraison"))
+    world.define("livraison", TWO)
+    assert kind_of(lambda: world.boards.delete("zz9", DIRECTOR)) == (Kind.REFUSED, "POSTE")
+    world.define("moi", OWN)
+    world.boards.delete("zz9", DIRECTOR)
+    assert "zz9" not in [b.id for b in world.boards.list().boards]
+
+
+def test_the_first_message_of_a_board_steward_names_the_own_board_once(world):
+    world.define("moi", OWN)
+    world.define("livraison", TWO)
+    world.boards.tell("livraison", "bonjour")
+    first = world.sessions.get("steward-livraison").messages[0].body
+    assert first.count("`moi`") == 1 and "Les requêtes qu'on t'adresse" not in first

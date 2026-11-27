@@ -6,7 +6,8 @@ to tell it apart), and its steward, the agent it owns that watches over it. Its 
 its active definition, the last valid text of its file, the path designated for the **clone** of each of its repositories, its folder
 on this machine (in the instance's runtime when none is designated, made there by whoever works on its cards), its **issue groups**, the issues of its repository on GitHub,
 by their filters, that a card may be armed from (both this machine's, never in the file), and its **journal**, what happened to it,
-each line signed. Boards live in an instance only.
+each line signed. Boards live in an instance only. An instance that has an own board (`self = true`) has no board of post: the requests of its
+posts are the own board's cards (ADR 0101), `sync` writes no file of post and `delete` lets the remaining ones go.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):

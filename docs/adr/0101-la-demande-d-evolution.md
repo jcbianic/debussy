@@ -49,6 +49,9 @@ requêtes de poste de l'ADR 0051 y restent.
 
 **D9. Le board self prend les requêtes des postes** (décidé ici, construit en T5). Une instance qui a un board self n'a plus de boards de
 poste : leurs requêtes vont au board self. Le modèle de poste reste dans le core pour les instances sans board self.
+Construit (T5) : `Boards.sync` n'écrit aucun fichier de poste tant que `own()` existe et n'en refait aucun ; `Boards.delete` ne refuse plus `POSTE` ;
+`posts()`, `_requests_of` et `Upkeep._requests` renvoient `own()` ; le brief d'un Board Steward ne répète pas la ligne des requêtes quand elle nomme
+le board self. La recopie des requêtes ouvertes et le retrait des boards existants sont l'affaire de l'instance (opération), pas du core.
 
 ## Ce qui n'est pas décidé ici
 
