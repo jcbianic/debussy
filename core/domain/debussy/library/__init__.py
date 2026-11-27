@@ -4,6 +4,8 @@ source, a line of the lockfile and the kinds of item an owner declares; it hides
     wire(settings)                  the instance's `Upstream` (no lockfile to write when Debussy runs without an instance)
     Upstream(file, home, fetch=, refresh=); .declare(kind, check=, only=, offered=, looks_for=)    the one upstream and the handle of a kind, `Declared`;
     .offers(ref)                    what a source offers, `{kind: n}`, for the kinds that say how to count it (ADR 0093)
+    Declared.offered(first=, source=); .stale(name, caller); .keep(name, caller)    the items the sources offer (`Offer`: name, source, path, file),
+                                    the line whose source moved, and that line kept at the source's version: once for every kind
     parse_source, is_folder, walkable, Line, FILE, SHORT    the words of a source and of a line pulled (`walkable`: whether a step of a path may be walked)"""
 
 from __future__ import annotations
