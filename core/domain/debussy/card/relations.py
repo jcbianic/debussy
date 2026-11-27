@@ -113,6 +113,8 @@ class Member:
     born_at: str = ""
     post: str = ""  # a steward's: `stage:<state>` or `watch`
     post_name: str = ""
+    whole_received: Sequence[Said] | None = None  # a steward's, beyond the card's window: what decides whether its run is shared
+    whole_sent: Sequence[Sent] | None = None
 
 
 @dataclass(frozen=True)
@@ -359,10 +361,10 @@ def steward_runs(steward: Member, card: Collection[str]) -> dict[str, bool]:
     end). It is shared when it also read or wrote to a session outside the card: the Director and the engine (`engine:*`) never share."""
     card_runs: dict[str, bool] = {}
     for r in steward.runs:
-        mine = [(x.sender, True) for x in steward.received if x.run == r.id]
+        mine = [(x.sender, True) for x in (steward.received if steward.whole_received is None else steward.whole_received) if x.run == r.id]
         mine += [
             (y.to, False)
-            for y in steward.sent
+            for y in (steward.sent if steward.whole_sent is None else steward.whole_sent)
             if y.session == r.session and r.started_at <= y.at and (r.ended_at is None or y.at < r.ended_at)
         ]
         if any(who in card for who, _ in mine):
@@ -373,7 +375,8 @@ def steward_runs(steward: Member, card: Collection[str]) -> dict[str, bool]:
 def _stewards(given: Sequence[Member], card: Collection[str]) -> tuple[list[Member], dict[str, int]]:
     """The stewards as parties: those of one post and one agent make one, under the key and the name of the oldest, its runs its card
     runs (`steward_runs`), its cost those of its card runs that are not shared (an unpriced run is not), and, by key, how many card runs
-    are counted apart (shared or unpriced)."""
+    are counted apart (shared or unpriced). Sharing is decided on all of a steward's messages (`whole_received`, `whole_sent`), the window only cuts
+    those shown."""
     groups: dict[tuple[str, str], list[Member]] = {}
     for m in sorted(given, key=lambda m: (m.born_at, m.key)):
         groups.setdefault((m.post, m.agent), []).append(m)
@@ -502,6 +505,8 @@ def _merge(missions: Sequence[Member], party: Mapping[str, str]) -> Member:
         runs=[r for m in missions for r in m.runs],
         received=[x for m in missions for x in m.received],
         sent=[x for m in missions for x in m.sent],
+        whole_received=None if all(m.whole_received is None for m in missions) else [x for m in missions for x in m.whole_received or m.received],
+        whole_sent=None if all(m.whole_sent is None for m in missions) else [x for m in missions for x in m.whole_sent or m.sent],
     )
 
 

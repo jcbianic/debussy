@@ -877,7 +877,7 @@ def test_the_stage_steward_that_wrote_to_the_handler_is_a_steward_party_with_its
     assert next((e.a_name, e.b_name) for e in got.exchanges if p.name in (e.a_name, e.b_name))[1] == p.name
 
 
-def test_a_steward_s_messages_out_of_the_card_s_window_are_not_read(world):
+def test_a_steward_s_run_shared_with_another_card_out_of_the_window_stays_shared_but_its_messages_are_not_shown(world):
     world.define("stewarded", STEWARDED)
     world.at = "2026-11-08T09:00:00Z"
     first = world.cards.create(NewCard(title="Avant", board="stewarded")).id
@@ -896,10 +896,10 @@ def test_a_steward_s_messages_out_of_the_card_s_window_are_not_read(world):
     got = world.cards.relations(str(second))
     [p] = [p for p in got.parties if p.kind == "steward"]
     assert (p.cost_usd, p.board_runs, [r.n for r in p.runs]) == (
-        0.3,
-        0,
+        0.0,
+        1,
         [1],
-    )  # what it told before the card was born does not share its run
+    )  # the window bounds what is shown, not the sharing: the run also worked for the first card, its cost is not this one's
     assert [m.text for m in got.messages if m.sender_name == p.name] == ["Prêt pour la seconde ?"]
 
 

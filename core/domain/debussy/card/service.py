@@ -3221,8 +3221,8 @@ class Cards:
     ) -> builtins.list[rel.Member]:
         """The stewards of the card's board (a stage's, a task's, the archivist: an assignment of the board whose thread has a post) that
         exchanged with a session of the card: it wrote to one (`heard`: what the missions received) or was written to (`told`: the sessions
-        they sent to). Only the sessions that did are read, `sent` once per session, and what they received and sent is cut to the card's
-        window, from its birth to its end. The Board Steward and the recruits (no post) are no steward here."""
+        they sent to). Only the sessions that did are read, `sent` once per session. What they received and sent is cut to the card's window
+        (its birth to its end) for what is shown; the whole goes in `whole_*`, which decides whether a run is shared. The Board Steward and the recruits (no post) are no steward here."""
         owned = self._agents.owned_by([f"board:{c.board}"])[f"board:{c.board}"]
         posts = {a.key: (a, post) for a in owned.assignments if (post := post_of(a.thread)) is not None}
         spoke = {x.sender for rs in heard.values() for x in rs} | told
@@ -3234,19 +3234,18 @@ class Cards:
         for key in dict.fromkeys(s.owner for s in sessions):
             a, post = posts[key]
             mine = [s for s in sessions if s.owner == key]
-            runs, received, sent = [], [], []
+            runs, received, sent = [], [], []  # the whole of them; the window cuts what is shown below
             for s in mine:
                 got = self._sessions.get(s.id)
                 runs += [rel.Run(r.id, s.id, r.n, r.status, r.started_at, r.ended_at, r.cost_usd) for r in got.runs]
                 received += [
                     rel.Said(x.id, x.at, x.sender, x.sender_name, s.id, x.text, x.preamble, x.run)
                     for x in got.messages
-                    if x.id is not None and start <= x.at <= end
+                    if x.id is not None
                 ]
                 sent += [
                     rel.Sent(x.id, x.at, x.to, x.to_name, x.text, x.preamble, s.id)
                     for x in self._sessions.sent([s.id])
-                    if start <= x.at <= end
                 ]
             try:
                 p = self._agents.persona(key)
@@ -3266,8 +3265,10 @@ class Cards:
                     archived=a.archived,
                     sessions=[s.id for s in mine],
                     runs=runs,
-                    received=received,
-                    sent=sent,
+                    received=[x for x in received if start <= x.at <= end],
+                    sent=[y for y in sent if start <= y.at <= end],
+                    whole_received=received,
+                    whole_sent=sent,
                     born_at=a.born_at,
                     post=post,
                     post_name=words.states.get(state, state) if state else "",
