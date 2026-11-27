@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardPartyCost, cardDeposits, cardArtifactRows, cardArtifactsSummary, cardPartySession } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardPartyCost, cardPartyPost, cardRelationsAria, cardDeposits, cardArtifactRows, cardArtifactsSummary, cardPartySession } from "./cardRelations.ts";
 import type { CardInstrumentRow, CardRelationsRead, CardRelationsRing, CardRingKind } from "./cardRelations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const { deposit, artifact, mission, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR } = relationsFixture;
+const { deposit, artifact, mission, T, party, exchange, message, card, instruments, servers, staircase, stewarded, DIRECTOR } = relationsFixture;
 
 const overlap = (nodes: { x: number; y: number; r: number }[]) => nodes.some((a, i) => nodes.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
 
@@ -741,18 +741,6 @@ test("the session of a party's conversation is the one of its latest run; none f
   assert.equal(cardPartySession(r, "assignment:2"), null);
 });
 
-/** The handler (assignment:1) wrote to Schubert, the lander steward of the board, who answered; one lateral message went to a session of no card. */
-function stewarded(o: object = {}) {
-  const r = card(1);
-  r.parties.push(
-    party("assignment:9", { kind: "steward", name: "Schubert", agent: "lander", role: "lander", persona: "Schubert", owner: "board:42", depth: 0, cost_usd: 0.41, post: "stage:landing", post_name: "landing", board_runs: 1,
-      runs: [{ session: "s9", n: 1, status: "done", started_at: T(2), ended_at: T(15), by: "", by_name: "" }, { session: "s9", n: 2, status: "done", started_at: T(20), ended_at: T(25), by: "", by_name: "" }], ...o }) as never,
-  );
-  r.messages.push(message("m20", "assignment:9", "assignment:1", { at: T(3) }) as never, message("m21", "assignment:1", "assignment:9", { at: T(4) }) as never);
-  r.exchanges.push(exchange("assignment:1", "assignment:9", ["m20", "m21"], 1, 1) as never);
-  return r;
-}
-
 test("a steward whose exchange is not off the handler is drawn on the right, one that is no agent and heard of no signal still is not", () => {
   const r = stewarded();
   assert.deepEqual(cardRelationsAround(r, "assignment:1").right.map((p) => p.key), ["assignment:2", "assignment:9"]);
@@ -783,4 +771,57 @@ test("an exchange with a steward is neither off the handler nor on the frieze's 
   const r = stewarded();
   assert.deepEqual(cardOffHandler(r, "assignment:1"), []);
   assert.equal(cardFrieze(r, ms(59)).marks.some((m) => m.lateral), false);
+});
+
+// ---- card 209 T3: the post tag on a steward's line (variant A)
+
+const edgeOf = (r: CardRelationsRead, key: string, width = 900) => cardRelationsLayout(r, "assignment:1", width, null, FR_TONGUE).edges.find((e) => e.key === key)!;
+
+test("a steward's line carries a post tag « steward · landing » at 0.58 of the line towards its bubble, as wide as its text", () => {
+  const e = edgeOf(stewarded(), "assignment:9");
+  assert.equal(e.lateral, false);
+  assert.deepEqual([e.tag?.kind, e.tag?.text, e.tag?.full], ["post", "steward · landing", "steward · landing"]);
+  assert.ok(Math.abs(e.tag!.x - (e.x1 + 0.58 * (e.x2 - e.x1))) < 0.01 && Math.abs(e.tag!.y - (e.y1 + 0.58 * (e.y2 - e.y1))) < 0.01);
+  assert.equal(e.tag!.w, Math.round("steward · landing".length * 6.1 + 18));
+});
+
+test("a task steward's tag says « steward · tâche »; a post name of more than 18 characters is cut with an ellipsis, the whole name kept in `full`", () => {
+  assert.equal(edgeOf(stewarded({ post: "watch", post_name: "" }), "assignment:9").tag?.text, "steward · tâche");
+  const long = "a-state-of-24-characters";
+  assert.equal(long.length, 24);
+  const e = edgeOf(stewarded({ post_name: long }), "assignment:9");
+  assert.equal(e.tag?.text, "steward · a-state-of-24-cha…");
+  assert.equal(e.tag?.full, `steward · ${long}`);
+  assert.equal(e.tag!.w, Math.round(e.tag!.text.length * 6.1 + 18));
+  assert.equal(edgeOf(stewarded({ post_name: "x".repeat(18) }), "assignment:9").tag?.text, `steward · ${"x".repeat(18)}`, "18 characters still fit");
+});
+
+test("a lateral line to an outside contact keeps its « hors handler » tag, now at 0.58 too; a line with no tag to say has none", () => {
+  const r = card(2);
+  r.parties.push(party("session:x", { kind: "other", name: "x", depth: 0, cost_usd: 0, states: [] }) as never);
+  r.exchanges.push({ ...exchange("session:x", "assignment:1", ["m1"]), lateral: 1 } as never);
+  const e = edgeOf(r, "session:x");
+  assert.deepEqual([e.tag?.kind, e.tag?.text], ["off", "hors handler"]);
+  assert.ok(Math.abs(e.tag!.x - (e.x1 + 0.58 * (e.x2 - e.x1))) < 0.01);
+  assert.equal(e.tag!.w, Math.round("hors handler".length * 6.1 + 18));
+  assert.equal(edgeOf(r, "assignment:2").tag, undefined);
+});
+
+test("a steward is said « steward du board · landing » for a screen reader, and « Schubert · lander » in the legend, with a post pill only when a steward is around", () => {
+  const r = stewarded();
+  assert.match(cardRelationsAria(r, "assignment:1", "assignment:9", FR_TONGUE), /steward du board · landing/);
+  assert.doesNotMatch(cardRelationsAria(r, "assignment:1", "assignment:2", FR_TONGUE), /steward/);
+  const legend = cardRelationsLegend(r, "assignment:1", FR_TONGUE);
+  assert.ok(legend.some((l) => l.label === "Schubert · lander" && !l.post));
+  const pill = legend.filter((l) => l.post);
+  assert.deepEqual(pill.map((l) => l.label), ["steward · poste"]);
+  assert.equal(pill[0]!.hue, legend.find((l) => l.label === "Schubert · lander")!.hue);
+  assert.equal(cardRelationsLegend(card(3), "assignment:1", FR_TONGUE).some((l) => l.post), false);
+  assert.equal(cardRelationsLegend(r, "assignment:2", FR_TONGUE).some((l) => l.post), false, "a steward that is not around the centre is not in its legend");
+});
+
+test("a steward's tooltip line and its aria say what is not counted in the card", () => {
+  assert.equal(cardPartyPost(stewarded(), FR_TONGUE), "steward du board · landing");
+  assert.equal(cardPartyPost(stewarded({ post: "watch", post_name: "" }), FR_TONGUE), "steward du board · tâche");
+  assert.equal(cardPartyPost(card(1).parties[1]!, FR_TONGUE), "");
 });
