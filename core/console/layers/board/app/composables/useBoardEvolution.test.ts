@@ -102,3 +102,16 @@ test("picking a request shows its conversation; leaving goes back to the steward
   assert.equal(result.session.value, "");
   await unmount();
 });
+
+test("what is said to a request's handler goes to its session, with the files", async () => {
+  gateway.on("GET /api/boards", SELF);
+  gateway.on("GET /api/cards", listing(212));
+  gateway.on("POST /api/sessions/s-212/messages", { outcome: "queued" });
+  const open = ref(true);
+  const { result, unmount } = await mountComposable(() => useBoardEvolution(detail(), open));
+  await settle();
+  result.pick(result.requests.value[0]!);
+  assert.equal(await result.say("Et pour la colonne Test ?", []), true);
+  assert.deepEqual(gateway.to("POST /api/sessions/s-212/messages")[0]!.body, { text: "Et pour la colonne Test ?" });
+  await unmount();
+});

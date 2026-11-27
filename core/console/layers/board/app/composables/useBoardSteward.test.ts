@@ -8,7 +8,7 @@ import { useBoardSteward } from "./useBoardSteward.ts";
 startEach(import.meta.url);
 
 /** What was read of the conversation: the Director's persona is read once beside it, and is not the conversation. */
-const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona");
+const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona" && c.path !== "/api/boards");
 
 const session = (status: string, id = "s1") => ({ session: { id, name: "steward-flux", status }, runs: [], messages: [], steps: [] });
 const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
@@ -173,7 +173,7 @@ const detail = { session: { id: "s1", owner: "assignment:1", status: "done" }, r
 test("the Director is drawn with their name and image in the steward's conversation", async () => {
   gateway.on("GET /api/director/persona", director);
   gateway.on("GET /api/sessions/s1", detail);
-  const detailed = ref({ steward: { id: "s1", owner: "assignment:1" }, conversations: [] }) as never;
+  const detailed = ref({ board: { id: "flux" }, steward: { id: "s1", owner: "assignment:1" }, conversations: [] }) as never;
   const { result, unmount } = await mountComposable(() => useBoardSteward(detailed, async () => undefined));
   result.open.value = true;
   await settle();
@@ -202,5 +202,24 @@ test("nothing is asked to retitle when no conversation is shown", async () => {
   const { result, unmount } = await mountComposable(() => useBoardSteward(board([]), noop));
   assert.equal(await result.retitle("x"), true);
   assert.equal(gateway.calls.filter((c) => c.path.endsWith("/annotate")).length, 0);
+  await unmount();
+});
+
+test("a request's handler is shown in the panel's chat in place of the steward's conversation, and picking a conversation brings the steward's back", async () => {
+  gateway.on("GET /api/boards", { boards: [{ id: "sep3ey", is_self: true }], total: 1 });
+  gateway.on("GET /api/cards", { cards: [{ id: 212 }], total: 1, activity: { 212: { handler: "s-212" } }, board_name: "", state_label: "" });
+  gateway.on("GET /api/sessions/s1", session("done"));
+  gateway.on("GET /api/sessions/s-212", session("running", "s-212"));
+  gateway.on("GET /api/sessions/s-212/trace", { runs: [] });
+  const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s1")]), noop));
+  result.open.value = true;
+  await settle();
+  result.evolution.pick(result.evolution.requests.value[0]!);
+  await settle();
+  assert.equal(gateway.to("GET /api/sessions/s-212").length, 1);
+  result.pick("steward-flux");
+  await settle();
+  assert.equal(result.evolution.mode.value, "talk");
+  assert.equal(gateway.to("GET /api/sessions/s1").length >= 2, true);
   await unmount();
 });

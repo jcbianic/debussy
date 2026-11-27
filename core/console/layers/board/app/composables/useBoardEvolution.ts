@@ -8,6 +8,8 @@ export function useBoardEvolution(detail: Ref<{ board: { id: string } } | null |
   const mode = ref<"talk" | "request" | "card">("talk");
   const shown = ref<{ card: number; session: string } | null>(null);
   const asking = useAct();
+  const api = useBoardsApi();
+  const telling = useAct();
   const active = computed(() => open.value && evolution.available.value && !!detail.value);
   const read = usePolledRead(() => `board-evolutions-${detail.value?.board.id ?? ""}`, () => (active.value ? evolution.open(from.value) : Promise.resolve(null)), {
     watch: [active], when: () => active.value,
@@ -19,7 +21,7 @@ export function useBoardEvolution(detail: Ref<{ board: { id: string } } | null |
   /** The request shown has no handler session yet: the board's capacity holds it back. */
   const waiting = computed(() => mode.value === "card" && !!shown.value && !session.value);
   return {
-    available: evolution.available, mode, shown, requests, session, waiting, asking,
+    available: evolution.available, mode, shown, requests, session, waiting, asking, telling,
     activity: computed(() => read.data.value?.activity ?? {}),
     /** A new request is written. */
     begin: () => { mode.value = "request"; },
@@ -27,6 +29,8 @@ export function useBoardEvolution(detail: Ref<{ board: { id: string } } | null |
     leave: () => { mode.value = "talk"; shown.value = null; },
     /** A request of the list: its handler's conversation is shown. */
     pick: (card: { id: number }) => { shown.value = { card: card.id, session: handlerOf(card.id) }; mode.value = "card"; },
+    /** A message said to the handler of the request shown (its session's route); true when it went through. */
+    say: (text: string, files: File[]) => telling.run(async () => { await api.say(session.value, text, await Promise.all(files.map(toUpload))); }),
     /** The request asked: its card is shown with its handler's conversation; true when it went through, a refusal being `asking.failure`. */
     ask: (text: string, files: File[]) => asking.run(async () => {
       const out = await evolution.ask(text, files, from.value);

@@ -890,6 +890,21 @@
       "cwd": "in {cwd}",
       "ready": "ready within {n} s",
       "citedBy": "cited by {by}"
+    },
+    "evolutions": {
+      "label": "Evolutions asked from this board",
+      "title": "Evolutions",
+      "ask": "Ask",
+      "askTitle": "Ask for an evolution: opens a card on the instance's own board",
+      "open": "Open the conversation of card {n}",
+      "none": "No open evolution.",
+      "card": "card {n}",
+      "cardTitle": "Open card {n} on the instance's own board",
+      "waiting": "waiting for a place: its handler will answer here as soon as it has one.",
+      "back": "Back to the conversations",
+      "request": "New evolution",
+      "requestEmpty": "Your message opens a card on the instance's own board. Its handler answers you in this panel.",
+      "reading": "The conversation is being read."
     }
   }
 }

@@ -72,7 +72,19 @@ const answering = useBoardAnswer(() => b.refresh());
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, b.refresh);
 const narrow = useAside().narrow;
-const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(); };
+const evolving = talk.evolution;
+const { boards: instanceBoards } = useBoardList();   // the instance's own board is named in the request's composer (the sidebar reads the same list)
+// A message from the panel goes to the handler of the request shown, or to the steward's conversation chosen.
+const tell = async () => {
+  if (evolving.mode.value === "card") { if (await evolving.say(message.value, files.value)) { message.value = ""; files.value = []; await talk.refresh(); } return; }
+  if (await b.tell(talk.target.value)) await talk.told();
+};
+// A request written in the panel: it opens a card of the instance's own board, and its handler's conversation is shown.
+const ask = async () => { if (await evolving.ask(message.value, files.value)) { message.value = ""; files.value = []; } };
+const evolution = computed(() => ({
+  available: evolving.available.value, mode: evolving.mode.value, requests: evolving.requests.value, activity: evolving.activity.value, shown: evolving.shown.value, waiting: evolving.waiting.value,
+  target: instanceBoards.value.find((x) => x.is_self)?.name ?? "", sessionName: talk.sessionName.value,
+}));
 // Its team (the agents that hold its posts): its steward's pill and the faces that follow it in the header, all of them in the team behind « +N »; each one whose
 // file lets the Director converse with it opens its panel, BoardAgentPanel: what it does, and the conversation the agent's page draws too (SessionTalkPane). The steward's own panel is above.
 const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true, () => data.value?.board.name ?? "");
@@ -209,8 +221,9 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseFold>
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow"
-                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" />
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || evolving.asking.busy.value || evolving.telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || evolving.asking.failure.value || evolving.telling.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow"
+                 :evolution="evolution" @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle"
+                 @ask-evolution="evolving.begin" @pick-evolution="evolving.pick" @asked="ask" @leave="evolving.leave" />
     <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:message="veille.message.value" v-model:files="veille.files.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :run="veille.run.value" :chat="veille.chat.value" :draft="!!veille.message.value.trim()" :now="now"
                        :busy="routining.busy.value || veille.switching.busy.value || veille.relieving.busy.value" :failure="routining.failure.value || veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value" :saying="veille.saying.busy.value" :say-failure="veille.saying.failure.value"
