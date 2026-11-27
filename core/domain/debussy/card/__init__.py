@@ -23,6 +23,7 @@ another brick, an extension):
     cards.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, gate), whatever its search
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
+    cards.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 20 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
@@ -131,6 +132,8 @@ from debussy.card.views import (
     Branch,
     CardActivity,
     CardCost,
+    BoardLine,
+    BoardLines,
     CardCounts,
     CardDetail,
     CardDiff,
@@ -263,6 +266,8 @@ __all__ = [
     "Branch",
     "CardActivity",
     "CardCost",
+    "BoardLine",
+    "BoardLines",
     "CardCounts",
     "CardDetail",
     "CardDiff",

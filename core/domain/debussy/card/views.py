@@ -1247,6 +1247,29 @@ class BoardStats(View):
         )
 
 
+class BoardLine(View):
+    """A working board on one line (card 205): `awaiting` the cards that wait for the Director (the rule of `awaiting`, none on a paused
+    board), `running` those at work (`running`, `handed`), `queued` those the machine holds (`queued`, `unstarted`), `failed` those whose
+    handler failed and no tool is missing (that one is the Director's: `awaiting`), `delivered_7d` the cards that reached a success state
+    within 7 days, archived ones too. `paused`: the board is. `problem`: why its definition no longer reads, and then no figure."""
+
+    board: str
+    board_name: str
+    awaiting: int = 0
+    running: int = 0
+    queued: int = 0
+    failed: int = 0
+    delivered_7d: int = 0
+    paused: bool = False
+    problem: str = ""
+
+
+class BoardLines(View):
+    """A line for each working board, a post's board and the instance's own having none (`Cards.lines`): what the console's Home reads in one call."""
+
+    boards: list[BoardLine] = []
+
+
 class CardCounts(View):
     """How many cards not archived each board has, by state (`{board: {state: count}}`), and how many of them await the Director (`awaiting`, a board with none or paused
     absent): what the console's sidebar draws."""

@@ -24,6 +24,7 @@ GET    /cards/home?session=                      where a session belongs: its ca
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal)
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
+GET    /cards/stats                              every working board on one line (awaiting, running, queued, failed, delivered over 7 days; a post's board and the instance's own have none): the Home's, the ledger alone
 GET    /cards/awaiting?board=                    the cards not archived that await the Director, every board or one, the longest wait first, each board's tally
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
 GET    /cards/board/{board}/issues?group=&fresh= the issues of one of its groups, kept a minute by the module Git, read anew with `fresh` (a read of its own, never polled),
@@ -91,6 +92,7 @@ from debussy.card import (
     ArmableIssues,
     Ask,
     AwaitingCards,
+    BoardLines,
     BoardStats,
     BoardStays,
     CardCost,
@@ -196,6 +198,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
             offset=offset,
             activity=True,
         )
+
+    @r.get("/stats", response_model=BoardLines)  # before `/{id}`
+    def card_lines() -> BoardLines:
+        return bricks().cards.lines()
 
     @r.get("/search", response_model=FoundCards)  # before `/{id}`
     def search_cards(q: str = "", limit: int = Query(8, ge=1, le=50)) -> FoundCards:
