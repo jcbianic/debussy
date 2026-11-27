@@ -36,6 +36,33 @@ const first = (v: AgentQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?
 /** The view the URL asks for; none, or an odd one, is its assignments. */
 export const agentTab = (query: AgentQuery): AgentTab => TABS.find((t) => t === first(query.view)) ?? "assignments";
 
+/** The version open in its Versions view (`?version=`): a whole number from 1; anywhere else, or odd, none (the list). */
+export const agentVersion = (query: AgentQuery): number | null => {
+  const n = /^[1-9]\d*$/.test(first(query.version) ?? "") ? Number(first(query.version)) : null;
+  return agentTab(query) === "versions" ? n : null;
+};
+
+/** Two texts line by line (the longest common run kept): each line `same`, `del` (only before) or `add` (only after), a line removed before the one that replaces it. */
+export const lineDiff = (before: string, after: string): { kind: "same" | "del" | "add"; text: string }[] => {
+  const a = before ? before.split("\n") : [], b = after ? after.split("\n") : [];
+  const lcs = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) lcs[i]![j] = a[i] === b[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+  const out: { kind: "same" | "del" | "add"; text: string }[] = [];
+  let i = 0, j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) { out.push({ kind: "same", text: a[i++]! }); j++; }
+    else if (i < a.length && (j === b.length || lcs[i + 1]![j]! >= lcs[i]![j + 1]!)) out.push({ kind: "del", text: a[i++]! });
+    else out.push({ kind: "add", text: b[j++]! });
+  }
+  return out;
+};
+
+/** What a list of permissions gains and loses from a version to the next (unwritten reads as none). */
+export const listChange = (before: string[] | null | undefined, after: string[] | null | undefined): { added: string[]; removed: string[] } => {
+  const [x, y] = [before ?? [], after ?? []];
+  return { added: y.filter((n) => !x.includes(n)), removed: x.filter((n) => !y.includes(n)) };
+};
+
 /** What goes into the URL: nothing for its assignments, so that an agent has a plain address. */
 export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab === "assignments" ? {} : { view: tab });
 

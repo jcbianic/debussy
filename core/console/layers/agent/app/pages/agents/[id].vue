@@ -5,7 +5,7 @@
 // delegations (given by its assignments, received; each leading to its current session), its versions, its instructions, its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its connectors (the MCP servers it names or receives, their state and last run, from the ledger alone: read with the page; the line to write in its file is copied by `copyLine`; ADR 0098), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then follows what the gateway opens (useAgentLearning). Read once: the gateway reads its file for
 // it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers, for any agent, « En discuter avec le steward » (his discussions about it with the instance's steward) and « Apprendre de ses missions ». It alone reads and acts (useAgent, useAgentLearning, useAgentConversation); the agent/ components only show.
-import { AGENT_COMMANDS, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
+import { AGENT_COMMANDS, agentVersion, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 const copy = useCopyId();
 const owners = useOwners();   // how the shell shows whom a mission works for
@@ -17,6 +17,8 @@ const router = useRouter();
 const id = computed(() => String(route.params.id));
 const tab = computed(() => agentTab(route.query));
 const period = computed(() => costWindow(route.query));
+const version = computed(() => agentVersion(route.query));   // the version open in its Versions view
+const showVersion = (n: number | null) => router.push({ query: { ...agentTabQuery("versions"), ...(n ? { version: String(n) } : {}) } });   // a step of its own: back leads to the list
 const { ready, data, error, refresh: refreshPage } = useAgent(id);
 const instructions = useAgentInstructions(id, refreshPage, () => tab.value === "instructions");
 const { t } = useI18n();
@@ -26,8 +28,9 @@ const showWindow = (w: CostWindow) => { if (leaves()) return router.replace({ qu
 onBeforeRouteLeave(() => leaves());
 const editInstructions = () => { if (tab.value === "instructions" && !instructions.editing.value) void instructions.edit(); };
 const missions = useAgentMissions(id, computed(() => tab.value === "assignments"));
+const versionMissions = useAgentMissions(id, computed(() => tab.value === "versions"), version);
 const delegations = useAgentDelegations(id, computed(() => tab.value === "delegations"));
-const refresh = async () => { await refreshPage(); await Promise.all([missions.reload(), delegations.reload()]); };   // the light answer and the tab open; one not open is read again when it is
+const refresh = async () => { await refreshPage(); await Promise.all([missions.reload(), delegations.reload(), versionMissions.reload()]); };   // the light answer and the tab open; one not open is read again when it is
 const learning = useAgentLearning(id);
 const role = useAgentTitle(id, refresh);
 const editingRole = ref(false);
@@ -53,7 +56,7 @@ const ask = async (text: string, path: string, files: File[]) => { talk.message.
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
 useCrumbName(id, () => data.value?.agent.name);   // the crumb says the agent's name, never its id
 const now = useNow();
-await Promise.all([ready, missions.ready, delegations.ready]);
+await Promise.all([ready, missions.ready, delegations.ready, versionMissions.ready]);
 useCommands(() => agentActs(showTab, () => { learning.open.value = true; }, showWindow, editInstructions));
 const tabs = computed(() =>
   agentTabs(
@@ -97,7 +100,8 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
                          @page="(among, n) => delegations[among].show(n)" @size="(among, n) => delegations[among].resize(n)" @pick="delegations.pick" @clear="delegations.clear" @show="delegations.showSide('')" />
     </template>
     <template v-else-if="tab === 'versions'">
-      <AgentVersions v-if="data.versions.length" :versions="data.versions" />
+      <AgentVersions v-if="data.versions.length" :versions="data.versions" :open="version" :missions="versionMissions.data.value" :error="!!versionMissions.error.value" :owners="owners" :at="versionMissions.at.value"
+                     @open="showVersion" @close="showVersion(null)" @page="versionMissions.show" @size="versionMissions.resize" />
       <BaseEmpty v-else>{{ $t('agent.page.noVersion') }}</BaseEmpty>
     </template>
     <template v-else-if="tab === 'skills'">

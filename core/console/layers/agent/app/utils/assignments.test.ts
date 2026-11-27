@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agentPlace,
-  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, organisationPath, agentTab, agentTabQuery, agentTabs, costBars, costDays, costWindow, costWindowQuery,
+  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, organisationPath, agentTab, agentTabQuery, agentVersion, lineDiff, listChange, agentTabs, costBars, costDays, costWindow, costWindowQuery,
   emptyLearning, toCostsQuery, toLearningRequest,
 } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -16,6 +16,13 @@ test("an agent's page is at its id, escaped", () => {
 test("the agents' page is at /agents, and an agent's page is under it", () => {
   assert.equal(organisationPath(), "/agents");
   assert.ok(agentPath("lead").startsWith(`${organisationPath()}/`));
+});
+
+test("the version open on its Versions view is in the URL, a whole number from 1, else none", () => {
+  assert.equal(agentVersion({ view: "versions", version: "2" }), 2);
+  assert.equal(agentVersion({ view: "versions" }), null);
+  for (const odd of ["0", "-1", "1.5", "x", ""]) assert.equal(agentVersion({ view: "versions", version: odd }), null);
+  assert.equal(agentVersion({ view: "costs", version: "2" }), null);   // another view: nothing is open
 });
 
 test("its view is in the URL: its assignments by default, its instructions or its versions when asked", () => {
@@ -95,4 +102,19 @@ test("the Connecteurs tab warns, for sight and for screen readers, only when som
   assert.equal(tab(2).alert, "2 à régler");
   assert.equal(tab(0).label, "Connecteurs · compte");
   assert.equal(agentTab({ view: "connectors" }), "connectors");
+});
+
+test("the instructions of two versions differ line by line: kept, removed, added", () => {
+  assert.deepEqual(lineDiff("a\nb\nc", "a\nc\nd"), [
+    { kind: "same", text: "a" }, { kind: "del", text: "b" }, { kind: "same", text: "c" }, { kind: "add", text: "d" },
+  ]);
+  assert.deepEqual(lineDiff("", "x"), [{ kind: "add", text: "x" }]);
+  assert.deepEqual(lineDiff("a\nb", "a\nc").map((l) => l.kind), ["same", "del", "add"], "a line replaced reads removed, then added");
+  assert.ok(lineDiff("a\nb", "a\nb").every((l) => l.kind === "same"));
+});
+
+test("a list of permissions changes by what it adds and what it removes; unwritten reads as none", () => {
+  assert.deepEqual(listChange(["tdd", "x"], ["x", "review"]), { added: ["review"], removed: ["tdd"] });
+  assert.deepEqual(listChange(null, ["Read"]), { added: ["Read"], removed: [] });
+  assert.deepEqual(listChange(["a"], ["a"]), { added: [], removed: [] });
 });

@@ -15,8 +15,8 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   agents: () => gateway<AgentListing>("/api/agents"),
   /** One agent, its assignments and its versions: its file is read, so it is read once, never polled. */
   agent: (id: string) => gateway<AgentDetail>(`/api/agents/${encodeURIComponent(id)}`),
-  /** A page of the agent's assignments (`among`: own, given, received; `partner`: only those with that agent, never with `own`), newest first, with how many there are in all: on demand, when its tab is shown. */
-  agentAssignments: (id: string, query: { among: string; limit: number; offset: number; partner?: string }) => gateway<AgentAssignments>(`/api/agents/${encodeURIComponent(id)}/assignments`, { query }),
+  /** A page of the agent's assignments (`among`: own, given, received; `version`: only those born of it, with `own` and `received`; `partner`: only those with that agent, never with `own`), newest first, with how many there are in all: on demand, when its tab is shown. */
+  agentAssignments: (id: string, query: { among: string; limit: number; offset: number; partner?: string; version?: number }) => gateway<AgentAssignments>(`/api/agents/${encodeURIComponent(id)}/assignments`, { query }),
   /** Its delegations by partner, over the whole history, in one read: how many each way and a line per partner, the most delegations first (no session read). */
   agentDelegations: (id: string) => gateway<AgentDelegations>(`/api/agents/${encodeURIComponent(id)}/delegations`),
   /** What a session of the agent costs over a window (`since`, `until`: days; none: its last 30 days): on demand, when its window changes. */

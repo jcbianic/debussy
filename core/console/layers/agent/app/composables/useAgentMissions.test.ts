@@ -79,3 +79,17 @@ test("an unreadable tab says so, and reload reads the page again when shown, els
   assert.equal(gateway.to(route).length, before + 1);
   await unmount();
 });
+
+test("the missions of one version are read under their own key, with the version asked, and not mixed with the agent's own list", async () => {
+  nuxt.route.query = {};
+  gateway.on(route, answer(5) as never);
+  const version = ref<number | null>(2);
+  const { result, unmount } = await mountComposable(() => useAgentMissions(ref("lead"), ref(true), version));
+  await settle();
+  assert.deepEqual(queries().at(-1), { among: "own", limit: 50, offset: 0, version: 2 });
+  version.value = 1;
+  await settle();
+  assert.deepEqual(queries().at(-1), { among: "own", limit: 50, offset: 0, version: 1 });
+  assert.equal(result.data.value?.total, 5);
+  await unmount();
+});

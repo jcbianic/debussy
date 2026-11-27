@@ -330,6 +330,7 @@ class Numbered:
     since: str
     assignments: int
     cost_usd: float
+    words: dict[str, Any]  # what makes it (`_versioned`), read from the agent the first of its assignments kept: instructions, permissions
 
 
 def numbered(lineage: Sequence[tuple[str, str, int, str, float]]) -> list[Numbered]:
@@ -337,9 +338,9 @@ def numbered(lineage: Sequence[tuple[str, str, int, str, float]]) -> list[Number
     the first of each was born): the numbers and the grouping `versions` makes, with no assignment loaded; the newest version first."""
     found: dict[str, list[Any]] = {}
     for agent, args, n, since, cost in lineage:
-        kept = found.setdefault(fingerprint(agent, args), [since, 0, 0.0])
+        kept = found.setdefault(fingerprint(agent, args), [since, 0, 0.0, _versioned(agent, args)])
         kept[0], kept[1], kept[2] = min(kept[0], since), kept[1] + n, kept[2] + cost
-    return [Numbered(i, f, v[0], v[1], v[2]) for i, (f, v) in enumerate(found.items(), 1)][::-1]
+    return [Numbered(i, f, v[0], v[1], v[2], v[3]) for i, (f, v) in enumerate(found.items(), 1)][::-1]
 
 
 def reported(name: str, agent: str, n: int, status: str, result: str) -> str:

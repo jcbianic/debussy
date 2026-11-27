@@ -570,6 +570,36 @@ def test_a_change_of_its_instructions_or_its_permissions_makes_a_version(world, 
     assert [a.version for a in world.assignments.agent_assignments("lead").assignments] == [2, 1]
 
 
+def test_the_missions_of_one_version_are_listed_with_their_own_total(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
+    declare(world, "lead", 'instructions = "Tu mènes, puis tu relis."\n')
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    one = world.assignments.agent_assignments("lead", version=1)
+    two = world.assignments.agent_assignments("lead", version=2)
+    assert ([a.name for a in one.assignments], one.total) == (["lead-9", "lead-7"], 2)
+    assert ([a.name for a in two.assignments], two.total) == (["lead-8"], 1)
+    with pytest.raises(Exception, match="VERSION"):
+        world.assignments.agent_assignments("lead", version=3)
+
+
+def test_a_version_says_its_instructions_and_its_permissions_as_its_missions_kept_them(world):
+    declare(world, "lead", 'instructions = "Tu mènes."\nskills = ["tdd"]\ndisallowed_tools = ["WebFetch"]\n')
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
+    declare(world, "lead", 'instructions = "Tu mènes, puis tu relis."\nallowed_tools = ["Read", "Edit"]\n')
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    declare(world, "lead", 'instructions = "Tu ne mènes plus."\n')  # declared now, no mission yet: no version of it
+    one, two = reversed(world.assignments.agent("lead").versions)
+    assert (one.instructions, one.skills, one.allowed_tools, one.disallowed_tools) == ("Tu mènes.", ["tdd"], None, ["WebFetch"])
+    assert (two.instructions, two.skills, two.allowed_tools, two.disallowed_tools) == (
+        "Tu mènes, puis tu relis.",
+        [],
+        ["Edit", "Read"],
+        None,
+    )
+
+
 def test_the_order_of_a_list_of_permissions_makes_no_version(world):
     declare(world, "lead", 'skills = ["tdd", "pr"]\n')
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))

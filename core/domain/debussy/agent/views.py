@@ -486,6 +486,10 @@ class AgentVersion(View):
     declared: bool  # the agent as the instance declares it now: an assignment born now, that no brick above completes, is of it
     assignments: int
     cost_usd: float
+    instructions: str = ""  # what its missions kept: no instructions is Claude Code as it is
+    skills: list[str] = []
+    allowed_tools: list[str] | None = None  # None: all the tools; the lists are sorted
+    disallowed_tools: list[str] | None = None  # None: none that is never allowed
 
     @classmethod
     def of(cls, v: d.Numbered, declared: str) -> AgentVersion:
@@ -497,6 +501,10 @@ class AgentVersion(View):
             declared=v.fingerprint == declared,
             assignments=v.assignments,
             cost_usd=v.cost_usd,
+            instructions=v.words.get("instructions", ""),
+            skills=v.words.get("skills") or [],
+            allowed_tools=v.words.get("allowed_tools"),
+            disallowed_tools=v.words.get("disallowed_tools"),
         )
 
 

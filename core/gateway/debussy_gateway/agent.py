@@ -234,9 +234,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/agents/{id}/assignments", response_model=AgentAssignments)
     def agent_assignments(
-        id: str, among: str = "own", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0), partner: str = ""
+        id: str,
+        among: str = "own",
+        limit: int = Query(50, ge=0, le=200),
+        offset: int = Query(0, ge=0),
+        partner: str = "",
+        version: int | None = Query(None, ge=1),
     ) -> AgentAssignments:
-        return bricks().assignments.agent_assignments(id, among, limit, offset, partner)
+        return bricks().assignments.agent_assignments(id, among, limit, offset, partner, version)
 
     @r.get("/agents/{id}/delegations", response_model=AgentDelegations)
     def agent_delegations(id: str) -> AgentDelegations:

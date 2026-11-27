@@ -83,6 +83,25 @@
       "range": "{low} to {high}",
       "runs": "{n} run(s)"
     },
+    "version": {
+      "back": "All versions",
+      "fingerprint": "Fingerprint of the instructions and permissions",
+      "born": "born {when}",
+      "missions": "{n} mission(s)",
+      "skills": "Skills",
+      "allowed": "Allowed tools",
+      "disallowed": "Never allowed",
+      "none": "none",
+      "all": "all",
+      "open": "Open v{n}",
+      "made": "Instructions and permissions",
+      "changes": "Changes since v{n}",
+      "changesFirst": "Changes",
+      "delta": "{added} added, {removed} removed",
+      "first": "First version: nothing before it.",
+      "unchanged": "Nothing changed.",
+      "missionsTitle": "Missions born of this version"
+    },
     "col": {
       "agent": "Agent",
       "assignments": "Missions",
