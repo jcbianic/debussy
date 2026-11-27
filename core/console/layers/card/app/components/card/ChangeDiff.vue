@@ -7,8 +7,11 @@
 // are whole; a drag that crosses a hole keeps its last whole one; leaving the diff cancels it. Every listener is on the list: none on `window`.
 // Under the last row of a comment: those already sent, then those queued. The sent comments whose lines are no longer as they were
 // (`outdated`, or a range no longer whole), and the queued ones with no rows, close the file. The head carries the file's « seen » mark; the foot of a file
-// not seen marks it and goes to the next unseen one (`act`), naming it.
-import type { CardDiffAct } from "../../utils/cardDiffMove";
+// not seen marks it and goes to the next unseen one (`act`), naming it. The head sticks under the page's: it says the hunk being read and the file's rank
+// in the order shown (`rank`; its `at` is −1 when the filter hides the file). The hunk being read is the one whose head reached the line under the sticky
+// head (`useReading`, no listener on `window`), lit in the margin and told to the reading (`act`, `{ here }`), which `J` and `K` start from; `focus` is what
+// they ask in return: a row of the file to bring under the head (null: the file's top), each time its `seq` changes.
+import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import type { CardChange, CardReviewComment } from "../../utils/cards";
 const { shortTime } = useFormat();
 const { t } = useI18n();
@@ -16,7 +19,7 @@ const { t } = useI18n();
 const SEEN_KEY = "v";   // the card's `card.diff.seen`, shown on the button
 type Spot = { line: number; side: "new" | "old" };
 type Range = { line: number; end_line: number; side: "new" | "old" };
-const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[]; seen?: boolean; next?: CardChange | null }>();
+const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[]; seen?: boolean; next?: CardChange | null; rank?: { at: number; of: number }; focus?: CardDiffFocus | null }>();
 const emit = defineEmits<{ comment: [c: CardReviewComment]; act: [a: CardDiffAct] }>();
 const start = ref<Spot | null>(null);   // the last « + » pressed: where a shift-click or a drag starts
 const range = ref<Range | null>(null);   // the lines marked: the field is open under the last one, or the drag is on its way
@@ -30,23 +33,42 @@ const endOf = (c: { line: number; end_line?: number | null; side: string }): Spo
 const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.file.rows, c, endOf(c));
 const many = (c: { line: number; end_line?: number | null }) => !!c.end_line && c.end_line > c.line;
 const mine = computed(() => (props.queued ?? []).filter((c) => c.path === props.file.path));
-const rows = computed(() => props.file.rows.map((r, i) => {
+const rows = computed(() => { let heads = -1; return props.file.rows.map((r, i) => {   // `heads`: the hunks met so far, to number them
+  if (r.kind === "hunk") heads++;
   const spot = spotOf(r);
   const ends = (c: { line: number; end_line?: number | null; side: string }) => !!spot && cardSpotKey(endOf(c)) === cardSpotKey(spot);
   const sent = props.file.comments.filter((c) => !c.outdated && whole(c));
   const queued = mine.value.filter(whole);
   return {
-    r, i, spot,
+    r, i, spot, hunk: r.kind === "hunk" ? heads : -1,
     marked: !!range.value && covers(range.value)(spot),
     noted: [...sent, ...queued].some((c) => many(c) && covers(c)(spot)),
     last: !!range.value && !!spot && cardSpotKey(endOf(range.value)) === cardSpotKey(spot),
     sent: sent.filter(ends), queued: queued.filter(ends),
   };
-}));
+}); });
+const hunks = computed(() => props.file.rows.filter((r) => r.kind === "hunk").length);
 const lost = computed(() => mine.value.filter((c) => !whole(c)));
 const old = computed(() => props.file.comments.filter((c) => c.outdated || !whole(c)));
 const label = computed(() => (range.value ? `${props.file.path}:${cardSpanText(range.value, "-")}` : props.file.path));
 const lines = (c: { line: number; end_line?: number | null }) => (many(c) ? t("card.diff.manyLines", { span: cardSpanText(c) }) : t("card.diff.oneLine", { line: c.line }));
+const root = ref<HTMLElement | null>(null);
+const bar = ref<HTMLElement | null>(null);
+/** The line under the page's header and this head, where a hunk's head is when it is being read. */
+const line = () => (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) + (bar.value?.offsetHeight ?? 0);
+const reading = useReading(
+  () => (rows.value, root.value ? [...root.value.querySelectorAll("[data-kind=hunk]")] : []),
+  { line, end: () => root.value?.querySelector(".card-diff__foot, .card-diff__cut") ?? root.value?.querySelector(".diff--rows")?.lastElementChild },
+);
+watch(() => `${reading.value.at}|${reading.value.past}|${reading.value.end}`, () => emit("act", { here: { hunk: reading.value.at, past: reading.value.past, end: reading.value.end } }));
+/** What the reading asked for, once the file it is for is drawn: a row under the head, smoothly within the file, or the file's top when it is above the line. */
+watch(() => props.focus?.seq, async () => {
+  const f = props.focus;
+  if (!f || f.path !== props.file.path || !root.value) return;
+  const el = f.row === null ? root.value : root.value.querySelector(`[data-row="${f.row}"]`);
+  if (!el || (f.row === null && el.getBoundingClientRect().top >= line())) return;
+  el.scrollIntoView({ block: "start", behavior: f.row !== null && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+}, { flush: "post" });
 function single(spot: Spot): Range { return { ...spot, end_line: spot.line }; }
 function close() { range.value = null; start.value = null; draft.value = ""; }
 /** A click on a « + »: the field opens under that line, or closes if it was open on it alone; with shift, the range from the last « + » when it is whole. */
@@ -101,17 +123,19 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
 </script>
 
 <template>
-  <section class="card-diff" data-test="card-diff">
-    <header class="card-diff__head">
+  <section ref="root" class="card-diff" data-test="card-diff">
+    <header ref="bar" class="card-diff__head" data-test="card-diff-head">
       <button type="button" class="card-read" role="checkbox" :aria-checked="!!seen" :title="seen ? t('card.changes.seenUnmark', { name: cardFileName(file.path).name }) : t('card.changes.seenMark', { name: cardFileName(file.path).name })" :aria-label="t('card.changes.seen') + ' : ' + cardFileName(file.path).name" data-test="card-diff-seen" @click="emit('act', { seen: file.path, on: !seen })">
         <UIcon :name="seen ? 'i-lucide-circle-check' : 'i-lucide-circle'" aria-hidden="true" />
       </button>
       <b class="mono">{{ file.path }}</b>
       <span class="num"><i class="card-add">+{{ file.added }}</i> <i class="card-del">−{{ file.removed }}</i></span>
+      <span class="card-diff__hunk num" :title="t('card.diff.hunkHint')" data-test="card-diff-hunk">{{ t("card.diff.hunk", { at: hunks ? reading.at + 1 : "–", of: hunks || "–" }) }}</span>
+      <span v-if="rank" class="card-diff__rank num" :title="t('card.diff.rankHint')" data-test="card-diff-rank">{{ t("card.diff.rank", { at: rank.at < 0 ? "–" : rank.at + 1, of: rank.of }) }}</span>
     </header>
     <div class="diff diff--rows mono" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
       <template v-for="(x, i) in rows" :key="i">
-        <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked || undefined" :data-noted="x.noted || undefined" data-test="card-row">
+        <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked || undefined" :data-noted="x.noted || undefined" :data-current="(x.hunk >= 0 && x.hunk === reading.at) || undefined" data-test="card-row">
           <span class="diff__gut">
             <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
           </span>

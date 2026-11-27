@@ -231,3 +231,12 @@ test("the foot of the diff marks the open file seen and goes on, naming the next
   (find("[data-test=card-diff-seen]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.act, [[{ move: { unseen: true } }], [{ seen: "core/tri.py", on: true }]]);
 });
+
+test("the head of the diff says the open file's rank in the order shown, a dash when the filter hides it", async () => {
+  const contents = (filter: string) => cardDiffContents(CHANGES, [SOURCE], { by: "module", filter, toggled: new Set(), queue: [], seen: () => false });
+  const rank = (m: { find: (s: string) => Element | null }) => m.find("[data-test=card-diff-rank]")!.textContent!.trim();
+  const all = await mount(Changes, { files: CHANGES, sources: [SOURCE], selected: CHANGES[1], reading: { contents: contents(""), by: "module", filter: "" } });
+  assert.equal(rank(all), "2/2");
+  const hidden = await mount(Changes, { files: CHANGES, sources: [SOURCE], selected: CHANGES[1], reading: { contents: contents("tri"), by: "module", filter: "tri" } });
+  assert.equal(rank(hidden), "–/1");
+});

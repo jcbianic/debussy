@@ -1,16 +1,16 @@
 <script setup lang="ts">
 // What a card's branch changed, in two columns: its files stacked on the left by repository, each under its head (`CardChangeRepo`: what was
 // compared, and what is missing), the diff of the open file on the right. Nothing read yet says so, and so does a failed read; a card on no board has
-// no repository to read. The handler holds the open file (`selected`) and how the files are read (`reading`: their groups, the grouping, the filter); this
+// no repository to read. The handler holds the open file (`selected`) and how the files are read (`reading`: their groups, the grouping, the filter, and the row the open file is asked to bring to the screen, `focus`); this
 // draws them, the total, the selector and the filter above, and emits `select`, `act` (what the reading is asked) and `reread`. With no `reading`, the files
 // are grouped by module, unfiltered.
 import type { CardDiffBy, CardDiffContents } from "../../utils/cardDiffContents";
-import type { CardDiffAct } from "../../utils/cardDiffMove";
+import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import type { CardChange, CardDiffSource, CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
 const label = useLabel();
-const props = defineProps<{ reading?: { contents: CardDiffContents; by: CardDiffBy; filter: string }; files: readonly CardChange[] | null; sources?: readonly CardDiffSource[]; selected?: CardChange | null; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean; sendFailure?: string }>();
+const props = defineProps<{ reading?: { contents: CardDiffContents; by: CardDiffBy; filter: string; focus?: CardDiffFocus | null }; files: readonly CardChange[] | null; sources?: readonly CardDiffSource[]; selected?: CardChange | null; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean; sendFailure?: string }>();
 const emit = defineEmits<{ reread: []; select: [key: string]; act: [a: CardDiffAct]; comment: [c: CardReviewComment]; send: []; discard: [index: number]; amend: [index: number, text: string, files: File[]] }>();
 const contents = computed(() => props.reading?.contents ?? cardDiffContents(props.files ?? [], props.sources ?? [], { by: "module", filter: "", toggled: new Set(), queue: props.queue ?? [], seen: () => false }));
 const by = computed(() => props.reading?.by ?? "module");
@@ -19,6 +19,8 @@ const open = computed(() => props.selected ?? contents.value.order[0]?.change ??
 /** The next unseen file after the open one, in the order shown: what the foot of the diff names. */
 const next = computed(() => (open.value ? cardDiffMove(contents.value, { open: open.value }, { unseen: true }).to : null));
 const isSeen = computed(() => !!open.value && contents.value.every.some((e) => e.change === open.value && e.seen));
+/** The open file's rank among those shown (−1: hidden by the filter or folded away), over how many are. */
+const rank = computed(() => ({ at: contents.value.order.findIndex((e) => e.change === open.value), of: contents.value.order.length }));
 const BY_LABEL = { module: tk("card.changes.byModule"), nature: tk("card.changes.byNature"), folder: tk("card.changes.byFolder") };
 const options = computed(() => CARD_DIFF_BY.map((id) => ({ id, label: label(BY_LABEL[id]) })));
 const shut = ref(false);   // under 1100 px the list folds under its head; wider, it is always open
@@ -49,7 +51,7 @@ const lacking = computed(() => (props.sources ?? []).some((x) => x.missing));
         </div>
         <CardChangeQueue :queue="queue ?? []" :sending="sending" :failure="sendFailure" @send="emit('send')" @discard="(i) => emit('discard', i)" @amend="(i, t, f) => emit('amend', i, t, f)" />
       </div>
-      <CardChangeDiff v-if="open" :file="open" :queued="queue" :seen="isSeen" :next="next" @act="(a) => emit('act', a)" @comment="(c) => emit('comment', c)" />
+      <CardChangeDiff v-if="open" :file="open" :queued="queue" :seen="isSeen" :next="next" :rank="rank" :focus="reading?.focus" @act="(a) => emit('act', a)" @comment="(c) => emit('comment', c)" />
       <BaseEmpty v-else-if="lacking">{{ t("card.changes.nothing") }}</BaseEmpty>
     </div>
   </div>

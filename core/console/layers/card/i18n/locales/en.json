@@ -417,6 +417,10 @@
       }
     },
     "diff": {
+      "hunk": "hunk {at}/{of}",
+      "hunkHint": "Hunk being read: ⇧J next, ⇧K previous",
+      "rank": "{at}/{of}",
+      "rankHint": "The file's rank in the order shown: j next, k previous",
       "commentLine": "Comment on line {line}",
       "comment": "Comment on this line",
       "sent": "Sent · {who} · {at}",

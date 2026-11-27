@@ -240,3 +240,74 @@ test("the foot of an unseen file offers « Vu → suivant » or « Vu » when no
   const seen = await mount(ChangeDiff, { file: FILE, seen: true });
   assert.equal(seen.find("[data-test=card-diff-next]"), null);
 });
+
+// The browser's observer, reduced to what the diff asks of it: what it watches and the entries it is told of (the hunks' band, then the end of the file's).
+type Entry = { target: Element; isIntersecting: boolean; boundingClientRect: { top: number } };
+const observers: FakeObserver[] = [];
+class FakeObserver {
+  observed: Element[] = [];
+  notify: (entries: Entry[]) => void;
+  constructor(notify: (entries: Entry[]) => void) { this.notify = notify; observers.push(this); }
+  observe(el: Element) { this.observed.push(el); }
+  disconnect() { /* nothing is kept */ }
+}
+const watching = () => { observers.length = 0; (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver; };
+const unwatching = () => { delete (globalThis as Record<string, unknown>).IntersectionObserver; };
+// rows: 0 hunk, 1 ctx, 2 add, 3 hunk, 4 add, 5 hunk, 6 add
+const HUNKS: CardChange = { ...FILE, rows: [row("hunk", null, null, "@@ -1,2 +1,3 @@"), row("ctx", 1, 1), row("add", null, 2), row("hunk", null, null, "@@ -9,1 +10,2 @@"), row("add", null, 10), row("hunk", null, null, "@@ -20,1 +22,2 @@"), row("add", null, 22)] };
+const at = (target: Element, isIntersecting: boolean, top: number): Entry => ({ target, isIntersecting, boundingClientRect: { top } });
+
+test("the head says the hunk being read and the file's rank in the order shown, and lights the hunk's head as the page scrolls", async () => {
+  watching();
+  try {
+    const { find, findAll, emitted, unmount } = await mount(ChangeDiff, { file: HUNKS, rank: { at: 1, of: 3 } });
+    assert.match(find("[data-test=card-diff-hunk]")!.textContent!, /1\/3/);
+    assert.match(find("[data-test=card-diff-rank]")!.textContent!, /2\/3/);
+    const hunks = findAll("[data-kind=hunk]");
+    assert.deepEqual(observers[0]!.observed, hunks, "the hunks' heads are watched, and nothing else");
+    assert.deepEqual(findAll("[data-current]"), [hunks[0]]);
+    observers[0]!.notify([at(hunks[1]!, true, 80)]);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(find("[data-test=card-diff-hunk]")!.textContent!, /2\/3/);
+    assert.deepEqual(findAll("[data-current]"), [hunks[1]]);
+    assert.deepEqual(emitted.act, [[{ here: { hunk: 1, past: false, end: false } }]]);
+    observers[0]!.notify([at(hunks[1]!, false, -20)]);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(emitted.act!.at(-1), [{ here: { hunk: 1, past: true, end: false } }]);
+    observers[1]!.notify([at(observers[1]!.observed[0]!, true, 600)]);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(emitted.act!.at(-1), [{ here: { hunk: 2, past: false, end: true } }]);
+    unmount();
+  } finally { unwatching(); }
+});
+
+test("a file with no hunk says a dash, and a file the filter hides says its rank is unknown", async () => {
+  const none = await mount(ChangeDiff, { file: { ...FILE, rows: [] }, rank: { at: -1, of: 3 } });
+  assert.match(none.find("[data-test=card-diff-hunk]")!.textContent!, /–/);
+  assert.match(none.find("[data-test=card-diff-rank]")!.textContent!, /–\/3/);
+  assert.deepEqual(none.findAll("[data-current]"), []);
+  none.unmount();
+  const alone = await mount(ChangeDiff, { file: FILE });
+  assert.equal(alone.find("[data-test=card-diff-rank]"), null, "no rank given, none drawn");
+  alone.unmount();
+});
+
+test("the focus brings its row under the head, each time its sequence number changes, and a row of another file nothing", async () => {
+  const brought: Element[] = [];
+  const proto = Element.prototype as unknown as { scrollIntoView?: (o?: unknown) => void };
+  const before = proto.scrollIntoView;
+  proto.scrollIntoView = function (this: Element) { brought.push(this); };
+  try {
+    const { findAll, set, unmount } = await mount(ChangeDiff, { file: HUNKS, focus: null });
+    assert.deepEqual(brought, []);
+    await set({ focus: { path: "core/tri.py", row: 3, seq: 1, flash: null } });
+    assert.deepEqual(brought, [findAll("[data-test=card-row]")[3]]);
+    await set({ focus: { path: "core/tri.py", row: 3, seq: 1, flash: null } });
+    assert.equal(brought.length, 1, "the same sequence number: nothing again");
+    await set({ focus: { path: "core/tri.py", row: 3, seq: 2, flash: null } });
+    assert.equal(brought.length, 2);
+    await set({ focus: { path: "elsewhere.py", row: 0, seq: 3, flash: null } });
+    assert.equal(brought.length, 2);
+    unmount();
+  } finally { proto.scrollIntoView = before; }
+});

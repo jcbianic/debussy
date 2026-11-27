@@ -240,12 +240,13 @@ test("a hunk move goes to the next file's first hunk and the diff is told what t
   read(CHANGES);
   const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
   await tick(0);
-  assert.equal(result.reading.value.focus, null);
+  const focus = () => result.reading.value.focus;
+  assert.equal(focus(), null);
   result.hunk(1);   // one hunk in tri.py: on to notes.md
   assert.equal(result.selected.value?.path, "notes.md");
-  assert.deepEqual(result.reading.value.focus, { path: "notes.md", row: 0, seq: 1, flash: null });
+  assert.deepEqual(focus(), { path: "notes.md", row: 0, seq: 1, flash: null });
   result.hunk(1);   // the last file, the last hunk: nothing moves
   assert.equal(result.selected.value?.path, "notes.md");
-  assert.equal(result.reading.value.focus?.seq, 1);
+  assert.equal(focus()?.seq, 1);
   await unmount();
 });
