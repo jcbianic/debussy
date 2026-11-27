@@ -523,6 +523,30 @@ def test_the_discussion_names_the_instance_s_own_board(world, lead):
     assert "devient une carte du board « Deux » (`deux`)" in first and "pas par toi" in first and "conservatorium" not in first
 
 
+def test_the_discussion_says_to_ask_for_the_evolution_with_card_request_from_the_agent(world, lead):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
+    lead.reload()
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    first = prompts(world)[-1]
+    told = first[first.index("Le Directeur discute avec toi") :].split("\n\n---\n\n")[0]
+    assert "`card request --from agent:lead`" in told and "devient une carte du board « Deux » (`deux`)" in told
+
+
+def test_the_instance_steward_is_told_the_own_board_and_where_to_ask_from_when_there_is_one(world, lead):
+    world.folder.mkdir(parents=True, exist_ok=True)
+    (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
+    lead.reload()
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    first = prompts(world)[-1]
+    assert "Le board de l'instance : `deux`" in first and "debussy card request --from instance" in first.split("Le Directeur discute")[0]
+
+
+def test_the_instance_steward_is_told_no_own_board_when_there_is_none(world, lead):
+    lead.discuss("lead", "Que changer ?", DIRECTOR)
+    assert "Le board de l'instance" not in prompts(world)[-1]
+
+
 def test_without_an_own_board_the_discussion_says_there_is_none(world, lead):
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]

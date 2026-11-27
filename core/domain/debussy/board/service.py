@@ -566,7 +566,7 @@ class Boards:
         if x is not None and x.steward is None:
             raise refused("NO_STEWARD", f"le board {b.id} n'a pas de steward (steward = false dans son fichier) : personne à qui parler")
         name = x.name if x else b.name
-        brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
+        brief = prompts.brief(b.id, x, groups, requests, self.own()) if x else prompts.repair(b.id, problem)
         why = f"{prompts.unreadable(b.id, problem)}\n\n---" if problem else ""
         birth = self._steward_birth(b.id, x, brief, opening_title(text) or clipped_title(f"Steward du board {name}"))
         if (stage := self._stage_of(b.id, caller)) and not conversation and not new:
@@ -739,7 +739,7 @@ class Boards:
             with self._lock:
                 groups = tuple(self._store.groups(b.id))
                 requests = self._requests_of(b.id)
-            brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
+            brief = prompts.brief(b.id, x, groups, requests, self.own()) if x else prompts.repair(b.id, problem)
             return self._steward_birth(b.id, x, brief, (a.current.title if a.current else "") or a.title)  # the title its steward gave it
         post = d.post_of(a.thread) if x is not None else None
         if post is None:
@@ -1292,7 +1292,7 @@ class Boards:
         on its facts. A board whose file its Board Steward still writes is not there yet, and says so; refused when its definition
         no longer reads."""
         id, x = self._active(board)
-        return Rules.of(id, x, self._archive())
+        return Rules.of(id, x, self._archive(), self.own)
 
     def cycles(self, board: str) -> Cycles:
         """The board's cycles, its active definition read once from the ledger alone, as `rules` reads it: what `build.py` hands Card
