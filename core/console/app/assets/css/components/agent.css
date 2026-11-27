@@ -291,3 +291,12 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .mcp-table tr.mcp-leak td:first-child { box-shadow: none; } .mcp-table tr.mcp-leak { box-shadow: inset 3px 0 0 var(--sk-bad); }
   .mcp-cmd { padding-left: 0; }
 }
+
+/* The Réglages fold: a block per setting (a label, what it holds, where it comes from), as the queue's settings. */
+.agent-settings { display: grid; }
+.agent-set { display: grid; gap: 6px; padding: 8px 0; }
+.agent-set:first-child { padding-top: 2px; }
+.agent-set + .agent-set { border-top: 1px dashed var(--sk-line); }
+.agent-set__label { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
+.agent-set__row { display: flex; align-items: center; gap: 8px; margin: 0; }
+.agent-set__source { margin: 0; color: var(--sk-ink3); font-size: 12px; }

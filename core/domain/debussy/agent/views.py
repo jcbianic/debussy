@@ -306,7 +306,7 @@ class AgentView(View):
     description: str = ""  # its few lines, "" when it writes none
     instructions: str = ""
     brief: str = ""  # what its session is told first, before the data of its birth
-    harness: str = "claude"  # the CLI of agent its sessions run on (`identity.HARNESSES`); its file saying none is Claude Code (ADR 0090, D5)
+    harness: str = "claude"  # what its sessions run on (ADR 0090, D5); its file saying none is Claude Code
     model: str = ""
     effort: str = ""
     skills: list[str] = []

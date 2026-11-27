@@ -127,10 +127,6 @@
       "threadHelp": "la ligne de travail à laquelle la session appartient",
       "threadPlaceholder": "facultatif"
     },
-    "harness": {
-      "claude": "Claude Code",
-      "vibe": "Mistral Vibe"
-    },
     "model": {
       "default": "Défaut",
       "fable": "Fable",

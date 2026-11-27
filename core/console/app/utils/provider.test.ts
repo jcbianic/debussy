@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { providerOf } from "./provider.ts";
+import { harnessShown, providerOf } from "./provider.ts";
 import { agentVoice, providerVoice } from "./persona.ts";
 
 test("the provider is read from the start of the model's name", () => {
@@ -21,4 +21,10 @@ test("nobody known speaks as the provider, by its name and its logo; a persona k
   assert.equal(providerVoice("mistral-small").name, "Mistral");
   const v = agentVoice({ id: "lead", name: "Ravel", has_face: false });
   assert.deepEqual(v, { name: "Ravel", face: null });
+});
+
+test("each harness is shown by its label and its logo; an absent one is Claude Code", () => {
+  assert.deepEqual(harnessShown("claude"), { label: "shell.harness.claude", logo: "/providers/claude.svg" });
+  assert.deepEqual(harnessShown("vibe"), { label: "shell.harness.vibe", logo: "/providers/mistral.svg" });
+  assert.deepEqual(harnessShown(undefined), harnessShown("claude"));
 });
