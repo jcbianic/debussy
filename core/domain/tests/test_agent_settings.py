@@ -119,14 +119,16 @@ def full(world, lead):
     return lead
 
 
-def test_switching_to_vibe_removes_model_and_effort_in_the_same_write(world, full):
+def test_switching_to_vibe_removes_model_and_effort_in_the_same_write(world, full, monkeypatch):
     writes: list[str] = []
     real = os.replace
-    os.replace = lambda a, b: (writes.append(Path(b).read_text()), real(a, b))[1]
-    try:
-        edited = world.assignments.edit("lead", AgentEdit(harness="vibe"), DIRECTOR)
-    finally:
-        os.replace = real
+
+    def spy(src, dst):
+        writes.append(Path(src).read_text())
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", spy)
+    edited = world.assignments.edit("lead", AgentEdit(harness="vibe"), DIRECTOR)
     assert len(writes) == 1  # one replace: the file never says vibe and opus
     assert full.read_text() == '# Lead\ninstructions = "Tu mènes."  # keep\nharness = "vibe"\n\n[persona]\nname = "Léa"\n'
     assert [(k.key, k.value) for k in edited.dropped] == [("model", "opus"), ("effort", "xhigh")]
