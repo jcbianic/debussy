@@ -100,9 +100,9 @@ def test_after_a_change_the_next_launch_has_the_new_personality(world):
     world.assignments.cast(a, "farrenc", DIRECTOR)
     world.assignments.tell(AssignmentTell(name="n-1", text="Go.", birth=Birth(role=a, owner="ticket:1", cwd="/w")))
     key = f"assignment:{world.assignments.get('n-1').assignment.id}"
-    assert "Rigoureuse." in world.assignments.terms(key, a).kit.instructions
+    assert "Rigoureuse." in world.assignments.terms(key, a).kit.prompt()
     world.assignments.cast(a, "clara", DIRECTOR)
-    instructions = world.assignments.terms(key, a).kit.instructions
+    instructions = world.assignments.terms(key, a).kit.prompt()
     assert "Vive." in instructions and "Rigoureuse." not in instructions
 
 

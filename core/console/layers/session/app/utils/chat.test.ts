@@ -1,16 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TICKS_AFTER, buildChat, currentRun, ticksShown, isSessionSender, senderSpeaker, runWork, toolIcon, toolName, toolSummary } from "./chat.ts";
-import type { Detail, MessageView, RunView, SessionView, ToolView, Trace, TracedRun } from "./sessions.ts";
+import type { Detail, InForceView, MessageView, RunView, SessionView, ToolView, Trace, TracedRun } from "./sessions.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const session = { id: "81b7ec4a", name: "alpha", status: "running" } as SessionView;
+const session = { id: "81b7ec4a", name: "alpha", status: "running", started_at: "2026-11-08T00:30:00Z" } as SessionView;
 const run = (n: number, o: Partial<RunView> = {}): RunView => ({
-  id: `r${n}`, n, status: "done", started_at: `2026-11-08T0${n}:00:00Z`, ended_at: `2026-11-08T0${n}:05:00Z`, cost_usd: 0.1 * n, turns: n, result: `résultat ${n}`, stop_reason: "", expects: [], missing: [], debussy: "", models: [], ...o,
+  id: `r${n}`, n, status: "done", started_at: `2026-11-08T0${n}:00:00Z`, ended_at: `2026-11-08T0${n}:05:00Z`, cost_usd: 0.1 * n, turns: n, result: `résultat ${n}`, stop_reason: "", expects: [], missing: [], debussy: "", models: [], instructions: "", applied: true, ...o,
 });
 const msg = (body: string, o: Partial<MessageView> = {}): MessageView => ({ id: null, at: "2026-11-08T01:00:00Z", sender: "director", sender_name: "director", body, state: "delivered", run: "", files: [], preamble: "", text: body, ...o });
-const detail = (runs: RunView[], messages: MessageView[]): Detail => ({ session, runs, messages, steps: [] });
+const NOTHING: InForceView = { kept: true, agent: "", run: 1, persona: "", text: "", brief: "" };
+const detail = (runs: RunView[], messages: MessageView[], instructions: InForceView = NOTHING): Detail => ({ session, runs, messages, steps: [], instructions });
 const traced = (runs: TracedRun[]): Trace => ({
   session: session.id, runs, cwd: "", changes: [], skills: [], connectors: [], servers_read: false, access: null, context: null,
 });
@@ -129,4 +130,12 @@ test("the chat carries the session's harness, so the agent without persona is na
   const d = detail([run(1)], []);
   d.session.harness = "vibe";
   assert.equal(buildChat(d, undefined, undefined, undefined, FR_TONGUE).harness, "vibe");
+});
+
+test("a run carries whether its text was applied, and the chat the text in force of the session, as the gateway gave it", () => {
+  const born: InForceView = { kept: true, agent: "lead", run: 1, persona: "Alma", text: "Tu mènes.", brief: "Le 7." };
+  const chat = buildChat(detail([run(1), run(2, { applied: false }), run(3, { applied: null })], [], born), undefined, undefined, undefined, FR_TONGUE);
+  assert.deepEqual(chat.runs.map((r) => r.applied), [true, false, null]);
+  assert.equal(chat.inForce, born);
+  assert.equal(chat.started, session.started_at);
 });

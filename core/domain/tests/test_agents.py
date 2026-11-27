@@ -94,7 +94,8 @@ def test_the_agent_the_instance_declares_is_the_whole_of_what_a_session_is_launc
     assert (s.model, s.effort) == ("sonnet", "low")  # the instance's file says both: nothing completes it
     assert world.agent.launches[-1][0].kit == Kit(
         agent="lead",
-        instructions="Tu t'appelles Ravel.\n\nTu mènes le ticket.",
+        persona="Tu t'appelles Ravel.",
+        instructions="Tu mènes le ticket.",
         denied=("WebFetch",),
         skills=("tdd",),
         model="sonnet",

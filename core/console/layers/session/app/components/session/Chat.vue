@@ -3,6 +3,7 @@
 // one is there): each run (SessionRun), then the messages no run has read yet (SessionQueue). The input is the `footer` slot. Presenter:
 // the read and the acts are the page's.
 import type { Chat } from "../../utils/chat";
+import type { InForceTab } from "../../utils/sessionInForce";
 
 const props = defineProps<{ chat: Chat; session: string; now: number }>();
 const scroller = ref<HTMLElement>();
@@ -23,15 +24,25 @@ function jump(n: number) {
 // Something new (a read of the gateway): it stays stuck to the bottom if it was there, and the current run
 // follows.
 watch(() => props.chat, () => { follow(); void nextTick(onScroll); }, { flush: "post" });
+// The cartouche: open or not, and its tab; the mark of a run that was given a text it did not apply opens it on the Instructions.
+const inForceOpen = ref(false);
+const inForceTab = ref<InForceTab>("instructions");
+const voice = computed(() => agentVoice(props.chat.persona, props.chat.harness));
+const unapplied = computed(() => props.chat.last?.applied === false);
+function showInForce() { inForceTab.value = "instructions"; inForceOpen.value = true; }
 const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length);
 </script>
 
 <template>
   <section class="chat" data-test="thread">
-    <SessionRunNav :runs="chat.runs" :current="current" :now="now" @jump="jump" />
+    <SessionRunNav :runs="chat.runs" :current="current" :now="now" @jump="jump">
+      <template v-if="chat.inForce" #end>
+        <SessionInForce v-model:open="inForceOpen" v-model:tab="inForceTab" :in-force="chat.inForce" :voice="voice" :started="chat.started" :unapplied="unapplied" />
+      </template>
+    </SessionRunNav>
     <div ref="scroller" class="chat__scroll" data-test="chat" @scroll="onScroll">
       <BaseEmpty v-if="empty">{{ $t('session.chat.empty') }}</BaseEmpty>
-      <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" :persona="chat.persona" :harness="chat.harness" :who="chat.who" />
+      <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" :persona="chat.persona" :harness="chat.harness" :who="chat.who" @in-force="showInForce" />
       <SessionQueue :queue="chat.queue" :session="session" :who="chat.who" :waiting="chat.waiting" :persona="chat.persona" :harness="chat.harness" />
     </div>
     <div class="chat__footer">

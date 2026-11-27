@@ -5,11 +5,12 @@ import time
 import pytest
 
 from debussy.board import BoardLimits
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.instance import Instance, debussy_version
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.schema import MIGRATIONS
-from debussy.session import SessionLimits, Tell
+from debussy.session import Kit, LaunchTerms, SessionLimits, Start, Tell
 
 
 def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, world):
@@ -31,6 +32,29 @@ def test_a_run_is_served_with_the_debussy_that_launched_it(client, contract):
     run = client.get("/sessions/alpha").json()["runs"][-1]
     assert run["debussy"].startswith(debussy_version())
     assert "debussy" in contract["components"]["schemas"]["RunView"]["required"]
+
+
+def test_a_session_is_served_with_the_text_in_force_and_a_resume_with_another_text_is_not_applied(client, world):
+    alma = Kit(agent="lead", persona="Tu t'appelles Alma.", instructions="Tu mènes.")
+    bruno = Kit(agent="lead", persona="Tu t'appelles Bruno.", instructions="Tu mènes.")
+    world.sessions._terms = lambda owner, role: LaunchTerms(at=0.7, kit=alma)
+    told = world.sessions.tell(
+        Tell(owner="ticket:7", role="lead", name="s", text="go", start=Start(cwd="/w", instructions="Brief.", kit=alma)), DIRECTOR
+    )
+    world.agent.finish(told.run)
+    world.sessions.sweep()
+    world.sessions._terms = lambda owner, role: LaunchTerms(at=0.7, kit=bruno)
+    world.sessions.tell(Tell(name="s", text="encore"), DIRECTOR)
+    body = client.get("/sessions/s").json()
+    assert [r["applied"] for r in body["runs"]] == [True, False]
+    assert body["instructions"] == {
+        "kept": True,
+        "agent": "lead",
+        "run": 1,
+        "persona": "Tu t'appelles Alma.",
+        "text": "Tu mènes.",
+        "brief": "Brief.",
+    }
 
 
 def test_a_session_is_created_without_a_start_a_name_or_an_effort_and_is_told_by_name_or_id(client):
@@ -94,7 +118,7 @@ def test_the_detail_is_light_and_its_steps_are_asked_for(client, world):
     run = client.post("/sessions", json={"name": "alpha", "text": "salut"}).json()["run"]
     world.agent.say(run, "je lis")
     light = client.get("/sessions/alpha").json()
-    assert set(light) == {"session", "runs", "messages", "steps"} and light["steps"] == []
+    assert set(light) == {"session", "runs", "messages", "steps", "instructions"} and light["steps"] == []
     assert client.get("/sessions/alpha", params={"steps": 20}).json()["steps"] == [{"kind": "say", "text": "je lis"}]
     assert client.get("/sessions/alpha", params={"steps": -1}).status_code == 422
 

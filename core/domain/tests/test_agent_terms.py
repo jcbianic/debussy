@@ -105,9 +105,14 @@ def test_a_launch_takes_the_persona_of_the_day_even_for_a_resumed_assignment(wor
     a = assignments(world)
     (root / "cast.toml").write_text('lead = "a"\n')
     tell(a)
-    assert a.terms("assignment:1", "lead").kit.instructions.startswith("Tu t'appelles Alma.\nCalme.")
+    kit = a.terms("assignment:1", "lead").kit
+    assert (kit.persona, kit.instructions) == ("Tu t'appelles Alma.\nCalme.", "Tu mènes.")
     (root / "cast.toml").write_text('lead = "b"\n')
-    assert a.terms("assignment:1", "lead").kit.instructions.startswith("Tu t'appelles Bruno.\nVif.")
+    kit = a.terms("assignment:1", "lead").kit
+    assert (kit.persona, kit.instructions) == ("Tu t'appelles Bruno.\nVif.", "Tu mènes.")
+    (root / "cast.toml").write_text("")
+    kit = a.terms("assignment:1", "lead").kit
+    assert (kit.persona, kit.instructions) == ("", "Tu mènes.")
     (root / "cast.toml").write_text("")
     assert a.terms("assignment:1", "lead").kit.instructions == "Tu mènes."
     assert [v.number for v in a.agent("lead").versions] == [1]  # the persona is no part of the version

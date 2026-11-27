@@ -224,3 +224,10 @@ poste n'a plus de sens : on ne recrute plus que dans l'équipe, `[board] recruit
 `debussy agent compare`, de `GET /agents/{id}/comparisons`, ni d'onglet. Le travail d'un poste (`PostWork` : ses cartes, leur issue, les
 interventions du Directeur) reste, il sert aux issues d'une page d'agent. Le coût, la durée et les versions d'un agent se lisent toujours par
 agent, sur sa page.
+
+## Amendement de D9 bis (2026-11-27, carte 199)
+
+Remesuré sur Claude Code 2.1.332 : une reprise garde le prompt système de sa naissance, persona comprise (`--append-system-prompt` et
+`-file` ignorés au `--resume` ; un `--resume` d'un id jamais lancé échoue, code 1) ; Vibe : non mesuré (pas de clé dans `<vibe_dir>/.env`),
+tenu comme Claude Code. Session garde par run l'empreinte du texte donné, le texte une fois par empreinte, et dit en vigueur celui de la
+naissance de la session du harnais ; elle ne le relit jamais pour lancer : seul Agent compose ce qui est donné.

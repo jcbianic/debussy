@@ -35,7 +35,8 @@ class Kit(BaseModel):
     """What a session is given to run on, in the words of no harness (ADR 0090, D3): the Agent brick works it out at each launch and
     each harness's adapter translates it. Tools are named as Claude Code names them (D4).
 
-    `agent`: its id. `instructions`: what the agent is, added to the harness's own. `tools`: the only tools it has, None for all (a
+    `agent`: its id. `persona`: who plays the agent, in Agent's words, kept apart so that it can be shown apart; each harness puts it before
+    `instructions` (`prompt`). `instructions`: what the agent is, added to the harness's own. `tools`: the only tools it has, None for all (a
     read-only agent's already folded by Agent). `denied`: the tools it never has, whole ones and patterns (`Bash(rm *)`) together.
     `skills`: the names of its skills, when it is not isolated (None: not said). `folders`: the skills installed on it, by name, each at
     its folder, when it is `isolated` (its own skills alone, the repository's out). `context_file`: the file the Agent brick wrote of the
@@ -44,6 +45,7 @@ class Kit(BaseModel):
     `{}`, strict with no server; the values of the variables are never in it."""
 
     agent: str = ""
+    persona: str = ""
     instructions: str = ""
     tools: tuple[str, ...] | None = None
     denied: tuple[str, ...] = ()
@@ -54,6 +56,10 @@ class Kit(BaseModel):
     model: str = ""
     effort: str = ""
     mcp: dict[str, McpServer] | None = None
+
+    def prompt(self) -> str:
+        """What the harness adds to its own instructions: the persona, then the instructions, a blank line between, empty parts left out."""
+        return "\n\n".join(x for x in (self.persona, self.instructions) if x)
 
 
 class Start(BaseModel):
@@ -181,6 +187,8 @@ class RunView(View):
     missing: list[str] = []  # those its `init` lacked: why the engine failed it
     debussy: str = ""  # the Debussy that launched it, `version` or `version@commit`; "" for a run of before it was kept
     models: list[RunModelView] = []  # its cost by model, the dearest first (`Sessions.get` reads it)
+    instructions: str | None = None  # the fingerprint of the text it was given; "" none; None not kept
+    applied: bool | None = None  # whether the text it was given is the one in force; None when not kept (`Sessions.get` reads it)
 
     @field_validator("expects", "missing", mode="before")
     @classmethod
@@ -438,11 +446,25 @@ class SessionView(View):
         )
 
 
+class InForceView(View):
+    """The text in force for a session, the one its harness session was born with: `kept` false when it was not kept, `agent` the Kit's
+    agent ('' without a Kit), `run` the n of the run that gave it (0 none), its `persona` and `text`, and the `brief` that opened the
+    first message."""
+
+    kept: bool
+    agent: str
+    run: int
+    persona: str
+    text: str
+    brief: str
+
+
 class Detail(View):
     session: SessionView
     runs: list[RunView]
     messages: list[MessageView]
     steps: list[StepView] = []
+    instructions: InForceView
 
 
 class ChangeView(View):

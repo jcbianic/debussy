@@ -192,6 +192,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V20,  # 102. runs.servers and run_servers: what a run said of each MCP server, kept at its end (card 185)
     runtime.SCHEMA_V3,  # 103. instance_mode dropped: the dev mode is gone (ADR 0064 D2, card 190)
     agent.SCHEMA_V14,  # 104. assignments_role: an agent's assignments found by its role, for the delegations counted by partner (card 194)
+    session.SCHEMA_V21,  # 105. runs.instructions, runs.resumed and instructions: the text each run was given, kept once by fingerprint, and whether it resumed (card 199)
 )
 
 

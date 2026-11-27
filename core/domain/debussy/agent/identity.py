@@ -151,15 +151,16 @@ class Agent:
         None  # the former block `[persona]` alone, None when the file has none: who plays it is `cast.toml`'s (ADR 0096)
     )
 
-    def prompt(self, persona: Persona | None = None) -> str:
-        """What is added to the harness's own instructions (the kit's `instructions`): who plays the agent (`persona`: the persona of the
-        day, which the file never says), then its instructions. Without a persona, neither « Tu t'appelles » nor a personality."""
+    def persona_text(self, persona: Persona | None = None) -> str:
+        """Who plays the agent at this launch (`persona`, the persona of the day, which the file never says): « Tu t'appelles … » then its
+        personality; empty without a persona. The kit's `persona`, apart from its `instructions`."""
         p = persona
-        lines = [
-            *([f"Tu t'appelles {p.name}."] if p is not None and p.name else []),
-            *([p.personality.strip()] if p is not None and p.personality else []),
-        ]
-        return "\n\n".join(x for x in ("\n".join(lines), (self.instructions or "").strip()) if x)
+        return "\n".join(
+            [
+                *([f"Tu t'appelles {p.name}."] if p is not None and p.name else []),
+                *([p.personality.strip()] if p is not None and p.personality else []),
+            ]
+        )
 
     def kept(self) -> str:
         """The agent as JSON: what an assignment keeps of the agent it was born of, to read its version again (`model.fingerprint`) and what
@@ -224,7 +225,8 @@ class Agent:
             denied = (*denied, *WRITERS)
         return Kit(
             agent=self.id,
-            instructions=self.prompt(persona),
+            persona=self.persona_text(persona),
+            instructions=(self.instructions or "").strip(),
             tools=tools,
             denied=tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied))),
             skills=self.skills,

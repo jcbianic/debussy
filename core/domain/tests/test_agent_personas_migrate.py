@@ -84,7 +84,7 @@ def seen(world, id):
         listed.face,
         listed.title,
         listed.description,
-        terms.kit.instructions,
+        terms.kit.prompt(),
     )
 
 

@@ -461,7 +461,7 @@ def test_the_steward_is_the_agent_the_board_names_as_the_instance_declares_it_an
     world.boards.tell("b", "Où en est-on ?")
     s = world.sessions.get("steward-b")
     kit = world.agent.launches[-1][0].kit
-    assert (s.session.role, s.session.model) == ("chef", "haiku") and kit.instructions == "Tu t'appelles Ravel.\n\nTu diriges."
+    assert (s.session.role, s.session.model) == ("chef", "haiku") and kit.prompt() == "Tu t'appelles Ravel.\n\nTu diriges."
     assert s.messages[0].body.startswith("Regarde les cartes.\n\n## Le board")
     assert world.boards.get("b").steward.id == s.session.id and world.boards.tell("b", "Et ensuite ?").session == s.session.id
 

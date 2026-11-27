@@ -7,7 +7,7 @@ import Run from "./Run.vue";
 
 const asked = { id: 1, at: "2026-11-08T14:29:00Z", sender: "director", sender_name: "director", body: "Vas-y.", state: "delivered" as const, run: "r2", files: [], preamble: "", text: "Vas-y." };
 const run = (more: Partial<ChatRun> = {}): ChatRun => ({
-  n: 2, id: "r2", status: "done", live: false, failed: false, start: "2026-11-08T14:29:00Z", end: "2026-11-08T14:31:00Z", cost: 0.64, models: [], debussy: "0.2.0-nightly.3@acf5069", turns: 14,
+  n: 2, id: "r2", applied: true, status: "done", live: false, failed: false, start: "2026-11-08T14:29:00Z", end: "2026-11-08T14:31:00Z", cost: 0.64, models: [], debussy: "0.2.0-nightly.3@acf5069", turns: 14,
   asked: [asked], steps: [{ say: "je lis", tool: null }], result: "C'est **fait**.", ...more,
 });
 const now = Date.parse("2026-11-08T15:00:00Z");
@@ -105,10 +105,17 @@ test("what its start put before the text is folded above the bubble, on its side
   const told = { ...asked, body: "Tu relis.\n\n---\n\nVas-y.", preamble: "Tu relis.\nEt tu dis.", text: "Vas-y." };
   const { find } = await mount(Run, { session: "s", run: run({ asked: [told] }), now });
   const fold = find(".chat__said .persona__body > details[data-test=preamble]");
-  assert.match(fold?.querySelector("summary")?.textContent ?? "", /Instructions système · 2 lignes/);
+  assert.match(fold?.querySelector("summary")?.textContent ?? "", /Brief · 2 lignes/);
   assert.equal(fold?.hasAttribute("open"), false);
   assert.equal(fold?.querySelector(".chat__preamble-text")?.textContent, "Tu relis.\nEt tu dis.");
   assert.equal(find(".chat__said [data-test=bubble]")?.textContent, "Vas-y.");
+});
+
+test("a message reduced to its brief draws the fold and no empty bubble", async () => {
+  const told = { ...asked, body: "Tu relis.", preamble: "Tu relis.", text: "", files: [] };
+  const { find } = await mount(Run, { session: "s", run: run({ asked: [told] }), now });
+  assert.ok(find(".chat__said details[data-test=preamble]"));
+  assert.equal(find(".chat__said [data-test=bubble]"), null);
 });
 
 test("a message with no preamble draws no fold", async () => {
@@ -140,4 +147,18 @@ test("a run says which Debussy launched it, « inconnu » for a run of before it
   assert.equal(known.find("[data-test=run-debussy]")?.textContent, "0.2.0-nightly.3@acf5069");
   const old = await mount(Run, { session: "s", run: run({ debussy: "" }), now });
   assert.equal(old.find("[data-test=run-debussy]")?.textContent, "inconnu");
+});
+
+test("the mark « donné, pas appliqué » is on a run whose text was not applied, and only there: not on true, not on null", async () => {
+  const unapplied = await mount(Run, { session: "s", run: run({ applied: false }), now });
+  const mark = unapplied.find("[data-test=run-unapplied]");
+  assert.equal(mark?.textContent?.trim(), "donné, pas appliqué");
+  assert.equal(mark?.getAttribute("title"), "Run repris : un autre texte a été donné, la session garde celui de sa naissance. Il prendra effet à la prochaine relève.");
+  for (const applied of [true, null]) assert.equal((await mount(Run, { session: "s", run: run({ applied }), now })).find("[data-test=run-unapplied]"), null);
+});
+
+test("a click on the mark says so, for the conversation to open the text in force on its Instructions tab", async () => {
+  const { find, emitted } = await mount(Run, { session: "s", run: run({ applied: false }), now });
+  (find("[data-test=run-unapplied]") as HTMLButtonElement).click();
+  assert.equal(emitted["in-force"]?.length, 1);
 });

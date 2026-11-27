@@ -88,6 +88,7 @@ from debussy.session.views import (
     Detail,
     Ended,
     FamilyCostView,
+    InForceView,
     Kit,
     LaunchTerms,
     Listing,
@@ -344,6 +345,9 @@ class Sessions:
             served = self._store.served(r.id for r in runs)
             messages = self._store.messages(x.entry.id)
             named = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
+            shown = d.in_force(runs, x.entry.harness)
+            given = shown[-1] if shown else d.NOT_KEPT
+            persona, text = self._store.instructions(given.digest)
         names = self._read(named)
         seen: list[StepView] = []
         if steps and runs:
@@ -353,12 +357,23 @@ class Sessions:
             session=self._labelled([SessionView.of(x)])[0],
             runs=[
                 RunView.model_validate(r).model_copy(
-                    update={"models": [RunModelView.model_validate(m) for m in d.run_costs(r, served.get(r.id, ()), x.entry.model)]}
+                    update={
+                        "models": [RunModelView.model_validate(m) for m in d.run_costs(r, served.get(r.id, ()), x.entry.model)],
+                        "applied": f.applied,
+                    }
                 )
-                for r in runs
+                for r, f in zip(runs, shown, strict=True)
             ],
             messages=[MessageView.of(m, names) for m in messages],
             steps=seen,
+            instructions=InForceView(
+                kept=given.digest is not None,
+                agent=Kit.model_validate_json(x.entry.kit).agent if x.entry.kit else "",
+                run=given.run,
+                persona=persona,
+                text=text,
+                brief=MessageView.of(messages[0], names).preamble if messages else "",
+            ),
         )
 
     def attachment(self, key: str, name: str) -> Path:
@@ -762,9 +777,7 @@ class Sessions:
             s = self._succeed(s, terms, caller, at)
             created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
-        self._store.add_message(
-            Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions) if req.text.strip() else 0)
-        )
+        self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions)))
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
@@ -844,8 +857,9 @@ class Sessions:
         self._store.save_session(n)
         self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
         self._carry_title(s, n, at)
-        first = d.SEPARATOR.join(x for x in (r.instructions.strip(), d.succession_note(s, runs[-1] if runs else None)) if x)
-        self._store.add_message(Message(n.id, at, first, by=caller))
+        brief = r.instructions.strip()
+        first = d.SEPARATOR.join(x for x in (brief, d.succession_note(s, runs[-1] if runs else None)) if x)
+        self._store.add_message(Message(n.id, at, first, by=caller, lead=len(brief)))
         for m in pending:
             body = d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names])
             self._store.add_message(Message(n.id, m.at, body, by=m.by))
@@ -887,11 +901,16 @@ class Sessions:
             debussy=_launcher(),
             servers="" if kit is None or kit.mcp is None else json.dumps(list(kit.mcp)),
         )
+        launched = any(r.pid is not None for r in runs)  # a run that failed to launch never reached its harness: this is a birth
+        resume = d.resumes(s.harness, s.native, launched)
+        given = kit.prompt() if kit is not None else "" if not s.launch_args else None  # None: launched by `args`, not kept
+        run = replace(run, instructions=None if given is None else d.digest(given), resumed=resume)
+        if kit is not None and given:
+            self._store.keep_instructions(d.digest(given), kit.persona, kit.instructions)
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)
-        resume = d.resumes(s.harness, s.native, bool(runs))
-        if runs and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
+        if launched and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
             self._act("launch", caller, s.id, run.id, detail=f"pas d'id natif du harnais {s.harness} : session neuve de ce harnais", at=at)
         prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
         return _Launching(

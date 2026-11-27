@@ -35,7 +35,7 @@ onMounted(reveal);
           <span v-if="i.wait" class="linkpanel__wait" :data-pending="i.pending || undefined">{{ i.wait }}</span>
         </div>
         <div v-if="i.brief" class="linkpanel__brief" data-test="link-brief"><b>{{ i.brief.label }}</b>{{ i.brief.text }}</div>
-        <div class="linkpanel__body" data-test="link-body">{{ i.body }}</div>
+        <div v-if="i.body" class="linkpanel__body" data-test="link-body">{{ i.body }}</div>
       </li>
     </ol>
   </aside>

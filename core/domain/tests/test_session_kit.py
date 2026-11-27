@@ -67,3 +67,14 @@ def test_a_kit_is_kept_whole_in_the_ledger_and_read_back_the_same(world):
     told = tell(world, kit=Kit(agent="lead", tools=(), skills=(), folders={"tdd": "/s/tdd"}, isolated=True, context_file="/c.md"))
     stored = Kit.model_validate_json(world.ledger.db.execute("SELECT kit FROM sessions WHERE id = ?", (told.session,)).fetchone()[0])
     assert stored.tools == () and stored.skills == () and stored.folders == {"tdd": "/s/tdd"} and stored.isolated
+
+
+def test_the_kit_joins_its_persona_and_its_instructions_for_the_harness():
+    from debussy.session import Kit
+
+    assert Kit(persona="P", instructions="I").prompt() == "P\n\nI"
+    assert Kit(persona="P").prompt() == "P" and Kit(instructions="I").prompt() == "I" and Kit().prompt() == ""
+    old = Kit.model_validate_json(
+        '{"agent": "lead", "instructions": "Tu t\'appelles Alma.\\n\\nTu mènes."}'
+    )  # a Kit kept before the persona was apart
+    assert old.persona == "" and old.prompt() == "Tu t'appelles Alma.\n\nTu mènes."

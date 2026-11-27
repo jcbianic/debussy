@@ -59,7 +59,7 @@
 /* SessionChat: the conversation. The area scrolls between the run navigation and the input. A run (SessionRun) is held by a line on
    its left (its tint: going, failed; dashed: the run to come, SessionQueue), its label stuck at the top with a dot on the line. The marker (chat__anchor) serves
    the navigation and does not move: a run is not positioned, so the marker's offset is the area's. */
-.chat { position: relative; display: flex; flex-direction: column; height: calc(100dvh - 190px); min-height: 420px; min-width: 0; }
+.chat { container: chat / inline-size; position: relative; display: flex; flex-direction: column; height: calc(100dvh - 190px); min-height: 420px; min-width: 0; }
 .chat__scroll { position: relative; flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 4px 6px 12px 0; }
 .chat__run { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 4px 6px; padding: 0 0 8px 20px; border-left: 2px solid var(--sk-line2); }
 .chat__run[data-state="live"] { border-left-color: var(--sk-accent); }
@@ -297,3 +297,54 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 .inspect .chat { flex: 1; min-height: 0; }
 [data-enterable] { cursor: pointer; }
 [data-enterable]:hover .seq__head-box { stroke: var(--sk-ink2); }
+
+/* The mark of a run that was given a text it did not apply: dashed, in the label, which opens the cartouche. */
+.chat__unapplied { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-round); background: none; color: var(--sk-ink3); font: inherit; cursor: pointer; }
+.chat__unapplied:hover { color: var(--sk-ink); border-color: var(--sk-ink3); }
+.chat__unapplied:focus-visible, .inforce__chip:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+
+/* SessionInForce: the cartouche at the end of the run bar. Folded, a chip; unfolded, a sheet under the bar (as the list of runs), a bottom sheet in a narrow panel. */
+.inforce { display: contents; }
+.inforce__chip { display: inline-flex; align-items: center; gap: 2px; flex: none; height: 30px; margin-left: auto; padding: 0 6px 0 4px; border: 1px solid var(--sk-line); border-radius: var(--sk-round); background: var(--sk-surface); color: var(--sk-ink2); font: 12px var(--sk-font-mono); white-space: nowrap; cursor: pointer; }
+.inforce__chip:hover { border-color: var(--sk-line2); color: var(--sk-ink); }
+.inforce__chip[aria-expanded="true"] { border-color: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 18%, transparent); }
+.inforce__chip[aria-disabled="true"] { cursor: default; opacity: .75; }
+.inforce__chip[aria-disabled="true"]:hover { border-color: var(--sk-line); color: var(--sk-ink2); }
+.inforce__chip .persona__face { margin-right: 4px; width: 20px; height: 20px; font-size: 10px; }
+.inforce__face[data-bare] { border-style: dashed; color: var(--sk-ink3); }
+.inforce__who { margin-right: 6px; color: var(--sk-ink); font: 600 12.5px var(--sk-font-ui); }
+.inforce__bit { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 5px; }
+.inforce__who + .inforce__bit, .inforce__bit + .inforce__bit { border-left: 1px solid var(--sk-line); }
+.inforce__bit[data-tone="muted"] { color: var(--sk-ink3); }
+.inforce__bit[data-tone="warn"] { color: var(--sk-warn); font-weight: 600; }
+.inforce__chev { margin-left: 2px; color: var(--sk-ink3); transition: transform .15s; }
+.inforce__chip[aria-expanded="true"] .inforce__chev { transform: rotate(180deg); }
+.inforce__scrim { display: none; }
+.inforce__panel { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); display: flex; flex-direction: column; max-height: min(68vh, 560px); border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: 0 18px 44px -12px var(--sk-shadow); overflow: hidden; }
+.inforce__panel:focus-visible { outline: none; }
+.inforce__head { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px 14px; }
+.inforce__head h3 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
+.inforce__close { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); cursor: pointer; }
+.inforce__close:hover { background: var(--sk-sunk); color: var(--sk-ink); }
+.inforce__alert { flex: none; display: flex; align-items: flex-start; gap: 10px; margin: 0 12px 10px; padding: 9px 12px; border: 1px solid color-mix(in oklab, var(--sk-warn) 45%, var(--sk-line)); border-left: 4px solid var(--sk-warn); border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-warn) 9%, transparent); font-size: 12.5px; color: var(--sk-ink); }
+.inforce__alert .icon-m { flex: none; margin-top: 1px; color: var(--sk-warn); }
+.inforce__tabs { flex: none; align-self: flex-start; margin: 0 12px 10px; }
+.inforce__body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 14px; border-top: 1px solid var(--sk-line); background: var(--sk-surface); }
+.inforce__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--sk-ink3); font-size: 12px; }
+.inforce__bar > span { flex: 1; min-width: 12ch; }
+.inforce__copy { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.inforce__copy:hover { border-color: var(--sk-ink3); }
+.inforce__copy[data-done] { color: var(--sk-ok); border-color: currentColor; }
+.inforce__text { margin: 0; max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.55 var(--sk-font-ui); color: var(--sk-ink); }
+.inforce__empty { display: flex; gap: 10px; max-width: 62ch; margin: 0; padding: 14px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); font-size: 13px; }
+@container chat (max-width: 560px) {
+  .runnav { position: static; }   /* positioned, it would hold the sheet under the bar: the sheet is the chat's */
+  .runnav__ticks { display: none; }
+  .inforce__who, .inforce__word { display: none; }
+  .inforce__panel { top: auto; bottom: 0; max-height: 86%; border-bottom: 0; border-radius: 22px 22px 0 0; }
+  .inforce__panel::before { content: ""; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: var(--sk-line2); }
+  .inforce__scrim { display: block; position: absolute; inset: 0; z-index: 25; background: var(--sk-scrim); }
+  .inforce__bar > span { flex-basis: 100%; }
+}
+@container chat (max-width: 380px) { .inforce__chip .persona__face { display: none; } }
+@media (prefers-reduced-motion: reduce) { .inforce__chev { transition: none; } }

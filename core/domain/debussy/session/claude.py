@@ -176,7 +176,12 @@ class ClaudeLocal:
 
         A kit that says its MCP servers (`kit.mcp`, even none) passes a config file of them and `--strict-mcp-config`: the account's
         connectors are left out (measured). A restricted agent gains `mcp__<server>` for each server given of which it names no
-        tool already: a restriction written tool by tool is never widened."""
+        tool already: a restriction written tool by tool is never widened.
+
+        At `--resume` the instructions are not applied (measured on Claude Code 2.1.332, a session born under `--append-system-prompt
+        "Tu t'appelles Alma."`, resumed under "Bruno", with the option and with `-file`: it answers "Alma." both times): a resumed session
+        keeps the system prompt of its birth, persona included. A `--resume` of an id never launched fails (exit 1, "No conversation found
+        with session ID: …")."""
         never = tuple(t for t in kit.denied if "(" not in t) or None
         scoped = [f"--disallowedTools={t}" for t in kit.denied if "(" in t]
         tools = kit.tools
@@ -200,8 +205,8 @@ class ClaudeLocal:
             args += ["--agents", json.dumps({kit.agent: agent}, ensure_ascii=False), "--agent", kit.agent]
         if kit.mcp is not None:
             args += ["--mcp-config", str(self._servers(kit.mcp)), "--strict-mcp-config"]
-        if kit.instructions:
-            args += ["--append-system-prompt", kit.instructions]
+        if kit.prompt():
+            args += ["--append-system-prompt", kit.prompt()]
         if kit.isolated:
             args += ["--setting-sources", ""]
             if hooks := self._hooks():

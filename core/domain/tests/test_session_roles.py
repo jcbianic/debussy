@@ -46,7 +46,7 @@ def test_the_view_shows_the_instructions_apart_from_the_text_and_the_body_is_wha
 def test_the_instructions_alone_are_the_text_with_no_preamble(world):
     tell(world, "", name="review-12", start=Start(cwd="/w", instructions="Tu relis."))
     [m] = world.sessions.get("review-12").messages
-    assert (m.preamble, m.text) == ("", "Tu relis.")  # nothing was written by anyone: nothing to set apart
+    assert (m.preamble, m.text) == ("Tu relis.", "")  # the brief is always the preamble (199-3): no text, no bubble
 
 
 def test_a_second_tell_goes_to_the_holder_and_its_start_options_are_ignored(world):
