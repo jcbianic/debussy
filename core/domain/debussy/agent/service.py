@@ -85,11 +85,13 @@ from debussy.agent.views import (
     AgentCreated,
     AgentDelegations,
     AgentDetail,
+    AgentEdit,
     AgentLink,
     AgentListing,
     AgentMerge,
     AgentPersona,
     AgentPost,
+    AgentSettings,
     AgentRecruit,
     AgentVersion,
     AgentView,
@@ -815,6 +817,27 @@ class Assignments:
         self._folder.write(id, {"title": title, "description": description})
         return next(a for a in self.agents().agents if a.id == id)
 
+    def edit(self, id: str, req: AgentEdit, caller: Caller) -> AgentView:
+        """The Director sets the model and the effort of the agent `id` in its file (`Folder.write`), a field left out untouched, an empty one
+        removing its key (« the default »), the rest of the file as it was; no version is made. DIRECTOR for anyone else, NOT_FOUND
+        (`NO_FILE`) for an agent with no file, INVALID `BAD_AGENT` for an effort the grammar refuses or a file the edit cannot follow, REFUSED
+        `HARNESS` for a value (not the default) given to an agent of another harness than Claude Code: it has no list of models yet. Answers
+        the agent as `agents` lists it."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur règle le modèle et l'effort d'un agent")
+        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        if path is None or not path.is_file():
+            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
+        keys = {k: getattr(req, k) for k in ("model", "effort") if k in req.model_fields_set}
+        try:
+            mine = self._folder.read(id, lambda p, text: identity.parse(id, tomllib.loads(text), str(p)))
+        except DomainError, tomllib.TOMLDecodeError:
+            mine = None  # a file the grammar refuses: `Folder.write` says so, BAD_AGENT
+        if mine is not None and (mine.harness or "claude") != "claude" and any(keys.values()):
+            raise refused("HARNESS", f"{id} tourne sur {mine.harness} : son modèle et son effort restent ceux du harnais")
+        self._folder.write(id, keys)
+        return next(a for a in self.agents().agents if a.id == id)
+
     def _missing(self, agent: Agent | None) -> list[str]:
         """The skills `agent` installs that the instance does not hold (`Library.needs`: not `here`). Read for an agent's page alone,
         with the lock released: a listing, which the console polls, touches no file."""
@@ -858,6 +881,7 @@ class Assignments:
         count = sum(n for _, _, n, _, _ in lineage)
         return AgentDetail(
             agent=known.view(id, count, sum(c for *_, c in lineage), self._missing(mine)),
+            settings=AgentSettings.of(mine, self._harness_model(mine)),
             posts=posts,
             versions=[AgentVersion.of(v, now) for v in versions],
             counts=AgentCounts(
@@ -874,6 +898,11 @@ class Assignments:
             file=self._file(id),
             connectors=self._connectors_of(id, mine, error, known.mcp_problem),
         )
+
+    def _harness_model(self, agent: Agent | None) -> str:
+        """What the harness of `agent` gives its sessions when its file names no model (`Sessions.harnesses`)."""
+        harness = (agent.harness if agent else None) or "claude"
+        return next((h.model for h in self._sessions.harnesses() if h.harness == harness), "")
 
     def _connectors_of(self, id: str, mine: Agent | None, error: str, unreadable: str) -> AgentConnectors:
         """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now. A read of

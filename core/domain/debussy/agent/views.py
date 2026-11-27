@@ -695,6 +695,36 @@ class ConnectorTroubles(View):
     unreadable: str = ""
 
 
+class AgentEdit(BaseModel):
+    """What the Director sets of an agent's settings: a field left out is not touched (read by `model_fields_set`), an empty one is « the
+    default » and removes its key from the file."""
+
+    model: str | None = None
+    effort: str | None = None
+
+
+class AgentSettings(View):
+    """What an agent's sessions run on, and where each value comes from: `model_from` is `agent` (its file says it), `instance` (the
+    instance's model, `DEBUSSY_MODEL`) or `harness` (the harness's own default: Vibe's); `effort_from` is `agent` or `harness`."""
+
+    model: str = ""
+    model_from: str = "instance"
+    effort: str = ""
+    effort_from: str = "harness"
+
+    @classmethod
+    def of(cls, agent: Agent | None, harness_model: str) -> AgentSettings:
+        """The settings of `agent` (None: no file, its defaults), `harness_model` being what its harness gives when the file names no model
+        (`Session.harnesses`: the instance's for Claude Code, "" for Vibe). Pure."""
+        r = agent or Agent("")
+        return cls(
+            model=r.model or harness_model,
+            model_from="agent" if r.model else ("instance" if harness_model else "harness"),
+            effort=r.effort or "",
+            effort_from="agent" if r.effort else "harness",
+        )
+
+
 class AgentDetail(View):
     """One agent: its identity as the instance declares it and its versions, newest first; its assignments are paged apart
     (`Assignments.agent_assignments`), `counts` says how many each tab holds. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
@@ -714,6 +744,7 @@ class AgentDetail(View):
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
     connectors: AgentConnectors = AgentConnectors()  # the state of its MCP servers, from what its ended runs said of them (ADR 0098)
+    settings: AgentSettings = AgentSettings()  # the model and the effort its sessions run on, each with where it comes from (card 196)
 
 
 class NewAgent(BaseModel):
