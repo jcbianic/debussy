@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The fold of an agent's settings (card 196): the harness its sessions run on (its logo and its name, read only for now), then the model and the
+// The fold of an agent's settings: the harness its sessions run on (its logo and its name, read only for now), then the model and the
 // effort its file writes, as it writes them. The harness is shown by the shell's words (`harnessShown`): the agent layer reads no session key.
 import type { AgentView } from "../../utils/assignments";
 import { harnessShown } from "../../../../../app/utils/provider.ts";
