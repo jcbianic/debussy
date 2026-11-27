@@ -324,6 +324,7 @@ class AgentView(View):
     description: str = ""  # its few lines, "" when it writes none
     instructions: str = ""
     brief: str = ""  # what its session is told first, before the data of its birth
+    harness: str = "claude"  # what its sessions run on (ADR 0090, D5); its file saying none is Claude Code
     model: str = ""
     effort: str = ""
     skills: list[str] = []
@@ -369,6 +370,7 @@ class AgentView(View):
             description=r.description or "",
             instructions=(r.instructions or "").strip(),
             brief=(r.brief or "").strip(),
+            harness=r.harness or "claude",
             model=r.model or "",
             effort=r.effort or "",
             skills=list(r.skills or ()),
@@ -719,6 +721,70 @@ class ConnectorTroubles(View):
     unreadable: str = ""
 
 
+class AgentEdit(BaseModel):
+    """What the Director sets of an agent's settings: a field left out is not touched (read by `model_fields_set`), an empty one is « the
+    default » and removes its key from the file."""
+
+    harness: str | None = None  # `claude` or "" (Claude Code, which removes the key) or `vibe`; asking the one in place writes nothing
+    model: str | None = None
+    effort: str | None = None
+
+
+class AgentKey(View):
+    """A key of an agent's file and its value: what a switch of harness would remove, or has removed."""
+
+    key: str
+    value: str
+
+
+class AgentUnheld(View):
+    """What a harness does not hold of what the agent's file declares: `kind` is `pattern`, `connector` or `relief` (`identity.Unheld`)."""
+
+    kind: str
+    name: str = ""
+
+
+class AgentHarness(View):
+    """A harness the agent may be switched to, for its page: `why` it cannot launch ("" when it can), what the switch would remove of its
+    file (`drops`: the model and the effort it names) and what that harness does not hold of it (`unheld`). Both empty for the harness it
+    is on."""
+
+    harness: str
+    why: str = ""
+    drops: list[AgentKey] = []
+    unheld: list[AgentUnheld] = []
+
+
+class AgentSettings(View):
+    """What an agent's sessions run on, and where each value comes from: `model_from` is `agent` (its file says it), `instance` (the
+    instance's model, `DEBUSSY_MODEL`) or `harness` (the harness's own default: Vibe's); `effort_from` is `agent` or `harness`."""
+
+    model: str = ""
+    model_from: str = "instance"
+    effort: str = ""
+    effort_from: str = "harness"
+
+    @classmethod
+    def of(cls, agent: Agent | None, harness_model: str) -> AgentSettings:
+        """The settings of `agent` (None: no file, its defaults), `harness_model` being what its harness gives when the file names no model
+        (`Session.harnesses`: the instance's for Claude Code, "" for Vibe). Pure."""
+        r = agent or Agent("")
+        return cls(
+            model=r.model or harness_model,
+            model_from="agent" if r.model else ("instance" if harness_model else "harness"),
+            effort=r.effort or "",
+            effort_from="agent" if r.effort else "harness",
+        )
+
+
+class AgentEdited(View):
+    """What an edit answers: the agent as `agents` lists it, and the keys it removed (`dropped`: the model and the effort a switch of
+    harness took away, as the file had them)."""
+
+    agent: AgentView
+    dropped: list[AgentKey] = []
+
+
 class AgentDetail(View):
     """One agent: its identity as the instance declares it and its versions, newest first; its assignments are paged apart
     (`Assignments.agent_assignments`), `counts` says how many each tab holds. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
@@ -738,6 +804,8 @@ class AgentDetail(View):
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
     connectors: AgentConnectors = AgentConnectors()  # the state of its MCP servers, from what its ended runs said of them (ADR 0098)
+    harnesses: list[AgentHarness] = []  # each harness it may run on: why it cannot launch, what a switch to it drops and it does not hold
+    settings: AgentSettings = AgentSettings()  # the model and the effort its sessions run on, each with where it comes from
 
 
 class NewAgent(BaseModel):

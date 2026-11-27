@@ -1,5 +1,28 @@
 {
   "shell": {
+    "model": {
+      "default": "Default",
+      "fable": "Fable",
+      "opus": "Opus",
+      "sonnet": "Sonnet",
+      "haiku": "Haiku",
+      "fableHint": "the most capable",
+      "opusHint": "long reasoning",
+      "sonnetHint": "the right balance",
+      "haikuHint": "fast and frugal"
+    },
+    "effort": {
+      "default": "Default",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Very high",
+      "max": "Max"
+    },
+    "harness": {
+      "claude": "Claude Code",
+      "vibe": "Mistral Vibe"
+    },
     "ask": {
       "optional": "{n} optional | {n} optional",
       "required": "{n} required | {n} required",

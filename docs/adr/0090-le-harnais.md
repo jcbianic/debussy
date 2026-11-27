@@ -155,11 +155,24 @@ fabriquées d'après ce code, non observées, et le lecteur `session/vibe_stream
 - **Preuve de bout en bout : non faite, pas de clé.** Aucun agent `harness = "vibe"` n'a répondu : l'id de session et le coût ne sont pas
   consignés. Un faux `vibe` rejoue les fixtures dérivées et fait tourner `VibeLocal` et le superviseur (lancement, observation, arrêt, reprise).
 
+## Amendé (2026-11-27, carte 196, T4b) : le harnais se change depuis la page de l'agent
+
+- **Le Directeur change le harnais d'un agent depuis sa page** (`PATCH /agents/{id}`, `{harness}`), après une confirmation qui dit ce qui est
+  remis au défaut et ce que le harnais visé ne tient pas de ce que le fichier déclare : les interdits par motif, les connecteurs `mcp`, la
+  relève au seuil de contexte (`identity.unheld`). `claude` s'écrit en retirant la clé ; demander le harnais en place n'écrit rien.
+- **Le modèle et l'effort sont retirés dans le même acte**, dans la même écriture du fichier : ce sont des mots du harnais quitté, et le
+  fichier ne dit jamais `vibe` avec `opus`. Si la requête en donne, ils restent sur Claude Code et sont refusés sur Vibe.
+- **Le changement est refusé tant que le harnais ne peut pas lancer** (`REFUSED HARNESS`, `409`), avec les mots de `Sessions.harnesses()`
+  (la même règle que le garde du lancement) ; la page grise le segment et donne ces mots avec un lien vers le compte.
+- **Les missions en cours gardent leur harnais** (D5) : le changement vaut pour les prochaines sessions ; « Relever » fait naître la
+  mission suivante du fichier tel qu'il est.
+- La preuve de bout en bout (une mission Vibe qui répond) reste à faire : elle se fait à la démo de la carte 196.
+
 ## Hors périmètre
 
 La traduction des hooks et des serveurs MCP d'un harnais à l'autre ; les sous-agents natifs (la délégation reste `debussy session
 tell`) ; l'interface interactive, ACP, `--agent-socket` et `run-server` de Vibe ; les messages lus pendant un run ; le quota Mistral et
-son compte attendu ; la connexion Mistral par navigateur ; le choix du harnais depuis la console ; un troisième harnais.
+son compte attendu ; la connexion Mistral par navigateur ; un troisième harnais.
 
 ## Options écartées
 

@@ -1,5 +1,28 @@
 {
   "shell": {
+    "model": {
+      "default": "Défaut",
+      "fable": "Fable",
+      "opus": "Opus",
+      "sonnet": "Sonnet",
+      "haiku": "Haiku",
+      "fableHint": "le plus capable",
+      "opusHint": "raisonnement long",
+      "sonnetHint": "le bon équilibre",
+      "haikuHint": "rapide et économe"
+    },
+    "effort": {
+      "default": "Défaut",
+      "low": "Bas",
+      "medium": "Moyen",
+      "high": "Haut",
+      "xhigh": "Très haut",
+      "max": "Max"
+    },
+    "harness": {
+      "claude": "Claude Code",
+      "vibe": "Mistral Vibe"
+    },
     "ask": {
       "optional": "{n} facultatif | {n} facultatifs",
       "required": "{n} obligatoire | {n} obligatoires",

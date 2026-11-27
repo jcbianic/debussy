@@ -86,12 +86,18 @@ from debussy.agent.views import (
     AgentCreated,
     AgentDelegations,
     AgentDetail,
+    AgentEdit,
+    AgentEdited,
+    AgentHarness,
+    AgentKey,
     AgentLink,
     AgentListing,
     AgentMerge,
     AgentPersona,
     AgentPost,
     AgentRecruit,
+    AgentSettings,
+    AgentUnheld,
     AgentVersion,
     AgentView,
     AssignmentDetail,
@@ -134,7 +140,20 @@ from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import FILE, Upstream
-from debussy.session import Attachment, Effort, Kit, LaunchTerms, McpServer, Sessions, SessionState, SessionView, Start, Tell, Told
+from debussy.session import (
+    Attachment,
+    Effort,
+    HarnessView,
+    Kit,
+    LaunchTerms,
+    McpServer,
+    Sessions,
+    SessionState,
+    SessionView,
+    Start,
+    Tell,
+    Told,
+)
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
@@ -236,7 +255,7 @@ class Assignments:
         self._journal = journal or Journal(ledger)  # where a merge is written
         if agents is not None and agents.is_dir():
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
-        self._folder = Folder(agents)  # the instance's files, read again only when they change
+        self._folder = Folder(agents, home)  # the instance's files, read again only when they change
         self.templates = Templates(
             agents,
             self._ids,
@@ -815,7 +834,7 @@ class Assignments:
 
     def set_title(self, id: str, title: str, description: str, caller: Caller) -> AgentView:
         """The Director writes the title and the description of the persona of the agent `id` in its file, an empty one removing its key,
-        nothing else of the file touched (`identity.with_title`: INVALID `BAD_AGENT` when it cannot be done so, or a value is wrong). The
+        nothing else of the file touched (`Folder.write`, `identity.with_keys`: INVALID `BAD_AGENT` when it cannot be done so, or a value is wrong). The
         persona is no part of what an assignment keeps: no version is made. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with
         no file. The file is written with the lock released; answers the agent as `agents` lists it."""
         if caller.kind != "director":
@@ -823,7 +842,7 @@ class Assignments:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         if path is None or not path.is_file():
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
-        path.write_text(identity.with_title(path.read_text(), title, description))
+        self._folder.write(id, {"title": title, "description": description})
         return next(a for a in self.agents().agents if a.id == id)
 
     def _kept_file(self, id: str) -> tuple[Path, bytes]:
@@ -893,6 +912,46 @@ class Assignments:
                 self._refused[id] = e.why
         return self._instructions(id, path, raw)
 
+    def edit(self, id: str, req: AgentEdit, caller: Caller) -> AgentEdited:
+        """The Director sets the harness, the model and the effort of the agent `id` in its file (`Folder.write`), a field left out untouched,
+        an empty model or effort removing its key (« the default »), the rest of the file as it was; no version is made. A switch of
+        harness removes the model and the effort in the same write, unless the request gives one (`dropped` says what went). Asking the
+        harness in place writes nothing. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with no file, INVALID `BAD_AGENT`
+        for a harness or an effort the grammar refuses or a file the edit cannot follow, REFUSED `HARNESS` for a harness that cannot launch
+        (Session's words), or for a model or an effort given to an agent that is to run on Vibe: it has no list of models yet."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur règle le harnais, le modèle et l'effort d'un agent")
+        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        if path is None or not path.is_file():
+            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
+        keys: dict[str, str | None] = {k: getattr(req, k) for k in ("model", "effort") if k in req.model_fields_set}
+        try:
+            mine = self._folder.read(id, lambda p, text: identity.parse(id, tomllib.loads(text), str(p)))
+        except DomainError, tomllib.TOMLDecodeError:
+            mine = None  # a file the grammar refuses: `Folder.write` says so, BAD_AGENT
+        current = (mine.harness if mine else None) or "claude"
+        target = current
+        dropped: list[AgentKey] = []
+        if req.harness is not None:
+            target = req.harness or "claude"
+            if target not in identity.HARNESSES:
+                raise invalid("BAD_AGENT", f"harnais parmi {', '.join(identity.HARNESSES)}, pas {target!r}")
+            if target != current:
+                why = next((h.why for h in self._sessions.harnesses() if h.harness == target), "")
+                if why:
+                    raise refused("HARNESS", why)
+                keys["harness"] = None if target == "claude" else target
+                for k in ("model", "effort"):
+                    if k not in keys:
+                        keys[k] = None
+                        if mine is not None and getattr(mine, k):
+                            dropped.append(AgentKey(key=k, value=getattr(mine, k)))
+        if target != "claude" and any(keys.get(k) for k in ("model", "effort")):
+            raise refused("HARNESS", f"{id} tourne sur {target} : son modèle et son effort restent ceux du harnais")
+        if keys:
+            self._folder.write(id, keys)
+        return AgentEdited(agent=next(a for a in self.agents().agents if a.id == id), dropped=dropped)
+
     def _missing(self, agent: Agent | None) -> list[str]:
         """The skills `agent` installs that the instance does not hold (`Library.needs`: not `here`). Read for an agent's page alone,
         with the lock released: a listing, which the console polls, touches no file."""
@@ -936,6 +995,8 @@ class Assignments:
         count = sum(n for _, _, n, _, _ in lineage)
         return AgentDetail(
             agent=known.view(id, count, sum(c for *_, c in lineage), self._missing(mine)),
+            settings=AgentSettings.of(mine, self._harness_model(mine)),
+            harnesses=self._harnesses_of(mine, any(p.on_duty for p in posts)),
             posts=posts,
             versions=[AgentVersion.of(v, now) for v in versions],
             counts=AgentCounts(
@@ -952,6 +1013,27 @@ class Assignments:
             file=self._file(id),
             connectors=self._connectors_of(id, mine, error, known.mcp_problem),
         )
+
+    def _harnesses_of(self, agent: Agent | None, relief: bool) -> list[AgentHarness]:
+        """Each harness `agent` may be switched to: why it cannot launch, what the switch removes of its file and what that harness does
+        not hold of it. The harness it is on drops and loses nothing."""
+        mine = agent or Agent("")
+        on = mine.harness or "claude"
+        return [
+            AgentHarness(
+                harness=h.harness,
+                why=h.why,
+                drops=[AgentKey(key=k, value=v) for k in ("model", "effort") if (v := getattr(mine, k))] if h.harness != on else [],
+                unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(mine, h.harness, relief)] if h.harness != on else [],
+            )
+            for h in self._sessions.harnesses()
+        ]
+
+    def _harness_model(self, agent: Agent | None) -> str:
+        """What the harness of `agent` gives its sessions when its file names no model (`Sessions.harnesses`)."""
+        harness = (agent.harness if agent else None) or "claude"
+        held: Sequence[HarnessView] = self._sessions.harnesses()
+        return next((h.model for h in held if h.harness == harness), "")
 
     def _connectors_of(self, id: str, mine: Agent | None, error: str, unreadable: str) -> AgentConnectors:
         """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now. A read of

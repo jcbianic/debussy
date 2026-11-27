@@ -7,13 +7,12 @@ instance lives in its `skills/` folder: written there, or made its own from a pu
     front_matter(text)          the `name` and the `description` a `SKILL.md` says in its head
     checked_skill(name)         a skill's name (a word in lowercase, digits, `.`, `_`, `-`); INVALID otherwise
     new_skill(name, description)    the `SKILL.md` of a skill written from nothing
-    set_skills(text, names); skills_of(text)    the agent's file with its `skills` set; the skills it installs
+    skills_of(text)             the skills an agent's file installs
     funnel(ref, lines, held, called)   what a library gave: the skills pulled, adopted (installed on an agent) and used (called by a session)
     bare(name); tally(installed, calls)         a skill's name as the catalogue says it; what an agent's skills were used for"""
 
 from __future__ import annotations
 
-import json
 import re
 import tomllib
 from collections.abc import Collection
@@ -65,21 +64,6 @@ def locked(head: dict[str, str]) -> bool:
 def new_skill(name: str, description: str) -> str:
     said = " ".join(description.split()) or "À décrire : quand s'en servir, et ce qu'il fait."
     return f"---\nname: {checked_skill(name)}\ndescription: {said}\n---\n# {name}\n\n{said}\n"
-
-
-def set_skills(text: str, names: list[str]) -> str:
-    """The file `text` of an agent with its `skills` set to `names`: the line replaced where it is written, else written first (a
-    key before every table). INVALID when the result does not read as the same file with that one key changed."""
-    line = "skills = [" + ", ".join(json.dumps(n) for n in names) + "]"
-    found = re.search(r"^skills[ \t]*=[ \t]*\[[^\]]*\][ \t]*(#[^\n]*)?$", text, re.MULTILINE)
-    new = text[: found.start()] + line + text[found.end() :] if found else line + "\n" + text
-    try:
-        before, after = tomllib.loads(text), tomllib.loads(new)
-    except tomllib.TOMLDecodeError as e:
-        raise invalid("BAD_AGENT", f"le fichier de l'agent ne se lit pas : {e}") from None
-    if after != {**before, "skills": names}:
-        raise invalid("BAD_AGENT", "le fichier de l'agent ne s'écrit pas sans toucher à autre chose : éditez-le à la main")
-    return new
 
 
 def skills_of(text: str) -> list[str]:

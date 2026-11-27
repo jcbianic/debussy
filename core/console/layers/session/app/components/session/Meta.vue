@@ -3,9 +3,11 @@
 // Who speaks is its agent's persona (its name) when an agent owns it; the role, an agent's id, is never drawn.
 import type { SessionView } from "../../utils/sessions";
 import type { Persona } from "~/utils/persona";
+import { harnessShown } from "../../../../../app/utils/provider.ts";
 
 defineProps<{ session: SessionView; persona?: Persona | null }>();
 defineEmits<{ copy: [id: string] }>();
+const label = useLabel();
 </script>
 
 <template>
@@ -15,6 +17,6 @@ defineEmits<{ copy: [id: string] }>();
     <span v-if="session.requester !== session.owner">{{ $t('session.meta.requester', { name: session.requester_name }) }}</span>
     <span v-if="persona">{{ persona.name }}<BaseRole :title="persona.title" :description="persona.description" /></span>
     <span>{{ $t('session.meta.thread', { thread: session.thread || "—" }) }}</span>
-    <span data-test="harness">{{ session.harness === "vibe" ? $t("session.harness.vibe") : $t("session.harness.claude") }}</span>
+    <span data-test="harness">{{ label(harnessShown(session.harness).label) }}</span>
   </BaseMeta>
 </template>

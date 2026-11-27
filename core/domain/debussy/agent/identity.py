@@ -41,7 +41,7 @@ Who plays an agent is not in its file: a persona is the instance's `personas/<wo
     wrong(known, words, options)  why a command cited is wrong against the commands the CLI has (`known`: each command's path, `thing show`,
                                and the options it takes; a group's too): a word that is no command, an option it does not take; empty when right
     with_instructions(text, instructions)  the file `text` with the value of `instructions` set (empty: removed), nothing else touched
-    with_title(text, title, description)  the file `text` with `title` and `description` set (empty: removed), nothing else touched
+    with_keys(text, keys)      the file `text` with `keys` set in one pass (a text or a list; `None` or empty: removed), nothing else touched
     without_persona(text)      the file `text` without its former `[persona]` table, `title` and `description` raised to the first level (the
                                migration, ADR 0096); INVALID when it cannot be done without touching anything else
     shown_names(agents, personas, templates)  what a person reads of each agent, by id: never its id, two of a name told apart"""
@@ -598,13 +598,38 @@ def _comment(block: list[str]) -> str:
     return ""
 
 
-def with_title(text: str, title: str, description: str) -> str:
-    """The file `text` of an agent with `title` and `description` set at the first level, an empty value removing its key: a line is
-    changed where it is written, else written after the last line before the first table. A file whose `[persona]` already carries a
-    title or a description is changed there, where they are (no doubled title before the migration moves them). INVALID (`BAD_AGENT`)
-    when a value does not read, or when the result is not the same file with those two keys changed (an inline table, dotted keys, a
-    multiline value): the Director edits it by hand then."""
-    values = {"title": title.strip(), "description": description.strip()}
+@dataclass(frozen=True)
+class Unheld:
+    """What an agent's file declares and a harness does not hold: a `pattern` of `disallowed_tools` (`Bash(rm *)`), a `connector` of `mcp`
+    (by name), or the `relief` at the context threshold (`name` empty)."""
+
+    kind: str
+    name: str = ""
+
+
+def unheld(agent: Agent, harness: str, relief: bool = False) -> list[Unheld]:
+    """What `agent` declares that its sessions would lose on `harness` (ADR 0090, D7; `vibe.py`: a profile keeps no deny list, the kit's `mcp`
+    is ignored, no context fill is read): the patterns of its `disallowed_tools` (those that name an argument, `(`), its connectors, and the
+    relief at the threshold when its post has one (`relief`). Claude Code holds all. Pure."""
+    if harness == "claude":
+        return []
+    return [
+        *(Unheld("pattern", t) for t in agent.disallowed_tools or () if "(" in t),
+        *(Unheld("connector", n) for n in agent.mcp or ()),
+        *([Unheld("relief")] if relief else []),
+    ]
+
+
+def with_keys(text: str, keys: Mapping[str, str | Sequence[str] | None]) -> str:
+    """The file `text` of an agent with `keys` set at the first level, in one pass: a text or a list of texts, `None` or an empty text
+    removing the key. A line is replaced whole where it is written (its trailing comment goes), else written after the last line before
+    the first table. A file whose `[persona]` already carries a `title` or a `description` is changed there, where they are (no doubled
+    title before the migration moves them). INVALID (`BAD_AGENT`) when a value does not read, or when the result is not the same file
+    with those keys changed (an inline table, dotted keys, a multiline value): the Director edits it by hand then."""
+    values: dict[str, str | list[str]] = {}
+    for key, value in keys.items():
+        shown = value.strip() if isinstance(value, str) else None if value is None else list(value)
+        values[key] = shown if shown is not None else ""
     hand = "le fichier de l'agent ne s'écrit pas sans toucher à autre chose : éditez-le à la main"
     try:
         before = tomllib.loads(text)
@@ -613,29 +638,34 @@ def with_title(text: str, title: str, description: str) -> str:
     former = before.get("persona", {})
     if not isinstance(former, dict):
         raise invalid("BAD_AGENT", hand)
-    where = "persona" if any(k in former for k in values) else ""
     lines = text.splitlines()
-    head = next((i for i, x in enumerate(lines) if re.fullmatch(r"\[persona\][ \t]*(#.*)?", x)), None) if where else -1
-    if where and head is None:
+    held = {k for k in ("title", "description") if k in values and k in former}  # the keys the former `[persona]` carries
+    if held and not any(re.fullmatch(r"\[persona\][ \t]*(#.*)?", x) for x in lines):
         raise invalid("BAD_AGENT", hand)
-    start = (head or 0) + 1 if where else 0
-    end = next((i for i in range(start, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
     for key, value in values.items():
+        inside = key in held
+        head = next(i for i, x in enumerate(lines) if re.fullmatch(r"\[persona\][ \t]*(#.*)?", x)) if inside else -1
+        start = head + 1
+        end = next((i for i in range(start, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
         found = next((i for i in range(start, end) if re.match(rf"{key}[ \t]*=", lines[i])), None)
-        line = f"{key} = {json.dumps(value, ensure_ascii=False)}"
-        if found is not None and value:
-            lines[found] = line
-        elif found is not None:
-            del lines[found]
-            end -= 1
-        elif value:
+        line = f"{key} = " + (_array(value) if isinstance(value, list) else json.dumps(value, ensure_ascii=False))
+        stop = found
+        if found is not None and isinstance(value, list):  # an array written over several lines goes whole
+            stop = next((i for i in range(found, end) if "]" in lines[i]), found)
+        if found is not None and stop is not None and (value or value == []):
+            lines[found : stop + 1] = [line]
+        elif found is not None and stop is not None:
+            del lines[found : stop + 1]
+        elif value or value == []:
             last = max((i for i in range(start, end) if lines[i].strip()), default=start - 1)
             lines.insert(last + 1, line)
-            end += 1
-    if where and all(not x.strip() for x in lines[start:end]):  # nothing left in the table: it goes, with the blank line before it
-        del lines[start - 1 : end]
-        if start > 1 and not lines[start - 2].strip():
-            del lines[start - 2]
+    if held:  # nothing left in the table: it goes, with the blank line before it
+        start = next(i for i, x in enumerate(lines) if re.fullmatch(r"\[persona\][ \t]*(#.*)?", x)) + 1
+        end = next((i for i in range(start, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+        if all(not x.strip() for x in lines[start:end]):
+            del lines[start - 1 : end]
+            if start > 1 and not lines[start - 2].strip():
+                del lines[start - 2]
     new = "\n".join(lines) + ("\n" if lines else "")
     try:
         after = tomllib.loads(new)
@@ -645,17 +675,22 @@ def with_title(text: str, title: str, description: str) -> str:
     def bad(at: str, why: str) -> DomainError:
         return invalid("BAD_AGENT", f"agents/<id>.toml{at} : {why}")
 
-    wanted = {k: v for k, v in values.items() if v}
-    _lines(dict(wanted), bad)
-    if where:
-        expected = {**before, "persona": {**{k: v for k, v in former.items() if k not in values}, **wanted}}
+    wanted = {k: v for k, v in values.items() if v or v == []}
+    _lines({k: v for k, v in wanted.items() if k in ("title", "description")}, bad)
+    top = {k: v for k, v in values.items() if k not in held}
+    expected = {**{k: v for k, v in before.items() if k not in top}, **{k: v for k, v in wanted.items() if k not in held}}
+    if held:
+        kept = {k: v for k, v in former.items() if k not in held}
+        expected["persona"] = {**kept, **{k: v for k, v in wanted.items() if k in held}}
         if not expected["persona"]:
             del expected["persona"]
-    else:
-        expected = {**{k: v for k, v in before.items() if k not in values}, **wanted}
     if after != expected:
         raise invalid("BAD_AGENT", hand)
     return new
+
+
+def _array(names: Sequence[str]) -> str:
+    return "[" + ", ".join(json.dumps(n, ensure_ascii=False) for n in names) + "]"
 
 
 def without_persona(text: str) -> str:

@@ -61,3 +61,45 @@ test("a chosen option out of the group's view scrolls the group itself, never th
     assert.deepEqual(called, []);
   } finally { Element.prototype.scrollIntoView = original; }
 });
+
+test("an option with a level draws a gauge of five bars, level of them full, with its label said to screen readers only", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "b", options: [{ id: "a", label: "Bas", level: 1 }, { id: "b", label: "Haut", level: 3 }], label: "Effort" });
+  const [low, high] = findAll("button");
+  const bars = (b: Element) => [...b.querySelectorAll(".segmented__gauge i")].map((i) => i.hasAttribute("data-on"));
+  assert.deepEqual(bars(low!), [true, false, false, false, false]);
+  assert.deepEqual(bars(high!), [true, true, true, false, false]);
+  assert.equal(high!.querySelector(".segmented__gauge")!.getAttribute("aria-hidden"), "true");
+  assert.equal(high!.querySelector(".sr-only")!.textContent, "Haut");
+  assert.doesNotMatch(high!.textContent!.replace("Haut", ""), /\S/);   // the label is not drawn
+});
+
+test("busy disables every option and marks the chosen one as beating", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "b", options, label: "Pièces", busy: true });
+  const [a, b] = findAll("button");
+  assert.equal(a!.hasAttribute("disabled") && b!.hasAttribute("disabled"), true);
+  assert.equal(b!.hasAttribute("data-busy"), true);
+  assert.equal(a!.hasAttribute("data-busy"), false);
+});
+
+test("not busy, nothing is disabled nor beating", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "b", options, label: "Pièces" });
+  assert.equal(findAll("button").some((b) => b.hasAttribute("disabled") || b.hasAttribute("data-busy")), false);
+});
+
+test("an option with an image draws it as a decorative <img>, its label beside it", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "a", options: [{ id: "a", label: "Claude Code", image: "/providers/claude.svg" }, { id: "b", label: "Mistral Vibe" }], label: "Harnais" });
+  const [withImage, plain] = findAll("button");
+  const img = withImage!.querySelector("img")!;
+  assert.equal(img.getAttribute("src"), "/providers/claude.svg");
+  assert.equal(img.getAttribute("alt"), "");
+  assert.match(withImage!.textContent!, /Claude Code/);
+  assert.equal(plain!.querySelector("img"), null);
+});
+
+test("a disabled option with an image says its hint in a tooltip and to screen readers; one without keeps its label alone", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "a", options: [{ id: "a", label: "A" }, { id: "b", label: "B", image: "/b.svg", disabled: true, hint: "Clé manquante" }, { id: "c", label: "C", disabled: true, hint: "Non" }], label: "Pièces" });
+  const [, b, c] = findAll("button") as [Element, Element, Element];
+  assert.equal(c.textContent, "C");
+  assert.equal(b.getAttribute("title"), "Clé manquante");
+  assert.equal(b.querySelector(".sr-only")!.textContent!.trim(), "(Clé manquante)");
+});

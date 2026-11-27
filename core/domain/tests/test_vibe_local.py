@@ -177,17 +177,31 @@ def test_an_isolated_agent_with_no_skill_installed_has_none(tmp_path):
 # ------------------------------------------------------------------ the launch's guards and environment
 
 
-def test_a_launch_with_no_vibe_executable_fails_naming_it(tmp_path):
-    with pytest.raises(LaunchError) as e:
-        runner(tmp_path, vibe=str(tmp_path / "nowhere" / "vibe")).launch(launch(tmp_path))
-    assert "nowhere" in e.value.why
+NO_KEY = "Mistral Vibe n'est pas connecté : sa clé manque."
+NO_EXE = "vibe introuvable sur cette machine (DEBUSSY_VIBE)."
 
 
-def test_a_launch_with_no_key_in_the_instance_s_folder_fails_rather_than_let_vibe_read_the_keychain(tmp_path):
+def test_vibe_says_why_it_cannot_launch_without_its_key(tmp_path):
     stub = _stub(tmp_path, "pass")
-    with pytest.raises(LaunchError) as e:
-        runner(tmp_path, key=False, vibe=str(stub)).launch(launch(tmp_path))
-    assert ".env" in e.value.why and "MISTRAL_API_KEY" in e.value.why
+    assert runner(tmp_path, key=False, vibe=str(stub)).ready("vibe") == NO_KEY
+
+
+def test_vibe_says_why_it_cannot_launch_without_its_executable(tmp_path):
+    assert runner(tmp_path, vibe=str(tmp_path / "nowhere" / "vibe")).ready("vibe") == NO_EXE
+
+
+def test_a_ready_vibe_says_nothing(tmp_path):
+    assert runner(tmp_path, vibe=str(_stub(tmp_path, "pass"))).ready("vibe") == ""
+
+
+def test_a_launch_refused_says_the_words_ready_says(tmp_path):
+    """One rule: the guard of the launch and the reason shown are the same words, and the key's name is in neither."""
+    for kw in ({"key": False}, {"vibe": str(tmp_path / "nowhere" / "vibe")}):
+        r = runner(tmp_path, **({"vibe": str(_stub(tmp_path, "pass"))} | kw))
+        with pytest.raises(LaunchError) as e:
+            r.launch(launch(tmp_path))
+        assert e.value.why == r.ready("vibe") != ""
+        assert "MISTRAL_API_KEY" not in e.value.why
 
 
 def test_the_environment_of_a_run_has_the_instance_s_vibe_home_and_not_the_shells_key(tmp_path, monkeypatch):

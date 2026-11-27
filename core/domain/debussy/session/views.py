@@ -658,6 +658,16 @@ class Ended(View):
     runs: list[RunEnded] = []
 
 
+class HarnessView(View):
+    """A harness an agent may run on (`model.HARNESSES`) and the model its sessions get when nothing names one: the instance's for Claude Code,
+    none for another CLI (the default is a Claude alias: it is never given to Vibe). `why`: the one line that says why it cannot launch
+    (the runner's `ready`), "" when it can."""
+
+    harness: str
+    model: str = ""
+    why: str = ""
+
+
 class Stopped(View):
     session: str
     name: str

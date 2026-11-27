@@ -52,6 +52,17 @@ def test_a_run_of_a_harness_with_no_adapter_is_observed_as_gone_and_killed_as_no
     h.kill(Ref("r1", 1, "s1", None, "vibe"))
 
 
+def test_ready_goes_to_the_adapter_of_its_harness():
+    claude, vibe = FakeAgent(), FakeAgent()
+    vibe.unready("vibe", "Vibe n'est pas connecté.")
+    h = Harnesses({"claude": claude, "vibe": vibe})
+    assert h.ready("vibe") == "Vibe n'est pas connecté." and h.ready("claude") == ""
+
+
+def test_a_harness_with_no_adapter_is_not_ready_naming_it():
+    assert "vibe" in Harnesses({"claude": FakeAgent()}).ready("vibe")
+
+
 def test_the_brick_is_wired_on_both_harnesses_each_with_its_instances_folder(tmp_path):
     from debussy.kernel.settings import Settings
     from debussy.schema import open_ledger

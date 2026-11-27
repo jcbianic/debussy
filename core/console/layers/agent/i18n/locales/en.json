@@ -214,6 +214,49 @@
       "howMany": "How many",
       "howManyHelp": "the most recent, from 1 to 100"
     },
+    "settings": {
+      "title": "Settings",
+      "harness": "Harness",
+      "model": "Model",
+      "effort": "Effort",
+      "vibeCount": "Vibe defaults",
+      "vibeDefault": "Mistral Vibe default",
+      "vibeLocked": "Choosing Vibe's model and effort will come with the list of its models.",
+      "noFile": "This agent has no file: its model and effort can be set once its file is written.",
+      "unreadable": "Its file does not read ({why}): fix it by hand.",
+      "saved": "Saved.",
+      "applies": "Applies to its next sessions.",
+      "from": {
+        "instance": "the instance's default",
+        "agent": "set for the agent",
+        "hand": "written by hand, not in the list",
+        "claude": "Claude Code's default",
+        "vibe": "Mistral Vibe's default"
+      },
+      "account": "Connect the account",
+      "dropped": "model {model} and effort {effort} removed: they do not apply to {harness}.",
+      "droppedOne": "{key} {value} removed: it does not apply to {harness}.",
+      "refused": "Refused: {why} {name} stays on Claude Code.",
+      "confirm": {
+        "title": "Switch {name} to {harness}?",
+        "drops": "Reset to default",
+        "unheld": "{harness} does not hold, for this agent",
+        "none": "Nothing: {what}.",
+        "noneDrops": "it has no model or effort written",
+        "noneUnheld": "everything its file declares is held",
+        "go": "Switch to {harness}",
+        "cancel": "Cancel",
+        "key": {
+          "model": "model",
+          "effort": "effort"
+        }
+      },
+      "unheld": {
+        "pattern": "the ban on",
+        "connector": "the connector",
+        "relief": "the relief at the context threshold"
+      }
+    },
     "rail": {
       "persona": "Persona",
       "permissions": "Permissions",
@@ -222,8 +265,6 @@
       "noPersona": "No persona: the agent does not introduce itself.",
       "department": "Department",
       "declaredBy": "Declared by",
-      "model": "Model",
-      "effort": "Effort",
       "skills": "Skills",
       "connectors": "Connectors",
       "account": "the account's",

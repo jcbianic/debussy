@@ -214,6 +214,49 @@
       "howMany": "Combien",
       "howManyHelp": "les plus récentes, de 1 à 100"
     },
+    "settings": {
+      "title": "Réglages",
+      "harness": "Harnais",
+      "model": "Modèle",
+      "effort": "Effort",
+      "vibeCount": "défauts de Vibe",
+      "vibeDefault": "défaut de Mistral Vibe",
+      "vibeLocked": "Le choix du modèle et de l'effort de Vibe viendra avec la liste de ses modèles.",
+      "noFile": "Cet agent n'a pas de fichier : son modèle et son effort ne se règlent qu'une fois son fichier écrit.",
+      "unreadable": "Son fichier ne se lit pas ({why}) : il se corrige à la main.",
+      "saved": "Enregistré.",
+      "applies": "Vaut pour ses prochaines sessions.",
+      "from": {
+        "instance": "défaut de l'instance",
+        "agent": "fixé pour l'agent",
+        "hand": "écrit à la main, hors liste",
+        "claude": "défaut de Claude Code",
+        "vibe": "défaut de Mistral Vibe"
+      },
+      "account": "Connecter le compte",
+      "dropped": "modèle {model} et effort {effort} retirés : ils ne valent pas pour {harness}.",
+      "droppedOne": "{key} {value} retiré : il ne vaut pas pour {harness}.",
+      "refused": "Refusé : {why} {name} reste sur Claude Code.",
+      "confirm": {
+        "title": "Passer {name} sur {harness} ?",
+        "drops": "Remis au défaut",
+        "unheld": "{harness} ne tient pas, pour cet agent",
+        "none": "Rien : {what}.",
+        "noneDrops": "il n'a ni modèle ni effort écrits",
+        "noneUnheld": "tout ce que son fichier déclare est tenu",
+        "go": "Passer à {harness}",
+        "cancel": "Annuler",
+        "key": {
+          "model": "modèle",
+          "effort": "effort"
+        }
+      },
+      "unheld": {
+        "pattern": "l'interdit",
+        "connector": "le connecteur",
+        "relief": "la relève au seuil de contexte"
+      }
+    },
     "rail": {
       "persona": "Persona",
       "permissions": "Permissions",
@@ -222,8 +265,6 @@
       "noPersona": "Aucun persona : l'agent ne se présente pas.",
       "department": "Département",
       "declaredBy": "Déclaré par",
-      "model": "Modèle",
-      "effort": "Effort",
       "skills": "Skills",
       "connectors": "Connecteurs",
       "account": "ceux du compte",

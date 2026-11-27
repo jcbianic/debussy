@@ -33,6 +33,7 @@ const delegations = useAgentDelegations(id, computed(() => tab.value === "delega
 const refresh = async () => { await refreshPage(); await Promise.all([missions.reload(), delegations.reload(), versionMissions.reload()]); };   // the light answer and the tab open; one not open is read again when it is
 const learning = useAgentLearning(id);
 const role = useAgentTitle(id, refresh);
+const settings = useAgentSettings(id, refresh);
 const editingRole = ref(false);
 const saveRole = async (title: string, description: string) => { if (await role.save(title, description)) editingRole.value = false; };
 const persona = useAgentPersona(id, refresh);
@@ -127,7 +128,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
                          :busy="instructions.busy.value" :error="instructions.failure.value" @edit="instructions.edit" @save="instructions.save" @cancel="instructions.cancel"
                          @abandon="instructions.abandon" @keep="instructions.keep" @restart="instructions.restart" @retry="instructions.retry" @copy="copy" />
     </template>
-    <template #rail><AgentRail v-model:editing="editingRole" v-model:choosing="choosing" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" :personas="persona.personas.value" :faces="persona.faces.value" :persona-busy="persona.busy.value" :persona-error="persona.failure.value" @copy="copy" @save="saveRole" @cast="persona.cast" @write="writePersona" @drop="persona.drop" /></template>
+    <template #rail><AgentRail v-model:editing="editingRole" v-model:choosing="choosing" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" :personas="persona.personas.value" :faces="persona.faces.value" :persona-busy="persona.busy.value" :persona-error="persona.failure.value" :settings="data.settings" :settings-busy="settings.busy.value" :settings-failure="settings.failure.value" :settings-saved="settings.saved.value" :harnesses="data.harnesses" :settings-refused="settings.refused.value" :settings-dropped="settings.dropped.value" @copy="copy" @edit="settings.save" @save="saveRole" @cast="persona.cast" @write="writePersona" @drop="persona.drop" /></template>
     <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="$t('agent.page.conversation', { name: data.agent.name || data.agent.id })" :conversations="talk.conversations.value" :session="talk.session.value"
                  :persona="agentFace" :agent-to="agentPath(data.agent.id)" :retitle-failure="talk.retitling.failure.value"
                  :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value || talk.retitling.busy.value" :failure="talk.telling.failure.value"

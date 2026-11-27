@@ -50,6 +50,7 @@ class FakeAgent:
         self.launches: list[tuple[Launch, str | None]] = []  # (launch, the session it resumes, None for a new one)
         self.stopped: list[Ref] = []
         self.refuse = ""
+        self._unready: dict[str, str] = {}  # harness -> why it cannot launch (see `unready`)
         self._total: dict[str, float] = {}  # the cumulative cost each session has reported, by session
         self._served: dict[tuple[str, str], dict[str, Any]] = {}  # the cumulative `modelUsage` of each (session, model)
 
@@ -73,6 +74,13 @@ class FakeAgent:
             transcript=None if run.alive else ref.transcript or run.transcript,
             trace=trace,
         )
+
+    def ready(self, harness: str) -> str:
+        return self._unready.get(harness, "")
+
+    def unready(self, harness: str, why: str) -> None:
+        """From now on `harness` cannot launch, for this reason."""
+        self._unready[harness] = why
 
     def kill(self, ref: Ref) -> None:
         self.stopped.append(ref)

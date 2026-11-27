@@ -84,6 +84,10 @@ class ClaudeLocal:
     def send(self, session: str, launch: Launch) -> Ref:
         return self._run(launch, ["--resume", session])
 
+    def ready(self, harness: str) -> str:
+        """Always ready: `debussy start` checks Claude Code in its preflight."""
+        return ""
+
     def observe(self, ref: Ref, steps: int = 0) -> Events:
         proc = self._procs.get(ref.run)
         alive = proc.poll() is None if proc is not None else process_alive(ref.pid)
