@@ -92,8 +92,8 @@ from debussy.agent.views import (
     AgentMerge,
     AgentPersona,
     AgentPost,
-    AgentSettings,
     AgentRecruit,
+    AgentSettings,
     AgentVersion,
     AgentView,
     AssignmentDetail,
@@ -136,7 +136,20 @@ from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import FILE, Upstream
-from debussy.session import Attachment, Effort, Kit, LaunchTerms, McpServer, Sessions, SessionState, SessionView, Start, Tell, Told
+from debussy.session import (
+    Attachment,
+    Effort,
+    HarnessView,
+    Kit,
+    LaunchTerms,
+    McpServer,
+    Sessions,
+    SessionState,
+    SessionView,
+    Start,
+    Tell,
+    Told,
+)
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
@@ -980,7 +993,8 @@ class Assignments:
     def _harness_model(self, agent: Agent | None) -> str:
         """What the harness of `agent` gives its sessions when its file names no model (`Sessions.harnesses`)."""
         harness = (agent.harness if agent else None) or "claude"
-        return next((h.model for h in self._sessions.harnesses() if h.harness == harness), "")
+        held: list[HarnessView] = self._sessions.harnesses()
+        return next((h.model for h in held if h.harness == harness), "")
 
     def _connectors_of(self, id: str, mine: Agent | None, error: str, unreadable: str) -> AgentConnectors:
         """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now. A read of
