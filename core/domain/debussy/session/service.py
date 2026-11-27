@@ -588,8 +588,8 @@ class Sessions:
         )
 
     def harnesses(self) -> Sequence[HarnessView]:
-        """The harnesses a session may run on, each with the model it gets when none is named: the instance's for `claude`, none otherwise."""
-        return [HarnessView(harness=h, model=self._model if h == "claude" else "") for h in d.HARNESSES]
+        """The harnesses a session may run on, each with the model it gets when none is named (the instance's for `claude`, none otherwise) and why it cannot launch, if it cannot."""
+        return [HarnessView(harness=h, model=self._model if h == "claude" else "", why=self._runner.ready(h)) for h in d.HARNESSES]
 
     def capacity(self) -> Capacity:
         """The runs going on this host, the most that may, the messages that wait for a place, and the pause (PAUSE, read before the

@@ -589,6 +589,11 @@ def test_each_harness_says_its_default_model(world):
     assert [(h.harness, h.model) for h in world.sessions.harnesses()] == [("claude", "sonnet"), ("vibe", "")]
 
 
+def test_the_harnesses_say_why_one_cannot_launch(world):
+    world.agent.unready("vibe", "Mistral Vibe n'est pas connecté : sa clé manque.")
+    assert [(h.harness, h.why) for h in world.sessions.harnesses()] == [("claude", ""), ("vibe", "Mistral Vibe n'est pas connecté : sa clé manque.")]
+
+
 def test_the_launch_arguments_are_kept_and_given_to_every_run_unread(world):
     first = tell(world, "alpha", "x", Start(cwd="/w", args=["--agent", "lead", "--append-system-prompt", "Tu es Ravel."]))
     settle(world, first)
