@@ -583,6 +583,147 @@ def test_the_handler_writing_to_a_steward_of_the_board_is_not_off_the_handler_bu
     assert [p.kind for p in got.parties][-2:] == ["steward", "other"]
 
 
+def run(id, at, end=None, session="s-steward", n=1, cost=None, status="done"):
+    return rel.Run(id, session, n, status, at, end, cost)
+
+
+def test_a_steward_is_a_party_of_its_own_kind_after_the_missions_and_before_the_others():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1", sent=[sent(3, "t3", "s-other", "other-handler")])
+    kid = member("assignment:2", "dev", agent="developer", received=[said(2, "t2", "s-steward", "s-assignment:2")])
+    lander = steward(
+        persona="lander",
+        has_face=True,
+        received=[said(1, "t1", "s-assignment:1", "s-steward", run="r1")],
+        runs=[run("r1", "t1", "t2")],
+    )
+    got = rel.relations(1, "a", "b", True, [boss, kid], stewards=[lander])
+    assert [p.kind for p in got.parties] == ["director", "assignment", "assignment", "steward", "other"]
+    p = got.parties[3]
+    assert (p.key, p.name, p.post, p.post_name, p.agent, p.role) == ("assignment:9", "Schubert", "stage:landing", "Landing", "lander", "lander")
+    assert (p.persona, p.has_face, p.owner, p.depth, p.entered, p.first_at) == ("lander", True, "board:1", 0, 0, "t1")
+
+
+def test_a_steward_run_is_the_card_s_when_it_read_a_message_of_the_card_or_wrote_to_it_while_it_ran():
+    lander = steward(
+        runs=[run("r1", "t1", "t2"), run("r2", "t3", "t4", n=2), run("r3", "t5", "t6", n=3), run("r4", "t7", None, n=4)],
+        received=[said(1, "t1", "s-card", "s-steward", run="r1")],
+        sent=[
+            rel.Sent(2, "t3", "s-card", "card", "x", session="s-steward"),
+            rel.Sent(3, "t4", "s-card", "card", "x", session="s-steward"),  # the end of r2: it is no longer running
+            rel.Sent(4, "t8", "s-card", "card", "x", session="s-steward"),  # r4 has no end
+        ],
+    )
+    assert rel.steward_runs(lander, {"s-card"}) == {"r1": False, "r2": False, "r4": False}
+
+
+def test_a_steward_run_that_also_read_or_wrote_outside_the_card_is_shared_but_the_director_and_the_engine_share_nothing():
+    lander = steward(
+        runs=[run("r1", "t1", "t2"), run("r2", "t3", "t4", n=2), run("r3", "t5", "t6", n=3), run("r4", "t7", "t8", n=4)],
+        received=[
+            said(1, "t1", "s-card", "s-steward", run="r1"),
+            said(2, "t1", "s-elsewhere", "s-steward", run="r1"),
+            said(3, "t3", "s-card", "s-steward", run="r2"),
+            said(4, "t3", "director", "s-steward", run="r2"),
+            said(5, "t5", "s-card", "s-steward", run="r3"),
+            said(6, "t5", "engine:sweep", "s-steward", run="r3"),
+        ],
+        sent=[rel.Sent(7, "t7", "s-card", "card", "x", session="s-steward"), rel.Sent(8, "t7", "s-elsewhere", "e", "x", session="s-steward")],
+    )
+    assert rel.steward_runs(lander, {"s-card"}) == {"r1": True, "r2": False, "r3": False, "r4": True}
+
+
+def test_a_steward_costs_its_unshared_card_runs_and_counts_the_shared_and_the_unpriced_on_the_board():
+    lander = steward(
+        runs=[
+            run("r1", "t1", "t2", cost=0.25),
+            run("r2", "t3", "t4", n=2, cost=0.5),  # shared
+            run("r3", "t5", "t6", n=3, cost=None),  # unpriced
+            run("r4", "t7", "t8", n=4, cost=0.16),
+            run("r5", "t9", "t10", n=5, cost=9.0),  # not the card's
+        ],
+        received=[
+            said(1, "t1", "s-card", "s-steward", run="r1"),
+            said(2, "t3", "s-card", "s-steward", run="r2"),
+            said(3, "t3", "s-elsewhere", "s-steward", run="r2"),
+            said(4, "t5", "s-card", "s-steward", run="r3"),
+            said(5, "t7", "s-card", "s-steward", run="r4"),
+            said(6, "t9", "s-elsewhere", "s-steward", run="r5"),
+        ],
+    )
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1", sessions=["s-card"])
+    got = rel.relations(1, "a", "b", True, [boss], stewards=[lander])
+    [p] = [p for p in got.parties if p.kind == "steward"]
+    assert (p.cost_usd, p.board_runs, [r.n for r in p.runs]) == (0.41, 2, [1, 2, 3, 4])
+
+
+def test_a_steward_s_runs_and_states_are_its_card_runs_and_the_handler_run_it_set_off_says_it():
+    boss = member(
+        "assignment:1",
+        "card-1",
+        depth=0,
+        owner="card:1",
+        sessions=["s-card"],
+        runs=[run("h1", "t2", "t3", session="s-card")],
+        received=[said(2, "t1", "s-steward", "s-card", run="h1")],
+    )
+    lander = steward(
+        runs=[run("r1", "t1", "t2"), run("r2", "t5", "t6", n=2)],
+        received=[said(1, "t1", "s-card", "s-steward", run="r1"), said(3, "t5", "s-else", "s-steward", run="r2")],
+    )
+    got = rel.relations(1, "a", "b", True, [boss], stewards=[lander])
+    [p] = [p for p in got.parties if p.kind == "steward"]
+    assert [(r.n, r.by, r.by_name) for r in p.runs] == [(1, "assignment:1", "card-1")]
+    assert [(s.at, s.state) for s in p.states] == [("t1", "running"), ("t2", "done")]
+    [h] = [r for r in got.parties[1].runs]
+    assert (h.by, h.by_name) == ("assignment:9", "Schubert")
+
+
+def test_the_reliefs_of_one_post_and_one_agent_make_one_steward_party_and_two_posts_make_two():
+    old = steward(received=[said(1, "t1", "s-card", "s-steward", run="r1")], runs=[run("r1", "t1", "t2")], born_at="t0")
+    new = member(
+        "assignment:10",
+        "Schubert 2",
+        depth=0,
+        owner="board:1",
+        sessions=["s-steward2"],
+        agent="lander",
+        post="stage:landing",
+        post_name="Landing",
+        born_at="t3",
+        received=[said(2, "t4", "s-card", "s-steward2", run="r2")],
+        runs=[run("r2", "t4", "t5", session="s-steward2")],
+    )
+    other = member(
+        "assignment:11",
+        "Schubert",
+        depth=0,
+        owner="board:1",
+        sessions=["s-steward3"],
+        agent="lander",
+        post="stage:review",
+        post_name="Revue",
+        born_at="t0",
+        received=[said(3, "t6", "s-card", "s-steward3", run="r3")],
+        runs=[run("r3", "t6", "t7", session="s-steward3")],
+    )
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1", sessions=["s-card"])
+    got = rel.relations(1, "a", "b", True, [boss], stewards=[new, old, other])
+    mine = [p for p in got.parties if p.kind == "steward"]
+    assert [(p.key, p.post, p.sessions, len(p.runs)) for p in mine] == [("assignment:9", "stage:landing", 2, 2), ("assignment:11", "stage:review", 1, 1)]
+
+
+def test_what_a_steward_exchanged_outside_the_card_makes_no_party_and_no_message():
+    lander = steward(
+        received=[said(1, "t1", "s-card", "s-steward", run="r1"), said(2, "t1", "s-elsewhere", "s-steward", run="r1"), said(3, "t1", "director", "s-steward")],
+        sent=[rel.Sent(4, "t1", "s-elsewhere", "e", "x", session="s-steward"), rel.Sent(5, "t1", "s-other-steward", "o", "x", session="s-steward")],
+        runs=[run("r1", "t1", "t2")],
+    )
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1", sessions=["s-card"])
+    got = rel.relations(1, "a", "b", True, [boss], stewards=[lander])
+    assert [p.kind for p in got.parties] == ["director", "assignment", "steward"]
+    assert [m.id for m in got.messages] == ["m1"]
+
+
 def test_a_message_from_the_outside_a_line_of_the_journal_and_a_deposit_are_never_off_the_handler():
     boss, a, b, c = talk()
     boss = replace(boss, received=[said(1, "t1", "s-steward", "s-assignment:1")])
