@@ -3239,14 +3239,9 @@ class Cards:
                 got = self._sessions.get(s.id)
                 runs += [rel.Run(r.id, s.id, r.n, r.status, r.started_at, r.ended_at, r.cost_usd) for r in got.runs]
                 received += [
-                    rel.Said(x.id, x.at, x.sender, x.sender_name, s.id, x.text, x.preamble, x.run)
-                    for x in got.messages
-                    if x.id is not None
+                    rel.Said(x.id, x.at, x.sender, x.sender_name, s.id, x.text, x.preamble, x.run) for x in got.messages if x.id is not None
                 ]
-                sent += [
-                    rel.Sent(x.id, x.at, x.to, x.to_name, x.text, x.preamble, s.id)
-                    for x in self._sessions.sent([s.id])
-                ]
+                sent += [rel.Sent(x.id, x.at, x.to, x.to_name, x.text, x.preamble, s.id) for x in self._sessions.sent([s.id])]
             try:
                 p = self._agents.persona(key)
             except DomainError:

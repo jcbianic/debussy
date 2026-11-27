@@ -1591,7 +1591,9 @@ def test_the_cards_are_listed_by_origin_and_openness(world, cli):
 
 
 def steward_party(**kw):
-    return SimpleNamespace(**{"kind": "steward", "cost_usd": 0.0, "board_runs": 0, "runs": [1, 2], "post": "stage:landing", "post_name": "Atterrissage", **kw})
+    return SimpleNamespace(
+        **{"kind": "steward", "cost_usd": 0.0, "board_runs": 0, "runs": [1, 2], "post": "stage:landing", "post_name": "Atterrissage", **kw}
+    )
 
 
 def test_a_steward_s_cost_follows_the_console_s_rule_whatever_its_amount():

@@ -505,7 +505,9 @@ def _merge(missions: Sequence[Member], party: Mapping[str, str]) -> Member:
         runs=[r for m in missions for r in m.runs],
         received=[x for m in missions for x in m.received],
         sent=[x for m in missions for x in m.sent],
-        whole_received=None if all(m.whole_received is None for m in missions) else [x for m in missions for x in m.whole_received or m.received],
+        whole_received=None
+        if all(m.whole_received is None for m in missions)
+        else [x for m in missions for x in m.whole_received or m.received],
         whole_sent=None if all(m.whole_sent is None for m in missions) else [x for m in missions for x in m.whole_sent or m.sent],
     )
 
