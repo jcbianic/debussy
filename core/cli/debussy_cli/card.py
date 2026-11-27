@@ -270,6 +270,22 @@ def activity_lines(a: CardActivity) -> list[str]:
     return lines + ([f"progress {a.progress_at}  {a.progress}"] if a.progress else [])
 
 
+def party_cost(p: Any) -> str:
+    """A party's cost as the console says it (`cardPartyCost`): a steward's runs counted apart are « board », alone when all of them are,
+    else after its own cost."""
+    own = f"${p.cost_usd:.2f}"
+    if p.kind != "steward" or not p.board_runs:
+        return own
+    return "board" if p.board_runs >= len(p.runs) else f"{own} + board"
+
+
+def party_post(p: Any) -> str:
+    """The post a steward holds, as the console says it (`cardStewardPost`): its state's label, its id when the board no longer names it."""
+    if p.kind != "steward":
+        return ""
+    return f"steward · {'task' if p.post == 'watch' else p.post_name or p.post.removeprefix('stage:')}"
+
+
 @app.command()
 @guarded
 def create(
@@ -504,9 +520,7 @@ def relations(id: Id = "", as_json: Json = False) -> None:
             state = p.states[-1].state if p.states else "-"
             off = sum(1 for m in r.messages if m.lateral and m.sender == p.key)
             worked = p.kind in ("assignment", "steward")  # the Director and the others have no state, runs or cost
-            post = f"steward · {p.post.removeprefix('stage:') if p.post != 'watch' else 'task'}" if p.kind == "steward" else ""
-            cost = f"${p.cost_usd:.2f}" if p.cost_usd or not p.board_runs else ""
-            cost += (" + " if cost else "") + "board" if p.board_runs else ""
+            post, cost = party_post(p), party_cost(p)
             lines.append(
                 "  ".join(
                     x

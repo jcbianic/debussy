@@ -1,6 +1,7 @@
 """`debussy card …` through typer, on the in-memory bricks: each verb parses, calls `Cards`, prints; refusals become exit codes."""
 
 import json
+from types import SimpleNamespace
 
 from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
@@ -10,7 +11,7 @@ from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
-from debussy_cli.card import row_text, split_text
+from debussy_cli.card import party_cost, party_post, row_text, split_text
 from debussy_cli.common import duration
 
 
@@ -1587,3 +1588,22 @@ def test_the_cards_are_listed_by_origin_and_openness(world, cli):
     assert listed("--from", "board:garden") == [2, 1] and listed("--from", "board:garden", "--open") == [1]
     assert listed("--from", "instance") == [3] and listed("--open") == [3, 1]
     assert cli("card", "list", "--from", "nowhere").exit_code == 2
+
+
+def steward_party(**kw):
+    return SimpleNamespace(**{"kind": "steward", "cost_usd": 0.0, "board_runs": 0, "runs": [1, 2], "post": "stage:landing", "post_name": "Atterrissage", **kw})
+
+
+def test_a_steward_s_cost_follows_the_console_s_rule_whatever_its_amount():
+    assert party_cost(steward_party(cost_usd=0.0, board_runs=1)) == "$0.00 + board"  # a free run alone, one shared: not « board » alone
+    assert party_cost(steward_party(cost_usd=0.0, board_runs=2)) == "board"  # every run is on the board
+    assert party_cost(steward_party(cost_usd=0.41, board_runs=1)) == "$0.41 + board"
+    assert party_cost(steward_party(cost_usd=0.41)) == "$0.41"
+    assert party_cost(steward_party(kind="assignment", cost_usd=0.0, board_runs=1)) == "$0.00"
+
+
+def test_a_steward_s_post_is_named_by_its_state_s_label_as_the_console_does():
+    assert party_post(steward_party()) == "steward · Atterrissage"
+    assert party_post(steward_party(post_name="")) == "steward · landing"  # the board no longer names it
+    assert party_post(steward_party(post="watch", post_name="")) == "steward · task"
+    assert party_post(steward_party(kind="assignment")) == ""
