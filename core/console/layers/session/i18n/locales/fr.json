@@ -312,6 +312,53 @@
     "outcome": {
       "stopped": "arrêté",
       "stoppedFor": "arrêté : {reason}"
+    },
+    "inForce": {
+      "label": "Ce que reçoit cette session",
+      "head": "Ce que reçoit cette session · née le {date}",
+      "parts": "Parties",
+      "close": "Fermer",
+      "copy": "Copier",
+      "copied": "Copié",
+      "chip": {
+        "free": "rien d'injecté",
+        "bare": "Agent nu",
+        "unkept": "non gardé",
+        "title": "Ce que reçoit {who} : {instructions} lignes d'instructions, un brief de {brief} lignes",
+        "alert": "alerte"
+      },
+      "freeTitle": "Session libre : Debussy n'injecte ni persona, ni instructions, ni brief",
+      "tab": {
+        "persona": "Persona",
+        "instructions": "Instructions",
+        "brief": "Brief"
+      },
+      "when": {
+        "start": "en vigueur depuis le début de la session",
+        "run": "en vigueur depuis le run {n}",
+        "once": "envoyé une seule fois"
+      },
+      "since": {
+        "start": "En vigueur depuis le début de la session.",
+        "run": "En vigueur depuis le run {n}."
+      },
+      "bar": {
+        "persona": "Une autre persona n'arrive qu'avec une nouvelle session ou une relève.",
+        "instructions": "Les instructions d'une mission sont figées à sa naissance : un changement du fichier de l'agent n'arrive qu'avec une nouvelle mission.",
+        "brief": "Envoyé une seule fois, au premier message de cette session. Une reprise ne le répète pas."
+      },
+      "empty": {
+        "bare": "Mission née sans fichier d'agent : ni instructions ni persona, seulement le brief.",
+        "instructions": "Aucune instruction. Cette mission est née sans fichier d'agent et le restera, même si le template est tiré depuis.",
+        "noInstructions": "Aucune instruction : le fichier de l'agent n'en donne pas.",
+        "persona": "Pas de persona : cette session est née sans. Une persona n'arrive qu'avec une nouvelle session ou une relève.",
+        "brief": "Pas de brief : le premier message de cette session ne portait rien avant son texte.",
+        "unkept": "Non gardé : cette session est née avant que Debussy garde ce qu'il donne à ses runs."
+      },
+      "unapplied": {
+        "mark": "donné, pas appliqué",
+        "title": "Run repris : un autre texte a été donné, la session garde celui de sa naissance. Il prendra effet à la prochaine relève."
+      }
     }
   }
 }

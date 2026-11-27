@@ -312,6 +312,53 @@
     "outcome": {
       "stopped": "stopped",
       "stoppedFor": "stopped: {reason}"
+    },
+    "inForce": {
+      "label": "What this session receives",
+      "head": "What this session receives · born {date}",
+      "parts": "Parts",
+      "close": "Close",
+      "copy": "Copy",
+      "copied": "Copied",
+      "chip": {
+        "free": "nothing injected",
+        "bare": "Bare agent",
+        "unkept": "not kept",
+        "title": "What {who} receives: {instructions} lines of instructions, a brief of {brief} lines",
+        "alert": "alert"
+      },
+      "freeTitle": "Free session: Debussy injects no persona, no instructions and no brief",
+      "tab": {
+        "persona": "Persona",
+        "instructions": "Instructions",
+        "brief": "Brief"
+      },
+      "when": {
+        "start": "in force since the start of the session",
+        "run": "in force since run {n}",
+        "once": "sent once"
+      },
+      "since": {
+        "start": "In force since the start of the session.",
+        "run": "In force since run {n}."
+      },
+      "bar": {
+        "persona": "Another persona only arrives with a new session or a relief.",
+        "instructions": "A mission's instructions are frozen at its birth: a change to the agent's file only arrives with a new mission.",
+        "brief": "Sent once, with the first message of this session. A resume does not repeat it."
+      },
+      "empty": {
+        "bare": "Mission born without an agent file: no instructions and no persona, only the brief.",
+        "instructions": "No instructions. This mission was born without an agent file and will stay so, even if the template is pulled afterwards.",
+        "noInstructions": "No instructions: the agent's file gives none.",
+        "persona": "No persona: this session was born without one. A persona only arrives with a new session or a relief.",
+        "brief": "No brief: the first message of this session carried nothing before its text.",
+        "unkept": "Not kept: this session was born before Debussy kept what it gives its runs."
+      },
+      "unapplied": {
+        "mark": "given, not applied",
+        "title": "Resumed run: another text was given, the session keeps the one it was born with. It will take effect at the next relief."
+      }
     }
   }
 }

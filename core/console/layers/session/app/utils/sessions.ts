@@ -12,6 +12,7 @@ export type SessionStatus = Schemas["SessionStatus"];
 export type SessionView = Schemas["SessionView"];
 export type ToolView = Schemas["ToolView"];
 export type RunView = Schemas["RunView"];
+export type InForceView = Schemas["InForceView"];
 export type MessageView = Schemas["MessageView"];
 export type AttachmentView = Schemas["AttachmentView"];
 export type ChangeView = Schemas["ChangeView"];

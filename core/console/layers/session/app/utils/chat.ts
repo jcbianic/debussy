@@ -5,11 +5,11 @@
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk } from "../../../../app/utils/i18n.ts";
 import { agentVoice, directorVoice, ENGINE_VOICE, type DirectorSpeaker, type Persona, type Voice } from "../../../../app/utils/persona.ts";
-import { isRunning, statusTone, type Detail, type MessageView, type RunStatus, type RunView, type ToolView, type Trace, type TraceStep } from "./sessions.ts";
+import { isRunning, statusTone, type Detail, type InForceView, type MessageView, type RunStatus, type RunView, type ToolView, type Trace, type TraceStep } from "./sessions.ts";
 
 export interface ChatRun {
   n: number; id: string; status: RunStatus; live: boolean; failed: boolean; start: string; end: string | null; cost: number | null;
-  models: RunView["models"]; debussy: string; turns: number | null; asked: MessageView[]; steps: TraceStep[]; result: string;
+  models: RunView["models"]; debussy: string; applied: boolean | null; turns: number | null; asked: MessageView[]; steps: TraceStep[]; result: string;
 }
 /** Who the senders of a conversation are: the Director, and the persona read for each session that wrote (by its id; null when its owner is no agent). */
 export interface Who { director: DirectorSpeaker | null; agents: Record<string, Persona | null> }
@@ -17,6 +17,8 @@ export interface Chat {
   runs: ChatRun[]; queue: MessageView[]; last: ChatRun | null; persona?: Persona | null; who?: Who; harness?: string;
   /** What waits will be read by a run to come: messages are queued and no run is live. */
   waiting: boolean;
+  /** The text in force for the session, the one it was born with (never the last text given), and when the session was born. */
+  inForce?: InForceView; started?: string;
 }
 
 /** A message's sender as it is drawn: its voice, the side it speaks from (the Director's, to the right; the others', to the left), its bubble. */
@@ -67,10 +69,10 @@ export function buildChat(d: Detail, trace: Trace | null = null, persona: Person
   const traced = new Map((trace?.runs ?? []).map((r) => [r.id, r]));
   const runs = d.runs.map((r): ChatRun => ({
     n: r.n, id: r.id, status: r.status, live: isRunning(r.status), failed: statusTone(r.status) === "bad", start: r.started_at, end: r.ended_at,
-    cost: r.cost_usd, models: r.models, debussy: r.debussy, turns: r.turns, asked: d.messages.filter((m) => m.run === r.id), steps: traced.get(r.id)?.steps ?? [], result: outcome(r, tongue),
+    cost: r.cost_usd, models: r.models, debussy: r.debussy, applied: r.applied, turns: r.turns, asked: d.messages.filter((m) => m.run === r.id), steps: traced.get(r.id)?.steps ?? [], result: outcome(r, tongue),
   }));
   const queue = d.messages.filter((m) => m.state === "pending");
-  return { runs, queue, last: runs[runs.length - 1] ?? null, persona, who, harness: d.session.harness, waiting: queue.length > 0 && !runs.some((r) => r.live) };
+  return { runs, queue, last: runs[runs.length - 1] ?? null, persona, who, harness: d.session.harness, inForce: d.instructions, started: d.session.started_at, waiting: queue.length > 0 && !runs.some((r) => r.live) };
 }
 
 /** The current run from the scroll position: the last whose marker went past the top; at the very bottom, the last run. */

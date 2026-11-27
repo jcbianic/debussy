@@ -7,7 +7,7 @@ import Rail from "./Rail.vue";
 const kept: ContextView = { used: 150_000, window: 200_000, model: "", share: 0.75, level: "warn" };
 const detail = (context: ContextView | null): Detail => ({
   session: { name: "alpha", status: "done", started_at: "", ended_at: null, cwd: "/w", model: "sonnet", owner_name: "director", thread: "", cost_usd: 0, archived: false, context } as SessionView,
-  runs: [], messages: [], steps: [],
+  runs: [], messages: [], steps: [], instructions: { kept: true, agent: "", run: 1, persona: "", text: "", brief: "" },
 });
 const props = (more = {}) => ({ detail: detail(kept), trace: null, chat: { runs: [], queue: [], last: null }, now: 0, busy: false, failure: "", ...more });
 

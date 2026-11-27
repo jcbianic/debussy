@@ -10,6 +10,7 @@ const { shortTime } = useFormat();
 const { t } = useI18n();
 const { duration } = useFormat();
 defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | null; harness?: string; who?: Who }>();
+defineEmits<{ "in-force": [] }>();
 </script>
 
 <template>
@@ -22,6 +23,7 @@ defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | nu
       <span v-if="run.cost !== null">{{ usd(run.cost) }}</span>
       <span v-for="m in run.models" :key="m.model" data-test="run-model" :title="m.estimated ? t('session.runs.modelAsked') : m.model">{{ m.estimated ? "~" : "" }}{{ m.family }} {{ usd(m.cost_usd) }}</span>
       <span data-test="run-debussy" :title="t('session.runs.debussyTitle')">{{ run.debussy || t('session.runs.debussyUnknown') }}</span>
+      <button v-if="run.applied === false" type="button" class="chat__unapplied" data-test="run-unapplied" data-opens="in-force" :title="t('session.inForce.unapplied.title')" @click="$emit('in-force')"><UIcon name="i-lucide-info" class="icon-s" />{{ t('session.inForce.unapplied.mark') }}</button>
       <BasePill v-if="run.live" tone="active">{{ t('session.live') }}</BasePill>
       <BasePill v-else-if="run.failed" tone="bad">{{ t('session.failed') }}</BasePill>
     </div>

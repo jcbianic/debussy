@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The run navigation: one bar of fixed size whatever the volume: previous / next, the current run (« run 14 / 20 ») which opens the list
-// of every run, and, for a long thread alone, a timeline with a tick per run. A click on a run emits `jump`.
+// of every run, and, for a long thread alone, a timeline with a tick per run. A click on a run emits `jump`. The slot `end` is the bar's
+// last place (the cartouche of what the session was given).
 import type { ChatRun } from "../../utils/chat";
 
 const props = defineProps<{ runs: ChatRun[]; current: number; now: number }>();
@@ -33,6 +34,7 @@ onMounted(() => { document.addEventListener("click", outside); onBeforeUnmount((
           <button type="button" :aria-current="current === r.n ? 'true' : undefined" :data-live="r.live || undefined" :title="t('session.runNav.tick', { n: r.n, duration: duration(r.start, r.end, now), price: price(r) })" @click="emit('jump', r.n)"><i /></button>
         </li>
       </ol>
+      <slot name="end" />
     </div>
     <div v-if="open" ref="list" class="runnav__list" role="listbox" :aria-label="t('session.runNav.all')">
       <button v-for="r in [...runs].reverse()" :key="r.id" type="button" role="option" :aria-selected="current === r.n" :aria-current="current === r.n ? 'true' : undefined" @click="pick(r.n)">
