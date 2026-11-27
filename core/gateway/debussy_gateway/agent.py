@@ -66,7 +66,7 @@ POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
                                                             console reads it when its tab is shown, never polled
 GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
-PATCH /agents/{id}                                          the Director sets its model and its effort, `{model?, effort?}`: a field left out is not touched, "" is the default
+PATCH /agents/{id}                                          the Director sets its harness, its model and its effort, `{harness?, model?, effort?}`: a field left out is not touched, "" is the default (an `AgentEdited`: the agent and what a switch of harness dropped; 409 HARNESS while the harness cannot launch)
 PUT  /agents/{id}/title                                     the Director writes its persona's title and description, `{title, description}`, an empty one removing
                                                             its key (404 for an agent with no file, 422 for a value or a file that cannot be edited so)
 GET  /agents/{id}/instructions                              `{text, fingerprint, commit}`: the text of its instructions, the sha256 of its whole file and where its commit stands (`commit: {state, hash, why}`: `written`, `committing`, `committed`, `failed`; 404 no file)
@@ -103,6 +103,7 @@ from debussy.agent import (
     AgentDelegations,
     AgentDetail,
     AgentEdit,
+    AgentEdited,
     AgentListing,
     AgentPersona,
     AgentPreview,
@@ -347,8 +348,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def set_agent_instructions(id: str, body: InstructionsEdit) -> Instructions:
         return bricks().assignments.set_instructions(id, body.text, body.fingerprint, DIRECTOR, body.message)
 
-    @r.patch("/agents/{id}", response_model=AgentView)
-    def edit_agent(id: str, body: AgentEdit) -> AgentView:
+    @r.patch("/agents/{id}", response_model=AgentEdited)
+    def edit_agent(id: str, body: AgentEdit) -> AgentEdited:
         return bricks().assignments.edit(id, body, DIRECTOR)
 
     @r.put("/agents/{id}/persona", response_model=AgentView)

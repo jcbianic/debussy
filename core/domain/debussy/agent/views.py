@@ -725,8 +725,34 @@ class AgentEdit(BaseModel):
     """What the Director sets of an agent's settings: a field left out is not touched (read by `model_fields_set`), an empty one is « the
     default » and removes its key from the file."""
 
+    harness: str | None = None  # `claude` or "" (Claude Code, which removes the key) or `vibe`; asking the one in place writes nothing
     model: str | None = None
     effort: str | None = None
+
+
+class AgentKey(View):
+    """A key of an agent's file and its value: what a switch of harness would remove, or has removed."""
+
+    key: str
+    value: str
+
+
+class AgentUnheld(View):
+    """What a harness does not hold of what the agent's file declares: `kind` is `pattern`, `connector` or `relief` (`identity.Unheld`)."""
+
+    kind: str
+    name: str = ""
+
+
+class AgentHarness(View):
+    """A harness the agent may be switched to, for its page: `why` it cannot launch ("" when it can), what the switch would remove of its
+    file (`drops`: the model and the effort it names) and what that harness does not hold of it (`unheld`). Both empty for the harness it
+    is on."""
+
+    harness: str
+    why: str = ""
+    drops: list[AgentKey] = []
+    unheld: list[AgentUnheld] = []
 
 
 class AgentSettings(View):
@@ -751,6 +777,14 @@ class AgentSettings(View):
         )
 
 
+class AgentEdited(View):
+    """What an edit answers: the agent as `agents` lists it, and the keys it removed (`dropped`: the model and the effort a switch of
+    harness took away, as the file had them)."""
+
+    agent: AgentView
+    dropped: list[AgentKey] = []
+
+
 class AgentDetail(View):
     """One agent: its identity as the instance declares it and its versions, newest first; its assignments are paged apart
     (`Assignments.agent_assignments`), `counts` says how many each tab holds. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
@@ -770,6 +804,7 @@ class AgentDetail(View):
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
     connectors: AgentConnectors = AgentConnectors()  # the state of its MCP servers, from what its ended runs said of them (ADR 0098)
+    harnesses: list[AgentHarness] = []  # each harness it may run on: why it cannot launch, what a switch to it drops and it does not hold
     settings: AgentSettings = AgentSettings()  # the model and the effort its sessions run on, each with where it comes from
 
 

@@ -598,6 +598,28 @@ def _comment(block: list[str]) -> str:
     return ""
 
 
+@dataclass(frozen=True)
+class Unheld:
+    """What an agent's file declares and a harness does not hold: a `pattern` of `disallowed_tools` (`Bash(rm *)`), a `connector` of `mcp`
+    (by name), or the `relief` at the context threshold (`name` empty)."""
+
+    kind: str
+    name: str = ""
+
+
+def unheld(agent: Agent, harness: str, relief: bool = False) -> list[Unheld]:
+    """What `agent` declares that its sessions would lose on `harness` (ADR 0090, D7; `vibe.py`: a profile keeps no deny list, the kit's `mcp`
+    is ignored, no context fill is read): the patterns of its `disallowed_tools` (those that name an argument, `(`), its connectors, and the
+    relief at the threshold when its post has one (`relief`). Claude Code holds all. Pure."""
+    if harness == "claude":
+        return []
+    return [
+        *(Unheld("pattern", t) for t in agent.disallowed_tools or () if "(" in t),
+        *(Unheld("connector", n) for n in agent.mcp or ()),
+        *([Unheld("relief")] if relief else []),
+    ]
+
+
 def with_keys(text: str, keys: Mapping[str, str | Sequence[str] | None]) -> str:
     """The file `text` of an agent with `keys` set at the first level, in one pass: a text or a list of texts, `None` or an empty text
     removing the key. A line is replaced whole where it is written (its trailing comment goes), else written after the last line before

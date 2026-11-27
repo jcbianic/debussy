@@ -41,7 +41,7 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
     assignments.edit("lead", AgentEdit(model="opus", effort=""), DIRECTOR)   # the Director sets its model and its effort in its file, one key each, the
                                   # rest of the file as it was; a field left out is not touched, "" is the default and removes the key; no version is made;
-                                  # a Vibe agent takes none (REFUSED `HARNESS`); read in `agent("lead").settings` (`AgentSettings`: each value and where it comes from)
+                                  # `harness` switches it (the model and the effort go in the same write, `AgentEdited.dropped`; REFUSED `HARNESS` while the harness cannot launch); a Vibe agent takes none (REFUSED `HARNESS`); read in `agent("lead").settings` (`AgentSettings`: each value and where it comes from)
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
                                   where an agent already comes from it), .diff(id), .cited() (each `Citation` with `wrong`: why the CLI lacks the command, read
@@ -135,6 +135,7 @@ from debussy.agent.views import (
     AgentDelegations,
     AgentDetail,
     AgentEdit,
+    AgentEdited,
     AgentLink,
     AgentListing,
     AgentMerge,
@@ -253,6 +254,7 @@ __all__ = [
     "AgentDelegations",
     "AgentDetail",
     "AgentEdit",
+    "AgentEdited",
     "AgentLink",
     "AgentListing",
     "AgentMerge",

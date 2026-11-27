@@ -1,10 +1,15 @@
-"""The Director sets the model and the effort of an agent from its page (`Assignments.edit`, `AgentEdit`; read in `AgentDetail.settings`):
-one key of the file moves, the rest stays byte for byte, a field absent is left alone, and no version is made. A Vibe agent reads its
-harness's defaults and takes no value."""
+"""The Director sets the model, the effort and the harness of an agent from its page (`Assignments.edit`, `AgentEdit`; read in
+`AgentDetail.settings` and `.harnesses`): one key of the file moves, the rest stays byte for byte, a field absent is left alone, and no
+version is made. A Vibe agent reads its harness's defaults and takes no value. A switch of harness removes the model and
+the effort in the same write, and is refused while the harness cannot launch."""
+
+import os
+from pathlib import Path
 
 import pytest
 
 from debussy.agent import AgentEdit, AssignmentTell, Birth
+from debussy.agent.identity import Agent, unheld
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -101,3 +106,105 @@ def test_an_agent_with_no_file_is_not_found_and_an_atypical_file_refused_for_the
     lead.write_text(text)
     assert code(lambda: world.assignments.edit("lead", AgentEdit(model="opus"), DIRECTOR)) == ("INVALID", "BAD_AGENT")
     assert lead.read_text() == text
+
+
+# card 196, T4b: the harness
+
+WHY = "Mistral Vibe n'est pas connecté : sa clé manque."
+BOTH = '# Lead\ninstructions = "Tu mènes."  # keep\nmodel = "opus"\neffort = "xhigh"\n\n[persona]\nname = "Léa"\n'
+
+
+@pytest.fixture
+def full(world, lead):
+    lead.write_text(BOTH)
+    return lead
+
+
+def test_switching_to_vibe_removes_model_and_effort_in_the_same_write(world, full):
+    writes: list[str] = []
+    real = os.replace
+    os.replace = lambda a, b: (writes.append(Path(b).read_text()), real(a, b))[1]
+    try:
+        edited = world.assignments.edit("lead", AgentEdit(harness="vibe"), DIRECTOR)
+    finally:
+        os.replace = real
+    assert len(writes) == 1  # one replace: the file never says vibe and opus
+    assert full.read_text() == '# Lead\ninstructions = "Tu mènes."  # keep\nharness = "vibe"\n\n[persona]\nname = "Léa"\n'
+    assert [(k.key, k.value) for k in edited.dropped] == [("model", "opus"), ("effort", "xhigh")]
+    assert edited.agent.harness == "vibe"
+
+
+def test_back_to_claude_removes_the_harness_key(world, lead):
+    lead.write_text('harness = "vibe"\ninstructions = "x"\n')
+    edited = world.assignments.edit("lead", AgentEdit(harness="claude"), DIRECTOR)
+    assert lead.read_text() == 'instructions = "x"\n' and edited.dropped == []
+    lead.write_text('harness = "vibe"\ninstructions = "x"\n')
+    world.assignments.edit("lead", AgentEdit(harness=""), DIRECTOR)  # "" is claude too
+    assert lead.read_text() == 'instructions = "x"\n'
+
+
+def test_asking_the_harness_in_place_writes_nothing(world, full):
+    before = full.read_bytes()
+    edited = world.assignments.edit("lead", AgentEdit(harness="claude"), DIRECTOR)
+    world.assignments.edit("lead", AgentEdit(harness=""), DIRECTOR)
+    assert full.read_bytes() == before and edited.dropped == []
+
+
+def test_a_switch_with_a_model_given_keeps_it_on_claude_and_refuses_it_on_vibe(world, full):
+    vibe = 'harness = "vibe"\ninstructions = "x"\n'
+    full.write_text(vibe)
+    world.assignments.edit("lead", AgentEdit(harness="claude", model="haiku"), DIRECTOR)
+    assert full.read_text() == 'instructions = "x"\nmodel = "haiku"\n'
+    full.write_text(BOTH)
+    assert code(lambda: world.assignments.edit("lead", AgentEdit(harness="vibe", model="opus"), DIRECTOR)) == ("REFUSED", "HARNESS")
+    assert full.read_text() == BOTH
+
+
+def test_without_vibe_ready_the_switch_is_refused_with_session_s_words_and_the_file_unchanged(world, full):
+    world.agent.unready("vibe", WHY)
+    with pytest.raises(DomainError) as e:
+        world.assignments.edit("lead", AgentEdit(harness="vibe"), DIRECTOR)
+    assert (e.value.kind.name, e.value.code, WHY in str(e.value)) == ("REFUSED", "HARNESS", True)
+    assert full.read_text() == BOTH
+
+
+def test_a_harness_the_grammar_does_not_know_is_invalid_and_the_file_unchanged(world, full):
+    assert code(lambda: world.assignments.edit("lead", AgentEdit(harness="gpt"), DIRECTOR)) == ("INVALID", "BAD_AGENT")
+    assert full.read_text() == BOTH
+
+
+def test_the_page_says_why_vibe_cannot_be_chosen_and_what_a_switch_drops(world, full):
+    world.agent.unready("vibe", WHY)
+    shown = {h.harness: h for h in world.assignments.agent("lead").harnesses}
+    assert (shown["claude"].why, shown["vibe"].why) == ("", WHY)
+    assert shown["claude"].drops == [] and shown["claude"].unheld == []  # the harness it is on drops nothing
+    assert [(k.key, k.value) for k in shown["vibe"].drops] == [("model", "opus"), ("effort", "xhigh")]
+
+
+def test_vibe_does_not_hold_the_patterns_the_connectors_and_the_relief_claude_holds_all():
+    agent = Agent("lead", disallowed_tools=("Bash(rm *)", "WebFetch"), mcp=("github", "linear"))
+    held = [(u.kind, u.name) for u in unheld(agent, "vibe", relief=True)]
+    assert held == [("pattern", "Bash(rm *)"), ("connector", "github"), ("connector", "linear"), ("relief", "")]
+    assert unheld(agent, "claude", relief=True) == []
+    assert unheld(Agent("lead"), "vibe") == []
+
+
+def test_the_page_names_what_vibe_does_not_hold_for_this_agent(world, lead):
+    lead.write_text('disallowed_tools = ["Bash(rm *)"]\nmcp = ["github"]\n')
+    shown = {h.harness: h for h in world.assignments.agent("lead").harnesses}
+    assert [(u.kind, u.name) for u in shown["vibe"].unheld] == [("pattern", "Bash(rm *)"), ("connector", "github")]
+
+
+def test_a_mission_in_progress_keeps_its_harness_and_its_relief_is_born_on_vibe(world, full):
+    birth = Birth(role="lead", owner="ticket:1")
+    first = world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=birth))
+    world.assignments.edit("lead", AgentEdit(harness="vibe"), DIRECTOR)
+    assert world.sessions.get(first.session).session.harness == "claude"
+    told = world.assignments.relieve("lead-1", AssignmentTell(name="lead-1", text="La passation.", birth=birth), "relevée")
+    assert world.sessions.get(first.session).session.harness == "claude"
+    assert world.sessions.get(told.session).session.harness == "vibe"
+
+
+def test_only_the_director_switches_and_the_file_stays_as_it_was(world, full):
+    assert code(lambda: world.assignments.edit("lead", AgentEdit(harness="vibe"), SESSION)) == ("REFUSED", "DIRECTOR")
+    assert full.read_text() == BOTH
