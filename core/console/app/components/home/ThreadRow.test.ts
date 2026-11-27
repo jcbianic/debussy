@@ -47,3 +47,30 @@ test("a thread with no session yet has no page to ask for", async () => {
   (find("[data-test=thread-open]") as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true }));
   assert.equal(emitted.page, undefined);
 });
+
+test("a card's thread draws its stage as dots, the stage's name, and says « étape n sur N » to a screen reader", async () => {
+  const { find, findAll } = await mount(ThreadRow, { thread: thread({ type: "learning", session: "", card: 7, step: { at: 1, of: 4, label: "Diff proposé" } }) });
+  const dots = findAll("[data-test=thread-step] .steps i");
+  assert.equal(dots.length, 4);
+  assert.deepEqual(dots.map((d) => [d.hasAttribute("data-done"), d.hasAttribute("data-now")]), [[true, false], [false, true], [false, false], [false, false]]);
+  assert.match(find("[data-test=thread-step]")!.textContent!, /Diff proposé/);
+  assert.match(find("[data-test=thread-step] .sr-only")!.textContent!, /Étape 2 sur 4 : Diff proposé/);
+  assert.equal(find("[data-test=thread-type]")!.getAttribute("title"), "Apprentissage");
+});
+
+test("a closed card's dots are all done and its outcome is told; one abandoned has none, only its outcome", async () => {
+  const done = await mount(ThreadRow, { thread: thread({ type: "request", state: "closed", session: "", card: 9, outcome: "success", step: { at: 1, of: 2, label: "Faite" } }) });
+  assert.equal(done.findAll("[data-test=thread-step] .steps i[data-done]").length, 2);
+  assert.equal(done.findAll("[data-test=thread-step] .steps i[data-now]").length, 0);
+  assert.match(done.find("[data-test=thread-open] .sr-only")!.textContent!, /Requête, Clos, abouti/);
+  const dropped = await mount(ThreadRow, { thread: thread({ type: "learning", state: "closed", session: "", card: 9, outcome: "failure", step: null }) });
+  assert.equal(dropped.find("[data-test=thread-step]"), null);
+  assert.match(dropped.find("[data-test=thread-open] .sr-only")!.textContent!, /Apprentissage, Clos, abandonné/);
+});
+
+test("a thread with no agent says no empty « · », and a card's thread has no page of a session to ask for", async () => {
+  const { find, emitted } = await mount(ThreadRow, { thread: thread({ type: "request", agent: "", session: "", card: 9 }) });
+  assert.equal(find("[data-test=thread-agent]"), null);
+  (find("[data-test=thread-open]") as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true }));
+  assert.equal(emitted.page!.length, 1, "its card's page");
+});

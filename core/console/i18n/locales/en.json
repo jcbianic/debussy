@@ -418,10 +418,11 @@
         "types": {
           "conversation": "Conversation",
           "board": "Board steward",
-          "instance": "Instance steward"
+          "instance": "Instance steward",
+          "learning": "Learning",
+          "request": "Request"
         },
         "typeHidden": "{type} (hidden)",
-        "failedRead": "The threads could not be read: a missing line says nothing.",
         "reading": "Reading the threads",
         "typesOff": "Every type is hidden.",
         "showTypes": "Show all",
@@ -440,7 +441,17 @@
         "seeWeek": "See the last 7 days",
         "age": "Last fact",
         "page": "Open the thread's page (⌘ click)",
-        "tell": ": {type}, {state}"
+        "tell": ": {type}, {state}",
+        "notice": {
+          "conversations": "The conversations could not be read: a missing line says nothing.",
+          "learnings": "The learnings could not be read: a missing line says nothing.",
+          "requests": "The requests could not be read: a missing line says nothing."
+        },
+        "step": "Stage {at} of {of}: {label}",
+        "outcome": {
+          "success": "succeeded",
+          "failure": "abandoned"
+        }
       }
     },
     "keys": {

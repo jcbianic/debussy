@@ -297,3 +297,65 @@ test("the cards that wait on the boards are counted for the hand's empty state",
   assert.equal(result.cardsWaiting.value, 1);
   await unmount();
 });
+
+// The cards as threads (card 205, T5): the own board's learnings and the post boards' requests.
+const own = { ...board("self"), is_self: true, model: "", states: [{ id: "cadrage", label: "Cadrage", end: "" }, { id: "merged", label: "Fusionnée", end: "success" }] };
+const post = { ...board("post-hr"), name: "Équipe RH", model: "poste", states: [{ id: "ask", label: "Demande", end: "" }, { id: "done", label: "Faite", end: "success" }] };
+const listed = (b: string, id: number, o: Record<string, unknown> = {}) => ({
+  board: b, failed: false, listing: { cards: [{ id, board: b, title: `Carte ${id}`, state: b === "self" ? "cadrage" : "ask", state_at: "2026-11-27T11:00:00Z", created_at: "2026-11-27T11:00:00Z", learns: b === "self" ? "a1" : "", learns_name: "Ravel" }], total: 1, activity: { [id]: { word: "idle", since: "2026-11-27T11:00:00Z" } } }, ...o,
+});
+
+test("the learnings and the requests are threads, and a card that awaits the Director is counted once, in the hand, as a thread", async () => {
+  const { result, unmount } = await open(reads({
+    boards: ref([board("debussy"), own, post]), lines: ref([line("debussy")]), linesError: ref(undefined),
+    cards: ref([wait(5, "self", "2026-11-27T11:30:00Z"), wait(6, "debussy", "2026-11-27T11:30:00Z")]),
+    cardThreads: ref([listed("self", 5), listed("post-hr", 9)]),
+  }));
+  assert.deepEqual(result.threadView.value.rows.map((t) => [t.key, t.type, t.state]), [["card:5", "learning", "director"], ["card:9", "request", "idle"]]);
+  assert.deepEqual(result.groups.value, [], "the own board's card is a thread and the other has a line: no group left");
+  assert.equal(result.band.value.counts[0]!.n, 2, "the thread at his hand and the card of the line, each once");
+  assert.equal(result.total.value, 2);
+  assert.deepEqual(result.notices.value, []);
+  await unmount();
+});
+
+test("a post board that cannot be read gives the « requêtes » notice and the learnings stay; its waiting cards stay in a group, never lost", async () => {
+  const { result, unmount } = await open(reads({
+    boards: ref([own, post]), cards: ref([wait(9, "post-hr", "2026-11-27T11:30:00Z")]),
+    cardThreads: ref([listed("self", 5), { board: "post-hr", failed: true, listing: null }]),
+  }));
+  assert.deepEqual(result.notices.value, ["requests"]);
+  assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["card:5"]);
+  assert.deepEqual(result.groups.value.map((g) => g.board.id), ["post-hr"]);
+  assert.equal(result.calm.value, false);
+  assert.equal(result.threadsRead.value, "failed");
+  await unmount();
+});
+
+test("the own board that cannot be read gives the « apprentissages » notice; the conversations' failure gives its own", async () => {
+  const a = await open(reads({ boards: ref([own, post]), cardThreads: ref([{ board: "self", failed: true, listing: null }, listed("post-hr", 9)]) }));
+  assert.deepEqual(a.result.notices.value, ["learnings"]);
+  await a.unmount();
+  const b = await open(reads({ conversationsError: ref(new Error("500")), conversations: ref(undefined) }));
+  assert.deepEqual(b.result.notices.value, ["conversations"]);
+  await b.unmount();
+});
+
+test("the cards of the boards not read yet are loading, so the Home is not calm; with no board to read, nothing is loading", async () => {
+  const loading = await open(reads({ boards: ref([own]), cardThreads: ref(undefined) }));
+  assert.equal(loading.result.threadsRead.value, "loading");
+  assert.equal(loading.result.calm.value, false);
+  await loading.unmount();
+  const none = await open(reads());
+  assert.equal(none.result.threadsRead.value, "ok");
+  await none.unmount();
+});
+
+test("opening a card's thread leads to the card, a conversation's to the layout's panel", async () => {
+  const opened: string[] = [];
+  const { result, unmount } = await open(reads({ boards: ref([own]), cardThreads: ref([listed("self", 5)]), openThread: (t: { key: string }) => opened.push(t.key) }));
+  result.openThread(result.threadView.value.rows[0]!);
+  assert.deepEqual(opened, [], "no session to read in a panel");
+  assert.equal(nuxt.navigations.at(-1), "/cards/5");
+  await unmount();
+});

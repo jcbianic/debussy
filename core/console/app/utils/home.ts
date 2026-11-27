@@ -20,7 +20,9 @@ type Reading<T> = Readonly<Ref<T>>;
 /** The reads the layout hands over, as the bricks give them. `cards`: undefined until the first read; `upkeep`: null once its read failed. */
 export interface HomeReads {
   cards: Reading<Schemas["AwaitingCard"][] | undefined>; cardsError: Reading<unknown>;
-  boards: Reading<readonly Pick<Schemas["BoardView"], "id" | "name" | "color" | "icon">[]>;
+  boards: Reading<readonly (Pick<Schemas["BoardView"], "id" | "name" | "color" | "icon"> & Partial<Pick<Schemas["BoardView"], "is_self" | "model" | "states">>)[]>;
+  /** The cards of the boards whose cards are threads (`homeThreadBoards`), one read each: undefined until the first read. */
+  cardThreads?: Reading<readonly HomeCardRead[] | undefined>;
   upkeep: Reading<Pick<Schemas["UpkeepState"], "attention"> | null | undefined>;
   /** The working boards, one line each (`/cards/stats`): undefined until the first read; `linesError` set when the last read failed. Its act: a board resumed. */
   lines?: Reading<readonly Line[] | undefined>; linesError?: Reading<unknown>; resumeBoard?: (id: string) => Promise<unknown>;
@@ -167,13 +169,16 @@ export function homeBand(i: { loading: boolean; hand: number; agent: number; que
 }
 
 
-/** What a thread is, as the Director tells them apart: a conversation with an agent, the steward of a board, the steward of the instance. The cards of the learnings and of the post boards join them in T5. */
-export type ThreadType = "conversation" | "board" | "instance";
-export const THREAD_TYPES: readonly ThreadType[] = ["conversation", "board", "instance"];
+/** What a thread is, as the Director tells them apart: a conversation with an agent, the steward of a board, the steward of the instance, a learning (a card of the instance's own board that makes an agent learn), a request (a card of a post's board). */
+export type ThreadType = "conversation" | "board" | "instance" | "learning" | "request";
+export const THREAD_TYPES: readonly ThreadType[] = ["conversation", "board", "instance", "learning", "request"];
 /** Whose turn it is: the brick's `hand.who`. */
 export type ThreadState = Conversation["assignment"]["hand"]["who"];
-/** A conversation as a row: `key` (the assignment's), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given). `session`: the session that is read, "" when there is none yet. */
-export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string }
+/** Where a card stands on the course of its board: stage `at` (from 0) of `of`, named `label`. */
+export interface HomeStep { at: number; of: number; label: string }
+/** A thread as a row: `key` (the assignment's, or `card:<n>`), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given). `session`: the session that is read, "" when there is none yet.
+ * A card's thread (T5) has its number in `card` (0 for a conversation), its `step` (null when its state is no stage: the one it was abandoned in) and, closed, its `outcome` (the state's end). */
+export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: "" | "success" | "failure" }
 
 const TYPE_OF: Record<Conversation["kind"], ThreadType> = { talk: "conversation", recruit: "conversation", steward: "board", instance: "instance", about: "instance" };
 const DAY = 24 * 60;
@@ -196,6 +201,46 @@ export function homeThreads(conversations: readonly Conversation[], now: number)
   return threads;
 }
 
+type CardListing = Schemas["CardListing"];
+/** What the Home reads of a board whose cards are threads: its look is `HomeBoard`'s, here its name, whether it is the instance's own, and its states in the order of its course. */
+export interface HomeCardBoard { id: string; name: string; is_self: boolean; states: readonly { id: string; label: string; end: "" | "success" | "failure" }[] }
+/** One board's cards as read (`GET /cards?board=`): its listing with each card's activity, or `failed` when that read did not answer. */
+export interface HomeCardRead { board: string; listing?: CardListing | null; failed: boolean }
+
+// A card's activity word as whose turn it is: the Director's own are `asks` and `awaits` (the awaiting list says it first), `done` is a card in an end state.
+const WORD_STATE: Record<string, ThreadState> = {
+  asks: "director", awaits: "director", running: "agent", handed: "agent", queued: "queued", failed: "failed", done: "closed",
+  paused: "idle", unstarted: "idle", idle: "idle", manual: "idle",
+};
+
+/** The cards of the instance's own board and of the post boards as threads: a learning (`learns`), else a request, placed at its board's name. Its state is « à toi » when `/cards/awaiting` lists it, else its activity's word;
+ * its stage is its state's place among the board's states that do not end in failure; it is aged from its activity's last fact, and a closed one from the day it entered its state. A source that failed gives none. Only a presentation. */
+export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly HomeCardBoard[], awaiting: readonly Awaiting[], now: number): HomeThread[] {
+  const mine = new Set(awaiting.map((a) => a.card.id));
+  const known = new Map(boards.map((b) => [b.id, b]));
+  const threads: HomeThread[] = [];
+  for (const read of reads) {
+    const board = known.get(read.board);
+    if (read.failed || !read.listing || !board) continue;
+    const course = board.states.filter((s) => s.end !== "failure");
+    for (const c of read.listing.cards) {
+      const activity = read.listing.activity[String(c.id)];
+      const word = activity?.word ?? "idle";
+      const state: ThreadState = mine.has(c.id) ? "director" : (WORD_STATE[word] ?? "idle");
+      const at = course.findIndex((s) => s.id === c.state);
+      const ended = board.states.find((s) => s.id === c.state)?.end ?? "";
+      const since = state === "closed" ? c.state_at : activity?.since || c.state_at || c.created_at;
+      const learning = !!c.learns;
+      threads.push({
+        key: `card:${c.id}`, type: learning ? "learning" : "request", state, agent: learning ? c.learns_name : activity?.handler_name ?? "", title: c.title, place: board.name,
+        since, minutes: Math.max(0, Math.floor((now - (Date.parse(since) || now)) / 60_000)), session: "", card: c.id,
+        step: at < 0 ? null : { at, of: course.length, label: course[at]!.label }, outcome: state === "closed" ? ended || "success" : "",
+      });
+    }
+  }
+  return threads;
+}
+
 // The order of the threads (P10): yours first, then what failed, what works, what waits in line, what rests, what is closed.
 const STATE_RANK: Record<ThreadState, number> = { director: 0, failed: 1, agent: 2, queued: 3, idle: 4, closed: 5 };
 const SCOPE_STATE: Record<HomeFilter, ThreadState> = { hand: "director", agent: "agent", queued: "queued", failed: "failed" };
@@ -210,7 +255,7 @@ export interface HomeThreadView { rows: HomeThread[]; counts: Record<HomeFilter,
 
 /** What the list shows under a scope and the types kept: the order of P10, « Tout » leaving out what is closed for more than 24 h (counted in `hiddenClosed`, its foot) and « Clos » reaching 7 days; the counts are of every type. */
 export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope, types: readonly ThreadType[]): HomeThreadView {
-  const kept = threads.filter((t) => types.includes(t.type) && t.minutes < WEEK);
+  const kept = threads.filter((t) => types.includes(t.type) && (t.state !== "closed" || t.minutes < WEEK));   // a closed thread is kept 7 days; an open one, however old, is still the Director's to see
   const shown = kept.filter((t) => (scope === "" ? t.state !== "closed" || t.minutes < DAY : scope === "closed" ? t.state === "closed" : t.state === SCOPE_STATE[scope]));
   const rows = [...shown].sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes));
   const hiddenClosed = scope === "" ? kept.filter((t) => t.state === "closed" && t.minutes >= DAY).length : 0;
@@ -222,8 +267,23 @@ export const THREAD_STATE_WORDS: Record<ThreadState, MessageKey> = {
   director: tk("shell.home.threads.hand"), agent: tk("shell.home.threads.agent"), queued: tk("shell.home.threads.queued"),
   failed: tk("shell.home.threads.failed"), idle: tk("shell.home.threads.idle"), closed: tk("shell.home.threads.closed"),
 };
-export const THREAD_TYPE_WORDS: Record<ThreadType, MessageKey> = { conversation: tk("shell.home.threads.types.conversation"), board: tk("shell.home.threads.types.board"), instance: tk("shell.home.threads.types.instance") };
+export const THREAD_TYPE_WORDS: Record<ThreadType, MessageKey> = {
+  conversation: tk("shell.home.threads.types.conversation"), board: tk("shell.home.threads.types.board"), instance: tk("shell.home.threads.types.instance"),
+  learning: tk("shell.home.threads.types.learning"), request: tk("shell.home.threads.types.request"),
+};
 export const THREAD_EMPTY_WORDS: Record<HomeScope, MessageKey> = {
   "": tk("shell.home.threads.empty.all"), hand: tk("shell.home.threads.empty.hand"), agent: tk("shell.home.threads.empty.agent"), queued: tk("shell.home.threads.empty.queued"),
   failed: tk("shell.home.threads.empty.failed"), closed: tk("shell.home.threads.empty.closed"),
 };
+
+/** The sources of the threads: a read that fails is told by its own notice, the others stay shown. */
+export type HomeSource = "conversations" | "learnings" | "requests";
+export const THREAD_NOTICE_WORDS: Record<HomeSource, MessageKey> = {
+  conversations: tk("shell.home.threads.notice.conversations"), learnings: tk("shell.home.threads.notice.learnings"), requests: tk("shell.home.threads.notice.requests"),
+};
+export const THREAD_OUTCOME_WORDS: Record<"success" | "failure", MessageKey> = { success: tk("shell.home.threads.outcome.success"), failure: tk("shell.home.threads.outcome.failure") };
+
+/** The boards whose cards are threads: the instance's own (learnings) and the post boards (requests), as the list of boards says (`is_self`, `model`); a board that does not read has no state and gives none. */
+export function homeThreadBoards(boards: readonly { id: string; name: string; is_self?: boolean; model?: string; states?: HomeCardBoard["states"] }[]): HomeCardBoard[] {
+  return boards.filter((b) => b.is_self || b.model === "poste").map((b) => ({ id: b.id, name: b.name, is_self: !!b.is_self, states: b.states ?? [] }));
+}

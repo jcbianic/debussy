@@ -57,10 +57,12 @@ const now = useNow();
 const awaiting = useCardsAwaiting(onHome);   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
 const stats = useCardStats(onHome);   // the Home's boards, one line each: one call, whatever the number of boards
 const conversations = useInstanceConversations(onHome);   // the Home's threads: the instance's conversations, one call
-const thread = useSessionThread();   // the panel a click on a thread opens, in reading
 const { boards } = useBoardList();
+const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));   // the instance's own board and the post boards: their cards are threads
+const cardThreads = useCardsOfBoards(() => threadBoards.value, onHome);   // the Home's learnings and requests: one call per board
+const thread = useSessionThread();   // the panel a click on a thread opens, in reading
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };   // the sidebar's act, then the lines read again
-provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, conversations: conversations.conversations, conversationsError: conversations.error, openThread: (th) => thread.show({ session: th.session, title: th.title }), boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
+provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined), openThread: (th) => thread.show({ session: th.session, title: th.title }), boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));

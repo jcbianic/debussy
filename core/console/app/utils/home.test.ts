@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { readFileSync } from "node:fs";
-import { homeBand, homeBoardLines, homeGesture, homeGroups, homeHealth, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
+import { homeBand, homeBoardLines, homeGesture, homeCardThreads, homeGroups, homeHealth, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -248,4 +248,55 @@ test("a thread is titled by its current session (the Director's opening line), e
   assert.equal(title({ current: { id: "s", title: "Ouverture" }, title: "Mission" }), "Ouverture");
   assert.equal(title({ current: { id: "s", title: "" }, title: "Mission" }), "Mission");
   assert.equal(title({ current: null, title: "", label: "Agent · k" }), "Agent · k");
+});
+
+// The cards as threads (card 205, T5): the learnings of the instance's own board and the requests of the post boards.
+const SELF = { id: "self", name: "Medicis", is_self: true, states: [
+  { id: "cadrage", label: "Cadrage", end: "" }, { id: "diff", label: "Diff proposé", end: "" }, { id: "pr", label: "PR à fusionner", end: "" },
+  { id: "abandon", label: "Abandonné", end: "failure" }, { id: "merged", label: "Fusionnée", end: "success" },
+] };
+const POST = { id: "post-hr", name: "Équipe RH", is_self: false, states: [{ id: "ask", label: "Demande", end: "" }, { id: "done", label: "Faite", end: "success" }] };
+const card = (id: number, board: string, state: string, minutes: number, o: Record<string, unknown> = {}) =>
+  ({ id, board, board_name: board, title: `Carte ${id}`, state, state_at: ago(minutes), learns: "", learns_name: "", requester_name: "director", ...o }) as never;
+const listing = (cards: unknown[], activity: Record<string, { word: string; since?: string; handler_name?: string }> = {}) => ({ cards, total: cards.length, activity }) as never;
+const cardThreads = (reads: { board: string; listing?: unknown; failed?: boolean }[], awaiting: number[] = []) =>
+  homeCardThreads(reads.map((r) => ({ failed: false, ...r })) as never, [SELF, POST] as never, awaiting.map((id) => ({ card: { id }, word: "awaits", since: ago(5) })) as never, TNOW);
+
+test("a learning is a thread of the instance's own board, its stage by the order of the states, the ones that end in failure left out", () => {
+  const [t] = cardThreads([{ board: "self", listing: listing([card(7, "self", "pr", 30, { learns: "a1", learns_name: "Ravel" })], { 7: { word: "idle" } }) }]);
+  assert.deepEqual([t!.type, t!.agent, t!.title, t!.card, t!.session], ["learning", "Ravel", "Carte 7", 7, ""]);
+  assert.deepEqual(t!.step, { at: 2, of: 4, label: "PR à fusionner" }, "4 stages: the abandoned state is not one");
+});
+
+test("a card that awaits the Director is his by /cards/awaiting, else its activity word says whose turn it is", () => {
+  const cards = [1, 2, 3, 4, 5, 6].map((id) => card(id, "self", "cadrage", 30, { learns: "a" }));
+  const words = { 1: "running", 2: "handed", 3: "queued", 4: "failed", 5: "idle", 6: "awaits" };
+  const act = Object.fromEntries(Object.entries(words).map(([k, w]) => [k, { word: w }]));
+  const states = cardThreads([{ board: "self", listing: listing(cards, act) }], [5]).map((t) => [t.card, t.state]);
+  assert.deepEqual(states, [[1, "agent"], [2, "agent"], [3, "queued"], [4, "failed"], [5, "director"], [6, "director"]], "5 idles but awaits the Director: his; 6 awaits by its word alone");
+});
+
+test("a request is a thread whose place is the name of its post board", () => {
+  const [t] = cardThreads([{ board: "post-hr", listing: listing([card(9, "post-hr", "ask", 10)], { 9: { word: "running", handler_name: "Cécile" } }) }]);
+  assert.deepEqual([t!.type, t!.place, t!.state, t!.agent, t!.step], ["request", "Équipe RH", "agent", "Cécile", { at: 0, of: 2, label: "Demande" }]);
+});
+
+test("a card in an end state is closed, its outcome the state's, and it is aged from the day it entered it", () => {
+  const [ok, ko] = cardThreads([{ board: "self", listing: listing([card(1, "self", "merged", 90, { learns: "a" }), card(2, "self", "abandon", 40, { learns: "a" })], { 1: { word: "done" }, 2: { word: "done" } }) }]);
+  assert.deepEqual([ok!.state, ok!.outcome, ok!.minutes, ok!.step!.at], ["closed", "success", 90, 3]);
+  assert.deepEqual([ko!.state, ko!.outcome, ko!.step], ["closed", "failure", null], "abandoned is no stage of the course");
+});
+
+test("a card closed for less than 7 days is kept, and one past it is out; an open one is never aged out", () => {
+  const cards = [card(1, "self", "merged", 6 * 24 * 60, { learns: "a" }), card(2, "self", "merged", 8 * 24 * 60, { learns: "a" }), card(3, "self", "cadrage", 20 * 24 * 60, { learns: "a" })];
+  const act = { 1: { word: "done" }, 2: { word: "done" }, 3: { word: "idle" } };
+  const view = homeThreadView(cardThreads([{ board: "self", listing: listing(cards, act) }]), "closed", ["learning"]);
+  assert.deepEqual(view.rows.map((t) => t.card), [1]);
+  assert.deepEqual(homeThreadView(cardThreads([{ board: "self", listing: listing(cards, act) }]), "", ["learning"]).rows.map((t) => t.card), [3], "open for 20 days: still there");
+});
+
+test("a card of the own board that makes no agent learn is a request, never lost; a source that failed gives no thread and a board unknown none", () => {
+  const [t] = cardThreads([{ board: "self", listing: listing([card(4, "self", "cadrage", 5)], { 4: { word: "idle" } }) }]);
+  assert.equal(t!.type, "request");
+  assert.deepEqual(cardThreads([{ board: "self", failed: true }, { board: "elsewhere", listing: listing([card(1, "elsewhere", "x", 5)]) }]), []);
 });

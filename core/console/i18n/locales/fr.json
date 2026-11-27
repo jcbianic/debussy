@@ -418,10 +418,11 @@
         "types": {
           "conversation": "Conversation",
           "board": "Steward du board",
-          "instance": "Steward de l'instance"
+          "instance": "Steward de l'instance",
+          "learning": "Apprentissage",
+          "request": "Requête"
         },
         "typeHidden": "{type} (masqués)",
-        "failedRead": "Les fils n'ont pas pu être lus : l'absence d'une ligne ne dit rien.",
         "reading": "Lecture des fils",
         "typesOff": "Tous les types sont masqués.",
         "showTypes": "Tout afficher",
@@ -440,7 +441,17 @@
         "seeWeek": "Voir les 7 derniers jours",
         "age": "Dernier fait",
         "page": "Ouvrir la page du fil (⌘ clic)",
-        "tell": " : {type}, {state}"
+        "tell": " : {type}, {state}",
+        "notice": {
+          "conversations": "Les conversations n'ont pas pu être lues : l'absence d'une ligne ne dit rien.",
+          "learnings": "Les apprentissages n'ont pas pu être lus : l'absence d'une ligne ne dit rien.",
+          "requests": "Les requêtes n'ont pas pu être lues : l'absence d'une ligne ne dit rien."
+        },
+        "step": "Étape {at} sur {of} : {label}",
+        "outcome": {
+          "success": "abouti",
+          "failure": "abandonné"
+        }
       }
     },
     "keys": {

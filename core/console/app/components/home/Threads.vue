@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// « Fils »: the conversations held off the boards, as the Home orders them (`homeThreadView`: yours first, then what failed, what works, what waits, what rests, what
+// « Fils »: the conversations held off the boards, the learnings and the requests of the post boards, as the Home orders them (`homeThreadView`: yours first, then what failed, what works, what waits, what rests, what
 // is closed). A segmented filter by state (the band's counters are its shortcuts) and a toggle per type; the foot counts the threads closed for more than 24 h, which
-// « Clos » shows over 7 days. A read that failed says so and is never an empty list. Presenter: the view, the scope and the types kept come from the Home.
-import type { HomeRead, HomeScope, HomeThread, HomeThreadView, ThreadType } from "~/utils/home";
+// « Clos » shows over 7 days. A source that failed says so, one notice each, and the others are shown as usual: a missing line is never taken for « nothing ». Presenter: the view, the scope, the types kept and the notices come from the Home.
+import type { HomeRead, HomeScope, HomeSource, HomeThread, HomeThreadView, ThreadType } from "~/utils/home";
 
-const props = defineProps<{ view: HomeThreadView; scope: HomeScope; types: readonly ThreadType[]; read: HomeRead; cards: number }>();
+const props = withDefaults(defineProps<{ view: HomeThreadView; scope: HomeScope; types: readonly ThreadType[]; read: HomeRead; cards: number; notices?: readonly HomeSource[] }>(), { notices: () => [] });
 const emit = defineEmits<{ scope: [scope: HomeScope]; type: [type: ThreadType]; types: []; open: [thread: HomeThread]; page: [thread: HomeThread] }>();
 const { t } = useI18n();
 const counted = (id: "hand" | "agent" | "queued" | "failed", word: string) => (props.view.counts[id] ? `${word} ${props.view.counts[id]}` : word);
@@ -16,7 +16,7 @@ const scopes = computed(() => [
   { id: "failed" as HomeScope, label: counted("failed", t("shell.home.threads.failed")) },
   { id: "closed" as HomeScope, label: t("shell.home.threads.closed") },
 ]);
-const ICONS: Record<ThreadType, string> = { conversation: "i-lucide-message-circle", board: "i-lucide-layout-dashboard", instance: "i-lucide-landmark" };
+const ICONS: Record<ThreadType, string> = { conversation: "i-lucide-message-circle", board: "i-lucide-layout-dashboard", instance: "i-lucide-landmark", learning: "i-lucide-graduation-cap", request: "i-lucide-inbox" };
 const label = useLabel();
 const typeName = (k: ThreadType) => label(THREAD_TYPE_WORDS[k]);
 const shown = (k: ThreadType) => props.types.includes(k);
@@ -34,8 +34,8 @@ const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
         </button>
       </div>
     </header>
-    <BaseNotice v-if="read === 'failed'" tone="bad" icon="i-lucide-circle-alert" data-test="threads-failed">{{ t('shell.home.threads.failedRead') }}</BaseNotice>
-    <div v-else-if="read === 'loading'" class="threads__ghosts" aria-busy="true" :aria-label="t('shell.home.threads.reading')" data-test="threads-loading">
+    <BaseNotice v-for="n in notices" :key="n" tone="bad" icon="i-lucide-circle-alert" data-test="threads-failed">{{ label(THREAD_NOTICE_WORDS[n]) }}</BaseNotice>
+    <div v-if="read === 'loading'" class="threads__ghosts" aria-busy="true" :aria-label="t('shell.home.threads.reading')" data-test="threads-loading">
       <div v-for="w in [60, 44, 52]" :key="w" class="threads__ghost"><i /><i /><i :style="{ width: `${w}%` }" /></div>
     </div>
     <template v-else>

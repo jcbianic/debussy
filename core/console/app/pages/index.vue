@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The Home, where `/`, the brand and the login lead. It answers the Director's one question on arrival: what is expected of me, and does it
-// run without me? The threads (the conversations held off the boards) are the page, beside the boards' lines; « À traiter » keeps the cards of the boards with no line and what the instance says waits; the band above says what awaits, what runs and whether it runs.
+// run without me? The threads (the conversations held off the boards) are the page, beside the boards' lines; « À traiter » keeps what the instance says waits, and the cards of a board whose line or threads could not be read; the band above says what awaits, what runs and whether it runs.
 // The band above carries the light, the counters and the quota; a new instance (nothing yet) is told how to start, and when nothing awaits the band says so.
 // It takes what the layout reads (useHome: the shell names no brick) and computes no rule of the domain; the acts with a stake stay on their pages.
 definePageMeta({ crumbs: [{ label: tk("shell.home.title") }] });
@@ -19,7 +19,7 @@ const now = useNow();
       <HomeFresh v-if="home.fresh.value" />
       <template v-else>
         <div class="home__body">
-          <HomeThreads :view="home.threadView.value" :scope="home.scope.value" :types="home.types.value" :read="home.threadsRead.value" :cards="home.cardsWaiting.value"
+          <HomeThreads :view="home.threadView.value" :scope="home.scope.value" :types="home.types.value" :read="home.threadsRead.value === 'loading' ? 'loading' : 'ok'" :notices="home.notices.value" :cards="home.cardsWaiting.value"
                        @scope="home.setScope" @type="home.toggleType" @types="home.allTypes" @open="home.openThread" @page="home.pageThread" />
           <div class="home__side">
             <HomeBoards :lines="home.boardLines.value" :read="home.boardsRead.value" :unfolded="home.unfolded.value" :now="now" :answering="home.answering.value" @unfold="home.unfold" @reply="home.answer" @resume="home.resumeBoard" />

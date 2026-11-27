@@ -141,6 +141,13 @@
 .thread__open:focus-visible { outline: none; }
 .thread:has(.thread__open:focus-visible) { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
 .thread[data-state="closed"] .thread__open, .thread[data-state="closed"] .thread__agent, .thread[data-state="idle"] .thread__open { color: var(--sk-ink3); font-weight: 400; }
+.thread__step { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--sk-ink2); font-size: 11.5px; white-space: nowrap; }
+.thread__step .steps { display: inline-flex; gap: 3px; }
+.thread__step .steps i { width: 7px; height: 7px; border: 1.5px solid var(--sk-line2); border-radius: 50%; }
+.thread__step .steps i[data-done] { border-color: var(--sk-ink2); background: var(--sk-ink2); }
+.thread__step .steps i[data-now] { border-color: var(--now, var(--sk-accent)); background: var(--now, var(--sk-accent)); box-shadow: 0 0 0 2px color-mix(in oklab, var(--now, var(--sk-accent)) 25%, transparent); }
+.thread[data-state="director"] .thread__step { --now: var(--sk-human); }
+.thread[data-state="failed"] .thread__step { --now: var(--sk-bad); }
 .thread__place { display: inline-flex; flex: none; max-width: 120px; overflow: hidden; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .thread__place span { overflow: hidden; text-overflow: ellipsis; }
 .thread__age { flex: none; min-width: 44px; color: var(--sk-ink2); font: 12px var(--sk-font-mono); text-align: right; }
@@ -163,6 +170,6 @@
   .thread__main { grid-area: main; align-items: flex-start; white-space: normal; }
   .thread__open { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   .thread__agent { display: none; }
-  .thread__place, .thread__age { grid-area: sub; min-width: 0; text-align: left; }
+  .thread__step, .thread__place, .thread__age { grid-area: sub; min-width: 0; text-align: left; }
   .thread__place + .thread__age { margin-left: 8px; }
   }
