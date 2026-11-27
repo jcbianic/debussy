@@ -94,7 +94,7 @@ def test_the_detail_is_light_and_its_steps_are_asked_for(client, world):
     run = client.post("/sessions", json={"name": "alpha", "text": "salut"}).json()["run"]
     world.agent.say(run, "je lis")
     light = client.get("/sessions/alpha").json()
-    assert set(light) == {"session", "runs", "messages", "steps"} and light["steps"] == []
+    assert set(light) == {"session", "runs", "messages", "steps", "instructions"} and light["steps"] == []
     assert client.get("/sessions/alpha", params={"steps": 20}).json()["steps"] == [{"kind": "say", "text": "je lis"}]
     assert client.get("/sessions/alpha", params={"steps": -1}).status_code == 422
 

@@ -9,6 +9,7 @@ batch per run. Its `status` is the roll-up of its runs (`held` while it has none
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import mimetypes
@@ -145,6 +146,10 @@ class Run:
     missing: str = ""  # those its `init` lacked, as a JSON list: the engine failed it for them; "" none
     debussy: str = ""  # the Debussy that launched it, `version` or `version@commit`; "" for a run of before it was kept
     servers: str = ""  # the MCP servers its Kit gave it, as a JSON list of names; "" when the Kit said nothing of them (the account's)
+    instructions: str | None = (
+        None  # the fingerprint of the text it was given (`digest`); "" nothing given; None not kept (before V21, or `args`)
+    )
+    resumed: bool | None = None  # whether it was a `send` (True) or a `launch` (False); None before V21
 
     @property
     def live(self) -> bool:
@@ -274,6 +279,44 @@ def resumes(harness: str, native: str, launched: bool) -> bool:
     fails a `--resume` of an id it never saw), and the harness can find it again. A harness that gives its own id (Vibe)
     resumes by it, so a session that never learned it opens a new session of the harness (ADR 0090, D6)."""
     return launched and (harness == "claude" or bool(native))
+
+
+def digest(text: str) -> str:
+    """The fingerprint of the text a run was given: 16 hex digits of its sha256, empty for no text."""
+    return hashlib.sha256(text.encode()).hexdigest()[:16] if text else ""
+
+
+HOLDS_BIRTH = {
+    "claude": True,
+    "vibe": True,
+}  # whether a harness keeps, on a resume, the system prompt of its session's birth (Vibe: not measured, held like Claude)
+
+
+class InForce(NamedTuple):
+    """The text in force at a run: its fingerprint (None not kept), the run that gave it (0 none) and whether this run's own was applied."""
+
+    digest: str | None
+    run: int
+    applied: bool | None
+
+
+NOT_KEPT = InForce(None, 0, None)
+
+
+def in_force(runs: Sequence[Run], harness: str) -> list[InForce]:
+    """What is in force at each run, in order: a birth (or a harness that applies what a resume is given) is what it gave; a resume
+    keeps the previous run's text, and its own is applied only if it is the same."""
+    out: list[InForce] = []
+    for r in runs:
+        if r.instructions is None:
+            now = NOT_KEPT
+        elif not r.resumed or not HOLDS_BIRTH.get(harness, True):
+            now = InForce(r.instructions, r.n, True)
+        else:
+            before = out[-1] if out else NOT_KEPT
+            now = NOT_KEPT if before.digest is None else InForce(before.digest, before.run, r.instructions == before.digest)
+        out.append(now)
+    return out
 
 
 @dataclass(frozen=True)

@@ -310,10 +310,11 @@ WITHOUT_ID = {
     "quota_pace": "mode kind set_at",
     "quota_probe": "reading probed_at problem",
     "quota_samples": "at kind resets_at",
+    "instructions": "digest persona text",  # the text a run was given, kept as it was: a record with no id, never rewritten
     "run_models": "model",
     "run_servers": "server status",  # an MCP server's key and what `init` said of it: no id
     "run_skills": "skills",  # skill names and their calls: no id
-    "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at expects missing debussy servers",  # expects, missing: tool names; debussy: version@commit; servers: the MCP servers a Kit gave, names
+    "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at expects missing debussy servers instructions",  # expects, missing: tool names; debussy: version@commit; servers: the MCP servers a Kit gave, names
     "session_ceilings": "budget_period recomputed_at",
     "session_model_base": "model",
     "sessions": "started_at owner_kind requester_kind status model effort thread ended_at archived_at context_model harness native",

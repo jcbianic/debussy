@@ -187,6 +187,8 @@ class RunView(View):
     missing: list[str] = []  # those its `init` lacked: why the engine failed it
     debussy: str = ""  # the Debussy that launched it, `version` or `version@commit`; "" for a run of before it was kept
     models: list[RunModelView] = []  # its cost by model, the dearest first (`Sessions.get` reads it)
+    instructions: str | None = None  # the fingerprint of the text it was given; "" none; None not kept
+    applied: bool | None = None  # whether the text it was given is the one in force; None when not kept (`Sessions.get` reads it)
 
     @field_validator("expects", "missing", mode="before")
     @classmethod
@@ -444,11 +446,25 @@ class SessionView(View):
         )
 
 
+class InForceView(View):
+    """The text in force for a session, the one its harness session was born with: `kept` false when it was not kept, `agent` the Kit's
+    agent ('' without a Kit), `run` the n of the run that gave it (0 none), its `persona` and `text`, and the `brief` that opened the
+    first message."""
+
+    kept: bool
+    agent: str
+    run: int
+    persona: str
+    text: str
+    brief: str
+
+
 class Detail(View):
     session: SessionView
     runs: list[RunView]
     messages: list[MessageView]
     steps: list[StepView] = []
+    instructions: InForceView
 
 
 class ChangeView(View):

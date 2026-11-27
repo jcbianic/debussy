@@ -277,6 +277,14 @@ SCHEMA_V20 = """
     CREATE INDEX run_servers_server ON run_servers(server);
 """
 
+# 105. what each run was given as the agent's text: `runs.instructions`, its fingerprint (NULL not kept: before this migration, or launched by
+# `args`; '' nothing given), `runs.resumed` (1 a `send`, 0 a `launch`, NULL before), and `instructions`, the persona and the text once by fingerprint.
+SCHEMA_V21 = """
+    ALTER TABLE runs ADD COLUMN instructions TEXT;
+    ALTER TABLE runs ADD COLUMN resumed INTEGER;
+    CREATE TABLE instructions (digest TEXT PRIMARY KEY, persona TEXT NOT NULL, text TEXT NOT NULL);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -658,6 +666,15 @@ class SessionStore:
 
     def save_run(self, r: Run) -> None:
         self._db.execute(*_insert("runs", _row(r), upsert=True))
+
+    def keep_instructions(self, digest: str, persona: str, text: str) -> None:
+        """The text a run was given, once by fingerprint."""
+        self._db.execute("INSERT OR IGNORE INTO instructions VALUES (?, ?, ?)", (digest, persona, text))
+
+    def instructions(self, digest: str | None) -> tuple[str, str]:
+        """The persona and the text kept under a fingerprint; empty when none (nothing given, or never kept)."""
+        row = self._db.execute("SELECT persona, text FROM instructions WHERE digest=?", (digest,)).fetchone() if digest else None
+        return (row["persona"], row["text"]) if row else ("", "")
 
     def runs_to_read(self, role: str) -> tuple[list[Run], list[Run]]:
         """The runs of the sessions of `role` (all of them when empty) whose skills are to be read: those ended and not yet kept, then the
