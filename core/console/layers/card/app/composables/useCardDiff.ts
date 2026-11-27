@@ -20,11 +20,12 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
   const toast = useToast();
   const reader = useCardDiffReading(card, files, sources, queue);
   const { contents, selected, select, step, by, filter } = reader;
-  /** What the walk to the next unseen file could not do is told in a toast; the other moves stay as they were. */
-  const said = (s: CardDiffSaid | null) => { if (s === "allSeen" || s === "noneLeft") toast.add({ title: cardDiffSaidText(s, tongue.value) }); };
+  /** What a walk that could not go on (to the next unseen file, to the next hunk) says is told in a toast; the other moves stay as they were. */
+  const said = (s: CardDiffSaid | null) => { if (s === "allSeen" || s === "noneLeft" || s === "lastHunk" || s === "firstHunk") toast.add({ title: cardDiffSaidText(s, tongue.value) }); };
   const seenNext = () => said(reader.seenNext());
   const act = (a: CardDiffAct) => said(reader.act(a));
-  const reading = computed(() => ({ contents: contents.value, by: by.value, filter: filter.value, focus: null }));
+  const hunk = (move: 1 | -1) => said(reader.act({ move: { hunk: move } }));
+  const reading = computed(() => ({ contents: contents.value, by: by.value, filter: filter.value, focus: reader.focus.value }));
   const load = () => { try { queue.value = cardReviewQueue(globalThis.sessionStorage?.getItem(cardReviewStore(card())) ?? null); } catch { queue.value = []; } };
   const keep = () => {
     try {
@@ -65,5 +66,5 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
     watch(() => JSON.stringify(moved()), () => { if (open()) void read(); else stale = true; });
     watch(open, (now) => { if (now && stale) { stale = false; void read(); } });
   });
-  return { files, branch, sources, read, busy, failure, selected, select, step, seenNext, reading, act, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
+  return { files, branch, sources, read, busy, failure, selected, select, step, seenNext, hunk, reading, act, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
 }

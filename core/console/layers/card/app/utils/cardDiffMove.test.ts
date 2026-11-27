@@ -69,3 +69,48 @@ test("what is said is told in words", () => {
   assert.equal(cardDiffSaidText("first", tongue), "card.changes.said.first");
   assert.equal(cardDiffSaidText("last", tongue), "card.changes.said.last");
 });
+
+// Hunks: a.py has three (rows 0, 3 and 6), b.vue two (rows 0 and 2), c.py none.
+const hunk = (text = "@@") => ({ kind: "hunk" as const, old: null, new: null, text });
+const ctx = (n: number) => ({ kind: "ctx" as const, old: n, new: n, text: "x" });
+const WITH_HUNKS = [
+  { ...file("core/cli/a.py"), rows: [hunk(), ctx(1), ctx(2), hunk(), ctx(5), ctx(6), hunk(), ctx(9)] },
+  { ...file("core/console/b.vue"), rows: [hunk(), ctx(1), hunk(), ctx(4)] },
+  file("core/domain/c.py"),
+  file("core/domain/d.lock", "generated"),
+];
+const hunks = cardDiffContents(WITH_HUNKS, [{ repository: "app" } as CardDiffSource], { by: "module", filter: "", toggled: new Set(), queue: [], seen: () => false });
+const here = (hunk: number, more: { past?: boolean; end?: boolean } = {}) => ({ hunk, past: false, end: false, ...more });
+const go = (path: string, h: ReturnType<typeof here>, move: 1 | -1) => {
+  const a = cardDiffMove(hunks, { open: WITH_HUNKS.find((f) => f.path === path) ?? null, here: h }, { hunk: move });
+  return { to: a.to?.path ?? null, row: a.row, said: a.said };
+};
+
+test("J brings the next hunk of the file, and the next file's first one from the last hunk or the end of the file", () => {
+  assert.deepEqual(go("core/cli/a.py", here(0), 1), { to: "core/cli/a.py", row: 3, said: null });
+  assert.deepEqual(go("core/cli/a.py", here(1), 1), { to: "core/cli/a.py", row: 6, said: null });
+  assert.deepEqual(go("core/cli/a.py", here(2), 1), { to: "core/console/b.vue", row: 0, said: null }, "the last hunk");
+  assert.deepEqual(go("core/cli/a.py", here(0, { end: true }), 1), { to: "core/console/b.vue", row: 0, said: null }, "the end of the file is on screen");
+  assert.deepEqual(go("core/console/b.vue", here(1), 1), { to: "core/domain/c.py", row: null, said: null }, "a file with no hunk opens at its top");
+});
+
+test("K brings the head of the hunk it is in once past it, else the previous hunk, else the previous file's last one", () => {
+  assert.deepEqual(go("core/cli/a.py", here(1, { past: true }), -1), { to: "core/cli/a.py", row: 3, said: null });
+  assert.deepEqual(go("core/cli/a.py", here(1), -1), { to: "core/cli/a.py", row: 0, said: null });
+  assert.deepEqual(go("core/console/b.vue", here(0), -1), { to: "core/cli/a.py", row: 6, said: null });
+  assert.deepEqual(go("core/domain/c.py", here(0), -1), { to: "core/console/b.vue", row: 2, said: null }, "a file with no hunk goes back to the one before it");
+  assert.deepEqual(go("core/console/b.vue", here(0, { past: true }), -1), { to: "core/console/b.vue", row: 0, said: null }, "past the first hunk: its own head first");
+});
+
+test("at the ends of the order shown they say so and stay", () => {
+  assert.deepEqual(go("core/domain/c.py", here(0), 1), { to: null, row: null, said: "lastHunk" }, "the generated file is folded, so c.py is the last");
+  assert.deepEqual(go("core/cli/a.py", here(0), -1), { to: null, row: null, said: "firstHunk" });
+  assert.deepEqual(go("core/cli/a.py", here(2, { end: true }), 1).said, null);
+  assert.equal(cardDiffMove(contents("zzz"), at("core/cli/a.py"), { hunk: 1 }).said, null, "nothing shown, nothing said");
+});
+
+test("the hunk moves are told in words", () => {
+  const tongue = { language: "fr", t: (k: string) => k, label: (k: string) => k } as never;
+  assert.equal(cardDiffSaidText("lastHunk", tongue), "card.changes.said.lastHunk");
+  assert.equal(cardDiffSaidText("firstHunk", tongue), "card.changes.said.firstHunk");
+});

@@ -235,3 +235,17 @@ test("a range in the queue is kept, reloaded and sent as it was, with its end_li
   assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[R, C1]]);
   await again.unmount();
 });
+
+test("a hunk move goes to the next file's first hunk and the diff is told what to bring, at the end it stays", async () => {
+  read(CHANGES);
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  assert.equal(result.reading.value.focus, null);
+  result.hunk(1);   // one hunk in tri.py: on to notes.md
+  assert.equal(result.selected.value?.path, "notes.md");
+  assert.deepEqual(result.reading.value.focus, { path: "notes.md", row: 0, seq: 1, flash: null });
+  result.hunk(1);   // the last file, the last hunk: nothing moves
+  assert.equal(result.selected.value?.path, "notes.md");
+  assert.equal(result.reading.value.focus?.seq, 1);
+  await unmount();
+});

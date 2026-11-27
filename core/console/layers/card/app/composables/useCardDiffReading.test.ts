@@ -149,3 +149,48 @@ test("a new read of the diff leaves seen only the files that did not change", as
   await unmount();
   store().removeItem(cardDiffSeenStore("42"));
 });
+
+// tri.py with a second hunk (rows 0 and 4), notes.md with one.
+const TWO = [{ ...FILES[0]!, rows: [...FILES[0]!.rows, { kind: "hunk", old: null, new: null, text: "@@ -20,1 +20,1 @@" } as never, { kind: "ctx", old: 20, new: 20, text: "x" } as never] }, FILES[1]!];
+const hunks = () => mountComposable(() => useCardDiffReading(() => "42", ref(TWO), ref([SOURCE]), ref([])));
+const here = (hunk: number, more: { past?: boolean; end?: boolean } = {}) => ({ hunk, past: false, end: false, ...more });
+
+test("J and K set the open file and say which row to bring under its head, a new sequence number each time", async () => {
+  const { result, unmount } = await hunks();
+  assert.equal(result.focus.value, null, "nothing to bring before the reader moves");
+  result.act({ here: here(0) });
+  assert.equal(result.act({ move: { hunk: 1 } }), null);
+  assert.deepEqual(result.focus.value, { path: "core/tri.py", row: 4, seq: 1, flash: null });
+  assert.equal(result.selected.value?.path, "core/tri.py");
+  result.act({ here: here(1) });
+  result.act({ move: { hunk: 1 } });
+  assert.deepEqual(result.focus.value, { path: "notes.md", row: 0, seq: 2, flash: null }, "from the last hunk: the next file's first");
+  assert.equal(result.selected.value?.path, "notes.md");
+  result.act({ move: { hunk: -1 } });
+  assert.deepEqual(result.focus.value, { path: "core/tri.py", row: 4, seq: 3, flash: null }, "the reading restarts from the top of the file it arrives in, so K reaches the previous file's last hunk");
+  await unmount();
+});
+
+test("at the ends J and K say so and move nothing", async () => {
+  const { result, unmount } = await hunks();
+  result.select("notes.md");
+  result.act({ here: here(0) });
+  assert.equal(result.act({ move: { hunk: 1 } }), "lastHunk");
+  assert.equal(result.selected.value?.path, "notes.md");
+  result.select("core/tri.py");
+  result.act({ here: here(0) });
+  assert.equal(result.act({ move: { hunk: -1 } }), "firstHunk");
+  await unmount();
+});
+
+test("a file step or a choice brings the file to its top, and K from the head of a hunk past it brings that head", async () => {
+  const { result, unmount } = await hunks();
+  result.act({ move: { file: 1 } });
+  assert.deepEqual(result.focus.value, { path: "notes.md", row: null, seq: 1, flash: null });
+  result.select("core/tri.py");
+  assert.deepEqual(result.focus.value, { path: "core/tri.py", row: null, seq: 2, flash: null });
+  result.act({ here: here(1, { past: true }) });
+  result.act({ move: { hunk: -1 } });
+  assert.deepEqual(result.focus.value, { path: "core/tri.py", row: 4, seq: 3, flash: null });
+  await unmount();
+});

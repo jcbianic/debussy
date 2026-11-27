@@ -1313,3 +1313,15 @@ test("v reads the file in the Diff: declared on the card, given an act only with
   cardActs({ step: (by) => steps.push(by) })["card.diff.previous"]?.();
   assert.deepEqual(steps, [-1]);
 });
+
+test("J and K bring the next and the previous hunk of the Diff: declared on the card, given an act only with the diff's hunk act", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.hunkNext")?.keys, ["shift+j"]);
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.hunkPrevious")?.keys, ["shift+k"]);
+  assert.equal(cardActs()["card.diff.hunkNext"], undefined);
+  assert.equal(cardActs({ step: () => {} })["card.diff.hunkPrevious"], undefined);
+  const moves: number[] = [];
+  const acts = cardActs({ hunk: (by) => moves.push(by) });
+  acts["card.diff.hunkNext"]?.();
+  acts["card.diff.hunkPrevious"]?.();
+  assert.deepEqual(moves, [1, -1]);
+});

@@ -6,6 +6,8 @@
     "commands": {
       "diffNext": "Next file, in the diff",
       "diffPrevious": "Previous file, in the diff",
+      "diffHunkNext": "Next hunk, in the diff",
+      "diffHunkPrevious": "Previous hunk, in the diff",
       "diffSeen": "File read: mark it seen, then the next unseen one",
       "courseNext": "Next line of the course",
       "coursePrevious": "Previous line of the course",
@@ -382,7 +384,7 @@
       "filter": "Filter files",
       "filterNone": "No file matches the filter.",
       "filterClear": "Clear the filter",
-      "said": { "first": "First file", "last": "Last file", "allSeen": "Everything is seen", "noneLeft": "No unseen file left in the order shown" },
+      "said": { "first": "First file", "last": "Last file", "firstHunk": "Start of the first file", "lastHunk": "End of the last file", "allSeen": "Everything is seen", "noneLeft": "No unseen file left in the order shown" },
       "seen": "Seen",
       "seenMark": "Mark seen: {name}",
       "seenUnmark": "Seen: {name}, click to mark it unseen again",
