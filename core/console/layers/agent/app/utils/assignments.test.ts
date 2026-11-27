@@ -36,7 +36,7 @@ test("a command per view, each showing it, and one that opens « Apprendre de se
   assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [
     ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.skills", ["k"]], ["agent.connectors", ["n"]], ["agent.documents", ["m"]], ["agent.costs", ["c"]], ["agent.window.7", ["w 7"]], ["agent.window.30", ["w 3"]],
     ["agent.window.90", ["w 9"]], ["agent.window.all", ["w a"]], ["agent.instructions", ["i"]],
-    ["agent.learn", ["l"]],
+    ["agent.edit", ["e"]], ["agent.learn", ["l"]],
   ]);
   const shown: string[] = [];
   const acts = agentActs((t) => shown.push(t), () => shown.push("learn"), (w) => shown.push(`window ${w}`));

@@ -15,6 +15,7 @@
       "window90": "Coûts : 90 jours",
       "windowAll": "Coûts : tout",
       "instructions": "Instructions",
+      "edit": "Modifier les instructions",
       "learn": "Apprendre de ses missions",
       "connectors": "Connecteurs"
     },
@@ -536,6 +537,27 @@
       },
       "copied": "Ligne copiée",
       "copyFailed": "Copie impossible"
+    },
+    "instructions": {
+      "edit": "Modifier",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "text": "Texte des instructions",
+      "effect": "Prend effet à la prochaine affectation.",
+      "written": "Écrit",
+      "committing": "Commit en cours",
+      "committed": "Commité",
+      "copyHash": "Copier l'identifiant du commit",
+      "notCommitted": "Fichier écrit, pas encore commité : {why}",
+      "retry": "Réessayer le commit",
+      "message": "Message du commit (facultatif)",
+      "abandon": "Abandonner les modifications ?",
+      "abandonYes": "Abandonner",
+      "abandonNo": "Continuer à écrire",
+      "conflict": "Le fichier a changé depuis l'ouverture de l'éditeur. Votre brouillon est gardé, rien n'a été écrit.",
+      "see": "Voir l'écart",
+      "restart": "Repartir de la nouvelle version",
+      "notWritten": "Rien n'a été écrit : {why}"
     }
   }
 }

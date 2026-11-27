@@ -26,6 +26,7 @@ TOUCHING = {
     "/host": "the machine read now (ADR 0019): /proc, every 10 s",
     "/queue/jobs/{}/output": "what a job wrote, read from its file by its end, bounded to 1 MiB: every 2 s while the pane is open on a running job, else when the job is chosen or its state changes",
     "/cards/{}/servers/{}": "l'état d'un serveur : son fichier lu, son processus et son port sondés, et ce que git dit du dossier ; toutes les 2 s tant qu'il démarre, toutes les 15 s tant qu'il tourne",
+    "/agents/{}/instructions": "the agent's file read, and what git says of it (clean or not, its last commit): every 2 s while the Instance Steward commits it, then no more",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
 }
 
@@ -120,6 +121,7 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
         "jobs": str(job.id),
         "recruits": "card-handler",
         "servers": "app",
+        "agents": "card-handler",
     }
     polled = polled_routes()
     assert len(polled) >= 15 and set(TOUCHING) <= polled, sorted(set(TOUCHING) - polled)

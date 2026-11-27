@@ -40,6 +40,16 @@ def head(repo: Path, ref: str = "HEAD") -> str | None:
     return (r.out.strip() or None) if r.ok else None
 
 
+def committed(repo: Path, path: str) -> str | None:
+    """The short id of the last commit that touched `path` in `repo`, when the file holds nothing that is not committed (clean, in the
+    index and in the tree); None when it is modified, staged, untracked or never committed, or when git cannot say. Raises nothing."""
+    state = git("status", "--porcelain", "--", path, folder=repo)
+    if not state.ok or state.out.strip():
+        return None
+    last = git("log", "-1", "--format=%h", "--", path, folder=repo)
+    return (last.out.strip() or None) if last.ok else None
+
+
 def clone(url: str, folder: Path) -> None:
     folder.parent.mkdir(parents=True, exist_ok=True)
     r = git("clone", "--depth", "1", url, str(folder), timeout=CLONE_TIMEOUT)

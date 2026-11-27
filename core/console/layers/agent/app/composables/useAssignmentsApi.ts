@@ -2,6 +2,7 @@
 // composables call it; the pages go through them.
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
+import type { Instructions } from "../utils/agentInstructions";
 import type { PersonaView, AgentAssignments, AgentCosts, AgentDetail, AgentView, AgentListing, AgentTalk, AssignmentListing, Learning } from "../utils/assignments";
 import type { AgentDelegations } from "../utils/agentDelegations";
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
@@ -67,6 +68,9 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   writeSkill: (name: string, description: string) => gateway<SkillDetail>("/api/skills/write", { method: "POST", body: { name, description } }),
   ownSkill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}/own`, { method: "POST" }),
   editSkill: (name: string, text: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`, { method: "PUT", body: { text } }),
+  /** The text of an agent's instructions with the fingerprint of its file; the Director's write, which gives the fingerprint back (409: the file moved since). */
+  instructions: (id: string) => gateway<Instructions>(`/api/agents/${encodeURIComponent(id)}/instructions`),
+  editInstructions: (id: string, text: string, fingerprint: string, message = "") => gateway<Instructions>(`/api/agents/${encodeURIComponent(id)}/instructions`, { method: "PUT", body: { text, fingerprint, message } }),
   /** The paths an agent keeps and the Markdown documents under them (files are read: on demand, while its tab is shown); one document's text; the Director's edit. */
   documents: (id: string) => gateway<DocumentList>(`/api/agents/${encodeURIComponent(id)}/documents`),
   document: (id: string, path: string) => gateway<DocumentRead>(`/api/agents/${encodeURIComponent(id)}/documents/read`, { query: { path } }),

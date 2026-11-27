@@ -68,14 +68,15 @@ export const AGENT_COMMANDS: PageCommands = { page: tk("agent.one"), list: [
   { id: "agent.window.90", label: tk("agent.commands.window90"), icon: "i-lucide-calendar-range", keys: ["w 9"] },
   { id: "agent.window.all", label: tk("agent.commands.windowAll"), icon: "i-lucide-calendar-range", keys: ["w a"] },
   { id: "agent.instructions", label: tk("agent.commands.instructions"), icon: "i-lucide-scroll-text", keys: ["i"] },
+  { id: "agent.edit", label: tk("agent.commands.edit"), icon: "i-lucide-pencil", keys: ["e"] },
   { id: "agent.learn", label: tk("agent.commands.learn"), icon: "i-lucide-sparkles", keys: ["l"] },
 ] };
 
-export const agentActs = (show: (t: AgentTab) => void, learn: () => void, window: (w: CostWindow) => void) => ({
+export const agentActs = (show: (t: AgentTab) => void, learn: () => void, window: (w: CostWindow) => void, edit: () => void = () => {}) => ({
   "agent.skills": () => show("skills"), "agent.connectors": () => show("connectors"), "agent.documents": () => show("documents"), "agent.costs": () => show("costs"), "agent.window.7": () => window("7"), "agent.window.30": () => window("30"), "agent.window.90": () => window("90"),
   "agent.window.all": () => window("all"),
   "agent.assignments": () => show("assignments"), "agent.delegations": () => show("delegations"), "agent.versions": () => show("versions"),
-  "agent.instructions": () => show("instructions"), "agent.learn": learn,
+  "agent.instructions": () => show("instructions"), "agent.learn": learn, "agent.edit": edit,
 });
 
 /** Which assignments a learning reads (ADR 0042, D8): what the Director chooses from, in the dialog. */

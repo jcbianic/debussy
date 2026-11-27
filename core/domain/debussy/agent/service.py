@@ -53,6 +53,7 @@ run (ADR 0042, D5)."""
 from __future__ import annotations
 
 import builtins
+import hashlib
 import json
 import threading
 import tomllib
@@ -98,6 +99,7 @@ from debussy.agent.views import (
     AssignmentTell,
     AssignmentView,
     Birth,
+    Commit,
     ConnectorTrouble,
     ConnectorTroubles,
     CostDay,
@@ -105,6 +107,7 @@ from debussy.agent.views import (
     Delegation,
     DelegationPartner,
     DepartmentView,
+    Instructions,
     Learning,
     Miscast,
     NewAgent,
@@ -124,7 +127,7 @@ from debussy.agent.views import (
 from debussy.ids import Ids, is_issued
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine, key
-from debussy.kernel.clock import now
+from debussy.kernel.clock import instant, now, stamp
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
@@ -175,6 +178,8 @@ class Assignments:
         ids: Ids | None = None,
         upstream: Upstream | None = None,
         journal: Journal | None = None,
+        commit: Callable[[str, str, str, Caller], object] | None = None,
+        committed: Callable[[str], str | None] = lambda path: None,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
@@ -195,6 +200,11 @@ class Assignments:
             (),
             _Personas(),
         )  # the personas worked out, and the stamps of the files they come from
+        self._commit, self._committed = (
+            commit,
+            committed,
+        )  # the Instance Steward asked to commit a file, and the short id of the file's last commit when it is clean: the brick above's, the module Git's
+        self._refused: dict[str, str] = {}  # why the steward could not be asked to commit an agent's file, until the next write
         self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
@@ -814,6 +824,73 @@ class Assignments:
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
         path.write_text(identity.with_title(path.read_text(), title, description))
         return next(a for a in self.agents().agents if a.id == id)
+
+    def _kept_file(self, id: str) -> tuple[Path, bytes]:
+        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        if path is None or not path.is_file():
+            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
+        return path, path.read_bytes()
+
+    def _instructions(self, id: str, path: Path, raw: bytes) -> Instructions:
+        try:
+            table = tomllib.loads(raw.decode())
+        except tomllib.TOMLDecodeError, UnicodeDecodeError:
+            raise invalid("BAD_AGENT", "le fichier de l'agent ne se lit pas : éditez-le à la main") from None
+        text = table.get("instructions")
+        return Instructions(
+            text=text if isinstance(text, str) else "",
+            fingerprint=hashlib.sha256(raw).hexdigest(),
+            commit=self._commit_of(id, path.stat().st_mtime),
+        )
+
+    def _commit_of(self, id: str, written: float) -> Commit:
+        """Where the commit of the file of `id` stands, read from the repository (`committed`, the lock released) and from the Instance
+        Steward's thread `commit:<id>` (`model.commit_state` is the rule): nothing is stored of it but why the steward could not be asked."""
+        clean = self._committed(f"{AGENTS}/{id}.toml")
+        with self._lock:
+            found = self._store.listed(thread=f"commit:{id}", archived=None)
+            thread = self._view(max(found, key=lambda a: a.entry.id or 0)) if found else None
+        c = thread.current if thread is not None else None
+        working = thread is not None and (thread.working or (c is not None and c.pending > 0))
+        ended = c is not None and c.ended_at is not None and instant(c.ended_at) >= instant(stamp(written))
+        state, why = d.commit_state(clean, working, ended, self._refused.get(id, ""))
+        return Commit(state=state, hash=clean or "" if state == "committed" else "", why=why)  # type: ignore[arg-type]
+
+    def instructions(self, id: str) -> Instructions:
+        """The text of the instructions of the agent `id`, the fingerprint of its whole file and where its commit stands, read with the lock
+        released. NOT_FOUND (`NO_FILE`) for an agent with no file, INVALID (`BAD_AGENT`) for a file that does not read."""
+        path, raw = self._kept_file(id)
+        return self._instructions(id, path, raw)
+
+    def set_instructions(self, id: str, text: str, fingerprint: str, caller: Caller, message: str = "") -> Instructions:
+        """The Director writes the instructions of the agent `id` in its file, the key alone (`identity.with_instructions`: INVALID
+        `BAD_AGENT` when it cannot be done so), if the file is still the one `fingerprint` names; REFUSED (`CHANGED`) otherwise, nothing
+        written. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with no file. The next assignment is born of the new
+        version, one under way keeps its own. The file is written with the lock released, then the Instance Steward is asked to commit it
+        (`commit`: the file's path and `message`, `agent(<id>) : instructions` by default, a fixed line added when the file held other
+        changes); a refusal of the steward leaves the file written and is said in the commit's state (`failed`). The same text again, on the
+        fingerprint now, writes nothing and asks again when the file is not committed: the retry."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur écrit les instructions d'un agent")
+        path, raw = self._kept_file(id)
+        if hashlib.sha256(raw).hexdigest() != fingerprint:
+            raise refused("CHANGED", f"{AGENTS}/{id}.toml a changé depuis que vous l'avez ouvert : rien n'a été écrit")
+        rel = f"{AGENTS}/{id}.toml"
+        wrote = self._instructions(id, path, raw).text != text
+        message = message.strip() or f"agent({id}) : instructions"
+        if wrote:
+            if self._committed(rel) is None:
+                message = f"{message}\n\n{d.UNCOMMITTED_BEFORE}"
+            raw = identity.with_instructions(raw.decode(), text).encode()
+            path.write_bytes(raw)
+            self._refused.pop(id, None)
+        if self._commit is not None and (wrote or self._committed(rel) is None):
+            try:
+                self._commit(id, rel, message, caller)
+                self._refused.pop(id, None)
+            except DomainError as e:
+                self._refused[id] = e.why
+        return self._instructions(id, path, raw)
 
     def _missing(self, agent: Agent | None) -> list[str]:
         """The skills `agent` installs that the instance does not hold (`Library.needs`: not `here`). Read for an agent's page alone,

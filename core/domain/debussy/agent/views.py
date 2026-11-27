@@ -289,6 +289,24 @@ class AgentOwn(View):
     mode: str
 
 
+class Commit(View):
+    """Where the commit of a file the Director wrote stands (`model.commit_state`): `committed` (with its short id in `hash`), `committing`,
+    `failed` (`why`) or `written`; read again each time, never stored."""
+
+    state: Literal["written", "committing", "committed", "failed"]
+    hash: str = ""
+    why: str = ""
+
+
+class Instructions(View):
+    """What the Director edits of an agent's file: the text of its `instructions`, and the fingerprint (sha256 of the whole file) that a write
+    must give back, so that a file changed meanwhile is refused (`Assignments.set_instructions`: CHANGED)."""
+
+    text: str
+    fingerprint: str
+    commit: Commit
+
+
 class AgentView(View):
     """A role as the instance reads it: the instance's declaration, completed by the brick above's (ADR 0032), and what the
     registry says of it. A field nobody writes is empty."""

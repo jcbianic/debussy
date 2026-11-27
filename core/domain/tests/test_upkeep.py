@@ -528,3 +528,13 @@ def test_without_an_own_board_the_discussion_says_there_is_none(world, lead):
     first = prompts(world)[-1]
     assert "L'instance n'a pas de board self" in first and "ne peut pas encore devenir une carte" in first
     assert "conservatorium" not in first
+
+
+def test_a_commit_is_asked_of_the_steward_on_the_thread_of_the_file_with_its_path_and_message_and_no_command(world, kept):
+    first = kept.commit("k7m2qx", "agents/k7m2qx.toml", "agent(k7m2qx) : instructions", DIRECTOR)
+    again = kept.commit("k7m2qx", "agents/k7m2qx.toml", "agent(k7m2qx) : instructions", DIRECTOR)
+    [thread] = [a for a in world.assignments.list(archived=None).assignments if a.thread == "commit:k7m2qx"]
+    assert (first.name, again.name) == (thread.name, thread.name)  # one conversation per file, the retry a message more
+    assert thread.role == STEWARD and thread.cwd.endswith("demo")
+    asked = prompts(world)[0]
+    assert "agents/k7m2qx.toml" in asked and "agent(k7m2qx) : instructions" in asked and "git" not in asked

@@ -40,6 +40,7 @@ Who plays an agent is not in its file: a persona is the instance's `personas/<wo
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options
     wrong(known, words, options)  why a command cited is wrong against the commands the CLI has (`known`: each command's path, `thing show`,
                                and the options it takes; a group's too): a word that is no command, an option it does not take; empty when right
+    with_instructions(text, instructions)  the file `text` with the value of `instructions` set (empty: removed), nothing else touched
     with_title(text, title, description)  the file `text` with `title` and `description` set (empty: removed), nothing else touched
     without_persona(text)      the file `text` without its former `[persona]` table, `title` and `description` raised to the first level (the
                                migration, ADR 0096); INVALID when it cannot be done without touching anything else
@@ -493,6 +494,99 @@ _MODE_OTHER = {
     "shared": "partagé : tu peux le lire",
     "strict": "strict : ne le lis pas, ni ne le cherche ; pose ta question au gardien par une requête",
 }
+
+
+def _basic(text: str) -> str:
+    """`text` as the body of a TOML basic string: the backslash, the quote and the control characters escaped, newlines kept."""
+    out = []
+    for c in text:
+        if c == "\\":
+            out.append("\\\\")
+        elif c == '"':
+            out.append('\\"')
+        elif c == "\n":
+            out.append(c)
+        elif ord(c) < 32 or ord(c) == 127:
+            out.append(f"\\u{ord(c):04x}")
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+def _instructions_lines(text: str, delimiter: str) -> list[str]:
+    """The lines that write `text` as the value of `instructions`, in `delimiter` (`'''`, `\"\"\"`, `'`, `"`) when it can say the text, else
+    in the basic form that always can; a multiline form opens on its own line, so that a text that starts with a newline reads back."""
+    plain = all((ord(c) >= 32 and ord(c) != 127) or c in "\t\n" for c in text)
+    if delimiter in ("'''", "'") and plain and "'''" not in text and not text.endswith("'"):
+        if "\n" not in text and delimiter == "'":
+            return [f"instructions = '{text}'"]
+        return ["instructions = '''", *(text + "'''").split("\n")]
+    if "\n" not in text and delimiter in ('"', "'"):
+        return [f'instructions = "{_basic(text)}"']
+    return ['instructions = """', *(_basic(text) + '"""').split("\n")]
+
+
+def with_instructions(text: str, instructions: str) -> str:
+    """The file `text` of an agent with the value of `instructions` set at the first level, nothing else touched: only the lines of the key
+    change (its delimiter kept when the new text allows it, a trailing comment kept), the key is written after the last line before the first
+    table when it is absent, and removed when `instructions` is blank. INVALID (`BAD_AGENT`) when the result is not the same file with
+    that one key changed (an inline table, dotted keys, a key written twice): the Director edits it by hand then."""
+    hand = "le fichier de l'agent ne s'écrit pas sans toucher à autre chose : éditez-le à la main"
+    try:
+        before = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        raise invalid("BAD_AGENT", hand) from None
+    lines = text.splitlines()
+    table = next((i for i, x in enumerate(lines) if x.lstrip().startswith("[")), len(lines))
+    first = next((i for i in range(table) if re.match(r"instructions[ \t]*=", lines[i])), None)
+    last, comment, delimiter = first, "", '"'
+    if first is not None:
+        value = re.sub(r"^instructions[ \t]*=[ \t]*", "", lines[first])
+        delimiter = next((d for d in ("'''", '"""', "'", '"') if value.startswith(d)), '"')
+        last = next(
+            (j for j in range(first, table) if _alone(lines[first : j + 1]) is not None),
+            None,
+        )
+        if last is None:
+            raise invalid("BAD_AGENT", hand)
+        comment = _comment(lines[first : last + 1])
+    wanted = [*_instructions_lines(instructions, delimiter)] if instructions.strip() else []
+    if wanted and comment:
+        wanted[-1] += comment
+    if first is not None and last is not None:
+        lines[first : last + 1] = wanted
+    elif wanted:
+        at = max((i for i in range(table) if lines[i].strip()), default=-1) + 1
+        lines[at:at] = wanted
+    new = "\n".join(lines) + ("\n" if lines else "")
+    try:
+        after = tomllib.loads(new)
+    except tomllib.TOMLDecodeError:
+        raise invalid("BAD_AGENT", hand) from None
+    expected = {k: v for k, v in before.items() if k != "instructions"}
+    if instructions.strip():
+        expected["instructions"] = instructions
+    if after != expected:
+        raise invalid("BAD_AGENT", hand)
+    return new
+
+
+def _alone(block: list[str]) -> dict[str, Any] | None:
+    """The table the lines `block` read as, when they are, alone, a whole `instructions` key; else None."""
+    try:
+        found = tomllib.loads("\n".join(block))
+    except tomllib.TOMLDecodeError:
+        return None
+    return found if list(found) == ["instructions"] else None
+
+
+def _comment(block: list[str]) -> str:
+    """The trailing comment of the key written by the lines `block` (with its leading blanks), empty when it has none."""
+    want = _alone(block)
+    for k in (i for i, c in enumerate(block[-1]) if c == "#"):
+        if _alone([*block[:-1], block[-1][:k].rstrip()]) == want:
+            return block[-1][len(block[-1][:k].rstrip()) :]
+    return ""
 
 
 def with_title(text: str, title: str, description: str) -> str:
