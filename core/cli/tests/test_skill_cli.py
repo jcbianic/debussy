@@ -128,8 +128,8 @@ def test_a_skill_the_agent_cannot_call_says_so_in_usage_and_show_and_a_callable_
     path.write_text('skills = ["tdd"]\nallowed_tools = ["Read"]\n')
     cli("skills", "source", "add", "--source", "acme/skills")
     cli("skills", "pull", "--skill", "tdd")
-    assert "not callable: no Skill tool" in cli("agent", "skill", "usage", "--id", "lead").output
-    assert "not callable: no Skill tool" in cli("agent", "show", "--name", "lead").output
+    assert "not callable: no Skill tool: " in cli("agent", "skill", "usage", "--id", "lead").output
+    assert "not callable: no Skill tool: " in cli("agent", "show", "--name", "lead").output
     path.write_text('skills = ["tdd"]\nallowed_tools = ["Read", "Skill"]\n')
     assert "not callable" not in cli("agent", "skill", "usage", "--id", "lead").output
     assert "not callable" not in cli("agent", "show", "--name", "lead").output
@@ -141,8 +141,8 @@ def test_a_skill_reserved_to_the_human_says_so_in_usage_and_show_until_its_lock_
     (world.folder.parent / "agents" / "lead.toml").write_text('skills = ["tdd"]\n')
     cli("skills", "source", "add", "--source", "acme/skills")
     cli("skills", "pull", "--skill", "tdd")
-    assert "not callable: human only" in cli("agent", "skill", "usage", "--id", "lead").output
-    assert "not callable: human only" in cli("agent", "show", "--name", "lead").output
+    assert "not callable: human only: " in cli("agent", "skill", "usage", "--id", "lead").output
+    assert "not callable: human only: " in cli("agent", "show", "--name", "lead").output
     cli("skills", "own", "--skill", "tdd")
     own = world.folder.parent / "skills" / "tdd" / "SKILL.md"
     own.write_text(own.read_text().replace("disable-model-invocation: true\n", ""))
@@ -154,9 +154,25 @@ def test_add_warns_on_stderr_of_a_skill_the_agent_cannot_call_and_exits_0(cli, w
     agent = world.folder.parent / "agents" / "lead.toml"
     called = cli("agent", "skill", "add", "--id", "lead", "--skill", "pr")
     assert called.exit_code == 0 and called.stderr == ""  # callable: nothing said
-    agent.write_text('allowed_tools = ["Read"]\n')
+    agent.write_text('allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     r = cli("agent", "skill", "add", "--id", "lead", "--skill", "tdd")
     assert r.exit_code == 0 and r.stdout.strip() == "lead: tdd"
-    assert r.stderr.strip() == "lead: tdd not callable: no Skill tool"
+    assert r.stderr.startswith("lead: tdd not callable: no Skill tool: ") and "allowed_tools" in r.stderr
     assert 'skills = ["tdd"]' in agent.read_text()
+    agent.write_text('allowed_tools = ["Read"]\n')  # Skill is not forbidden: install gives it
+    assert cli("agent", "skill", "add", "--id", "lead", "--skill", "pr").stderr == ""
+    assert '"Skill"' in agent.read_text()
     assert cli("agent", "skill", "add", "--id", "lead", "--skill", "ghost").exit_code == 1
+
+
+def test_a_skill_reserved_to_the_human_is_made_callable_and_its_message_says_how(cli, world, remote, lead):
+    (remote / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: d\ndisable-model-invocation: true\n---\nBody\n")
+    commit(remote)
+    (world.folder.parent / "agents" / "lead.toml").write_text('skills = ["tdd"]\n')
+    cli("skills", "source", "add", "--source", "acme/skills")
+    cli("skills", "pull", "--skill", "tdd")
+    assert "skills unlock --skill tdd" in cli("agent", "skill", "usage", "--id", "lead").output
+    assert cli("skills", "unlock", "--skill", "tdd").output.strip() == "skills/tdd: callable by the model"
+    assert "disable-model-invocation" not in (world.folder.parent / "skills" / "tdd" / "SKILL.md").read_text()
+    assert "not callable" not in cli("agent", "skill", "usage", "--id", "lead").output
+    assert cli("skills", "unlock", "--skill", "ghost").exit_code == 1

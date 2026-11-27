@@ -53,6 +53,17 @@ test("a name no library holds is refused with its why, and nothing is read again
   await unmount();
 });
 
+test("making a skill callable goes to its route and reads the usage again", async () => {
+  plays();
+  gateway.on("POST /api/skills/tdd/unlock", () => ({ skill: catalogue[0], text: "# tdd", files: [], diff: [] }));
+  const { result, unmount } = await mountComposable(() => useAgentSkills(ref("lead"), ref(true)));
+  await settle();
+  assert.equal(await result.unlock("tdd"), true);
+  assert.equal(gateway.to("POST /api/skills/tdd/unlock").length, 1);
+  assert.equal(gateway.to("GET /api/agents/lead/skills/usage").length, 2);
+  await unmount();
+});
+
 test("uninstalling goes to its route; a skill is explored and its reading closed", async () => {
   plays();
   gateway.on("POST /api/agents/lead/skills/remove", () => ({ agent: "lead", skills: [] }));

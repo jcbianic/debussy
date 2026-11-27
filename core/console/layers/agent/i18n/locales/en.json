@@ -52,8 +52,8 @@
       "all": "All"
     },
     "skill": {
-      "noTool": "not callable: no Skill tool",
-      "humanOnly": "not callable: human only",
+      "noTool": "not callable: no Skill tool — add Skill to the agent's allowed tools (or lift the ban that removes it)",
+      "humanOnly": "not callable: human only (disable-model-invocation) — make it callable so the agent can use it",
       "never": "never used",
       "used": "{n} call · last {last} | {n} calls · last {last}",
       "ownFrom": "made its own · from {origin}",
@@ -454,6 +454,8 @@
       "installed": "Installed",
       "uninstall": "Uninstall {name}",
       "noneInstalled": "No skill installed: the agent has only Claude Code's.",
+      "unlock": "Make callable",
+      "unlockName": "Make {name} callable",
       "install": "Install {name}",
       "noneInCatalogue": "No skill: plug a source in on the Library page.",
       "allInstalled": "Every skill of the catalogue is installed.",

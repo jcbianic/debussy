@@ -230,6 +230,9 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     assert client.post("/skills/upgrade", json={"skills": []}).json() == []
     owned = client.post("/skills/tdd/own")
     assert owned.json()["skill"]["state"] == "own" and owned.json()["skill"]["origin"].startswith("acme/skills@")
+    assert client.post("/skills/ghost/unlock").status_code == 404
+    unlocked = client.post("/skills/tdd/unlock")  # already the instance's own: the lock line is removed, nothing else asked
+    assert unlocked.status_code == 200 and unlocked.json()["skill"]["state"] == "own"
     edited = client.put("/skills/tdd", json={"text": "---\nname: tdd\ndescription: Ours\n---\nOurs\n"})
     assert edited.json()["skill"]["description"] == "Ours" and edited.json()["text"].endswith("Ours\n")
     assert client.put("/skills/tdd", json={"text": "---\nname: other\n---\n"}).status_code == 422
@@ -736,7 +739,7 @@ def test_installing_a_skill_answers_those_the_agent_cannot_call(world, client, t
         world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here)
     )
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "lead.toml").write_text('allowed_tools = ["Read"]\n')
+    (world.folder.parent / "agents" / "lead.toml").write_text('allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     client.post("/skills/sources", json={"source": "acme/skills"})
     assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {
         "agent": "lead",

@@ -75,10 +75,10 @@ test("the folder is said only when the source holds two folders or more", () => 
 });
 
 test("a skill the agent cannot call says why, in each language, and says nothing when it can", () => {
-  assert.equal(skillUncallable({ uncallable: "no_tool" }, FR_TONGUE), "non appelable : outil Skill absent");
-  assert.equal(skillUncallable({ uncallable: "no_tool" }, tongueOf("en")), "not callable: no Skill tool");
-  assert.equal(skillUncallable({ uncallable: "human_only" }, FR_TONGUE), "non appelable : réservé à l'humain");
-  assert.equal(skillUncallable({ uncallable: "human_only" }, tongueOf("en")), "not callable: human only");
+  assert.equal(skillUncallable({ uncallable: "no_tool" }, FR_TONGUE), "non appelable : outil Skill absent — ajoutez Skill aux outils autorisés de l'agent (ou levez l'interdiction qui le retire)");
+  assert.equal(skillUncallable({ uncallable: "no_tool" }, tongueOf("en")), "not callable: no Skill tool — add Skill to the agent's allowed tools (or lift the ban that removes it)");
+  assert.equal(skillUncallable({ uncallable: "human_only" }, FR_TONGUE), "non appelable : réservé à l'humain (disable-model-invocation) — rendez-le appelable pour que l'agent s'en serve");
+  assert.equal(skillUncallable({ uncallable: "human_only" }, tongueOf("en")), "not callable: human only (disable-model-invocation) — make it callable so the agent can use it");
   assert.equal(skillUncallable({ uncallable: "" }, FR_TONGUE), "");
 });
 

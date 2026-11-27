@@ -30,7 +30,7 @@ GET  /skills?agent=                                         every skill: the ins
                                                             the console reads both when its page is shown, never polled)
 POST /skills/pull, /skills/upgrade, /skills/drop            `{skills}` pulled, moved to their update (none: each that has one), out of the catalogue
                                                             (409 while an agent installs one); each answers the names it acted on
-POST /skills/write; POST /skills/{name}/own; PUT /skills/{name}    a skill of the instance written from nothing, a pulled one made its own,
+POST /skills/write; POST /skills/{name}/own; POST /skills/{name}/unlock (callable by the model); PUT /skills/{name}    a skill of the instance written from nothing, a pulled one made its own,
                                                             the `SKILL.md` of one of its own edited; each answers the skill as it is now
 PUT  /agents/{id}/persona                                   `{persona}` (a word, "" for none): the Director has a persona play the agent, one line of `cast.toml`
                                                             written, never a file of the agent or a persona; the agent's view; 404 NO_PERSONA or NO_FILE,
@@ -316,6 +316,12 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def own_skill(name: str) -> SkillDetail:
         skills = bricks().assignments.skills
         skills.own(name, DIRECTOR)
+        return skills.show(name)
+
+    @r.post("/skills/{name}/unlock", response_model=SkillDetail)
+    def unlock_skill(name: str) -> SkillDetail:
+        skills = bricks().assignments.skills
+        skills.unlock(name, DIRECTOR)
         return skills.show(name)
 
     @r.put("/skills/{name}", response_model=SkillDetail)

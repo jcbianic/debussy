@@ -36,14 +36,17 @@ from __future__ import annotations
 import builtins
 import hashlib
 import shutil
+import tomllib
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from debussy.agent import avatars, context, personas, templates
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent
-from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, locked, new_skill, skills_of
+from debussy.agent.identity import parse as parse_agent
+from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, locked, new_skill, skills_of, unlocked
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillNeed, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -341,6 +344,19 @@ class Library:
         shutil.copytree(folder, target)
         self._up.edit(lambda refs, now: (refs, [replace(p, own=True) if p.name == name else p for p in now]))
 
+    def unlock(self, name: str, caller: Caller) -> None:
+        """A skill made callable by the model: made the instance's own (`own`, unless it is already), then the `disable-model-invocation`
+        line of its `SKILL.md` removed, the rest as it was. NOT_FOUND (NO_SKILL) for a name the catalogue lacks; the refusals of `own`."""
+        self._director(caller)
+        found = self._found().get(name)
+        if found is None:
+            raise not_found("NO_SKILL", f"{name} : ni tiré, ni un skill de l'instance")
+        if found.view.state != "own":
+            self.own(name, caller)
+        assert self._own is not None
+        file = self._own / name / SKILL
+        file.write_text(unlocked(file.read_text()))
+
     def write(self, name: str, description: str, caller: Caller) -> None:
         """A skill of the instance written from nothing: `skills/<name>/SKILL.md`, its head saying its name and description. INVALID for a
         name Claude Code would not take; REFUSED (EXISTS) for a name the catalogue holds."""
@@ -370,10 +386,11 @@ class Library:
     def installed(self, id: str) -> builtins.list[str]:
         return skills_of(self._text(id))
 
-    def install(self, id: str, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
+    def install(self, id: str, names: builtins.list[str], caller: Caller, denied: Sequence[str] = ()) -> builtins.list[str]:
         """`names` installed on the agent `id`: its file's `skills`, completed, the order kept; one a library offers and the instance has
         not pulled is pulled first. NOT_FOUND (NO_SKILL) naming those no library holds, before anything is written. Takes effect for the
-        sessions born after: an assignment keeps its launch."""
+        sessions born after: an assignment keeps its launch. In the same write, `Skill` joins the `allowed_tools` the file writes (non-empty,
+        with no `Skill` in it), unless the agent or `denied` (the instance's) forbids that tool: the skills are then installed, not callable."""
         self._director(caller)
         self._text(id)
         found = self._found()
@@ -381,7 +398,11 @@ class Library:
         if unknown:
             raise not_found("NO_SKILL", self._unknown(unknown, found))
         self.pull([n for n in names if found[n].view.state == "library"], caller)
-        return self._set(id, lambda current: [*current, *[n for n in dict.fromkeys(names) if n not in current]])
+        return self._set(
+            id,
+            lambda current: [*current, *[n for n in dict.fromkeys(names) if n not in current]],
+            lambda text: {"allowed_tools": tools} if (tools := _with_skill_tool(id, text, denied)) else {},
+        )
 
     def uninstall(self, id: str, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         self._director(caller)
@@ -537,7 +558,12 @@ class Library:
             raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
         return path.read_text()
 
-    def _set(self, id: str, change: Callable[[builtins.list[str]], builtins.list[str]]) -> builtins.list[str]:
+    def _set(
+        self,
+        id: str,
+        change: Callable[[builtins.list[str]], builtins.list[str]],
+        also: Callable[[str], Mapping[str, Any]] | None = None,
+    ) -> builtins.list[str]:
         """The skills of the agent `id` once `change` has made them of those its file installs when the write holds its lock: two installs lose none."""
         self._text(id)
         made: builtins.list[str] = []
@@ -546,5 +572,19 @@ class Library:
             made[:] = change(skills_of(text))
             return made
 
-        self._files.write(id, {"skills": skills})
+        self._files.write(id, {"skills": skills, **(also(self._text(id)) if also else {})})
         return made
+
+
+def _with_skill_tool(id: str, text: str, denied: Sequence[str]) -> builtins.list[str] | None:
+    """The `allowed_tools` of an agent's file with `Skill` added, or None when nothing is to change: none written or empty (every tool),
+    a `Skill` there already (a pattern `Skill(x)` counts), or the tool forbidden by the agent or by `denied`."""
+    try:
+        agent = parse_agent(id, tomllib.loads(text), "")
+    except tomllib.TOMLDecodeError, DomainError:
+        return None
+    if not agent.allowed_tools or agent.has_tool("Skill", denied):
+        return None
+    if not replace(agent, allowed_tools=None).has_tool("Skill", denied):
+        return None
+    return [*agent.allowed_tools, "Skill"]

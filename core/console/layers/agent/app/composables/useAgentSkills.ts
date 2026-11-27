@@ -53,6 +53,7 @@ export function useAgentSkills(id: Ref<string>, shown: Ref<boolean>, done: () =>
   return {
     usage: usage.data, catalogue: catalogue.data, open, detail, busy, failure, readFailure, explore,
     install: (names: string[]) => act((): Promise<Installed> => api.install(id.value, names)),
+    unlock: (name: string) => act(() => api.unlockSkill(name)),
     uninstall: (names: string[]) => act((): Promise<Installed> => api.uninstall(id.value, names)),
   };
 }

@@ -10,6 +10,7 @@ options, calls `Assignments.skills`, prints.
     debussy agent skill remove --id AGENT --skill NAME…  skills uninstalled
     debussy skills pull --skill NAME…                    skills of the libraries pulled: pinned at their version in library.toml
     debussy skills upgrade [--skill NAME…]               skills pulled moved to their update (each that has one, by default)
+    debussy skills unlock --skill NAME                   a skill made callable by the model: its disable-model-invocation line removed (made own first)
     debussy skills own --skill NAME                      a skill pulled made the instance's own: copied into skills/, to edit
     debussy skills write --skill NAME [--description T]  a skill of the instance written from nothing, in skills/
     debussy skills drop --skill NAME…                    skills out of the catalogue; refused (3) while an agent installs one
@@ -81,12 +82,15 @@ def usage(id: Id, as_json: Json = False) -> None:
         typer.echo("\n".join(usage_line(u) for u in found) or f"{id}: no skill installed, none called")
 
 
-REASONS = {"no_tool": "no Skill tool", "human_only": "human only"}
+REASONS = {
+    "no_tool": "no Skill tool: the agent's allowed_tools leave it out or a denied tool bans it; add Skill to its allowed_tools",
+    "human_only": "human only: its SKILL.md sets disable-model-invocation; make it callable with `debussy skills unlock --skill {name}`",
+}
 
 
 def usage_line(u: SkillUsage) -> str:
     use = "never used" if u.never_used else f"{u.calls} call(s), last {u.last_used or '-'}"
-    why = f"  not callable: {REASONS[u.uncallable]}" if u.uncallable else ""
+    why = f"  not callable: {REASONS[u.uncallable].format(name=u.name)}" if u.uncallable else ""
     return f"{u.name:<24} {use}" + ("" if u.installed else "  (not installed)") + ("" if u.in_catalogue else "  (in no library)") + why
 
 
@@ -98,7 +102,7 @@ def add(id: Id, skill: Names) -> None:
     done = d.assignments.install_skills(id, skill, caller_of(d))
     typer.echo(f"{id}: " + ", ".join(done.skills))
     for name, why in done.uncallable.items():
-        typer.echo(f"{id}: {name} not callable: {REASONS[why]}", err=True)
+        typer.echo(f"{id}: {name} not callable: {REASONS[why].format(name=name)}", err=True)
 
 
 @agent_skill.command()
@@ -132,6 +136,15 @@ def own(skill: Annotated[str, typer.Option("--skill", help="A skill pulled.")]) 
     d = wiring.debussy()
     d.assignments.skills.own(skill, caller_of(d))
     typer.echo(f"skills/{skill}: the instance's own")
+
+
+@skills.command()
+@guarded
+def unlock(skill: Annotated[str, typer.Option("--skill", help="A skill pulled, or the instance's own.")]) -> None:
+    """Make a skill callable by the model: made the instance's own if it is pulled, its disable-model-invocation line removed."""
+    d = wiring.debussy()
+    d.assignments.skills.unlock(skill, caller_of(d))
+    typer.echo(f"skills/{skill}: callable by the model")
 
 
 @skills.command()
