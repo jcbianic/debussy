@@ -552,7 +552,7 @@ def test_a_delegate_answering_its_parent_and_a_parent_writing_to_its_delegate_ar
     assert lateral([boss, a, b, c]) == {"m1": False, "m2": False}
 
 
-def test_a_delegate_writing_to_its_brother_or_to_the_outside_is_off_the_handler_and_so_is_the_handler_to_a_steward():
+def test_a_delegate_writing_to_its_brother_or_to_the_outside_is_off_the_handler_and_so_is_the_handler_to_a_session_of_no_card():
     boss, a, b, c = talk()
     a = replace(a, sent=[sent(1, "t1", "s-assignment:3"), sent(2, "t2", "s-steward", "steward")])
     b = replace(b, received=[said(1, "t1", "s-assignment:2", "s-assignment:3")])
@@ -565,6 +565,22 @@ def test_a_delegate_writing_to_its_brother_or_to_the_outside_is_off_the_handler_
     }
     assert [p.kind for p in got.parties][-2:] == ["other", "other"]  # the outside gets its party, as a sender from outside does
     assert {(e.a_name, e.b_name): e.lateral for e in got.exchanges}[("steward", "a")] == 1
+
+
+def steward(**kw):
+    """A steward of the board (the lander of `landing`): a member of the board, not of the card."""
+    kw = {"agent": "lander", "post": "stage:landing", "post_name": "Landing", **kw}
+    return member("assignment:9", "Schubert", depth=0, owner="board:1", sessions=["s-steward"], **kw)
+
+
+def test_the_handler_writing_to_a_steward_of_the_board_is_not_off_the_handler_but_to_a_session_of_no_card_it_still_is():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    boss = replace(boss, sent=[sent(2, "t2", "s-other", "other-handler")])
+    lander = steward(received=[said(1, "t1", "s-assignment:1", "s-steward")])
+    got = rel.relations(1, "a", "b", True, [boss], stewards=[lander])
+    assert {m.id: (m.to_name, m.lateral) for m in got.messages} == {"m1": ("Schubert", False), "m2": ("other-handler", True)}
+    assert {e.b_name: e.lateral for e in got.exchanges} == {"Schubert": 0, "other-handler": 1}
+    assert [p.kind for p in got.parties][-2:] == ["steward", "other"]
 
 
 def test_a_message_from_the_outside_a_line_of_the_journal_and_a_deposit_are_never_off_the_handler():
