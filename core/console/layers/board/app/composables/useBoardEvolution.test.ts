@@ -103,15 +103,32 @@ test("picking a request shows its conversation; leaving goes back to the steward
   await unmount();
 });
 
-test("what is said to a request's handler goes to its session, with the files", async () => {
+test("what is said to a request's handler goes through its card, with the files", async () => {
   gateway.on("GET /api/boards", SELF);
   gateway.on("GET /api/cards", listing(212));
-  gateway.on("POST /api/sessions/s-212/messages", { outcome: "queued" });
+  gateway.on("POST /api/cards/212/handler", { outcome: "queued" });
   const open = ref(true);
   const { result, unmount } = await mountComposable(() => useBoardEvolution(detail(), open));
   await settle();
   result.pick(result.requests.value[0]!);
   assert.equal(await result.say("Et pour la colonne Test ?", []), true);
-  assert.deepEqual(gateway.to("POST /api/sessions/s-212/messages")[0]!.body, { text: "Et pour la colonne Test ?" });
+  assert.deepEqual(gateway.to("POST /api/cards/212/handler")[0]!.body, { text: "Et pour la colonne Test ?", files: [] });
+  assert.equal(gateway.to("POST /api/sessions/s-212/messages").length, 0);
+  await unmount();
+});
+
+test("after a relief the panel reads the handler's session the activity gives now", async () => {
+  gateway.on("GET /api/boards", SELF);
+  let said = listing(212);
+  gateway.on("GET /api/cards", () => said);
+  const open = ref(true);
+  const { result, unmount } = await mountComposable(() => useBoardEvolution(detail(), open));
+  await settle();
+  result.pick(result.requests.value[0]!);
+  assert.equal(result.session.value, "s-212");
+  said = { ...listing(212), activity: { 212: { handler: "s-new", handler_name: "Boulanger" } } };
+  await tick(30_000);
+  await settle();
+  assert.equal(result.session.value, "s-new");
   await unmount();
 });

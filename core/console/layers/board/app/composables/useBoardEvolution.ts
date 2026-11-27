@@ -8,7 +8,6 @@ export function useBoardEvolution(detail: Ref<{ board: { id: string } } | null |
   const mode = ref<"talk" | "request" | "card">("talk");
   const shown = ref<{ card: number; session: string } | null>(null);
   const asking = useAct();
-  const api = useBoardsApi();
   const telling = useAct();
   const active = computed(() => open.value && evolution.available.value && !!detail.value);
   const read = usePolledRead(() => `board-evolutions-${detail.value?.board.id ?? ""}`, () => (active.value ? evolution.open(from.value) : Promise.resolve(null)), {
@@ -16,8 +15,8 @@ export function useBoardEvolution(detail: Ref<{ board: { id: string } } | null |
   });
   const requests = computed(() => read.data.value?.cards ?? []);
   const handlerOf = (card: number) => read.data.value?.activity[card]?.handler ?? "";
-  /** The handler's session of the request shown: the one it was born with, else the one the board has since given it. */
-  const session = computed(() => (mode.value === "card" && shown.value ? shown.value.session || handlerOf(shown.value.card) : ""));
+  /** The handler's session of the request shown: the one the card's activity gives now (a relief changes it), else the one it was born with. */
+  const session = computed(() => (mode.value === "card" && shown.value ? handlerOf(shown.value.card) || shown.value.session : ""));
   /** The request shown has no handler session yet: the board's capacity holds it back. */
   const waiting = computed(() => mode.value === "card" && !!shown.value && !session.value);
   return {
@@ -29,8 +28,8 @@ export function useBoardEvolution(detail: Ref<{ board: { id: string } } | null |
     leave: () => { mode.value = "talk"; shown.value = null; },
     /** A request of the list: its handler's conversation is shown. */
     pick: (card: { id: number }) => { shown.value = { card: card.id, session: handlerOf(card.id) }; mode.value = "card"; },
-    /** A message said to the handler of the request shown (its session's route); true when it went through. */
-    say: (text: string, files: File[]) => telling.run(async () => { await api.say(session.value, text, await Promise.all(files.map(toUpload))); }),
+    /** A message said to the handler of the request shown, through its card (`/cards/{id}/handler`); true when it went through. */
+    say: (text: string, files: File[]) => telling.run(async () => { if (shown.value) await evolution.tell(shown.value.card, text, files); }),
     /** The request asked: its card is shown with its handler's conversation; true when it went through, a refusal being `asking.failure`. */
     ask: (text: string, files: File[]) => asking.run(async () => {
       const out = await evolution.ask(text, files, from.value);

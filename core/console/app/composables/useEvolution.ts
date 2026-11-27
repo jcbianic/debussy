@@ -15,6 +15,10 @@ export function useEvolution() {
     async ask(text: string, files: File[], from: string): Promise<Schemas["Requested"]> {
       return gateway<Schemas["Requested"]>("/api/cards/requests", { method: "POST", body: { text, files: await Promise.all(files.map(toUpload)), asked_from: from } });
     },
+    /** A message to the handler of a request, by its card (the card's own door: a card put aside keeps it, and the current handler gets it). */
+    async tell(card: number, text: string, files: File[]): Promise<Schemas["Told"]> {
+      return gateway<Schemas["Told"]>(`/api/cards/${card}/handler`, { method: "POST", body: { text, files: await Promise.all(files.map(toUpload)) } });
+    },
     /** The requests asked from `from` that are still open (neither archived nor at an end state of their board). */
     open(from: string): Promise<Schemas["CardListing"]> {
       return gateway<Schemas["CardListing"]>("/api/cards", { query: { asked_from: from, open: true } });

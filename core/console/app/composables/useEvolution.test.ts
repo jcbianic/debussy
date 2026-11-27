@@ -53,3 +53,12 @@ test("the open requests of a place are asked of the cards, open ones only", asyn
   assert.deepEqual(gateway.to("GET /api/cards")[0]!.query, { asked_from: "board:prod", open: true });
   await unmount();
 });
+
+test("a message to a request's handler goes through its card, with its files", async () => {
+  gateway.on("GET /api/boards", { boards: [board("sep3ey", true)], total: 1 });
+  gateway.on("POST /api/cards/214/handler", { outcome: "queued" });
+  const { result, unmount } = await mountComposable(() => useEvolution());
+  await result.tell(214, "Et la colonne Test ?", [new File(["x"], "a.txt")]);
+  assert.deepEqual(gateway.to("POST /api/cards/214/handler")[0]!.body, { text: "Et la colonne Test ?", files: [{ name: "a.txt", data: "eA==" }] });
+  await unmount();
+});
