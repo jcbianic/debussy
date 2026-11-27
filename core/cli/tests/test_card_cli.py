@@ -1201,12 +1201,28 @@ def test_a_box_of_a_dag_is_commented_with_box(world, tmp_path, cli):
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
 
 
-def test_show_tells_the_seven_metrics_of_the_measure_absent_when_a_card_was_never_measured(world, cli):
+def test_show_tells_the_eight_metrics_of_the_measure_absent_when_a_card_was_never_measured(world, cli):
     cli("card", "create", "--title", "Une")
     shown = cli("card", "show", "--id", "1").output.splitlines()
     block = shown[shown.index("measure:") + 1 :]
-    assert [line.split()[0] for line in block] == ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"]
+    assert [line.split()[0] for line in block] == [
+        "lines",
+        "concentration",
+        "hotspots",
+        "coverage",
+        "tests",
+        "complexity",
+        "debts",
+        "structure",
+    ]
     assert all(line.endswith("card: absent  repo: absent") for line in block)
+
+
+def test_show_tells_a_structure_that_did_not_move_unchanged(world, cli):
+    cli("card", "create", "--title", "Une")
+    world.cards.measure("1", card_branch(world, 1), report='{"structure.deps": 0, "structure.edges": 0}')
+    block = cli("card", "show", "--id", "1").output.split("measure:\n")[1].splitlines()
+    assert block[-1].split() == ["structure", "card:", "unchanged", "repo:", "absent"]
 
 
 def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):

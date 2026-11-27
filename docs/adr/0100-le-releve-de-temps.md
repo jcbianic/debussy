@@ -1,4 +1,4 @@
-# ADR 0096 — Le relevé de temps : toujours actif, isolé, lu en JSON
+# ADR 0100 — Le relevé de temps : toujours actif, isolé, lu en JSON
 
 **Statut** : proposé (2026-11-24), carte 162 de l'instance medicis, « relevé de temps local, lu par un agent d'optimisation ».
 Premier ticket : les requêtes de la gateway et `debussy timing top`.

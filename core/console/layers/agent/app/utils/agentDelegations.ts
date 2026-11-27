@@ -1,4 +1,4 @@
-// The butterfly of an agent's delegations, without Vue or Nuxt (card 194): which partner lines it draws, folded or not, and the bar's
+// The butterfly of an agent's delegations, without Vue or Nuxt (194): which partner lines it draws, folded or not, and the bar's
 // scale. The domain merged and sorted the partners (`Assignments.delegations`); this only decides how many the summary shows.
 import type { Schemas } from "~/utils/gateway.gen";
 

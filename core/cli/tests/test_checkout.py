@@ -115,14 +115,18 @@ def test_debussys_own_steps_are_the_checks_with_the_heavy_ones_marked(tmp_path):
     assert pytest_step.argv == ("uv", "run", "pytest", "-n", "auto", "--cov", "--junitxml=.venv/junit-pytest.xml")  # every test, every core
 
 
-def test_debussys_fast_track_is_the_checks_up_to_the_consoles_tests_with_pytest_spared_its_slow_tests_and_its_floor(tmp_path):
+def test_debussys_fast_track_is_the_checks_then_a_light_report_with_pytest_spared_its_slow_tests_and_its_floor(tmp_path):
     root = debussy_checkout(tmp_path)
     (root / "core" / "console" / "node_modules").mkdir(parents=True)
     steps = checkout.default_steps(root, fast=True)
-    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "test"]
-    assert next(s for s in steps if s.id == "pytest").argv == ("uv", "run", "pytest", "-n", "auto", "-m", "not slow")
-    assert not any(s.report for s in steps) and checkout.default_steps(root)[: len(steps) - 4] == steps[: len(steps) - 4]
-    assert checkout.steps_for([], root, fast=True) == steps
+    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "test", "report"]
+    pytest_step = next(s for s in steps if s.id == "pytest")
+    assert pytest_step.argv == ("uv", "run", "pytest", "-n", "auto", "-m", "not slow", "--junitxml=.venv/junit-pytest.xml")  # no --cov
+    last = steps[-1]
+    assert not last.heavy and last.cwd == root / "core"  # light: it goes through no queue
+    assert last.argv == ("uv", "run", "python", "tools/report.py", "--fast", ".venv/debussy-report.json")
+    assert last.report == root / "core" / ".venv" / "debussy-report.json"
+    assert checkout.default_steps(root)[:4] == steps[:4] and checkout.steps_for([], root, fast=True) == steps
 
 
 def test_the_consoles_types_are_generated_before_its_tests_which_import_them(tmp_path):
@@ -242,8 +246,9 @@ def test_fast_in_a_checkout_of_debussy_lists_its_fast_track(world, cli, terminal
     debussy_checkout(repo)
     (repo / "core" / "console" / "node_modules").mkdir(parents=True)
     r = cli("test", "--fast", "--list")
-    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()][-3:] == ["types", "lint", "test"]
+    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()][-4:] == ["types", "lint", "test", "report"]
     assert "-m not slow" in r.output and "e2e" not in r.output and "--cov" not in r.output
+    assert r.output.splitlines()[-1].startswith("report    light uv run python tools/report.py --fast ")
 
 
 def test_a_board_that_declares_its_steps_has_no_fast_track_and_fast_runs_them_all_saying_so(world, cli, terminal, alpha):
@@ -331,9 +336,10 @@ def test_from_a_checkout_the_suite_runs_on_a_runtime_of_its_own_and_the_instance
     assert len(made) == 1 and made[0] != str(ledger_file.parent) and not os.path.exists(made[0])  # a runtime of its own, removed
 
 
-def test_from_a_checkout_nothing_is_measured_and_it_says_so(from_a_checkout):
+@pytest.mark.parametrize("fast", [False, True])
+def test_from_a_checkout_nothing_is_measured_and_it_says_so(from_a_checkout, fast):
     cli, _, _ = from_a_checkout
-    r = cli("test", env={"DEBUSSY_SESSION_ID": "unknown"})
+    r = cli("test", *(["--fast"] * fast), env={"DEBUSSY_SESSION_ID": "unknown"})
     assert r.exit_code == 0, r.output
     assert "nothing is measured" in r.output and "measured card" not in r.output and "was not measured" not in r.output
 
@@ -410,10 +416,11 @@ def test_when_every_step_passed_in_a_cards_session_its_tree_is_measured_once_and
     assert line.actor.ref == work["DEBUSSY_SESSION_ID"]
 
 
-def test_a_step_that_fails_leaves_the_card_unmeasured(world, cli, terminal, work, repo):
+@pytest.mark.parametrize("fast", [False, True])
+def test_a_step_that_fails_leaves_the_card_unmeasured(world, cli, terminal, work, repo, fast):
     committed(repo)
     terminal.fail = "lint"
-    assert cli("test", env=work).exit_code == 1 and measures(world) == []
+    assert cli("test", *(["--fast"] * fast), env=work).exit_code == 1 and measures(world) == []
 
 
 def test_the_director_and_a_session_of_no_card_measure_nothing_and_the_tests_still_pass(world, cli, terminal, alpha, work, repo):
@@ -430,11 +437,12 @@ def test_listing_the_steps_or_detaching_the_suite_measures_nothing(world, cli, t
     assert measures(world) == []
 
 
-def test_the_fast_track_passes_and_measures_nothing_the_full_suite_does(world, cli, terminal, work, repo):
+def test_the_fast_track_measures_the_card_once_every_step_passed(world, cli, terminal, work, repo):
     committed(repo)
     r = cli("test", "--fast", env=work)
-    assert r.exit_code == 0 and "all 2 steps passed" in r.output and "the fast track measures nothing" in r.output
-    assert measures(world) == []
+    [line] = measures(world)
+    assert r.exit_code == 0 and "all 2 steps passed" in r.output and line.text in r.output and line.text.startswith("mesure ")
+    assert "measures nothing" not in r.output and "measures nothing" not in r.stderr
 
 
 def test_a_job_that_runs_the_suite_measures_the_card_of_its_session(world, cli, terminal, work, repo):
@@ -492,10 +500,11 @@ def test_the_report_file_is_erased_before_the_suite_and_its_text_goes_to_the_mea
     assert untimed(line) == {"complexity.python": 22, "made.up": 1}
 
 
-def test_a_report_that_fails_does_not_fail_the_suite_and_the_tree_is_measured_without_it(world, cli, terminal, work, reporting):
+@pytest.mark.parametrize("fast", [False, True])
+def test_a_report_that_fails_does_not_fail_the_suite_and_the_tree_is_measured_without_it(world, cli, terminal, work, reporting, fast):
     terminal.fail = REPORT_STEP
     reporting.path.write_text('{"debts.lists": 1}')
-    r = cli("test", env=work)
+    r = cli("test", *(["--fast"] * fast), env=work)
     assert r.exit_code == 0 and "report failed (exit 1)" in r.output and "without its report" in r.output
     [line] = measures(world)
     assert untimed(line) == {} and not j_measure(line).unreadable

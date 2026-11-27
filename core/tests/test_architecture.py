@@ -44,7 +44,7 @@ NOT_BRICKS = {
     "worksite",
     "library",
     "timing",
-}  # timing: the relevé, neither brick nor module, imported by the edges alone (ADR 0096)
+}  # timing: the relevé, neither brick nor module, imported by the edges alone (ADR 0100)
 MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 

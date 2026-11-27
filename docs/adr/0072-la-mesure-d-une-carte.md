@@ -1,6 +1,6 @@
 # ADR 0072 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
 
-**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Le cadrage est validé par le Directeur ; les décisions ci-dessous
+**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Amendé par la carte 198, T1 (voir « Amendement (carte 198, T1) » : D1, D8 et D9). Le cadrage est validé par le Directeur ; les décisions ci-dessous
 suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).
 
 ## Le problème
@@ -47,6 +47,41 @@ part : il faut que Debussy mesure.
    difficiles à tricher : la couverture du patch ≥ 90 %, et des dettes déclarées qui ne montent pas. Elles feront l'objet d'une
    décision à part.
 
+## Amendement (carte 198, T1) : la mesure sort aussi de `--fast`
+
+La suite complète à chaque carte coûterait environ 7 minutes de machine partagée, et la ligne `measured` manque depuis le 2026-11-20 :
+`debussy test --fast` ne mesurait rien. La suite rapide ajoute en dernier une étape `report` légère (`tools/report.py --fast`), et mesure.
+
+- **D1** : la mesure s'écrit à la fin d'un `debussy test` qui passe, complet ou rapide. En suite rapide, la couverture et la complexité de
+  la console sont absentes, et les comptes de tests excluent les tests lents et l'e2e. Le rapport rapide ne lit ni la couverture, ni
+  ESLint, ni le JUnit e2e, même si une suite complète antérieure en a laissé les fichiers. Rien d'autre ne change : un checkout isolé ne
+  mesure rien, une étape en échec n'écrit rien, un rapport en échec ne fait rien échouer.
+- **D8** : la mesure finale d'une carte est sa dernière ligne `measured` avant la validation, rapide ou complète. Elle porte sur `next` à
+  la base de la carte, plus la carte, à un rebase près. Aucun test ne tourne après la fusion.
+- **D9** : les 4 semaines d'observation repartent du premier jour mesuré après la fusion de T1. La première mesure rapide se compare à
+  une référence prise par la suite complète : ses deltas de tests ne disent rien.
+
+## Amendement (carte 198, T3) : la huitième métrique, `structure`
+
+Une huitième métrique, `structure`, s'ajoute en dernier. Ce n'est **pas** un écart à la référence (D6) : c'est ce que la carte a fait
+bouger **depuis sa merge-base**, calculé par le rapport du dépôt (`tools/report.py`), comme `coverage.patch_*`. Avec des cartes
+construites en parallèle, un écart à la dernière carte finie ferait hériter une carte qui ne touche rien des mouvements des autres.
+
+- **Les chiffres.** Le rapport donne `structure.interface.<module>` (la somme du couple `INTERFACE` de `tests/test_architecture.py`),
+  `structure.deps` (les noms distincts des dépendances directes : manifestes Python hors paquets du workspace, plus `package.json` de la
+  console) et `structure.edges` (les couples ordonnés de modules, enfants de `debussy`, `debussy_cli`, `debussy_gateway`, dont l'un
+  importe l'autre, lus par grimp). Chacun vaut HEAD moins la merge-base, zéros compris. La merge-base est exportée par `git archive`
+  dans un dossier temporaire, et un sous-processus met ce dossier en tête de `sys.path` et refuse de compter un autre `debussy`. Sans
+  merge-base, ou sans grimp, la famille est écartée et dite : la valeur est absente, jamais 0. Ces chiffres sont calculés en suite rapide
+  comme en suite complète.
+- **Le core** ne connaît qu'un mot de plus (`Metric`). La lecture `card` de la métrique liste les `structure.*` non nuls (`deps`,
+  `edges`, puis chaque `interface.<module>`) ; `[]` quand le rapport les donne et que rien n'a bougé ; `None` quand il n'en donne aucun.
+  La lecture `repo` est `None` et aucun `_delta` n'est calculé. Pas de migration.
+- **L'affichage.** La console dit des chiffres signés (« liens d'import +1 », « interface card +2 »), « inchangée » pour `[]`, « absente »
+  pour `None` ; la CLI dit `unchanged` pour `[]`.
+- **D9** : la taille de l'interface et les dépendances directes quittent la liste « à observer » ; le couplage devient le nombre de liens
+  d'import. Toujours aucun seuil.
+
 ## Amendement à l'ADR 0063, D3
 
 Une puce de plus, ce que Debussy lit lui-même de git parce qu'un chiffre déposé par un agent ne serait qu'une affirmation :
@@ -63,8 +98,7 @@ aussi notée dans l'ADR 0063.
 
 - La clé `[[test]]` qui déclare le rapport (un deuxième board en aura besoin) ; la couverture de la console ; les cartes sur plusieurs
   dépôts (ADR 0056) ; tout seuil bloquant (décision 9).
-- **À observer** : profondeur des briques (lignes / taille de l'interface), couplage entre briques, taille des fonctions, dépendances
-  directes. Les tests les plus lents par leur nom : le rapport ne porte que des nombres, donc `tests.slow`, le nombre de tests de plus
+- **À observer** : profondeur des briques (lignes / taille de l'interface : mesurée depuis la carte 198, T3), taille des fonctions. Les tests les plus lents par leur nom : le rapport ne porte que des nombres, donc `tests.slow`, le nombre de tests de plus
   d'1 s.
 - Le constat que l'e2e fait 78 % de la durée de `debussy test` : une carte à part.
 

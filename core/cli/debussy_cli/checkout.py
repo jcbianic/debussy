@@ -23,7 +23,8 @@
                      measure as it is, and a failing report step is said and fails nothing. Each step is timed (a light one here, a heavy one from its job's start
                      to its end, the wait in line left out) and the durations go to the measure beside the report's numbers.
                      `--fast` runs the fast track, Debussy's own under a minute: pytest without its slow tests (`-m 'not slow'`) nor its
-                     coverage floor, no console types, no end-to-end run, no report, and nothing measured; a board's own steps have no fast
+                     coverage floor, no console types, no end-to-end run, and a light report without coverage nor console complexity,
+                     the tests it counts leaving out the slow ones and the e2e; it measures all the same; a board's own steps have no fast
                      track, `--fast` runs them all and says so.
                      Run from a checkout of Debussy (not by an installed one), it runs Debussy's own steps, never a board's, on a runtime of its
                      own (a temporary one, `instance=None`, removed at the end): the instance's ledger is neither opened nor migrated and no
@@ -85,10 +86,11 @@ def default_steps(root: Path, fast: bool = False) -> list[Step]:
     """Debussy's own steps in the checkout `root`: what to pass before pushing. Heavy: mypy, pytest (on every core), the console's types and
     its end-to-end run (the one that opens Chromium); light: the rest, each a single quick process. The last, `report`, writes the report of
     named numbers the measure keeps (coverage, complexity, debts: `core/tools/report.py`), after the tests it reads. The fast track (`fast`)
-    keeps the checks under a minute: pytest without the tests marked slow nor the coverage floor, and nothing after the console's tests."""
+    keeps the checks under a minute: pytest without the tests marked slow nor the coverage floor, then a light `report --fast` (tests,
+    Python complexity, debts: no coverage, no console complexity, no e2e)."""
     core, console = root / "core", root / "core" / "console"
     first = [] if (console / "node_modules").is_dir() else [Step("install", ("pnpm", "install", "--frozen-lockfile"), console)]
-    pytest = ("-m", "not slow") if fast else ("--cov", "--junitxml=.venv/junit-pytest.xml")
+    pytest = ("-m", "not slow", "--junitxml=.venv/junit-pytest.xml") if fast else ("--cov", "--junitxml=.venv/junit-pytest.xml")
     steps = [
         *first,
         Step("ruff", ("uv", "run", "ruff", "check"), core),
@@ -100,8 +102,11 @@ def default_steps(root: Path, fast: bool = False) -> list[Step]:
         Step("lint", ("pnpm", "lint"), console),
         Step("test", ("pnpm", "test"), console),
     ]
-    if fast:
-        return steps
+    if fast:  # the report is light: no coverage, no ESLint, and it reads the JUnit files of pytest and the console only
+        return [
+            *steps,
+            Step("report", ("uv", "run", "python", "tools/report.py", "--fast", REPORT_FILE), core, False, core / REPORT_FILE),
+        ]
     return [
         *steps,
         Step("typecheck", ("pnpm", "typecheck"), console, True),
@@ -190,7 +195,8 @@ def run_tests(
     board: Annotated[str, typer.Option(help="The board whose test steps to run (a session reads its own board's).")] = "",
     list_steps: Annotated[bool, typer.Option("--list", help="Say what would run, light or heavy, and run nothing.")] = False,
     fast: Annotated[
-        bool, typer.Option("--fast", help="Debussy's fast track, under a minute: no slow test, coverage, console types, e2e nor measure.")
+        bool,
+        typer.Option("--fast", help="Debussy's fast track, under a minute: no slow test, coverage, console types nor e2e; it measures."),
     ] = False,
     detach: Annotated[
         bool, typer.Option(help="Queue one job for the whole suite, print its id and leave (`debussy run wait --id N`).")
@@ -201,7 +207,7 @@ def run_tests(
 ) -> None:
     """Run the steps to pass before pushing, in this repository's tree: the board's (`[[test]]`), else Debussy's own. A light step runs
     here, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's
-    fast track: the checks under a minute, the full suite left for later; it measures nothing. For a long suite (a tool call has a time
+    fast track: the checks under a minute, the full suite left for later; it measures, without coverage. For a long suite (a tool call has a time
     limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
     if kernel_settings.checkout() is None:
         _suite(wiring.settings(), board, list_steps, fast, detach, timeout, isolated=False)
@@ -281,9 +287,6 @@ def _suite(settings, board: str, list_steps: bool, fast: bool, detach: bool, tim
         typer.echo(
             "TEST: run from a checkout, on a runtime of its own: nothing is measured, `debussy test` of the instance measures", err=True
         )
-        return
-    if fast:
-        typer.echo("TEST: the fast track measures nothing: the full suite (`debussy test`) does", err=True)
         return
     assert root is not None  # the steps came from it
     _measure(d, who, root, report, {**timings, "total": sum(timings.values())})
