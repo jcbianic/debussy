@@ -1099,13 +1099,11 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 /* The page's rail and the handler's column take the width: the star and its panel stack when their own room is short, not the screen's. */
 .card-rel-host { container-type: inline-size; }
 @container (max-width: 820px) {
-  .card-rel { display: block; }
-  .card-rel__summary, .card-rel .linkpanel { margin-top: 12px; }
+  .card-rel { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .card-rel .linkpanel { position: static; max-height: 440px; }
 }
 @media (max-width: 1000px) {
-  .card-rel { display: block; }
-  .card-rel__summary { margin-top: 12px; }
+  .card-rel { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .card-rel .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-panel-radius) var(--sk-panel-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
   .card-rel[data-open] .linkpanel { display: flex; }
   .card-rel .card-join { max-height: 90dvh; }
