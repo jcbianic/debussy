@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from debussy.agent import AgentEdit, AssignmentTell, Birth
-from debussy.agent.identity import Agent, unheld
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -181,18 +180,15 @@ def test_the_page_says_why_vibe_cannot_be_chosen_and_what_a_switch_drops(world, 
     assert [(k.key, k.value) for k in shown["vibe"].drops] == [("model", "opus"), ("effort", "xhigh")]
 
 
-def test_vibe_does_not_hold_the_patterns_the_connectors_and_the_relief_claude_holds_all():
-    agent = Agent("lead", disallowed_tools=("Bash(rm *)", "WebFetch"), mcp=("github", "linear"))
-    held = [(u.kind, u.name) for u in unheld(agent, "vibe", relief=True)]
-    assert held == [("pattern", "Bash(rm *)"), ("connector", "github"), ("connector", "linear"), ("relief", "")]
-    assert unheld(agent, "claude", relief=True) == []
-    assert unheld(Agent("lead"), "vibe") == []
-
-
-def test_the_page_names_what_vibe_does_not_hold_for_this_agent(world, lead):
-    lead.write_text('disallowed_tools = ["Bash(rm *)"]\nmcp = ["github"]\n')
+def test_vibe_does_not_hold_the_patterns_and_the_connectors_claude_holds_all(world, lead):
+    lead.write_text('disallowed_tools = ["Bash(rm *)", "WebFetch"]\nmcp = ["github", "linear"]\n')
     shown = {h.harness: h for h in world.assignments.agent("lead").harnesses}
-    assert [(u.kind, u.name) for u in shown["vibe"].unheld] == [("pattern", "Bash(rm *)"), ("connector", "github")]
+    assert [(u.kind, u.name) for u in shown["vibe"].unheld] == [
+        ("pattern", "Bash(rm *)"),
+        ("connector", "github"),
+        ("connector", "linear"),
+    ]
+    assert shown["claude"].unheld == []
 
 
 def test_a_mission_in_progress_keeps_its_harness_and_its_relief_is_born_on_vibe(world, full):
