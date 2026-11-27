@@ -4,13 +4,15 @@
 // (AskEvolution) with its own place, `board:<id>`, `agent:<id>`, `card:<n>` or `instance`.
 export function useEvolution() {
   const gateway = useGateway();   // with the Director's session (ADR 0027)
-  const has = ref(false);
+  const own = ref<string | null>(null);   // the name of the instance's own board; null: none, or not read
   if (!import.meta.server) {
-    gateway<{ boards: { is_self: boolean }[] }>("/api/boards").then((l) => { has.value = l.boards.some((b) => b.is_self); }, () => { has.value = false; });
+    gateway<{ boards: { is_self: boolean; name: string }[] }>("/api/boards").then((l) => { const self = l.boards.find((b) => b.is_self); own.value = self ? self.name ?? "" : null; }, () => { own.value = null; });
   }
   return {
     /** Whether the gesture is offered: the instance has a board of its own. */
-    available: computed(() => has.value),
+    available: computed(() => own.value !== null),
+    /** The name of that board, what a request says it goes to. */
+    target: computed(() => own.value ?? ""),
     /** A request asked from `from`: the card born, and the session of its handler (empty while the board's capacity holds it back). */
     async ask(text: string, files: File[], from: string): Promise<Schemas["Requested"]> {
       return gateway<Schemas["Requested"]>("/api/cards/requests", { method: "POST", body: { text, files: await Promise.all(files.map(toUpload)), asked_from: from } });
