@@ -1,6 +1,6 @@
 """The Director sets the model and the effort of an agent from its page (`Assignments.edit`, `AgentEdit`; read in `AgentDetail.settings`):
 one key of the file moves, the rest stays byte for byte, a field absent is left alone, and no version is made. A Vibe agent reads its
-harness's defaults and takes no value (card 196, T3)."""
+harness's defaults and takes no value."""
 
 import pytest
 
