@@ -2933,7 +2933,9 @@ class Cards:
             except DomainError as e:  # went unreadable between the listing and the reading
                 found.append(BoardLine(board=b.id, board_name=b.name, problem=e.why))
                 continue
-            doing = st.count([(p.activity.word, p.activity.failure) for p in _every_placed(on)], b.paused)
+            doing = st.count(
+                [(p.activity.word, d.waits_for_the_director(p.activity.word, p.activity.failure)) for p in _every_placed(on)], b.paused
+            )
             won = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id) == "success"]
             with self._lock:
                 delivered = self._store.delivered_since(b.id, won, shifted(now, -st.WEEK))

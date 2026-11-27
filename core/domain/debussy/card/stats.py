@@ -11,7 +11,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
-from debussy.card.model import waits_for_the_director
 from debussy.kernel.clock import instant, seconds, shifted
 
 DAY, WEEK, MONTH = 86_400, 7 * 86_400, 30 * 86_400
@@ -240,15 +239,15 @@ class Doing:
     failed: int = 0
 
 
-def count(activities: Sequence[tuple[str, str]], paused: bool = False) -> Doing:
-    """The cards of a board by what they are doing, from each one's activity (its word, its failure): `awaiting` is the Director's
-    (`waits_for_the_director`, none on a paused board, as `Cards.awaiting` reads it), `running` is `running` and `handed`, `queued` is
-    `queued` and `unstarted`, `failed` is a failure that is nobody's but the handler's."""
+def count(activities: Sequence[tuple[str, bool]], paused: bool = False) -> Doing:
+    """The cards of a board by what they are doing, from each one's activity word and whether it waits for the Director
+    (`model.waits_for_the_director`, which the caller applies): `awaiting` is those, none on a paused board, as `Cards.awaiting` reads
+    it; `running` is `running` and `handed`, `queued` is `queued` and `unstarted`, `failed` is a failure that is nobody's but the handler's."""
     words = Counter(w for w, _ in activities)
-    mine = sum(1 for w, why in activities if waits_for_the_director(w, why))
+    mine = sum(1 for _, waits in activities if waits)
     return Doing(
         awaiting=0 if paused else mine,
         running=words["running"] + words["handed"],
         queued=words["queued"] + words["unstarted"],
-        failed=words["failed"] - sum(1 for w, why in activities if w == "failed" and why),
+        failed=sum(1 for w, waits in activities if w == "failed" and not waits),
     )
