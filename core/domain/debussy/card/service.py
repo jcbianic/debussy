@@ -389,14 +389,14 @@ class Cards:
     def learn(self, agent: str, req: Learning, caller: Caller = DIRECTOR) -> CardView:
         """The agent `agent` made to learn from the assignments `req` chooses (ADR 0042, D8): a card of the instance's own board
         (`Boards.own`), at the type it is born in, asked by the Director, its brief `Assignments.learning_brief` (data only), its handler
-        started, the agent kept on it (`learns`). The Director's act alone; refused without a board `self` (NO_SELF_BOARD) and while a
+        started, the agent kept on it (`learns`) and the card asked from it (`agent:<id>`, as `request` does: ADR 0101). The Director's act alone; refused without a board `self` (NO_SELF_BOARD) and while a
         card of that agent's learning is open (LEARNING); the refusals of `learning_brief` pass as they are (UNKNOWN, NOTHING)."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
         board = self._self_board("un apprentissage")
         brief = self._agents.learning_brief(agent, req)
         title = clipped_title(f"Apprendre : {self._agents.agent_names([agent])[agent]}")
-        return self._add(CardEntry(title, "", brief=brief, board=board, requester=caller, learns=agent), "", caller)
+        return self._add(CardEntry(title, "", brief=brief, board=board, requester=caller, learns=agent, asked_from=f"agent:{agent}"), "", caller)
 
     def request(self, req: NewRequest, caller: Caller = DIRECTOR) -> Requested:
         """A request for an evolution (ADR 0101): a card of the instance's own board (`Boards.own`), at the type it is born in, its text
@@ -2132,13 +2132,16 @@ class Cards:
         archived: bool | None = False,
         ids: Sequence[int] | None = None,
         agent: str = "",
+        asked_from: str = "",
+        open: bool = False,
         limit: int = 0,
         offset: int = 0,
         activity: bool = False,
     ) -> CardListing:
         """The cards, newest first, narrowed by what is given (`query`: a text searched in the title and the brief; `archived`: by
         default the cards not archived, True the archived ones, None all; `ids`: only these numbers, none named is none; `agent`: only the cards that agent serves on the `board`, what `served`
-        counts, which asks for a board). A page:
+        counts, which asks for a board; `asked_from`: only the requests asked from that place, a key (ADR 0101), refused (ORIGIN) when its form is wrong;
+        `open`: only the cards neither archived nor at an end state of their board, what `_is_open` says). A page:
         `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
         of the page is doing (`CardListing.activity`), read as its board reads it (`on_board`); an archived card, one without a board
         or whose board no longer reads has none."""
@@ -2146,6 +2149,8 @@ class Cards:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des cartes, pas {limit}, {offset}")
         if agent and not board:
             raise invalid("BOARD", "--agent demande un board : ce qu'un agent sert se compte board par board")
+        if asked_from:
+            d.asked_from(asked_from)
         ids = self._only(board, ids, agent)
         by: Literal["newest", "entered"] = "newest"
         label = ""
@@ -2157,11 +2162,18 @@ class Cards:
             except DomainError:
                 pass
         with self._lock:
-            found = self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, limit=limit, offset=offset, by=by)
-            total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids)
+            if open:  # the end states are the boards', so the page is cut here, after the cards that are open are known
+                every = self._store.listed(board=board, state=state, query=query, archived=False, ids=ids, asked_from=asked_from, by=by)
+                every = [c for c in every if self._is_open(c)]
+                total, found = len(every), every[offset : offset + limit if limit else None]
+            else:
+                found = self._store.listed(
+                    board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, limit=limit, offset=offset, by=by
+                )
+                total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from)
             names, boards = self._names(c.requester for c in found), self._board_names([*(c.board for c in found), board])
-        learned = self._learned(found)
-        shown = CardListing(cards=[self._card(c, names, boards, learned) for c in found], total=total)
+        learned, asked = self._learned(found), self._asked(found)
+        shown = CardListing(cards=[self._card(c, names, boards, learned, asked) for c in found], total=total)
         if board:
             shown.board_name, shown.state_label = boards[board], label
         if activity:
@@ -2412,10 +2424,10 @@ class Cards:
         )
         spoke = self._spoke(found, facts, cycles) if cycles.cards.watched else {}
         answered = self._receipts(board, cycles, found, weighed, now) if receipts else {}
-        boards, learned = self._board_names([board]), self._learned(found)
+        boards, learned, where = self._board_names([board]), self._learned(found), self._asked(found)
         placed = {
             c.id: PlacedCard(
-                card=self._card(c, names, boards, learned),
+                card=self._card(c, names, boards, learned, where),
                 title_provisional=j.provisional(titles.get(f"card:{c.id}")),
                 activity=self._activity(
                     c,
@@ -3541,9 +3553,36 @@ class Cards:
         return found
 
     def _card(
-        self, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None, agents: Mapping[str, str] | None = None
+        self,
+        c: CardEntry,
+        names: Mapping[str, str],
+        boards: Mapping[str, str] | None = None,
+        agents: Mapping[str, str] | None = None,
+        asked: Mapping[str, str] | None = None,
     ) -> CardView:
-        return CardView.of(c, names, boards if boards is not None else self._board_names([c.board]), agents or self._learned([c]))
+        return CardView.of(
+            c,
+            names,
+            boards if boards is not None else self._board_names([c.board]),
+            agents or self._learned([c]),
+            asked if asked is not None else self._asked([c]),
+        )
+
+    def _asked(self, found: Iterable[CardEntry]) -> dict[str, str]:
+        """The name of each place the requests among `found` were asked from, by key, once for all of them: a board's, an agent's, a
+        card's title; a place that is gone, or that has no name, is left out (the view then shows its key)."""
+        places = [(c.asked_from, *d.asked_from(c.asked_from)) for c in found if c.asked_from]
+        shown = {key: key for key, kind, _ in places if kind == "instance"}
+        boards = self._board_names(ref for _, kind, ref in places if kind == "board")
+        agents = {ref for _, kind, ref in places if kind == "agent"}
+        names = self._agents.agent_names(agents) if agents else {}
+        with self._lock:
+            titles = {c.id: c.title for c in self._store.cards(int(ref) for _, kind, ref in places if kind == "card").values()}
+        for key, kind, ref in places:
+            name = {"board": boards.get(ref), "agent": names.get(ref), "card": titles.get(int(ref)) if kind == "card" else None}.get(kind)
+            if kind != "instance" and name and name != ref:
+                shown[key] = name
+        return shown
 
     def _learned(self, found: Iterable[CardEntry]) -> dict[str, str]:
         """The names of the agents the cards make learn, once for all of them (the lock is not held); no ask when none does."""
@@ -3553,16 +3592,19 @@ class Cards:
     def _view(self, c: CardEntry) -> CardView:
         return self._card(c, self._names([c.requester]))
 
+    def _is_open(self, c: CardEntry) -> bool:
+        """Whether a card is open: not archived, and not at an end state of its board (one that does not read counts as open)."""
+        if c.archived_at is not None:
+            return False
+        try:
+            return not self._cycle_for(c.board).cards.outcome(c.state)
+        except DomainError:
+            return True
+
     def _learning_open(self, agent: str) -> int:
-        """The number of a card not archived that makes `agent` learn and has not ended (its board says so; one that does not read
-        counts as open), 0 when none; inside the caller's transaction."""
-        for c in self._store.learning(agent):
-            try:
-                if not self._cycle_for(c.board).cards.outcome(c.state):
-                    return c.id
-            except DomainError:
-                return c.id
-        return 0
+        """The number of a card not archived that makes `agent` learn and has not ended (see `_is_open`), 0 when none; inside the caller's
+        transaction."""
+        return next((c.id for c in self._store.learning(agent) if self._is_open(c)), 0)
 
     @staticmethod
     def _handed(c: CardEntry, key: Sequence[str] | None, off: Mapping[str, str]) -> str:

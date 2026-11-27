@@ -138,3 +138,12 @@ def test_a_board_s_cards_show_the_agent_each_one_makes_learn(learnable):
     listed = {c.id: (c.learns, c.learns_name) for c in w.cards.list(board="own").cards}
     assert listed == on
     assert w.lock_free()
+
+
+def test_a_learning_is_a_request_from_its_agent(learnable):
+    w = learnable
+    card = w.cards.learn("lead", Learning(among="all"))
+    assert (card.asked_from, card.asked_from_name) == ("agent:lead", "Ravel")
+    created = w.journal.last([f"card:{card.id}"], ["created"])[f"card:{card.id}"]
+    assert created.data["asked_from"] == "agent:lead"
+    assert [c.id for c in w.cards.list(asked_from="agent:lead", open=True).cards] == [card.id]
