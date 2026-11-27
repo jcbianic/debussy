@@ -539,7 +539,8 @@ def test_the_instance_steward_is_told_the_own_board_and_where_to_ask_from_when_t
     lead.reload()
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]
-    assert "Le board de l'instance : `deux`" in first and "debussy card request --from instance" in first.split("Le Directeur discute")[0]
+    told = first.split("Le Directeur discute")[0]
+    assert "Le board de l'instance : `deux`" in told and "l'origine `instance`" in told and "card request" not in told
 
 
 def test_the_instance_steward_is_told_no_own_board_when_there_is_none(world, lead):

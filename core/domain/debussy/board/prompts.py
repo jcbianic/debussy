@@ -93,12 +93,8 @@ CAPTURES = (
 
 def _own(own: str, asked_from: str) -> list[str]:
     """Where the instance's own board is, when it has one (`own`, its id: ADR 0101), and the key a request for an evolution made from
-    here carries; nothing without one. Data, not a rule: what to do with it is the agents' instructions (ADR 0017, A12)."""
-    return (
-        [f"Le board de l'instance : `{own}` ; une demande d'évolution y est une carte : `debussy card request --from {asked_from}`."]
-        if own
-        else []
-    )
+    here carries; nothing without one. Data, not a rule, and no command: what to do with it is the agents' instructions (ADR 0017, A12)."""
+    return [f"Le board de l'instance : `{own}`. Une demande d'évolution faite d'ici porte l'origine `{asked_from}`."] if own else []
 
 
 def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = (), requests: str = "", own: str = "") -> str:

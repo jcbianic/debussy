@@ -183,7 +183,7 @@ def discussion(agent: str, board: tuple[str, str] | None) -> str:
     return DISCUSSION.format(id=agent, evolution=said)
 
 
-OWN_BOARD = "Le board de l'instance : `{board}` ; une demande d'évolution y est une carte : `debussy card request --from instance`."
+OWN_BOARD = "Le board de l'instance : `{board}`. Une demande d'évolution faite d'ici porte l'origine `instance`."
 
 
 def brief(i: Instance, runtime: Path, own: str = "") -> str:

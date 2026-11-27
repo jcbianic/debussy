@@ -36,15 +36,16 @@ def instance(world):
 def test_a_board_steward_brief_names_the_own_board_and_where_a_request_comes_from():
     d = grammar.parse(BOARD)
     told = prompts.brief("auto", d, own="meta")
-    assert "`meta`" in told and "debussy card request --from board:auto" in told
-    assert "meta" not in prompts.brief("auto", d) and "card request" not in prompts.brief("auto", d)
+    assert "Le board de l'instance : `meta`" in told and "l'origine `board:auto`" in told
+    assert "debussy " not in told.split("Le board de l'instance")[1]  # data, no command: the instance's instructions say what to do with it
+    assert "meta" not in prompts.brief("auto", d) and "origine" not in prompts.brief("auto", d)
 
 
 def test_a_handler_brief_names_the_own_board_and_asks_from_its_card():
     d = grammar.parse(BOARD)
     told = prompts.handler("auto", d, d.cards.types[0], own="meta")
-    assert "`meta`" in told and "debussy card request --from card:<n>" in told
-    assert "card request" not in prompts.handler("auto", d, d.cards.types[0])
+    assert "Le board de l'instance : `meta`" in told and "l'origine `card:<n>`" in told and "card request" not in told
+    assert "origine" not in prompts.handler("auto", d, d.cards.types[0])
 
 
 def test_a_handler_born_in_an_instance_with_an_own_board_is_told_it(instance):
@@ -52,7 +53,7 @@ def test_a_handler_born_in_an_instance_with_an_own_board_is_told_it(instance):
     w.define("work", BOARD.replace("Auto", "Travail"))
     card = w.cards.create(NewCard(title="Un travail", board="work"))
     first = w.sessions.get(w.cards.get(str(card.id)).handler.id).messages[0].body
-    assert "`own`" in first and "card request --from card:<n>" in first
+    assert "`own`" in first and "l'origine `card:<n>`" in first
 
 
 def test_a_handler_born_in_an_instance_without_one_is_told_nothing(world):
@@ -66,4 +67,4 @@ def test_a_board_steward_is_told_the_own_board_when_it_is_spoken_to(instance):
     w = instance
     w.boards.tell("other", "Une idée")
     first = w.agent.launches[-1][0].prompt
-    assert "`own`" in first and "debussy card request --from board:other" in first
+    assert "`own`" in first and "l'origine `board:other`" in first
