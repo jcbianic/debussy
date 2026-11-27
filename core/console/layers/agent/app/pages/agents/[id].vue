@@ -4,7 +4,7 @@
 // command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
 // delegations (given by its assignments, received; each leading to its current session), its versions, its instructions, its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its connectors (the MCP servers it names or receives, their state and last run, from the ledger alone: read with the page; the line to write in its file is copied by `copyLine`; ADR 0098), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then follows what the gateway opens (useAgentLearning). Read once: the gateway reads its file for
-// it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers, for any agent, « Demander une évolution » (a card of the instance's own board, `agent:<id>`, ADR 0101; the discussions already opened with the steward stay readable under « Discussions avec le steward ») and « Apprendre de ses missions ». It alone reads and acts (useAgent, useAgentLearning, useAgentConversation); the agent/ components only show.
+// it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers, for any agent, « Demander une évolution » (a request of the instance, `agent:<id>`, ADR 0101; the discussions already opened with the steward stay readable under « Discussions avec le steward ») and « Apprendre de ses missions ». It alone reads and acts (useAgent, useAgentLearning, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, agentVersion, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 const copy = useCopyId();
@@ -32,7 +32,7 @@ const versionMissions = useAgentMissions(id, computed(() => tab.value === "versi
 const delegations = useAgentDelegations(id, computed(() => tab.value === "delegations"));
 const refresh = async () => { await refreshPage(); await Promise.all([missions.reload(), delegations.reload(), versionMissions.reload()]); };   // the light answer and the tab open; one not open is read again when it is
 const learning = useAgentLearning(id);
-const evolution = useEvolutionDialog(() => `agent:${id.value}`);   // « Demander une évolution » (ADR 0101): a card of the instance's own board, asked from this agent
+const evolution = useEvolutionDialog(() => `agent:${id.value}`);   // « Demander une évolution » (ADR 0101): a request asked from this agent
 const role = useAgentTitle(id, refresh);
 const settings = useAgentSettings(id, refresh);
 const editingRole = ref(false);

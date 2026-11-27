@@ -202,7 +202,7 @@
       "label": "Evolve",
       "menu": "Make the agent evolve",
       "ask": "Ask for an evolution",
-      "askHint": "Opens a card on the instance's own board, with its handler, where you are led.",
+      "askHint": "Opens a tracked request, with its handler, where you are led.",
       "learn": "Learn from its missions",
       "learnHint": "Opens a follow-up in the instance: an agent reads its missions again and proposes a change there."
     },

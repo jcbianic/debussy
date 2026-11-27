@@ -86,7 +86,7 @@ test("the menu Evolve speaks English", async () => {
   await inLanguage("en", async () => {
     const { find } = await mount(Evolve, { ask: true });
     assert.match(find("[data-test=agent-evolve]")!.textContent!, /Evolve/);
-    assert.match(find("[data-test=agent-evolve-ask]")!.textContent!, /Ask for an evolution[\s\S]*Opens a card on the instance's own board, with its handler, where you are led\./);
+    assert.match(find("[data-test=agent-evolve-ask]")!.textContent!, /Ask for an evolution[\s\S]*Opens a tracked request, with its handler, where you are led\./);
     assert.match(find("[data-test=agent-evolve-learn]")!.textContent!, /Learn from its missions[\s\S]*Opens a follow-up in the instance: an agent reads its missions again and proposes a change there\./);
   });
 });

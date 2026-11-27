@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// « Faire évoluer ▾ » of an agent's page: the ways to change the agent, each with its help always shown: ask for an evolution (a card of the
-// instance's own board, ADR 0101), or have it learn from its missions. It asks nothing of the brick itself: it emits, and the
+// « Faire évoluer ▾ » of an agent's page: the ways to change the agent, each with its help always shown: ask for an evolution (a request the
+// instance follows, ADR 0101), or have it learn from its missions. It asks nothing of the brick itself: it emits, and the
 // page opens the panel or the dialog. Presenter: the menu, open or shut, is its own.
-defineProps<{ ask: boolean }>();   // the request is offered when the instance has a board of its own to receive it
+defineProps<{ ask: boolean }>();   // the request is offered when the instance can receive it
 const emit = defineEmits<{ ask: []; learn: [] }>();
 const open = ref(false);
 // A choice closes the menu: the panel or the dialog opens over the page, and the menu left open would stay drawn above it.

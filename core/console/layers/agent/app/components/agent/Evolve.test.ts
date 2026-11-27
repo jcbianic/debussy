@@ -15,7 +15,7 @@ test("the menu says each way to make an agent evolve, its label then its help, a
   const { find } = await mount(Evolve, { ask: true });
   assert.match(text(find("[data-test=agent-evolve]")), /Faire évoluer/);
   const entry = (sel: string) => [text(find(`${sel} b`)), text(find(`${sel} small`))];
-  assert.deepEqual(entry("[data-test=agent-evolve-ask]"), ["Demander une évolution", "Ouvre une carte sur le board de l'instance, avec son handler, où vous êtes mené."]);
+  assert.deepEqual(entry("[data-test=agent-evolve-ask]"), ["Demander une évolution", "Ouvre une demande suivie, avec son handler, où vous êtes mené."]);
   assert.deepEqual(entry("[data-test=agent-evolve-learn]"), ["Apprendre de ses missions", "Ouvre un suivi dans l'instance : un agent y relit ses missions et propose un changement."]);
 });
 
@@ -39,7 +39,7 @@ test("asking for an evolution wears the sprout, not the steward's crown nor a sp
   assert.match(icon("[data-test=agent-evolve-learn]"), /sparkles/);
 });
 
-test("without a board of the instance's own to receive it, the request is not offered; learning stays", async () => {
+test("when the instance cannot receive it, the request is not offered; learning stays", async () => {
   const { find } = await mount(Evolve, { ask: false });
   assert.equal(find("[data-test=agent-evolve-ask]"), null);
   assert.notEqual(find("[data-test=agent-evolve-learn]"), null);

@@ -202,7 +202,7 @@
       "label": "Faire évoluer",
       "menu": "Faire évoluer l'agent",
       "ask": "Demander une évolution",
-      "askHint": "Ouvre une carte sur le board de l'instance, avec son handler, où vous êtes mené.",
+      "askHint": "Ouvre une demande suivie, avec son handler, où vous êtes mené.",
       "learn": "Apprendre de ses missions",
       "learnHint": "Ouvre un suivi dans l'instance : un agent y relit ses missions et propose un changement."
     },
