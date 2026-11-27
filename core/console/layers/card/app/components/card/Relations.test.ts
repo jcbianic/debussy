@@ -454,7 +454,7 @@ test("an exchange with a contact beyond the handler is a dashed warn line with a
   const edge = (k: string) => find(`[data-test=relations-edge][data-key="${k}"]`)!;
   assert.equal(edge("assignment:3").getAttribute("data-lateral"), "true");
   assert.equal(edge("assignment:2").getAttribute("data-lateral"), null);
-  assert.deepEqual(findAll("[data-test=relations-offhandler]").map((e) => e.textContent), ["hors handler"]);
+  assert.deepEqual(findAll("[data-test=relations-offhandler] text").map((e) => e.textContent), ["hors handler"]);
   click(find("[data-test=relations-offhandler]"));
   assert.deepEqual(emitted.select, [["assignment:3"]]);
 });
@@ -520,4 +520,60 @@ test("a pale guide circle lies under everything, centred on the centre, out of r
   const again = find("[data-test=relations-guide]")!;
   assert.equal(find("svg")!.firstElementChild, again);
   for (const [k, v] of [["cx", "0"], ["cy", "0"], ["r", "262"]] as [string, string][]) assert.equal(again.getAttribute(k), v, k);
+});
+
+// ---- card 209 T3: a steward on the star
+
+const { stewarded } = relationsFixture;
+const tipOf = (find: (s: string) => Element | null, key: string) => nodes(find, key)!.querySelector("title")!.textContent!;
+
+test("a steward's line has the post tag in its role's tone, a whole title, and neither data-lateral nor the off-handler pill; it is dashed only while it runs", async () => {
+  const { find, findAll } = await mount(Relations, { relations: stewarded(), centre: "assignment:1", selected: null });
+  const edge = find(`[data-test=relations-edge][data-key="assignment:9"]`)!;
+  const tag = edge.querySelector("[data-test=relations-post]")!;
+  assert.ok(tag, "the post tag is on the line");
+  assert.equal(tag.textContent!.trim().replace(/steward · landing.*/, "steward · landing"), "steward · landing");
+  assert.equal(tag.getAttribute("data-post"), "true");
+  assert.equal(tag.querySelector("title")!.textContent, "steward · landing");
+  assert.equal(edge.getAttribute("data-lateral"), null);
+  assert.equal(edge.getAttribute("data-live"), null);
+  assert.equal(findAll("[data-test=relations-offhandler]").length, 0);
+  const running = stewarded({ states: [{ at: T(2), state: "running" }] });
+  const live = await mount(Relations, { relations: running, centre: "assignment:1", selected: null });
+  assert.equal(live.find(`[data-test=relations-edge][data-key="assignment:9"]`)!.getAttribute("data-live"), "true");
+});
+
+test("a long post name is cut on the tag and whole in its title", async () => {
+  const { find } = await mount(Relations, { relations: stewarded({ post_name: "a-state-of-24-characters" }), centre: "assignment:1", selected: null });
+  const tag = find("[data-test=relations-post]")!;
+  assert.match(tag.querySelector("text")!.textContent!, /^steward · a-state-of-24-cha…$/);
+  assert.equal(tag.querySelector("title")!.textContent, "steward · a-state-of-24-characters");
+});
+
+test("a line to a session with no card keeps the off-handler pill, in the warn tone, with no post tag (criterion 3)", async () => {
+  const r = card(1);
+  r.parties.push(relationsFixture.party("session:x", { kind: "other", name: "x", depth: 0, cost_usd: 0, states: [] }) as never);
+  r.exchanges.push({ ...relationsFixture.exchange("session:x", "assignment:1", ["m1"]), lateral: 1 } as never);
+  const { find, findAll } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null });
+  assert.deepEqual(findAll("[data-test=relations-offhandler] text").map((e) => e.textContent), ["hors handler"]);
+  assert.equal(find("[data-test=relations-offhandler]")!.getAttribute("data-post"), null);
+  assert.equal(find("[data-test=relations-post]"), null);
+});
+
+test("a steward's tooltip is a delegation's plus its post and « hors coût de la carte »; a mission's has neither", async () => {
+  const { find } = await mount(Relations, { relations: stewarded(), centre: "assignment:1", selected: null });
+  const tip = tipOf(find, "assignment:9");
+  assert.match(tip, /steward du board · landing/);
+  assert.match(tip, /hors coût de la carte/);
+  assert.match(tip, /lander\nSchubert\n/);
+  assert.match(nodes(find, "assignment:9")!.getAttribute("aria-label")!, /steward du board · landing/);
+  assert.doesNotMatch(tipOf(find, "assignment:2"), /steward|hors coût/);
+});
+
+test("the legend names the steward and shows the « steward · poste » pill, only with a steward around", async () => {
+  const withSteward = await mount(Relations, { relations: stewarded(), centre: "assignment:1", selected: null });
+  assert.ok(withSteward.findAll("[data-test=relations-legend-role]").some((e) => e.textContent!.trim() === "Schubert · lander"));
+  assert.equal(withSteward.findAll("[data-test=relations-legend-post]").map((e) => e.textContent!.trim()).join(), "steward · poste");
+  const without = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
+  assert.equal(without.find("[data-test=relations-legend-post]"), null);
 });

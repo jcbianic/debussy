@@ -77,3 +77,15 @@ test("the tree's columns list the roles in the star's order, so that both give a
   const tree = roleHues(columns), star = cardHues(r);
   for (const p of r.parties) if (p.role) assert.equal(tree.get(p.role), star.get(p.role), p.role);
 });
+
+test("a steward comes after the missions in the star's colours: no mission's colour moves, and a role in both keeps its one", () => {
+  const before = cardHues(card(3));
+  const r = card(3);
+  r.parties.push(party("assignment:9", { kind: "steward", role: "lander", owner: "board:42", depth: 0 }) as never, party("assignment:10", { kind: "steward", role: "architect", owner: "board:42", depth: 0 }) as never);
+  const after = cardHues(r);
+  for (const [role, hue] of before) assert.equal(after.get(role), hue, role);
+  assert.ok(after.has("lander") && after.get("lander") !== undefined && ![...before.values()].includes(after.get("lander")!));
+  assert.equal(after.size, before.size + 1, "architect is already a mission's: one role, one colour");
+  const columns = ["", ...cardTree(r).sessions.map((s) => s.role), ""];
+  for (const [role, hue] of roleHues(columns)) assert.equal(after.get(role), hue, role);
+});

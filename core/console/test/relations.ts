@@ -3,7 +3,7 @@
 import type { CardInstrumentsRead, CardRelationsRead } from "../layers/card/app/utils/cardRelations.ts";
 
 const T = (min: number) => `2026-11-19T10:${String(min).padStart(2, "0")}:00Z`;
-const party = (key: string, o: object = {}) => ({ key, name: key, kind: "assignment", agent: "", role: "", persona: "", has_face: false, owner: "", owner_name: "", depth: 1, entered: 0, first_at: "", sessions: 1, cost_usd: 1, runs: [], states: [{ at: T(0), state: "done" }], artifacts: [], missions: [], also: [], ...o });
+const party = (key: string, o: object = {}) => ({ key, name: key, kind: "assignment", agent: "", role: "", persona: "", has_face: false, owner: "", owner_name: "", depth: 1, entered: 0, first_at: "", sessions: 1, cost_usd: 1, runs: [], states: [{ at: T(0), state: "done" }], artifacts: [], missions: [], also: [], post: "", post_name: "", board_runs: 0, ...o });
 const DIRECTOR = party("director", { name: "Directeur", kind: "director", depth: 0, cost_usd: 0, states: [], sessions: 0 });
 const ROOT = party("assignment:1", { name: "card-42", role: "card-handler", owner: "card:42", depth: 0, cost_usd: 4, runs: [{ session: "s1", n: 1, status: "done", started_at: T(0), ended_at: T(30) }, { session: "s1", n: 2, status: "running", started_at: T(40) }] });
 const called = (k: string) => (k === "director" ? "Directeur" : k === "assignment:1" ? "card-42" : `d${Number(k.split(":")[1]) - 1}`);
@@ -39,7 +39,7 @@ function instruments(o: object = {}): CardInstrumentsRead {
       { name: "Bash", uses: 5, commands: [{ name: "sed", uses: 3 }, { name: "grep", uses: 2 }], calls: [call(1, "sed -n 1p a", { command: "sed" }), call(1, "grep x a", { command: "grep" }), call(2, "sed -n 2p a", { command: "sed" }), call(2, "sed -n 3p a", { command: "sed" }), call(3, "grep y a", { command: "grep", ok: false })] },
       { name: "Read", uses: 2, commands: [], calls: [call(1, "a.py"), call(2, "b.py")] },
     ],
-    skills: [{ name: "tdd", uses: 2, at: [T(1), T(2)] }], connectors: [], mcp: "none", mcp_timed: true, ...o,
+    skills: [{ name: "tdd", uses: 2, at: [T(1), T(2)] }], connectors: [], mcp: "none", mcp_timed: true, board_runs: 0, servers_of_board: false, ...o,
   } as unknown as CardInstrumentsRead;
 }
 
@@ -73,4 +73,17 @@ function staircase(): CardRelationsRead {
   return r;
 }
 
-export const relationsFixture = { deposit, artifact, mission, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR, ROOT };
+/** The handler (assignment:1) wrote to Schubert, the lander steward of the board (post `landing`), who answered. `o` overrides Schubert's fields.
+ * Named as the service names a steward: by its role (`name`), its persona beside it. */
+function stewarded(o: object = {}): CardRelationsRead {
+  const r = card(1);
+  r.parties.push(
+    party("assignment:9", { kind: "steward", name: "lander", agent: "lander", role: "lander", persona: "Schubert", owner: "board:42", depth: 0, cost_usd: 0.41, post: "stage:landing", post_name: "landing", board_runs: 1,
+      runs: [{ session: "s9", n: 1, status: "done", started_at: T(2), ended_at: T(15), by: "", by_name: "" }, { session: "s9", n: 2, status: "done", started_at: T(20), ended_at: T(25), by: "", by_name: "" }], ...o }) as never,
+  );
+  r.messages.push(message("m20", "assignment:9", "assignment:1", { at: T(3) }) as never, message("m21", "assignment:1", "assignment:9", { at: T(4) }) as never);
+  r.exchanges.push(exchange("assignment:1", "assignment:9", ["m20", "m21"], 1, 1) as never);
+  return r;
+}
+
+export const relationsFixture = { stewarded, deposit, artifact, mission, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR, ROOT };

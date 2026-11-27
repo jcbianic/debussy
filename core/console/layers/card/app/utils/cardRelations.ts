@@ -20,8 +20,8 @@ export const cardLecture = (asked: unknown): CardLecture => (asked === "tree" ||
 
 const party = (r: CardRelationsRead, key: string) => r.parties.find((p) => p.key === key);
 /** The colour of each role of the card, in the order its parties come (the Director's none, the others outside the card's, which the star does not draw
- * and the tree keeps without a role): the very order of the tree's columns, so a role has one colour in both views (`roleHues`). */
-export const cardHues = (r: CardRelationsRead | null | undefined): Map<string, string> => roleHues((r?.parties ?? []).map((p) => (p.kind === "assignment" ? p.role : "")));
+ * and the tree keeps without a role; a steward of the board takes the next slot after the missions, one role one colour): the very order of the tree's columns, so a role has one colour in both views (`roleHues`). */
+export const cardHues = (r: CardRelationsRead | null | undefined): Map<string, string> => roleHues((r?.parties ?? []).map((p) => (p.kind === "assignment" || p.kind === "steward" ? p.role : "")));
 /** The colour slot of a party: the Director's, or its role's as the card's `hues` gave it. */
 export const cardPartyHue = (p: CardRelationParty | undefined, hues: Map<string, string>) => (p?.key === DIRECTOR ? "director" : hues.get(p?.role ?? "") ?? roleHue(p?.role ?? ""));
 /** Where a party stands now: the last step of its function of time (the Director has none: ""). */
@@ -92,10 +92,12 @@ export function cardRelationsNote(r: CardRelationsRead, centre: string, { t }: T
   return t("card.relations.noteDelegate", { name, top: top?.name ?? t("card.relations.nobody") });
 }
 /** The legend of the colours: the roles present around the centre, once each (the Director's own). */
-export function cardRelationsLegend(r: CardRelationsRead, centre: string, { t }: Tongue): { label: string; hue: string }[] {
-  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, { label: string; hue: string }>(), hues = cardHues(r);
-  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? t("card.relations.director") : p.role, { label: p.key === DIRECTOR ? t("card.relations.director") : cardPartyPersona(p) || p.role, hue: cardPartyHue(p, hues) });
-  return [...seen.values()];
+export function cardRelationsLegend(r: CardRelationsRead, centre: string, { t }: Tongue): { label: string; hue: string; post?: true }[] {
+  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, { label: string; hue: string; post?: true }>(), hues = cardHues(r);
+  const named = (p: CardRelationParty) => (p.kind === "steward" ? [cardPartyPersona(p) || p.persona, p.role].filter(Boolean).join(" · ") : cardPartyPersona(p) || p.role);
+  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? t("card.relations.director") : p.role, { label: p.key === DIRECTOR ? t("card.relations.director") : named(p), hue: cardPartyHue(p, hues) });
+  const steward = [...right, top, party(r, centre)].find((p) => p?.kind === "steward");
+  return [...seen.values(), ...(steward ? [{ label: t("card.relations.legendPost"), hue: cardPartyHue(steward, hues), post: true as const }] : [])];
 }
 
 // ---------------------------------------------------------------- the layout
@@ -107,7 +109,10 @@ export type CardLabelSide = "centre" | "top" | "right" | "below" | "inside";
  * circle (the sub-agent chosen), where its first line starts. */
 export interface CardRelationsLabel { side: CardLabelSide; lines: number; box: Box; place?: { dx: number; dy: number; anchor: Anchor } }
 export interface CardRelationsNode { key: string; slot: "centre" | "top" | "right"; x: number; y: number; r: number; label: CardRelationsLabel }
-export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: number; y2: number; width: number; live: boolean; lateral: boolean }
+/** The pill on a line: « hors handler » (`off`, a contact beyond the handler) or « steward · landing » (`post`, a steward of the board). `text` is what it shows,
+ * `full` the whole text (the title) when `text` is cut; `x`, `y` its centre, `w` its width, estimated from the text. */
+export interface CardRelationsTag { text: string; full: string; x: number; y: number; w: number; kind: "post" | "off" }
+export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: number; y2: number; width: number; live: boolean; lateral: boolean; tag?: CardRelationsTag }
 /** What a ring holds: tools, skills or the calls of MCP servers. */
 export type CardInstrumentKind = "tools" | "skills" | "mcp";
 /** The rings of a bubble: the instruments' three, and Artefacts, which is read in the relations and is no instrument. */
@@ -150,12 +155,23 @@ function centreLabel(kind: CardRingKind, g: { x: number; y: number; r: number },
   return { dx, dy: -3, anchor: start ? "start" : "end", box: { x: g.x + (start ? dx : dx - w), y: g.y - 14, w, h: compact ? 18 : 30 } };
 }
 
+const TAG_AT = 0.58, TAG_CHARS = 18, TAG_CHAR_W = 6.1, TAG_CHAR_W_COMPACT = 7.8, TAG_PAD = 18;  // the text is 10px on the desktop, 13px in compact (card.css): 0.6 em a character
+/** The pill a line carries, 58% of the way to the bubble (at the middle a slanting line bites the centre's label): « steward · <post> » for a steward, « hors handler » for a
+ * lateral exchange, none else. Its width follows its text; a post name longer than 18 characters is cut with an ellipsis, the whole in `full`. */
+function lineTag(p: CardRelationParty | undefined, e: CardRelationsEdge, tongue: Tongue, compact: boolean): CardRelationsTag | undefined {
+  const { t } = tongue, post = p?.kind === "steward" ? cardStewardPost(p, tongue) : "";
+  if (!post && !e.lateral) return undefined;
+  const full = post ? t("card.relations.postTag", { post }) : t("card.relations.offHandlerTag");
+  const text = post && post.length > TAG_CHARS ? t("card.relations.postTag", { post: `${post.slice(0, TAG_CHARS - 1)}…` }) : full;
+  return { text, full, kind: post ? "post" : "off", x: e.x1 + TAG_AT * (e.x2 - e.x1), y: e.y1 + TAG_AT * (e.y2 - e.y1), w: Math.round(text.length * (compact ? TAG_CHAR_W_COMPACT : TAG_CHAR_W) + TAG_PAD) };
+}
+
 let remembered: { key: string; placed: RingsPlaced } | null = null;
 
 /** The star around `centre`, for a drawing `width` px wide (narrower than 600: the compact one). The step between two bubbles is 30° up to
  * 6, then the arc closes so that all fit between 1 and 6 o'clock, and the bubbles shrink if the chord runs short. The rings of the
  * delegations are placed by `placeRings`, never according to `selected`: uniform outside the star on desktop, adjusted near the axis in compact. */
-export function cardRelationsLayout(r: CardRelationsRead, centre: string, width: number, selected: string | null = null): CardRelationsLayout {
+export function cardRelationsLayout(r: CardRelationsRead, centre: string, width: number, selected: string | null = null, tongue?: Tongue): CardRelationsLayout {
   const { top, right } = cardRelationsAround(r, centre);
   const compact = width > 0 && width < COMPACT_BELOW, R = compact ? RADIUS_COMPACT : RADIUS;
   const dearest = Math.max(0.01, ...r.parties.map((p) => p.cost_usd));
@@ -186,6 +202,7 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
     live: cardPartyState(party(r, p.key) ?? ({ states: [] } as never)) === "running" || (centreRuns && p.slot === "top"),
     lateral: (exchangeOf(r, centre, p.key)?.lateral ?? 0) > 0,
   }));
+  if (tongue) for (const e of edges) { const tag = lineTag(party(r, e.key), e, tongue, compact); if (tag) e.tag = tag; }
   // The centre's rings on the circle: MCP at 9 o'clock, Tools at 10, Skills at 11 and Artefacts at 8.
   const rings: CardRelationsRing[] = [];
   const ringR = compact ? 28 : 30;
@@ -259,33 +276,44 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
 
 // ---------------------------------------------------------------- what a bubble says
 
+/** What a party cost, as its bubble says it: a steward's cost is its card runs that served only the card, so when others are counted apart (shared with the
+ * board's other work, or unpriced) it reads « $0.41 + sur le board », and « sur le board » alone when all of them are. */
+export const cardPartyCost = (p: CardRelationParty, { t }: Tongue): string =>
+  p.kind !== "steward" || !p.board_runs ? usd(p.cost_usd) : p.board_runs >= p.runs.length ? t("card.relations.onBoard") : `${usd(p.cost_usd)} + ${t("card.relations.onBoard")}`;
+/** The post a steward holds, as a person reads it: the state's label (its id when the board no longer names it), « tâche » for a task steward. */
+export const cardStewardPost = (p: CardRelationParty, { t }: Tongue): string => (p.post === "watch" ? t("card.relations.postWatch") : p.post_name || p.post.replace(/^stage:/, ""));
+
+/** The line that says a party is a steward, for the tooltip and the screen reader: « steward du board · landing »; none for another party. */
+export const cardPartyPost = (p: CardRelationParty, tongue: Tongue): string => (p.kind === "steward" ? tongue.t("card.relations.stewardContact", { post: cardStewardPost(p, tongue) }) : "");
+
 /** The persona to say beside a party's name: none when the name (a label that already begins with its agent) says it. */
 export function cardPartyPersona(p: CardRelationParty): string {
   return p.persona && !p.name.includes(p.persona) ? p.persona : "";
 }
 
 /** The lines of a bubble's label, from the most to the least important; the layout says how many fit (`label.lines`). */
-export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: string, zone: string, { t }: Tongue): string[] {
+export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: string, zone: string, tongue: Tongue): string[] {
+  const { t } = tongue;
   const p = party(r, key);
   if (!p) return [];
   const { down, up } = cardExchangeCounts(r, centre, key);
   const talk = `↓${down} ↑${up}`;
-  if (key === centre) return [`${p.name}${cardPartyPersona(p) ? ` · ${cardPartyPersona(p)}` : ""}`, `${t("card.relations.runs", { n: p.runs.length })} · ${usd(p.cost_usd)}`];
+  if (key === centre) return [`${p.name}${cardPartyPersona(p) ? ` · ${cardPartyPersona(p)}` : ""}`, `${t("card.relations.runs", { n: p.runs.length })} · ${cardPartyCost(p, tongue)}`];
   if (p.kind === "other") return [p.name, t("card.relations.outside"), talk];
   if (key === DIRECTOR) return [t("card.relations.director"), t("card.relations.createsCard", { time: hour(r.start, zone) }), talk];
   if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${cardPartyPersona(p) || p.role}`, t("card.relations.startedIt", { time: hour(exchangeOf(r, centre, key)?.first_at ?? p.first_at, zone) }), talk];
   const first = p.runs[0], last = p.runs.at(-1);
   const span = first ? `${hour(first.started_at, zone)}–${last?.ended_at ? hour(last.ended_at, zone) : ""}` : "";
-  return [p.name, cardPartyPersona(p) || p.role, `${span} · ${talk} · ${usd(p.cost_usd)}`];
+  return [p.name, cardPartyPersona(p) || p.role, `${span} · ${talk} · ${cardPartyCost(p, tongue)}`];
 }
 
 /** What a screen reader hears of a bubble, whole. */
-export function cardRelationsAria(r: CardRelationsRead, centre: string, key: string, { t, label }: Tongue): string {
-  const p = party(r, key);
+export function cardRelationsAria(r: CardRelationsRead, centre: string, key: string, tongue: Tongue): string {
+  const { t, label } = tongue, p = party(r, key);
   if (!p) return "";
   const { down, up } = cardExchangeCounts(r, centre, key);
   const stateKey = CARD_STATE_WORD[cardPartyState(p)];
-  const bits = [p.name, key === centre ? t("card.relations.atCentre") : "", cardPartyPersona(p), p.entered ? t("card.relations.enteredN", { n: p.entered }) : "", stateKey ? label(stateKey) : "", key === centre ? "" : `↓${down} ↑${up}`];
+  const bits = [p.name, key === centre ? t("card.relations.atCentre") : "", cardPartyPersona(p), cardPartyPost(p, tongue), p.entered ? t("card.relations.enteredN", { n: p.entered }) : "", stateKey ? label(stateKey) : "", key === centre ? "" : `↓${down} ↑${up}`];
   return `${bits.filter(Boolean).join(", ")}. ${key === centre ? t("card.relations.spaceSummary") : t("card.relations.spaceExchange")}`;
 }
 
@@ -306,7 +334,8 @@ export function cardRelationsStep(r: CardRelationsRead, centre: string, key: str
 /** The exchange of the centre with `key`, word for word, as the panel of an exchange draws it; null when they said nothing to each other.
  * ↓ goes from the party above (the Director, the owner) to the other, ↑ comes back; a journal line is what the card's handler
  * wrote to the Director. Times are read in `zone`. */
-export function cardExchangeView(r: CardRelationsRead, centre: string, key: string, zone: string, now: number | undefined, { t }: Tongue): PairView | null {
+export function cardExchangeView(r: CardRelationsRead, centre: string, key: string, zone: string, now: number | undefined, tongue: Tongue): PairView | null {
+  const { t } = tongue;
   const x = exchangeOf(r, centre, key);
   const index = cardRelationsPartners(r, centre).indexOf(key);
   if (!x || index < 0) return null;
@@ -315,7 +344,7 @@ export function cardExchangeView(r: CardRelationsRead, centre: string, key: stri
     const m = said.get(id);
     if (!m) return [];
     const down = m.sender === x.a, journal = m.kind === "journal";
-    const outside = party(r, x.a)?.kind === "other" || party(r, x.b)?.kind === "other";
+    const outside = [x.a, x.b].some((k) => party(r, k)?.kind === "other" || party(r, k)?.kind === "steward");   // neither an order nor a report: a message
     const nature = journal ? t("card.relations.nature.journal") : x.a === DIRECTOR || outside ? t("card.relations.nature.message") : down ? t("card.relations.nature.order") : t("card.relations.nature.report");
     const waited = m.delivered_at ? minutes(m.at, m.delivered_at) : 0;
     const wait = m.delivered_at === null ? (now === undefined ? t("card.relations.waiting") : t("card.relations.waitingFor", { min: minutes(m.at, now) })) : waited >= 2 ? t("card.relations.readAt", { time: hour(m.delivered_at, zone), min: waited }) : "";
@@ -326,7 +355,7 @@ export function cardExchangeView(r: CardRelationsRead, centre: string, key: stri
     }];
   });
   const other = party(r, x.a === centre ? x.b : x.a);
-  const what = x.a === DIRECTOR ? t("card.relations.director") : other?.kind === "other" ? t("card.relations.outsideContact") : t("card.relations.delegation");
+  const what = x.a === DIRECTOR ? t("card.relations.director") : other?.kind === "other" ? t("card.relations.outsideContact") : other?.kind === "steward" ? t("card.relations.stewardContact", { post: cardStewardPost(other, tongue) }) : t("card.relations.delegation");
   const entered = other?.entered ? ` · ${t("card.relations.enteredAt", { n: other.entered, time: hour(other.first_at, zone) })}` : "";
   return { index, total: cardRelationsPartners(r, centre).length, kind: x.a === DIRECTOR ? "director" : "link", title: `${x.a_name} ⇄ ${x.b_name}`, what, summary: `${what} · ↓${x.down} ↑${x.up}${entered}`, items };
 }
@@ -364,24 +393,30 @@ const MCP_EMPTY: Record<string, MessageKey> = { none: tk("card.relations.mcpNone
 export function cardInstrumentsSummary(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, { t, label }: Tongue, replay = false): string {
   if (!read) return t("card.relations.reading");
   if (kind === "mcp") {
+    if (read.servers_of_board) {   // a steward's servers: the status of the latest `init` read, which is the board's, not the card's
+      const used = read.mcp === "used" ? [label(KIND_WORD.mcp.use, { n: read.connectors.reduce((n, c) => n + c.calls, 0) }), label(KIND_WORD.mcp.one, { n: read.connectors.filter((c) => c.calls).length })] : [];
+      return [...used, t("card.relations.onBoard")].join(" · ");
+    }
     if (read.mcp !== "used") return MCP_EMPTY[read.mcp] ? label(MCP_EMPTY[read.mcp]!) : "";
     if (replay && !read.mcp_timed) return t("card.relations.mcpFinalTotal");
     const failing = read.connectors.filter((c) => c.failing).length, served = read.connectors.filter((c) => c.calls).length;
     return [label(KIND_WORD.mcp.use, { n: read.connectors.reduce((n, c) => n + c.calls, 0) }), label(KIND_WORD.mcp.one, { n: served }), ...(failing ? [t("card.relations.failing", { n: failing })] : [])].join(" · ");
   }
   const list = held(read, kind) as { uses: number }[], w = KIND_WORD[kind];
-  if (!list.length) return read.readable ? t("card.relations.none") : t("card.relations.unreadable");
-  return `${label(w.one, { n: list.length })} · ${label(w.use, { n: list.reduce((n, x) => n + x.uses, 0) })}`;
+  if (!list.length) return onBoard(read.readable ? t("card.relations.none") : t("card.relations.unreadable"), read, t);
+  return onBoard(`${label(w.one, { n: list.length })} · ${label(w.use, { n: list.reduce((n, x) => n + x.uses, 0) })}`, read, t);
 }
+/** A steward's tools and skills are those of its card runs alone: « + sur le board » says its shared runs are not in them. */
+const onBoard = (said: string, read: CardInstrumentsRead, t: Tongue["t"]) => (read.board_runs ? `${said} + ${t("card.relations.onBoard")}` : said);
 
 /** The sentence of an open ring that has nothing to list: being read, unreadable, no tool called, no skill activated by `name`; "" when there is something. */
 export function cardInstrumentsEmpty(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, name: string, { t, label }: Tongue): string {
   const tools = kind === "tools";
   if (!read) return kind === "mcp" ? t("card.relations.mcpReading") : tools ? t("card.relations.toolsReading") : t("card.relations.skillsReading");
-  if (kind === "mcp") return read.mcp === "used" ? "" : MCP_EMPTY[read.mcp] ? label(MCP_EMPTY[read.mcp]!) : "";
+  if (kind === "mcp") return read.mcp === "used" ? "" : read.servers_of_board ? t("card.relations.onBoard") : MCP_EMPTY[read.mcp] ? label(MCP_EMPTY[read.mcp]!) : "";
   if (held(read, kind).length) return "";
-  if (!read.readable) return tools ? t("card.relations.toolsUnreadable") : t("card.relations.skillsUnreadable");
-  return tools ? t("card.relations.noToolCalled") : t("card.relations.noSkillBy", { name });
+  if (!read.readable) return onBoard(tools ? t("card.relations.toolsUnreadable") : t("card.relations.skillsUnreadable"), read, t);
+  return onBoard(tools ? t("card.relations.noToolCalled") : t("card.relations.noSkillBy", { name }), read, t);
 }
 
 /** What the Artefacts ring says under its name: « 2 types · 3 dépôts », « aucun » when nothing was deposited. */
@@ -400,11 +435,13 @@ const COMMANDS_SHOWN = 8;
 
 /** The pills of an open ring, in the order read (most used first): a pill per tool with its share of the busiest, a pill per command
  * under `Bash` (8 at most, then « + n autres »), `Agent` with its own icon; a pill per skill. */
-export function cardInstrumentRows(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, { t }: Tongue): CardInstrumentRow[] {
+export function cardInstrumentRows(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, { t, label }: Tongue): CardInstrumentRow[] {
   if (!read) return [];
   if (kind === "mcp") return mcpRows(read, t);
   const list = held(read, kind) as { name: string; uses: number }[], most = Math.max(1, ...list.map((x) => x.uses));
-  return list.flatMap((x): CardInstrumentRow[] => {
+  // a steward's shared runs close the column, on a pill that is no button
+  const board: CardInstrumentRow[] = read.board_runs ? [{ id: "board", label: label(tk("card.relations.boardRuns"), { n: read.board_runs }), n: read.board_runs, frac: 0, sub: false, empty: true }] : [];
+  return [...list.flatMap((x): CardInstrumentRow[] => {
     const tool = x as { name: string; uses: number; commands?: { name: string; uses: number }[] };
     const head: CardInstrumentRow = { id: `${kind === "tools" ? "tool" : "skill"}:${x.name}`, label: x.name, n: x.uses, frac: x.uses / most, sub: false, icon: kind === "skills" ? "skills" : x.name === "Agent" ? "agent" : "tools" };
     const commands = x.name === "Bash" ? tool.commands ?? [] : [];
@@ -414,17 +451,19 @@ export function cardInstrumentRows(read: CardInstrumentsRead | undefined, kind: 
       ...commands.slice(0, COMMANDS_SHOWN).map((c): CardInstrumentRow => ({ id: `cmd:${c.name}`, label: c.name, n: c.uses, frac: c.uses / x.uses, sub: true })),
       ...(rest.length ? [{ id: "tool:Bash", label: t("card.relations.others", { n: rest.length }), n: rest.reduce((n, c) => n + c.uses, 0), frac: 0, sub: true }] : []),
     ];
-  });
+  }), ...board];
 }
 
 /** The MCP pills: a pill per server (the most called first, as read) with its tools under it; a server never called is grey, a failing one bad. */
 function mcpRows(read: CardInstrumentsRead, t: Tongue["t"]): CardInstrumentRow[] {
   const most = Math.max(1, ...read.connectors.map((c) => c.calls));
   return read.connectors.flatMap((c): CardInstrumentRow[] => {
-    const tone = c.failing ? "bad" : c.calls ? undefined : "unused", word = c.failing ? ` · ${t("card.relations.failingOne")}` : c.calls ? "" : ` · ${t("card.relations.unused")}`;
+    const ours = !read.servers_of_board;   // a steward's: the status is the board's, said as such
+    const tone = ours && c.failing ? "bad" : ours && !c.calls ? "unused" : undefined;
+    const word = !ours ? ` · ${t("card.relations.onBoard")}` : c.failing ? ` · ${t("card.relations.failingOne")}` : c.calls ? "" : ` · ${t("card.relations.unused")}`;
     return [
       { id: `srv:${c.name}`, label: `${c.name}${word}`, n: c.calls, frac: c.calls / most, sub: false, icon: "mcp", ...(tone ? { tone } : {}) },
-      ...c.tools.map((x): CardInstrumentRow => ({ id: `srv:${c.name}:${x.name}`, label: x.name, n: x.uses, frac: x.uses / c.calls, sub: true, ...(c.failing ? { tone: "bad" as const } : {}) })),
+      ...c.tools.map((x): CardInstrumentRow => ({ id: `srv:${c.name}:${x.name}`, label: x.name, n: x.uses, frac: x.uses / c.calls, sub: true, ...(c.failing && ours ? { tone: "bad" as const } : {}) })),
     ];
   });
 }

@@ -1,6 +1,7 @@
 """`debussy card …` through typer, on the in-memory bricks: each verb parses, calls `Cards`, prints; refusals become exit codes."""
 
 import json
+from types import SimpleNamespace
 
 from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
@@ -10,7 +11,7 @@ from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
-from debussy_cli.card import row_text, split_text
+from debussy_cli.card import party_cost, party_post, row_text, split_text
 from debussy_cli.common import duration
 
 
@@ -1394,6 +1395,73 @@ def test_relations_says_off_handler_on_the_line_of_a_party_that_wrote_outside_on
     ] == [True, True]
 
 
+STEWARDED = """
+[board]
+name = "Steward"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "landing"
+steward = "lander"
+"""
+
+
+def test_relations_shows_a_steward_with_its_post_state_runs_and_cost_and_no_off_handler(world, cli):
+    world.define("steward", STEWARDED)
+    world.at = "2026-11-08T10:00:00Z"
+    cli("card", "create", "--title", "T", "--board", "steward")
+    world.cards.set_state("1", "landing")
+    world.cards.sweep()
+    handler = world.cards.get("1").handler.id
+    post = world.assignments.get("stage-steward-landing").assignment
+    steward = post.current.id
+    world.sessions.tell(Tell(name="card-1", text="Prêt ?"), Caller("session", steward))
+    world.sessions.tell(Tell(name=post.name, text="Oui."), Caller("session", handler))
+    world.at = "2026-11-08T10:05:00Z"
+    world.agent.finish(world.sessions.get(steward).runs[-1].id, cost=0.41)
+    world.sessions.sweep()
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    [line] = [x for x in out if "steward ·" in x]
+    assert "lander · lander  steward · landing  running  2 run(s)  $0.41 + board" in line  # its second run is on, unpriced: counted apart
+    assert not any("off-handler" in x for x in out)
+    got = json.loads(cli("card", "relations", "--id", "1", "--json").output)
+    assert [p["kind"] for p in got["parties"]] == ["director", "assignment", "steward"]
+
+
+def test_instruments_tell_a_stewards_tools_and_its_shared_runs_on_the_board(world, cli):
+    world.define("steward", STEWARDED)
+    world.at = "2026-11-08T10:00:00Z"
+    cli("card", "create", "--title", "T", "--board", "steward")
+    world.cards.set_state("1", "landing")
+    world.cards.sweep()
+    handler = world.cards.get("1").handler.id
+    post = world.assignments.get("stage-steward-landing").assignment
+    steward = post.current.id
+    first = world.sessions.get(steward).runs[-1].id
+    world.at = "2026-11-08T10:01:00Z"
+    world.sessions.tell(Tell(name="card-1", text="Prêt ?"), Caller("session", steward))  # run 1: the card's alone
+    world.agent.call(first, "Bash", "git status")
+    world.at = "2026-11-08T10:02:00Z"
+    world.agent.finish(first)
+    world.sessions.sweep()
+    world.at = "2026-11-08T10:03:00Z"
+    world.sessions.tell(Tell(name=post.name, text="Oui."), Caller("session", handler))  # run 2: read the card, ...
+    world.agent.call(world.sessions.get(steward).runs[-1].id, "Bash", "ls")
+    world.at = "2026-11-08T10:04:00Z"
+    other = world.sessions.tell(Tell(name="ailleurs", text="x", start=Start(cwd="/w")), Caller("director", "")).session
+    world.sessions.tell(Tell(name=other, text="Salut."), Caller("session", steward))  # ... and wrote elsewhere: shared
+    out = cli("card", "instruments", "--id", "1", "--party", "lander").output.splitlines()
+    assert out == ["card 1  lander", "Bash 1 : git 1", "no skill", "(+ 1 run(s) on the board)"]
+    got = json.loads(cli("card", "instruments", "--id", "1", "--party", "lander", "--json").output)
+    assert (got["board_runs"], got["servers_of_board"]) == (1, True)
+
+
 SERVED = """
 [board]
 name = "Serveur"
@@ -1520,3 +1588,24 @@ def test_the_cards_are_listed_by_origin_and_openness(world, cli):
     assert listed("--from", "board:garden") == [2, 1] and listed("--from", "board:garden", "--open") == [1]
     assert listed("--from", "instance") == [3] and listed("--open") == [3, 1]
     assert cli("card", "list", "--from", "nowhere").exit_code == 2
+
+
+def steward_party(**kw):
+    return SimpleNamespace(
+        **{"kind": "steward", "cost_usd": 0.0, "board_runs": 0, "runs": [1, 2], "post": "stage:landing", "post_name": "Atterrissage", **kw}
+    )
+
+
+def test_a_steward_s_cost_follows_the_console_s_rule_whatever_its_amount():
+    assert party_cost(steward_party(cost_usd=0.0, board_runs=1)) == "$0.00 + board"  # a free run alone, one shared: not « board » alone
+    assert party_cost(steward_party(cost_usd=0.0, board_runs=2)) == "board"  # every run is on the board
+    assert party_cost(steward_party(cost_usd=0.41, board_runs=1)) == "$0.41 + board"
+    assert party_cost(steward_party(cost_usd=0.41)) == "$0.41"
+    assert party_cost(steward_party(kind="assignment", cost_usd=0.0, board_runs=1)) == "$0.00"
+
+
+def test_a_steward_s_post_is_named_by_its_state_s_label_as_the_console_does():
+    assert party_post(steward_party()) == "steward · Atterrissage"
+    assert party_post(steward_party(post_name="")) == "steward · landing"  # the board no longer names it
+    assert party_post(steward_party(post="watch", post_name="")) == "steward · task"
+    assert party_post(steward_party(kind="assignment")) == ""

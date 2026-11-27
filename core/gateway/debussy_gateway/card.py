@@ -32,7 +32,8 @@ GET    /cards/{id}                              one card, archived or not: its j
 GET    /cards/{id}/files/{name}                 a file its brief was created with (`brief_files`), shown inline in a sandbox; 404 for a name it does not carry
 GET    /cards/{id}/relations                    who worked on it, with whom, and what they said (parties, runs, states, exchanges word for word): the ledger alone
 GET    /cards/{id}/instruments?party=           the tools (Bash by command), skills and connectors one party used, over its sessions: the key or name of any of its missions, empty
-                                                 its handler; 404 PARTY for another. Read from their traces, on demand (a read of its own, never polled)
+                                                 its handler; or a steward of the board, counted on the card's runs it did not share (`board_runs` counts the others);
+                                                 404 PARTY for another. Read from their traces, on demand (a read of its own, never polled)
 GET    /cards/{id}/cost                         what it cost and how that splits: by who worked, by model and family, by phase; the ledger alone
 GET    /cards/{id}/tree                         its handler's family, the sessions of its delegations drawn under their owner's current session; 404 without a handler
 GET    /cards/{id}/recap                        its last recap, a file read now (a read of its own, never polled): the archivist's words then Debussy's

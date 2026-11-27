@@ -270,6 +270,22 @@ def activity_lines(a: CardActivity) -> list[str]:
     return lines + ([f"progress {a.progress_at}  {a.progress}"] if a.progress else [])
 
 
+def party_cost(p: Any) -> str:
+    """A party's cost as the console says it (`cardPartyCost`): a steward's runs counted apart are « board », alone when all of them are,
+    else after its own cost."""
+    own = f"${p.cost_usd:.2f}"
+    if p.kind != "steward" or not p.board_runs:
+        return own
+    return "board" if p.board_runs >= len(p.runs) else f"{own} + board"
+
+
+def party_post(p: Any) -> str:
+    """The post a steward holds, as the console says it (`cardStewardPost`): its state's label, its id when the board no longer names it."""
+    if p.kind != "steward":
+        return ""
+    return f"steward · {'task' if p.post == 'watch' else p.post_name or p.post.removeprefix('stage:')}"
+
+
 @app.command()
 @guarded
 def create(
@@ -503,6 +519,8 @@ def relations(id: Id = "", as_json: Json = False) -> None:
             who = " · ".join(x for x in (p.persona, p.agent) if x)
             state = p.states[-1].state if p.states else "-"
             off = sum(1 for m in r.messages if m.lateral and m.sender == p.key)
+            worked = p.kind in ("assignment", "steward")  # the Director and the others have no state, runs or cost
+            post, cost = party_post(p), party_cost(p)
             lines.append(
                 "  ".join(
                     x
@@ -511,9 +529,10 @@ def relations(id: Id = "", as_json: Json = False) -> None:
                         p.name,
                         who,
                         f"{len(p.missions)} missions" if len(p.missions) > 1 else "",
-                        state if p.kind == "assignment" else "",
-                        f"{len(p.runs)} run(s)" if p.kind == "assignment" else "",
-                        f"${p.cost_usd:.2f}" if p.kind == "assignment" else "",
+                        post,
+                        state if worked else "",
+                        f"{len(p.runs)} run(s)" if worked else "",
+                        cost if worked else "",
                         ", ".join(f"{a.label} v{a.version}" for a in p.artifacts),
                         f"↓{down} ↑{up}" if e else "",
                         f"{off} off-handler" if off else "",
@@ -531,7 +550,7 @@ Party = Annotated[
     str,
     typer.Option(
         "--party",
-        help="A party of the card, by the name or key of any of its missions (an assignment); default: its handler.",
+        help="A party of the card, by the name or key of any of its missions (an assignment) or of a steward of the board; default: its handler.",
     ),
 ]
 
@@ -539,7 +558,8 @@ Party = Annotated[
 @app.command()
 @guarded
 def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
-    """What a party used on a card: its tools (Bash by command), skills and connectors, added up over its sessions."""
+    """What a party used on a card: its tools (Bash by command), skills and connectors, added up over its sessions. A steward of the
+    board counts what it did on the card alone; its runs shared with the board's other work are told apart, not counted."""
 
     def text(i: CardInstruments) -> str:
         lines = [f"card {i.card}  {i.party_name}" + ("" if i.readable else "  (a trace did not read)")]
@@ -550,6 +570,8 @@ def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
         for c in i.connectors:
             lines.append(f"connector {c.name} {c.status} {c.calls}")
             lines += [f"  {t.name} {t.uses}" for t in c.tools]
+        if i.board_runs:
+            lines.append(f"(+ {i.board_runs} run(s) on the board)")  # a steward's runs shared with the board's other work: not counted
         return "\n".join(lines)
 
     output(wiring.debussy().cards.instruments(_needed(id), party), as_json, text)

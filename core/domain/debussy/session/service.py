@@ -48,7 +48,7 @@ from __future__ import annotations
 import builtins
 import json
 import time
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -441,14 +441,15 @@ class Sessions:
         names = self._read(named)
         return [TrailLine.of(e, names) for e in events]
 
-    def trace(self, key: str) -> Trace:
+    def trace(self, key: str, runs: Collection[str] | None = None) -> Trace:
         """What a session's runs did, read from their streams: each run's words and tools, and for the session where it works, the
         files changed, the skills, the tools, the connectors, the permission mode and how full the context is. Dearer than `get`
-        (it reads every run's stream), it is read with the lock released."""
+        (it reads every run's stream), it is read with the lock released. `runs`, run ids, narrows it to those runs: only their streams
+        are read, and every count is of them alone (a session that lives hundreds of runs is not read whole); none read, an empty trace."""
         with self._lock:
             s = self._need(key)
-            runs = self._store.runs(s.id)
-        return tr.digest(s.id, [(r, self._runner.observe(_ref(r, s)).trace) for r in runs], s.cwd)
+            kept = [r for r in self._store.runs(s.id) if runs is None or r.id in runs]
+        return tr.digest(s.id, [(r, self._runner.observe(_ref(r, s)).trace) for r in kept], s.cwd)
 
     def skill_calls(self, role: str = "") -> builtins.list[SkillCalls]:
         """The skills the runs of the sessions of `role` (all of them when empty) called, archived ones too, each with its calls and the

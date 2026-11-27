@@ -725,6 +725,26 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
     assert d.context is not None and (d.context.used, d.context.window) == (80_000, 200_000)
 
 
+def test_a_trace_read_on_some_runs_holds_only_their_steps_skills_and_counts(world):
+    t1 = tell(world, "alpha", "un", START)
+    world.agent.call(t1.run, "Skill", "tdd", skill="tdd")
+    world.agent.call(t1.run, "Skill", "tdd", skill="tdd")
+    world.agent.call(t1.run, "Read", "/w/a.py", output="x")
+    world.agent.finish(t1.run, result="fait", cost=0.5)
+    world.sessions.sweep()
+    t2 = tell(world, "alpha", "deux")
+    world.agent.call(t2.run, "Skill", "tdd", skill="tdd")
+    world.agent.call(t2.run, "Bash", "ls")
+
+    d = world.sessions.trace("alpha", runs={t1.run})
+    assert [r.id for r in d.runs] == [t1.run]
+    assert [(s.name, s.count, s.runs) for s in d.skills] == [("tdd", 2, [1])]
+    assert d.access is not None and {t.name: t.uses for t in d.access.tools} == {"Skill": 2, "Read": 1}
+    whole = world.sessions.trace("alpha")
+    assert [(s.name, s.count, s.runs) for s in whole.skills] == [("tdd", 3, [1, 2])]
+    assert world.sessions.trace("alpha", runs=set()).runs == []
+
+
 def test_the_trace_of_runs_that_did_nothing_yet_is_empty(world):
     d = world.sessions.trace(tell(world, "", "x", Start(cwd="/w")).name)
     assert d.changes == [] and d.skills == [] and d.context is None and d.access is None

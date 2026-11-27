@@ -20,7 +20,8 @@ const tools = computed(() => (props.read?.tools ?? []).map((t) => ({
   shown: t.name === "Bash" && props.command ? t.calls.filter((c) => c.command === props.command) : t.calls,
 })));
 // MCP: the servers, each with its tools and their calls; a server never called is grey, a failing one bad.
-const servers = computed(() => (props.read?.connectors ?? []).map((c) => ({ ...c, tone: c.failing ? "bad" : c.calls ? undefined : "unused", word: c.failing ? t("card.relations.failingOne") : c.calls ? "" : t("card.relations.unused"), calls_: c.tools.flatMap((x) => x.calls.map((k) => ({ ...k, tool: x.name }))) })));
+const ours = computed(() => !props.read?.servers_of_board);   // a steward's servers: their status is the board's
+const servers = computed(() => (props.read?.connectors ?? []).map((c) => ({ ...c, tone: ours.value ? (c.failing ? "bad" : c.calls ? undefined : "unused") : undefined, word: !ours.value ? t("card.relations.onBoard") : c.failing ? t("card.relations.failingOne") : c.calls ? "" : t("card.relations.unused"), calls_: c.tools.flatMap((x) => x.calls.map((k) => ({ ...k, tool: x.name }))) })));
 const toggle = (name: string) => emit("command", props.command === name ? null : name);
 </script>
 
@@ -65,5 +66,6 @@ const toggle = (name: string) => emit("command", props.command === name ? null :
         </details>
       </li>
     </ul>
+    <p v-if="read?.board_runs && kind !== 'mcp'" class="card-rel__none" data-test="instruments-board">{{ tongue.label("card.relations.boardRuns", { n: read.board_runs }) }}</p>
   </aside>
 </template>
