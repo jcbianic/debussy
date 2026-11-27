@@ -29,7 +29,10 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
     .moved(line)                    the version the source holds when the line's path differs there, as shown; empty otherwise
     .changes(line)                  the files that differ between the line's version and the source's
     .blob(ref, path, limit)         a file of a source's copy at the version it holds, as (version, bytes); INVALID (TOO_BIG) over `limit`;
-                                    NOT_FOUND (UPSTREAM) when the copy cannot say"""
+                                    NOT_FOUND (UPSTREAM) when the copy cannot say
+
+Each kind is declared by its owner: `Library` (`agent/library.py`), `Avatars`, `Personas` and `Templates` (Agent's), `Boards` (`board/files.py`)
+and `Copied` (`instance/copied.py`). `build.py` builds the instance's `Upstream` with `wire(settings)` and hands it to Agent."""
 
 from __future__ import annotations
 
