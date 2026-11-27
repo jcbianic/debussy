@@ -9,15 +9,15 @@ import type { CardChange, CardDiffSource, CardReviewComment } from "./cards.ts";
 export type CardDiffBy = "module" | "nature" | "folder";
 /** The selector's order, the default first. */
 export const CARD_DIFF_BY: readonly CardDiffBy[] = ["module", "nature", "folder"];
-export type CardDiffEntry = { change: CardChange; parent: string; sent: number; queued: readonly CardReviewComment[] };
+export type CardDiffEntry = { change: CardChange; parent: string; sent: number; queued: readonly CardReviewComment[]; seen: boolean };
 export type CardDiffGroup = {
   key: string; fold: string; kind: "module" | "root" | "nature" | "folder" | "generated"; name: string; label: MessageKey | null; title: string;
-  entries: CardDiffEntry[]; added: number; removed: number; folded: boolean;
+  entries: CardDiffEntry[]; added: number; removed: number; seen: number; folded: boolean;
 };
 export type CardDiffSection = { source: CardDiffSource; groups: CardDiffGroup[] };
 /** `order`: what `j`/`k` walk (the filter applied, the folded groups skipped). `every`: all, filters and folds apart. Both in the order shown. */
-export type CardDiffContents = { sections: CardDiffSection[]; files: number; added: number; removed: number; order: readonly CardDiffEntry[]; every: readonly CardDiffEntry[] };
-export type CardDiffView = { by: CardDiffBy; filter: string; toggled: ReadonlySet<string>; queue: readonly CardReviewComment[] };
+export type CardDiffContents = { sections: CardDiffSection[]; files: number; added: number; removed: number; seen: number; order: readonly CardDiffEntry[]; every: readonly CardDiffEntry[] };
+export type CardDiffView = { by: CardDiffBy; filter: string; toggled: ReadonlySet<string>; queue: readonly CardReviewComment[]; seen: (c: CardChange) => boolean };
 
 const NATURES: readonly CardChange["nature"][] = ["source", "test", "config", "docs", "generated"];
 const NATURE_LABEL: Record<CardChange["nature"], MessageKey> = {
@@ -73,14 +73,14 @@ function sectionGroups(files: readonly CardChange[], by: CardDiffBy, keep: (c: C
     const f = fold(p.key);
     return {
       key: p.key, fold: f, kind: p.kind, name: p.name, label: p.label, title: p.title, entries,
-      added: fs.reduce((n, c) => n + c.added, 0), removed: fs.reduce((n, c) => n + c.removed, 0), folded: (p.kind === "generated") !== toggled.has(f),
+      added: fs.reduce((n, c) => n + c.added, 0), removed: fs.reduce((n, c) => n + c.removed, 0), seen: entries.filter((e) => e.seen).length, folded: (p.kind === "generated") !== toggled.has(f),
     };
   });
 }
 
 export function cardDiffContents(files: readonly CardChange[], sources: readonly CardDiffSource[], view: CardDiffView): CardDiffContents {
   const q = view.filter.trim().toLowerCase();
-  const entry = (c: CardChange): CardDiffEntry => ({ change: c, parent: dirOf(c.path).join("/"), sent: c.comments.filter((x) => !x.outdated).length, queued: view.queue.filter((x) => x.path === c.path) });
+  const entry = (c: CardChange): CardDiffEntry => ({ change: c, parent: dirOf(c.path).join("/"), sent: c.comments.filter((x) => !x.outdated).length, queued: view.queue.filter((x) => x.path === c.path), seen: view.seen(c) });
   const shown = (c: CardChange) => !q || c.path.toLowerCase().includes(q);
   const sections = sources.map((source) => {
     const own = files.filter((c) => c.repository === source.repository);
@@ -91,6 +91,7 @@ export function cardDiffContents(files: readonly CardChange[], sources: readonly
   return {
     sections: sections.map(({ source, groups }) => ({ source, groups })),
     files: files.length, added: files.reduce((n, c) => n + c.added, 0), removed: files.reduce((n, c) => n + c.removed, 0),
+    seen: everyone.filter((e) => e.seen).length,
     order: sections.flatMap((s) => s.groups.filter((g) => !g.folded).flatMap((g) => g.entries)),
     every: everyone,
   };

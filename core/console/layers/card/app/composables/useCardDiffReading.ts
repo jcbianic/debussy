@@ -1,7 +1,9 @@
 // How the Director reads a card's Diff (card 201): the grouping they chose, the filter, the groups they folded and the file open, over the files
-// and queue `useCardDiff` holds. The grouping is a reading preference, kept by the browser for every card; the rest lasts the page.
+// and queue `useCardDiff` holds, and the files seen. The grouping is a reading preference, kept by the browser for every card; the files seen are kept
+// for each card; the rest lasts the page.
 import { cardDiffContents, CARD_DIFF_BY, type CardDiffBy } from "../utils/cardDiffContents";
-import { cardDiffMove, type CardDiffAct } from "../utils/cardDiffMove";
+import { cardDiffMove, type CardDiffAct, type CardDiffSaid } from "../utils/cardDiffMove";
+import { cardDiffIsSeen, cardDiffSeenRead, cardDiffSeenStore, cardDiffSeenWith, type CardDiffSeen } from "../utils/cardDiffSeen";
 import { cardChangeKey, type CardChange, type CardDiffSource, type CardReviewComment } from "../utils/cards";
 
 export const CARD_DIFF_BY_STORE = "debussy:diff-by";
@@ -19,7 +21,8 @@ export function useCardDiffReading(card: () => string, files: Ref<CardChange[] |
   const filter = ref("");
   const toggled = ref<ReadonlySet<string>>(new Set());   // the groups whose folding the Director turned over
   const chosen = ref<string | null>(null);   // the key of the file the Director chose
-  const contents = computed(() => cardDiffContents(files.value ?? [], sources.value, { by: by.value, filter: filter.value, toggled: toggled.value, queue: queue.value }));
+  const seen = ref<CardDiffSeen>({});   // the files read, by path, with what they were when read
+  const contents = computed(() => cardDiffContents(files.value ?? [], sources.value, { by: by.value, filter: filter.value, toggled: toggled.value, queue: queue.value, seen: (c) => cardDiffIsSeen(seen.value, c) }));
   /** The open file: the one chosen while it is still there, even hidden by the filter, else the first of the order shown. */
   const selected = computed(() => files.value?.find((c) => cardChangeKey(c) === chosen.value) ?? contents.value.order[0]?.change ?? files.value?.[0] ?? null);
   const select = (key: string) => { chosen.value = key; };
@@ -27,15 +30,39 @@ export function useCardDiffReading(card: () => string, files: Ref<CardChange[] |
     const to = cardDiffMove(contents.value, { open: selected.value }, { file: move < 0 ? -1 : 1 }).to;
     if (to) chosen.value = cardChangeKey(to);
   };
-  const act = (a: CardDiffAct) => {
-    if ("by" in a) {
+  /** `v`: the open file marked seen, then the next unseen one of the order shown; taken again when it was seen, it is put back unseen and stays open.
+   * What the walk could not do says why. */
+  const seenNext = (): CardDiffSaid | null => {
+    const open = selected.value;
+    if (!open) return null;
+    if (cardDiffIsSeen(seen.value, open)) { seen.value = cardDiffSeenWith(seen.value, open, false); return null; }
+    seen.value = cardDiffSeenWith(seen.value, open, true);
+    const arrival = cardDiffMove(contents.value, { open }, { unseen: true });
+    if (arrival.to) chosen.value = cardChangeKey(arrival.to);
+    return arrival.said;
+  };
+  const act = (a: CardDiffAct): CardDiffSaid | null => {
+    if ("seen" in a) {
+      const c = files.value?.find((x) => x.path === a.seen);
+      if (c) seen.value = cardDiffSeenWith(seen.value, c, a.on);
+    } else if ("move" in a && "unseen" in a.move) return seenNext();
+    else if ("by" in a) {
       by.value = a.by;
       try { globalThis.localStorage?.setItem(CARD_DIFF_BY_STORE, a.by); } catch { /* a browser that keeps nothing: the choice lasts the page */ }
     } else if ("filter" in a) filter.value = a.filter;
     else if ("fold" in a) { const t = new Set(toggled.value); if (!t.delete(a.fold)) t.add(a.fold); toggled.value = t; }
-    else step(a.move.file);
+    else if ("move" in a) step(a.move.file);
+    return null;
   };
-  onMounted(() => { by.value = kept(); });
-  watch(card, () => { chosen.value = null; toggled.value = new Set(); });
-  return { contents, selected, select, step, by, filter, act };
+  const load = () => { try { seen.value = cardDiffSeenRead(globalThis.localStorage?.getItem(cardDiffSeenStore(card())) ?? null); } catch { seen.value = {}; } };
+  const keep = () => {
+    try {
+      if (Object.keys(seen.value).length) globalThis.localStorage?.setItem(cardDiffSeenStore(card()), JSON.stringify(seen.value));
+      else globalThis.localStorage?.removeItem(cardDiffSeenStore(card()));
+    } catch { /* a browser that keeps nothing: what is seen lasts the page */ }
+  };
+  onMounted(() => { by.value = kept(); load(); });
+  watch(card, () => { chosen.value = null; toggled.value = new Set(); load(); });
+  watch(seen, keep);
+  return { contents, selected, select, step, by, filter, act, seenNext };
 }

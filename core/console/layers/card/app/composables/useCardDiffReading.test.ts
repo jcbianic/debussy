@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ref } from "vue";
 import { mountComposable, startEach } from "../../../../test/composable.ts";
 import { CHANGES, SOURCE } from "../../test/fixtures.ts";
+import { cardDiffSeenStore, cardDiffSeenWith } from "../utils/cardDiffSeen.ts";
 import { CARD_DIFF_BY_STORE, useCardDiffReading } from "./useCardDiffReading.ts";
 
 startEach(import.meta.url);
@@ -61,4 +62,90 @@ test("a fold turns a group over, and another card forgets them", async () => {
   await Promise.resolve();
   assert.equal(result.contents.value.sections[0]!.groups[0]!.folded, false);
   await unmount();
+});
+
+const seenOf = (r: { contents: { value: { every: readonly { change: { path: string }; seen: boolean }[] } } }) => r.contents.value.every.filter((e) => e.seen).map((e) => e.change.path);
+
+test("v marks the open file and goes to the next unseen; v on a seen file unmarks it and stays", async () => {
+  store().removeItem(cardDiffSeenStore("42"));
+  const { result, unmount } = await reading();
+  assert.equal(result.selected.value?.path, "core/tri.py");
+  assert.equal(result.act({ move: { unseen: true } }), null);
+  assert.deepEqual(seenOf(result), ["core/tri.py"]);
+  assert.equal(result.selected.value?.path, "notes.md");
+  result.act({ seen: "core/tri.py", on: false });
+  assert.deepEqual(seenOf(result), []);
+  result.act({ seen: "notes.md", on: true });
+  result.select("notes.md");
+  result.act({ move: { unseen: true } });
+  assert.deepEqual(seenOf(result), [], "a seen file taken again is unseen, and the walk stays on it");
+  assert.equal(result.selected.value?.path, "notes.md");
+  await unmount();
+  store().removeItem(cardDiffSeenStore("42"));
+});
+
+test("a click on a mark changes no file; the last unseen marked stays open and says all is seen", async () => {
+  store().removeItem(cardDiffSeenStore("42"));
+  const { result, unmount } = await reading();
+  result.act({ seen: "notes.md", on: true });
+  assert.equal(result.selected.value?.path, "core/tri.py", "the open file did not change");
+  assert.equal(result.act({ move: { unseen: true } }), "allSeen");
+  assert.equal(result.selected.value?.path, "core/tri.py");
+  await unmount();
+  store().removeItem(cardDiffSeenStore("42"));
+});
+
+test("with an unseen file left away from the order shown, the last one says none is left in it", async () => {
+  store().removeItem(cardDiffSeenStore("42"));
+  const { result, unmount } = await reading();
+  result.act({ filter: "tri" });
+  assert.equal(result.act({ move: { unseen: true } }), "noneLeft");
+  await unmount();
+  store().removeItem(cardDiffSeenStore("42"));
+});
+
+test("what is seen holds across a reload, one card's apart from another's, and is the same under any grouping", async () => {
+  store().removeItem(cardDiffSeenStore("42"));
+  store().removeItem(cardDiffSeenStore("43"));
+  const first = await reading();
+  first.result.act({ seen: "notes.md", on: true });
+  await Promise.resolve();
+  assert.deepEqual(Object.keys(JSON.parse(store().getItem(cardDiffSeenStore("42"))!)), ["notes.md"]);
+  await first.unmount();
+  const second = await reading();
+  assert.deepEqual(seenOf(second.result), ["notes.md"]);
+  second.result.act({ by: "folder" });
+  assert.deepEqual(seenOf(second.result), ["notes.md"]);
+  await second.unmount();
+  const other = await reading(() => "43");
+  assert.deepEqual(seenOf(other.result), []);
+  await other.unmount();
+  store().removeItem(cardDiffSeenStore("42"));
+  store().removeItem(CARD_DIFF_BY_STORE);
+});
+
+test("another card is read with its own seen files; an unreadable store is nothing seen", async () => {
+  store().setItem(cardDiffSeenStore("43"), "{broken");
+  store().setItem(cardDiffSeenStore("42"), JSON.stringify(cardDiffSeenWith({}, FILES[1]!, true)));
+  const id = ref("42");
+  const { result, unmount } = await reading(() => id.value);
+  assert.deepEqual(seenOf(result), ["notes.md"]);
+  id.value = "43";
+  await Promise.resolve();
+  assert.deepEqual(seenOf(result), []);
+  await unmount();
+  store().removeItem(cardDiffSeenStore("42"));
+  store().removeItem(cardDiffSeenStore("43"));
+});
+
+test("a new read of the diff leaves seen only the files that did not change", async () => {
+  store().removeItem(cardDiffSeenStore("42"));
+  const files = ref(FILES.map((f) => ({ ...f })));
+  const { result, unmount } = await mountComposable(() => useCardDiffReading(() => "42", files, ref([SOURCE]), ref([])));
+  result.act({ seen: "core/tri.py", on: true });
+  result.act({ seen: "notes.md", on: true });
+  files.value = files.value.map((f) => (f.path === "notes.md" ? { ...f, rows: [...f.rows, { kind: "add", old: null, new: 3, text: "trois" } as never] } : { ...f, rows: [...f.rows] }));
+  assert.deepEqual(seenOf(result), ["core/tri.py"]);
+  await unmount();
+  store().removeItem(cardDiffSeenStore("42"));
 });

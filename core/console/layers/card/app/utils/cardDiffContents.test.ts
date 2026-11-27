@@ -12,7 +12,7 @@ const REFERENCE = [
   file("AGENTS.md", "docs"), file("core/console/pnpm-lock.yaml", "generated", { added: 10, removed: 4 }),
 ];
 const SOURCE = { repository: "app" } as CardDiffSource;
-const view = (more: Partial<CardDiffView> = {}): CardDiffView => ({ by: "module", filter: "", toggled: new Set(), queue: [], ...more });
+const view = (more: Partial<CardDiffView> = {}): CardDiffView => ({ by: "module", filter: "", toggled: new Set(), queue: [], seen: () => false, ...more });
 const groups = (files: CardChange[], more: Partial<CardDiffView> = {}) => cardDiffContents(files, [SOURCE], view(more)).sections[0]!.groups;
 const names = (files: CardChange[], more: Partial<CardDiffView> = {}) => groups(files, more).map((g) => g.label ?? g.name);
 
@@ -95,4 +95,20 @@ test("an entry counts its sent comments, outdated ones left out, and the queued 
   const e = groups([f], { queue })[0]!.entries[0]!;
   assert.equal(e.sent, 2);
   assert.deepEqual(e.queued, [queue[0]]);
+});
+
+test("the seen counts: per group, and in all, whatever the filter and the folds", () => {
+  const done = new Set(["core/console/A.vue", "core/console/pnpm-lock.yaml", "core/cli/b.py"]);
+  const c = cardDiffContents(REFERENCE, [SOURCE], view({ seen: (f) => done.has(f.path), filter: "console" }));
+  assert.equal(c.seen, 3, "counted over every file: not filtered, and the folded generated file counts");
+  const g = c.sections[0]!.groups;
+  assert.deepEqual(g.map((x) => [x.label ?? x.name, x.seen, x.entries.length]), [["console", 1, 2], ["card.changes.generated", 1, 1]]);
+  assert.deepEqual(c.every.filter((e) => e.seen).map((e) => e.change.path).sort(), [...done].sort());
+});
+
+test("the seen state does not depend on the grouping", () => {
+  const done = new Set(["core/console/A.vue", "docs/adr/x.md"]);
+  const seen = (by: "module" | "nature" | "folder") => cardDiffContents(REFERENCE, [SOURCE], view({ by, seen: (f) => done.has(f.path) }));
+  assert.deepEqual([seen("module").seen, seen("nature").seen, seen("folder").seen], [2, 2, 2]);
+  for (const by of CARD_DIFF_BY) assert.equal(seen(by).sections[0]!.groups.reduce((n, x) => n + x.seen, 0), 2);
 });
