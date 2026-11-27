@@ -729,3 +729,11 @@ def test_installing_a_skill_answers_those_the_agent_cannot_call(world, client, t
         "skills": ["tdd"],
         "uncallable": {"tdd": "no_tool"},
     }
+
+
+def test_one_agent_read_says_its_harness(world, client):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('harness = "vibe"\n')
+    (world.folder.parent / "agents" / "plain.toml").write_text('model = "opus"\n')
+    assert client.get("/agents/lead").json()["agent"]["harness"] == "vibe"
+    assert client.get("/agents/plain").json()["agent"]["harness"] == "claude"
