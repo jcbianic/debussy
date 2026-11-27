@@ -1,6 +1,6 @@
 # ADR 0029 — Armer une carte depuis une issue : le board déclare ses groupes d'issues, la carte garde l'issue d'où elle vient
 
-**Statut** : proposé (2026-11-09), en attente de la confirmation du Directeur. Vient de sa demande : « qu'un board ait la possibilité
+**Statut** : proposé (2026-11-09), en attente de la confirmation du Directeur ; amendé par l'ADR 0101 (la provenance d'une carte n'est plus seulement l'issue : une demande d'évolution garde le lieu d'où elle vient, `cards.asked_from`). Vient de sa demande : « qu'un board ait la possibilité
 de définir d'aller armer une carte depuis un groupe d'issues […] une nouvelle modale d'armement capable d'aller chercher des issues
 (GitHub) selon des critères définis (assignee, statut, milestone) et de la sélectionner pour en faire une carte qui rentre dans le
 processus ». Revu le même jour avec lui : « on sélectionne une issue à la fois », « le dépôt se définit au niveau de l'instance, les
