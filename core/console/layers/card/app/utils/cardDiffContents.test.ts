@@ -1,0 +1,98 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cardDiffContents, CARD_DIFF_BY, type CardDiffView } from "./cardDiffContents.ts";
+import type { CardChange, CardDiffSource, CardReviewComment } from "./cards.ts";
+
+const file = (path: string, nature: CardChange["nature"], more: Partial<CardChange> = {}): CardChange => ({
+  path, nature, kind: "edit", added: 1, removed: 1, rows: [], truncated: false, comments: [], repository: "app", ...more,
+});
+const REFERENCE = [
+  file("core/console/A.test.ts", "test"), file("core/console/A.vue", "source"), file("core/cli/b.py", "source"),
+  file("core/domain/tests/test_c.py", "test"), file("core/domain/c.py", "source"), file("docs/adr/x.md", "docs"),
+  file("AGENTS.md", "docs"), file("core/console/pnpm-lock.yaml", "generated", { added: 10, removed: 4 }),
+];
+const SOURCE = { repository: "app" } as CardDiffSource;
+const view = (more: Partial<CardDiffView> = {}): CardDiffView => ({ by: "module", filter: "", toggled: new Set(), queue: [], ...more });
+const groups = (files: CardChange[], more: Partial<CardDiffView> = {}) => cardDiffContents(files, [SOURCE], view(more)).sections[0]!.groups;
+const names = (files: CardChange[], more: Partial<CardDiffView> = {}) => groups(files, more).map((g) => g.label ?? g.name);
+
+test("the selector offers module first, then nature and folder", () => {
+  assert.deepEqual([...CARD_DIFF_BY], ["module", "nature", "folder"]);
+});
+
+test("by module: the reference branch gives cli, console, domain, docs, racine, then the generated, folded; sources before tests", () => {
+  const g = groups(REFERENCE);
+  assert.deepEqual(g.map((x) => x.label ?? x.name), ["cli", "console", "domain", "docs", "card.diff.root", "card.diff.generated"]);
+  assert.deepEqual(g.map((x) => x.kind), ["module", "module", "module", "module", "root", "generated"]);
+  assert.deepEqual(g.map((x) => x.folded), [false, false, false, false, false, true]);
+  assert.deepEqual(g[1]!.entries.map((e) => e.change.path), ["core/console/A.vue", "core/console/A.test.ts"]);
+  assert.deepEqual(g[2]!.entries.map((e) => e.change.path), ["core/domain/c.py", "core/domain/tests/test_c.py"]);
+  assert.deepEqual([g[1]!.added, g[1]!.removed, g[5]!.added, g[5]!.removed], [2, 2, 10, 4]);
+  assert.equal(g[1]!.entries[0]!.parent, "core/console");
+});
+
+test("the common prefix is read on the code only: a doc at the root does not flatten the modules", () => {
+  assert.deepEqual(names([file("core/console/a.vue", "source"), file("core/cli/b.py", "source"), file("AGENTS.md", "docs")]), ["cli", "console", "card.diff.root"]);
+});
+
+test("one folder gives one group, and sub-folders of a folder one group each, with no code a first segment each", () => {
+  assert.deepEqual(names([file("a/b/x.py", "source"), file("a/b/y.py", "source")]), ["b"]);
+  assert.deepEqual(names([file("a/b/x/1.py", "source"), file("a/b/y/2.py", "source")]), ["x", "y"]);
+  assert.deepEqual(names([file("docs/a.md", "docs"), file("api/b.json", "config"), file("c.md", "docs")]), ["api", "docs", "card.diff.root"]);
+  assert.deepEqual(names([file("x.py", "source")]), ["card.diff.root"]);
+});
+
+test("by nature: source, tests, config, docs, generated, the empty ones left out; by module then path inside", () => {
+  const g = groups(REFERENCE, { by: "nature" });
+  assert.deepEqual(g.map((x) => x.label), ["card.diff.nature.source", "card.diff.nature.test", "card.diff.nature.docs", "card.diff.generated"]);
+  assert.deepEqual(g[0]!.entries.map((e) => e.change.path), ["core/cli/b.py", "core/console/A.vue", "core/domain/c.py"]);
+  assert.equal(g[3]!.folded, true);
+});
+
+test("by folder: one group per exact folder by path, files by name, then the generated", () => {
+  const g = groups(REFERENCE, { by: "folder" });
+  assert.deepEqual(g.map((x) => x.name), ["core/cli", "core/console", "core/domain", "core/domain/tests", "docs/adr", "/", ""]);
+  assert.equal(g[1]!.entries[0]!.change.path, "core/console/A.test.ts");
+  assert.equal(g.at(-1)!.kind, "generated");
+});
+
+test("the generated is folded in the three modes, and a toggle unfolds it, or folds another group", () => {
+  for (const by of CARD_DIFF_BY) assert.equal(groups(REFERENCE, { by }).at(-1)!.folded, true, by);
+  const gen = groups(REFERENCE).at(-1)!;
+  assert.equal(groups(REFERENCE, { toggled: new Set([gen.fold]) }).at(-1)!.folded, false);
+  const first = groups(REFERENCE)[0]!;
+  assert.equal(groups(REFERENCE, { toggled: new Set([first.fold]) })[0]!.folded, true);
+  assert.notEqual(groups(REFERENCE, { by: "nature" })[0]!.fold, first.fold);
+});
+
+test("the filter reads the path without case, drops the groups it empties and the order skips the folded", () => {
+  const c = cardDiffContents(REFERENCE, [SOURCE], view({ filter: "A.VUE" }));
+  assert.deepEqual(c.sections[0]!.groups.map((g) => g.name), ["console"]);
+  assert.deepEqual(c.order.map((e) => e.change.path), ["core/console/A.vue"]);
+  assert.equal(c.every.length, REFERENCE.length, "every keeps what the filter hides");
+  assert.equal(cardDiffContents(REFERENCE, [SOURCE], view({ filter: "zzz" })).sections[0]!.groups.length, 0);
+});
+
+test("order walks what is shown, group after group, folded ones skipped; every keeps all, in the same order", () => {
+  const c = cardDiffContents(REFERENCE, [SOURCE], view());
+  assert.deepEqual(c.order.map((e) => e.change.path), ["core/cli/b.py", "core/console/A.vue", "core/console/A.test.ts", "core/domain/c.py", "core/domain/tests/test_c.py", "docs/adr/x.md", "AGENTS.md"]);
+  assert.equal(c.every.length, 8);
+  assert.equal(c.every.at(-1)!.change.path, "core/console/pnpm-lock.yaml");
+});
+
+test("two sources: each keeps its group list, even empty, and the counts cover both", () => {
+  const api = { repository: "api" } as CardDiffSource, none = { repository: "web" } as CardDiffSource;
+  const c = cardDiffContents([file("a.py", "source"), file("api/x.py", "source", { repository: "api", added: 5, removed: 0 })], [SOURCE, api, none], view());
+  assert.deepEqual(c.sections.map((s) => [s.source.repository, s.groups.length]), [["app", 1], ["api", 1], ["web", 0]]);
+  assert.deepEqual([c.files, c.added, c.removed], [2, 6, 1]);
+  assert.deepEqual(c.order.map((e) => e.change.path), ["a.py", "api/x.py"]);
+});
+
+test("an entry counts its sent comments, outdated ones left out, and the queued ones of its path", () => {
+  const sent = { line: 1, side: "new", text: "x", at: "", actor: "d", actor_name: "D", anchor: "", outdated: false } as CardChange["comments"][number];
+  const f = file("a.py", "source", { comments: [sent, { ...sent, outdated: true }, sent] });
+  const queue: CardReviewComment[] = [{ path: "a.py", line: 1, side: "new", text: "q" }, { path: "b.py", line: 1, side: "new", text: "q" }];
+  const e = groups([f], { queue })[0]!.entries[0]!;
+  assert.equal(e.sent, 2);
+  assert.deepEqual(e.queued, [queue[0]]);
+});
