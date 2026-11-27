@@ -562,6 +562,31 @@ test("`agent learn` makes a thread « apprentissage » on the Home, at its stage
   await page.waitForURL(new RegExp(`/cards/${card}$`));
 });
 
+test("« + Demande » to a board's steward makes a new thread, marked in the list, and what waits for the Director is on the rail and in the tab's title", EACH, async () => {
+  const work = await boardNamed("Demande au steward", () => '[board]\nname = "Demande au steward"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
+  await page.goto(BASE);
+  await page.locator("[data-test=home-demand-open]").click();
+  const dialog = page.locator("[role=dialog]", { has: page.locator("[data-test=home-demand-kind]") });
+  await dialog.locator("[data-test=home-demand-board]").selectOption(work);
+  await dialog.locator("[data-test=home-demand-text]").fill("Ajoute une colonne Revue.");
+  await dialog.locator("button[type=submit]").click();
+  const row = page.locator("[data-test=thread][data-fresh]", { hasText: "Ajoute une colonne Revue." });
+  await row.waitFor({ timeout: 30000 });
+  assert.equal((await row.innerText()).includes(work), false, "no emitted id in the row");
+  await page.locator("[data-test=thread][data-fresh][data-state=director]").waitFor({ timeout: 30000 });   // the fake steward answered: the turn is the Director's
+  const badge = page.locator("[data-test=nav-home-badge]");
+  await badge.waitFor();
+  const n = (await badge.locator("span[aria-hidden]").innerText()).trim();
+  assert.ok(Number(n) >= 1);
+  assert.match(await page.title(), new RegExp(`^\\(${n}\\) Accueil`));
+  await page.goto(`${BASE}/observability/sessions`);   // away from the Home the same figure is counted from the counts and the conversations
+  await page.locator("[data-test=nav-home-badge]").waitFor();
+  assert.equal((await page.locator("[data-test=nav-home-badge] span[aria-hidden]").innerText()).trim(), n);
+  assert.match(await page.title(), new RegExp(`^\\(${n}\\) `));
+});
+
 test("the index is empty at first, with the shell of the V2: sidebar and header", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.getByText("Aucune session.").waitFor();
