@@ -536,7 +536,7 @@ Party = Annotated[
     str,
     typer.Option(
         "--party",
-        help="A party of the card, by the name or key of any of its missions (an assignment); default: its handler.",
+        help="A party of the card, by the name or key of any of its missions (an assignment) or of a steward of the board; default: its handler.",
     ),
 ]
 
@@ -544,7 +544,8 @@ Party = Annotated[
 @app.command()
 @guarded
 def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
-    """What a party used on a card: its tools (Bash by command), skills and connectors, added up over its sessions."""
+    """What a party used on a card: its tools (Bash by command), skills and connectors, added up over its sessions. A steward of the
+    board counts what it did on the card alone; its runs shared with the board's other work are told apart, not counted."""
 
     def text(i: CardInstruments) -> str:
         lines = [f"card {i.card}  {i.party_name}" + ("" if i.readable else "  (a trace did not read)")]
@@ -555,6 +556,8 @@ def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
         for c in i.connectors:
             lines.append(f"connector {c.name} {c.status} {c.calls}")
             lines += [f"  {t.name} {t.uses}" for t in c.tools]
+        if i.board_runs:
+            lines.append(f"(+ {i.board_runs} run(s) on the board)")  # a steward's runs shared with the board's other work: not counted
         return "\n".join(lines)
 
     output(wiring.debussy().cards.instruments(_needed(id), party), as_json, text)

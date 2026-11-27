@@ -1433,6 +1433,34 @@ def test_relations_shows_a_steward_with_its_post_state_runs_and_cost_and_no_off_
     assert [p["kind"] for p in got["parties"]] == ["director", "assignment", "steward"]
 
 
+def test_instruments_tell_a_stewards_tools_and_its_shared_runs_on_the_board(world, cli):
+    world.define("steward", STEWARDED)
+    world.at = "2026-11-08T10:00:00Z"
+    cli("card", "create", "--title", "T", "--board", "steward")
+    world.cards.set_state("1", "landing")
+    world.cards.sweep()
+    handler = world.cards.get("1").handler.id
+    post = world.assignments.get("stage-steward-landing").assignment
+    steward = post.current.id
+    first = world.sessions.get(steward).runs[-1].id
+    world.at = "2026-11-08T10:01:00Z"
+    world.sessions.tell(Tell(name="card-1", text="Prêt ?"), Caller("session", steward))  # run 1: the card's alone
+    world.agent.call(first, "Bash", "git status")
+    world.at = "2026-11-08T10:02:00Z"
+    world.agent.finish(first)
+    world.sessions.sweep()
+    world.at = "2026-11-08T10:03:00Z"
+    world.sessions.tell(Tell(name=post.name, text="Oui."), Caller("session", handler))  # run 2: read the card, ...
+    world.agent.call(world.sessions.get(steward).runs[-1].id, "Bash", "ls")
+    world.at = "2026-11-08T10:04:00Z"
+    other = world.sessions.tell(Tell(name="ailleurs", text="x", start=Start(cwd="/w")), Caller("director", "")).session
+    world.sessions.tell(Tell(name=other, text="Salut."), Caller("session", steward))  # ... and wrote elsewhere: shared
+    out = cli("card", "instruments", "--id", "1", "--party", "lander").output.splitlines()
+    assert out == ["card 1  lander", "Bash 1 : git 1", "no skill", "(+ 1 run(s) on the board)"]
+    got = json.loads(cli("card", "instruments", "--id", "1", "--party", "lander", "--json").output)
+    assert (got["board_runs"], got["servers_of_board"]) == (1, True)
+
+
 SERVED = """
 [board]
 name = "Serveur"
