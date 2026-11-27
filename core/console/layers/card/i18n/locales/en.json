@@ -70,6 +70,8 @@
     },
     "rail": {
       "learns": "Makes {name} learn",
+      "asked": "Asked from {name}",
+      "askedInstance": "Asked from the instance",
       "jobs": {
         "list": "Live jobs of the card",
         "queued": "queued #{place} · {span}"

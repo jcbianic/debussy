@@ -35,6 +35,10 @@ const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
     <p v-if="detail.card.learns" class="rail-summary__sub" data-test="card-learns">
       <i18n-t keypath="card.rail.learns" tag="span"><template #name><NuxtLink :to="agentPath(detail.card.learns)"><b>{{ detail.card.learns_name }}</b></NuxtLink></template></i18n-t>
     </p>
+    <p v-if="detail.card.asked_from" class="rail-summary__sub" data-test="card-asked-from">
+      <template v-if="detail.card.asked_from === 'instance'">{{ t("card.rail.askedInstance") }}</template>
+      <i18n-t v-else keypath="card.rail.asked" tag="span"><template #name><b>{{ detail.card.asked_from_name }}</b></template></i18n-t>
+    </p>
     <ul v-if="jobs.length" class="rail-jobs" :aria-label="t('card.rail.jobs.list')" data-test="rail-jobs">
       <li v-for="j in jobs" :key="j.job.id">
         <NuxtLink :to="jobPath(j.job.id)" :data-long="j.long" data-test="rail-job">

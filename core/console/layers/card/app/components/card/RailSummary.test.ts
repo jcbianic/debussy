@@ -30,6 +30,11 @@ test("a card that makes an agent learn says which, and its name leads to the age
   assert.match(find("[data-test=card-learns] a")!.getAttribute("href")!, /\/e3vfdd$/);
   const plain = await mount(RailSummary, { detail: detail("running", { card: { id: 1, archived_at: null, state: "build", learns: "", learns_name: "" } as never }), links: {}, now: NOW });
   assert.equal(plain.find("[data-test=card-learns]"), null);
+  assert.equal(plain.find("[data-test=card-asked-from]"), null);
+  const asked = await mount(RailSummary, { detail: detail("running", { card: { id: 1, archived_at: null, state: "build", asked_from: "board:garden", asked_from_name: "Potager" } as never }), links: {}, now: NOW });
+  assert.match(asked.find("[data-test=card-asked-from]")!.textContent!, /Demandée depuis\s*Potager/);
+  const own = await mount(RailSummary, { detail: detail("running", { card: { id: 1, archived_at: null, state: "build", asked_from: "instance", asked_from_name: "instance" } as never }), links: {}, now: NOW });
+  assert.match(own.find("[data-test=card-asked-from]")!.textContent!, /Demandée depuis l'instance/);
 });
 
 test("what it awaits is said, and its gesture opens the tab where it is decided and unfolds the verdict band", async () => {
