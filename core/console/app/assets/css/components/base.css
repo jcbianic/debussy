@@ -18,6 +18,21 @@
 .segmented button { flex: none; white-space: nowrap; padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
 .segmented__dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--sk-bad); vertical-align: 1px; }
 .segmented__tag { margin-left: 6px; font-size: 11px; opacity: .7; }
+.segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.segmented button:disabled { cursor: progress; }
+.segmented button:disabled:not([aria-pressed="true"]) { opacity: .55; }
+.segmented button[data-busy] { animation: segmented-beat 1s ease-in-out infinite; }
+@keyframes segmented-beat { 50% { opacity: .55; } }
+/* The effort's gauge: five rising bars, `data-on` the full ones. */
+.segmented__gauge { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; }
+.segmented__gauge i { width: 3px; border-radius: 1px; background: currentColor; opacity: .22; }
+.segmented__gauge i:nth-child(1) { height: 5px; }
+.segmented__gauge i:nth-child(2) { height: 7px; }
+.segmented__gauge i:nth-child(3) { height: 9px; }
+.segmented__gauge i:nth-child(4) { height: 11px; }
+.segmented__gauge i:nth-child(5) { height: 13px; }
+.segmented__gauge i[data-on] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .segmented button[data-busy] { animation: none; opacity: .7; } }
 .segmented button + button { border-left: var(--sk-stroke) solid var(--sk-line2); }
 .segmented button[aria-pressed="true"] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }
 

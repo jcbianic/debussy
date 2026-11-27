@@ -61,3 +61,27 @@ test("a chosen option out of the group's view scrolls the group itself, never th
     assert.deepEqual(called, []);
   } finally { Element.prototype.scrollIntoView = original; }
 });
+
+test("an option with a level draws a gauge of five bars, level of them full, with its label said to screen readers only", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "b", options: [{ id: "a", label: "Bas", level: 1 }, { id: "b", label: "Haut", level: 3 }], label: "Effort" });
+  const [low, high] = findAll("button");
+  const bars = (b: Element) => [...b.querySelectorAll(".segmented__gauge i")].map((i) => i.hasAttribute("data-on"));
+  assert.deepEqual(bars(low!), [true, false, false, false, false]);
+  assert.deepEqual(bars(high!), [true, true, true, false, false]);
+  assert.equal(high!.querySelector(".segmented__gauge")!.getAttribute("aria-hidden"), "true");
+  assert.equal(high!.querySelector(".sr-only")!.textContent, "Haut");
+  assert.doesNotMatch(high!.textContent!.replace("Haut", ""), /\S/);   // the label is not drawn
+});
+
+test("busy disables every option and marks the chosen one as beating", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "b", options, label: "Pièces", busy: true });
+  const [a, b] = findAll("button");
+  assert.equal(a!.hasAttribute("disabled") && b!.hasAttribute("disabled"), true);
+  assert.equal(b!.hasAttribute("data-busy"), true);
+  assert.equal(a!.hasAttribute("data-busy"), false);
+});
+
+test("not busy, nothing is disabled nor beating", async () => {
+  const { findAll } = await mount(Segmented, { modelValue: "b", options, label: "Pièces" });
+  assert.equal(findAll("button").some((b) => b.hasAttribute("disabled") || b.hasAttribute("data-busy")), false);
+});
