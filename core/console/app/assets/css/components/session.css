@@ -331,13 +331,11 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 .inforce__tabs { flex: none; align-self: flex-start; margin: 0 12px 10px; }
 .inforce__body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 14px; border-top: 1px solid var(--sk-line); background: var(--sk-surface); }
 .inforce__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--sk-ink3); font-size: 12px; }
-.inforce__bar span { flex: 1; min-width: 12ch; }
+.inforce__bar > span { flex: 1; min-width: 12ch; }
 .inforce__copy { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 .inforce__copy:hover { border-color: var(--sk-ink3); }
 .inforce__copy[data-done] { color: var(--sk-ok); border-color: currentColor; }
 .inforce__text { margin: 0; max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.55 var(--sk-font-ui); color: var(--sk-ink); }
-.inforce__persona { display: flex; flex-direction: column; gap: 4px; }
-.inforce__persona b { font-size: 15px; }
 .inforce__empty { display: flex; gap: 10px; max-width: 62ch; margin: 0; padding: 14px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); font-size: 13px; }
 @container chat (max-width: 560px) {
   .runnav { position: static; }   /* positioned, it would hold the sheet under the bar: the sheet is the chat's */
@@ -346,7 +344,7 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
   .inforce__panel { top: auto; bottom: 0; max-height: 86%; border-bottom: 0; border-radius: 22px 22px 0 0; }
   .inforce__panel::before { content: ""; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: var(--sk-line2); }
   .inforce__scrim { display: block; position: absolute; inset: 0; z-index: 25; background: var(--sk-scrim); }
-  .inforce__bar span { flex-basis: 100%; }
+  .inforce__bar > span { flex-basis: 100%; }
 }
 @container chat (max-width: 380px) { .inforce__chip .persona__face { display: none; } }
 @media (prefers-reduced-motion: reduce) { .inforce__chev { transition: none; } }

@@ -99,10 +99,6 @@ onBeforeUnmount(() => { document.removeEventListener("click", outside); clearTim
             <button v-if="body.text" type="button" class="inforce__copy" data-test="inforce-copy" :data-done="copied || undefined" @click="copy"><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" class="icon-s" />{{ copied ? t('session.inForce.copied') : t('session.inForce.copy') }}</button>
           </p>
           <p v-if="body.empty" class="inforce__empty" data-test="inforce-empty">{{ body.empty }}</p>
-          <div v-else-if="tab === 'persona'" class="inforce__persona">
-            <b>{{ voice.name }}</b>
-            <p class="inforce__text" data-test="inforce-text">{{ body.text }}</p>
-          </div>
           <p v-else class="inforce__text" data-test="inforce-text">{{ body.text }}</p>
         </div>
       </div>
