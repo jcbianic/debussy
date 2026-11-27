@@ -3222,7 +3222,10 @@ class Cards:
         """The stewards of the card's board (a stage's, a task's, the archivist: an assignment of the board whose thread has a post) that
         exchanged with a session of the card: it wrote to one (`heard`: what the missions received) or was written to (`told`: the sessions
         they sent to). Only the sessions that did are read, `sent` once per session. What they received and sent is cut to the card's window
-        (its birth to its end) for what is shown; the whole goes in `whole_*`, which decides whether a run is shared. The Board Steward and the recruits (no post) are no steward here."""
+        (its birth to its end) for what is shown; the whole goes in `whole_*`, which decides whether a run is shared. The Board Steward and the recruits (no post) are no steward here.
+        A card without a board has none."""
+        if not c.board:
+            return []
         owned = self._agents.owned_by([f"board:{c.board}"])[f"board:{c.board}"]
         posts = {a.key: (a, post) for a in owned.assignments if (post := post_of(a.thread)) is not None}
         spoke = {x.sender for rs in heard.values() for x in rs} | told

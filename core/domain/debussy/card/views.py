@@ -1739,7 +1739,7 @@ class RelationParty(View):
     also: list[str] = []
     post: str = ""
     post_name: str = ""
-    board_runs: int = 0
+    board_runs: int = 0  # runs counted apart: shared or unpriced (not `CardInstruments`'s: shared only)
 
 
 class RelationMessage(View):
@@ -1854,5 +1854,5 @@ class CardInstruments(View):
     connectors: list[CardConnector] = []
     mcp: Literal["used", "unused", "none", "unreadable"] = "none"  # some call | servers but no call | no server | not known
     mcp_timed: bool = True  # every MCP call carries its own stamp (true when there is none)
-    board_runs: int = 0  # a steward's card runs shared with other work of the board: not counted above
+    board_runs: int = 0  # a steward's card runs shared with the board: not counted above (not the party's: that adds the unpriced)
     servers_of_board: bool = False  # a steward's servers: the status of its latest `init` read, said of the board

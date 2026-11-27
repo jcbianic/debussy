@@ -239,6 +239,15 @@ def test_a_card_without_handler_has_no_root_and_raises_nothing(world):
     assert (got.root, got.root_name) == ("", "") and [p.kind for p in got.parties] == ["director"]
 
 
+def test_a_card_without_board_has_no_steward_and_still_has_its_relations(world):
+    n = world.cards.create(NewCard(title="Sans board")).id
+    got = world.cards.relations(str(n))
+    assert [p.kind for p in got.parties] == ["director"]
+    with pytest.raises(DomainError) as e:  # no steward to look for: an unknown party, not an invalid owner
+        world.cards.instruments(str(n), "inconnu")
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "PARTY")
+
+
 def test_an_unknown_card_is_not_found(world):
     with pytest.raises(DomainError) as e:
         world.cards.relations("99")
@@ -581,6 +590,15 @@ def test_the_handler_writing_to_a_steward_of_the_board_is_not_off_the_handler_bu
     assert {m.id: (m.to_name, m.lateral) for m in got.messages} == {"m1": ("Schubert", False), "m2": ("other-handler", True)}
     assert {(e.a_name, e.b_name): e.lateral for e in got.exchanges} == {("card-1", "Schubert"): 0, ("other-handler", "card-1"): 1}
     assert [p.kind for p in got.parties][-2:] == ["steward", "other"]
+
+
+def test_a_delegation_writing_to_a_steward_of_the_board_is_not_off_the_handler_either():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    kid = member("assignment:2", "dev", agent="developer", sent=[sent(1, "t1", "s-steward", "Schubert")])
+    lander = steward(received=[said(1, "t1", "s-assignment:2", "s-steward")])
+    got = rel.relations(1, "a", "b", True, [boss, kid], stewards=[lander])
+    assert {m.id: (m.to_name, m.lateral) for m in got.messages} == {"m1": ("Schubert", False)}
+    assert {(e.a_name, e.b_name): e.lateral for e in got.exchanges} == {("dev", "Schubert"): 0}
 
 
 def run(id, at, end=None, session="s-steward", n=1, cost=None, status="done"):
