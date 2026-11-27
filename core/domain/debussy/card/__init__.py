@@ -57,7 +57,7 @@ another brick, an extension):
     wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's handler is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V22               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V23               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -101,6 +101,7 @@ from debussy.card.store import (
     SCHEMA_V20,
     SCHEMA_V21,
     SCHEMA_V22,
+    SCHEMA_V23,
 )
 from debussy.card.views import (
     AgentWork,
@@ -134,10 +135,12 @@ from debussy.card.views import (
     Deposited,
     FoundCards,
     NewCard,
+    NewRequest,
     Pruned,
     QualityTrend,
     RecapView,
     Released,
+    Requested,
     ReviewComment,
     Reviewed,
     Routines,
@@ -232,6 +235,7 @@ __all__ = [
     "SCHEMA_V20",
     "SCHEMA_V21",
     "SCHEMA_V22",
+    "SCHEMA_V23",
     "AgentWork",
     "Answer",
     "Answered",
@@ -265,10 +269,12 @@ __all__ = [
     "FoundCards",
     "Job",
     "NewCard",
+    "NewRequest",
     "Pruned",
     "QualityTrend",
     "RecapView",
     "Released",
+    "Requested",
     "ReviewComment",
     "Reviewed",
     "RoutineState",

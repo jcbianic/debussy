@@ -104,6 +104,7 @@ class CardEntry:
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
     brief_files: str = ""  # the names its media keeps the files of its brief under, one per line (ADR 0080), fixed at birth
     learns: str = ""  # the agent it makes learn (ADR 0042, D8), the id, fixed at birth; empty: none
+    asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key (`asked_from_key`), fixed at birth; empty: none
 
 
 @dataclass(frozen=True)

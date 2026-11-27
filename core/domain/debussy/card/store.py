@@ -211,6 +211,14 @@ SCHEMA_V22 = """
     CREATE INDEX cards_learns ON cards(learns) WHERE learns != '';
 """
 
+# Where a request for an evolution was asked from (ADR 0101), a key (`board:<id>`, `agent:<id>`, `card:<n>`, `instance`), fixed at birth;
+# empty for any other card. What lists the requests of a place. The cards that make an agent learn were requests from that agent.
+SCHEMA_V23 = """
+    ALTER TABLE cards ADD COLUMN asked_from TEXT NOT NULL DEFAULT '';
+    CREATE INDEX cards_asked_from ON cards(asked_from) WHERE asked_from != '';
+    UPDATE cards SET asked_from = 'agent:' || learns WHERE learns != '';
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
@@ -261,8 +269,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns, asked_from)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -279,6 +287,7 @@ class CardStore:
                 c.parent,
                 c.brief_files,
                 c.learns,
+                c.asked_from,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
@@ -519,4 +528,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         parent=r["parent"],
         brief_files=r["brief_files"],
         learns=r["learns"],
+        asked_from=r["asked_from"],
     )

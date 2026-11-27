@@ -173,6 +173,7 @@ from debussy.card.views import (
     LinkState,
     LiveServer,
     NewCard,
+    NewRequest,
     PlacedCard,
     Produced,
     Pruned,
@@ -181,6 +182,7 @@ from debussy.card.views import (
     RecipeRun,
     Released,
     Relief,
+    Requested,
     ReviewComment,
     Reviewed,
     Routines,
@@ -400,6 +402,26 @@ class Cards:
         brief = self._agents.learning_brief(agent, req)
         title = clipped_title(f"Apprendre : {self._agents.agent_names([agent])[agent]}")
         return self._add(CardEntry(title, "", brief=brief, board=board, requester=caller, learns=agent), "", caller)
+
+    def request(self, req: NewRequest, caller: Caller = DIRECTOR) -> Requested:
+        """A request for an evolution (ADR 0101): a card of the instance's own board (`Boards.own`), at the type it is born in, its text
+        its brief (its title provisional, from the text), its files kept, where it was asked from kept on it and in the line `created` of
+        its journal, its handler started. Open to any caller (creating a card is free, ADR 0047, D4)."""
+        board = self._boards.own()
+        brief = req.text.strip()
+        card = self._add(
+            CardEntry(opening_title(brief, at=d.PROVISIONAL_MAX), "", brief=brief, board=board, requester=caller, asked_from=req.asked_from),
+            "",
+            caller,
+            provisional=True,
+            files=req.files,
+        )
+        return Requested(card=card, session=self._handler_session(card.id))
+
+    def _handler_session(self, card: int) -> str:
+        """The id of the session of the card's handler, empty while it has none."""
+        handler = self._pass.handler(card)
+        return handler.current.id if handler and handler.current else ""
 
     def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
         self._own(key, caller)
@@ -3426,6 +3448,8 @@ class Cards:
             c = replace(c, brief_files="\n".join(kept))
         said = text or (f"née de la routine {c.routine}" if c.routine else c.title)
         data = {"provisional": "true"} if provisional else {}  # its title was derived from its brief
+        if c.asked_from:
+            data["asked_from"] = c.asked_from
         self._journals.write(Entry(d.owner(c.id), at, caller, "created", said, data=data))
         if c.state:
             self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
