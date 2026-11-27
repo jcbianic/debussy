@@ -29,6 +29,7 @@ another brick, an extension):
     sessions.sent(ids)         # the messages these sessions told, each with the session it went to and its name (SentView): what a brick above shows of the contacts its sessions had outside its own
     sessions.servers_seen(role, days)  # what the runs that ended in the last `days` said of each MCP server, kept at the end of each run (`run_servers`, V20; ADR 0098); a read of the ledger alone
     sessions.skill_calls(role)   # the skills the runs of all sessions (or of a role) called, archived ones too, each read once after its run's end and kept (`run_skills`, V19); a live run read at each call
+    sessions.harnesses()       # the harnesses a session may run on, each with the model it gets when none is named (HarnessView): the instance's for claude, none for vibe
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
     sessions.names(["id-1"])   # the name of each session by id: a party shown by a brick above (`kernel.caller.shown`)
     rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start
@@ -100,6 +101,7 @@ from debussy.session.views import (
     Ceilings,
     CostByModel,
     Detail,
+    HarnessView,
     Kit,
     LaunchTerms,
     Listing,
@@ -193,6 +195,7 @@ __all__ = [
     "Detail",
     "Effort",
     "FakeAgent",
+    "HarnessView",
     "Kit",
     "LaunchTerms",
     "Listing",
