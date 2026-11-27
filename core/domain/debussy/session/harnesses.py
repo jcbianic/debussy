@@ -30,6 +30,11 @@ class Harnesses:
         if (runner := self._runners.get(ref.harness)) is not None:
             runner.kill(ref)
 
+    def ready(self, harness: str) -> str:
+        if (runner := self._runners.get(harness)) is None:
+            return f"pas d'adaptateur pour le harnais {harness!r}"
+        return runner.ready(harness)
+
     def _of(self, harness: str) -> AgentRunner:
         try:
             return self._runners[harness]

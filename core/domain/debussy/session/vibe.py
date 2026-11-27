@@ -109,11 +109,10 @@ class VibeLocal:
     # --------------------------------------------------------------- internal
 
     def _run(self, launch: Launch, *, resume: bool, native: str) -> Ref:
+        if why := self.ready("vibe"):
+            raise LaunchError(why)
         exe = shutil.which(self._vibe)
-        if exe is None:
-            raise LaunchError(f"vibe introuvable : {self._vibe} (DEBUSSY_VIBE)")
-        if not self._has_key():
-            raise LaunchError(f"pas de {KEY} dans {self._home / '.env'} : Vibe irait la chercher dans le trousseau")
+        assert exe is not None
         self._logs.mkdir(parents=True, exist_ok=True)
         (self._logs / f"{launch.run}.rc").unlink(missing_ok=True)
         try:
@@ -151,6 +150,15 @@ class VibeLocal:
             raise LaunchError(str(e)) from e
         self._procs[launch.run] = proc
         return Ref(launch.run, proc.pid, launch.session, harness="vibe", native=native)
+
+    def ready(self, harness: str) -> str:
+        """Why Vibe cannot launch, or "": no executable, or no key in `<vibe_dir>/.env` (with none, Vibe would look in the macOS keychain).
+        The words are the Director's and never name the key; a launch refused says them too."""
+        if shutil.which(self._vibe) is None:
+            return "vibe introuvable sur cette machine (DEBUSSY_VIBE)."
+        if not self._has_key():
+            return "Mistral Vibe n'est pas connecté : sa clé manque."
+        return ""
 
     def _has_key(self) -> bool:
         return bool(dotenv.read(self._home / ".env", KEY))

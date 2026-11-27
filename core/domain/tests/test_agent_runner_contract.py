@@ -124,6 +124,10 @@ def launch(run: str, session: str = "s-1") -> Launch:
     return Launch(session=session, run=run, prompt="bonjour", cwd="", model="sonnet")
 
 
+def test_a_ready_harness_says_nothing(adapter):
+    assert adapter.runner.ready("claude") == ""
+
+
 def test_a_launched_run_is_alive_and_says_its_steps(adapter):
     runner: AgentRunner = adapter.runner
     ref = runner.launch(launch("r-1"))

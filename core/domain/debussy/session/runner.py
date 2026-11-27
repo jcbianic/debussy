@@ -1,6 +1,6 @@
 """runner: the seam between a session and the harness that runs it (ADR 0090, D2): the port and its types, nothing else.
 
-The port is `AgentRunner`, four verbs; one adapter per harness, flat in this brick: `claude.ClaudeLocal` (Claude Code), `fake.FakeAgent`
+The port is `AgentRunner`, four verbs and one question; one adapter per harness, flat in this brick: `claude.ClaudeLocal` (Claude Code), `fake.FakeAgent`
 (the test double), the supervisor `_supervise.py` common to the real ones.
 
   launch(l)          a new session of the harness, in its own process group
@@ -8,6 +8,8 @@ The port is `AgentRunner`, four verbs; one adapter per harness, flat in this bri
   observe(ref, n)    where the run stands: alive, exit code, what it cost and said so far, its last `n` steps, and once it has
                      ended, the transcript of its session (the one `ref` carries, when the ledger knows it already)
   kill(ref)          SIGTERM the run's process group
+  ready(harness)     why the harness cannot launch, in one line for the Director, or "" when it can: the rule a launch is refused
+                     by (`LaunchError(why)` says the same words), so the guard and the reason shown are one
 
 What crosses the seam is a `Launch`, whose `kit` is in the words of no harness: each adapter translates it.
 """
@@ -75,3 +77,4 @@ class AgentRunner(Protocol):
     def send(self, session: str, launch: Launch) -> Ref: ...
     def observe(self, ref: Ref, steps: int = 0) -> Events: ...
     def kill(self, ref: Ref) -> None: ...
+    def ready(self, harness: str) -> str: ...
