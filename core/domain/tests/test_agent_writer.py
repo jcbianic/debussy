@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from debussy.agent import Library, identity
+from debussy.agent import Library
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 
@@ -107,18 +107,18 @@ def test_a_write_is_read_back_at_once(world, lead):
     assert world.assignments.agents().agents[0].title == "Cheffe"
 
 
-def test_a_new_key_is_written_after_the_last_line_before_the_first_table_and_a_line_there_is_replaced_whole():
-    assert identity.with_keys("a = 1\n\n[t]\n", {"skills": ["tdd"]}) == 'a = 1\nskills = ["tdd"]\n\n[t]\n'
-    text = 'instructions = "x"\nskills = ["a"]  # mine\n\n[t]\n'
-    assert identity.with_keys(text, {"skills": ["a", "b"]}) == 'instructions = "x"\nskills = ["a", "b"]\n\n[t]\n'
-    assert identity.with_keys(text, {"skills": None}) == 'instructions = "x"\n\n[t]\n'
-    assert (
-        identity.with_keys('instructions = "x"\n', {"skills": ["tdd"], "title": "T"})
-        == 'instructions = "x"\nskills = ["tdd"]\ntitle = "T"\n'
-    )
+def test_a_new_key_goes_after_the_last_line_before_the_first_table_and_a_line_is_replaced_whole(skills, lead):
+    lead.write_text('instructions = "x"\nskills = ["s0"]  # mine\n\n[persona]\n')
+    skills.install("lead", ["s1"], DIRECTOR)
+    assert lead.read_text() == 'instructions = "x"\nskills = ["s0", "s1"]\n\n[persona]\n'
+    skills.uninstall("lead", ["s0", "s1"], DIRECTOR)
+    assert lead.read_text() == 'instructions = "x"\nskills = []\n\n[persona]\n'
+    lead.write_text('instructions = "x"\n\n[persona]\n')
+    skills.install("lead", ["s2"], DIRECTOR)
+    assert lead.read_text() == 'instructions = "x"\nskills = ["s2"]\n\n[persona]\n'
 
 
-def test_a_key_the_grammar_refuses_is_refused_before_anything_is_written():
+def test_a_value_the_grammar_refuses_is_refused_before_anything_is_written(world, lead):
     with pytest.raises(DomainError) as e:
-        identity.with_keys(FILE, {"title": "x" * 200})
-    assert e.value.code == "BAD_AGENT"
+        world.assignments.set_title("lead", "x" * 200, "", DIRECTOR)
+    assert e.value.code == "BAD_AGENT" and lead.read_text() == FILE
