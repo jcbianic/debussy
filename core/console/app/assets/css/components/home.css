@@ -47,3 +47,7 @@
 .home-calm__said b { color: var(--sk-ink); font-weight: inherit; }
 .home-calm__go { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font-size: 14px; font-weight: 500; text-decoration: none; }
 .home-calm__go:hover { text-decoration: underline; }
+.home-row--asks { align-items: flex-start; }
+.home-row--asks .question { flex: 1 1 100%; }
+.home-row--answer { align-items: center; }
+.home-row--answer .receipt { flex: 1 1 260px; }

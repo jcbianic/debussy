@@ -88,3 +88,7 @@ cette marque se répétait dans toutes les colonnes et noyait les vraies pastill
 **rien** dans l'en-tête de sa colonne ; les états veillés (l'archiviste et le master suspendu compris) gardent leur pastille, inchangée. `StageMark`
 ne rend rien sans master, et la page l'appelle toujours : c'est aussi le cas tant que la Veille n'est pas lue, ou si sa lecture échoue (plus de « sans
 veille » faux). Pour savoir quels états sont veillés, le Directeur a la Veille du rail (« États veillés »). Rien ne change au core, à l'API ni à la CLI.
+
+## Amendement (carte 188) : une réponse va à qui a posé la question
+
+La réponse du Directeur à une ligne du journal (`answer`, `--to N`) n'est plus dite au seul handler : elle va à l'auteur de la ligne N, quand il est hors de la portée du handler (le handler et ses délégations). Le steward d'un poste `stage:<état>` du board de la carte la reçoit par son poste (le titulaire actuel, même après une relève, même poste coupé), un autre agent par son affectation ; un auteur introuvable ou dans la portée du handler laisse le handler, comme avant. La ligne garde sa décision dans `data.for` (l'affectation de l'auteur). Rien ne change à l'API ni à la structure.

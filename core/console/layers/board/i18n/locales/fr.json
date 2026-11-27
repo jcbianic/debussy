@@ -112,6 +112,12 @@
       "ask": "À demander",
       "brief": "Ce qui est demandé"
     },
+    "answer": {
+      "sent": "Réponse envoyée",
+      "again": "Redite à {name}",
+      "notTold": "Réponse écrite, pas remise",
+      "refused": "Réponse refusée"
+    },
     "fab": {
       "new": "Nouvelle carte",
       "board": "Board de la carte",
@@ -377,6 +383,8 @@
       "archivist": "Archiviste de l'état « {state} » ({who}) : prévenu de chaque carte qui y arrive. Ouvrir son panneau.",
       "stage": "Stage Steward de l'état « {state} » ({who}) : prévenu de chaque carte qui y entre{stays}. Ouvrir son panneau.",
       "stays": " et qui y reste {after}",
+      "awaits": "{who} vous attend.",
+      "awaitsShort": "vous attend",
       "archiving": "archiviste",
       "after": "après {after}",
       "inCharge": "{n} en charge"

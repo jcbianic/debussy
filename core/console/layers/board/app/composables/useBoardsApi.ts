@@ -96,6 +96,10 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A card put on the board: it is born in its first state. */
   addCard: async (id: string, card: NewBoardCard) =>
     gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: { ...toBoardCardRequest(id, card), files: await Promise.all(card.files.map(toUpload)) } }),
+  /** The Director's answer to a question on the card (`to`: its line), written to the journal and told to whom asked (ADR 0040). */
+  answer: (card: number, reply: { kind: string; to: number; text: string }) => gateway<Schemas["Written"]>(`/api/cards/${card}/journal`, { method: "POST", body: reply }),
+  /** An answer told again to its recipient, the journal unchanged (« Lui redire »). */
+  retell: (card: number, line: number) => gateway<BoardTold>(`/api/cards/${card}/journal/${line}/retell`, { method: "POST", body: {} }),
   /** A card relaunched: its handler asked where it is, or started when it has none. */
   relaunch: (card: number) => gateway<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** One of the board's issue groups set (a new one, or its filters): kept by the ledger, this machine's. */

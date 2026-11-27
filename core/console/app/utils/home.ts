@@ -24,6 +24,8 @@ export interface HomeReads {
   host: Reading<Schemas["HostView"] | undefined>; hostError: Reading<unknown>;
   quota: Reading<Schemas["Quota"] | null | undefined>;
   /** The closed quota's relaunch, which the layout owns with the quota (ADR 0094): the act, whether it is under way, and when the last try found the quota still closed ("" none). */
+  /** The answers given and not yet resumed (`/cards/awaiting`), and the read of the cards again once one is given or told again. */
+  answered?: Reading<Schemas["AnsweredCard"][] | undefined>; refresh?: () => Promise<unknown>;
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
 }
 

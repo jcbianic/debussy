@@ -6,7 +6,7 @@ import Awaiting from "./Awaiting.vue";
 
 const NOW = Date.parse("2026-11-17T12:00:00Z");
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
-  ({ card: { id, board, title: `Carte ${id}` }, word: o.word ?? "awaits", since, late: o.late ?? false }) as never;
+  ({ card: { id, board, title: `Carte ${id}` }, word: o.word ?? "awaits", since, late: o.late ?? false, waiting: [] }) as never;
 const boards = [{ id: "debussy", name: "Debussy", color: "violet", icon: "rocket" }, { id: "site", name: "Site", color: "blue", icon: "globe" }];
 const groups = homeGroups([wait(1, "site", "2026-11-17T10:00:00Z", { word: "asks" }), wait(2, "debussy", "2026-11-16T12:00:00Z", { late: true }), wait(3, "debussy", "2026-11-17T09:00:00Z")], boards);
 const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], window: "", until: "", ledger: 0, reads: 0 };
@@ -90,4 +90,48 @@ test("a relaunch under way disables the button; one that found the quota still c
   assert.match(find("[data-test=home-quota-refused]")!.textContent!, /Relancé à \d{2}:\d{2} : le quota est toujours fermé, rien n'est reparti\./);
   await set({ items: [], refusedAt: "" });
   assert.equal(find("[data-test=home-attention-quota]"), null);
+});
+
+const line = (o = {}) => ({ id: 4, actor: "s1", actor_name: "Schubert", at: "2026-11-17T09:00:00Z", by: "", kind: "question", label: "Question au Directeur", text: "Je fusionne la PR 980 en squash ?", answerable: [{ id: "answer", label: "Réponse", answers: "question", by: "director" }], ...o });
+const asking = (id: number, waiting: unknown[]) => ({ ...(wait(id, "debussy", "2026-11-17T09:00:00Z", { word: "asks" }) as object), waiting }) as never;
+const given = (id: number, o = {}) => ({
+  card: { id, board: "debussy", title: `Carte ${id}` },
+  receipt: { at: "2026-11-17T11:55:00Z", line: 7, to: 4, recipient: "s1", recipient_name: "Schubert", step: "sent", read_at: "", resumed_at: "", said: "", lost_at: "2026-11-17T12:00:00Z", until: "", ...o },
+}) as never;
+
+test("a card that asks draws each question with its author and text, and keeps « voir #N »", async () => {
+  const { find, findAll } = await mount(Awaiting, props({ groups: homeGroups([asking(1, [line(), line({ id: 6, text: "Et la 981 ?" })])], boards) }));
+  assert.equal(findAll("[data-test=home-card-1] [data-test=question]").length, 2);
+  assert.match(find("[data-test=home-card-1] [data-test=question-who]")!.textContent!, /Schubert/);
+  assert.equal(find("[data-test=home-card-1] [data-test=question-text]")!.textContent, "Je fusionne la PR 980 en squash ?");
+  assert.equal(find("[data-test=home-card-see]")!.getAttribute("href"), "/cards/1");
+  assert.match(find("[data-test=home-card-see]")!.textContent!, /#1/);
+});
+
+test("a reply typed in a question is relayed with its card", async () => {
+  const { find, emitted } = await mount(Awaiting, props({ groups: homeGroups([asking(1, [line()])], boards) }));
+  (find("[data-test=question-reply]") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  const area = find("textarea") as HTMLTextAreaElement;
+  area.value = "Oui.";
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 0));
+  area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+  assert.deepEqual(emitted.reply, [[1, { kind: "answer", to: 4, text: "Oui." }]]);
+});
+
+test("« Tes réponses » lists each answer given with its receipt; « Non reçue » appears with the clock, and « Lui redire » emits", async () => {
+  const answered = [given(9), given(10, { step: "resumed", lost_at: "", until: "2026-11-17T12:05:00Z", said: "Je relance." })];
+  const { find, findAll, emitted, set } = await mount(Awaiting, props({ groups: [], answered, now: NOW - 60_000 }));
+  assert.equal(findAll("[data-test=home-answers] [data-test=receipt]").length, 2);
+  assert.equal(find("[data-test=receipt-retell]"), null, "five minutes have not passed");
+  await set({ now: NOW + 60_000 });
+  assert.match(find("[data-test=home-answer-9]")!.textContent!, /Non reçue/);
+  (find("[data-test=receipt-retell]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.retell, [[9, 7]]);
+});
+
+test("an answer resumed past its `until` leaves « Tes réponses »", async () => {
+  const { find } = await mount(Awaiting, props({ groups: [], answered: [given(10, { step: "resumed", lost_at: "", until: "2026-11-17T11:59:00Z" })] }));
+  assert.equal(find("[data-test=home-answers]"), null);
 });

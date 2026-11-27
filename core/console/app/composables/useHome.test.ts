@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { mountComposable, settle, startEach } from "../../test/composable.ts";
+import { gateway, mountComposable, nuxt, settle, startEach } from "../../test/composable.ts";
 import type { HomeReads } from "../utils/home.ts";
 import { rememberBoard, useHome } from "./useHome.ts";
 
@@ -93,3 +93,46 @@ async function openLevel(r: HomeReads) {
   await unmount();
   return level;
 }
+
+const written = (o = {}) => ({ entry: {}, told: "resumed", why: "", ...o });
+
+test("an answer posts the Write to the card's journal and reads the cards again", async () => {
+  gateway.on("POST /api/cards/12/journal", written());
+  let read = 0;
+  const { result, unmount } = await open(reads({ refresh: async () => { read++; } }));
+  await result.answer(12, { kind: "answer", to: 4, text: "Oui." });
+  assert.deepEqual(gateway.to("POST /api/cards/12/journal")[0]!.body, { kind: "answer", to: 4, text: "Oui." });
+  assert.equal(read, 1);
+  assert.match(nuxt.toasts[0]!.title, /Réponse envoyée/);
+  await unmount();
+});
+
+test("« Lui redire » posts the retell of the line, and reads again", async () => {
+  gateway.on("POST /api/cards/12/journal/7/retell", { n: 1, name: "Schubert", outcome: "resumed", run: "", session: "s1", why: "" });
+  let read = 0;
+  const { result, unmount } = await open(reads({ refresh: async () => { read++; } }));
+  await result.retell(12, 7);
+  assert.equal(gateway.to("POST /api/cards/12/journal/7/retell").length, 1);
+  assert.match(nuxt.toasts[0]!.title, /Schubert/);
+  assert.equal(read, 1);
+  await unmount();
+});
+
+test("a refusal says its why in a toast and reads nothing again", async () => {
+  gateway.on("POST /api/cards/12/journal/7/retell", () => { throw gateway.failure(422, "ce n'est pas une réponse routée"); });
+  let read = 0;
+  const { result, unmount } = await open(reads({ refresh: async () => { read++; } }));
+  await result.retell(12, 7);
+  assert.match(nuxt.toasts[0]!.description!, /pas une réponse routée/);
+  assert.equal(read, 0);
+  await unmount();
+});
+
+test("the answers given come from the read of the cards that await", async () => {
+  const { result, unmount } = await open(reads({ answered: ref([{ card: { id: 9 }, receipt: { line: 7 } }]) }));
+  assert.equal(result.answered.value.length, 1);
+  await unmount();
+  const none = await open(reads());
+  assert.equal(none.result.answered.value.length, 0);
+  await none.unmount();
+});

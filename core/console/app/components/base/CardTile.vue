@@ -11,11 +11,12 @@
 // takes a mark, `data-miss`, the target for its icon and its words in `title` and `aria-label`: the cost, the time, or, for the stay, the band's time since; folded, the cost, and a target for a late time.
 import type { PlacedCard, TileAgent, TileFaces, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
+import type { AskReply } from "../../utils/receipt";
 
 const props = withDefaults(defineProps<{
   placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null; faces?: TileFaces; depositTo?: (type: string) => string; quotaTurn?: number;
 }>(), { stray: false, labelled: false, meta: undefined, watch: null, quotaTurn: 0, faces: () => ({ handler: null, others: [], more: [] }), depositTo: undefined });
-const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string]; agent: [id: string] }>();
+const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string]; agent: [id: string]; reply: [card: number, reply: AskReply]; retell: [card: number, line: number] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const { t } = useI18n();
@@ -30,6 +31,8 @@ const miss = computed(() => tileMiss(a.value, tongue.value));
 const job = computed(() => a.value.jobs[0] ?? null);
 const jobText = computed(() => (job.value ? jobTimes(job.value, props.now, tongue.value) : ""));
 const jobLabel = computed(() => (job.value ? t("shell.job.pip", { id: job.value.id, times: jobText.value }) : ""));
+const question = computed(() => (a.value.word === "asks" ? props.placed.waiting[0] ?? null : null));   // who asks and what: the first line the Director can answer
+const receipts = computed(() => (question.value ? [] : props.placed.answered.filter((r) => !receiptView(r, props.now).hidden)));
 const crowded = computed(() => !!props.faces.handler || props.faces.others.length > 0 || props.faces.more.length > 0);
 const names = computed(() => props.faces.more.map((x) => x.name).join(", "));
 /** What a face says to a screen reader: who it opens, and its state, or that it is off the team. */
@@ -81,13 +84,15 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         </button>
       </div>
       <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
-      <p v-if="message" class="cardtile__message" :data-kind="message.kind" data-test="board-card-message">
+      <p v-if="message && !question" class="cardtile__message" :data-kind="message.kind" data-test="board-card-message">
         {{ message.text }}
         <NuxtLink v-if="a.word === 'failed' && a.handler" :to="cardHandlerTo" class="cardtile__link">{{ t('shell.tile.see', { name: a.handler_name }) }}</NuxtLink>
         <NuxtLink v-if="a.word === 'queued' && a.quota_cut_at" to="/observability/quota" class="cardtile__link" data-test="board-card-quota">{{ t('shell.tile.seeQuota') }}</NuxtLink>
         <button v-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__link" :title="t('shell.tile.handedTitle')" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.handedOpen') }}</button>
         <small v-if="message.when">{{ message.when }}</small>
       </p>
+      <BaseQuestion v-if="question" compact :line="question" @reply="(r) => emit('reply', card.id, r)" />
+      <BaseAnswerReceipt v-for="r in receipts" :key="r.line" compact :receipt="r" :now="now" @retell="(line) => emit('retell', card.id, line)" />
       <p v-if="job" class="cardtile__job" :data-long="jobLong(job, now) || undefined" data-test="board-card-job">
         <UIcon name="i-lucide-cog" class="icon-s" />
         <NuxtLink :to="jobPath(job.id)" class="cardtile__link" :title="jobLabel"><b>{{ t('shell.job.label', { id: job.id }) }}</b></NuxtLink>
@@ -140,7 +145,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
           <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === 'start' ? t('shell.tile.start') : t('shell.tile.relaunch') }}
         </button>
         <NuxtLink v-else-if="look.act === 'open'" :to="to" class="cardtile__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />{{ t('shell.tile.open') }}</NuxtLink>
-        <NuxtLink v-if="look.act === 'answer'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-answer"><UIcon name="i-lucide-message-circle-reply" class="icon-s" />{{ t('shell.tile.answer') }}</NuxtLink>
+        <NuxtLink v-if="look.act === 'answer' && !question" :to="to" class="cardtile__cell" data-kind="you" data-test="board-answer"><UIcon name="i-lucide-message-circle-reply" class="icon-s" />{{ t('shell.tile.answer') }}</NuxtLink>
         <button v-if="look.act === 'decide'" type="button" class="cardtile__cell" data-kind="you" data-test="board-decide" @click="emit('decide', card.id)"><UIcon name="i-lucide-gavel" class="icon-s" />{{ t('shell.tile.decide') }}</button>
       </div>
     </template>

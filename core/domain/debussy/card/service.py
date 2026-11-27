@@ -119,6 +119,8 @@ from debussy.card.views import (
     AgentWork,
     Answer,
     Answered,
+    AnsweredCard,
+    AnswerReceipt,
     Arm,
     ArmableIssue,
     ArmableIssues,
@@ -219,7 +221,7 @@ from debussy.cycle import (
 from debussy.cycle import Wait as CycleWait
 from debussy.git import Gh, Issue, Pull, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, shown
 from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
@@ -1331,11 +1333,13 @@ class Cards:
 
     def write(self, key: str, req: Write, caller: Caller = DIRECTOR) -> Written:
         """A line written to the card's journal, of a kind its type declares and lets this caller write (its board's rules,
-        `allow_write`); the core's own kinds are its verbs'. Told to its handler, unless it wrote it itself (as a decision)."""
+        `allow_write`); the core's own kinds are its verbs'. Told to its handler, unless it wrote it itself (as a decision), or it
+        answers a line: then told to whom asked (`_asker`), the line keeping its decision (`for`)."""
         self._own(key, caller)
         text = req.text.strip()
         if not text or len(text) > TEXT_MAX:
             raise invalid("TEXT", f"une ligne de journal : un texte de 1 à {TEXT_MAX} caractères")
+        route = self._asker(key, req.to)
         with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
             if not c.board:
@@ -1344,13 +1348,30 @@ class Cards:
             before = self._facts(c, *self._journal(c.id))
             k = cycles.cards.allow_write(before, req.kind, caller.kind, req.to)
             names = keep(c.id, req.files)
-            e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, files=names))
+            kept = {"for": route.key} if route.key else {}
+            e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, kept, names))
             after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
-        to = f", ligne {req.to}" if req.to else ""
-        body = f"{k.label}{to} : {text}" + (f"\n{after}" if after else "")
-        told, why = self._pass.tell_handler(c, self._with_paths(c, body, names), caller)
+        body = d.line_told(k.label, req.to, text) + (f"\n{after}" if after else "")
+        told, why = self._pass.tell_asker(c, route, self._with_paths(c, body, names), caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
+
+    def _asker(self, key: str, line: int) -> d.Route:
+        """To whom the answer to the line `line` of the card's journal goes (`model.answer_route`); the handler for no line. Read before
+        the lock, the sessions and the agents read apart: the author of the line is its session's, then its assignment's."""
+        if not line:
+            return d.Route()
+        with self._lock:
+            c = self._need(key)
+            author = next((e.actor for e in self._journals.of(d.owner(c.id)) if e.id == line), None)
+        if author is None or author.kind != "session":
+            return d.Route()
+        state = self._sessions.states([author.ref]).get(author.ref)
+        if state is None or not state.owner.startswith("assignment:"):
+            return d.Route()
+        a = self._agents.get(state.owner, named=False).assignment
+        reach = {s.id for s in self._reach(c.id).sessions}
+        return d.answer_route(author.ref, reach, (a.key, a.name, a.owner, a.thread), c.board)
 
     def answer(
         self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR, closing: str = "", files: Sequence[Attachment] = ()
@@ -1485,11 +1506,39 @@ class Cards:
         """`text` with where the files kept for it are (`with_files`), for the handler to read at their paths, held as written when the card is aside."""
         return with_files(text, [str(self._media.path(c.id, n)) for n in names])
 
-    def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None) -> Told:
+    def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None, line: int = 0) -> Told:
         """A message to the card's handler, an agent the card owns, woken even archived; when it has none, it is born, if its board
-        gives one, its first session told its brief before the message. Files may go with it, and then the text may be empty."""
+        gives one, its first session told its brief before the message. Files may go with it, and then the text may be empty. With `line`,
+        the answer of that place is told again to whom asked (`_retell`), no file with it, and nothing is written to the journal."""
         self._own(key, caller)
+        if line:
+            return self._retell(key, line, text.strip(), caller, files)
         return self._tell(key, text if files else checked_text(text), caller, files)
+
+    def _retell(self, key: str, line: int, text: str, caller: Caller, files: list[Attachment] | None) -> Told:
+        """The answer at `line` of the card's journal, told again as `write` composed it (with what the line attached, and `text` after
+        it when there is one) to whom asked its question, the holder of the post now (`_asker`). Refused (`LINE`) when that line is not
+        an answer told to whom asked (it keeps no `for`: the handler's own answers are told as they were)."""
+        with self._lock:
+            c = self._need(key)
+            e = next((e for e in self._journals.of(d.owner(c.id)) if e.id == line), None)
+        if e is None or not e.data.get("for"):
+            raise invalid("LINE", f"la ligne {line} n'est pas une réponse remise à qui avait posé la question : rien à lui redire")
+        if files:
+            raise invalid("FILES", "une réponse redite ne porte pas de fichier : ceux de la ligne partent avec elle")
+        words = self._words([c], {c.board: self._cycle_for(c.board)})
+        names = [n for n in e.data.get("attached", "").split("\n") if n]
+        label = words.get((c.board, c.type), Words()).kinds.get(e.kind, e.kind)
+        body = self._with_paths(c, d.line_told(label, j.answered(e), e.text), names) + (f"\n{text}" if text else "")
+        route = self._asker(key, j.answered(e))
+        if route.kind == "assignment":
+            return self._agents.tell(AssignmentTell(name=route.name, text=body), caller)
+        if route.kind == "post" and (told := self._pass.tell_post(c, route, body, caller)):
+            return told
+        raise refused(
+            "NOT_TOLD",
+            f"la réponse de la ligne {line} n'a personne à qui être redite : son poste ne nomme plus de steward, ou il est en pause",
+        )
 
     def _tell(self, key: str, text: str, caller: Caller, files: list[Attachment] | None = None) -> Told:
         """`tell` without the text rule: `relaunch` starts a handler with nothing to add to what it is told first. A card put
@@ -2049,9 +2098,11 @@ class Cards:
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
         the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them);
         `agent`, only the cards that agent serves (`only` narrowed to what `served` says, before the query and the count)."""
-        return self._reading(board, query, only, agent)
+        return self._reading(board, query, only, agent, receipts=True)
 
-    def _reading(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "", live: bool = False) -> CardsOnBoard:
+    def _reading(
+        self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "", live: bool = False, receipts: bool = False
+    ) -> CardsOnBoard:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
         activity is `done`), read among the cards in progress without placing the ended ones, which only grow."""
         named = only is not None  # the caller's own list is never cut: the agent's filter fills `only` below, which does not make it a list
@@ -2069,7 +2120,7 @@ class Cards:
                     totals[state] = self._store.counted(board=board, state=state, query=query, ids=only)
             total = self._store.counted(board=board, query=query, ids=only)
             open_cards = self._store.open_count(board, ended)
-        placed, facts, turns, lines, _ = self._placed(board, cycles, found, capacity, halted)
+        placed, facts, turns, lines, _ = self._placed(board, cycles, found, capacity, halted, receipts)
         splits, together, mothers = self._drawn_splits(
             board, cycles, found, placed, facts, capacity, halted, ended if not live else [], query, only
         )
@@ -2176,10 +2227,11 @@ class Cards:
         return splits, together, standing
 
     def _placed(
-        self, board: str, cycles: Cycles, found: Sequence[CardEntry], capacity: int, halted: bool
+        self, board: str, cycles: Cycles, found: Sequence[CardEntry], capacity: int, halted: bool, receipts: bool = False
     ) -> tuple[dict[int, PlacedCard], dict[int, Facts], d.Turns, dict[str, d.StateLine], dict[int, str]]:
         """`found`, cards of the board, each placed with what it is doing now: its activity, what it awaits and where it may go, read
-        from the ledger alone; with their facts, the board's turns, the lines of its states and when each last spoke (`_spoke`)."""
+        from the ledger alone; with their facts, the board's turns, the lines of its states and when each last spoke (`_spoke`).
+        `receipts`: also where the answers told to whoever asked stand (`_receipts`), which reads the agents and the sessions."""
         with self._lock:
             owners = [d.owner(c.id) for c in found]
             weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed))
@@ -2188,7 +2240,6 @@ class Cards:
             titles = self._journals.last(owners, j.TITLED)
             aside = self._store.paused(c.id for c in found)
             kids = self._store.sub_states(c.id for c in found)  # their sub-cards, by parent: read once for the page
-            names = self._names(c.requester for c in found)
             kept = self._store.watched(board)
             told = self._store.told("watch", (c.id for c in found))
             staged = self._store.told("stage", (c.id for c in found))
@@ -2216,7 +2267,12 @@ class Cards:
         facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"], kids.get(c.id, ()), cycles) for c in found}
         awaited = {c.id: cycles.cards.awaited(facts[c.id]) for c in found}
         asked = {c.id: cycles.cards.waiting(facts[c.id]) for c in found}
+        asking = {w.id for c in found for w in _for_the_director(asked[c.id])}
+        names = self._names(  # the requesters' and the authors of the questions: one read
+            [*(c.requester for c in found), *(e.actor for c in found for e in weighed[f"card:{c.id}"] if e.id in asking)]
+        )
         spoke = self._spoke(found, facts, cycles) if cycles.cards.watched else {}
+        answered = self._receipts(board, cycles, found, weighed, now) if receipts else {}
         boards, learned = self._board_names([board]), self._learned(found)
         placed = {
             c.id: PlacedCard(
@@ -2254,12 +2310,81 @@ class Cards:
                     agent_names,
                 ),
                 awaited=awaited[c.id],
-                waiting=_for_the_director(asked[c.id]),
+                waiting=j.waiting(_for_the_director(asked[c.id]), weighed[f"card:{c.id}"], names),
+                answered=answered.get(c.id, []),
                 outcome=cycles.cards.outcome(c.state),
             )
             for c in found
         }
         return placed, facts, turns, lines, spoke
+
+    def _receipts(
+        self, board: str, cycles: Cycles, found: Sequence[CardEntry], weighed: Mapping[str, Sequence[Entry]], now: str
+    ) -> dict[int, builtins.list[AnswerReceipt]]:
+        """Where the answers told to whoever asked stand (`model.receipt`), for the cards in progress among `found` that hold one (a line
+        of their journal keeping its decision, `for`): the recipient is the holder of the author's post now (`_holder`), the receipt
+        read from its sessions' runs and its lines on the card. The ones whose time is over (`until`) are left out. Locks released."""
+        lines = {
+            c.id: [e for e in weighed[f"card:{c.id}"] if e.data.get("for") and e.id is not None]
+            for c in found
+            if not cycles.cards.outcome(c.state)
+        }
+        lines = {c: given for c, given in lines.items() if given}
+        if not lines:
+            return {}
+        cache: dict[str, builtins.list[AssignmentView]] = {}
+        held = {k: self._holder(k, board, cache) for k in {e.data["for"] for given in lines.values() for e in given}}
+        sessions = sorted({s for s in held.values() if s})
+        states, ran = self._sessions.states(sessions), self._sessions.runs_of(sessions)
+        names = self._names([Caller("session", s) for s in sessions])
+        out: dict[int, builtins.list[AnswerReceipt]] = {}
+        for card, given in lines.items():
+            for e in given:
+                sid = held[e.data["for"]]
+                if not sid or sid not in states:
+                    continue
+                who = Caller("session", sid)
+                read = min((at for s, _, at, _ in ran.get(sid, []) if s == sid and at >= e.at), default="")
+                after, _ = self._journals.lines(owners=[d.owner(card)], actor=who, after=e.id or 0, limit=1)
+                r = d.receipt(e.at, read, after[0].at if after else "", states[sid].live)
+                if r.until and r.until <= now:
+                    continue
+                out.setdefault(card, []).append(
+                    AnswerReceipt(
+                        line=e.id or 0,
+                        to=j.answered(e),
+                        recipient=sid,
+                        recipient_name=shown(who, names),
+                        step=r.step,
+                        at=e.at,
+                        read_at=read,
+                        resumed_at=after[0].at if after else "",
+                        said=clipped_title(after[0].text, 200) if after else "",
+                        lost_at=r.lost_at,
+                        until=r.until,
+                    )
+                )
+        return out
+
+    def _holder(self, key: str, board: str, cache: dict[str, builtins.list[AssignmentView]]) -> str:
+        """The session an answer told by the assignment `key` reaches now: the current one of the live assignment of the same post (same
+        owner, `post_of(thread)`: the rule of `relief_rank`; an agent that holds none, the same name), the newest when none is live;
+        empty when there is none. `cache`: the assignments of each owner read, by owner."""
+        owner = f"board:{board}"
+        if owner not in cache:
+            cache[owner] = self._agents.owned_by([owner])[owner].assignments
+        me = next((a for a in cache[owner] if a.key == key), None)
+        if me is None:
+            try:
+                me = self._agents.get(key, named=False).assignment
+            except DomainError:
+                return ""
+            if me.owner not in cache:
+                cache[me.owner] = self._agents.owned_by([me.owner])[me.owner].assignments
+        post = post_of(me.thread)
+        same = [a for a in cache[me.owner] if (post_of(a.thread) == post if post else a.name == me.name)]
+        best = min(same or [me], key=lambda a: (a.archived, -a.id))
+        return best.current.id if best.current else ""
 
     def _jobs(self, known: Mapping[str, int]) -> dict[int, builtins.list[Job]]:
         """The live jobs of the queue by the card they belong to, read once, with the lock released (the queue has its own reads and
@@ -2397,6 +2522,9 @@ class Cards:
         now = self._clock()  # what is due is judged as the pass judges it (`Pass.watch`): its instant passed
         keeps = {w.id for ws in keeping.values() for w in ws if not w.asks}  # kept, its stop not yet the Director's
         known = self._agents.agent_names({m.post.agent for m in declared})
+        states = self._sessions.states(  # the session each steward plays on now, read once, the lock released
+            {a.current.id for m in declared for a in theirs.get(f"stage:{m.state}" if m.state else "watch", []) if a.current}
+        )
         out = []
         for m in declared:
             key = f"stage:{m.state}" if m.state else "watch"
@@ -2451,6 +2579,7 @@ class Cards:
                     agents=agents,
                     status="off" if suspended else d.steward_status(agents),
                     off_since=off.get(key, ""),
+                    awaits=d.awaits_director(states.get(cur.id) if (cur := next((a.current for a in agents if a.current), None)) else None),
                     in_charge=sum(x.told for x in found),
                     cost_usd=round(sum(a.cost_usd for a in agents), 4),
                     held=sum(not x.told for x in found) if suspended else 0,
@@ -2632,23 +2761,33 @@ class Cards:
             with self._lock:
                 boards = self._store.boards()
         waits: builtins.list[AwaitingCard] = []
+        answers: builtins.list[AnsweredCard] = []
         for b in boards:
             try:
                 if self._boards.paused(b):
                     continue
-                on = self._reading(b, live=True)
+                on = self._reading(b, live=True, receipts=True)
             except DomainError:
                 continue
             waits += [
-                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late, why=p.activity.failure)
+                AwaitingCard(
+                    card=p.card,
+                    word=p.activity.word,
+                    since=p.activity.since,
+                    late=p.activity.late,
+                    why=p.activity.failure,
+                    waiting=p.waiting,
+                )
                 for p in _every_placed(on)
                 if d.waits_for_the_director(p.activity.word, p.activity.failure)
             ]
+            answers += [AnsweredCard(card=p.card, receipt=r) for p in _every_placed(on) for r in p.answered]
         cards = sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id))
         by_board: dict[str, builtins.list[AwaitingCard]] = {}
         for a in cards:
             by_board.setdefault(a.card.board, []).append(a)
-        return AwaitingCards(cards=cards, boards={b: _tally(b, mine) for b, mine in by_board.items()})
+        answered = sorted(answers, key=lambda a: a.receipt.at, reverse=True)
+        return AwaitingCards(cards=cards, boards={b: _tally(b, mine) for b, mine in by_board.items()}, answered=answered)
 
     def quota_queued(self) -> int:
         """How many cards not archived wait in line for the quota (ADR 0094): their handler's last run was cut by it and the card is not

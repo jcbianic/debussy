@@ -9,7 +9,7 @@ const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled:
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", brief_files: [], learns: "", learns_name: "", board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
-  activity: { ...QUIET, ...activity }, awaited, waiting, outcome: "", title_provisional: false,
+  activity: { ...QUIET, ...activity }, awaited, waiting, answered: [], outcome: "", title_provisional: false,
 });
 
 test("what a card awaits reads as its decisions' labels, and nothing when it awaits nothing", () => {
@@ -19,7 +19,7 @@ test("what a card awaits reads as its decisions' labels, and nothing when it awa
 });
 
 const LINE: PlacedCard["waiting"][number] = {
-  id: 14, kind: "question", label: "Question au Directeur", by: "director", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }],
+  id: 14, kind: "question", label: "Question au Directeur", by: "director", actor: "session-1", actor_name: "Schubert", at: "2026-11-09T11:50:00Z", text: "Une page ou deux ?", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }],
 };
 
 test("the lines that wait for the Director's answer are named after the decisions, and a card may await a line alone", () => {

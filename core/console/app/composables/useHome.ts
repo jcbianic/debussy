@@ -5,6 +5,8 @@
 // both read. The instance's upkeep keeps its last good answer when a later read fails: its failure shows only if it never read.
 import type { InjectionKey } from "vue";
 import { homeBoardOf, homeGroups, homeHealth, type HomeRead, type HomeReads } from "../utils/home";
+import type { AskReply } from "../utils/receipt";
+import type { Schemas } from "../utils/gateway.gen";
 
 const HOME: InjectionKey<HomeReads> = Symbol("home");
 
@@ -32,7 +34,26 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const relaunch = () => reads.relaunch?.();
   const relaunching = computed(() => reads.relaunching?.value ?? false);
   const refusedAt = computed(() => reads.refusedAt?.value ?? "");
-  return { cards, attention, items, groups, total, calm, health, resume, relaunch, relaunching, refusedAt };
+  // The Director's answer where the question is shown, and « Lui redire »: the card's journal and its retell (ADR 0040); a toast says what telling came to, or why not.
+  const toast = useToast();
+  const { t } = useI18n();
+  const acting = useAct();
+  const gateway = useGateway();   // with the Director's session (ADR 0027)
+  const answered = computed(() => reads.answered?.value ?? []);
+  const refused = () => toast.add({ title: t("shell.home.answers.refused"), description: acting.failure.value, color: "error" });
+  const answer = async (card: number, reply: AskReply) => {
+    let said = { told: "", why: "" };
+    if (!(await acting.run(async () => { said = await gateway<Schemas["Written"]>(`/api/cards/${card}/journal`, { method: "POST", body: reply }); }))) return refused();
+    toast.add(said.told === "held" || (!said.told && said.why) ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.sent") });
+    await reads.refresh?.();
+  };
+  const retell = async (card: number, line: number) => {
+    let said = { name: "", outcome: "", why: "" };
+    if (!(await acting.run(async () => { said = await gateway<Schemas["Told"]>(`/api/cards/${card}/journal/${line}/retell`, { method: "POST", body: {} }); }))) return refused();
+    toast.add(said.outcome === "held" ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.again", { name: said.name }) });
+    await reads.refresh?.();
+  };
+  return { cards, attention, items, groups, total, calm, health, resume, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */

@@ -7,9 +7,14 @@
 // Presenter: the groups, the reads and the clock come from the Home.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { HomeGroup, HomeRead } from "~/utils/home";
+import type { AskReply } from "~/utils/receipt";
 
-const props = withDefaults(defineProps<{ groups: readonly HomeGroup[]; items: readonly Schemas["Attention"][]; cards: HomeRead; attention: HomeRead; now: number; relaunching?: boolean; refusedAt?: string }>(), { relaunching: false, refusedAt: "" });
-const emit = defineEmits<{ relaunch: [] }>();
+const props = withDefaults(defineProps<{ groups: readonly HomeGroup[]; items: readonly Schemas["Attention"][]; cards: HomeRead; attention: HomeRead; now: number; relaunching?: boolean; refusedAt?: string; answered?: readonly Schemas["AnsweredCard"][]; answering?: boolean }>(), { relaunching: false, refusedAt: "", answered: () => [], answering: false });
+const emit = defineEmits<{ relaunch: []; reply: [card: number, reply: AskReply]; retell: [card: number, line: number] }>();
+// A card that asks with its question (`waiting`, the lines the Director can answer) draws it to be answered in place, with « voir #N » to its page; one without leads to its page as a whole.
+const questioned = (a: Schemas["AwaitingCard"]) => a.word === "asks" && a.waiting.length > 0;
+/** The answers given, minus the resumed ones past their `until` ("Tes réponses" keeps a lost answer, and a resumed one for five minutes). */
+const shown = computed(() => props.answered.filter((a) => !receiptView(a.receipt, props.now).hidden));
 const attentionTo = (a: Schemas["Attention"]) => (a.act === "open" && a.session ? sessionPath({ id: a.session }) : "/instance");
 const { t } = useI18n();
 const { lasting } = useFormat();
@@ -38,10 +43,29 @@ const attentionGo = (a: Schemas["Attention"]) => (a.act === "open" ? t("shell.ho
       </header>
       <ul class="home-list">
         <li v-for="a in g.cards" :key="a.card.id">
-          <NuxtLink :to="cardPath(a.card)" class="home-row" :data-late="a.late || undefined" :data-test="`home-card-${a.card.id}`">
+          <div v-if="questioned(a)" class="home-row home-row--asks" :data-late="a.late || undefined" :data-test="`home-card-${a.card.id}`">
+            <span class="home-row__text"><b>{{ a.card.title }}</b><span class="num">{{ t('shell.home.since', { id: a.card.id, span: lasting(cardAge(a.since, now)) }) }}</span></span>
+            <NuxtLink :to="cardPath(a.card)" class="home-row__go" data-test="home-card-see">{{ t('shell.home.answers.see', { id: a.card.id }) }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
+            <BaseQuestion v-for="w in a.waiting" :key="w.id" :line="w" :busy="answering" @reply="(r) => emit('reply', a.card.id, r)" />
+          </div>
+          <NuxtLink v-else :to="cardPath(a.card)" class="home-row" :data-late="a.late || undefined" :data-test="`home-card-${a.card.id}`">
             <span class="home-row__text"><b>{{ a.card.title }}</b><span class="num">{{ t('shell.home.since', { id: a.card.id, span: lasting(cardAge(a.since, now)) }) }}</span><span v-if="a.why" data-test="home-card-why">{{ a.why }}</span></span>
             <span class="home-row__go" data-test="home-card-gesture">{{ homeGesture(a, tongue) }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></span>
           </NuxtLink>
+        </li>
+      </ul>
+    </article>
+
+    <article v-if="shown.length" class="home-group" data-test="home-answers">
+      <header class="home-group__head">
+        <BaseMark icon="i-lucide-send" />
+        <h2>{{ t('shell.home.answers.title') }}</h2>
+        <BasePill tone="warn">{{ shown.length }}</BasePill>
+      </header>
+      <ul class="home-list">
+        <li v-for="a in shown" :key="a.receipt.line" class="home-row home-row--answer" :data-test="`home-answer-${a.card.id}`">
+          <span class="home-row__text"><b>{{ a.card.title }}</b><span class="num">{{ t('shell.home.answers.see', { id: a.card.id }) }}</span></span>
+          <BaseAnswerReceipt :receipt="a.receipt" :now="now" :busy="answering" @retell="(line) => emit('retell', a.card.id, line)" />
         </li>
       </ul>
     </article>

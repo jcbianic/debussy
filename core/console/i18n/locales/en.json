@@ -209,6 +209,22 @@
       "both": "{queued} queued · running {run}",
       "pip": "Job {id}: {times}"
     },
+    "question": {
+      "reply": "Reply",
+      "cancel": "Cancel",
+      "placeholder": "Your reply",
+      "send": "Send the reply"
+    },
+    "receipt": {
+      "label": "Reply steps",
+      "sent": "Delivered",
+      "read": "Read",
+      "resumed": "Resumed",
+      "lost": "Not received · {name}",
+      "lostTime": "5 min",
+      "retell": "Tell again",
+      "retellTitle": "Tell {name} the reply again"
+    },
     "tile": {
       "stalledTitle": "Its handler has stopped without a word for longer than the board's watch allows.",
       "stalledTold": "Reported to {keeper} at {hour}, try {n}/{tries}",
@@ -286,6 +302,14 @@
     "home": {
       "title": "Home",
       "total": "{n} to deal with",
+      "answers": {
+        "title": "Your replies",
+        "sent": "Reply sent",
+        "again": "Told again to {name}",
+        "notTold": "Reply written, not delivered",
+        "refused": "Reply refused",
+        "see": "see #{id}"
+      },
       "awaiting": "To deal with",
       "cardsFailed": "The cards that wait could not be read: what is listed here may be stale, and the absence of a card says nothing.",
       "attentionFailed": "What the instance waits for could not be read: the absence of a line says nothing.",

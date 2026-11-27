@@ -112,6 +112,12 @@
       "ask": "To ask for",
       "brief": "What is asked"
     },
+    "answer": {
+      "sent": "Reply sent",
+      "again": "Told again to {name}",
+      "notTold": "Reply written, not delivered",
+      "refused": "Reply refused"
+    },
     "fab": {
       "new": "New card",
       "board": "The card's board",
@@ -377,6 +383,8 @@
       "archivist": "Archivist of the state “{state}” ({who}): told of every card that arrives there. Open its panel.",
       "stage": "Stage Steward of the state “{state}” ({who}): told of every card that enters it{stays}. Open its panel.",
       "stays": " and stays there {after}",
+      "awaits": "{who} is waiting for you.",
+      "awaitsShort": "waiting for you",
       "archiving": "archivist",
       "after": "after {after}",
       "inCharge": "{n} in charge"

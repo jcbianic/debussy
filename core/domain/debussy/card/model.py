@@ -23,7 +23,7 @@ from __future__ import annotations
 import mimetypes
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Container, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, get_args
 
@@ -540,6 +540,23 @@ def reliefs(
     return made, hidden
 
 
+class Heard(Protocol):
+    """What a session says of whom it speaks to (`SessionState`): it waits for whoever sent it the last message it was given."""
+
+    @property
+    def awaits(self) -> bool: ...
+
+    @property
+    def heard(self) -> str: ...
+
+
+def awaits_director(session: Heard | None) -> bool:
+    """Whether a steward's current session waits for the Director: its last run ended on something said, no message is left for it, and
+    the last it was given came from him (it is not the engine's notice, which nobody answers). The fact behind the pastille of a
+    stage's mark: no card asks, nothing is counted."""
+    return session is not None and session.awaits and session.heard == "director"
+
+
 def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
     """Where a steward is, from its assignments, the newest first: `unborn` with none; `running` when a current session is held, starting
     or running, or has a tree at work; else `failed` when the newest one's session failed or was lost; else `idle`."""
@@ -996,10 +1013,69 @@ def staged(
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
-        title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {named or board}"
-        steward = Steward(board, steward_name(board, c.state), title, o, f"stage:{c.state}")
-        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
+        out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), stage_steward(board, c.state, o, named), o.archiving))
     return out
+
+
+def stage_steward(board: str, state: str, o: Posting, named: str = "") -> Steward:
+    """The steward of a state of `board` as `o` posts it (the stage steward, or the archivist of a final state): its name, its title and
+    its thread. What `staged` tells and what an answer to a question it asked is told to (`answer_route`)."""
+    title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {state} du board {named or board}"
+    return Steward(board, steward_name(board, state), title, o, f"stage:{state}")
+
+
+@dataclass(frozen=True)
+class Route:
+    """To whom an answer is told: `kind` `handler` (the card's), `post` (the stage steward of `state`, whoever holds it) or `assignment`
+    (`name`, an agent that holds no stage post). `key`: the author's assignment, empty for the handler (what the answer line keeps as `for`)."""
+
+    kind: Literal["handler", "post", "assignment"] = "handler"
+    state: str = ""
+    name: str = ""
+    key: str = ""
+
+
+def answer_route(session: str, reach: Collection[str], held: tuple[str, str, str, str] | None, board: str) -> Route:
+    """To whom the answer to a line written by `session` goes (an answer is told to whom asked): to the stage steward's post when the
+    author holds one of `board` (`stage:<state>`), to its assignment when it holds another, and to the handler when the author is in its
+    reach (`reach`: the sessions of the handler and its delegations) or is not known (`held` None: key, name, owner and thread of its
+    assignment)."""
+    if held is None or session in reach:
+        return Route()
+    key, name, owner, thread = held
+    if owner == f"board:{board}" and thread.startswith("stage:"):
+        return Route("post", thread.removeprefix("stage:"), name, key)
+    return Route("assignment", "", name, key)
+
+
+def line_told(label: str, to: int, text: str) -> str:
+    """What a line written to a card's journal says to whoever it is told to: its kind's `label`, the place it answers (`to`, 0: none),
+    and its `text`. What `Cards.write` composes, and what an answer not received is told again as."""
+    return f"{label}{f', ligne {to}' if to else ''} : {text}"
+
+
+RECEIPT_S = 300
+"""How long an answer waits to be taken up before the Director is told it was not received, and how long a receipt stays once it was."""
+
+
+@dataclass(frozen=True)
+class Receipt:
+    """Where an answer stands: `step` (`sent`, `read`, `resumed`), when it is lost (`lost_at`, empty when it cannot be) and until when its
+    receipt is shown after the resumption (`until`, empty before it)."""
+
+    step: Literal["sent", "read", "resumed"]
+    lost_at: str = ""
+    until: str = ""
+
+
+def receipt(at: str, read_at: str, resumed_at: str, running: bool) -> Receipt:
+    """The receipt of the answer given at `at` to a recipient: `sent` once it is written and routed, `read` when a run of the recipient
+    started at `read_at` (at or after `at`; empty: none did), `resumed` when the recipient wrote on the card at `resumed_at`. An answer
+    is lost `RECEIPT_S` after it was given, unless it was resumed or the recipient is in a run (it may be reading it); a resumed one is
+    shown `RECEIPT_S` more."""
+    if resumed_at:
+        return Receipt("resumed", "", shifted(resumed_at, RECEIPT_S))
+    return Receipt("read" if read_at else "sent", "" if running else shifted(at, RECEIPT_S))
 
 
 def relief_rank(agents: Sequence[Any], key: str) -> int:
