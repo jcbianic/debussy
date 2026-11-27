@@ -25,7 +25,7 @@ doesn't. Two guards and no list of exceptions (`test_the_core_runs_git_only_in_i
     core/domain/debussy/cycle/          the module Cycle, beside Agent, below Board and Card (ADR 0065): a board's rules, pure, in its file's words
     core/domain/debussy/library/        the module Library, between Agent and Session, so it may use Git (ADR 0093): what an instance pulls from a repository
     core/domain/debussy/board/          the Board brick, above Agent (ADR 0017, 0065): a board's file (`boards/<id>.toml`), its steward; names no Session, no Git
-    core/domain/debussy/card/           the Card brick, above Board (ADR 0014, 0017): a piece of work to deliver: its board, its state (a word), its journal
+    core/domain/debussy/card/           the Card brick, above Board (ADR 0014, 0017, 0101): a piece of work to deliver: its board, its state (a word), its journal
     core/domain/debussy/queue/          the Queue brick, beside Session and Host (ADR 0052): the line of the long commands sessions ask to run, a job each; names no brick
     core/domain/debussy/host/           the Host brick, beside Session (ADR 0019): the machine's measures now and their history; names no brick
     core/domain/debussy/artifact/       the module Artefact, beside Session (ADR 0060; not a brick: it names none): what may be deposited on an opaque owner, in which form
