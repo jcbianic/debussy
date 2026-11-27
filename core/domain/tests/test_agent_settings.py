@@ -1,4 +1,4 @@
-"""An agent's settings page (card 196): the harness it runs on is read from its file, absent meaning Claude Code (ADR 0090, D5)."""
+"""An agent's settings page: the harness it runs on is read from its file, absent meaning Claude Code (ADR 0090, D5)."""
 
 import pytest
 

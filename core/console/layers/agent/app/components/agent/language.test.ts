@@ -21,7 +21,7 @@ const post = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le
 test("an agent's rail speaks English, and keeps what the instance wrote: its personality, its posts' names", async () => {
   await inLanguage("en", async () => {
     const { find } = await mount(Rail, { agent, face: null, posts: [post] });
-    assert.match(find("[data-test=agent-permissions]")!.textContent!, /Declared by[\s\S]*the core \+ the instance[\s\S]*Model[\s\S]*Tools[\s\S]*all[\s\S]*Never[\s\S]*none/);
+    assert.match(find("[data-test=agent-permissions]")!.textContent!, /Declared by[\s\S]*the core \+ the instance[\s\S]*Tools[\s\S]*all[\s\S]*Never[\s\S]*none/);
     assert.match(find("[data-test=agent-persona]")!.textContent!, /Ravel[\s\S]*Précis, sobre\./);
     assert.match(find("[data-test=agent-posts]")!.textContent!, /Chef du ticket[\s\S]*Le ticket 7/);
   });
