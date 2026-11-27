@@ -3111,7 +3111,7 @@ test("an icon sent from the page and a definition changed are announced, and the
     return { w: c.width, h: c.height, fit: c.objectFit, radius: c.borderRadius, overflow: getComputedStyle(img.parentElement).overflow };
   });
   assert.deepEqual(disc, { w: "42px", h: "42px", fit: "cover", radius: "50%", overflow: "visible" });
-  assert.equal(await page.title(), "Instance · Démo II");
+  assert.match(await page.title(), /^(\(\d+\) )?Instance · Démo II$/);   // « (n) » before it when something waits for the Director
   const favicon = await page.locator("link[rel=icon]").getAttribute("href");   // the favicon, drawn from the icon
   assert.match(favicon, /^\/api\/instance\/favicon\?/);
   const drawn = await page.request.get(`${BASE}${favicon}`);
@@ -3420,7 +3420,7 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   await page.goto(`${BASE}/agents`);
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
   assert.deepEqual(ids, ["board-steward", "card-handler", "instance-steward"]);
-  assert.match(await page.title(), /^Agents · Démo/);   // the instance may have been renamed by a test above
+  assert.match(await page.title(), /^(\(\d+\) )?Agents · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
   await page.click("[data-test=agent-row] a:has-text('board-steward')");
   await page.waitForURL(/\/agents\/board-steward$/);
@@ -5968,7 +5968,7 @@ test("the reader chooses their language in Apparence: no reload, it survives a r
   await p.locator("[data-test=tab-Cards]").waitFor();   // the tabs, the palette's text and the title follow, at once
   assert.equal(await lang(p), "en");
   assert.equal(await p.evaluate(() => window.__same), true, "the page was not reloaded");
-  assert.match(await p.title(), /^Sessions · Observability · Démo/);   // an earlier test renames the instance « Démo II »: the title's language is what is checked
+  assert.match(await p.title(), /^(\(\d+\) )?Sessions · Observability · Démo/);   // an earlier test renames the instance « Démo II »: the title's language is what is checked
   assert.ok((await mine.cookies()).some((c) => c.name === "debussy-lang-demo" && c.value === "en"));
   await p.reload();
   await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
@@ -6268,7 +6268,7 @@ test("the home band counts what awaits the Director, and is calm, a tick that sa
     assert.equal(await page.locator("[data-test=home-band]").getAttribute("data-calm"), "");
   } else {
     assert.equal(await page.locator("[data-test=home-band]").getAttribute("data-calm"), null);
-    assert.equal(await hand.locator(".band__n").innerText(), String(awaiting.cards.length));
+    assert.ok(Number(await hand.locator(".band__n").innerText()) >= awaiting.cards.length, "the hand counts the cards that await, and the threads at the Director's hand with them");
   }
   await hand.click();
   assert.equal(await hand.getAttribute("aria-pressed"), "true");   // a counter is a filter: pressed, and pressed again lets go
@@ -6335,7 +6335,7 @@ test("the menu of a thread closes a conversation as done: it leaves « Tout » f
   await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
   await page.goto(BASE);
   const row = page.locator("[data-test=thread]", { hasText: "Un fil à clore." });
-  await row.locator("[data-test=thread-open]").waitFor({ timeout: 30000 });
+  await page.locator("[data-test=thread][data-state=director]", { hasText: "Un fil à clore." }).waitFor({ timeout: 30000 });   // the run ended: a conversation that works is refused its closing (WORKING)
   await row.locator("[data-test=thread-menu]").click();
   await page.locator("[role=menuitem][data-act=close-done]").click();
   await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).waitFor({ timeout: 30000 });
