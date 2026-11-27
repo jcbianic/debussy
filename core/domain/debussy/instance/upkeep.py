@@ -67,12 +67,13 @@ from debussy.agent import (
     Unfilled,
     agent_fiche,
 )
-from debussy.board import Boards, Synced, read_post
+from debussy.board import BoardConversation, Boards, Synced, read_post
 from debussy.cycle import Post
 from debussy.ids import Ids
 from debussy.instance import rekey
 from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.text import clipped_title, opening_title
@@ -107,6 +108,27 @@ class UpkeepState(View):
     ledger: int = 0  # the schema version of the ledger's file now (`Runtime.about`); another Debussy may have migrated it
     reads: int = 0  # the schema version this code reads up to
     attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
+
+
+WINDOW_DAYS = 7  # a closed conversation stays in `conversations` this long after its closing
+
+
+class Conversation(View):
+    """A conversation of the instance as a person finds it (`Upkeep.conversations`): its `kind` (`talk`: the Director's with an agent;
+    `steward` and `recruit`: a working board's with its steward and with one of its recruits; `instance`: a subject of the Instance
+    Steward; `about`: its discussion about an agent), the board it is held at (`board`, `board_name`; empty off a board), the agent a
+    discussion is about (`about`, `about_name`) and the assignment, whose `hand` says whose turn it is."""
+
+    kind: Literal["talk", "steward", "recruit", "instance", "about"]
+    board: str = ""
+    board_name: str = ""
+    about: str = ""
+    about_name: str = ""
+    assignment: AssignmentView
+
+
+class Conversations(View):
+    conversations: list[Conversation] = Field(default_factory=list)
 
 
 class Rekeyed(View):
@@ -205,6 +227,10 @@ Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses
     return f"{told}\n\n{OWN_BOARD.format(board=own)}" if own else told
 
 
+def _at_board(c: BoardConversation) -> Conversation:
+    return Conversation(kind=c.kind, board=c.board, board_name=c.board_name, assignment=c.assignment)
+
+
 class Upkeep:
     def __init__(
         self,
@@ -220,16 +246,34 @@ class Upkeep:
         queue_held: Callable[[], str] = lambda: "",
         closed: Callable[[], Closed | None] = lambda: None,
         quota_queued: Callable[[], int] = lambda: 0,
+        clock: Callable[[], str] = now,
     ):
         """`runtime`: the Debussy that runs here, asked to restart and to update; `folder`: its folder, where the instance's state is
         kept."""
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
         self._folder, self._queue_held, self._boards, self._ids = folder, queue_held, boards, ids
-        self._closed, self._quota_queued = closed, quota_queued
+        self._closed, self._quota_queued, self._clock = closed, quota_queued, clock
 
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts with no file in the instance, each with its template to pull (what the attention says)."""
         return self._agents.unfilled()
+
+    def conversations(self) -> Conversations:
+        """The conversations the Director may take up, in one read from the ledger and the agents' names alone: theirs with any agent
+        (`talk`), the working boards' (`Boards.conversations`) and the Instance Steward's own subjects and discussions, its commits left
+        out (they are the steward's, never the Director's to answer). Open ones, and those closed for less than `WINDOW_DAYS`: a
+        conversation closed is dated by its `hand.since`. Newest first within each kind, no other order is told."""
+        talks = [
+            Conversation(kind="talk", assignment=a)
+            for a in self._agents.list(owner="director", archived=None, named=False).assignments
+            if a.thread == "talk"
+        ]
+        boards = [_at_board(c) for c in self._boards.conversations()] if self._boards is not None else []
+        found = [*talks, *boards, *self._own()]
+        today = self._clock()
+        recent = [c for c in found if not c.assignment.archived or seconds(c.assignment.hand.since, today) < WINDOW_DAYS * 86400]
+        names = self._agents.agent_names({c.about for c in recent if c.about})
+        return Conversations(conversations=[c.model_copy(update={"about_name": names[c.about]}) if c.about else c for c in recent])
 
     def avatars(self) -> list[AvatarView]:
         """The avatars pulled whose image changed in their library (what the attention says, one line each)."""
@@ -505,6 +549,23 @@ class Upkeep:
             return []
         steward = self._agents.owned(f"instance:{self._instance.id}").assignment(name=STEWARD)
         return [a.key for a in self._agents.list(owner=steward.key, archived=None, named=False).assignments] if steward is not None else []
+
+    def _own(self) -> list[Conversation]:
+        """The conversations of the Instance Steward: `about:<agent>` its discussions, any other its subjects (those born before the
+        threads too), `commit:<agent>` none."""
+        if self._instance is None:
+            return []
+        steward = self._agents.owned(f"instance:{self._instance.id}").assignment(name=STEWARD)
+        if steward is None:
+            return []
+        owned = self._agents.list(owner=steward.key, archived=None, named=False).assignments
+        return [
+            Conversation(kind="about", about=a.thread.removeprefix("about:"), assignment=a)
+            if a.thread.startswith("about:")
+            else Conversation(kind="instance", assignment=a)
+            for a in owned
+            if not a.thread.startswith("commit:")
+        ]
 
     def _is_instance_session(self, ref: str) -> bool:
         try:

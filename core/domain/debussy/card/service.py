@@ -130,6 +130,8 @@ from debussy.card.views import (
     AwaitingBoard,
     AwaitingCard,
     AwaitingCards,
+    BoardLine,
+    BoardLines,
     BoardStats,
     BoardStays,
     Branch,
@@ -2911,6 +2913,43 @@ class Cards:
         for board, state, n in rows:
             boards.setdefault(board, {})[state] = n
         return CardCounts(boards=boards, awaiting={b: t.total for b, t in self.awaiting().boards.items()})
+
+    def lines(self) -> BoardLines:
+        """Each working board on one line (`BoardLine`), by board id (the console orders them as it orders its boards): a post's board and the instance's own
+        have none (their requests and learnings are threads of the Home). Its figures are each board's own reading of its cards in
+        progress, so `awaiting` is what `awaiting` counts, plus the cards that reached a success state within `st.WEEK`. A board that no
+        longer reads says why and counts nothing. Cheap, from the ledger alone: the console polls it."""
+        now = self._clock()
+        found = []
+        for b in self._boards.working():
+            if b.problem:
+                found.append(BoardLine(board=b.id, board_name=b.name, problem=b.problem))
+                continue
+            try:
+                on = self._reading(b.id, live=True)
+                cycles = self._cycle_for(b.id)
+            except DomainError as e:  # went unreadable between the listing and the reading
+                found.append(BoardLine(board=b.id, board_name=b.name, problem=e.why))
+                continue
+            doing = st.count(
+                [(p.activity.word, d.waits_for_the_director(p.activity.word, p.activity.failure)) for p in _every_placed(on)], b.paused
+            )
+            won = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id) == "success"]
+            with self._lock:
+                delivered = self._store.delivered_since(b.id, won, shifted(now, -st.WEEK))
+            found.append(
+                BoardLine(
+                    board=b.id,
+                    board_name=b.name,
+                    awaiting=doing.awaiting,
+                    running=doing.running,
+                    queued=doing.queued,
+                    failed=doing.failed,
+                    delivered_7d=delivered,
+                    paused=b.paused,
+                )
+            )
+        return BoardLines(boards=found)
 
     def awaiting(self, board: str = "") -> AwaitingCards:
         """The cards not archived that wait for the Director (`d.waits_for_the_director`), on every board that has some, or on `board`

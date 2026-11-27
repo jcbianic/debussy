@@ -20,6 +20,7 @@ another brick, an extension):
     boards.dismiss("livraison", "ravel")         # out of its `recruits`; refused for a holder
     boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0079): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own
     boards.talk("livraison", "ravel", "Où en est-on ?", DIRECTOR)   # the Director's conversation with a recruit, held at the board and read-only (card 42); boards.talks("livraison", "ravel") says them, and how it is held to read
+    boards.conversations()                       # (`BoardConversation`) the conversations with the steward and the recruits of every working board, from the ledger alone: the Home's (card 205)
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its steward, started on the first message; the journal keeps it
@@ -127,6 +128,7 @@ from debussy.board.store import (
 from debussy.board.views import (
     CAPACITY_MAX,
     ApplyPreset,
+    BoardConversation,
     BoardCreated,
     BoardDetail,
     BoardLimits,
@@ -245,6 +247,7 @@ __all__ = [
     "STEWARD_ROLE",
     "THREADS",
     "ApplyPreset",
+    "BoardConversation",
     "BoardCreated",
     "BoardDetail",
     "BoardFiles",

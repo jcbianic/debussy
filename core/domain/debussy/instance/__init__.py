@@ -15,6 +15,8 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # old id archived, the runtime's folders renamed, `rekey.md` written (`Upkeep.rekey`)
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)
+    keeper.conversations()                    # the conversations the Director may take up in one read (`Conversations`): theirs with an agent, the working
+                                              # boards', the steward's subjects and discussions (not its commits); the open ones and those closed for under 7 days
     keeper.palettes(); keeper.preview_palette(word, source); keeper.pull_palette(word, source, version)
                                               # the kind `palette` of the library (ADR 0093, D3): the palettes pulled and offered, a screen written
                                               # nowhere, and the file copied under `palettes/<word>.toml`; the Director's alone
@@ -64,7 +66,8 @@ from debussy.instance.scaffold import init as _init
 from debussy.instance.service import About, Keeper, chosen_shortcuts
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
-from debussy.instance.upkeep import FUNCTIONS, Reloaded, Upkeep, UpkeepState
+from debussy.instance.upkeep import FUNCTIONS, Conversations, Reloaded, Upkeep, UpkeepState
+from debussy.kernel.clock import now
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -86,6 +89,7 @@ def wire(
     closed: Callable[[], Closed | None] = lambda: None,
     quota_queued: Callable[[], int] = lambda: 0,
     extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
+    clock: Callable[[], str] = now,
 ) -> Keeper:
     """The instance's module on the settings (its definition), the instance's sessions and assignments, and the runtime that runs it
     here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `closed`: the quota's, closed or not, which `build.py` reads from Account for it; `quota_queued`: how many cards wait in line for it, which `build.py` reads from Card for it; `boards`: the boards, which `reload` syncs (the instance's page
@@ -103,6 +107,7 @@ def wire(
         queue_held=queue_held,
         closed=closed,
         quota_queued=quota_queued,
+        clock=clock,
     )
     return Keeper(
         settings.instance,
@@ -139,6 +144,7 @@ __all__ = [
     "FUNCTIONS",
     "About",
     "ConsoleCommand",
+    "Conversations",
     "Created",
     "Keeper",
     "PaletteView",

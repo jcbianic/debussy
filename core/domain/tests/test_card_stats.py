@@ -2,11 +2,15 @@
 finished card, the median time to deliver and the failure rate over 30 d, and the count of cards delivered, failed and under way.
 Through the interface, on an in-memory ledger, the clock held still by the test."""
 
+from typing import Any
+
 import pytest
 
-from debussy.card import BoardStats, NewCard
+from debussy.board import SetCapacity, SetPause
+from debussy.card import BoardLines, BoardStats, NewCard, Write
+from debussy.kernel.caller import Caller
 from debussy.kernel.views import View
-from debussy.session import SetCeilings, Start, Tell
+from debussy.session import LaunchTerms, SetCeilings, Start, Tell
 
 STATS = """
 [board]
@@ -166,3 +170,104 @@ def test_the_queries_of_stats_do_not_depend_on_the_sessions_nor_on_their_depth(w
             above = f"s{n}-{d}"
             sub(world, f"m{n}-{d}", f"card-{c}", 1.0)
     assert queries() == few
+
+
+# ---- every working board on one line (card 205, T2)
+
+LINES = STATS.replace(
+    "[[states]]",
+    """[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"
+
+[[states]]""",
+    1,
+).replace('"Chiffres"', '"Lignes"')
+SELF = '[board]\nname = "Soi"\nself = true\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[states]]\nid = "framing"\n[[states]]\nid = "done"\nend = "success"\n'
+POSTE = '[board]\nmodel = "poste"\nname = "Courrier"\n'
+FREE = Caller("session", "id-0099")  # a session no card owns
+
+
+def lines(w, now=NOW) -> dict[str, Any]:
+    w.at = now
+    found: BoardLines = w.cards.lines()
+    return {b.board: b for b in found.boards}
+
+
+def make(w, title="Une carte", board="lines") -> int:
+    n: int = w.cards.create(NewCard(title=title, board=board)).id
+    return n
+
+
+def test_a_board_with_no_card_has_a_line_of_zeros_and_each_card_is_counted_by_what_it_is_doing(world):
+    world.define("lines", LINES)
+    assert lines(world)["lines"].model_dump() == {
+        "board": "lines",
+        "board_name": "Lignes",
+        "awaiting": 0,
+        "running": 0,
+        "queued": 0,
+        "failed": 0,
+        "delivered_7d": 0,
+        "paused": False,
+        "problem": "",
+    }
+    running = make(world)  # its handler works
+    asks = make(world)
+    world.cards.write(str(asks), Write(kind="question", text="Une page ou deux ?"), FREE)
+    failed = make(world)
+    world.agent.finish(world.sessions.get(f"card-{failed}").runs[-1].id, rc=1, error=True)
+    world.sessions.sweep()
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash", "Read"))
+    tool = make(world)  # stopped for a tool it lacks: it waits for the Director, so it is not counted failed
+    world.agent.init(world.sessions.get(f"card-{tool}").runs[-1].id, mode="bypassPermissions", model="opus", tools=("Read",))
+    world.sessions.sweep()
+    world.boards.set_capacity("lines", SetCapacity(value=1))
+    queued = make(world)
+    ended = make(world)
+    world.cards.set_state(str(ended), "done")
+    line = lines(world)["lines"]
+    assert (line.awaiting, line.running, line.queued, line.failed) == (2, 1, 1, 1)
+    assert line.awaiting == world.cards.awaiting().boards["lines"].total
+    assert {running, asks, failed, tool, queued, ended} and line.delivered_7d == 1
+
+
+def test_a_card_is_delivered_for_seven_days_after_it_reached_a_success_state_archived_or_not(world):
+    world.define("lines", LINES)
+    inside, outside, failed = (make(world) for _ in range(3))
+    world.at = "2026-11-13T11:00:00Z"  # 7 d 1 h before now
+    world.cards.set_state(str(outside), "done")
+    world.at = "2026-11-13T13:00:00Z"  # 6 d 23 h before now
+    world.cards.set_state(str(inside), "done")
+    world.cards.set_state(str(failed), "dropped")
+    world.cards.archive(str(inside))
+    assert lines(world)["lines"].delivered_7d == 1
+
+
+def test_a_paused_board_says_so(world):
+    world.define("lines", LINES)
+    make(world)
+    world.boards.set_pause("lines", SetPause(paused=True))
+    assert lines(world)["lines"].paused is True
+
+
+def test_the_self_board_and_a_post_s_board_have_no_line(world):
+    world.define("lines", LINES)
+    world.define("soi", SELF)
+    world.define("courrier", POSTE)
+    assert list(lines(world)) == ["lines"]
+
+
+def test_a_board_whose_definition_no_longer_reads_says_why_and_counts_nothing(world):
+    world.define("lines", LINES)
+    make(world)
+    world.outdate("lines", LINES + '[[decisions]]\nid = "go"\n')
+    line = lines(world)["lines"]
+    assert line.problem and (line.awaiting, line.running, line.queued, line.failed, line.delivered_7d) == (0, 0, 0, 0, 0)

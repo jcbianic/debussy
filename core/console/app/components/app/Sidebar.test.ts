@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
+import { HOME_NAV } from "../../utils/nav.ts";
 import Sidebar from "./Sidebar.vue";
 
 const props = (brand: Brand, o: Record<string, unknown> = {}) => ({ sections: [], brand, path: "/", collapsed: false, narrow: false, open: false, ...o });
@@ -104,4 +105,11 @@ test("wide, a link closes nothing; nor does a modified click, a button, or a cli
   click(find("[data-test=nav-b-resume]"));
   assert.equal(emitted.close, undefined);
   assert.deepEqual(emitted.resume, [["b"]]);
+});
+
+test("the Home's link wears the hand as a warn badge, which a screen reader hears in words", async () => {
+  const sections = [{ id: "home", items: [{ ...HOME_NAV, label: "Accueil", badge: 3, badgeTone: "warn", badgeLabel: "3 à traiter" }] }];
+  const { find } = await mount(Sidebar, props({ name: "Démo", logo: null, by: "Debussy" }, { sections }));
+  assert.equal(find("[data-test=nav-home-badge]")!.getAttribute("data-tone"), "warn");
+  assert.equal(find("[data-test=nav-home-badge]")!.textContent, "33 à traiter", "the figure, then its words for a screen reader");
 });

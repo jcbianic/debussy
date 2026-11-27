@@ -637,6 +637,26 @@ class Unloaded(View):
     problem: str
 
 
+class WorkingBoard(View):
+    """A board that does work, as the ledger keeps it and nothing else (`Boards.working`): its id and name, whether it is paused, and
+    why its definition no longer reads (empty: it does)."""
+
+    id: str
+    name: str
+    paused: bool = False
+    problem: str = ""
+
+
+class BoardConversation(View):
+    """A conversation of a working board, as `Boards.conversations` gives it: with the board's steward (`steward`) or with one of its
+    recruits (`recruit`), the board's id and name, and the assignment, whose `hand` says whose turn it is."""
+
+    kind: Literal["steward", "recruit"]
+    board: str
+    board_name: str
+    assignment: AssignmentView
+
+
 class Pending(View):
     """A board being created: its Board Steward writing its file, until the pass registers it."""
 

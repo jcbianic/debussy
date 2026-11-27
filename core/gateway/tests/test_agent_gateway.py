@@ -771,3 +771,10 @@ def test_patch_switches_the_harness_and_says_409_harness_while_vibe_cannot_launc
     ok = client.patch("/agents/lead", json={"harness": "vibe"})
     assert ok.status_code == 200 and [k["key"] for k in ok.json()["dropped"]] == ["model", "effort"]
     assert (folder / "lead.toml").read_text() == 'harness = "vibe"\n'
+
+
+def test_an_assignment_says_whose_turn_it_is_and_what_its_session_heard_said_and_when_it_was_archived(world, client):
+    world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    got = client.get("/assignments", params={"owner": "ticket:7"}).json()["assignments"][0]
+    assert got["hand"]["who"] == "agent" and got["hand"]["since"]
+    assert (got["current"]["heard"], got["current"]["said"], got["current"]["archived_at"]) == ("director", "", None)

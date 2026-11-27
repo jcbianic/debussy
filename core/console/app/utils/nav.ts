@@ -19,6 +19,12 @@ export interface NavSection { id: string; label?: string; items: NavItem[] }
  * `go = "g h"` key of the instance's `[shortcuts]` could not live beside a `[shortcuts.go]` table, ADR 0031 D5): `go.home`. */
 export const HOME_NAV: NavItem = { id: "home", to: "/", match: "/", label: "Accueil", icon: "i-lucide-house", command: "go.home", keys: ["g h"] };
 
+/** The home's entry with what awaits the Director as its badge (warn, said in words to a screen reader), the same figure as the band's hand and the tab's title; none at 0 or while it is not read (null). */
+export function homeEntry(hand: number | null, { t }: Tongue): NavItem {
+  const label = t("shell.home.title");
+  return hand ? { ...HOME_NAV, label, badge: hand, badgeTone: "warn", badgeLabel: t("shell.home.total", { n: hand }) } : { ...HOME_NAV, label };
+}
+
 /** Every entry of the sections as one list, in the sidebar's order: what the keymap and the palette go through. */
 export const navItems = (sections: readonly NavSection[]): NavItem[] => sections.flatMap((s) => s.items);
 

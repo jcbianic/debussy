@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
-import { homeBoardOf, homeGesture, homeGroups, homeHealth } from "./home.ts";
+import { readFileSync } from "node:fs";
+import { homeBand, homeBoardLines, homeGesture, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -102,14 +103,6 @@ test("each part leads to the tab of Observabilité that watches it", () => {
   assert.deepEqual(read().parts.map((p) => p.to), ["/observability/sessions", "/observability/host", "/observability/quota", "/observability/queue"]);
 });
 
-test("the board of a path is the one it opens, or none", () => {
-  assert.equal(homeBoardOf("/boards/debussy"), "debussy");
-  assert.equal(homeBoardOf("/boards/debussy/cards/12?vue=x"), "debussy");
-  assert.equal(homeBoardOf("/boards/a%20b"), "a b");
-  assert.equal(homeBoardOf("/instance/boards/debussy"), "");
-  assert.equal(homeBoardOf("/"), "");
-});
-
 test("in English, the light and its parts speak English", () => {
   const en = tongueOf("en");
   assert.equal(homeGesture({ word: "asks" }, en), "Answer");
@@ -118,4 +111,228 @@ test("in English, the light and its parts speak English", () => {
   const h = homeHealth({ capacity: { running: 3, cap: 3, waiting: 2, paused: false, budget_held: false } as never, host: host("ok"), quota: quota("bad"), held: false } as never, en);
   assert.equal(h.headline, "It is stuck: quota, quota reached.");
   assert.equal(h.parts[0]!.said, "3/3 running, 2 waiting");
+});
+
+const line = (id: string, o: Record<string, unknown> = {}) => ({ board: id, board_name: id.toUpperCase(), awaiting: 0, running: 0, queued: 0, failed: 0, delivered_7d: 0, paused: false, problem: "", ...o }) as never;
+
+test("the lines are joined to the look of their board and ordered as the list of boards is, a board the list lacks last", () => {
+  const lines = homeBoardLines([line("ghost"), line("site"), line("debussy")], boards, []);
+  assert.deepEqual(lines.map((l) => l.board.id), ["debussy", "site", "ghost"]);
+  assert.deepEqual([lines[0]!.board.color, lines[0]!.board.icon, lines[2]!.board.name], ["violet", "rocket", "GHOST"]);
+});
+
+test("a line carries the cards of its board that wait, the longest wait first, and none of another board's", () => {
+  const [d] = homeBoardLines([line("debussy", { awaiting: 2 })], boards, [wait(1, "debussy", "2026-11-17T10:00:00Z"), wait(2, "site", "2026-11-10T10:00:00Z"), wait(3, "debussy", "2026-11-15T10:00:00Z")]);
+  assert.deepEqual(d!.cards.map((a) => a.card.id), [3, 1]);
+});
+
+// The band: the Director's hand, what runs, waits and failed, the quota's gauge, and whether all is calm.
+const band = (o: Record<string, unknown> = {}) => homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: false, quota: { level: "ok", reading: { windows: [{ used: 0.62, reset: false }] } } as never, ...o }, FR_TONGUE);
+
+test("the four counters are the hand, what runs, what waits and what failed, each with its tone: a zero has none, the hand is human, a failure bad", () => {
+  const b = band({ hand: 3, agent: 2, queued: 1, failed: 4 });
+  assert.deepEqual(b.counts.map((c) => [c.key, c.n, c.tone, c.zero]), [["hand", 3, "human", false], ["agent", 2, "", false], ["queued", 1, "", false], ["failed", 4, "bad", false]]);
+  assert.deepEqual(band().counts.map((c) => [c.n, c.tone, c.zero]), [[0, "", true], [0, "", true], [0, "", true], [0, "", true]]);
+});
+
+test("calm turns the hand into a tick that says nothing awaits, in the ok tone and with no zero mark", () => {
+  const [hand] = band({ calm: true }).counts;
+  assert.deepEqual([hand!.tone, hand!.zero, hand!.said], ["ok", false, "Rien ne t'attend"]);
+  assert.equal(band({ calm: true }).calm, true);
+  assert.equal(band({ hand: 1 }).counts[0]!.said, "À toi");
+});
+
+test("while the reads are not done the counters have no figure, never a zero", () => {
+  const b = band({ loading: true });
+  assert.deepEqual(b.counts.map((c) => c.n), [null, null, null, null]);
+  assert.equal(b.counts.some((c) => c.zero), false);
+  assert.equal(b.calm, false);
+});
+
+test("the quota gauge takes the level the brick judged and the most used window that did not start again", () => {
+  const q = band({ quota: { level: "warn", reading: { windows: [{ used: 0.4, reset: false }, { used: 0.91, reset: false }, { used: 0.99, reset: true }] } } }).quota;
+  assert.deepEqual([q.state, q.level, q.pct, q.said], ["ok", "warn", 91, "91 %"]);
+});
+
+test("a quota never measured says so and draws no gauge: neutral, or no reading, or only windows that started again", () => {
+  assert.deepEqual([band({ quota: { level: "neutral", reading: null } }).quota.state, band({ quota: { level: "neutral", reading: null } }).quota.said], ["none", "pas encore mesuré"]);
+  assert.equal(band({ quota: { level: "ok", reading: null } }).quota.state, "none");
+  assert.equal(band({ quota: { level: "ok", reading: { windows: [{ used: 0.5, reset: true }] } } }).quota.state, "none");
+});
+
+test("a quota that could not be read says unreadable, and one not read yet says nothing yet", () => {
+  assert.deepEqual([band({ quota: null }).quota.state, band({ quota: null }).quota.said], ["unreadable", "lecture impossible"]);
+  assert.deepEqual([band({ quota: undefined }).quota.state, band({ quota: undefined }).quota.said], ["loading", "–"]);
+});
+
+test("the light leads to the tab of its worst part", () => {
+  const h = homeHealth({ capacity: { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false } as never, host: { level: "bad" } as never, quota: { level: "ok" } as never, held: "" }, FR_TONGUE);
+  assert.equal(h.to, "/observability/host");
+});
+
+test("in English, the band speaks English", () => {
+  const b = homeBand({ loading: false, hand: 0, agent: 0, queued: 0, failed: 0, calm: true, quota: null }, tongueOf("en"));
+  assert.equal(b.counts[0]!.said, "Nothing awaits you");
+  assert.equal(b.quota.said, "cannot be read");
+});
+
+test("the Home says « tu » everywhere: no « vous », « votre » or « vos » in its French", () => {
+  const fr = JSON.parse(readFileSync(new URL("../../i18n/locales/fr.json", import.meta.url), "utf8")) as { shell: { home: unknown } };
+  const said = JSON.stringify(fr.shell.home);
+  assert.doesNotMatch(said, /\b(vous|votre|vos)\b/i);
+});
+
+// The threads (card 205, T4b): a conversation of the instance as a row, its type by its kind, its state by `hand.who`, its age by `hand.since`.
+const TNOW = Date.parse("2026-11-27T12:00:00Z");
+const ago = (minutes: number) => new Date(TNOW - minutes * 60_000).toISOString();
+const conv = (key: string, kind: string, who: string, minutes: number, o: Record<string, unknown> = {}) =>
+  ({ kind, board: "", board_name: "", about: "", about_name: "", assignment: { key, name: key, title: `Titre ${key}`, label: `Agent · ${key}`, role_name: "Agent", current: { id: `s-${key}` }, hand: { who, since: ago(minutes), said: who === "director" ? "Tu valides ?" : "" }, ...(o.assignment as object ?? {}) }, ...o }) as never;
+
+test("a thread's type is read from its kind, its state from the hand and its age from the hand's last fact", () => {
+  const [talk, recruit, steward, instance, about] = homeThreads([
+    conv("a", "talk", "director", 125), conv("b", "recruit", "agent", 5), conv("c", "steward", "queued", 30, { board: "debussy", board_name: "Debussy" }),
+    conv("d", "instance", "failed", 10), conv("e", "about", "idle", 10, { about_name: "Ravel" }),
+  ], TNOW);
+  assert.deepEqual([talk, recruit, steward, instance, about].map((t) => t!.type), ["conversation", "conversation", "board", "instance", "instance"]);
+  assert.deepEqual([talk, recruit, steward, instance, about].map((t) => t!.state), ["director", "agent", "queued", "failed", "idle"]);
+  assert.equal(talk!.minutes, 125);
+  assert.equal(steward!.place, "Debussy");
+  assert.equal(about!.place, "Ravel", "a discussion is placed at the agent it is about");
+  assert.equal(talk!.session, "s-a");
+});
+
+test("the threads are ordered: yours, failed, working, in line, at rest, closed; the oldest first, and the latest closed first", () => {
+  const view = homeThreadView(homeThreads([
+    conv("closed-old", "talk", "closed", 600), conv("closed-new", "talk", "closed", 60), conv("idle", "talk", "idle", 5), conv("queued", "talk", "queued", 5),
+    conv("agent", "talk", "agent", 5), conv("failed", "talk", "failed", 5), conv("mine-new", "talk", "director", 10), conv("mine-old", "talk", "director", 90),
+  ], TNOW), "", ["conversation", "board", "instance"]);
+  assert.deepEqual(view.rows.map((t) => t.key), ["mine-old", "mine-new", "failed", "agent", "queued", "idle", "closed-new", "closed-old"]);
+});
+
+test("a thread closed for more than 24 hours is out of « Tout » and counted in its foot; « Clos » reaches 7 days and no further", () => {
+  const threads = homeThreads([conv("fresh", "talk", "closed", 23 * 60), conv("day", "talk", "closed", 25 * 60), conv("week", "talk", "closed", 6 * 24 * 60), conv("older", "talk", "closed", 8 * 24 * 60), conv("open", "talk", "idle", 5)], TNOW);
+  const all = homeThreadView(threads, "", ["conversation"]);
+  assert.deepEqual(all.rows.map((t) => t.key), ["open", "fresh"]);
+  assert.equal(all.hiddenClosed, 2, "the thread closed for 25 h and the one for 6 days; the one of 8 days is out of the window altogether");
+  const closed = homeThreadView(threads, "closed", ["conversation"]);
+  assert.deepEqual(closed.rows.map((t) => t.key), ["fresh", "day", "week"]);
+  assert.equal(closed.hiddenClosed, 0);
+});
+
+test("a thread at rest is shown under « Tout » and has no filter of its own", () => {
+  const view = homeThreadView(homeThreads([conv("r", "talk", "idle", 5), conv("a", "talk", "agent", 5)], TNOW), "", ["conversation"]);
+  assert.deepEqual(view.rows.map((t) => t.key), ["a", "r"]);
+  assert.deepEqual(homeThreadView(homeThreads([conv("r", "talk", "idle", 5)], TNOW), "agent", ["conversation"]).rows, []);
+});
+
+test("a filter keeps one state, and the types hidden are out of the rows but not of the counts", () => {
+  const threads = homeThreads([conv("a", "talk", "director", 5), conv("b", "steward", "director", 5), conv("c", "instance", "failed", 5)], TNOW);
+  assert.deepEqual(homeThreadView(threads, "hand", ["conversation", "board", "instance"]).rows.map((t) => t.key), ["a", "b"]);
+  assert.deepEqual(homeThreadView(threads, "hand", ["board"]).rows.map((t) => t.key), ["b"]);
+  assert.deepEqual(homeThreadView(threads, "", []).rows, []);
+  assert.deepEqual(homeThreadView(threads, "", ["board"]).counts, { hand: 2, agent: 0, queued: 0, failed: 1 });
+});
+
+test("the counts are the threads' alone, and the hand adds the cards that wait without counting a thread twice", () => {
+  const threads = homeThreads([conv("a", "talk", "director", 5), conv("a", "talk", "director", 5), conv("b", "talk", "agent", 5), conv("c", "talk", "agent", 5), conv("d", "talk", "queued", 5), conv("e", "talk", "failed", 5), conv("f", "talk", "closed", 5), conv("g", "talk", "idle", 5)], TNOW);
+  assert.equal(threads.length, 7, "one assignment, one thread");
+  assert.deepEqual(homeThreadCounts(threads, 3), { hand: 4, agent: 2, queued: 1, failed: 1 });
+  assert.deepEqual(homeThreadCounts([], 0), { hand: 0, agent: 0, queued: 0, failed: 0 });
+});
+
+test("a thread is titled by its current session (the Director's opening line), else by the assignment's title, else by its label", () => {
+  const title = (a: Record<string, unknown>) => {
+    const base = conv("k", "talk", "idle", 5) as unknown as { assignment: Record<string, unknown> };
+    return homeThreads([{ ...base, assignment: { ...base.assignment, ...a } } as never], TNOW)[0]!.title;
+  };
+  assert.equal(title({ current: { id: "s", title: "Ouverture" }, title: "Mission" }), "Ouverture");
+  assert.equal(title({ current: { id: "s", title: "" }, title: "Mission" }), "Mission");
+  assert.equal(title({ current: null, title: "", label: "Agent · k" }), "Agent · k");
+});
+
+// The cards as threads (card 205, T5): the learnings of the instance's own board and the requests of the post boards.
+const SELF = { id: "self", name: "Medicis", is_self: true, states: [
+  { id: "cadrage", label: "Cadrage", end: "" }, { id: "diff", label: "Diff proposé", end: "" }, { id: "pr", label: "PR à fusionner", end: "" },
+  { id: "abandon", label: "Abandonné", end: "failure" }, { id: "merged", label: "Fusionnée", end: "success" },
+] };
+const POST = { id: "post-hr", name: "Équipe RH", is_self: false, states: [{ id: "ask", label: "Demande", end: "" }, { id: "done", label: "Faite", end: "success" }] };
+const card = (id: number, board: string, state: string, minutes: number, o: Record<string, unknown> = {}) =>
+  ({ id, board, board_name: board, title: `Carte ${id}`, state, state_at: ago(minutes), learns: "", learns_name: "", requester_name: "director", ...o }) as never;
+const listing = (cards: unknown[], activity: Record<string, { word: string; since?: string; handler_name?: string }> = {}) => ({ cards, total: cards.length, activity }) as never;
+const cardThreads = (reads: { board: string; listing?: unknown; failed?: boolean }[], awaiting: number[] = []) =>
+  homeCardThreads(reads.map((r) => ({ failed: false, ...r })) as never, [SELF, POST] as never, awaiting.map((id) => ({ card: { id }, word: "awaits", since: ago(5) })) as never, TNOW);
+
+test("a learning is a thread of the instance's own board, its stage by the order of the states, the ones that end in failure left out", () => {
+  const [t] = cardThreads([{ board: "self", listing: listing([card(7, "self", "pr", 30, { learns: "a1", learns_name: "Ravel" })], { 7: { word: "idle" } }) }]);
+  assert.deepEqual([t!.type, t!.agent, t!.title, t!.card, t!.session], ["learning", "Ravel", "Carte 7", 7, ""]);
+  assert.deepEqual(t!.step, { at: 2, of: 4, label: "PR à fusionner" }, "4 stages: the abandoned state is not one");
+});
+
+test("a card that awaits the Director is his by /cards/awaiting, else its activity word says whose turn it is", () => {
+  const cards = [1, 2, 3, 4, 5, 6].map((id) => card(id, "self", "cadrage", 30, { learns: "a" }));
+  const words = { 1: "running", 2: "handed", 3: "queued", 4: "failed", 5: "idle", 6: "awaits" };
+  const act = Object.fromEntries(Object.entries(words).map(([k, w]) => [k, { word: w }]));
+  const states = cardThreads([{ board: "self", listing: listing(cards, act) }], [5]).map((t) => [t.card, t.state]);
+  assert.deepEqual(states, [[1, "agent"], [2, "agent"], [3, "queued"], [4, "failed"], [5, "director"], [6, "director"]], "5 idles but awaits the Director: his; 6 awaits by its word alone");
+});
+
+test("a request is a thread whose place is the name of its post board", () => {
+  const [t] = cardThreads([{ board: "post-hr", listing: listing([card(9, "post-hr", "ask", 10)], { 9: { word: "running", handler_name: "Cécile" } }) }]);
+  assert.deepEqual([t!.type, t!.place, t!.state, t!.agent, t!.step], ["request", "Équipe RH", "agent", "Cécile", { at: 0, of: 2, label: "Demande" }]);
+});
+
+test("a card in an end state is closed, its outcome the state's, and it is aged from the day it entered it", () => {
+  const [ok, ko] = cardThreads([{ board: "self", listing: listing([card(1, "self", "merged", 90, { learns: "a" }), card(2, "self", "abandon", 40, { learns: "a" })], { 1: { word: "done" }, 2: { word: "done" } }) }]);
+  assert.deepEqual([ok!.state, ok!.outcome, ok!.minutes, ok!.step!.at], ["closed", "success", 90, 3]);
+  assert.deepEqual([ko!.state, ko!.outcome, ko!.step], ["closed", "failure", null], "abandoned is no stage of the course");
+});
+
+test("a card closed for less than 7 days is kept, and one past it is out; an open one is never aged out", () => {
+  const cards = [card(1, "self", "merged", 6 * 24 * 60, { learns: "a" }), card(2, "self", "merged", 8 * 24 * 60, { learns: "a" }), card(3, "self", "cadrage", 20 * 24 * 60, { learns: "a" })];
+  const act = { 1: { word: "done" }, 2: { word: "done" }, 3: { word: "idle" } };
+  const view = homeThreadView(cardThreads([{ board: "self", listing: listing(cards, act) }]), "closed", ["learning"]);
+  assert.deepEqual(view.rows.map((t) => t.card), [1]);
+  assert.deepEqual(homeThreadView(cardThreads([{ board: "self", listing: listing(cards, act) }]), "", ["learning"]).rows.map((t) => t.card), [3], "open for 20 days: still there");
+});
+
+test("a card of the own board that makes no agent learn is a request, never lost; a source that failed gives no thread and a board unknown none", () => {
+  const [t] = cardThreads([{ board: "self", listing: listing([card(4, "self", "cadrage", 5)], { 4: { word: "idle" } }) }]);
+  assert.equal(t!.type, "request");
+  assert.deepEqual(cardThreads([{ board: "self", failed: true }, { board: "elsewhere", listing: listing([card(1, "elsewhere", "x", 5)]) }]), []);
+});
+
+// The gestures (card 205, T6): what a thread carries to be replied to, in place or from its panel.
+test("a conversation carries the door it is spoken to by (its kind, agent, board, name, the agent a discussion is about) and what it last said", () => {
+  const withA = (kind: string, top: Record<string, unknown>, a: Record<string, unknown>) => {
+    const base = conv("k", kind, "director", 5) as unknown as { assignment: Record<string, unknown> };
+    return { ...base, ...top, assignment: { ...base.assignment, ...a } } as never;
+  };
+  const [talk, about] = homeThreads([withA("talk", {}, { key: "a", name: "talk-a1", role: "a1" }), withA("about", { about: "a2" }, { key: "e", name: "agent-a2", role: "steward" })], TNOW);
+  assert.deepEqual(talk!.door, { kind: "talk", agent: "a1", board: "", name: "talk-a1", about: "" });
+  assert.equal(talk!.said, "Tu valides ?");
+  assert.deepEqual([about!.door!.kind, about!.door!.about], ["about", "a2"]);
+});
+
+test("a card's thread carries the questions that wait on it, to be answered in place, and no door of a conversation", () => {
+  const line = { id: 4, text: "Quel nom ?", answerable: [{ id: "answer" }] };
+  const awaiting = [{ card: { id: 5 }, word: "asks", since: ago(5), waiting: [line] }] as never;
+  const [t] = homeCardThreads([{ failed: false, board: "self", listing: listing([card(5, "self", "cadrage", 30, { learns: "a" })], { 5: { word: "asks" } }) }] as never, [SELF] as never, awaiting, TNOW);
+  assert.deepEqual(t!.waiting, [line]);
+  assert.equal(t!.door, undefined);
+});
+
+test("off the Home the hand is the cards counted by the sidebar and the conversations at the Director's hand, no more", () => {
+  const conv = (key: string, who: string) => ({ kind: "talk", board: "", board_name: "", about: "", about_name: "", assignment: { key, name: key, role: "a", role_name: "A", title: "", label: "", hand: { who, since: "2026-11-27T10:00:00Z", said: "" }, current: null } }) as never;
+  assert.equal(homeHandOff(2, [conv("a", "director"), conv("b", "agent"), conv("c", "director"), conv("d", "closed")], 0), 4);
+  assert.equal(homeHandOff(0, undefined, 0), 0, "conversations not read yet");
+  assert.equal(homeHandOff(0, [conv("a", "director"), conv("a", "director")], 0), 1, "one assignment is one thread");
+});
+
+test("the thread a request just made is found by its session or its card, never by a zero that means none", () => {
+  const th = (o: Record<string, unknown>) => ({ key: "k", session: "", ...o }) as never;
+  assert.equal(homeIsFresh(th({ session: "s9" }), { session: "s9", card: 0 }), true);
+  assert.equal(homeIsFresh(th({ card: 41 }), { session: "", card: 41 }), true);
+  assert.equal(homeIsFresh(th({ session: "" }), { session: "", card: 0 }), false, "an empty session is no match");
+  assert.equal(homeIsFresh(th({ session: "s1" }), { session: "s9", card: 0 }), false);
+  assert.equal(homeIsFresh(th({ session: "s9" }), null), false);
 });

@@ -336,6 +336,12 @@
         "mark": "given, not applied",
         "title": "Resumed run: another text was given, the session keeps the one it was born with. It will take effect at the next relief."
       }
+    },
+    "thread": {
+      "page": "Session",
+      "close": "Close",
+      "failed": "The conversation could not be read.",
+      "reading": "Reading the conversation…"
     }
   }
 }

@@ -19,6 +19,11 @@ GET  /instance/upkeep   {sessions: the instance's sessions, newest first, define
                         ledger: the schema version of the ledger now, reads: the one this Debussy reads up to (they differ when
                         another Debussy migrated the ledger, or an older copy replaced it: `ledger_mismatch` in attention),
                         attention: what waits for the Director, the most pressing first, each with its act}
+GET  /instance/conversations
+                        {conversations: [{kind: talk | steward | recruit | instance | about, board, board_name, about, about_name,
+                        assignment}]}: the conversations the Director may take up, in one read of the ledger: theirs with an agent, the
+                        working boards' with their steward and recruits, the instance's own subjects and discussions (never its commits);
+                        the open ones and those closed for under 7 days, each `assignment` carrying its `hand` (card 205)
 POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
                         may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare
 GET  /instance/shortcuts {chosen: {command id: [keys]}, problem}: the console's shortcuts the instance chooses, its `[shortcuts]`
@@ -65,7 +70,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ConsoleCommand, PaletteView, Reloaded, Shortcuts, StyleView, UpkeepState
+from debussy.instance import About, ConsoleCommand, Conversations, PaletteView, Reloaded, Shortcuts, StyleView, UpkeepState
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
@@ -127,6 +132,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/upkeep", response_model=UpkeepState)
     def upkeep() -> UpkeepState:
         return bricks().instance.state()
+
+    @r.get("/conversations", response_model=Conversations)
+    def conversations() -> Conversations:
+        return bricks().instance.conversations()
 
     @r.post("/sessions", response_model=Told)
     def start(body: Say) -> Told:

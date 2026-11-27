@@ -406,6 +406,14 @@ class CardStore:
         where, args = _where(board, state, query, archived, ids=ids, asked_from=asked_from)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])
 
+    def delivered_since(self, board: str, states: Sequence[str], since: str) -> int:
+        """The cards of the board, archived or not, that reached one of these states at or after `since` (a UTC stamp)."""
+        if not states:
+            return 0
+        marks = ",".join("?" * len(states))
+        sql = f"SELECT COUNT(*) FROM cards WHERE board=? AND state IN ({marks}) AND state_at >= ?"
+        return int(self._db.execute(sql, (board, *states, since)).fetchone()[0])
+
     def open_count(self, board: str, ended: Sequence[str]) -> int:
         """The cards of the board not archived, but those at one of these states."""
         marks = ",".join("?" * len(ended))

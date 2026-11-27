@@ -26,7 +26,7 @@ from debussy.agent import conversation
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.session import ServerSeen
+from debussy.session import ServerSeen, SessionView
 
 KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # a session's: the agent's current session bears its name
@@ -180,6 +180,36 @@ def held[S: Played](sessions: Sequence[S], role: str) -> S | None:
     archived, else the newest archived), for a page that has already read them."""
     mine = [s for s in sessions if s.role == role]
     return next((s for s in mine if not s.archived), mine[0] if mine else None)
+
+
+class Handing(NamedTuple):
+    """Whose turn it is in a conversation (`hand`): `who`, since when, and, when the Director has it, what was said to him."""
+
+    who: str
+    since: str
+    said: str = ""
+
+
+def hand(*, archived: bool, current: SessionView | None, working: bool, born_at: str) -> Handing:
+    """Whose turn it is in a conversation, one word, the first of these that applies:
+    `closed` (archived, since its current session was), `idle` (no session, since its birth), `failed` (its last run failed or was lost,
+    and no message waits), `queued` (a gate holds it: capacity, budget, pace, quota), `agent` (`working`, or a message waits),
+    `director` (it spoke last, answering the Director: with what it said), else `idle` (at rest: it answered the engine or another
+    session, so the Director owes it nothing). The one definition of « à qui la main »; `working` is `AssignmentView.working`."""
+    if archived:
+        return Handing("closed", (current.archived_at if current else None) or born_at)
+    if current is None:
+        return Handing("idle", born_at)
+    if current.status in ("failed", "lost") and current.pending == 0:
+        return Handing("failed", current.ended_at or current.started_at)
+    if current.status == "held":
+        return Handing("queued", current.pending_since or current.cut_at or current.started_at)
+    if working or current.pending > 0:
+        return Handing("agent", current.pending_since or current.started_at)
+    since = current.ended_at or current.started_at
+    if current.awaits and current.heard == "director":
+        return Handing("director", since, current.said)
+    return Handing("idle", since)
 
 
 class Placed(Protocol):

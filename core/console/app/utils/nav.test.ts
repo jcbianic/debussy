@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { goId } from "./keys.ts";
-import { HOME_NAV, isCurrent, navItems, navPath, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
+import { HOME_NAV, homeEntry, isCurrent, navItems, navPath, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
 import { tk } from "./i18n.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -89,4 +89,12 @@ test("the home is said in the reader's language, and a trail that is only the ho
 
 test("up from a first-level page leads to the home", () => {
   assert.equal(parentPath(shapeCrumbs([{ label: "Observabilité" }], FR_TONGUE)), "/");
+});
+
+test("the Home's entry carries the hand as a warn badge that a screen reader hears in words, and none at 0", () => {
+  const home = homeEntry(3, FR_TONGUE);
+  assert.deepEqual([home.badge, home.badgeTone, home.badgeLabel, home.label], [3, "warn", "3 à traiter", "Accueil"]);
+  assert.equal(homeEntry(0, FR_TONGUE).badge, undefined, "nothing waits: no badge");
+  assert.equal(homeEntry(null, FR_TONGUE).badge, undefined, "not read yet: no badge");
+  assert.equal(homeEntry(2, tongueOf("en")).badgeLabel, "2 to deal with");
 });

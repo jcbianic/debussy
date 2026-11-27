@@ -1,0 +1,138 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../test/mount.ts";
+import type { HomeThread } from "../../utils/home.ts";
+import ThreadRow from "./ThreadRow.vue";
+
+const thread = (o: Partial<HomeThread> = {}): HomeThread => ({ key: "assignment:a1", type: "conversation", state: "agent", agent: "Ravel", title: "Découper les PR", place: "", since: "2026-11-27T10:00:00Z", minutes: 125, session: "s1", ...o });
+
+test("a row says its agent, its title and its age, and tells a screen reader its type and its state", async () => {
+  const { find } = await mount(ThreadRow, { thread: thread() });
+  assert.match(find("[data-test=thread-agent]")!.textContent!, /Ravel/);
+  assert.equal(find("[data-test=thread-open]")!.firstChild!.textContent, "Découper les PR");
+  assert.match(find("[data-test=thread-age]")!.textContent!, /2\s?h/);
+  assert.match(find("[data-test=thread-open] .sr-only")!.textContent!, /Conversation, En cours/);
+});
+
+test("the state is the border and the icon: yours, failed, working, in line, at rest, closed", async () => {
+  for (const [state, label] of [["director", "À toi"], ["failed", "Échoué"], ["agent", "En cours"], ["queued", "En file"], ["idle", "Au repos"], ["closed", "Clos"]] as const) {
+    const { find } = await mount(ThreadRow, { thread: thread({ state }) });
+    assert.equal(find("li")!.getAttribute("data-state"), state);
+    assert.equal(find("[data-test=thread-state]")!.getAttribute("title"), label);
+  }
+});
+
+test("the type is told by an icon and its title, and the place only when there is one", async () => {
+  const board = await mount(ThreadRow, { thread: thread({ type: "board", place: "Debussy" }) });
+  assert.equal(board.find("[data-test=thread-type]")!.getAttribute("title"), "Steward du board");
+  assert.equal(board.find("[data-test=thread-place]")!.textContent!.trim(), "Debussy");
+  const instance = await mount(ThreadRow, { thread: thread({ type: "instance" }) });
+  assert.equal(instance.find("[data-test=thread-type]")!.getAttribute("title"), "Steward de l'instance");
+  assert.equal(instance.find("[data-test=thread-place]"), null);
+});
+
+test("a click opens the thread; a click with ⌘ or Ctrl asks for its page instead", async () => {
+  const { find, emitted } = await mount(ThreadRow, { thread: thread() });
+  const open = find("[data-test=thread-open]") as HTMLElement;
+  open.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  open.dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true }));
+  open.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+  assert.equal(emitted.open!.length, 1);
+  assert.equal(emitted.page!.length, 2);
+  assert.equal((emitted.open![0]![0] as HomeThread).key, "assignment:a1");
+});
+
+test("a thread with no session yet has no page to ask for", async () => {
+  const { find, emitted } = await mount(ThreadRow, { thread: thread({ session: "" }) });
+  (find("[data-test=thread-open]") as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true }));
+  assert.equal(emitted.page, undefined);
+});
+
+test("a card's thread draws its stage as dots, the stage's name, and says « étape n sur N » to a screen reader", async () => {
+  const { find, findAll } = await mount(ThreadRow, { thread: thread({ type: "learning", session: "", card: 7, step: { at: 1, of: 4, label: "Diff proposé" } }) });
+  const dots = findAll("[data-test=thread-step] .steps i");
+  assert.equal(dots.length, 4);
+  assert.deepEqual(dots.map((d) => [d.hasAttribute("data-done"), d.hasAttribute("data-now")]), [[true, false], [false, true], [false, false], [false, false]]);
+  assert.match(find("[data-test=thread-step]")!.textContent!, /Diff proposé/);
+  assert.match(find("[data-test=thread-step] .sr-only")!.textContent!, /Étape 2 sur 4 : Diff proposé/);
+  assert.equal(find("[data-test=thread-type]")!.getAttribute("title"), "Apprentissage");
+});
+
+test("a closed card's dots are all done and its outcome is told; one abandoned has none, only its outcome", async () => {
+  const done = await mount(ThreadRow, { thread: thread({ type: "request", state: "closed", session: "", card: 9, outcome: "success", step: { at: 1, of: 2, label: "Faite" } }) });
+  assert.equal(done.findAll("[data-test=thread-step] .steps i[data-done]").length, 2);
+  assert.equal(done.findAll("[data-test=thread-step] .steps i[data-now]").length, 0);
+  assert.match(done.find("[data-test=thread-open] .sr-only")!.textContent!, /Requête, Clos, abouti/);
+  const dropped = await mount(ThreadRow, { thread: thread({ type: "learning", state: "closed", session: "", card: 9, outcome: "failure", step: null }) });
+  assert.equal(dropped.find("[data-test=thread-step]"), null);
+  assert.match(dropped.find("[data-test=thread-open] .sr-only")!.textContent!, /Apprentissage, Clos, abandonné/);
+});
+
+test("a thread with no agent says no empty « · », and a card's thread has no page of a session to ask for", async () => {
+  const { find, emitted } = await mount(ThreadRow, { thread: thread({ type: "request", agent: "", session: "", card: 9 }) });
+  assert.equal(find("[data-test=thread-agent]"), null);
+  (find("[data-test=thread-open]") as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true }));
+  assert.equal(emitted.page!.length, 1, "its card's page");
+});
+
+// The gestures (card 205, T6).
+const DOOR = { kind: "talk" as const, agent: "a", board: "", name: "n", about: "" };
+const click = (el: Element | null) => (el as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+test("a conversation at the Director's hand that can be replied to opens its reply under its row", async () => {
+  const m = await mount(ThreadRow, { thread: thread({ state: "director", said: "Tu valides ?", door: DOOR }) });
+  assert.equal(m.find("[data-test=thread-said]")!.textContent!.trim(), "Tu valides ?");
+  const idle = await mount(ThreadRow, { thread: thread({ state: "director" }) });
+  assert.equal(idle.find("[data-test=thread-said]"), null, "no door: nothing to reply by");
+  const agent = await mount(ThreadRow, { thread: thread({ state: "agent", said: "x" }) });
+  assert.equal(agent.find("[data-test=thread-said]"), null, "not at the Director's hand: no reply open");
+});
+
+test("a thread whose composer was asked (« Relancer ») shows it whatever its state, and cancelling says so", async () => {
+  const th = thread({ state: "failed", door: DOOR });
+  const m = await mount(ThreadRow, { thread: th, composing: true });
+  assert.ok(m.find("[data-surface=reply]"));
+  click(m.find("[data-test=thread-reply-cancel]"));
+  assert.deepEqual(m.emitted.act![0], [{ act: "cancel", thread: th }]);
+});
+
+test("the menu's gestures leave the row as one `act` carrying the thread", async () => {
+  const th = thread({ state: "failed" });
+  const m = await mount(ThreadRow, { thread: th });
+  click(m.find("[data-test=thread-menu]"));
+  await m.set({});
+  click(m.find("[data-act=relaunch]"));
+  click(m.find("[data-test=thread-menu]"));
+  await m.set({});
+  click(m.find("[data-act=close-done]"));
+  assert.deepEqual(m.emitted.act!.map((a) => a[0]), [{ act: "opened", thread: th }, { act: "relaunch", thread: th }, { act: "opened", thread: th }, { act: "close", thread: th, outcome: "done" }]);
+});
+
+test("the menu's open and page are the row's own events, so that a click and the menu do the same", async () => {
+  const m = await mount(ThreadRow, { thread: thread() });
+  click(m.find("[data-test=thread-menu]"));
+  await m.set({});
+  click(m.find("[data-act=open]"));
+  click(m.find("[data-test=thread-menu]"));
+  await m.set({});
+  click(m.find("[data-act=page]"));
+  assert.equal(m.emitted.open!.length, 1);
+  assert.equal(m.emitted.page!.length, 1);
+});
+
+test("a reply sent from the row leaves as `act` send, with the thread and the text", async () => {
+  const th = thread({ state: "director", door: DOOR });
+  const m = await mount(ThreadRow, { thread: th });
+  const area = m.find("[data-surface=reply] textarea") as HTMLTextAreaElement;
+  area.value = "Oui";
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+  await m.set({});
+  area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+  await m.set({});
+  assert.deepEqual(m.emitted.act![0], [{ act: "send", thread: th, text: "Oui" }]);
+});
+
+test("a thread just made is marked, once, for the list to show it", async () => {
+  assert.equal((await mount(ThreadRow, { thread: thread(), fresh: true })).find("li")!.hasAttribute("data-fresh"), true);
+  assert.equal((await mount(ThreadRow, { thread: thread() })).find("li")!.hasAttribute("data-fresh"), false);
+});

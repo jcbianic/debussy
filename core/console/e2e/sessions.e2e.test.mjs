@@ -3111,7 +3111,7 @@ test("an icon sent from the page and a definition changed are announced, and the
     return { w: c.width, h: c.height, fit: c.objectFit, radius: c.borderRadius, overflow: getComputedStyle(img.parentElement).overflow };
   });
   assert.deepEqual(disc, { w: "42px", h: "42px", fit: "cover", radius: "50%", overflow: "visible" });
-  assert.equal(await page.title(), "Instance · Démo II");
+  assert.match(await page.title(), /^(\(\d+\) )?Instance · Démo II$/);   // « (n) » before it when something waits for the Director
   const favicon = await page.locator("link[rel=icon]").getAttribute("href");   // the favicon, drawn from the icon
   assert.match(favicon, /^\/api\/instance\/favicon\?/);
   const drawn = await page.request.get(`${BASE}${favicon}`);
@@ -3420,7 +3420,7 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   await page.goto(`${BASE}/agents`);
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
   assert.deepEqual(ids, ["board-steward", "card-handler", "instance-steward"]);
-  assert.match(await page.title(), /^Agents · Démo/);   // the instance may have been renamed by a test above
+  assert.match(await page.title(), /^(\(\d+\) )?Agents · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
   await page.click("[data-test=agent-row] a:has-text('board-steward')");
   await page.waitForURL(/\/agents\/board-steward$/);
@@ -5293,7 +5293,7 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     await waiting.waitFor();
     assert.match(await waiting.innerText(), /file en pause/);
     await page.goto(BASE);
-    await page.locator("[data-test=home-health-queue]").getByText("file en pause").waitFor();
+    await page.locator("[data-test=home-health-said]").getByText("file en pause").waitFor();   // the light says the worst part, here the line
     await page.goto(`${BASE}/observability/queue`);
     await page.locator("[data-test=queue-pause]").click();   // « Relancer la file »
     await page.locator("[data-test=queue-working] [data-test^=queue-job-]").waitFor();
@@ -5968,7 +5968,7 @@ test("the reader chooses their language in Apparence: no reload, it survives a r
   await p.locator("[data-test=tab-Cards]").waitFor();   // the tabs, the palette's text and the title follow, at once
   assert.equal(await lang(p), "en");
   assert.equal(await p.evaluate(() => window.__same), true, "the page was not reloaded");
-  assert.match(await p.title(), /^Sessions · Observability · Démo/);   // an earlier test renames the instance « Démo II »: the title's language is what is checked
+  assert.match(await p.title(), /^(\(\d+\) )?Sessions · Observability · Démo/);   // an earlier test renames the instance « Démo II »: the title's language is what is checked
   assert.ok((await mine.cookies()).some((c) => c.name === "debussy-lang-demo" && c.value === "en"));
   await p.reload();
   await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
@@ -6252,6 +6252,142 @@ test("reword a draft: frozen then proposed beside the original, accepted (Ctrl/C
   assert.match(await page.locator("[data-test=meta]").innerText(), /owner/);
 });
 
+// The Home's tests make conversations, a board and a learning card, which stay in the instance: they run after the tests that read it as it began
+// ("Aucune session.", the lists of cards and boards), and before the check of the browser's console.
+test("the home band counts what awaits the Director, and is calm, a tick that says so, when nothing does", EACH, async () => {
+  await page.goto(BASE);
+  await page.locator("[data-test=home-band]").waitFor();
+  await page.locator("[data-test=home-band]:not([aria-busy])").waitFor();   // the reads are done: no dashes
+  const awaiting = await (await page.request.get(`${BASE}/api/cards/awaiting`)).json();
+  const hand = page.locator("[data-test=home-band] [data-filter=hand]");
+  const total = await page.locator("[data-test=home-total]").count();   // the card's and the instance's own: the calm needs both at nothing
+  assert.deepEqual(await page.locator("[data-test=home-band] button[data-filter]").evaluateAll((b) => b.map((x) => x.dataset.filter)), ["hand", "agent", "queued", "failed"]);
+  if (total === 0) {
+    assert.equal(await hand.locator(".band__n").innerText(), "✓");
+    await hand.getByText("Rien ne t'attend").waitFor();
+    assert.equal(await page.locator("[data-test=home-band]").getAttribute("data-calm"), "");
+  } else {
+    assert.equal(await page.locator("[data-test=home-band]").getAttribute("data-calm"), null);
+    assert.ok(Number(await hand.locator(".band__n").innerText()) >= awaiting.cards.length, "the hand counts the cards that await, and the threads at the Director's hand with them");
+  }
+  await hand.click();
+  assert.equal(await hand.getAttribute("aria-pressed"), "true");   // a counter is a filter: pressed, and pressed again lets go
+  await hand.click();
+  assert.equal(await hand.getAttribute("aria-pressed"), "false");
+});
+
+test("the home has a line for each working board, and none for a post's board nor for the instance's own", EACH, async () => {
+  const work = await boardNamed("Ligne de travail", () => '[board]\nname = "Ligne de travail"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  const post = await boardNamed("Courrier du steward", () => '[board]\nmodel = "poste"\nname = "Courrier du steward"\n');
+  await page.goto(BASE);
+  await page.locator(`[data-test=home-board-${work}]`).waitFor();
+  assert.equal(await page.locator(`[data-test=home-board-${work}-name]`).innerText(), "Ligne de travail");
+  assert.equal(await page.locator(`[data-test=home-board-${post}]`).count(), 0, "a post's board has no line");
+  assert.equal(await page.locator(`[data-test=home-board-${SELF}]`).count(), 0, "the instance's own board has no line");
+  assert.equal(await page.locator(`[data-test=home-board-${work}-hand]`).count(), 0, "nothing waits: the hand is only a zero");
+});
+
+test("a conversation with an agent, answered by the fake claude, is a thread at the head of the Home under « À toi », shows no emitted id, and opens in a panel", EACH, async () => {
+  const id = agentNamed("Fil du soir");
+  const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Parle-moi du fil du soir." }) });
+  assert.ok(told.ok, `the conversation is asked: ${told.status}`);
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);   // the Director's session, as when the file is run alone
+  await page.goto(BASE);
+  const row = page.locator("[data-test=thread]", { hasText: "Parle-moi du fil du soir." });
+  await row.waitFor({ timeout: 30000 });
+  await page.locator("[data-test=thread][data-state=director] [data-test=thread-open]", { hasText: "Parle-moi du fil du soir." }).waitFor({ timeout: 30000 });   // the run ended: the turn is the Director's
+  assert.equal(await page.locator("[data-test=thread]").first().getAttribute("data-state"), "director", "yours come first");
+  assert.match(await row.locator("[data-test=thread-agent]").innerText(), /Fil du soir/);
+  assert.equal((await row.innerText()).includes(id), false, "no emitted id in the row");
+  await page.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();   // the filter keeps it
+  await row.waitFor();
+  await row.locator("[data-test=thread-open]").click();
+  const panel = page.locator("[role=dialog]:not([data-test=rail-peek])");
+  await panel.locator("[data-test=thread-title]").waitFor();
+  await panel.locator("[data-test=chat]").getByText("Réponse à : Parle-moi du fil du soir.").first().waitFor({ timeout: 20000 });
+  assert.equal(await panel.locator("[data-test=talk]").count(), 0, "the thread's own composer is not the session page's");
+  assert.equal(await panel.locator("[data-test=panel-reply]").count(), 1, "the thread is at the Director's hand: the panel replies");
+  assert.match(await panel.locator("[data-test=thread-page]").getAttribute("href"), /^\/observability\/sessions\//);
+});
+
+test("a reply written in place under a conversation at the Director's hand sends it by its door and the thread goes back to work (« En cours »)", EACH, async () => {
+  const id = agentNamed("Fil de réponse");
+  const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Ouvre le fil de réponse." }) });
+  assert.ok(told.ok, `the conversation is asked: ${told.status}`);
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
+  await page.goto(BASE);
+  const row = page.locator("[data-test=thread][data-state=director]", { hasText: "Ouvre le fil de réponse." });
+  await row.waitFor({ timeout: 30000 });
+  assert.ok((await row.locator("[data-test=thread-said]").innerText()).length > 0, "what the agent said is shown above the composer");
+  await row.locator("textarea").fill("Continue. [lent]");   // "[lent]" keeps the run going long enough to see it
+  await row.locator("textarea").press("Control+Enter");
+  await page.locator("[data-test=thread][data-state=agent]", { hasText: "Ouvre le fil de réponse." }).waitFor({ timeout: 30000 });
+  assert.equal(await page.locator("[data-test=thread][data-state=director]", { hasText: "Ouvre le fil de réponse." }).count(), 0, "it is no longer at the Director's hand");
+});
+
+test("the menu of a thread closes a conversation as done: it leaves « Tout » for « Clos »", EACH, async () => {
+  const id = agentNamed("Fil à clore");
+  const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Un fil à clore." }) });
+  assert.ok(told.ok, `the conversation is asked: ${told.status}`);
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
+  await page.goto(BASE);
+  const row = page.locator("[data-test=thread]", { hasText: "Un fil à clore." });
+  await page.locator("[data-test=thread][data-state=director]", { hasText: "Un fil à clore." }).waitFor({ timeout: 30000 });   // the run ended: a conversation that works is refused its closing (WORKING)
+  await row.locator("[data-test=thread-menu]").click();
+  await page.locator("[role=menuitem][data-act=close-done]").click();
+  await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).waitFor({ timeout: 30000 });
+  assert.match(await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).locator("[data-test=thread-open] .sr-only").innerText(), /Clos/);
+});
+
+test("`agent learn` makes a thread « apprentissage » on the Home, at its stage, with no emitted id and a page to lead to", EACH, async () => {
+  const id = agentNamed("Fil d'apprentissage");
+  const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Une mission pour apprendre." }) });
+  assert.ok(told.ok, `the agent has an assignment to learn from: ${told.status}`);
+  const learn = await gateway(`/agents/${id}/learn`, { method: "POST", headers: json, body: JSON.stringify({ among: "last", last: 5 }) });
+  assert.equal(learn.status, 201, "the learning card is born on the instance's own board");
+  const card = (await learn.json()).id;
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
+  await page.goto(BASE);
+  const row = page.locator(`[data-test=thread][data-key="card:${card}"]`);
+  await row.waitFor({ timeout: 30000 });
+  assert.equal(await row.locator("[data-test=thread-type]").getAttribute("title"), "Apprentissage");
+  assert.match(await row.locator("[data-test=thread-step]").innerText(), /Brouillon/, "its stage is the board's first state");
+  assert.match(await row.locator("[data-test=thread-step] .sr-only").innerText(), /Étape 1 sur \d+ : Brouillon/);
+  assert.equal((await row.innerText()).includes(id), false, "no emitted id in the row");
+  assert.equal(await page.locator(`[data-test=home-group-${SELF}]`).count(), 0, "its card is no group of « À traiter »");
+  await row.locator("[data-test=thread-open]").click();
+  await page.waitForURL(new RegExp(`/cards/${card}$`));
+});
+
+test("« + Demande » to a board's steward makes a new thread, marked in the list, and what waits for the Director is on the rail and in the tab's title", EACH, async () => {
+  const work = await boardNamed("Demande au steward", () => '[board]\nname = "Demande au steward"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);
+  await page.goto(BASE);
+  await page.locator("[data-test=home-demand-open]").click();
+  const dialog = page.locator("[role=dialog]", { has: page.locator("[data-test=home-demand-kind]") });
+  await dialog.locator("[data-test=home-demand-board]").selectOption(work);
+  await dialog.locator("[data-test=home-demand-text]").fill("Ajoute une colonne Revue.");
+  await dialog.locator("button[type=submit]").click();
+  const row = page.locator("[data-test=thread][data-fresh]", { hasText: "Ajoute une colonne Revue." });
+  await row.waitFor({ timeout: 30000 });
+  assert.equal((await row.innerText()).includes(work), false, "no emitted id in the row");
+  await page.locator("[data-test=thread][data-fresh][data-state=director]").waitFor({ timeout: 30000 });   // the fake steward answered: the turn is the Director's
+  const badge = page.locator("[data-test=nav-home-badge]");
+  await badge.waitFor();
+  const n = (await badge.locator("span[aria-hidden]").innerText()).trim();
+  assert.ok(Number(n) >= 1);
+  assert.match(await page.title(), new RegExp(`^\\(${n}\\) Accueil`));
+  await page.goto(`${BASE}/observability/sessions`);   // away from the Home the same figure is counted from the counts and the conversations
+  await page.locator("[data-test=nav-home-badge]").waitFor();
+  assert.equal((await page.locator("[data-test=nav-home-badge] span[aria-hidden]").innerText()).trim(), n);
+  assert.match(await page.title(), new RegExp(`^\\(${n}\\) `));
+});
+
 test("no error reached the browser's console", EACH, () => assert.deepEqual(errors, []));
 
 test("the console shows no emitted id: no page of the Director's reads one of the registry's", EACH, async () => {
@@ -6297,6 +6433,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
       // addresses it is given (`board show --id …`): it is written for it, and the guard reads what is written for the Director.
       body.querySelectorAll("[data-test=preamble]").forEach((e) => e.remove());
       body.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });   // (the fake claude answers by repeating what it was told)
+      body.querySelectorAll("[data-test=thread-said]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
       const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
         .filter((t) => !/Copier l'identifiant|\.toml/.test(t));   // tooltips and names for readers, but the addresses that say they are: the copy button, a file's path
       return `${body.textContent} ${said.join(" ")}`;

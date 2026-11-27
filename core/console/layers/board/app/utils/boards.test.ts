@@ -577,3 +577,10 @@ test("boardAgentTab: an agent a conversation waits on opens on Â« Conversation Â
   assert.equal(boardAgentTab({ awaits: true }), "talk");
   assert.equal(boardAgentTab({ awaits: false }), "work");
 });
+
+test("the cards that await the Director on every board are the sum of the brick's counts, none while they are not read", async () => {
+  const { boardAwaitingTotal } = await import("./boards.ts");
+  assert.equal(boardAwaitingTotal({ boards: {}, awaiting: { flux: 2, site: 1 } } as never), 3);
+  assert.equal(boardAwaitingTotal({ boards: {}, awaiting: {} } as never), 0);
+  assert.equal(boardAwaitingTotal(null), 0);
+});

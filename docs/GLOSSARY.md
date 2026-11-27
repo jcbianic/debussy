@@ -544,6 +544,10 @@ session, a steward's is relieved. What it cost is what its sessions cost; it is 
 it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*, *mission* in the console (card 89).
 _Avoid_: Agent (the identity it plays), session (one of its sessions), job
 
+**Hand** (of a conversation) (*la main*):
+Whose turn it is in an assignment, in one word, worked out once by the Agent brick (`AssignmentView.hand`, with `since` and, for the Director, what was said to him): `director` (its session spoke last, answering the Director), `agent` (a run goes on, or a message waits), `queued` (a gate holds it), `failed` (its last run failed or was lost), `idle` (at rest, with nobody owed an answer: it answered the engine or another session, or has no session yet) and `closed` (archived). A session that merely *awaits* is not the Director's turn: it must also have heard him (`SessionView.heard`). French: *à qui la main*.
+_Avoid_: awaits (what a session did), turn
+
 **Thread** (of an assignment) (*fil*):
 What its owner gave an assignment to hold, written when it is born (`assignments.thread`): `steward`, `stage:<state>`, `task:<n>`, `talk`
 or `about:<agent>`. Opaque to everything but Agent's own words (`talk`, `about:`), and what replaces reading an assignment's name to know what
