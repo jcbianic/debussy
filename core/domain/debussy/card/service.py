@@ -1994,7 +1994,12 @@ class Cards:
         return CardDiff(
             card=c.id,
             branch=branch,
-            files=[CardChange.model_validate({**vars(f), "comments": reviewed[f.path], "repository": where[f.path]}) for f in files],
+            files=[
+                CardChange.model_validate(
+                    {**vars(f), "comments": reviewed[f.path], "repository": where[f.path], "nature": ms.nature_of(f.path)}
+                )
+                for f in files
+            ],
             sources=[bs.said(w, read) for w, read in zip(wants, changes.reads, strict=True)],
         )
 
