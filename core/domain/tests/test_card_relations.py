@@ -927,19 +927,22 @@ def elsewhere(world):
 
 def test_a_steward_s_instruments_are_those_of_its_unshared_card_runs_and_its_shared_ones_are_on_the_board(world, landing):
     boss, mine = f"card-{landing}", lander(world)
-    other = elsewhere(world)
-    at(world, "10:02:00")
-    say(world, boss, "Prêt ?", mine)
+    me, other = world.sessions.get(boss).session.id, elsewhere(world)
     first = world.sessions.get(mine).runs[-1].id
+    at(world, "10:02:00")
+    say(world, boss, "Prêt ?", mine)  # run 1 writes to the card alone
     world.agent.call(first, "Skill", "land", skill="land")
     world.agent.call(first, "Skill", "land", skill="land")
     world.agent.call(first, "Read", "/w/a")
+    at(world, "10:03:00")
     world.agent.finish(first)
     world.sessions.sweep()
     at(world, "10:05:00")
-    say(world, boss, "Et maintenant ?", mine)
-    say(world, other, "Aussi", mine)  # the same run reads a session of no card: it is shared
+    say(world, POST, "Encore ?", me)  # run 2
     second = world.sessions.get(mine).runs[-1].id
+    at(world, "10:06:00")
+    say(world, boss, "Voilà", mine)
+    say(world, other, "Aussi", mine)  # the same run writes to a session of no card: it is shared
     world.agent.call(second, "Skill", "land", skill="land")
     world.agent.call(second, "Bash", "ls")
     key = next(p.key for p in world.cards.relations(str(landing)).parties if p.kind == "steward")

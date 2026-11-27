@@ -1854,3 +1854,5 @@ class CardInstruments(View):
     connectors: list[CardConnector] = []
     mcp: Literal["used", "unused", "none", "unreadable"] = "none"  # some call | servers but no call | no server | not known
     mcp_timed: bool = True  # every MCP call carries its own stamp (true when there is none)
+    board_runs: int = 0  # a steward's card runs shared with other work of the board: not counted above
+    servers_of_board: bool = False  # a steward's servers: the status of its latest `init` read, said of the board

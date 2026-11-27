@@ -593,9 +593,12 @@ class Used:
     at: str = ""  # when its latest run began: of two sessions naming a server, the later gives its status
 
 
-def instruments(card: int, party: str, party_name: str, used: Iterable[Used]) -> CardInstruments:
+def instruments(
+    card: int, party: str, party_name: str, used: Iterable[Used], board_runs: int = 0, servers_of_board: bool = False
+) -> CardInstruments:
     """What a party used on the card, its sessions added up: tools by name (`Bash` also by command), skills and connectors, most used
-    first (ties by name)."""
+    first (ties by name). `board_runs` and `servers_of_board` are a steward's: its shared runs, not counted, and its servers said of the
+    board (the status comes from the last `init` read among the runs kept)."""
     used = list(used)
     calls: dict[str, list[CardToolCall]] = {}
     served_calls: dict[str, dict[str, list[CardToolCall]]] = {}  # server -> its tool -> calls
@@ -644,6 +647,8 @@ def instruments(card: int, party: str, party_name: str, used: Iterable[Used]) ->
         connectors=connectors,
         mcp=mcp,
         mcp_timed=all(c.timed for c in every if c.server),
+        board_runs=board_runs,
+        servers_of_board=servers_of_board,
     )
 
 

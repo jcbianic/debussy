@@ -441,7 +441,7 @@ class Sessions:
         names = self._read(named)
         return [TrailLine.of(e, names) for e in events]
 
-    def trace(self, key: str, runs: Collection[int] | None = None) -> Trace:
+    def trace(self, key: str, runs: Collection[str] | None = None) -> Trace:
         """What a session's runs did, read from their streams: each run's words and tools, and for the session where it works, the
         files changed, the skills, the tools, the connectors, the permission mode and how full the context is. Dearer than `get`
         (it reads every run's stream), it is read with the lock released. `runs`, run ids, narrows it to those runs: only their streams

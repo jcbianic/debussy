@@ -94,7 +94,7 @@ import os
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import partial
@@ -3303,9 +3303,13 @@ class Cards:
     def instruments(self, key: str, party: str = "") -> CardInstruments:
         """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its
         sessions, added up. `party` is the key of an assignment of the card (`assignment:<id>`) or its name, that of any mission of the
-        party it belongs to (ADR 0089), which answers under the key and the name of its oldest; empty, its handler's party.
-        Another is NOT_FOUND `PARTY`. Dearer than `relations` (it reads the trace of each session, with the lock released): the console
-        asks it on demand, never in a loop. A trace that does not read leaves `readable` false and the rest is given."""
+        party it belongs to (ADR 0089), which answers under the key and the name of its oldest; empty, its handler's party. When it names
+        no mission, it is looked for among the stewards of the board that exchanged with the card (`_parties`): by key, by the key of one of
+        its reliefs or by name; a steward answers under the key and the name of its oldest relief, with what it did on the card alone
+        (D10 of card 209): the trace of its card runs that are not shared (`rel.steward_runs`), read on those runs only, and `board_runs`
+        counts the shared ones, not read; its servers are said of the board (`servers_of_board`). Another is NOT_FOUND `PARTY`. Dearer
+        than `relations` (it reads the trace of each session, with the lock released): the console asks it on demand, never in a loop.
+        A trace that does not read leaves `readable` false and the rest is given."""
         with self._lock:
             c = self._need(key)
         reach = self._reach(c.id)
@@ -3313,44 +3317,61 @@ class Cards:
         who = rel.party_of(members)
         named = {a.key: a.name for _, a, _ in reach.assigned}  # an assignment answers by its name (`relations` shows its label)
         mine = next((m for m in members if (party and party in (m.key, m.name, named.get(m.key))) or (not party and m.depth == 0)), None)
+        if mine is None and party:
+            return self._steward_instruments(c, reach, party)
         if mine is None:
-            raise not_found("PARTY", f"carte {c.id} : pas de partie {party!r}" if party else f"carte {c.id} : pas de handler")
+            raise not_found("PARTY", f"carte {c.id} : pas de handler")
         theirs = [m for m in members if who[m.key] == who[mine.key]]
-        sessions = [sid for m in theirs for sid in m.sessions]
-        used = []
-        for sid in sessions:
-            starts = {r.n: r.started_at for r in self._sessions.get(sid).runs}
-            try:
-                t = self._sessions.trace(sid)
-            except DomainError, OSError:
-                used.append(rel.Used(sid, readable=False))
-                continue
-            used.append(
-                rel.Used(
-                    sid,
-                    calls=[
-                        rel.Call(
-                            step.tool.at or starts.get(r.n, ""),
-                            sid,
-                            r.n,
-                            step.tool.name,
-                            step.tool.arg,
-                            step.tool.ok,
-                            step.tool.server,
-                            step.tool.server_tool,
-                            bool(step.tool.at),
-                        )
-                        for r in t.runs
-                        for step in r.steps
-                        if step.tool
-                    ],
-                    skills=[(k.name, k.count, [starts[n] for n in k.runs if n in starts]) for k in t.skills],
-                    servers=[(x.name, x.status) for x in t.connectors],
-                    servers_read=t.servers_read,
-                    at=max(starts.values(), default=""),
-                )
-            )
+        used = [self._used(sid) for m in theirs for sid in m.sessions]
         return rel.instruments(c.id, theirs[0].key, named.get(theirs[0].key, theirs[0].name), used)
+
+    def _steward_instruments(self, c: CardEntry, reach: _Reach, party: str) -> CardInstruments:
+        """The instruments of the steward `party` names (see `instruments`): the reliefs of its post and its agent make one party, under
+        the key and the name of the oldest. NOT_FOUND `PARTY` when none of the stewards of the card has that key or name."""
+        missions, stewards, ignored, _ = self._parties(c, reach)
+        found = next((m for m in stewards if party in (m.key, m.name)), None)
+        if found is None:
+            raise not_found("PARTY", f"carte {c.id} : pas de partie {party!r}")
+        theirs = sorted((m for m in stewards if (m.post, m.agent) == (found.post, found.agent)), key=lambda m: (m.born_at, m.key))
+        card = ignored | {sid for m in missions for sid in m.sessions}
+        used, shared = [], 0
+        for m in theirs:
+            mine = rel.steward_runs(m, card)
+            shared += sum(1 for on in mine.values() if on)
+            for sid in m.sessions:
+                used.append(self._used(sid, [r for r, on in mine.items() if not on]))
+        return rel.instruments(c.id, theirs[0].key, theirs[0].name, used, board_runs=shared, servers_of_board=True)
+
+    def _used(self, sid: str, runs: Collection[str] | None = None) -> rel.Used:
+        """What the session `sid` did, from its trace (read on `runs` alone when given): its calls, skills and servers."""
+        starts = {r.n: r.started_at for r in self._sessions.get(sid).runs}
+        try:
+            t = self._sessions.trace(sid, runs)
+        except DomainError, OSError:
+            return rel.Used(sid, readable=False)
+        return rel.Used(
+            sid,
+            calls=[
+                rel.Call(
+                    step.tool.at or starts.get(r.n, ""),
+                    sid,
+                    r.n,
+                    step.tool.name,
+                    step.tool.arg,
+                    step.tool.ok,
+                    step.tool.server,
+                    step.tool.server_tool,
+                    bool(step.tool.at),
+                )
+                for r in t.runs
+                for step in r.steps
+                if step.tool
+            ],
+            skills=[(k.name, k.count, [starts[n] for n in k.runs if n in starts]) for k in t.skills],
+            servers=[(x.name, x.status) for x in t.connectors],
+            servers_read=t.servers_read,
+            at=max(starts.values(), default=""),
+        )
 
     def works(self, agent: str) -> builtins.list[PostWork]:
         """The work of each handler post `agent` holds (ADR 0042, D9), in its boards' order then its types': the post is one per
