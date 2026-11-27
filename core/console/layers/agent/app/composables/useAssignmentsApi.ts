@@ -30,6 +30,8 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   /** A conversation's session retitled by the Director (its title is his: the agent does not overwrite it). */
   annotate: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** The Director writes the agent's role and description (an empty one removes its key); the agent as it is now, 422 when its file cannot be edited so. */
+  /** The model and the effort of an agent, set in its file: a field left out is not touched, an empty one is « the default ». */
+  edit: (id: string, body: { model?: string; effort?: string }) => gateway<AgentView>(`/api/agents/${encodeURIComponent(id)}`, { method: "PATCH", body }),
   setTitle: (id: string, title: string, description: string) => gateway<AgentView>(`/api/agents/${encodeURIComponent(id)}/title`, { method: "PUT", body: { title, description } }),
   /** The personas of the instance, each with who plays it; one agent cast (409 HELD: another plays it; an empty word: none), a persona written, renamed (409 EXISTS) or removed (409 HELD). */
   personas: () => gateway<PersonaView[]>("/api/personas"),
