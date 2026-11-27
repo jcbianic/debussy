@@ -13,7 +13,7 @@ const buttons = (el: Element | null) => [...el!.querySelectorAll<HTMLButtonEleme
 
 test("the harness group has two halves, each with its logo, the current one pressed", async () => {
   const { find } = await mount(SettingsHarness, props());
-  const [c, v] = buttons(find("[data-test=agent-harness-group]") ?? find("[data-test=agent-harness]").parentElement);
+  const [c, v] = buttons(find("[data-test=agent-harness]"));
   assert.match(c!.textContent!, /Claude Code/);
   assert.equal(c!.querySelector("img")!.getAttribute("src"), "/providers/claude.svg");
   assert.equal(v!.querySelector("img")!.getAttribute("src"), "/providers/mistral.svg");
@@ -62,7 +62,7 @@ test("« Annuler » and Escape close the confirmation and give the focus back to
   const { find } = await mount(SettingsHarness, props());
   const open = async () => { buttons(find("[data-test=agent-harness]"))[1]!.click(); await new Promise((r) => setTimeout(r, 5)); };
   await open();
-  find<HTMLButtonElement>("[data-test=agent-harness-cancel]")!.click();
+  (find("[data-test=agent-harness-cancel]") as HTMLButtonElement).click();
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(find("[data-test=agent-harness-confirm]"), null);
   assert.equal(document.activeElement, buttons(find("[data-test=agent-harness]"))[0]);
@@ -77,7 +77,7 @@ test("confirming emits the edit of the harness and closes", async () => {
   const { find, emitted } = await mount(SettingsHarness, props());
   buttons(find("[data-test=agent-harness]"))[1]!.click();
   await new Promise((r) => setTimeout(r, 5));
-  find<HTMLButtonElement>("[data-test=agent-harness-go]")!.click();
+  (find("[data-test=agent-harness-go]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.edit, [[{ harness: "vibe" }]]);
 });
 

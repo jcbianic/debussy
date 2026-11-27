@@ -38,7 +38,7 @@ test("a refusal of the brick is kept in failure as it said it; nothing is read a
 });
 
 test("a switch of harness says what it dropped, and the next save forgets it", async () => {
-  gateway.on("PATCH /api/agents/lead", (req) => ({ agent: { id: "lead" }, dropped: (req.body as { harness?: string }).harness ? [{ key: "model", value: "opus" }, { key: "effort", value: "xhigh" }] : [] }));
+  gateway.on("PATCH /api/agents/lead", (req: { body?: unknown }) => ({ agent: { id: "lead" }, dropped: (req.body as { harness?: string }).harness ? [{ key: "model", value: "opus" }, { key: "effort", value: "xhigh" }] : [] }));
   const { result, unmount } = await mountComposable(() => useAgentSettings(ref("lead"), async () => {}));
   assert.equal(await result.save({ harness: "vibe" }), true);
   assert.deepEqual(gateway.to("PATCH /api/agents/lead")[0]!.body, { harness: "vibe" });
