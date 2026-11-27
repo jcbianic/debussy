@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { buildChat, runWork } from "./chat.ts";
-import { MODELS } from "./session-options.ts";
+import { MODELS } from "../../../../app/utils/models.ts";
 import { PERIODS, periodLabel, sessionTabs, type Detail, type RunView, type SessionView, type TraceStep } from "./sessions.ts";
 import { countsText, pairView, partiesOf, sequence, buildPairs, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
 
