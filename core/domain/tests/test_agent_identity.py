@@ -287,3 +287,20 @@ def test_the_former_block_names_no_word_and_a_persona_of_the_day_says_its_prompt
     ravel = Persona("ravel", "Ravel", None, "Précis.")
     assert Agent("lead", instructions="Tu mènes.").prompt(ravel) == "Tu t'appelles Ravel.\nPrécis.\n\nTu mènes."
     assert Agent("lead", instructions="Tu mènes.").prompt() == "Tu mènes."
+
+
+def test_an_agent_that_writes_no_tools_has_every_tool():
+    assert Agent("a").has_tool("Skill") and Agent("a", allowed_tools=()).has_tool("Skill")
+
+
+def test_an_agent_has_a_tool_it_names_or_a_pattern_of_it_names():
+    assert Agent("a", allowed_tools=("Read", "Skill")).has_tool("Skill")
+    assert Agent("a", allowed_tools=("Read", "Skill(tdd)")).has_tool("Skill")
+    assert not Agent("a", allowed_tools=("Read", "Bash(debussy *)")).has_tool("Skill")
+
+
+def test_a_tool_banned_whole_by_the_agent_or_the_instance_is_absent_and_a_partial_ban_keeps_it():
+    assert not Agent("a", disallowed_tools=("Skill",)).has_tool("Skill")
+    assert not Agent("a", allowed_tools=("Skill",)).has_tool("Skill", denied=("Skill",))
+    assert Agent("a", disallowed_tools=("Skill(x)",)).has_tool("Skill")
+    assert Agent("a").has_tool("Skill", denied=("Bash(rm *)",))

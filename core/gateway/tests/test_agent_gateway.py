@@ -220,7 +220,11 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
         "calls": 1,
         "last_used": "",
         "never_used": False,
+        "uncallable": "",
     }
+    (world.folder.parent / "agents" / "lead.toml").write_text('skills = ["tdd"]\nallowed_tools = ["Read"]\n')
+    assert client.get("/agents/lead/skills/usage").json()[0]["uncallable"] == "no_tool"
+    (world.folder.parent / "agents" / "lead.toml").write_text('skills = ["tdd"]\n')
     assert client.post("/skills/drop", json={"skills": ["tdd"]}).status_code == 409  # installed
     assert client.post("/skills/sources/remove", json={"source": "acme/skills"}).status_code == 409
     assert client.post("/skills/upgrade", json={"skills": []}).json() == []

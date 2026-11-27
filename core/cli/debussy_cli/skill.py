@@ -83,7 +83,8 @@ def usage(id: Id, as_json: Json = False) -> None:
 
 def usage_line(u: SkillUsage) -> str:
     use = "never used" if u.never_used else f"{u.calls} call(s), last {u.last_used or '-'}"
-    return f"{u.name:<24} {use}" + ("" if u.installed else "  (not installed)") + ("" if u.in_catalogue else "  (in no library)")
+    why = {"no_tool": "  not callable: no Skill tool"}.get(u.uncallable, "")
+    return f"{u.name:<24} {use}" + ("" if u.installed else "  (not installed)") + ("" if u.in_catalogue else "  (in no library)") + why
 
 
 @agent_skill.command()

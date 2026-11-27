@@ -25,8 +25,8 @@
   agent(id)                  one agent: its identity, the posts it holds, its assignments each with its version, its versions, how many
                              delegations it gave and received (`counts`) (a read of the bricks above's)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
-  skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads the
-                             streams of its live runs and of those ended since the last read: never polled)
+  skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used, and why a session
+                             cannot call one (`uncallable`, from its file of today) (reads the streams of its live runs and of those ended since the last read: never polled)
   library_usage()            the libraries, each with how many of its adopted skills a session called (reads the streams of the
                              instance's runs the first time: asked once a page, never polled)
   face(id)                   the image its persona names, in the instance's repository (a file)
@@ -60,7 +60,7 @@ import tomllib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from debussy.agent import identity, learning, rewording
 from debussy.agent import model as d
@@ -1124,10 +1124,31 @@ class Assignments:
         calls = [(k.name, k.calls, k.last) for k in self._sessions.skill_calls(role=id)]
         installed = self.skills.installed(id) if self._file(id) else []
         known = self.skills.installable()
+        why = self._uncallable(id)
         return [
-            SkillUsage(name=n, installed=n in installed, in_catalogue=n in known, calls=c, last_used=at, never_used=c == 0)
+            SkillUsage(
+                name=n,
+                installed=n in installed,
+                in_catalogue=n in known,
+                calls=c,
+                last_used=at,
+                never_used=c == 0,
+                uncallable=why.get(n, ""),
+            )
             for n, c, at in words.tally(installed, calls)
         ]
+
+    def _uncallable(self, id: str) -> dict[str, Literal["no_tool"]]:
+        """Why each skill installed on the agent `id` cannot be called by its sessions, by name (ADR 0066 §5, amended): `no_tool` when the
+        agent's file of today leaves it no `Skill` tool (this instance's denied tools counted). A read of that file alone: no session, no
+        catalogue. A file that does not read gives none."""
+        try:
+            agent = self._read(id)
+        except DomainError:
+            return {}
+        if agent is None or agent.has_tool("Skill", self._denied):
+            return {}
+        return dict.fromkeys(agent.skills or (), "no_tool")
 
     def library_usage(self) -> list[SkillSource]:
         """The libraries, each with how many of its adopted skills a session called (`used`). The first time it reads the streams of the

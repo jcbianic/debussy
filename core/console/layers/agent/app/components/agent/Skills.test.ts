@@ -6,9 +6,9 @@ import type { LibrarySkill, SkillDetail, SkillUsage } from "../../utils/agentSki
 import Skills from "./Skills.vue";
 
 const usage = [
-  { name: "tdd", installed: true, in_catalogue: true, calls: 3, last_used: "2026-11-16T10:00:00Z", never_used: false },
-  { name: "pr", installed: true, in_catalogue: false, calls: 0, last_used: "", never_used: true },
-  { name: "verify", installed: false, in_catalogue: false, calls: 1, last_used: "2026-11-15T10:00:00Z", never_used: false },
+  { name: "tdd", installed: true, in_catalogue: true, calls: 3, last_used: "2026-11-16T10:00:00Z", never_used: false, uncallable: "" },
+  { name: "pr", installed: true, in_catalogue: false, calls: 0, last_used: "", never_used: true, uncallable: "no_tool" },
+  { name: "verify", installed: false, in_catalogue: false, calls: 1, last_used: "2026-11-15T10:00:00Z", never_used: false, uncallable: "" },
 ] as SkillUsage[];
 const catalogue = [
   { name: "tdd", description: "Test first", source: "acme/s", path: "tdd", folder: "", state: "pulled", version: "abc1234", update: "", origin: "", agents: ["lead"], installed: true },
@@ -23,6 +23,13 @@ test("two groups, installed then to install, each with its cards", async () => {
   assert.deepEqual(names(find("[data-test=agent-skills-installed]")), ["pr", "tdd"]);
   assert.deepEqual(names(find("[data-test=agent-skills-available]")), ["review", "verify"]);
   assert.equal(find("table"), null);
+});
+
+test("an installed skill the agent cannot call says why; one it can says nothing", async () => {
+  const { find } = await mount(Skills, props);
+  const card = (n: string) => [...document.querySelectorAll("[data-test=skill-card]")].find((c) => c.querySelector(".agent-skill-name")?.textContent?.trim() === n)!;
+  assert.equal(card("tdd").querySelector("[data-test=agent-skill-uncallable]"), null);
+  assert.match(card("pr").querySelector("[data-test=agent-skill-uncallable]")!.textContent!, /non appelable : outil Skill absent/);
 });
 
 test("a skill says its use, never used when it is; pr is no longer in the catalogue, with no opener", async () => {

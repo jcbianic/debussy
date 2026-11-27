@@ -121,3 +121,15 @@ def test_the_usage_of_an_agents_skills_is_read_with_never_used_said(cli, world, 
     assert [u["name"] for u in json.loads(cli("agent", "skill", "usage", "--id", "lead", "--json").output)] == ["tdd", "pr"]
     shown = cli("agent", "show", "--name", "lead").output
     assert "skill tdd" in shown and "skill pr" in shown and "never used" in shown
+
+
+def test_a_skill_the_agent_cannot_call_says_so_in_usage_and_show_and_a_callable_one_says_nothing(cli, world, remote, lead):
+    path = world.folder.parent / "agents" / "lead.toml"
+    path.write_text('skills = ["tdd"]\nallowed_tools = ["Read"]\n')
+    cli("skills", "source", "add", "--source", "acme/skills")
+    cli("skills", "pull", "--skill", "tdd")
+    assert "not callable: no Skill tool" in cli("agent", "skill", "usage", "--id", "lead").output
+    assert "not callable: no Skill tool" in cli("agent", "show", "--name", "lead").output
+    path.write_text('skills = ["tdd"]\nallowed_tools = ["Read", "Skill"]\n')
+    assert "not callable" not in cli("agent", "skill", "usage", "--id", "lead").output
+    assert "not callable" not in cli("agent", "show", "--name", "lead").output

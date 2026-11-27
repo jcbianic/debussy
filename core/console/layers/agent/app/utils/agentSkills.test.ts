@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  agentSkillCards, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
+  agentSkillCards, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUncallable, skillUpdate, skillUpdates, skillUse, skillsFiltered,
   skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
@@ -72,6 +72,12 @@ test("the folder is said only when the source holds two folders or more", () => 
   assert.deepEqual(one.map((c) => c.folder), ["", ""]);
   const two = agentSkillCards([skill("a", "library", { folder: "x" }), skill("b", "library", { folder: "y" }), skill("c", "library", { source: "other", folder: "z" })], []);
   assert.deepEqual(two.map((c) => c.folder), ["x", "y", ""]);
+});
+
+test("a skill the agent cannot call says why, in each language, and says nothing when it can", () => {
+  assert.equal(skillUncallable({ uncallable: "no_tool" }, FR_TONGUE), "non appelable : outil Skill absent");
+  assert.equal(skillUncallable({ uncallable: "no_tool" }, tongueOf("en")), "not callable: no Skill tool");
+  assert.equal(skillUncallable({ uncallable: "" }, FR_TONGUE), "");
 });
 
 test("a skill's state, its update and its agents are said", () => {
