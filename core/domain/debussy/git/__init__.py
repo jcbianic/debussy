@@ -1,5 +1,7 @@
 """git: what Debussy still asks of git and GitHub itself, gathered in one module (not a brick: it names none, and has no table). The
-rest, an agent does: it clones, branches, commits, pushes and opens its pull requests, and says what it declares (ADR 0063). Here:
+rest, an agent does: it clones, branches, commits, pushes and opens its pull requests, and says what it declares (ADR 0063). Nothing else of the
+core runs `git` or `gh` (`test_the_core_runs_git_only_in_its_module`), names a git command to an agent (`test_the_core_tells_no_agent_a_git_command`)
+or composes the arguments of a verb it has (`test_the_core_composes_no_argument_of_a_verb_the_module_git_has`). Here:
 
     from debussy.git import Gh, branch_changes, locate
     Gh(gh).issues(repository, state, assignee, milestone)   the issues of a repository on GitHub, read by `gh` (to arm a card from one);
@@ -31,7 +33,11 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
 `git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure), pin.py (the instance's pin, committed and pushed). Nothing else of the core runs `git` or `gh`, nor names a git command to
-anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions."""
+anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions.
+
+`reads.py`: what a read-only agent may run (card 42, ADR 0079), as the patterns Claude Code takes for a tool: the commands that
+    read a repository, GitHub and Debussy, and none that writes.
+"""
 
 from debussy.git.branch import BranchChanges, Ref, branch_changes
 from debussy.git.github import GH, Gh

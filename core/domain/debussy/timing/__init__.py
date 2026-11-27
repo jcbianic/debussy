@@ -11,7 +11,12 @@ numbers, never as a type.
     report = top(directory, start=…, end=…)                  # the JSON document of `debussy timing top --json`
     print(render(report))                                    # the same, as a table
 
-The files (`<runtime>/timings/YYYY-MM-DD.jsonl`, `where.json`) are internal: nobody reads them but this package."""
+The files (`<runtime>/timings/YYYY-MM-DD.jsonl`, `where.json`) are internal: nobody reads them but this package.
+
+`record.py`: the relevé's writing side.
+`report.py`: the relevé's reading side.
+`store.py`: the relevé's files.
+"""
 
 from __future__ import annotations
 

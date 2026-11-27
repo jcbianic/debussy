@@ -2,9 +2,38 @@
 
     app.py       the root: mounts a noun per brick, and the verbs of no brick (`start`, `stop`, `update`, `test`, `whoami`)
     session.py   `debussy session tell|show|list|stop|archive|sweep`
-    start.py     `debussy start`: the ledger, then the gateway and the console together (stack.py: where and what it runs); `debussy stop`
+    start.py     `debussy start`: the ledger, then the gateway and the console together (stack.py: where and what it runs); `debussy stop`.
+                 It writes the commands the CLI has, `commands()`, into `<runtime>/cli-commands.json`: the domain judges the commands cited
     checkout.py  `debussy update` (pull, sync, the console's build) and `debussy test` (every check before pushing)
     common.py    what every noun shares: the exit codes (one mapping from a `DomainError`'s kind), printing, the derived caller
     wiring.py    where the CLI gets Debussy, the settings and the stack (tests replace them)
 
-Adding a brick: its noun module here, its `add_typer` line in app.py."""
+Adding a brick: its noun module here, its `add_typer` line in app.py.
+
+`account.py`: the Account brick in the CLI, the account of the CLI of agent Debussy's sessions run under (`debussy.account`):
+    Claude Code keeps its account, these verbs ask it; Mistral Vibe's is a key kept in the instance's folder; Debussy keeps the
+    quota's history.
+`agent.py`: the noun of the Agent brick.
+`board.py`: the noun of the Board brick.
+`brand.py`: the moon `debussy start` opens on, on a terminal.
+`card.py`: the noun of the Card brick.
+`director.py`: the Director's login in the CLI, `debussy director` (ADR 0027, `kernel.director`): the name and the password the
+    console's door asks, once they are set, in place of the key `debussy start` prints.
+`host.py`: the Host brick in the CLI, `debussy host`.
+`instance.py`: the instance Debussy runs for (ADR 0015; `debussy.instance`).
+`instance_agents.py`: the agent templates Debussy carries, which the instance pulls (ADR 0032, D6 bis; `debussy instance
+    agents`).
+`instance_avatars.py`: the avatars a library offers, which the instance pulls (ADR 0088; `debussy instance avatars`).
+`instance_personas.py`: the personas of the instance (ADR 0096; `debussy instance personas`): its migration to the distribution,
+    and the personas a plugged library offers (the kind `persona`, ADR 0093; `cast.toml` is never opened by these).
+`journal.py`: the module Journal in the CLI, `debussy journal` (ADR 0070).
+`learning.py`: `debussy agent learn`, the one command of the noun `agent` that the Card brick serves (ADR 0042, D8, amended by
+    card 168).
+`library.py`: what the instance pulls from repositories, whatever the kind (ADR 0093, D9).
+`preflight.py`: what `debussy start` makes sure of before it starts anything, and what it shows the Director once it is up.
+`relay.py`: every `debussy` command for an instance runs the Debussy that instance runs on this machine, whichever `debussy` it
+    was started with.
+`run.py`: the Queue brick in the CLI, `debussy run`.
+`skill.py`: the skills of an agent, the instance's catalogue and the libraries they come from (ADR 0066, ADR 0077).
+`timing.py`: the relevé in the CLI, `debussy timing`, for the agent that optimises (card 162).
+"""

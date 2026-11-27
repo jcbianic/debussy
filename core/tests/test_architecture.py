@@ -911,17 +911,18 @@ def test_the_guard_bites():
     assert not ABOVE_SESSION.search("dashboard, clipboard, cardinal, discard, swimlane, plane")
 
 
-# What a reader looks for, and finds: every brick and module is named in the package's docstring, in AGENTS.md's map and in the glossary,
-# and the glossary's Brick entry lists the bricks. A brick added without them fails here, not in a reader's confusion.
+# What a reader looks for, and finds: every brick and module is named in the package's docstring, on a line of AGENTS.md's map of its own
+# (a line that begins with its path: a line fused into another is the defect of #1008) and in the glossary, and the glossary's Brick entry
+# lists the bricks. A brick added without them fails here, not in a reader's confusion.
 ROOT = CORE.parent
 
 
-def where_a_reader_looks(name: str, *, brick: bool, docstring: str, agents: str, glossary: str, brick_entry: str) -> list[str]:
+def where_a_reader_looks(name: str, *, brick: bool, docstring: str, lines: list[str], glossary: str, brick_entry: str) -> list[str]:
     missing = []
     if f"{name}/" not in docstring:
         missing.append(f"the docstring of debussy/__init__.py does not name `{name}/`")
-    if f"core/domain/debussy/{name}/" not in agents:
-        missing.append(f"AGENTS.md has no line for `core/domain/debussy/{name}/`")
+    if not any(line.startswith(f"core/domain/debussy/{name}/") for line in lines):
+        missing.append(f"AGENTS.md has no line that begins with `core/domain/debussy/{name}/`")
     if f"**{name.capitalize()}**:" not in glossary:
         missing.append(f"docs/GLOSSARY.md has no entry **{name.capitalize()}**")
     if brick and f"*{name.capitalize()}*" not in brick_entry:
@@ -931,67 +932,102 @@ def where_a_reader_looks(name: str, *, brick: bool, docstring: str, agents: str,
 
 def test_every_brick_and_module_is_named_where_a_reader_looks():
     docstring = importlib.import_module("debussy").__doc__ or ""
-    agents, glossary = (ROOT / "AGENTS.md").read_text(encoding="utf-8"), (ROOT / "docs" / "GLOSSARY.md").read_text(encoding="utf-8")
+    lines = [line.strip() for line in (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()]
+    glossary = (ROOT / "docs" / "GLOSSARY.md").read_text(encoding="utf-8")
     [brick_entry] = re.findall(r"^\*\*Brick\*\*:\n(.*?)\n\n", glossary, re.DOTALL | re.MULTILINE)
     missing = [
         line
         for name in [*bricks(), *MODULES]
         for line in where_a_reader_looks(
-            name, brick=name in bricks(), docstring=docstring, agents=agents, glossary=glossary, brick_entry=brick_entry
+            name, brick=name in bricks(), docstring=docstring, lines=lines, glossary=glossary, brick_entry=brick_entry
         )
     ]
     assert not missing, "\n".join(missing)
 
 
 def test_the_reader_guard_bites():
-    full = {
+    full: dict[str, Any] = {
         "docstring": "    host/  the Host brick",
-        "agents": "core/domain/debussy/host/ ",
+        "lines": ["core/domain/debussy/host/        the Host brick"],
         "glossary": "**Host**:",
         "brick_entry": "*Host*",
     }
     assert where_a_reader_looks("host", brick=True, **full) == []
     assert len(where_a_reader_looks("host", brick=True, **{**full, "docstring": ""})) == 1
-    assert len(where_a_reader_looks("host", brick=True, **{**full, "agents": ""})) == 1
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "lines": []})) == 1
     assert len(where_a_reader_looks("host", brick=True, **{**full, "glossary": ""})) == 1
     assert len(where_a_reader_looks("host", brick=True, **{**full, "brick_entry": "*Session*"})) == 1
     assert where_a_reader_looks("host", brick=False, **{**full, "brick_entry": ""}) == []  # a module is not listed among the bricks
+    fused = [
+        "core/domain/debussy/agent/        the Agent brick  core/domain/debussy/host/        the Host brick"
+    ]  # #1008: a line in another
+    assert len(where_a_reader_looks("host", brick=True, **{**full, "lines": fused})) == 1
 
 
-# AGENTS.md's map names every file of a brick, a module, the kernel and the Python edges on that folder's line (its package, `__init__`,
-# aside), and every file of the domain's root on a line of its own: a file added without its words fails here, not in a reader's search.
-MAPPED = {f"core/domain/debussy/{name}/": DOMAIN / name for name in [*bricks(), *MODULES, "kernel"]} | {
-    "core/cli/debussy_cli/": CLI,
-    "core/gateway/debussy_gateway/": GATEWAY,
-}
+# A line of the map says a path, a role, a layer and a founding ADR, and no more: what does not fit belongs to the docstring of the file it
+# describes. The limit is the first thing to give when a line drifts back toward a list of verbs.
+MAP_LINE_MAX = 200
 
 
-def unmapped(files: list[str], line: str) -> list[str]:
-    """The `files` (by name) that `line` does not name: a name inside another (`_supervise.py`, `kernel/instance.py`) is not it."""
-    return [f for f in files if not re.search(rf"(?<![\w./]){re.escape(f)}\b", line)]
+def too_long(lines: list[str], *, prefix: str, limit: int) -> list[str]:
+    return [
+        f"{line.split()[0]} is {len(line)} characters, over {limit}"
+        for line in lines
+        if line.lstrip().startswith(prefix) and len(line) > limit
+    ]
 
 
-def test_every_file_is_named_on_its_line_of_the_map():
-    lines = [line.strip() for line in (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()]
-    missing = []
-    for prefix, folder in MAPPED.items():
-        line = next((x for x in lines if x.startswith(prefix)), "")
-        files = sorted(p.name for p in folder.glob("*.py") if p.name != "__init__.py")
-        missing += [f"AGENTS.md: the line of `{prefix}` does not name {f}" for f in unmapped(files, line)]
-    roots = sorted(p.name for p in DOMAIN.glob("*.py") if p.name != "__init__.py")
-    missing += [
-        f"AGENTS.md has no line for `core/domain/debussy/{f}`"
-        for f in roots
-        if not any(x.startswith(f"core/domain/debussy/{f}") for x in lines)
+def test_every_line_of_the_map_is_short():
+    lines = (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()
+    assert not (long := too_long(lines, prefix="core/", limit=MAP_LINE_MAX)), "\n".join(long)
+
+
+def test_the_length_guard_bites():
+    line = "    core/domain/debussy/host/    the Host brick"
+    assert too_long([line], prefix="core/domain/", limit=200) == []
+    assert too_long([line + " " * 200], prefix="core/domain/", limit=200) == [
+        f"core/domain/debussy/host/ is {len(line) + 200} characters, over 200"
+    ]
+    edge = "    core/cli/debussy_cli/    " + "x" * 300
+    assert too_long([edge], prefix="core/", limit=200) == [
+        f"core/cli/debussy_cli/ is {len(edge)} characters, over 200"
+    ]  # the edges' and the console's too
+    assert too_long(["    docs/adr/    " + "x" * 300], prefix="core/", limit=200) == []  # a line that is not the map's is not this guard's
+
+
+# Each package's docstring (`__init__.py`, read by `ast`, never imported) names every file of its folder, `__init__` aside: a file added
+# without its words fails here, not in a reader's search. The packages come from the disk, so a new one is guarded from its creation.
+PACKAGES = [*sorted(p.parent for p in DOMAIN.glob("*/__init__.py")), CLI, GATEWAY]
+
+
+def not_named(files: list[str], docstring: str) -> list[str]:
+    """The `files` (by name) that `docstring` does not name: a name inside another (`_supervise.py`, `kernel/instance.py`) is not it."""
+    return [f for f in files if not re.search(rf"(?<![\w./]){re.escape(f)}\b", docstring)]
+
+
+def docstring_of(folder: Path) -> str:
+    return ast.get_docstring(ast.parse((folder / "__init__.py").read_text(encoding="utf-8"))) or ""
+
+
+def test_every_file_is_named_in_its_package_s_docstring():
+    missing = [
+        f"{d.relative_to(CORE)}/__init__.py does not name {f}"
+        for d in [*PACKAGES, DOMAIN]
+        for f in not_named(sorted(p.name for p in d.glob("*.py") if p.name != "__init__.py"), docstring_of(d))
     ]
     assert not missing, "\n".join(missing)
 
 
-def test_the_map_guard_bites():
-    line = "core/domain/debussy/host/   model.py (pure) · probe.py, store.py · _supervise.py"
-    assert unmapped(["model.py", "probe.py", "store.py", "_supervise.py"], line) == []
-    assert unmapped(["views.py", "supervise.py"], line) == ["views.py", "supervise.py"]
-    assert unmapped(["instance.py"], "its definition stays in kernel/instance.py") == ["instance.py"]
+def test_the_docstring_guard_reads_every_package():
+    assert {*bricks(), *MODULES, "kernel", "timing", "debussy_cli", "debussy_gateway"} <= {p.name for p in PACKAGES}
+
+
+def test_the_docstring_name_guard_bites():
+    doc = "host/ model.py (pure) · probe.py, store.py · _supervise.py"
+    assert not_named(["model.py", "probe.py", "store.py", "_supervise.py"], doc) == []
+    assert not_named(["views.py", "supervise.py"], doc) == ["views.py", "supervise.py"]
+    assert not_named(["instance.py"], "its definition stays in kernel/instance.py") == ["instance.py"]
+    assert not_named(["service.py"], "`card/service.py` is the brick's service") == ["service.py"]
 
 
 # A stamp is read and written by the kernel's clock alone (`kernel/clock.py`: `instant`, `stamp`, `seconds`, `shifted`): its format

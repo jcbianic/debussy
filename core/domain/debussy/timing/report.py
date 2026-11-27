@@ -2,7 +2,7 @@
 
 The document is the contract (`debussy timing top --json`): `schema`, `from`, `to`, `resolution`, `versions`, `mixed_versions`,
 `truncated` (when a day reached its cap) and `rows`, a row per (kind, name) by `total_s`. Fields that a later ticket fills are `null` until then, so `schema`
-stays 1. A percentile is the upper bound of its histogram case; `max_ms` is exact."""
+stays 1 (`test_the_json_schema_is_frozen_until_schema_changes` freezes its fields). A percentile is the upper bound of its histogram case; `max_ms` is exact."""
 
 from __future__ import annotations
 

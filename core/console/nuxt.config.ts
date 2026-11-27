@@ -1,7 +1,8 @@
 // Debussy's console: Nuxt 4 + Nuxt UI, the palettes and styles of the V2 console. It only relays the gateway
 // (/api/** -> CONSOLE_CORE_URL, read at build), with no business rule.
-// app/ is the shell (layout, sidebar, header, base components, theme); each brick is a Nuxt layer in layers/<brick>/,
-// registered on its own (layers/session/ today).
+// app/ is the shell (layout, sidebar, header, the Director's door, the curtain, the page Observabilité, the keyboard, the language, base
+// components, ALL the CSS); each brick is a Nuxt layer in layers/<brick>/, registered on its own. A layer's page declares itself in its meta
+// (`observability`: a tab of that page; `library`: a kind of the Library), which the shell reads from the router.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
