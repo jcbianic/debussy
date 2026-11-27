@@ -6316,6 +6316,22 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   const [starBox, panelBox] = [await star.boundingBox(), await page.locator(".card-rel__summary").boundingBox()];
   assert.ok(panelBox.y >= starBox.y + starBox.height - 1 || panelBox.x >= starBox.x + starBox.width, "the star and its panel share no room");   // beside it or under it, never over it
   assert.ok(starBox.width >= 200, `the star keeps room to be read: ${starBox.width}px`);   // not the strip a fixed column left it
+  // Card 209: stacked (900 px), the same 12px separates the star from the summary and, once the centre's Tools ring is open, from the instruments' panel.
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 900, height: 900 });
+  try {
+    const under = async (sel) => {
+      const [s, p] = [await star.boundingBox(), await page.locator(sel).boundingBox()];
+      return p.y - (s.y + s.height);
+    };
+    await page.locator(".card-rel__summary").waitFor();
+    assert.ok(Math.abs((await under(".card-rel__summary")) - 12) <= 1, `the summary stands 12px under the star: ${await under(".card-rel__summary")}px`);
+    await star.locator("[data-test=relations-ring][data-kind=tools]").first().click();
+    await page.locator(".card-rel__used").waitFor();
+    assert.ok(Math.abs((await under(".card-rel__used")) - 12) <= 1, `the instruments' panel stands 12px under the star: ${await under(".card-rel__used")}px`);
+  } finally {
+    await page.setViewportSize(wide);
+  }
   const centre = (await star.locator("[data-center] text").allTextContents()).join(" ");   // the lines drawn, not the tooltip
   assert.equal(centre.match(/Lucie/g)?.length, 1, `the centre says its agent once: « ${centre} »`);
 });
