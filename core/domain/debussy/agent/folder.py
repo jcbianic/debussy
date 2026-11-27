@@ -99,7 +99,9 @@ class Folder:
             try:
                 text = path.read_text()
             except FileNotFoundError:
-                raise not_found("NO_FILE", f"agents/{stem}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier") from None
+                raise not_found(
+                    "NO_FILE", f"agents/{stem}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier"
+                ) from None
             new = identity.with_keys(text, {k: v(text) if callable(v) else v for k, v in keys.items()})
             try:
                 identity.parse(stem, tomllib.loads(new), str(path))

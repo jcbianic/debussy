@@ -41,8 +41,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from debussy.agent import avatars, context, personas, templates
-from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.folder import Folder
+from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, skills_of
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillNeed, SkillSource
 from debussy.kernel.caller import Caller
