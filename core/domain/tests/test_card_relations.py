@@ -915,3 +915,69 @@ def test_a_steward_s_cost_shows_on_its_party_and_stays_out_of_the_card_s_cost(wo
     [p] = [p for p in got.parties if p.kind == "steward"]
     assert p.cost_usd == 0.41 and p.board_runs == 0
     assert sum(q.cost_usd for q in got.parties if q.kind == "assignment") == world.cards.cost(str(landing)).total_usd == 1.0
+
+
+# The instruments of a steward of the board: its card runs that are not shared, the shared ones counted on the board.
+
+
+def elsewhere(world):
+    """A session of no card, which can write to a steward."""
+    return world.sessions.tell(Tell(name="elsewhere", text="x", start=Start(cwd="/w")), Caller("director", "")).session
+
+
+def test_a_steward_s_instruments_are_those_of_its_unshared_card_runs_and_its_shared_ones_are_on_the_board(world, landing):
+    boss, mine = f"card-{landing}", lander(world)
+    other = elsewhere(world)
+    at(world, "10:02:00")
+    say(world, boss, "Prêt ?", mine)
+    first = world.sessions.get(mine).runs[-1].id
+    world.agent.call(first, "Skill", "land", skill="land")
+    world.agent.call(first, "Skill", "land", skill="land")
+    world.agent.call(first, "Read", "/w/a")
+    world.agent.finish(first)
+    world.sessions.sweep()
+    at(world, "10:05:00")
+    say(world, boss, "Et maintenant ?", mine)
+    say(world, other, "Aussi", mine)  # the same run reads a session of no card: it is shared
+    second = world.sessions.get(mine).runs[-1].id
+    world.agent.call(second, "Skill", "land", skill="land")
+    world.agent.call(second, "Bash", "ls")
+    key = next(p.key for p in world.cards.relations(str(landing)).parties if p.kind == "steward")
+
+    got = world.cards.instruments(str(landing), party=key)
+    assert got.readable and got.board_runs == 1
+    assert [(s.name, s.uses) for s in got.skills] == [("land", 2)]
+    assert {t.name: t.uses for t in got.tools} == {"Skill": 2, "Read": 1}
+
+
+def test_a_steward_whose_card_runs_are_all_shared_has_an_empty_readable_view_and_counts_them_on_the_board(world, landing):
+    boss, mine = f"card-{landing}", lander(world)
+    at(world, "10:02:00")
+    say(world, boss, "Prêt ?", mine)
+    say(world, elsewhere(world), "Aussi", mine)
+    world.agent.call(world.sessions.get(mine).runs[-1].id, "Skill", "land", skill="land")
+    key = next(p.key for p in world.cards.relations(str(landing)).parties if p.kind == "steward")
+    got = world.cards.instruments(str(landing), party=key)
+    assert got.readable and got.board_runs == 1 and got.skills == [] and got.tools == []
+
+
+def test_a_steward_answers_by_its_key_or_its_name_and_its_servers_are_said_of_the_board(world, landing):
+    boss, mine = f"card-{landing}", lander(world)
+    at(world, "10:02:00")
+    say(world, boss, "Prêt ?", mine)
+    run = world.sessions.get(mine).runs[-1].id
+    world.agent.init(run, servers=(("github", "connected"),))
+    [p] = [p for p in world.cards.relations(str(landing)).parties if p.kind == "steward"]
+    by_key, by_name = world.cards.instruments(str(landing), party=p.key), world.cards.instruments(str(landing), party=p.name)
+    assert by_key == by_name and (by_key.party, by_key.party_name) == (p.key, p.name)
+    assert by_key.servers_of_board and [c.name for c in by_key.connectors] == ["github"]
+    assert not world.cards.instruments(str(landing)).servers_of_board  # the handler's are the card's
+
+
+def test_a_steward_that_exchanged_with_no_session_of_the_card_is_no_party_of_its_instruments(world, landing):
+    mine = lander(world)  # born, never wrote to the card nor was written to
+    key = world.assignments.get(POST).assignment.key
+    for party in (key, "assignment:9999", mine):
+        with pytest.raises(DomainError) as e:
+            world.cards.instruments(str(landing), party=party)
+        assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "PARTY")
