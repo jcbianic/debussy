@@ -107,7 +107,7 @@ def test_an_agent_with_no_file_is_not_found_and_an_atypical_file_refused_for_the
     assert lead.read_text() == text
 
 
-# card 196, T4b: the harness
+# the harness
 
 WHY = "Mistral Vibe n'est pas connecté : sa clé manque."
 BOTH = '# Lead\ninstructions = "Tu mènes."  # keep\nmodel = "opus"\neffort = "xhigh"\n\n[persona]\nname = "Léa"\n'
