@@ -46,7 +46,7 @@ from debussy.agent import avatars, context, personas, templates
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.identity import parse as parse_agent
-from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, locked, new_skill, skills_of
+from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, locked, new_skill, skills_of, unlocked
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillNeed, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -343,6 +343,19 @@ class Library:
             raise not_found("UPSTREAM", f"{name} ne se télécharge pas de {found.pin.source}")
         shutil.copytree(folder, target)
         self._up.edit(lambda refs, now: (refs, [replace(p, own=True) if p.name == name else p for p in now]))
+
+    def unlock(self, name: str, caller: Caller) -> None:
+        """A skill made callable by the model: made the instance's own (`own`, unless it is already), then the `disable-model-invocation`
+        line of its `SKILL.md` removed, the rest as it was. NOT_FOUND (NO_SKILL) for a name the catalogue lacks; the refusals of `own`."""
+        self._director(caller)
+        found = self._found().get(name)
+        if found is None:
+            raise not_found("NO_SKILL", f"{name} : ni tiré, ni un skill de l'instance")
+        if found.view.state != "own":
+            self.own(name, caller)
+        assert self._own is not None
+        file = self._own / name / SKILL
+        file.write_text(unlocked(file.read_text()))
 
     def write(self, name: str, description: str, caller: Caller) -> None:
         """A skill of the instance written from nothing: `skills/<name>/SKILL.md`, its head saying its name and description. INVALID for a

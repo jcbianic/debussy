@@ -881,3 +881,34 @@ def test_installing_adds_no_skill_tool_the_agent_or_the_instance_forbids_and_sti
     world.assignments._denied = ("Skill",)
     done = installing(world, library, remote, ["pr"])
     assert tools_of(world) == ["Read"] and done.uncallable == {"pr": "no_tool"}
+
+
+# ---- making a pulled skill callable (card 208)
+
+
+def unlockable(world, library, remote, head="disable-model-invocation: true\nuser-invocable: false"):
+    pulled(world, library, remote, head)
+    return world.folder.parent / "skills" / "tdd" / "SKILL.md"
+
+
+def test_making_a_pulled_skill_callable_adopts_it_and_removes_the_one_line_of_its_head(world, library, remote):
+    skill = unlockable(world, library, remote)
+    library.unlock("tdd", DIRECTOR)
+    assert skill.read_text() == "---\nname: tdd\ndescription: d\nuser-invocable: false\n---\nBody\n"
+    assert (skill.parent / "notes.md").read_text() == "more"
+    assert by_name(library)["tdd"].state == "own" and world.assignments._uncallable("lead") == {}
+
+
+def test_making_callable_leaves_a_body_that_cites_the_line_and_a_skill_already_the_instance_s(world, library, remote):
+    skill = unlockable(world, library, remote)
+    library.own("tdd", DIRECTOR)
+    skill.write_text("---\nname: tdd\ndisable-model-invocation: true\n---\ndisable-model-invocation: true\n")
+    library.unlock("tdd", DIRECTOR)
+    assert skill.read_text() == "---\nname: tdd\n---\ndisable-model-invocation: true\n"
+
+
+def test_making_callable_refuses_as_own_does(world, library, remote):
+    assert refusal(lambda: library.unlock("tdd", SESSION))[0] == Kind.REFUSED
+    assert refusal(lambda: library.unlock("nope", DIRECTOR)) == (Kind.NOT_FOUND, "NO_SKILL")
+    library.add("acme/skills", DIRECTOR)
+    assert refusal(lambda: library.unlock("tdd", DIRECTOR)) == (Kind.REFUSED, "NOT_PULLED")

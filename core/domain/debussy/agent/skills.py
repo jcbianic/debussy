@@ -61,6 +61,16 @@ def locked(head: dict[str, str]) -> bool:
     return head.get("disable-model-invocation", "").lower() == "true"
 
 
+def unlocked(text: str) -> str:
+    """The text of a `SKILL.md` without the `disable-model-invocation` line of its head, the rest byte for byte (the body may cite it)."""
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].strip() != "---":
+        return text
+    end = next((i for i, x in enumerate(lines[1:], 1) if x.strip() == "---"), len(lines))
+    kept = [x for i, x in enumerate(lines) if not (0 < i < end and re.match(r"disable-model-invocation\s*:", x))]
+    return "".join(kept)
+
+
 def new_skill(name: str, description: str) -> str:
     said = " ".join(description.split()) or "À décrire : quand s'en servir, et ce qu'il fait."
     return f"---\nname: {checked_skill(name)}\ndescription: {said}\n---\n# {name}\n\n{said}\n"
