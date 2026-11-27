@@ -21,10 +21,7 @@ const readonly = computed(() => {
   if (!props.agent.declared_by?.length) return t("agent.settings.noFile");
   return props.agent.error ? t("agent.settings.unreadable", { why: props.agent.error }) : "";
 });
-const head = computed(() => {
-  const c = headCount(props.settings, props.agent.harness ?? "claude");
-  return "text" in c ? c.text : t(c.key);
-});
+const head = computed(() => headCount(props.settings, props.agent.harness ?? "claude") ?? t("agent.settings.vibeCount"));
 
 // What the page shows pressed: the file's value, or the segment just clicked while it writes.
 const chosen = ref<{ field: "model" | "effort"; value: string } | null>(null);
