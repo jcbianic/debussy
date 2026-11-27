@@ -66,6 +66,7 @@ POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
                                                             console reads it when its tab is shown, never polled
 GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
+PATCH /agents/{id}                                          the Director sets its model and its effort, `{model?, effort?}`: a field left out is not touched, "" is the default
 PUT  /agents/{id}/title                                     the Director writes its persona's title and description, `{title, description}`, an empty one removing
                                                             its key (404 for an agent with no file, 422 for a value or a file that cannot be edited so)
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
@@ -98,6 +99,7 @@ from debussy.agent import (
     AgentCosts,
     AgentDelegations,
     AgentDetail,
+    AgentEdit,
     AgentListing,
     AgentPersona,
     AgentPreview,
@@ -321,6 +323,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/agents/{id}/title", response_model=AgentView)
     def set_agent_title(id: str, body: Title) -> AgentView:
         return bricks().assignments.set_title(id, body.title, body.description, DIRECTOR)
+
+    @r.patch("/agents/{id}", response_model=AgentView)
+    def edit_agent(id: str, body: AgentEdit) -> AgentView:
+        return bricks().assignments.edit(id, body, DIRECTOR)
 
     @r.put("/agents/{id}/persona", response_model=AgentView)
     def cast_agent(id: str, body: Casting) -> AgentView:

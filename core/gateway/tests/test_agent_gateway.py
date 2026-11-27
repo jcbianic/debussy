@@ -533,6 +533,20 @@ def test_the_title_of_an_agent_is_written_by_put_and_a_bad_one_or_an_unknown_age
     assert client.put("/agents/lead/title", json={"title": "", "description": "d" * 281}).status_code == 422
 
 
+def test_the_model_and_the_effort_of_an_agent_are_written_by_patch_and_read_in_its_page(world, client):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "lead.toml").write_text('model = "sonnet"\n')
+    ok = client.patch("/agents/lead", json={"model": "opus"})
+    assert ok.status_code == 200 and ok.json()["model"] == "opus"
+    assert (folder / "lead.toml").read_text() == 'model = "opus"\n'
+    page = client.get("/agents/lead").json()["settings"]
+    assert (page["model"], page["model_from"], page["effort_from"]) == ("opus", "agent", "harness")
+    assert client.patch("/agents/ghost", json={"model": "opus"}).status_code == 404
+    assert client.patch("/agents/lead", json={"effort": "enormous"}).status_code == 422
+    assert (folder / "lead.toml").read_text() == 'model = "opus"\n'
+
+
 def test_an_agents_delegations_are_counted_by_its_page_and_paged_by_its_route_newest_first_and_bounded(world, client):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
