@@ -38,7 +38,12 @@ def skills(world, lead):
 def test_the_title_and_the_description_are_written_in_one_replace(world, lead, monkeypatch):
     replaced = []
     real = os.replace
-    monkeypatch.setattr(os, "replace", lambda a, b: (replaced.append(b), real(a, b))[1])
+
+    def replace(a, b):
+        replaced.append(b)
+        real(a, b)
+
+    monkeypatch.setattr(os, "replace", replace)
     world.assignments.set_title("lead", "Cheffe", "Elle mène.", DIRECTOR)
     assert replaced == [lead] and 'title = "Cheffe"' in lead.read_text() and 'description = "Elle mène."' in lead.read_text()
 
@@ -71,8 +76,10 @@ def test_concurrent_writers_lose_no_key(skills, lead):
             errors.append(e)
 
     threads = [threading.Thread(target=install, args=(n,)) for n in skills.names]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     assert not errors and sorted(skills.installed("lead")) == sorted(skills.names)
 
 
@@ -81,7 +88,7 @@ def test_a_write_that_fails_before_its_replace_leaves_the_file_byte_for_byte_and
         raise OSError("disk gone")
 
     monkeypatch.setattr(os, "replace", boom)
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="disk gone"):
         world.assignments.set_title("lead", "T", "d", DIRECTOR)
     assert lead.read_bytes() == FILE.encode() and sorted(p.name for p in lead.parent.iterdir()) == ["lead.toml"]
 
@@ -101,11 +108,14 @@ def test_a_write_is_read_back_at_once(world, lead):
 
 
 def test_a_new_key_is_written_after_the_last_line_before_the_first_table_and_a_line_there_is_replaced_whole():
-    assert identity.with_keys('a = 1\n\n[t]\n', {"skills": ["tdd"]}) == 'a = 1\nskills = ["tdd"]\n\n[t]\n'
+    assert identity.with_keys("a = 1\n\n[t]\n", {"skills": ["tdd"]}) == 'a = 1\nskills = ["tdd"]\n\n[t]\n'
     text = 'instructions = "x"\nskills = ["a"]  # mine\n\n[t]\n'
     assert identity.with_keys(text, {"skills": ["a", "b"]}) == 'instructions = "x"\nskills = ["a", "b"]\n\n[t]\n'
     assert identity.with_keys(text, {"skills": None}) == 'instructions = "x"\n\n[t]\n'
-    assert identity.with_keys('instructions = "x"\n', {"skills": ["tdd"], "title": "T"}) == 'instructions = "x"\nskills = ["tdd"]\ntitle = "T"\n'
+    assert (
+        identity.with_keys('instructions = "x"\n', {"skills": ["tdd"], "title": "T"})
+        == 'instructions = "x"\nskills = ["tdd"]\ntitle = "T"\n'
+    )
 
 
 def test_a_key_the_grammar_refuses_is_refused_before_anything_is_written():
