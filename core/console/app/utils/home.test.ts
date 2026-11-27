@@ -300,3 +300,23 @@ test("a card of the own board that makes no agent learn is a request, never lost
   assert.equal(t!.type, "request");
   assert.deepEqual(cardThreads([{ board: "self", failed: true }, { board: "elsewhere", listing: listing([card(1, "elsewhere", "x", 5)]) }]), []);
 });
+
+// The gestures (card 205, T6): what a thread carries to be replied to, in place or from its panel.
+test("a conversation carries the door it is spoken to by (its kind, agent, board, name, the agent a discussion is about) and what it last said", () => {
+  const withA = (kind: string, top: Record<string, unknown>, a: Record<string, unknown>) => {
+    const base = conv("k", kind, "director", 5) as unknown as { assignment: Record<string, unknown> };
+    return { ...base, ...top, assignment: { ...base.assignment, ...a } } as never;
+  };
+  const [talk, about] = homeThreads([withA("talk", {}, { key: "a", name: "talk-a1", role: "a1" }), withA("about", { about: "a2" }, { key: "e", name: "agent-a2", role: "steward" })], TNOW);
+  assert.deepEqual(talk!.door, { kind: "talk", agent: "a1", board: "", name: "talk-a1", about: "" });
+  assert.equal(talk!.said, "Tu valides ?");
+  assert.deepEqual([about!.door!.kind, about!.door!.about], ["about", "a2"]);
+});
+
+test("a card's thread carries the questions that wait on it, to be answered in place, and no door of a conversation", () => {
+  const line = { id: 4, text: "Quel nom ?", answerable: [{ id: "answer" }] };
+  const awaiting = [{ card: { id: 5 }, word: "asks", since: ago(5), waiting: [line] }] as never;
+  const [t] = homeCardThreads([{ failed: false, board: "self", listing: listing([card(5, "self", "cadrage", 30, { learns: "a" })], { 5: { word: "asks" } }) }] as never, [SELF] as never, awaiting, TNOW);
+  assert.deepEqual(t!.waiting, [line]);
+  assert.equal(t!.door, undefined);
+});

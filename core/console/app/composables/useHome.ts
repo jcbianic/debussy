@@ -92,7 +92,52 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     toast.add(said.outcome === "held" ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.again", { name: said.name }) });
     await reads.refresh?.();
   };
-  return { boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
+  // The gestures on a thread (T6). A conversation is replied to by the door of its kind (the layout knows the bricks, the shell only their routes); a card's question is answered by `answer`.
+  const DOORS: Record<NonNullable<HomeThread["door"]>["kind"], (d: NonNullable<HomeThread["door"]>, session: string) => string> = {
+    talk: (d) => `/api/agents/${d.agent}/conversations`, recruit: (d) => `/api/boards/${d.board}/recruits/${d.agent}/conversations`, steward: (d) => `/api/boards/${d.board}/steward`,
+    about: (d) => `/api/agents/${d.about}/discuss`, instance: (_, session) => `/api/sessions/${session}/messages`,
+  };
+  const canReply = (th: HomeThread) => (th.door ? th.door.kind !== "instance" || !!th.session : !!th.waiting?.length);
+  const composing = ref("");   // the thread whose composer is open although it is not at the Director's hand (« Relancer »)
+  const compose = (th: HomeThread | null) => { composing.value = th?.key ?? ""; };
+  const reply = async (th: HomeThread, text: string): Promise<boolean> => {
+    const door = th.door;
+    if (!door) return false;
+    let said = { outcome: "", why: "" };
+    const body = door.kind === "instance" ? { text } : { text, conversation: door.name };
+    if (!(await acting.run(async () => { said = await gateway<{ outcome: string; why: string }>(DOORS[door.kind](door, th.session), { method: "POST", body }); }))) { refused(); return false; }
+    toast.add(said.outcome === "held" ? { title: t("shell.home.answers.notTold"), description: said.why } : { title: t("shell.home.answers.sent") });
+    if (composing.value === th.key) composing.value = "";
+    await reads.refreshThreads?.();
+    return true;
+  };
+  const close = async (th: HomeThread, outcome: "done" | "dropped") => {
+    if (!(await acting.run(() => gateway(`/api/assignments/${encodeURIComponent(th.key)}/close`, { method: "POST", body: { outcome } })))) return refused();
+    await reads.refreshThreads?.();
+  };
+  const relaunchThread = async (th: HomeThread) => {
+    if (!th.card) return compose(th);   // a conversation has no relaunch: a message does it
+    let said = { outcome: "", why: "" };
+    if (!(await acting.run(async () => { said = await gateway<{ outcome: string; why: string }>(`/api/cards/${th.card}/relaunch`, { method: "POST" }); }))) return refused();
+    if (said.outcome === "held") toast.add({ title: t("shell.home.answers.notTold"), description: said.why });
+    await reads.refreshThreads?.();
+  };
+  // A card's pull request: its links are read when its menu opens, once (the card's page reads them again; the Home never polls them), the address from the card's deposits.
+  const pulls = ref<Record<number, string>>({});
+  const readPull = async (card: number) => {
+    if (pulls.value[card] !== undefined) return;
+    try {
+      const { links } = await gateway<Schemas["CardLinks"]>(`/api/cards/${card}/links`);
+      const pull = links.find((l) => l.kind === "pull");
+      if (!pull) return void (pulls.value = { ...pulls.value, [card]: "" });
+      const found = await gateway<Schemas["CardDetail"]>(`/api/cards/${card}`);
+      const url = found.groups.flatMap((g) => g.types).flatMap((ty) => ty.versions).flatMap((v) => v.deposits).find((d) => d.id === pull.id)?.url ?? "";
+      pulls.value = { ...pulls.value, [card]: url };
+    } catch { /* GitHub or the card did not answer: no link now, the next opening reads again */ }
+  };
+  const openPull = (card: number) => { const url = pulls.value[card]; if (url) void navigateTo(url, { external: true, open: { target: "_blank" } }); };
+  const decideThread = (th: HomeThread) => { if (th.card) void navigateTo(`/cards/${th.card}`); };   // the verdict is taken on the card's page
+  return { canReply, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */

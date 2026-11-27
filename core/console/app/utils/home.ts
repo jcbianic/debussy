@@ -36,6 +36,8 @@ export interface HomeReads {
   conversations: Reading<readonly Conversation[] | undefined>; conversationsError: Reading<unknown>;
   /** The layout's panel, which a click on a thread opens (the thread read, not its page). */
   openThread?: (thread: HomeThread) => void;
+  /** The threads read again once a gesture changed one (a reply, a closing, a relaunch): the conversations, the cards of the threads and the cards that await. */
+  refreshThreads?: () => Promise<unknown>;
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
 }
 
@@ -178,7 +180,9 @@ export type ThreadState = Conversation["assignment"]["hand"]["who"];
 export interface HomeStep { at: number; of: number; label: string }
 /** A thread as a row: `key` (the assignment's, or `card:<n>`), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given). `session`: the session that is read, "" when there is none yet.
  * A card's thread (T5) has its number in `card` (0 for a conversation), its `step` (null when its state is no stage: the one it was abandoned in) and, closed, its `outcome` (the state's end). */
-export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: "" | "success" | "failure" }
+export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: "" | "success" | "failure"; said?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][] }
+/** What a conversation is spoken to by (T6): its kind, the agent it plays (`agent`, an id), the board it is held at, its name and the agent a discussion is about; the layout picks the door of each kind. `said`: what it last said when it is at the Director's hand. */
+export interface HomeDoor { kind: Conversation["kind"]; agent: string; board: string; name: string; about: string }
 
 const TYPE_OF: Record<Conversation["kind"], ThreadType> = { talk: "conversation", recruit: "conversation", steward: "board", instance: "instance", about: "instance" };
 const DAY = 24 * 60;
@@ -196,6 +200,7 @@ export function homeThreads(conversations: readonly Conversation[], now: number)
       key: a.key, type: TYPE_OF[c.kind], state: a.hand.who, agent: a.role_name, title: a.current?.title || a.title || a.label || a.name,
       place: c.kind === "about" ? c.about_name || c.about : c.board_name || c.board, since: a.hand.since,
       minutes: Math.max(0, Math.floor((now - (Date.parse(a.hand.since) || now)) / 60_000)), session: a.current?.id ?? "",
+      said: a.hand.said, door: { kind: c.kind, agent: a.role, board: c.board, name: a.name, about: c.about },
     });
   }
   return threads;
@@ -217,6 +222,7 @@ const WORD_STATE: Record<string, ThreadState> = {
  * its stage is its state's place among the board's states that do not end in failure; it is aged from its activity's last fact, and a closed one from the day it entered its state. A source that failed gives none. Only a presentation. */
 export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly HomeCardBoard[], awaiting: readonly Awaiting[], now: number): HomeThread[] {
   const mine = new Set(awaiting.map((a) => a.card.id));
+  const waiting = new Map(awaiting.map((a) => [a.card.id, a.waiting]));
   const known = new Map(boards.map((b) => [b.id, b]));
   const threads: HomeThread[] = [];
   for (const read of reads) {
@@ -235,6 +241,7 @@ export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly
         key: `card:${c.id}`, type: learning ? "learning" : "request", state, agent: learning ? c.learns_name : activity?.handler_name ?? "", title: c.title, place: board.name,
         since, minutes: Math.max(0, Math.floor((now - (Date.parse(since) || now)) / 60_000)), session: "", card: c.id,
         step: at < 0 ? null : { at, of: course.length, label: course[at]!.label }, outcome: state === "closed" ? ended || "success" : "",
+        ...(waiting.get(c.id)?.length ? { waiting: waiting.get(c.id) } : {}),
       });
     }
   }

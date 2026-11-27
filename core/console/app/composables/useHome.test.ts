@@ -359,3 +359,118 @@ test("opening a card's thread leads to the card, a conversation's to the layout'
   assert.equal(nuxt.navigations.at(-1), "/cards/5");
   await unmount();
 });
+
+// The gestures on a thread (card 205, T6): each kind of conversation is replied to by its own door, and a refusal is a toast.
+const hthread = (o: Record<string, unknown> = {}) => ({
+  key: "assignment:a1", type: "conversation", state: "director", agent: "Ravel", title: "T", place: "", since: "2026-11-27T10:00:00Z", minutes: 5, session: "s1", said: "Tu valides ?",
+  door: { kind: "talk", agent: "ag1", board: "", name: "talk-ag1", about: "" }, ...o,
+}) as never;
+const told = { outcome: "resumed", why: "" };
+
+test("a reply goes by the door of the thread's kind, with the conversation's name", async () => {
+  gateway.on("POST /api/agents/ag1/conversations", told);
+  gateway.on("POST /api/boards/b1/recruits/ag2/conversations", told);
+  gateway.on("POST /api/boards/b1/steward", told);
+  gateway.on("POST /api/agents/ag3/discuss", told);
+  gateway.on("POST /api/sessions/s9/messages", told);
+  const { result, unmount } = await open(reads());
+  const door = (kind: string, o: Record<string, string>) => hthread({ session: "s9", door: { kind, agent: "ag1", board: "", name: `n-${kind}`, about: "", ...o } });
+  assert.equal(await result.reply(door("talk", {}), "Oui"), true);
+  await result.reply(door("recruit", { board: "b1", agent: "ag2" }), "Oui");
+  await result.reply(door("steward", { board: "b1" }), "Oui");
+  await result.reply(door("about", { about: "ag3" }), "Oui");
+  await result.reply(door("instance", {}), "Oui");
+  assert.deepEqual(gateway.to("POST /api/agents/ag1/conversations")[0]!.body, { text: "Oui", conversation: "n-talk" });
+  assert.deepEqual(gateway.to("POST /api/boards/b1/recruits/ag2/conversations")[0]!.body, { text: "Oui", conversation: "n-recruit" });
+  assert.deepEqual(gateway.to("POST /api/boards/b1/steward")[0]!.body, { text: "Oui", conversation: "n-steward" });
+  assert.deepEqual(gateway.to("POST /api/agents/ag3/discuss")[0]!.body, { text: "Oui", conversation: "n-about" });
+  assert.deepEqual(gateway.to("POST /api/sessions/s9/messages")[0]!.body, { text: "Oui" });
+  await unmount();
+});
+
+test("a reply read again the conversations and the cards, and a held one says why in its toast", async () => {
+  gateway.on("POST /api/agents/ag1/conversations", { outcome: "held", why: "la file est en pause" });
+  let read = 0;
+  const { result, unmount } = await open(reads({ refreshThreads: async () => { read++; } }));
+  await result.reply(hthread(), "Oui");
+  assert.equal(read, 1);
+  assert.match(nuxt.toasts[0]!.description!, /pause/);
+  await unmount();
+});
+
+test("a refused reply is a toast with its why, nothing is read again and the reply is not taken for sent", async () => {
+  gateway.on("POST /api/agents/ag1/conversations", () => { throw gateway.failure(403, "mise en pause"); });
+  let read = 0;
+  const { result, unmount } = await open(reads({ refreshThreads: async () => { read++; } }));
+  assert.equal(await result.reply(hthread(), "Oui"), false);
+  assert.match(nuxt.toasts[0]!.description!, /mise en pause/);
+  assert.equal(read, 0);
+  await unmount();
+});
+
+test("a thread says whether it can be replied to: a door (an instance's subject needs its session) or a question that waits on a card", async () => {
+  const { result, unmount } = await open(reads());
+  assert.equal(result.canReply(hthread()), true);
+  assert.equal(result.canReply(hthread({ door: { kind: "instance", agent: "", board: "", name: "n", about: "" }, session: "" })), false);
+  assert.equal(result.canReply(hthread({ door: undefined, card: 5, waiting: [{ id: 1 }] })), true);
+  assert.equal(result.canReply(hthread({ door: undefined, card: 5 })), false);
+  await unmount();
+});
+
+test("closing a conversation sends the outcome the Director chose to its assignment and reads again", async () => {
+  gateway.on("POST /api/assignments/assignment%3Aa1/close", {});
+  let read = 0;
+  const { result, unmount } = await open(reads({ refreshThreads: async () => { read++; } }));
+  await result.close(hthread(), "dropped");
+  assert.deepEqual(gateway.to("POST /api/assignments/assignment%3Aa1/close")[0]!.body, { outcome: "dropped" });
+  assert.equal(read, 1);
+  await unmount();
+});
+
+test("relaunching a card goes through the card; a conversation opens its composer instead, and a message relaunches it", async () => {
+  gateway.on("POST /api/cards/7/relaunch", { outcome: "resumed", why: "", name: "Ravel" });
+  const { result, unmount } = await open(reads());
+  await result.relaunchThread(hthread({ key: "card:7", card: 7, door: undefined }));
+  assert.equal(gateway.to("POST /api/cards/7/relaunch").length, 1);
+  assert.equal(result.composing.value, "");
+  await result.relaunchThread(hthread());
+  assert.equal(result.composing.value, "assignment:a1");
+  assert.equal(gateway.calls.filter((c) => c.path.includes("relaunch")).length, 1, "no call for a conversation");
+  await unmount();
+});
+
+const detail = (id: number, url: string) => ({ groups: [{ types: [{ form: "link", versions: [{ deposits: [{ id, url }, { id: id + 1, url: "https://notion.so/x" }] }] }] }] });
+
+test("the pull request of a card is read once, from its links, and opens in another tab; a card with none has no link", async () => {
+  gateway.on("GET /api/cards/7/links", { links: [{ id: 3, kind: "pull" }, { id: 4, kind: "notion" }] });
+  gateway.on("GET /api/cards/7", detail(3, "https://github.com/o/r/pull/9"));
+  gateway.on("GET /api/cards/8/links", { links: [{ id: 3, kind: "notion" }] });
+  gateway.on("GET /api/cards/8", detail(3, "https://notion.so/y"));
+  const { result, unmount } = await open(reads());
+  await result.readPull(7);
+  await result.readPull(7);
+  assert.equal(gateway.to("GET /api/cards/7/links").length, 1, "read once, never again");
+  assert.equal(result.pulls.value[7], "https://github.com/o/r/pull/9");
+  await result.readPull(8);
+  assert.equal(result.pulls.value[8], "");
+  result.openPull(7);
+  assert.deepEqual(nuxt.navigations[0], "https://github.com/o/r/pull/9");
+  await unmount();
+});
+
+test("a pull request that cannot be read leaves no link and says nothing, and is read again at the next opening", async () => {
+  gateway.on("GET /api/cards/7/links", () => { throw gateway.failure(502, "gh"); });
+  const { result, unmount } = await open(reads());
+  await result.readPull(7);
+  assert.equal(result.pulls.value[7], undefined);
+  await result.readPull(7);
+  assert.equal(gateway.to("GET /api/cards/7/links").length, 2);
+  await unmount();
+});
+
+test("Trancher leads to the card, where the verdict is taken", async () => {
+  const { result, unmount } = await open(reads());
+  result.decideThread(hthread({ card: 7 }));
+  assert.equal(nuxt.navigations[0], "/cards/7");
+  await unmount();
+});
