@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardDeposits, cardArtifactRows, cardArtifactsSummary, cardPartySession } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardPartyCost, cardDeposits, cardArtifactRows, cardArtifactsSummary, cardPartySession } from "./cardRelations.ts";
 import type { CardInstrumentRow, CardRelationsRead, CardRelationsRing, CardRingKind } from "./cardRelations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -711,4 +711,48 @@ test("the session of a party's conversation is the one of its latest run; none f
   assert.equal(cardPartySession(null, "assignment:1"), null);
   r.parties.find((p) => p.key === "assignment:2")!.runs = [];
   assert.equal(cardPartySession(r, "assignment:2"), null);
+});
+
+/** The handler (assignment:1) wrote to Schubert, the lander steward of the board, who answered; one lateral message went to a session of no card. */
+function stewarded(o: object = {}) {
+  const r = card(1);
+  r.parties.push(
+    party("assignment:9", { kind: "steward", name: "Schubert", agent: "lander", role: "lander", persona: "Schubert", owner: "board:42", depth: 0, cost_usd: 0.41, post: "stage:landing", post_name: "landing", board_runs: 1,
+      runs: [{ session: "s9", n: 1, status: "done", started_at: T(2), ended_at: T(15), by: "", by_name: "" }, { session: "s9", n: 2, status: "done", started_at: T(20), ended_at: T(25), by: "", by_name: "" }], ...o }) as never,
+  );
+  r.messages.push(message("m20", "assignment:9", "assignment:1", { at: T(3) }) as never, message("m21", "assignment:1", "assignment:9", { at: T(4) }) as never);
+  r.exchanges.push(exchange("assignment:1", "assignment:9", ["m20", "m21"], 1, 1) as never);
+  return r;
+}
+
+test("a steward whose exchange is not off the handler is drawn on the right, one that is no agent and heard of no signal still is not", () => {
+  const r = stewarded();
+  assert.deepEqual(cardRelationsAround(r, "assignment:1").right.map((p) => p.key), ["assignment:2", "assignment:9"]);
+  r.parties.push(party("session:x", { kind: "other", depth: 0 }) as never);
+  r.exchanges.push({ ...exchange("session:x", "assignment:1", ["m22"]), lateral: 0 } as never);
+  assert.deepEqual(cardRelationsAround(r, "assignment:1").right.map((p) => p.key), ["assignment:2", "assignment:9"]);
+});
+
+test("a steward is labelled by its name, its role, and its card work, the cost saying what is counted apart on the board", () => {
+  const r = stewarded();
+  assert.deepEqual(cardRelationsLabel(r, "assignment:1", "assignment:9", "UTC", FR_TONGUE), ["Schubert", "lander", "10:02–10:25 · ↓1 ↑1 · $0.41 + sur le board"]);
+  const shared = stewarded({ board_runs: 2, cost_usd: 0 });
+  assert.equal(cardRelationsLabel(shared, "assignment:1", "assignment:9", "UTC", FR_TONGUE)[2]?.endsWith("· sur le board"), true);
+  const alone = stewarded({ board_runs: 0 });
+  assert.equal(cardRelationsLabel(alone, "assignment:1", "assignment:9", "UTC", FR_TONGUE)[2]?.endsWith("· $0.41"), true);
+  assert.equal(cardPartyCost(party("assignment:2", { board_runs: 3 }) as never, FR_TONGUE), "$1.00", "a mission never says it");
+});
+
+test("the exchange with a steward is a message either way, with the steward's post in the panel, never an order nor a report", () => {
+  const view = cardExchangeView(stewarded(), "assignment:1", "assignment:9", "UTC", undefined, FR_TONGUE)!;
+  assert.equal(view.what, "steward du board · landing");
+  assert.deepEqual(view.items.map((i) => i.route.split(" · ").at(-1)), ["message", "message"]);
+  const task = stewarded({ post: "watch", post_name: "" });
+  assert.equal(cardExchangeView(task, "assignment:1", "assignment:9", "UTC", undefined, FR_TONGUE)!.what, "steward du board · tâche");
+});
+
+test("an exchange with a steward is neither off the handler nor on the frieze's signal", () => {
+  const r = stewarded();
+  assert.deepEqual(cardOffHandler(r, "assignment:1"), []);
+  assert.equal(cardFrieze(r, ms(59)).marks.some((m) => m.lateral), false);
 });
