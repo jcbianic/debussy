@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The butterfly of an agent's delegations (card 194): the head `↗ n · ↙ m · k agents`, then a line per partner, most delegations first as
+// The butterfly of an agent's delegations (194): the head `↗ n · ↙ m · k agents`, then a line per partner, most delegations first as
 // the domain sorted them: the delegations it gave on the left, the partner's name in the middle, those it received on the right, a bar
 // each, scaled to the largest. The line is a button (the partner), each bar another (the partner and its way): `pick(agent, null | way)`.
 // Past 8 partners 7 are shown and « + N autres » unfolds the rest (`agentDelegationRows`). While it is read: still skeleton bars; unreadable:

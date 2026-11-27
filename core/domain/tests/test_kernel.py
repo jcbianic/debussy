@@ -599,5 +599,5 @@ def test_a_ledger_with_a_dev_mode_row_migrates_and_loses_the_table(tmp_path):
     ledger.db.commit()
     ledger.db.close()
     migrated = Ledger(path, schema.MIGRATIONS, migrate=True)
-    assert migrated.version == 103
+    assert migrated.version == migrated.latest
     assert migrated.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'instance_mode'").fetchone() is None
