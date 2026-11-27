@@ -32,13 +32,13 @@ from __future__ import annotations
 import builtins
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 
 from debussy.agent.views import AvatarView
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.library import FILE, SHORT, Declared, Line, Upstream
+from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
 
 FOLDER = "avatars"  # in a source, and in the instance
 SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")  # raster images: no `.svg` comes from outside
@@ -62,16 +62,6 @@ def offers(root: Path) -> dict[str, Path]:
         if d.is_dir() and NAME.fullmatch(d.name):
             found.update({f"{d.name}/{f.name}": f for f in sorted(d.iterdir()) if f.is_file() and NAME.fullmatch(f.name)})
     return found
-
-
-@dataclass(frozen=True)
-class Offer:
-    """An avatar a source offers: its file `name`, its `collection` ("" at the root), the source and its `path` there."""
-
-    name: str
-    collection: str
-    ref: str
-    path: str
 
 
 def collection_of(path: str) -> str:
@@ -113,16 +103,17 @@ class Avatars:
                 name=p.name, source=p.source, state="pulled", version=p.version[:SHORT], update=self._up.moved(p), collection=c
             )
         pulled = {n for _, n in found}
-        for o in self._offered():
+        for o in self._up.offered(first=True):
             if o.name not in pulled:
-                found.setdefault((o.collection, o.name), AvatarView(name=o.name, source=o.ref, state="offered", collection=o.collection))
+                c = collection_of(o.path)
+                found.setdefault((c, o.name), AvatarView(name=o.name, source=o.source, state="offered", collection=c))
         return [found[k] for k in sorted(found) if collection is None or k[0] == collection]
 
     def pull(self, names: builtins.list[str], caller: Caller, *, collection: str = "") -> builtins.list[str]:
         self._up.director(caller)
         self._up.writable()
         assert self._folder is not None
-        offered = self._offered()
+        offered = self._up.offered(first=True)
         by_name: dict[str, builtins.list[Offer]] = {}
         for o in offered:
             by_name.setdefault(o.name, []).append(o)
@@ -136,9 +127,9 @@ class Avatars:
             if (self._folder / n).exists():
                 raise refused("EXISTS", f"{FOLDER}/{n} existe déjà dans le dépôt de l'instance : un avatar tiré n'écrase rien")
         if collection:
-            members = [o for o in offered if o.collection == collection]
+            members = [o for o in offered if collection_of(o.path) == collection]
             if not members:
-                have = ", ".join(sorted({o.collection for o in offered if o.collection})) or "aucune"
+                have = ", ".join(sorted({collection_of(o.path) for o in offered if collection_of(o.path)})) or "aucune"
                 raise not_found("NO_COLLECTION", f"{collection} : aucune collection de ce nom ; offertes : {have}")
             for o in members:
                 if o.name not in wanted and not (self._folder / o.name).exists():
@@ -152,12 +143,12 @@ class Avatars:
                 where = " et ".join(o.path for o in options)
                 raise refused("AMBIGUOUS", f"{n} est offert à deux chemins : {where} ; l'instance est à plat, rien n'est écrit")
             chosen[n] = options[0]
-        read = {n: self._up.blob(o.ref, o.path, LIMIT) for n, o in chosen.items()}
+        read = {n: self._up.blob(o.source, o.path, LIMIT) for n, o in chosen.items()}
         if read:
             self._folder.mkdir(exist_ok=True)
         for n, (_, data) in read.items():
             (self._folder / n).write_bytes(data)
-        added = [Line(n, chosen[n].ref, chosen[n].path, v) for n, (v, _) in read.items()]
+        added = [Line(n, chosen[n].source, chosen[n].path, v) for n, (v, _) in read.items()]
         if added:
             self._up.edit(lambda refs, lines: (refs, [*lines, *added]))
         return wanted
@@ -175,58 +166,23 @@ class Avatars:
         line = next((p for p in self._up.lines() if p.name == name), None)
         if line is not None:
             return self._up.blob(line.source, line.path, LIMIT)[1]
-        o = next((o for o in self._offered() if o.name == name), None)
+        o = next((o for o in self._up.offered(first=True) if o.name == name), None)
         if o is None:
             raise not_found("NO_AVATAR", f"{name} : aucune source n'offre cet avatar")
-        return self._up.blob(o.ref, o.path, LIMIT)[1]
+        return self._up.blob(o.source, o.path, LIMIT)[1]
 
     def replace(self, name: str, caller: Caller) -> str:
-        line = self._moved(name, caller)
+        line = self._up.stale(name, caller)
         version, data = self._up.blob(line.source, line.path, LIMIT)
         (self._need_folder() / name).write_bytes(data)
-        self._move(line, version)
+        self._up.edit(lambda refs, lines: (refs, [replace(p, version=version) if p.name == name else p for p in lines]))
         return name
 
     def keep(self, name: str, caller: Caller) -> str:
-        line = self._moved(name, caller)
-        self._move(line, self._up.head(line.source) or line.version)
+        self._up.keep(name, caller)
         return name
 
     def _need_folder(self) -> Path:
         if self._folder is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où lire les avatars")
         return self._folder
-
-    def _line(self, name: str) -> Line:
-        line = next((p for p in self._up.lines() if p.name == name), None)
-        if line is None:
-            raise not_found("NO_AVATAR", f"{name} n'est pas un avatar tiré d'une bibliothèque")
-        return line
-
-    def _moved(self, name: str, caller: Caller) -> Line:
-        """The line of `name` when its source holds another image; only the Director chooses."""
-        self._up.director(caller)
-        self._up.writable()
-        line = self._line(name)
-        if not self._up.moved(line):
-            raise refused("CURRENT", f"{name} : la source ne tient pas d'autre image que celle de l'instance")
-        return line
-
-    def _move(self, line: Line, version: str) -> None:
-        self._up.edit(lambda refs, lines: (refs, [replace(p, version=version) if p.name == line.name else p for p in lines]))
-
-    def _offered(self) -> builtins.list[Offer]:
-        """Every avatar the plugged sources offer; a name a source offered first is not taken again from a later one."""
-        found: builtins.list[Offer] = []
-        seen: set[str] = set()
-        for ref in self._up.refs():
-            if (root := self._up.root(ref)) is not None:
-                copy = self._up.copy(ref)
-                here = [
-                    Offer(f.name, rel.rpartition("/")[0], ref, f.relative_to(copy).as_posix())
-                    for rel, f in offers(root).items()
-                    if f.name not in seen
-                ]
-                found.extend(here)
-                seen.update(o.name for o in here)
-        return found

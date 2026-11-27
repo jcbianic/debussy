@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from debussy.library import Line, Upstream
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, Kind
+from debussy.library import Line, Offer, Upstream
 
 
 def _up(tmp: Path) -> Upstream:
@@ -98,10 +100,109 @@ def test_two_processes_pulling_at_once_lose_no_line(tmp_path: Path) -> None:
 def test_a_kind_declared_by_a_test_is_counted_among_a_source_s_offers(tmp_path: Path) -> None:
     up = _up(tmp_path)
     widget = up.declare(
-        "widget", check=lambda n: n, only="Directeur", offered=lambda r: list((r / "widgets").glob("*.toml")), looks_for="widget (widgets/)"
+        "widget",
+        check=lambda n: n,
+        only="Directeur",
+        offered=lambda r: {f.name: f for f in (r / "widgets").glob("*.toml")},
+        looks_for="widget (widgets/)",
     )
     (widget.copy("o/r") / "widgets").mkdir(parents=True)
     assert up.offers("o/r") == {"widget": 0}
     for n in ("a", "b"):
         (widget.copy("o/r") / "widgets" / f"{n}.toml").write_text("")
     assert up.offers("o/r") == {"widget": 2}
+
+
+def _widgets(up: Upstream, refs: dict[str, list[str]]):
+    """A kind `widget` whose keys are `<sub>/<file>`, with the sources plugged in order and the files they hold."""
+    kind = up.declare(
+        "widget", check=lambda n: n, only="Directeur", offered=lambda r: {f.relative_to(r).as_posix(): f for f in sorted(r.rglob("*.toml"))}
+    )
+    kind.writable().write_text("".join(f'[[source]]\nsource = "{ref}"\n' for ref in refs))
+    for ref, files in refs.items():
+        for f in files:
+            (kind.copy(ref) / f).parent.mkdir(parents=True, exist_ok=True)
+            (kind.copy(ref) / f).write_text(ref)
+    return kind
+
+
+def test_what_the_sources_offer_is_read_in_their_order_and_a_source_with_no_copy_offers_nothing(tmp_path: Path) -> None:
+    kind = _widgets(_up(tmp_path), {"o/a": ["a/x.toml", "y.toml"], "o/none": [], "o/b": ["x.toml"]})
+    got = kind.offered()
+    assert [(o.name, o.source, o.path) for o in got] == [
+        ("x.toml", "o/a", "a/x.toml"),
+        ("y.toml", "o/a", "y.toml"),
+        ("x.toml", "o/b", "x.toml"),
+    ]
+    assert all(isinstance(o, Offer) and o.file == kind.copy(o.source) / o.path for o in got)
+
+
+def test_first_drops_a_name_an_earlier_source_offered_by_its_last_segment_and_keeps_a_source_whole(tmp_path: Path) -> None:
+    kind = _widgets(_up(tmp_path), {"o/a": ["a/x.toml", "b/x.toml"], "o/b": ["x.toml", "z.toml"]})
+    assert [(o.source, o.path) for o in kind.offered(first=True)] == [
+        ("o/a", "a/x.toml"),
+        ("o/a", "b/x.toml"),
+        ("o/b", "z.toml"),
+    ]
+
+
+def test_a_source_alone_is_read_and_an_unplugged_one_is_not_found(tmp_path: Path) -> None:
+    kind = _widgets(_up(tmp_path), {"o/a": ["x.toml"], "o/b": ["y.toml"]})
+    assert [o.name for o in kind.offered(source="o/b")] == ["y.toml"]
+    with pytest.raises(DomainError) as e:
+        kind.offered(source="o/c")
+    assert e.value.code == "NO_SOURCE"
+
+
+def _git(where: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def _pulled(tmp: Path):
+    """A kind `persona` with one line pulled at the first commit of a source whose copy then moves on."""
+    up = _up(tmp)
+    kind = _open(up, "persona")
+    copy = kind.copy("o/r")
+    copy.mkdir(parents=True)
+    _git(copy, "init", "-q")
+    (copy / "x").mkdir()
+    (copy / "x" / "a").write_text("1")
+    _git(copy, "add", ".")
+    _git(copy, "commit", "-qm", "one")
+    first = _git(copy, "rev-parse", "HEAD")
+    kind.writable().write_text(f'[[source]]\nsource = "o/r"\n[[persona]]\nname = "a"\nsource = "o/r"\npath = "x/a"\nversion = "{first}"\n')
+    return kind, copy
+
+
+def _refusal(act) -> tuple[Kind, str]:
+    with pytest.raises(DomainError) as e:
+        act()
+    return e.value.kind, e.value.code
+
+
+def test_stale_refuses_a_session_an_unknown_name_and_a_line_nothing_moved_under(tmp_path: Path) -> None:
+    kind, copy = _pulled(tmp_path)
+    director, session = Caller("director"), Caller("session", "s")
+    assert _refusal(lambda: kind.stale("a", session)) == (Kind.REFUSED, "DIRECTOR")
+    assert _refusal(lambda: kind.stale("b", director)) == (Kind.NOT_FOUND, "NO_PERSONA")
+    assert _refusal(lambda: kind.stale("a", director)) == (Kind.REFUSED, "CURRENT")
+    (copy / "x" / "a").write_text("2")
+    _git(copy, "commit", "-qam", "two")
+    assert kind.stale("a", director).name == "a"
+
+
+def test_keep_places_the_line_at_the_version_held_and_the_signal_goes_out(tmp_path: Path) -> None:
+    kind, copy = _pulled(tmp_path)
+    director = Caller("director")
+    (copy / "x" / "a").write_text("2")
+    _git(copy, "commit", "-qam", "two")
+    kind.keep("a", director)
+    assert [p.version for p in kind.lines()] == [_git(copy, "rev-parse", "HEAD")]
+    assert _refusal(lambda: kind.keep("a", director)) == (Kind.REFUSED, "CURRENT")
+
+
+def test_stale_without_an_instance_is_refused(tmp_path: Path) -> None:
+    kind = Upstream(None, tmp_path / "runtime").declare("persona", check=lambda n: n, only="Directeur")
+    assert _refusal(lambda: kind.stale("a", Caller("director"))) == (Kind.REFUSED, "NO_INSTANCE")

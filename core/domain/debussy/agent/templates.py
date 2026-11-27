@@ -287,14 +287,10 @@ class Templates:
     def _load(self, word: str, source: str) -> tuple[str, str, Agent, str]:
         """The file `agents/<word>.toml` of `source` at the version its copy holds: (version, text, the agent it declares, its path in
         the repository). NOT_FOUND for a source not plugged and a template it does not offer; INVALID for a file that does not read."""
-        refs = self._up.refs()
-        if source not in refs:
-            raise not_found("NO_SOURCE", f"{source!r} n'est pas branchée ; les bibliothèques : {', '.join(refs) or 'aucune'}")
-        root = self._up.root(source)
-        offered = offers(root) if root is not None else {}
+        offered = {o.name: o for o in self._up.offered(source=source)}
         if word not in offered:
             raise not_found("NO_TEMPLATE", f"{source} n'offre pas de template {word!r} ; elle offre : {', '.join(offered) or 'aucun'}")
-        path = offered[word].relative_to(self._up.copy(source)).as_posix()
+        path = offered[word].path
         version, data = self._up.blob(source, path, LIMIT)
         try:
             text = data.decode()
@@ -331,19 +327,17 @@ class Templates:
 
     def _offered(self) -> builtins.list[TemplateView]:
         found = []
-        for ref in self._up.refs():
-            if (root := self._up.root(ref)) is not None:
-                for word, file in offers(root).items():
-                    made = self._from(ref, file.relative_to(self._up.copy(ref)).as_posix())
-                    found.append(
-                        TemplateView(
-                            id=word,
-                            state="pulled" if made else "to_pull",
-                            agent=made.name if made else "",
-                            source=ref,
-                            update=self._up.moved(made) if made else "",
-                        )
-                    )
+        for o in self._up.offered():
+            made = self._from(o.source, o.path)
+            found.append(
+                TemplateView(
+                    id=o.name,
+                    state="pulled" if made else "to_pull",
+                    agent=made.name if made else "",
+                    source=o.source,
+                    update=self._up.moved(made) if made else "",
+                )
+            )
         return found
 
     def _has(self, face: str) -> bool:
