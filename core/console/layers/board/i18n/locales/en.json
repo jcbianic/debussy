@@ -902,7 +902,6 @@
       "cardTitle": "Open card {n} on the instance's own board",
       "waiting": "waiting for a place: its handler will answer here as soon as it has one.",
       "back": "Back to the conversations",
-      "request": "New evolution",
       "requestEmpty": "Your message opens a card on the instance's own board. Its handler answers you in this panel.",
       "reading": "The conversation is being read."
     }

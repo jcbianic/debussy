@@ -902,7 +902,6 @@
       "cardTitle": "Ouvrir la carte {n} sur le board de l'instance",
       "waiting": "en attente de place : son handler répondra ici dès qu'il en aura une.",
       "back": "Revenir aux conversations",
-      "request": "Nouvelle évolution",
       "requestEmpty": "Votre message ouvre une carte sur le board de l'instance. Son handler vous répond dans ce panneau.",
       "reading": "La conversation se lit."
     }
