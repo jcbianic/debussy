@@ -36,3 +36,23 @@ test("a refusal of the brick is kept in failure as it said it; nothing is read a
   assert.equal(result.saved.value, 0);
   await unmount();
 });
+
+test("a switch of harness says what it dropped, and the next save forgets it", async () => {
+  gateway.on("PATCH /api/agents/lead", (req) => ({ agent: { id: "lead" }, dropped: (req.body as { harness?: string }).harness ? [{ key: "model", value: "opus" }, { key: "effort", value: "xhigh" }] : [] }));
+  const { result, unmount } = await mountComposable(() => useAgentSettings(ref("lead"), async () => {}));
+  assert.equal(await result.save({ harness: "vibe" }), true);
+  assert.deepEqual(gateway.to("PATCH /api/agents/lead")[0]!.body, { harness: "vibe" });
+  assert.deepEqual(result.dropped.value, [{ key: "model", value: "opus" }, { key: "effort", value: "xhigh" }]);
+  await result.save({ effort: "" });
+  assert.deepEqual(result.dropped.value, []);
+  await unmount();
+});
+
+test("a refused switch is kept apart as refused, not as the failure of a segment", async () => {
+  gateway.on("PATCH /api/agents/lead", () => { throw gateway.failure(409, "Mistral Vibe n'est pas connecté."); });
+  const { result, unmount } = await mountComposable(() => useAgentSettings(ref("lead"), async () => {}));
+  assert.equal(await result.save({ harness: "vibe" }), false);
+  assert.match(result.refused.value, /Mistral Vibe n'est pas connecté/);
+  assert.equal(result.failure.value, "");
+  await unmount();
+});
