@@ -893,6 +893,7 @@
       "outside": "hors de la carte",
       "outsideContact": "contact extérieur",
       "onBoard": "sur le board",
+      "boardRuns": "+ {n} run sur le board | + {n} runs sur le board",
       "stewardContact": "steward du board · {post}",
       "postWatch": "tâche",
       "servers": "{n} serveur | {n} serveurs",

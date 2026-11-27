@@ -373,24 +373,30 @@ const MCP_EMPTY: Record<string, MessageKey> = { none: tk("card.relations.mcpNone
 export function cardInstrumentsSummary(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, { t, label }: Tongue, replay = false): string {
   if (!read) return t("card.relations.reading");
   if (kind === "mcp") {
+    if (read.servers_of_board) {   // a steward's servers: the status of the latest `init` read, which is the board's, not the card's
+      const used = read.mcp === "used" ? [label(KIND_WORD.mcp.use, { n: read.connectors.reduce((n, c) => n + c.calls, 0) }), label(KIND_WORD.mcp.one, { n: read.connectors.filter((c) => c.calls).length })] : [];
+      return [...used, t("card.relations.onBoard")].join(" · ");
+    }
     if (read.mcp !== "used") return MCP_EMPTY[read.mcp] ? label(MCP_EMPTY[read.mcp]!) : "";
     if (replay && !read.mcp_timed) return t("card.relations.mcpFinalTotal");
     const failing = read.connectors.filter((c) => c.failing).length, served = read.connectors.filter((c) => c.calls).length;
     return [label(KIND_WORD.mcp.use, { n: read.connectors.reduce((n, c) => n + c.calls, 0) }), label(KIND_WORD.mcp.one, { n: served }), ...(failing ? [t("card.relations.failing", { n: failing })] : [])].join(" · ");
   }
   const list = held(read, kind) as { uses: number }[], w = KIND_WORD[kind];
-  if (!list.length) return read.readable ? t("card.relations.none") : t("card.relations.unreadable");
-  return `${label(w.one, { n: list.length })} · ${label(w.use, { n: list.reduce((n, x) => n + x.uses, 0) })}`;
+  if (!list.length) return onBoard(read.readable ? t("card.relations.none") : t("card.relations.unreadable"), read, t);
+  return onBoard(`${label(w.one, { n: list.length })} · ${label(w.use, { n: list.reduce((n, x) => n + x.uses, 0) })}`, read, t);
 }
+/** A steward's tools and skills are those of its card runs alone: « + sur le board » says its shared runs are not in them. */
+const onBoard = (said: string, read: CardInstrumentsRead, t: Tongue["t"]) => (read.board_runs ? `${said} + ${t("card.relations.onBoard")}` : said);
 
 /** The sentence of an open ring that has nothing to list: being read, unreadable, no tool called, no skill activated by `name`; "" when there is something. */
 export function cardInstrumentsEmpty(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, name: string, { t, label }: Tongue): string {
   const tools = kind === "tools";
   if (!read) return kind === "mcp" ? t("card.relations.mcpReading") : tools ? t("card.relations.toolsReading") : t("card.relations.skillsReading");
-  if (kind === "mcp") return read.mcp === "used" ? "" : MCP_EMPTY[read.mcp] ? label(MCP_EMPTY[read.mcp]!) : "";
+  if (kind === "mcp") return read.mcp === "used" ? "" : read.servers_of_board ? t("card.relations.onBoard") : MCP_EMPTY[read.mcp] ? label(MCP_EMPTY[read.mcp]!) : "";
   if (held(read, kind).length) return "";
-  if (!read.readable) return tools ? t("card.relations.toolsUnreadable") : t("card.relations.skillsUnreadable");
-  return tools ? t("card.relations.noToolCalled") : t("card.relations.noSkillBy", { name });
+  if (!read.readable) return onBoard(tools ? t("card.relations.toolsUnreadable") : t("card.relations.skillsUnreadable"), read, t);
+  return onBoard(tools ? t("card.relations.noToolCalled") : t("card.relations.noSkillBy", { name }), read, t);
 }
 
 /** What the Artefacts ring says under its name: « 2 types · 3 dépôts », « aucun » when nothing was deposited. */
@@ -409,11 +415,13 @@ const COMMANDS_SHOWN = 8;
 
 /** The pills of an open ring, in the order read (most used first): a pill per tool with its share of the busiest, a pill per command
  * under `Bash` (8 at most, then « + n autres »), `Agent` with its own icon; a pill per skill. */
-export function cardInstrumentRows(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, { t }: Tongue): CardInstrumentRow[] {
+export function cardInstrumentRows(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, { t, label }: Tongue): CardInstrumentRow[] {
   if (!read) return [];
   if (kind === "mcp") return mcpRows(read, t);
   const list = held(read, kind) as { name: string; uses: number }[], most = Math.max(1, ...list.map((x) => x.uses));
-  return list.flatMap((x): CardInstrumentRow[] => {
+  // a steward's shared runs close the column, on a pill that is no button
+  const board: CardInstrumentRow[] = read.board_runs ? [{ id: "board", label: label(tk("card.relations.boardRuns"), { n: read.board_runs }), n: read.board_runs, frac: 0, sub: false, empty: true }] : [];
+  return [...list.flatMap((x): CardInstrumentRow[] => {
     const tool = x as { name: string; uses: number; commands?: { name: string; uses: number }[] };
     const head: CardInstrumentRow = { id: `${kind === "tools" ? "tool" : "skill"}:${x.name}`, label: x.name, n: x.uses, frac: x.uses / most, sub: false, icon: kind === "skills" ? "skills" : x.name === "Agent" ? "agent" : "tools" };
     const commands = x.name === "Bash" ? tool.commands ?? [] : [];
@@ -423,17 +431,19 @@ export function cardInstrumentRows(read: CardInstrumentsRead | undefined, kind: 
       ...commands.slice(0, COMMANDS_SHOWN).map((c): CardInstrumentRow => ({ id: `cmd:${c.name}`, label: c.name, n: c.uses, frac: c.uses / x.uses, sub: true })),
       ...(rest.length ? [{ id: "tool:Bash", label: t("card.relations.others", { n: rest.length }), n: rest.reduce((n, c) => n + c.uses, 0), frac: 0, sub: true }] : []),
     ];
-  });
+  }), ...board];
 }
 
 /** The MCP pills: a pill per server (the most called first, as read) with its tools under it; a server never called is grey, a failing one bad. */
 function mcpRows(read: CardInstrumentsRead, t: Tongue["t"]): CardInstrumentRow[] {
   const most = Math.max(1, ...read.connectors.map((c) => c.calls));
   return read.connectors.flatMap((c): CardInstrumentRow[] => {
-    const tone = c.failing ? "bad" : c.calls ? undefined : "unused", word = c.failing ? ` · ${t("card.relations.failingOne")}` : c.calls ? "" : ` · ${t("card.relations.unused")}`;
+    const ours = !read.servers_of_board;   // a steward's: the status is the board's, said as such
+    const tone = ours && c.failing ? "bad" : ours && !c.calls ? "unused" : undefined;
+    const word = !ours ? ` · ${t("card.relations.onBoard")}` : c.failing ? ` · ${t("card.relations.failingOne")}` : c.calls ? "" : ` · ${t("card.relations.unused")}`;
     return [
       { id: `srv:${c.name}`, label: `${c.name}${word}`, n: c.calls, frac: c.calls / most, sub: false, icon: "mcp", ...(tone ? { tone } : {}) },
-      ...c.tools.map((x): CardInstrumentRow => ({ id: `srv:${c.name}:${x.name}`, label: x.name, n: x.uses, frac: x.uses / c.calls, sub: true, ...(c.failing ? { tone: "bad" as const } : {}) })),
+      ...c.tools.map((x): CardInstrumentRow => ({ id: `srv:${c.name}:${x.name}`, label: x.name, n: x.uses, frac: x.uses / c.calls, sub: true, ...(c.failing && ours ? { tone: "bad" as const } : {}) })),
     ];
   });
 }

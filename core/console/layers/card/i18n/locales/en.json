@@ -893,6 +893,7 @@
       "outside": "outside the card",
       "outsideContact": "outside contact",
       "onBoard": "on the board",
+      "boardRuns": "+ {n} run on the board | + {n} runs on the board",
       "stewardContact": "board steward · {post}",
       "postWatch": "task",
       "servers": "{n} server | {n} servers",

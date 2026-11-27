@@ -125,7 +125,7 @@ const rings = computed(() => layout.value.rings.map((g) => {
   const read = props.instruments?.[g.who], summary = cardInstrumentsSummary(read, g.kind, tongue.value, props.at !== null), isOpen = props.open?.who === g.who && props.open.kind === g.kind;
   const unread = g.kind === "mcp" && read?.mcp === "unreadable", none = g.kind === "mcp" && read?.mcp === "none";
   const count = unread ? "?" : none ? "—" : !total(read, g.kind) ? (read ? t("card.relations.none") : "…") : String(total(read, g.kind));   // what a small ring says; not `mini`, which is the ring's own flag
-  const bad = g.kind === "mcp" && !!read?.connectors.some((c) => c.failing) && read.mcp === "used" && !(props.at !== null && !read.mcp_timed);
+  const bad = g.kind === "mcp" && !!read?.connectors.some((c) => c.failing) && read.mcp === "used" && !read.servers_of_board && !(props.at !== null && !read.mcp_timed);
   const title = instrumentsOf(g.kind, nameOf(g.who));
   return { ...g, read, summary, isOpen, count, title, aria: t("card.relations.ringAria", { title, summary, action: isOpen ? t("card.relations.fold") : t("card.relations.unfold") }), empty: !!read && !total(read, g.kind), unread, bad };
 }));
