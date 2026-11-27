@@ -12,10 +12,13 @@ const { t } = useI18n();
 const label = useLabel();
 const props = defineProps<{ reading?: { contents: CardDiffContents; by: CardDiffBy; filter: string }; files: readonly CardChange[] | null; sources?: readonly CardDiffSource[]; selected?: CardChange | null; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean; sendFailure?: string }>();
 const emit = defineEmits<{ reread: []; select: [key: string]; act: [a: CardDiffAct]; comment: [c: CardReviewComment]; send: []; discard: [index: number]; amend: [index: number, text: string, files: File[]] }>();
-const contents = computed(() => props.reading?.contents ?? cardDiffContents(props.files ?? [], props.sources ?? [], { by: "module", filter: "", toggled: new Set(), queue: props.queue ?? [] }));
+const contents = computed(() => props.reading?.contents ?? cardDiffContents(props.files ?? [], props.sources ?? [], { by: "module", filter: "", toggled: new Set(), queue: props.queue ?? [], seen: () => false }));
 const by = computed(() => props.reading?.by ?? "module");
 const filter = computed(() => props.reading?.filter ?? "");
 const open = computed(() => props.selected ?? contents.value.order[0]?.change ?? props.files?.[0] ?? null);
+/** The next unseen file after the open one, in the order shown: what the foot of the diff names. */
+const next = computed(() => (open.value ? cardDiffMove(contents.value, { open: open.value }, { unseen: true }).to : null));
+const isSeen = computed(() => !!open.value && contents.value.every.some((e) => e.change === open.value && e.seen));
 const BY_LABEL = { module: tk("card.changes.byModule"), nature: tk("card.changes.byNature"), folder: tk("card.changes.byFolder") };
 const options = computed(() => CARD_DIFF_BY.map((id) => ({ id, label: label(BY_LABEL[id]) })));
 const shut = ref(false);   // under 1100 px the list folds under its head; wider, it is always open
@@ -32,6 +35,7 @@ const lacking = computed(() => (props.sources ?? []).some((x) => x.missing));
       <div class="card-changes__side" :aria-label="t('card.changes.summary')" data-test="card-summary">
         <div class="card-summary__head">
           <p class="card-summary__total" data-test="card-summary-total"><b>{{ t("card.changes.total", { n: contents.files }, contents.files) }}</b><span class="num"><i class="card-add">+{{ contents.added }}</i> <i class="card-del">−{{ contents.removed }}</i></span>
+            <span class="card-summary__seen num" :title="t('card.changes.seenProgress', { seen: contents.seen, n: contents.files }, contents.seen)" :data-done="contents.seen === contents.files || undefined" data-test="card-summary-seen"><UIcon :name="contents.seen === contents.files ? 'i-lucide-circle-check' : 'i-lucide-eye-off'" aria-hidden="true" />{{ contents.seen }}/{{ contents.files }}</span>
             <button type="button" class="card-summary__fold" :aria-expanded="!shut" :aria-label="shut ? t('card.changes.summaryOpen') : t('card.changes.summaryShut')" data-test="card-summary-fold" @click="shut = !shut"><UIcon :name="shut ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'" aria-hidden="true" /></button></p>
           <BaseSegmented :model-value="by" :options="options" :label="t('card.changes.by')" @update:model-value="(b) => emit('act', { by: b })" />
           <UInput :model-value="filter" icon="i-lucide-search" size="sm" autocomplete="off" :placeholder="t('card.changes.filter')" :aria-label="t('card.changes.filter')" data-test="card-summary-filter" @update:model-value="(q) => emit('act', { filter: String(q ?? '') })" />
@@ -45,7 +49,7 @@ const lacking = computed(() => (props.sources ?? []).some((x) => x.missing));
         </div>
         <CardChangeQueue :queue="queue ?? []" :sending="sending" :failure="sendFailure" @send="emit('send')" @discard="(i) => emit('discard', i)" @amend="(i, t, f) => emit('amend', i, t, f)" />
       </div>
-      <CardChangeDiff v-if="open" :file="open" :queued="queue" @comment="(c) => emit('comment', c)" />
+      <CardChangeDiff v-if="open" :file="open" :queued="queue" :seen="isSeen" :next="next" @act="(a) => emit('act', a)" @comment="(c) => emit('comment', c)" />
       <BaseEmpty v-else-if="lacking">{{ t("card.changes.nothing") }}</BaseEmpty>
     </div>
   </div>

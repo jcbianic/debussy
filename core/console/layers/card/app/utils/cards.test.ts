@@ -1301,3 +1301,15 @@ test("the diff's warning counts the repositories without a base or a clone, neve
   assert.equal(cardDiffWarned([SOURCE, { ...SOURCE, missing: "head" }]), 0);
   assert.equal(cardDiffWarned([{ ...SOURCE, missing: "base" }, { ...SOURCE, missing: "clone" }, { ...SOURCE, missing: "head" }, SOURCE]), 2);
 });
+
+test("v reads the file in the Diff: declared on the card, given an act only with the diff's acts, and the step apart", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.diff.seen")?.keys, ["v"]);
+  assert.equal(cardActs()["card.diff.seen"], undefined);
+  assert.equal(cardActs({ step: () => {} })["card.diff.seen"], undefined);
+  const seen = () => {};
+  assert.equal(cardActs({ seen })["card.diff.seen"], seen);
+  assert.equal(cardActs({ seen })["card.diff.next"], undefined);
+  const steps: number[] = [];
+  cardActs({ step: (by) => steps.push(by) })["card.diff.previous"]?.();
+  assert.deepEqual(steps, [-1]);
+});

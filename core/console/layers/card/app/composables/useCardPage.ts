@@ -54,7 +54,7 @@ export function useCardPage(id: Ref<string>) {
   // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page; unfolding or folding the verdict band, when a decision awaits; putting the card aside or back; unfolding the wider contexts of a questionnaire.
   useCommands(() => ({
     ...cardActs(
-      tab.value === CARD_DIFF_TAB && (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined,
+      tab.value === CARD_DIFF_TAB ? { step: (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined, seen: diff.files.value?.length ? diff.seenNext : undefined } : undefined,
       openArtifact(),
       data.value && !data.value.card.archived_at ? togglePause : undefined,
       widened.toggle(),

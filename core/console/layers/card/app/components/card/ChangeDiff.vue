@@ -6,15 +6,17 @@
 // numbers starts nothing, so selecting and copying text stay as they are) and goes over the rows. `cardSpotRange` says which ranges
 // are whole; a drag that crosses a hole keeps its last whole one; leaving the diff cancels it. Every listener is on the list: none on `window`.
 // Under the last row of a comment: those already sent, then those queued. The sent comments whose lines are no longer as they were
-// (`outdated`, or a range no longer whole), and the queued ones with no rows, close the file.
+// (`outdated`, or a range no longer whole), and the queued ones with no rows, close the file. The head carries the file's « seen » mark; the foot of a file
+// not seen marks it and goes to the next unseen one (`act`), naming it.
+import type { CardDiffAct } from "../../utils/cardDiffMove";
 import type { CardChange, CardReviewComment } from "../../utils/cards";
 const { shortTime } = useFormat();
 const { t } = useI18n();
 
 type Spot = { line: number; side: "new" | "old" };
 type Range = { line: number; end_line: number; side: "new" | "old" };
-const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[] }>();
-const emit = defineEmits<{ comment: [c: CardReviewComment] }>();
+const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[]; seen?: boolean; next?: CardChange | null }>();
+const emit = defineEmits<{ comment: [c: CardReviewComment]; act: [a: CardDiffAct] }>();
 const start = ref<Spot | null>(null);   // the last « + » pressed: where a shift-click or a drag starts
 const range = ref<Range | null>(null);   // the lines marked: the field is open under the last one, or the drag is on its way
 const dragging = ref(false);
@@ -100,6 +102,9 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
 <template>
   <section class="card-diff" data-test="card-diff">
     <header class="card-diff__head">
+      <button type="button" class="card-seen" role="checkbox" :aria-checked="!!seen" :title="seen ? t('card.changes.seenUnmark', { name: cardFileName(file.path).name }) : t('card.changes.seenMark', { name: cardFileName(file.path).name })" :aria-label="t('card.changes.seen') + ' : ' + cardFileName(file.path).name" data-test="card-diff-seen" @click="emit('act', { seen: file.path, on: !seen })">
+        <UIcon :name="seen ? 'i-lucide-circle-check' : 'i-lucide-circle'" aria-hidden="true" />
+      </button>
       <b class="mono">{{ file.path }}</b>
       <span class="num"><i class="card-add">+{{ file.added }}</i> <i class="card-del">−{{ file.removed }}</i></span>
     </header>
@@ -130,5 +135,9 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
       </div>
     </div>
     <p v-if="file.truncated" class="card-diff__cut" data-test="card-diff-cut">{{ t("card.diff.cut") }}</p>
+    <footer v-if="!seen" class="card-diff__foot" data-test="card-diff-foot">
+      <button type="button" class="card-diff__next" data-test="card-diff-next" @click="emit('act', { move: { unseen: true } })"><UIcon name="i-lucide-circle-check" aria-hidden="true" />{{ next ? t("card.changes.seenNext") : t("card.changes.seen") }} <kbd>v</kbd></button>
+      <span v-if="next" class="card-diff__after"><b class="mono">{{ cardFileName(next.path).name }}</b> <span class="num"><i class="card-add">+{{ next.added }}</i> <i class="card-del">−{{ next.removed }}</i></span></span>
+    </footer>
   </section>
 </template>

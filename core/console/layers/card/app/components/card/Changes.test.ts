@@ -180,7 +180,7 @@ test("the head says the total over every repository, then the selector and the f
 });
 
 test("a filter that empties every group says so, with the way to clear it", async () => {
-  const contents = cardDiffContents(CHANGES, [SOURCE], { by: "module", filter: "zzz", toggled: new Set(), queue: [] });
+  const contents = cardDiffContents(CHANGES, [SOURCE], { by: "module", filter: "zzz", toggled: new Set(), queue: [], seen: () => false });
   const { find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE], reading: { contents, by: "module", filter: "zzz" } });
   assert.match(find("[data-test=card-summary-none]")!.textContent!, /Aucun fichier ne correspond/);
   assert.equal(find("[data-test=card-change]"), null);
@@ -211,4 +211,23 @@ test("with files shown, nothing says there is nothing to compare, even when anot
   const { find } = await mount(Changes, { files: CHANGES, sources: [SOURCE, lost] });
   assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /Rien à comparer/);
   assert.ok(find("[data-test=card-diff]"));
+});
+
+test("the head counts the files seen over all of them, with no filter nor fold, and is marked done when all are", async () => {
+  const seen = (c: { path: string }) => c.path === "notes.md";
+  const reading = (filter: string) => ({ contents: cardDiffContents(CHANGES, [SOURCE], { by: "module", filter, toggled: new Set(), queue: [], seen }), by: "module" as const, filter });
+  const part = await mount(Changes, { files: CHANGES, sources: [SOURCE], reading: reading("tri") });
+  assert.equal(part.find("[data-test=card-summary-seen]")!.textContent!.trim(), "1/2", "the filter leaves the count whole");
+  assert.equal(part.find("[data-test=card-summary-seen]")!.hasAttribute("data-done"), false);
+  const all = await mount(Changes, { files: CHANGES, sources: [SOURCE], reading: { ...reading(""), contents: cardDiffContents(CHANGES, [SOURCE], { by: "module", filter: "", toggled: new Set(), queue: [], seen: () => true }) } });
+  assert.equal(all.find("[data-test=card-summary-seen]")!.hasAttribute("data-done"), true);
+});
+
+test("the foot of the diff marks the open file seen and goes on, naming the next unseen file; the mark of the head asks the same turn-over", async () => {
+  const { find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
+  assert.match(find("[data-test=card-diff-next]")!.textContent!, /Vu → suivant/);
+  assert.match(find("[data-test=card-diff-foot]")!.textContent!, /notes\.md/);
+  (find("[data-test=card-diff-next]") as HTMLButtonElement).click();
+  (find("[data-test=card-diff-seen]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.act, [[{ move: { unseen: true } }], [{ seen: "core/tri.py", on: true }]]);
 });

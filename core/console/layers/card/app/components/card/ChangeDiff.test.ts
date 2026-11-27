@@ -219,3 +219,24 @@ test("another file starts from nothing", async () => {
   assert.deepEqual(marked(findAll), [3]);
   unmount();
 });
+
+test("the head carries the mark of the file, which asks to turn it over", async () => {
+  const on = await mount(ChangeDiff, { file: FILE, seen: true });
+  const mark = on.find("[data-test=card-diff-seen]") as HTMLButtonElement;
+  assert.equal(mark.getAttribute("aria-checked"), "true");
+  mark.click();
+  assert.deepEqual(on.emitted.act, [[{ seen: "core/tri.py", on: false }]]);
+  const off = await mount(ChangeDiff, { file: FILE });
+  assert.equal(off.find("[data-test=card-diff-seen]")!.getAttribute("aria-checked"), "false");
+});
+
+test("the foot of an unseen file offers « Vu → suivant » or « Vu » when none is left, and emits its act; a seen file has none", async () => {
+  const next = await mount(ChangeDiff, { file: FILE, next: { ...FILE, path: "core/b.py" } });
+  assert.match(next.find("[data-test=card-diff-next]")!.textContent!, /Vu → suivant/);
+  (next.find("[data-test=card-diff-next]") as HTMLButtonElement).click();
+  assert.deepEqual(next.emitted.act, [[{ move: { unseen: true } }]]);
+  const last = await mount(ChangeDiff, { file: FILE });
+  assert.doesNotMatch(last.find("[data-test=card-diff-next]")!.textContent!, /suivant/);
+  const seen = await mount(ChangeDiff, { file: FILE, seen: true });
+  assert.equal(seen.find("[data-test=card-diff-next]"), null);
+});
