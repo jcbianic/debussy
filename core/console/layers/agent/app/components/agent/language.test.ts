@@ -18,12 +18,19 @@ import Discussions from "./Discussions.vue";
 const agent = { id: "lead", declared_by: ["core", "instance"], name: "Ravel", shown: "Ravel", face: "", personality: "Précis, sobre.", instructions: "", model: "opus", effort: "high", skills: ["tdd"], allowed_tools: [], disallowed_tools: [], error: "", assignments: 2, cost_usd: 0.5, department: "" } as unknown as AgentView;
 const post = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef du ticket", function: "handler", requests: "" } as unknown as AgentPost;
 
+const settings = { model: "claude-opus-5-5", model_from: "agent", effort: "high", effort_from: "agent" };
+
 test("an agent's rail speaks English, and keeps what the instance wrote: its personality, its posts' names", async () => {
   await inLanguage("en", async () => {
-    const { find } = await mount(Rail, { agent, face: null, posts: [post] });
+    const { find } = await mount(Rail, { agent, settings, face: null, posts: [post] });
     assert.match(find("[data-test=agent-permissions]")!.textContent!, /Declared by[\s\S]*the core \+ the instance[\s\S]*Tools[\s\S]*all[\s\S]*Never[\s\S]*none/);
     assert.match(find("[data-test=agent-persona]")!.textContent!, /Ravel[\s\S]*Précis, sobre\./);
     assert.match(find("[data-test=agent-posts]")!.textContent!, /Chef du ticket[\s\S]*Le ticket 7/);
+    assert.match(find("[data-test=agent-rail-settings]")!.textContent!, /Settings\s*Opus 5\.5 · high/);
+    assert.deepEqual([...find("[data-test=agent-model]")!.querySelectorAll("button")].map((b) => b.textContent!.trim()), ["Default", "Fable", "Opus", "Sonnet", "Haiku", "Opus 5.5"]);
+    assert.match(find("[data-test=agent-model-source]")!.textContent!, /claude-opus-5-5\s*·\s*written by hand, not in the list/);
+    assert.match(find("[data-test=agent-effort-source]")!.textContent!, /High\s*·\s*high/);
+    assert.match(find("[data-test=agent-settings-note]")!.textContent!, /Applies to its next sessions\./);
   });
 });
 
