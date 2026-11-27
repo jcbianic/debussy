@@ -106,7 +106,9 @@ def test_without_an_own_board_nothing_is_born(world):
     assert world.cards.list().cards == []
 
 
-@pytest.mark.parametrize("origin", ["", "nowhere", "board:", "board:Un Board", "card:abc", "card:0", "agent:", "instance:x", "BOARD:other"])
+@pytest.mark.parametrize(
+    "origin", ["", "nowhere", "board:", "board:Un Board", "card:abc", "card:0", "card:" + "9" * 30, "agent:", "instance:x", "BOARD:other"]
+)
 def test_an_origin_of_a_wrong_form_is_refused(instance, origin):
     e = refusal(lambda: instance.cards.request(NewRequest(text="Une évolution", asked_from=origin)))
     assert (e.kind, e.code) == (Kind.INVALID, "ORIGIN")
