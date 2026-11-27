@@ -706,3 +706,145 @@ def test_a_copy_kept_under_runtime_skills_moves_to_the_library_and_is_read_witho
     assert by_name(again)["tdd"].state == "pulled" and again.show("tdd").text.endswith("Body of tdd\n")
     assert world.fetched == [] and {"pulled", "sources"} <= {p.name for p in (tmp_path / "rt" / "library").iterdir()}
     assert not (tmp_path / "rt" / "skills" / "sources").exists()
+
+
+# ---- whether an installed skill can be called (ADR 0066 §5, amended)
+
+
+def uncallable(world, library, text: str) -> dict[str, str]:
+    agent_file(world, text)
+    if not library.sources():
+        library.add("acme/skills", DIRECTOR)
+        library.pull(["tdd", "pr"], DIRECTOR)
+    world.assignments.skills = library
+    return {u.name: u.uncallable for u in world.assignments.skill_usage("lead")}
+
+
+def test_a_skill_installed_on_an_agent_without_the_skill_tool_says_no_tool(world, library):
+    assert uncallable(world, library, 'skills = ["tdd"]\nallowed_tools = ["Read"]\n') == {"tdd": "no_tool"}
+
+
+def test_a_callable_skill_and_one_called_without_being_installed_say_nothing(world, library):
+    assert uncallable(world, library, 'skills = ["tdd"]\nallowed_tools = ["Read", "Skill"]\n') == {"tdd": ""}
+    assert uncallable(world, library, 'skills = ["tdd"]\n') == {"tdd": ""}  # no tool written: every tool
+    agent_file(world, 'allowed_tools = ["Read"]\n')
+    one = world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
+    world.agent.call(one.run, "Skill", "verify", skill="verify")
+    assert {u.name: u.uncallable for u in world.assignments.skill_usage("lead")} == {"verify": ""}
+
+
+def test_the_reason_reads_the_agent_s_file_of_today_not_what_an_assignment_kept(world, library):
+    agent_file(world, 'skills = ["tdd"]\nallowed_tools = ["Read"]\n')
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    world.assignments.skills = library
+    world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
+    assert world.assignments.skill_usage("lead")[0].uncallable == "no_tool"
+    agent_file(world, 'skills = ["tdd"]\nallowed_tools = ["Read", "Skill"]\n')  # the assignment keeps the agent of its birth
+    assert world.assignments.skill_usage("lead")[0].uncallable == ""
+
+
+def test_an_agent_file_that_does_not_read_gives_no_reason(world, library):
+    agent_file(world, 'skills = ["tdd"]\nallowed_tools = ["Read"]\n')
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    world.assignments.skills = library
+    assert world.assignments._uncallable("lead") == {"tdd": "no_tool"}
+    agent_file(world, "skills = [\n")
+    assert world.assignments._uncallable("lead") == {}
+
+
+# ---- a skill reserved to the human (card 204, C2)
+
+
+def lock(remote, name="tdd", head="disable-model-invocation: true"):
+    """The skill `name` of the remote rewritten with `head` among its front matter, committed."""
+    folder = remote.root / "skills" / name
+    (folder / "SKILL.md").write_text(f"---\nname: {name}\ndescription: d\n{head}\n---\nBody\n")
+    return remote.commit("lock")
+
+
+def pulled(world, library, remote, head="disable-model-invocation: true", skills='skills = ["tdd"]\n'):
+    lock(remote, head=head)
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    agent_file(world, skills)
+    world.assignments.skills = library
+    return world.assignments._uncallable("lead")
+
+
+@pytest.mark.parametrize("value", ["true", "True", '"true"', "'true'"])
+def test_a_skill_whose_head_says_disable_model_invocation_is_human_only(world, library, remote, value):
+    assert pulled(world, library, remote, f"disable-model-invocation: {value}") == {"tdd": "human_only"}
+    assert world.assignments.skill_usage("lead")[0].uncallable == "human_only"
+
+
+@pytest.mark.parametrize("head", ["user-invocable: false", "disable-model-invocation: false", "disable-model-invocation: no"])
+def test_user_invocable_false_or_disable_false_is_not_a_lock(world, library, remote, head):
+    assert pulled(world, library, remote, head) == {}
+
+
+def test_the_lock_is_read_in_the_instance_s_copy_before_the_pulled_one(world, library, remote):
+    assert pulled(world, library, remote) == {"tdd": "human_only"}
+    library.own("tdd", DIRECTOR)
+    skill = world.folder.parent / "skills" / "tdd" / "SKILL.md"
+    skill.write_text(skill.read_text().replace("disable-model-invocation: true\n", ""))  # the Director unlocks it in the instance
+    assert world.assignments._uncallable("lead") == {}
+
+
+def test_a_pulled_skill_is_read_at_its_version_when_the_runtime_has_no_folder(world, library, remote, tmp_path):
+    assert pulled(world, library, remote) == {"tdd": "human_only"}
+    shutil.rmtree(tmp_path / "rt" / "library" / "pulled")
+    lock(remote, head="user-invocable: true")  # the source moved on; the copy of the source is still checked out at the pin
+    library.update("acme/skills", DIRECTOR)
+    world.fetched.clear()
+    assert world.assignments._uncallable("lead") == {"tdd": "human_only"}
+    assert world.fetched == [] and not (tmp_path / "rt" / "library" / "pulled").exists()
+
+
+def test_nothing_readable_gives_no_reason_and_downloads_nothing(world, library, remote, tmp_path):
+    assert pulled(world, library, remote) == {"tdd": "human_only"}
+    shutil.rmtree(tmp_path / "rt" / "library" / "pulled")
+    shutil.rmtree(tmp_path / "rt" / "library" / "sources")
+    world.fetched.clear()
+    assert world.assignments._uncallable("lead") == {}
+    assert world.fetched == []
+
+
+def test_no_tool_comes_before_the_lock(world, library, remote):
+    assert pulled(world, library, remote, skills='skills = ["tdd"]\nallowed_tools = ["Read"]\n') == {"tdd": "no_tool"}
+
+
+# ---- the warning at install (card 204, C3)
+
+
+def installing(world, library, remote, names, skills="", tools='allowed_tools = ["Read"]\n'):
+    if not library.sources():
+        lock(remote, "tdd")
+        library.add("acme/skills", DIRECTOR)
+    agent_file(world, skills + tools)
+    world.assignments.skills = library
+    return world.assignments.install_skills("lead", names, DIRECTOR)
+
+
+def test_installing_a_skill_the_agent_cannot_call_installs_it_and_says_why(world, library, remote):
+    done = installing(world, library, remote, ["tdd"])
+    assert done.skills == ["tdd"] and done.uncallable == {"tdd": "no_tool"}
+    assert world.assignments.skills.installed("lead") == ["tdd"]
+    locked = installing(world, library, remote, ["tdd"], tools='allowed_tools = ["Read", "Skill"]\n')
+    assert locked.uncallable == {"tdd": "human_only"}
+
+
+def test_only_the_skills_just_installed_are_announced(world, library, remote):
+    done = installing(world, library, remote, ["pr"], skills='skills = ["tdd"]\n')
+    assert done.skills == ["tdd", "pr"] and done.uncallable == {"pr": "no_tool"}  # tdd, installed before, is not announced
+    assert installing(world, library, remote, ["tdd"], tools="").uncallable == {"tdd": "human_only"}
+    assert installing(world, library, remote, ["pr"], tools="").uncallable == {}  # callable: nothing said
+
+
+def test_installing_reads_no_session(world, library, remote, monkeypatch):
+    def fail(*a, **k):
+        raise AssertionError("install read a session")
+
+    monkeypatch.setattr(world.assignments._sessions, "skill_calls", fail)
+    assert installing(world, library, remote, ["tdd"]).uncallable == {"tdd": "no_tool"}

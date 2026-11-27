@@ -19,7 +19,7 @@ GET  /agents/{id}/costs?since=&until=&version=              what a session of it
 GET  /agents/{id}/skills/usage                              what it did with its skills over all its sessions: calls, last use, never used
                                                             (reads their streams: the console reads it when its tab is shown, never polled)
 POST /agents/{id}/skills                                    skills installed on it (the Director's: its file written), one a library offers pulled
-                                                            first, a name no library holds being 404; POST /agents/{id}/skills/remove uninstalls them
+                                                            first, a name no library holds being 404, and the answer's `uncallable` saying which of them its sessions cannot call; POST /agents/{id}/skills/remove uninstalls them
 GET  /skills/sources                                        the libraries of skills the instance plugs in; POST /skills/sources plugs one in (422 for a
                                                             folder or one with no skill), POST /skills/sources/remove unplugs it (409 while an agent
                                                             installs one of its skills), POST /skills/sources/update reads their copies again;
@@ -252,7 +252,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/agents/{id}/skills", response_model=Installed)
     def install_skills(id: str, body: Names) -> Installed:
-        return Installed(agent=id, skills=bricks().assignments.skills.install(id, body.skills, DIRECTOR))
+        return bricks().assignments.install_skills(id, body.skills, DIRECTOR)
 
     @r.post("/agents/{id}/skills/remove", response_model=Installed)
     def uninstall_skills(id: str, body: Names) -> Installed:

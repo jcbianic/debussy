@@ -198,6 +198,13 @@ class Agent:
             t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED and not t.startswith(MCP_PREFIX)
         )
 
+    def has_tool(self, tool: str, denied: Sequence[str] = ()) -> bool:
+        """Whether a session of this agent has `tool`: `allowed_tools` unwritten or empty meaning every tool, a pattern
+        (`Skill(x)`) giving its tool, a partial ban leaving it, a ban of the whole tool, by the agent or by `denied` (the instance's), taking it."""
+        banned = {_tool(t) for t in (*(self.disallowed_tools or ()), *denied) if "(" not in t}
+        named = {_tool(t) for t in self.allowed_tools or ()}
+        return _tool(tool) not in banned and (not named or _tool(tool) in named)
+
     def kit(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None, persona: Persona | None = None) -> Kit:
         """The agent as a session is given it (ADR 0090): its instructions, the tools it has, those it never has, its skills, its model
         and effort, in the words of no harness. `denied`: the tools every agent of the instance never has, which the bricks above give (a

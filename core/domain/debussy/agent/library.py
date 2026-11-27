@@ -42,7 +42,7 @@ from pathlib import Path, PurePosixPath
 
 from debussy.agent import avatars, context, personas, templates
 from debussy.agent.identity import AGENTS, Agent
-from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, set_skills, skills_of
+from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, locked, new_skill, set_skills, skills_of
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillNeed, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -260,6 +260,22 @@ class Library:
             else:
                 shown.append(SkillNeed(name=n, state="to_plug", sources=to_plug) if to_plug else SkillNeed(name=n, state="unknown"))
         return shown
+
+    def locked(self, names: Iterable[str]) -> set[str]:
+        """The skills of `names` whose `SKILL.md` reserves them to the human (`disable-model-invocation`), read where a session would
+        receive them: the instance's folder, else the pin's kept folder, else its source's copy at that version. Nothing is downloaded;
+        a skill with no file readable is not locked here."""
+        own, pinned = self._own_skills(), {p.name: p for p in self._up.lines() if not p.own}
+        found = set()
+        for n in dict.fromkeys(names):
+            if n in own:
+                file = own[n] / SKILL
+                data = file.read_bytes() if file.is_file() else None
+            else:
+                data = self._up.local(pinned[n], SKILL) if n in pinned else None
+            if data is not None and locked(front_matter(data.decode("utf-8", "replace"))):
+                found.add(n)
+        return found
 
     def upgrade(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills pulled moved to their update: their pin to the version the library's copy holds, downloaded first. With no name, each

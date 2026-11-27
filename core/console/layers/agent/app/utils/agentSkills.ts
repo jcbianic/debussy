@@ -29,6 +29,10 @@ export interface AgentSkill {
   folder: string;
 }
 
+/** Why a session of the agent cannot call an installed skill: « non appelable : outil Skill absent »; empty when it can. */
+export const skillUncallable = (u: Pick<SkillUsage, "uncallable">, { t }: Tongue): string =>
+  u.uncallable === "no_tool" ? t("agent.skill.noTool") : u.uncallable === "human_only" ? t("agent.skill.humanOnly") : "";
+
 /** The catalogue and the usage merged, one card per name, sorted by name: the catalogue line says whether a skill is held, never `in_catalogue`. */
 export function agentSkillCards(catalogue: readonly LibrarySkill[], usage: readonly SkillUsage[]): AgentSkill[] {
   const lines = new Map(catalogue.map((s) => [s.name, s]));

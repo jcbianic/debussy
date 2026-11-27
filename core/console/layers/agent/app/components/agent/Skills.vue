@@ -57,6 +57,7 @@ const nothing = computed(() => filtering.value && !sections.value.some((g) => g.
           <template #meta>
             <span v-if="c.problem === 'gone'" class="agent-error" data-test="agent-skill-problem">{{ t("agent.skills.gone") }}</span>
             <span v-if="c.problem === 'called'" :title="t('agent.skills.called')" data-test="agent-skill-problem"><span aria-hidden="true">⚠</span><span class="sr-only">{{ t("agent.skills.called") }}</span></span>
+            <span v-if="c.use && skillUncallable(c.use, tongue)" class="agent-error" data-test="agent-skill-uncallable">{{ skillUncallable(c.use, tongue) }}</span>
             <span v-if="c.use" data-test="agent-skill-use">{{ skillUse(c.use, zone, tongue) }}</span>
           </template>
           <template #act>

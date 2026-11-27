@@ -198,7 +198,7 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     assert client.post("/skills/pull", json={"skills": ["ghost"]}).status_code == 404
     assert client.post("/skills/pull", json={"skills": ["tdd"]}).json() == ["tdd"]
     assert client.post("/agents/lead/skills", json={"skills": ["ghost"]}).status_code == 404
-    assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {"agent": "lead", "skills": ["tdd"]}
+    assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {"agent": "lead", "skills": ["tdd"], "uncallable": {}}
     (funnel,) = client.get("/skills/sources").json()
     assert (funnel["available"], funnel["pulled"], funnel["adopted"], funnel["used"]) == (1, 1, 1, None)
     (read,) = client.get("/skills/sources/usage").json()
@@ -220,7 +220,11 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
         "calls": 1,
         "last_used": "",
         "never_used": False,
+        "uncallable": "",
     }
+    (world.folder.parent / "agents" / "lead.toml").write_text('skills = ["tdd"]\nallowed_tools = ["Read"]\n')
+    assert client.get("/agents/lead/skills/usage").json()[0]["uncallable"] == "no_tool"
+    (world.folder.parent / "agents" / "lead.toml").write_text('skills = ["tdd"]\n')
     assert client.post("/skills/drop", json={"skills": ["tdd"]}).status_code == 409  # installed
     assert client.post("/skills/sources/remove", json={"source": "acme/skills"}).status_code == 409
     assert client.post("/skills/upgrade", json={"skills": []}).json() == []
@@ -704,3 +708,24 @@ def test_a_put_hands_the_commit_to_the_steward_with_the_message_and_the_get_says
             "lead : tranche\n\nCe fichier portait déjà des modifications qui ne viennent pas de cette écriture : elles partent dans ce commit.",
         )
     ]
+
+
+def test_installing_a_skill_answers_those_the_agent_cannot_call(world, client, tmp_path):
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "tdd").mkdir(parents=True)
+    (root / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), *ident, "commit", "-q", "-m", "one"], check=True)
+    world.assignments.skills = Library(
+        world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here)
+    )
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "lead.toml").write_text('allowed_tools = ["Read"]\n')
+    client.post("/skills/sources", json={"source": "acme/skills"})
+    assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {
+        "agent": "lead",
+        "skills": ["tdd"],
+        "uncallable": {"tdd": "no_tool"},
+    }

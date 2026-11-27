@@ -25,6 +25,7 @@ Option A retenue après l'essai réel de Claude Code (`docs/research/skills-isol
    sous-dossiers, chargés à la demande par Claude Code, ne le sont plus.
 5. L'usage d'un skill par un agent se lit des sessions de ses affectations (appels, dernier usage, jamais utilisé), sans nouveau
    registre.
+   *Amendé (carte 204)* : à côté de l'usage, chaque skill installé dit s'il peut être appelé. Cet état ne se lit pas des sessions mais des fichiers, à chaque lecture, sans registre : le fichier de l'agent (l'outil `Skill` parmi ses outils, `allowed_tools` non écrit valant tous, ni interdit en entier par l'agent ni par l'instance) et la tête du `SKILL.md` que sa session recevrait (`skills/<nom>`, sinon la copie tirée à sa version, sinon la copie de sa source lue à ce commit, jamais téléchargée). `disable-model-invocation: true` le réserve à l'humain ; `user-invocable` ne compte pas. Le cœur rend un code, `no_tool` avant `human_only`, vide quand le skill est appelable ou que rien ne se lit ; le CLI et la console le disent. L'état décrit le fichier d'aujourd'hui : une affectation garde l'agent de sa naissance, outils compris. L'installation d'un skill non appelable est annoncée, jamais refusée : un skill réservé à l'humain sert encore quand le Directeur le tape.
 
 ## Ce que ça change
 
