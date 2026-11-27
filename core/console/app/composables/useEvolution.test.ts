@@ -40,7 +40,7 @@ test("asking sends the text, its files and where it was asked from, and gives ba
   const { result, unmount } = await mountComposable(() => useEvolution());
   const out = await result.ask("La colonne Revue : limite à 3", [new File(["x"], "a.txt")], "board:prod");
   assert.deepEqual(out, requested);
-  assert.deepEqual(gateway.to("POST /api/cards/requests")[0].body, { text: "La colonne Revue : limite à 3", files: [{ name: "a.txt", data: "eA==" }], asked_from: "board:prod" });
+  assert.deepEqual(gateway.to("POST /api/cards/requests")[0]!.body, { text: "La colonne Revue : limite à 3", files: [{ name: "a.txt", data: "eA==" }], asked_from: "board:prod" });
   await unmount();
 });
 
@@ -50,6 +50,6 @@ test("the open requests of a place are asked of the cards, open ones only", asyn
   const { result, unmount } = await mountComposable(() => useEvolution());
   const listing = await result.open("board:prod");
   assert.deepEqual(listing.cards.map((c) => c.id), [212]);
-  assert.deepEqual(gateway.to("GET /api/cards")[0].query, { asked_from: "board:prod", open: true });
+  assert.deepEqual(gateway.to("GET /api/cards")[0]!.query, { asked_from: "board:prod", open: true });
   await unmount();
 });
