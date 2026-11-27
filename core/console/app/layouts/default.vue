@@ -12,7 +12,7 @@ const { t } = useI18n();
 const boardsNav = useBoardNav();   // a board defined, an entry each
 const operationNav = [useAgentNav(), useLibraryNav(), useObservabilityNav()];   // an entry each
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Steward closes it)
-  { id: "home", items: [{ ...HOME_NAV, label: t("shell.home.title") }] },
+  { id: "home", items: [homeEntry(hand.value, tongue.value)] },   // the hand: the band's on the Home, counted off it (`homeHandOff`)
   { id: "boards", label: t("shell.sidebar.boards"), items: [...boardsNav.value, { ...BOARDS_NAV, label: t("board.nav.manage") }] },
   { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: t("instance.steward") }] },
 ]);
@@ -58,7 +58,9 @@ const { about, update, check, checking, failure, apply, applying, applyFailure }
 const now = useNow();
 const awaiting = useCardsAwaiting(onHome);   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
 const stats = useCardStats(onHome);   // the Home's boards, one line each: one call, whatever the number of boards
-const conversations = useInstanceConversations(onHome);   // the Home's threads: the instance's conversations, one call
+const conversations = useInstanceConversations();   // the Home's threads: the instance's conversations, one call; read on every page since the rail and the tab's title count those at the Director's hand (a read of the ledger alone, on `/changes`)
+const awaitingOff = useBoardAwaiting();   // the cards that await, from the counts the sidebar reads: the hand away from the Home
+const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value : homeHandOff(awaitingOff.value, conversations.conversations.value, now.value)));
 const { boards } = useBoardList();
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));   // the instance's own board and the post boards: their cards are threads
 const cardThreads = useCardsOfBoards(() => threadBoards.value, onHome);   // the Home's learnings and requests: one call per board
@@ -66,14 +68,22 @@ const thread = useSessionThread();   // the panel a click on a thread opens: the
 const panelled = shallowRef<HomeThread | null>(null);   // the thread the panel was opened on
 const panelText = ref("");
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };   // the sidebar's act, then the lines read again
-const homeReads: HomeReads = { cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined), openThread: (th) => { panelled.value = th; panelText.value = ""; thread.show({ session: th.session, title: th.title }); }, refreshThreads: () => Promise.all([conversations.refresh(), cardThreads.refresh(), awaiting.refresh()]), boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt };   // `steward.ready` is awaited below: no upkeep after it is a read that failed
+const refreshThreads = () => Promise.all([conversations.refresh(), cardThreads.refresh(), awaiting.refresh()]);
+const { agents: agentApi } = useAssignmentsApi();
+const demandAgents = shallowRef<{ id: string; name: string }[]>([]);   // the agents a learning may be asked of: read once, when the dialog is first opened (the gateway reads their files)
+const demand = useHomeDemand({ boards, instance: computed(() => !!about.value?.instance), agents: demandAgents, refresh: refreshThreads });
+const openDemand = async () => {
+  if (!demandAgents.value.length) demandAgents.value = await agentApi().then((l) => l.agents.filter((a) => !a.error).map((a) => ({ id: a.id, name: a.name }))).catch(() => []);
+  demand.show();
+};
+const homeReads: HomeReads = { cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined), openThread: (th) => { panelled.value = th; panelText.value = ""; thread.show({ session: th.session, title: th.title }); }, refreshThreads, openDemand, fresh: demand.fresh, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt };   // `steward.ready` is awaited below: no upkeep after it is a read that failed
 provideHome(homeReads);
 const home = useHome(homeReads);   // its doors, for the panel's reply: the Home's page takes the same reads
 const tellPanel = async () => { if (panelled.value && panelText.value.trim() && (await home.reply(panelled.value, panelText.value.trim()))) panelText.value = ""; };
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
 const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.value));
-useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon }] });
+useHead({ titleTemplate: (title) => instanceTitle(title, about.value, hand.value), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon }] });
 
 const palette = usePalette();
 const typed = ref("");   // what the palette's field holds: the cards it finds are asked of the gateway (useCardSearch)
@@ -136,6 +146,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
                      :error="fab.adding.failure.value" @submit="fab.add" />
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
+    <HomeDemand v-model:open="demand.open.value" v-model:form="demand.form.value" :choices="demand.choices.value" :boards="demand.boards.value" :agents="demand.agents.value" :busy="demand.busy.value" :error="demand.failure.value" @submit="demand.submit" />
     <SessionThread v-model:open="thread.open.value" :title="thread.title.value" :session="thread.session.value" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
       <template v-if="panelled && home.canReply(panelled) && panelled.door" #footer>
         <BaseComposer v-model="panelText" surface="reply" :busy="home.answering.value" :label="t('shell.home.threads.reply.send')" :placeholder="t('shell.home.threads.reply.placeholder', { agent: panelled.agent })" data-test="panel-reply" @submit="tellPanel" />

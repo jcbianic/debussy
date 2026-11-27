@@ -5,7 +5,7 @@
 // other than opening leave as one `act` (`ThreadAct`). Presenter: the Home gives the thread, already worked out, and acts.
 import type { HomeThread, ThreadAct, ThreadState, ThreadType } from "~/utils/home";
 
-const props = withDefaults(defineProps<{ thread: HomeThread; composing?: boolean; pull?: string; busy?: boolean; failure?: string }>(), { composing: false, pull: undefined, busy: false, failure: "" });
+const props = withDefaults(defineProps<{ thread: HomeThread; composing?: boolean; fresh?: boolean; pull?: string; busy?: boolean; failure?: string }>(), { composing: false, fresh: false, pull: undefined, busy: false, failure: "" });
 const emit = defineEmits<{ open: [thread: HomeThread]; page: [thread: HomeThread]; act: [a: ThreadAct] }>();
 const replying = computed(() => homeCanReply(props.thread) && (props.composing || props.thread.state === "director"));
 const { t } = useI18n();
@@ -27,7 +27,7 @@ const click = (e: MouseEvent) => {
 </script>
 
 <template>
-  <li class="thread" :data-state="thread.state" data-test="thread" :data-key="thread.key">
+  <li class="thread" :data-state="thread.state" data-test="thread" :data-key="thread.key" :data-fresh="fresh || undefined">
     <div class="thread__line">
       <span class="thread__state" :data-s="thread.state" :title="state" data-test="thread-state"><UIcon :name="ICONS[thread.state]" class="icon-s" /></span>
       <span class="thread__type" :title="type" data-test="thread-type"><UIcon :name="TYPES[thread.type]" class="icon-s" /></span>

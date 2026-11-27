@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { readFileSync } from "node:fs";
-import { homeBand, homeBoardLines, homeGesture, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
+import { homeBand, homeBoardLines, homeGesture, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -326,4 +326,13 @@ test("off the Home the hand is the cards counted by the sidebar and the conversa
   assert.equal(homeHandOff(2, [conv("a", "director"), conv("b", "agent"), conv("c", "director"), conv("d", "closed")], 0), 4);
   assert.equal(homeHandOff(0, undefined, 0), 0, "conversations not read yet");
   assert.equal(homeHandOff(0, [conv("a", "director"), conv("a", "director")], 0), 1, "one assignment is one thread");
+});
+
+test("the thread a request just made is found by its session or its card, never by a zero that means none", () => {
+  const th = (o: Record<string, unknown>) => ({ key: "k", session: "", ...o }) as never;
+  assert.equal(homeIsFresh(th({ session: "s9" }), { session: "s9", card: 0 }), true);
+  assert.equal(homeIsFresh(th({ card: 41 }), { session: "", card: 41 }), true);
+  assert.equal(homeIsFresh(th({ session: "" }), { session: "", card: 0 }), false, "an empty session is no match");
+  assert.equal(homeIsFresh(th({ session: "s1" }), { session: "s9", card: 0 }), false);
+  assert.equal(homeIsFresh(th({ session: "s9" }), null), false);
 });

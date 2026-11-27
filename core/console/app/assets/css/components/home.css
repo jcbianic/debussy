@@ -185,3 +185,9 @@
   .thread__step, .thread__place, .thread__age { grid-area: sub; min-width: 0; text-align: left; }
   .thread__place + .thread__age { margin-left: 8px; }
   }
+
+/* A thread a request just made: tinted once, then left to rest (reduced motion: tinted, still). */
+.thread[data-fresh] { animation: thread-fresh 1.8s ease-out 1; }
+@keyframes thread-fresh { from { background: color-mix(in oklab, var(--sk-accent) 22%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .thread[data-fresh] { animation: none; background: color-mix(in oklab, var(--sk-accent) 12%, transparent); } }
+.home-demand__none { margin: 0; color: var(--sk-warn); font-size: 13px; }

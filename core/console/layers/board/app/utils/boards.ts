@@ -263,6 +263,9 @@ export const boardCardWord = (b: Pick<BoardView, "post">, { t }: Tongue): { new:
 /** Why a post's board has no definition to edit: it comes from the core, the same for every post. */
 export const BOARD_POST_MODEL_TEXT = tk("board.config.postModel");
 
+/** The cards that await the Director on every board, as the brick counts them (a paused board is left out by the brick); 0 until they are read. What the Home's badge counts away from the Home. */
+export const boardAwaitingTotal = (counts: Readonly<BoardCounts> | null): number => Object.values(counts?.awaiting ?? {}).reduce((n, k) => n + k, 0);
+
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
  * look (its icon, on a tile of its colour when it has one). Once its cards are counted (`counts`, by board id; null: not yet), a board
  * shows how many and how they are spread, and how many await the Director (a warning badge); the groups the instance sets (`[[groups]]`) are marked by a heading for a named group, a divider

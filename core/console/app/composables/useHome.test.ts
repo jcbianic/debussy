@@ -496,3 +496,19 @@ test("a row's gestures reach their acts: the menu opening reads a learning's PR,
   assert.equal(result.composing.value, "");
   await unmount();
 });
+
+test("« + Demande » is the layout's dialog: the Home asks it open, and a thread it made brings the list to « Tout » with every type", async () => {
+  const opened: number[] = [];
+  const fresh = ref<{ session: string; card: number } | null>(null);
+  const { result, unmount } = await open(reads({ openDemand: () => { opened.push(1); }, fresh }));
+  result.openDemand();
+  assert.equal(opened.length, 1);
+  result.setScope("failed");
+  result.toggleType("board");
+  fresh.value = { session: "s9", card: 0 };
+  await settle();
+  assert.equal(result.scope.value, "", "the new thread is not hidden by a filter");
+  assert.equal(result.types.value.length, 5);
+  assert.deepEqual(result.made.value, { session: "s9", card: 0 });
+  await unmount();
+});

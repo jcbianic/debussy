@@ -39,6 +39,8 @@ export interface HomeReads {
   openThread?: (thread: HomeThread) => void;
   /** The threads read again once a gesture changed one (a reply, a closing, a relaunch): the conversations, the cards of the threads and the cards that await. */
   refreshThreads?: () => Promise<unknown>;
+  /** « + Demande »: the layout's dialog, which the Home's button opens, and the thread its last request made, to mark. */
+  openDemand?: () => void; fresh?: Reading<{ session: string; card: number } | null>;
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
 }
 
@@ -266,6 +268,10 @@ export function homeThreadCounts(threads: readonly HomeThread[], cards: number):
   const n = (s: ThreadState) => threads.filter((t) => t.state === s).length;
   return { hand: n("director") + cards, agent: n("agent"), queued: n("queued"), failed: n("failed") };
 }
+
+/** Whether a thread is the one a request just made (`+ Demande`): by its session or its card; an empty session or no card is never a match. */
+export const homeIsFresh = (th: Pick<HomeThread, "session" | "card">, fresh: { session: string; card: number } | null): boolean =>
+  !!fresh && ((!!fresh.session && th.session === fresh.session) || (!!fresh.card && th.card === fresh.card));
 
 /** The hand away from the Home: the cards that wait, as the sidebar counts them (`/cards/counts`), and the conversations at the Director's hand (the same rule as the threads'), which is what the rail and the tab's title say. */
 export const homeHandOff = (cards: number, conversations: readonly Conversation[] | undefined, now: number): number => homeThreadCounts(homeThreads(conversations ?? [], now), cards).hand;

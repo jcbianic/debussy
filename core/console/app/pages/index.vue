@@ -15,11 +15,13 @@ const now = useNow();
     <template #title>{{ $t('shell.home.title') }}</template>
     <template #meta><span v-if="home.total.value" class="num" data-test="home-total">{{ $t('shell.home.total', { n: home.total.value }) }}</span></template>
     <div class="home">
-      <HomeBand :band="home.band.value" :health="home.health.value" :filter="home.filter.value" :loading="home.loading.value" @filter="home.pick" />
+      <HomeBand :band="home.band.value" :health="home.health.value" :filter="home.filter.value" :loading="home.loading.value" @filter="home.pick">
+        <template #demand><UButton icon="i-lucide-plus" :label="$t('shell.home.demand.open')" size="sm" data-test="home-demand-open" @click="home.openDemand()" /></template>
+      </HomeBand>
       <HomeFresh v-if="home.fresh.value" />
       <template v-else>
         <div class="home__body">
-          <HomeThreads :view="home.threadView.value" :scope="home.scope.value" :types="home.types.value" :read="home.threadsRead.value === 'loading' ? 'loading' : 'ok'" :notices="home.notices.value" :cards="home.cardsWaiting.value" :composing="home.composing.value" :pulls="home.pulls.value" :busy="home.answering.value"
+          <HomeThreads :view="home.threadView.value" :scope="home.scope.value" :types="home.types.value" :read="home.threadsRead.value === 'loading' ? 'loading' : 'ok'" :notices="home.notices.value" :cards="home.cardsWaiting.value" :composing="home.composing.value" :fresh="home.made.value" :pulls="home.pulls.value" :busy="home.answering.value"
                        @scope="home.setScope" @type="home.toggleType" @types="home.allTypes" @open="home.openThread" @page="home.pageThread" @act="home.act" />
           <div class="home__side">
             <HomeBoards :lines="home.boardLines.value" :read="home.boardsRead.value" :unfolded="home.unfolded.value" :now="now" :answering="home.answering.value" @unfold="home.unfold" @reply="home.answer" @resume="home.resumeBoard" />

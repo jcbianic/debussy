@@ -131,3 +131,8 @@ test("a reply sent from the row leaves as `act` send, with the thread and the te
   await m.set({});
   assert.deepEqual(m.emitted.act![0], [{ act: "send", thread: th, text: "Oui" }]);
 });
+
+test("a thread just made is marked, once, for the list to show it", async () => {
+  assert.equal((await mount(ThreadRow, { thread: thread(), fresh: true })).find("li")!.hasAttribute("data-fresh"), true);
+  assert.equal((await mount(ThreadRow, { thread: thread() })).find("li")!.hasAttribute("data-fresh"), false);
+});

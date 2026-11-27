@@ -58,6 +58,10 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   // A card's thread leads to the card's page (its gestures come in T6); a conversation opens the layout's panel.
   const openThread = (thread: HomeThread) => { if (thread.card) void navigateTo(`/cards/${thread.card}`); else reads.openThread?.(thread); };
   const pageThread = (thread: HomeThread) => { if (thread.card) void navigateTo(`/cards/${thread.card}`); else if (thread.session) void navigateTo(sessionPath({ id: thread.session })); };
+  // A request just made is a new thread: no filter may hide it.
+  const made = computed(() => reads.fresh?.value ?? null);
+  watch(made, (m) => { if (m) { scope.value = ""; types.value = [...THREAD_TYPES]; } });
+  const openDemand = () => reads.openDemand?.();
   const setScope = (s: HomeScope) => { scope.value = s; };
   const health = computed(() => homeHealth({
     capacity: reads.capacityError.value ? null : reads.capacity.value, host: reads.hostError.value ? null : reads.host.value, quota: reads.quota.value,
@@ -148,7 +152,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (a.act === "pull") return openPull(a.thread.card ?? 0);
     if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);   // « opened »: the menu needs the card's pull request
   };
-  return { act, canReply, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
+  return { hand: computed(() => counts.value.hand), openDemand, made, act, canReply, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */
