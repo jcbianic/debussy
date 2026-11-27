@@ -744,7 +744,7 @@ class AgentDetail(View):
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
     connectors: AgentConnectors = AgentConnectors()  # the state of its MCP servers, from what its ended runs said of them (ADR 0098)
-    settings: AgentSettings = AgentSettings()  # the model and the effort its sessions run on, each with where it comes from (card 196)
+    settings: AgentSettings = AgentSettings()  # the model and the effort its sessions run on, each with where it comes from
 
 
 class NewAgent(BaseModel):
