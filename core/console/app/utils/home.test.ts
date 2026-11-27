@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { readFileSync } from "node:fs";
-import { homeBand, homeBoardLines, homeGesture, homeGroups, homeHealth } from "./home.ts";
+import { homeBand, homeBoardLines, homeGesture, homeGroups, homeHealth, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -180,4 +180,63 @@ test("the Home says « tu » everywhere: no « vous », « votre » or « vos »
   const fr = JSON.parse(readFileSync(new URL("../../i18n/locales/fr.json", import.meta.url), "utf8")) as { shell: { home: unknown } };
   const said = JSON.stringify(fr.shell.home);
   assert.doesNotMatch(said, /\b(vous|votre|vos)\b/i);
+});
+
+// The threads (card 205, T4b): a conversation of the instance as a row, its type by its kind, its state by `hand.who`, its age by `hand.since`.
+const TNOW = Date.parse("2026-11-27T12:00:00Z");
+const ago = (minutes: number) => new Date(TNOW - minutes * 60_000).toISOString();
+const conv = (key: string, kind: string, who: string, minutes: number, o: Record<string, unknown> = {}) =>
+  ({ kind, board: "", board_name: "", about: "", about_name: "", assignment: { key, name: key, title: `Titre ${key}`, label: `Agent · ${key}`, role_name: "Agent", current: { id: `s-${key}` }, hand: { who, since: ago(minutes), said: who === "director" ? "Tu valides ?" : "" }, ...(o.assignment as object ?? {}) }, ...o }) as never;
+
+test("a thread's type is read from its kind, its state from the hand and its age from the hand's last fact", () => {
+  const [talk, recruit, steward, instance, about] = homeThreads([
+    conv("a", "talk", "director", 125), conv("b", "recruit", "agent", 5), conv("c", "steward", "queued", 30, { board: "debussy", board_name: "Debussy" }),
+    conv("d", "instance", "failed", 10), conv("e", "about", "idle", 10, { about_name: "Ravel" }),
+  ], TNOW);
+  assert.deepEqual([talk, recruit, steward, instance, about].map((t) => t!.type), ["conversation", "conversation", "board", "instance", "instance"]);
+  assert.deepEqual([talk, recruit, steward, instance, about].map((t) => t!.state), ["director", "agent", "queued", "failed", "idle"]);
+  assert.equal(talk!.minutes, 125);
+  assert.equal(talk!.said, "Tu valides ?");
+  assert.equal(steward!.place, "Debussy");
+  assert.equal(about!.place, "Ravel", "a discussion is placed at the agent it is about");
+  assert.equal(talk!.session, "s-a");
+});
+
+test("the threads are ordered: yours, failed, working, in line, at rest, closed; the oldest first, and the latest closed first", () => {
+  const view = homeThreadView(homeThreads([
+    conv("closed-old", "talk", "closed", 600), conv("closed-new", "talk", "closed", 60), conv("idle", "talk", "idle", 5), conv("queued", "talk", "queued", 5),
+    conv("agent", "talk", "agent", 5), conv("failed", "talk", "failed", 5), conv("mine-new", "talk", "director", 10), conv("mine-old", "talk", "director", 90),
+  ], TNOW), "", ["conversation", "board", "instance"]);
+  assert.deepEqual(view.rows.map((t) => t.key), ["mine-old", "mine-new", "failed", "agent", "queued", "idle", "closed-new", "closed-old"]);
+});
+
+test("a thread closed for more than 24 hours is out of « Tout » and counted in its foot; « Clos » reaches 7 days and no further", () => {
+  const threads = homeThreads([conv("fresh", "talk", "closed", 23 * 60), conv("day", "talk", "closed", 25 * 60), conv("week", "talk", "closed", 6 * 24 * 60), conv("older", "talk", "closed", 8 * 24 * 60), conv("open", "talk", "idle", 5)], TNOW);
+  const all = homeThreadView(threads, "", ["conversation"]);
+  assert.deepEqual(all.rows.map((t) => t.key), ["open", "fresh"]);
+  assert.equal(all.hiddenClosed, 2, "the thread closed for 25 h and the one for 6 days; the one of 8 days is out of the window altogether");
+  const closed = homeThreadView(threads, "closed", ["conversation"]);
+  assert.deepEqual(closed.rows.map((t) => t.key), ["fresh", "day", "week"]);
+  assert.equal(closed.hiddenClosed, 0);
+});
+
+test("a thread at rest is shown under « Tout » and has no filter of its own", () => {
+  const view = homeThreadView(homeThreads([conv("r", "talk", "idle", 5), conv("a", "talk", "agent", 5)], TNOW), "", ["conversation"]);
+  assert.deepEqual(view.rows.map((t) => t.key), ["a", "r"]);
+  assert.deepEqual(homeThreadView(homeThreads([conv("r", "talk", "idle", 5)], TNOW), "agent", ["conversation"]).rows, []);
+});
+
+test("a filter keeps one state, and the types hidden are out of the rows but not of the counts", () => {
+  const threads = homeThreads([conv("a", "talk", "director", 5), conv("b", "steward", "director", 5), conv("c", "instance", "failed", 5)], TNOW);
+  assert.deepEqual(homeThreadView(threads, "hand", ["conversation", "board", "instance"]).rows.map((t) => t.key), ["a", "b"]);
+  assert.deepEqual(homeThreadView(threads, "hand", ["board"]).rows.map((t) => t.key), ["b"]);
+  assert.deepEqual(homeThreadView(threads, "", []).rows, []);
+  assert.deepEqual(homeThreadView(threads, "", ["board"]).counts, { hand: 2, agent: 0, queued: 0, failed: 1 });
+});
+
+test("the counts are the threads' alone, and the hand adds the cards that wait without counting a thread twice", () => {
+  const threads = homeThreads([conv("a", "talk", "director", 5), conv("a", "talk", "director", 5), conv("b", "talk", "agent", 5), conv("c", "talk", "agent", 5), conv("d", "talk", "queued", 5), conv("e", "talk", "failed", 5), conv("f", "talk", "closed", 5), conv("g", "talk", "idle", 5)], TNOW);
+  assert.equal(threads.length, 7, "one assignment, one thread");
+  assert.deepEqual(homeThreadCounts(threads, 3), { hand: 4, agent: 2, queued: 1, failed: 1 });
+  assert.deepEqual(homeThreadCounts([], 0), { hand: 0, agent: 0, queued: 0, failed: 0 });
 });

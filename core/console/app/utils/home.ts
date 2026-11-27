@@ -11,6 +11,7 @@ type Capacity = Schemas["Capacity"];
 type Host = Schemas["HostView"];
 type Quota = Schemas["Quota"];
 type Line = Schemas["BoardLine"];
+type Conversation = Schemas["Conversation"];
 
 /** How a read stands: not done, failed, or done. */
 export type HomeRead = "loading" | "failed" | "ok";
@@ -29,6 +30,8 @@ export interface HomeReads {
   /** The closed quota's relaunch, which the layout owns with the quota (ADR 0094): the act, whether it is under way, and when the last try found the quota still closed ("" none). */
   /** The answers given and not yet resumed (`/cards/awaiting`), and the read of the cards again once one is given or told again. */
   answered?: Reading<Schemas["AnsweredCard"][] | undefined>; refresh?: () => Promise<unknown>;
+  /** The instance's conversations (`/instance/conversations`): undefined until the first read; `conversationsError` set when the last read failed. */
+  conversations?: Reading<readonly Conversation[] | undefined>; conversationsError?: Reading<unknown>;
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
 }
 
@@ -125,6 +128,8 @@ export function homeHealth(i: { capacity: Capacity | null | undefined; host: Hos
 
 /** The four counters of the band, in order: what awaits the Director, what runs, what waits in line, what failed. Each one filters the threads. */
 export type HomeFilter = "hand" | "agent" | "queued" | "failed";
+/** What the threads are narrowed to: "" is « Tout », a counter of the band, or « Clos » (no counter: a closed thread awaits nothing). */
+export type HomeScope = HomeFilter | "" | "closed";
 const COUNTERS: readonly { key: HomeFilter; tone: HomeCount["tone"] | ((n: number) => HomeCount["tone"]) }[] = [
   { key: "hand", tone: (n) => (n ? "human" : "") }, { key: "agent", tone: "" }, { key: "queued", tone: "" }, { key: "failed", tone: (n) => (n ? "bad" : "") },
 ];
@@ -157,4 +162,55 @@ export function homeBand(i: { loading: boolean; hand: number; agent: number; que
     return { key, n, tone: typeof tone === "function" ? tone(n) : tone, zero: n === 0, said: label(COUNT_WORDS[key]) };
   });
   return { counts, calm: !i.loading && i.calm, quota: bandQuota(i.quota, tongue) };
+}
+
+
+/** What a thread is, as the Director tells them apart: a conversation with an agent, the steward of a board, the steward of the instance. The cards of the learnings and of the post boards join them in T5. */
+export type ThreadType = "conversation" | "board" | "instance";
+export const THREAD_TYPES: readonly ThreadType[] = ["conversation", "board", "instance"];
+/** Whose turn it is: the brick's `hand.who`. */
+export type ThreadState = Conversation["assignment"]["hand"]["who"];
+/** A conversation as a row: `key` (the assignment's), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given) and what it last said when the turn is the Director's. `session`: the session that is read, "" when there is none yet. */
+export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; said: string; since: string; minutes: number; session: string }
+
+const TYPE_OF: Record<Conversation["kind"], ThreadType> = { talk: "conversation", recruit: "conversation", steward: "board", instance: "instance", about: "instance" };
+const DAY = 24 * 60;
+const WEEK = 7 * DAY;
+
+/** The conversations as threads, one per assignment (a conversation given twice is one thread), aged on the clock given. Only a presentation: the type is the kind's, the state the brick's `hand`. */
+export function homeThreads(conversations: readonly Conversation[], now: number): HomeThread[] {
+  const seen = new Set<string>();
+  const threads: HomeThread[] = [];
+  for (const c of conversations) {
+    const a = c.assignment;
+    if (seen.has(a.key)) continue;
+    seen.add(a.key);
+    threads.push({
+      key: a.key, type: TYPE_OF[c.kind], state: a.hand.who, agent: a.role_name, title: a.title || a.label || a.name,
+      place: c.kind === "about" ? c.about_name || c.about : c.board_name || c.board, said: a.hand.said, since: a.hand.since,
+      minutes: Math.max(0, Math.floor((now - (Date.parse(a.hand.since) || now)) / 60_000)), session: a.current?.id ?? "",
+    });
+  }
+  return threads;
+}
+
+// The order of the threads (P10): yours first, then what failed, what works, what waits in line, what rests, what is closed.
+const STATE_RANK: Record<ThreadState, number> = { director: 0, failed: 1, agent: 2, queued: 3, idle: 4, closed: 5 };
+const SCOPE_STATE: Record<HomeFilter, ThreadState> = { hand: "director", agent: "agent", queued: "queued", failed: "failed" };
+
+/** The figures the band and the filters count: the threads in each state, and the hand, to which the cards that wait add up. */
+export function homeThreadCounts(threads: readonly HomeThread[], cards: number): Record<HomeFilter, number> {
+  const n = (s: ThreadState) => threads.filter((t) => t.state === s).length;
+  return { hand: n("director") + cards, agent: n("agent"), queued: n("queued"), failed: n("failed") };
+}
+
+export interface HomeThreadView { rows: HomeThread[]; counts: Record<HomeFilter, number>; hiddenClosed: number; typesOff: boolean }
+
+/** What the list shows under a scope and the types kept: the order of P10, « Tout » leaving out what is closed for more than 24 h (counted in `hiddenClosed`, its foot) and « Clos » reaching 7 days; the counts are of every type. */
+export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope, types: readonly ThreadType[]): HomeThreadView {
+  const kept = threads.filter((t) => types.includes(t.type) && t.minutes < WEEK);
+  const shown = kept.filter((t) => (scope === "" ? t.state !== "closed" || t.minutes < DAY : scope === "closed" ? t.state === "closed" : t.state === SCOPE_STATE[scope]));
+  const rows = [...shown].sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes));
+  const hiddenClosed = scope === "" ? kept.filter((t) => t.state === "closed" && t.minutes >= DAY).length : 0;
+  return { rows, counts: homeThreadCounts(threads, 0), hiddenClosed, typesOff: types.length === 0 };
 }
