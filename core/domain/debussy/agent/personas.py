@@ -47,7 +47,7 @@ from debussy.agent.model import KIND
 from debussy.agent.views import Migrated, Miscast, PersonaView
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.library import FILE, SHORT, Declared, Line, Upstream
+from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
 
 CAST = "cast.toml"  # at the root of the instance
 FOLDER = "personas"  # in the instance: one file each, `<word>.toml`
@@ -59,7 +59,9 @@ _Done = list[Migrated]
 _Views = list[PersonaView]  # `list` is a verb of `Personas`: the types are named here
 _Lines = list[Line]
 _Words = list[str]
-_Faces = dict[str, tuple[str, bytes | None]]  # the avatars to write: name -> (source, image; None: the instance has the file)
+_Faces = dict[
+    str, tuple[Offer, bytes | None]
+]  # the avatars to write: name -> (what the source offers, image; None: the instance has the file)
 
 
 def word_of(name: str, taken: Collection[str] = ()) -> str:
@@ -292,9 +294,10 @@ class Personas:
         before a pull: the personality enters an agent's instructions); `pulled` (with its version and `update`) or `own` when the instance has one of that word."""
         here = {p.word: p for p in self.list()}
         found: _Views = []
-        for word, ref in self._offered().items():
+        for word, o in self._offered().items():
+            ref = o.source
             try:
-                p = persona_of(word, tomllib.loads(self._copied(ref, word).read_text()), self._bad(word))
+                p = persona_of(word, tomllib.loads(o.file.read_text()), self._bad(word))
             except DomainError, tomllib.TOMLDecodeError, OSError:
                 continue  # a pull would refuse it
             mine = here.get(word)
@@ -334,21 +337,22 @@ class Personas:
         faces: _Faces = {}
         lines: _Lines = []
         for w in wanted:
-            ref = offered[w]
-            at, data = self._up.blob(ref, self._path(ref, w), LIMIT)
+            o = offered[w]
+            ref = o.source
+            at, data = self._up.blob(ref, o.path, LIMIT)
             if version and not at.startswith(version):
                 raise refused(
                     "MOVED",
                     f"{ref} est passée de {version} à {at[:SHORT]} depuis l'écran : ce qui a été montré n'est plus ce que la source tient, rien n'est tiré",
                 )
             files[w] = data
-            lines.append(Line(w, ref, self._path(ref, w), at))
+            lines.append(Line(w, ref, o.path, at))
             if face := self._face(ref, w, data):
-                faces.setdefault(face, (ref, self._image(ref, face)))
+                faces.setdefault(face.name, (face, self._image(face)))
         with self._locked():
             written = self._write_all(files, faces)
         at_of = {p.source: p.version for p in lines}
-        new = [Line(n, ref, self._avatar_path(ref, n), at_of[ref]) for n, (ref, _) in faces.items() if n in written]
+        new = [Line(n, o.source, o.path, at_of[o.source]) for n, (o, _) in faces.items() if n in written]
         self._up.edit(lambda refs, now: (refs, [*now, *lines]))
         if new:
             self._avatars.edit(lambda refs, now: (refs, [*now, *new]))
@@ -362,43 +366,32 @@ class Personas:
         line = next((p for p in self._lines() if p.name == word), None)
         if line is not None:
             return self._up.blob(line.source, line.path, LIMIT)[1].decode(errors="replace")
-        ref = self._offered().get(word)
-        if ref is None:
+        o = self._offered().get(word)
+        if o is None:
             raise not_found("NO_PERSONA", f"{word} : aucune source n'offre cette persona")
-        return self._up.blob(ref, self._path(ref, word), LIMIT)[1].decode(errors="replace")
+        return self._up.blob(o.source, o.path, LIMIT)[1].decode(errors="replace")
 
     def replace(self, word: str, caller: Caller) -> str:
         """The file of `word` written over by its source's, the avatar its new face names pulled at that version when the instance lacks it,
         and the line moved. REFUSED `CURRENT` when the source holds no other file, NOT_FOUND `NO_PERSONA` for a word not pulled. The cast is
         not read."""
-        line = self._moved(word, caller)
+        line = self._up.stale(word, caller)
         version, data = self._up.blob(line.source, line.path, LIMIT)
         face = self._face(line.source, word, data)
-        image = self._image(line.source, face) if face else None
+        image = self._image(face) if face else None
         with self._locked():
             self._replace(self._writable() / FOLDER / f"{word}.toml", data.decode())
-            written = self._write_all({}, {face: (line.source, image)} if face and image is not None else {})
+            written = self._write_all({}, {face.name: (face, image)} if face and image is not None else {})
         self._up.edit(lambda refs, now: (refs, [replace(p, version=version) if p.name == word else p for p in now]))
         if written:
-            self._avatars.edit(lambda refs, now: (refs, [*now, Line(face, line.source, self._avatar_path(line.source, face), version)]))
+            assert face is not None
+            self._avatars.edit(lambda refs, now: (refs, [*now, Line(face.name, face.source, face.path, version)]))
         return word
 
     def keep(self, word: str, caller: Caller) -> str:
         """The line of `word` moved to its source's version and the file left as it is: the version the Director last saw."""
-        line = self._moved(word, caller)
-        version = self._up.head(line.source) or line.version
-        self._up.edit(lambda refs, now: (refs, [replace(p, version=version) if p.name == word else p for p in now]))
+        self._up.keep(word, caller)
         return word
-
-    def _moved(self, word: str, caller: Caller) -> Line:
-        self._up.director(caller)
-        self._up.writable()
-        line = next((p for p in self._lines() if p.name == word), None)
-        if line is None:
-            raise not_found("NO_PERSONA", f"{word} n'est pas une persona tirée d'une bibliothèque")
-        if not self._up.moved(line):
-            raise refused("CURRENT", f"{word} : la source ne tient pas d'autre fichier que celui de l'instance")
-        return line
 
     def _lines(self) -> _Lines:
         try:
@@ -414,8 +407,8 @@ class Personas:
     def _bad(self, word: str) -> Callable[[str, str], DomainError]:
         return lambda at, why: invalid("BAD_PERSONA", f"{FOLDER}/{word}.toml{at} : {why}")
 
-    def _face(self, ref: str, word: str, data: bytes) -> str:
-        """The name of the avatar the persona file `data` cites as its face ('' when it has none); INVALID (`BAD_PERSONA`) when the file does not
+    def _face(self, ref: str, word: str, data: bytes) -> Offer | None:
+        """The avatar the persona file `data` cites as its face (None when it has none); INVALID (`BAD_PERSONA`) when the file does not
         read, or when the face is not an `avatars/<name>` that the same source `ref` offers, or is no raster image."""
         bad = self._bad(word)
         try:
@@ -423,20 +416,23 @@ class Personas:
         except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
             raise bad("", str(e)) from None
         if not p.face:
-            return ""
-        name = p.face.removeprefix(f"{avatars.FOLDER}/")
-        root = self._up.root(ref)
-        if name == p.face or name not in (avatars.offers(root) if root is not None else {}):
-            raise bad(".face", f"une persona tirée cite un avatar de la même source ({avatars.FOLDER}/…), que {ref} n'offre pas")
-        if not name.lower().endswith(avatars.SUFFIXES):
-            raise invalid("BAD_AVATAR", f"{name} : un avatar est une image {', '.join(avatars.SUFFIXES)} (un .svg peut porter du script)")
-        return name
-
-    def _image(self, ref: str, name: str) -> bytes | None:
-        """The image of the avatar `name` at the source's version, None when the instance has the file (it is kept as it is)."""
-        if (self._writable() / avatars.FOLDER / name).exists():
             return None
-        return self._avatars.blob(ref, self._avatar_path(ref, name), avatars.LIMIT)[1]
+        found = None
+        if p.face.startswith(f"{avatars.FOLDER}/"):
+            found = next((o for o in self._avatars.offered(source=ref) if o.path == p.face or o.path.endswith(f"/{p.face}")), None)
+        if found is None:
+            raise bad(".face", f"une persona tirée cite un avatar de la même source ({avatars.FOLDER}/…), que {ref} n'offre pas")
+        if not found.name.lower().endswith(avatars.SUFFIXES):
+            raise invalid(
+                "BAD_AVATAR", f"{found.name} : un avatar est une image {', '.join(avatars.SUFFIXES)} (un .svg peut porter du script)"
+            )
+        return found
+
+    def _image(self, face: Offer) -> bytes | None:
+        """The image of the avatar `face` at the source's version, None when the instance has the file (it is kept as it is)."""
+        if (self._writable() / avatars.FOLDER / face.name).exists():
+            return None
+        return self._avatars.blob(face.source, face.path, avatars.LIMIT)[1]
 
     def _write_all(self, files: dict[str, bytes], faces: _Faces) -> set[str]:
         """The persona files and the avatars written (an image of None is kept); the avatars written. The caller holds the lock."""
@@ -453,30 +449,9 @@ class Personas:
                 written.add(name)
         return written
 
-    def _path(self, ref: str, word: str) -> str:
-        return self._at(ref, FOLDER, f"{word}.toml")
-
-    def _avatar_path(self, ref: str, name: str) -> str:
-        return self._at(ref, avatars.FOLDER, name)
-
-    def _at(self, ref: str, folder: str, name: str) -> str:
-        """The path of `folder/name` in the repository behind the source `ref`: the source's folder, then `folder`."""
-        root = self._up.root(ref)
-        return (root / folder / name).relative_to(self._up.copy(ref)).as_posix() if root is not None else f"{folder}/{name}"
-
-    def _copied(self, ref: str, word: str) -> Path:
-        root = self._up.root(ref)
-        assert root is not None
-        return root / FOLDER / f"{word}.toml"
-
-    def _offered(self) -> dict[str, str]:
-        """Each word a plugged source offers and the source that does, the first plugged winning."""
-        found: dict[str, str] = {}
-        for ref in self._up.refs():
-            if (root := self._up.root(ref)) is not None:
-                for word in offers(root):
-                    found.setdefault(word, ref)
-        return found
+    def _offered(self) -> dict[str, Offer]:
+        """Each word a plugged source offers and what offers it, the first plugged winning."""
+        return {o.file.stem: o for o in self._up.offered(first=True)}
 
     def cast(self, agent: str, word: str | None, caller: Caller) -> None:
         """The line of `agent` in `cast.toml` set to `word`, or removed when it is empty. REFUSED `HELD` when another agent plays the persona
