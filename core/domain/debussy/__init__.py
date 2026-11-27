@@ -2,7 +2,7 @@
 
     kernel/    what every brick shares and no brick owns: who asks (caller), the errors, the clock, the ledger's machinery, the settings
     session/   the Session brick: its words and rules, its ledger, its runner, and `Sessions`, the one module callers talk to
-    agent/     the Agent brick, above Session: a role held for an owner, played by sessions (ADR 0028); `Assignments`
+    agent/     the Agent brick, above Library: a role held for an owner, played by sessions (ADR 0028); `Assignments`
     host/      the Host brick, beside Session: the machine's measures now and their history; `Host`
     queue/     the Queue brick, beside Session: the line of the long commands sessions ask to run (ADR 0052); `Queue`
     artifact/  the module Artefact, beside Session (ADR 0060; a module, not a brick: it names none): what may be deposited, in which form
