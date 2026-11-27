@@ -15,12 +15,59 @@ export type Installed = Schemas["Installed"];
 export const skillUse = (u: Pick<SkillUsage, "calls" | "never_used" | "last_used">, zone: string, { t }: Tongue): string =>
   u.never_used ? t("agent.skill.never") : t("agent.skill.used", { n: u.calls, last: u.last_used ? dayOf(u.last_used, zone) : "—" });
 
-/** What is wrong with an installed skill, if anything: it is neither pulled nor the instance's, so a session of the agent lacks it. */
-export const skillProblem = (u: Pick<SkillUsage, "installed" | "in_catalogue">, { t }: Tongue): string =>
-  u.installed && !u.in_catalogue ? t("agent.skill.gone") : "";
+/** One skill of an agent's tab, whatever says it exists: its catalogue line, its use, what is wrong with it. */
+export interface AgentSkill {
+  name: string;
+  /** Its catalogue line (the agent's: `installed` is right); null when no source holds it. */
+  skill: LibrarySkill | null;
+  /** Null when it is neither installed nor ever called. */
+  use: SkillUsage | null;
+  installed: boolean;
+  /** gone: installed, no source holds it; called: called, not installed. */
+  problem: "" | "gone" | "called";
+  /** Its folder, said only when its source holds two folders or more. */
+  folder: string;
+}
 
-/** The skills of the catalogue not installed yet on the agent: what the Director may install (one a library offers is pulled first). */
-export const installable = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => !s.installed);
+/** The catalogue and the usage merged, one card per name, sorted by name: the catalogue line says whether a skill is held, never `in_catalogue`. */
+export function agentSkillCards(catalogue: readonly LibrarySkill[], usage: readonly SkillUsage[]): AgentSkill[] {
+  const lines = new Map(catalogue.map((s) => [s.name, s]));
+  const uses = new Map(usage.map((u) => [u.name, u]));
+  const folders = new Map<string, Set<string>>();
+  for (const s of catalogue) folders.set(s.source, (folders.get(s.source) ?? new Set()).add(s.folder));
+  return [...new Set([...lines.keys(), ...uses.keys()])].sort((a, b) => a.localeCompare(b)).map((name): AgentSkill => {
+    const skill = lines.get(name) ?? null;
+    const u = uses.get(name) ?? null;
+    const installed = skill ? skill.installed : !!u?.installed;
+    const called = !!u && !u.never_used;
+    return { name, skill, use: installed || called ? u : null, installed,
+      problem: installed && !skill ? "gone" : !installed && called ? "called" : "",
+      folder: skill && (folders.get(skill.source)?.size ?? 0) > 1 ? skill.folder : "" };
+  });
+}
+
+const OWN = "skills/";
+const matches = (c: AgentSkill, text: string): boolean => {
+  const word = text.trim().toLowerCase();
+  return !word || `${c.name} ${c.skill?.description ?? ""}`.toLowerCase().includes(word);
+};
+const fromSource = (c: AgentSkill, source: string): boolean => source === "all" || c.skill?.source === source;
+
+/** The cards in two groups, those installed then those to install, narrowed by a word of the name or description and by a source:
+ *  `"all"`, `"skills/"` (the instance's) or a library. A card no source holds passes with `"all"` alone. */
+export const agentSkillGroups = (cards: readonly AgentSkill[], text = "", source = "all"): { installed: AgentSkill[]; available: AgentSkill[] } => {
+  const kept = cards.filter((c) => matches(c, text) && fromSource(c, source));
+  return { installed: kept.filter((c) => c.installed), available: kept.filter((c) => !c.installed) };
+};
+
+/** The options of the source filter: all, the instance's (always there), then each library the catalogue holds, by name; each counts the
+ *  cards the search leaves. */
+export function agentSkillSources(cards: readonly AgentSkill[], text: string): { id: string; label: string; count: number }[] {
+  const libraries = [...new Set(cards.flatMap((c) => (c.skill && c.skill.source !== OWN ? [c.skill.source] : [])))].sort((a, b) => a.localeCompare(b));
+  const found = cards.filter((c) => matches(c, text));
+  return [{ id: "all", label: "", count: found.length }, { id: OWN, label: "", count: found.filter((c) => c.skill?.source === OWN).length },
+    ...libraries.map((id) => ({ id, label: id, count: found.filter((c) => c.skill?.source === id).length }))];
+}
 
 /** The rows of the libraries: those of the usage (Utilisés read) when they are fresh, else the plain ones, read with the page: after an act,
  *  or while the usage is read, or when it failed or was not asked. The plain rows' « Utilisés » is null. */

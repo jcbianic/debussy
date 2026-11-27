@@ -33,7 +33,9 @@ test("the skills say their use, with its plural, and their empty states, in Engl
     const { find, findAll } = await mount(Skills, { usage, catalogue: [] as LibrarySkill[], detail: null, open: "" });
     const rows = findAll("[data-test=agent-skill-use]").map((r) => r.textContent);
     assert.deepEqual(rows, ["3 calls · last 2026-11-16", "1 call · last 2026-11-16", "never used"]);
-    assert.match(find("[data-test=agent-skills]")!.textContent!, /Installed[\s\S]*Catalogue[\s\S]*No skill: plug a source in on the Library page\./);
+    assert.match(find("[data-test=agent-skills]")!.textContent!, /Installed[\s\S]*To install[\s\S]*Every skill of the catalogue is installed\./);
+    const none = await mount(Skills, { usage: [], catalogue: [] as LibrarySkill[], detail: null, open: "" });
+    assert.match(none.find("[data-test=agent-skills]")!.textContent!, /No skill: plug a source in on the Library page\./);
   });
 });
 

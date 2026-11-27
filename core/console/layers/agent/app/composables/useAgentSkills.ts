@@ -6,6 +6,8 @@ import type { Installed, LibrarySkill, SkillDetail, SkillUsage } from "../utils/
 export function useAgentSkills(id: Ref<string>, shown: Ref<boolean>, done: () => Promise<unknown> = async () => {}) {
   const api = useAssignmentsApi();
   const { busy, failure, run } = useAct();
+  const tongue = useTongue();
+  const readFailure = ref("");
 
   function read<T>(name: string, fn: () => Promise<T>) {
     const held: { data?: Ref<T | null | undefined> } = {};
@@ -30,16 +32,26 @@ export function useAgentSkills(id: Ref<string>, shown: Ref<boolean>, done: () =>
     return true;
   }
 
-  /** Reads a skill's SKILL.md and files, or closes the reading (an empty name). */
+  /** Reads a skill's SKILL.md and files, or closes the reading (an empty name). Its refusal is `readFailure`, apart from the acts' `failure`;
+   *  an answer that comes after another skill was asked for is dropped. */
   async function explore(name: string): Promise<boolean> {
     open.value = name;
     detail.value = null;
+    readFailure.value = "";
+    failure.value = "";
     if (!name) return true;
-    return run(async () => { detail.value = await api.skill(name); });
+    try {
+      const read = await api.skill(name);
+      if (open.value === name) detail.value = read;
+      return true;
+    } catch (e) {
+      if (open.value === name) readFailure.value = errorText(e, tongue.value);
+      return false;
+    }
   }
 
   return {
-    usage: usage.data, catalogue: catalogue.data, open, detail, busy, failure, explore,
+    usage: usage.data, catalogue: catalogue.data, open, detail, busy, failure, readFailure, explore,
     install: (names: string[]) => act((): Promise<Installed> => api.install(id.value, names)),
     uninstall: (names: string[]) => act((): Promise<Installed> => api.uninstall(id.value, names)),
   };

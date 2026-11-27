@@ -6033,6 +6033,40 @@ test("the page Library, reached from the sidebar: a skill written in skills/, op
   assert.equal(existsSync(join(instance, "skills", "relecture")), false);
 });
 
+test("an agent's Skills tab by the keyboard: « / » searches, Enter opens the skill, installing keeps the dialog open, Escape gives the focus back to its card, now installed", EACH, async () => {
+  const created = debussy("agent", "create", "--name", "Lecteur", "--json");
+  assert.equal(created.status, 0, created.stderr);
+  const { id } = JSON.parse(created.stdout);
+  const file = join(instance, "agents", `${id}.toml`);
+  for (const [name, description] of [["relecture", "Relire un texte"], ["tri", "Trier des fichiers"]]) {
+    assert.equal(debussy("skills", "write", "--skill", name, "--description", description).status, 0);
+  }
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
+  await page.goto(`${BASE}/agents/${id}?view=skills`);
+  await hydrated();
+  await page.locator("[data-skill=relecture]").waitFor();
+  await page.locator("[data-skill=tri]").waitFor();
+  await page.keyboard.press("/");
+  assert.equal(await page.evaluate(() => document.activeElement?.closest("[data-search]") !== null || document.activeElement?.hasAttribute("data-search")), true, "« / » focuses the search");
+  await page.keyboard.type("relec");
+  await page.locator("[data-skill=tri]").waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-skill=relecture]").count(), 1);
+  const onCard = () => page.evaluate(() => document.activeElement?.getAttribute("data-skill"));
+  for (let i = 0; i < 12 && (await onCard()) !== "relecture"; i++) await page.keyboard.press("Tab");
+  assert.equal(await onCard(), "relecture", "Tab reaches the card's name");
+  await page.keyboard.press("Enter");
+  const screen = page.locator("[data-test=skill-screen]");
+  await screen.locator("[data-test=skill-screen-body]").waitFor();
+  assert.match(await screen.innerText(), /Relire un texte/);
+  await screen.locator("[data-test=agent-skill-install]").click();
+  await screen.locator("[data-test=agent-skill-remove]").waitFor();   // the dialog stays open and the button turns
+  assert.match(readFileSync(file, "utf8"), /^skills = \["relecture"\]/m);
+  await page.keyboard.press("Escape");
+  await screen.waitFor({ state: "detached" });
+  await page.locator("[data-test=agent-skills-installed] [data-skill=relecture]").waitFor();
+  assert.equal(await onCard(), "relecture", "the focus is back on the card, now among the installed");
+});
+
 test("Library selector: each kind at the same rank, with its count; Boards reached by the keyboard; a source says its boards in words", EACH, async () => {
   // A source plugged by hand, as `plug` leaves it: its line in library.toml, its copy in the runtime (a repository at a commit), offering a board.
   const copy = join(tmp, "runtime", "library", "sources", "acme--templates");
