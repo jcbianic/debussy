@@ -73,8 +73,7 @@ test("the open version reads its instructions and its permissions", async () => 
 
 test("it says what changed since the previous version: lines removed and added, permissions gained and lost", async () => {
   const { find, findAll } = await mount(Versions, { ...detail, missions: { assignments: [], total: 0 } });
-  assert.deepEqual(findAll("[data-test=version-diff] [data-kind=del]").map((l) => l.textContent!.trim()), ["Tu rends compte."]);
-  assert.deepEqual(findAll("[data-test=version-diff] [data-kind=add]").map((l) => l.textContent!.trim()), ["Tu relis."]);
+  assert.deepEqual(findAll("[data-test=version-diff] [data-kind=del], [data-test=version-diff] [data-kind=add]").map((l) => l.textContent!.trim()), ["- Tu rends compte.", "+ Tu relis."], "the line removed, then the one added");
   const changes = find("[data-test=version-changes]")!.textContent!;
   assert.match(changes, /tdd/);   // skills gained
   assert.match(changes, /review/);   // and lost
@@ -97,4 +96,9 @@ test("the missions of the version come under the instructions, folded", async ()
 test("the missions of one version leave out the version column, all the same", async () => {
   const { findAll } = await mount(Versions, { ...detail, missions: { assignments: [mission(8)], total: 1 } });
   assert.deepEqual(findAll("[data-test=assignments] thead th").map((th) => th.textContent!.trim()), ["Mission", "Pour", "Session", "Coût"]);
+});
+
+test("the head of what changed counts the lines and permissions added and removed", async () => {
+  const { find } = await mount(Versions, { ...detail, missions: { assignments: [], total: 0 } });
+  assert.match(find("[data-test=version-changes] .fold__head")!.textContent!, /v1[\s\S]*\+3[\s\S]*−3/);
 });

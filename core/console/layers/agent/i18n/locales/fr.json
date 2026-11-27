@@ -94,7 +94,10 @@
       "none": "aucun",
       "all": "tous",
       "open": "Ouvrir v{n}",
-      "changes": "Ce qui a changé depuis la version précédente",
+      "made": "Instructions et permissions",
+      "changes": "Changements depuis v{n}",
+      "changesFirst": "Changements",
+      "delta": "{added} ajout(s), {removed} retrait(s)",
       "first": "Première version : rien avant elle.",
       "unchanged": "Rien n'a changé.",
       "missionsTitle": "Missions nées de cette version"
