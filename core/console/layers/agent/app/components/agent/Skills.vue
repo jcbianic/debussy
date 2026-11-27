@@ -5,7 +5,7 @@
 import type { LibrarySkill, SkillDetail, SkillUsage } from "../../utils/agentSkills";
 
 const props = defineProps<{ usage: SkillUsage[]; catalogue: LibrarySkill[]; detail: SkillDetail | null; open: string; busy?: boolean; error?: string; readError?: string }>();
-defineEmits<{ install: [names: string[]]; uninstall: [names: string[]]; explore: [name: string] }>();
+defineEmits<{ install: [names: string[]]; uninstall: [names: string[]]; explore: [name: string]; unlock: [name: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
@@ -58,6 +58,8 @@ const nothing = computed(() => filtering.value && !sections.value.some((g) => g.
             <span v-if="c.problem === 'gone'" class="agent-error" data-test="agent-skill-problem">{{ t("agent.skills.gone") }}</span>
             <span v-if="c.problem === 'called'" :title="t('agent.skills.called')" data-test="agent-skill-problem"><span aria-hidden="true">⚠</span><span class="sr-only">{{ t("agent.skills.called") }}</span></span>
             <span v-if="c.use && skillUncallable(c.use, tongue)" class="agent-error" data-test="agent-skill-uncallable">{{ skillUncallable(c.use, tongue) }}</span>
+            <UButton v-if="c.use?.uncallable === 'human_only' && c.skill?.state === 'pulled'" size="xs" color="neutral" variant="outline" :label="t('agent.skills.unlock')"
+                     :aria-label="t('agent.skills.unlockName', { name: c.name })" :disabled="busy" data-test="agent-skill-unlock" @click.stop="$emit('unlock', c.name)" />
             <span v-if="c.use" data-test="agent-skill-use">{{ skillUse(c.use, zone, tongue) }}</span>
           </template>
           <template #act>

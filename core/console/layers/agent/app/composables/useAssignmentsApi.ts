@@ -68,6 +68,7 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   chooseAvatar: (name: string, choice: "replace" | "keep") => gateway<unknown>(`/api/avatars/${encodeURIComponent(name)}/${choice}`, { method: "POST" }),
   /** A skill of the instance written from nothing, a pulled one made its own, the SKILL.md of one of its own edited: the skill as it is now. */
   writeSkill: (name: string, description: string) => gateway<SkillDetail>("/api/skills/write", { method: "POST", body: { name, description } }),
+  unlockSkill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}/unlock`, { method: "POST" }),
   ownSkill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}/own`, { method: "POST" }),
   editSkill: (name: string, text: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`, { method: "PUT", body: { text } }),
   /** The text of an agent's instructions with the fingerprint of its file; the Director's write, which gives the fingerprint back (409: the file moved since). */

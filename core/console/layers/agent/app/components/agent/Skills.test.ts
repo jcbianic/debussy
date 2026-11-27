@@ -32,6 +32,24 @@ test("an installed skill the agent cannot call says why; one it can says nothing
   assert.match(card("pr").querySelector("[data-test=agent-skill-uncallable]")!.textContent!, /non appelable : outil Skill absent/);
 });
 
+test("a pulled skill reserved to the human offers « Rendre appelable », which emits its name; no other uncallable one does", async () => {
+  const human = [{ ...usage[0], uncallable: "human_only" }, { ...usage[1], uncallable: "human_only" }] as SkillUsage[];
+  const { findAll, emitted } = await mount(Skills, { ...props, usage: human });
+  const card = (n: string) => findAll("[data-test=skill-card]").find((c) => c.querySelector(".agent-skill-name")?.textContent?.trim() === n)!;
+  assert.match(card("tdd").textContent!, /réservé à l'humain.*rendez-le appelable/);
+  (card("tdd").querySelector("[data-test=agent-skill-unlock]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.unlock, [["tdd"]]);
+  assert.equal(card("pr").querySelector("[data-test=agent-skill-unlock]"), null); // in no catalogue: nothing to adopt
+  const none = await mount(Skills, props); // no_tool: the remedy is the agent's tools, not the skill
+  assert.equal(none.find("[data-test=agent-skill-unlock]"), null);
+});
+
+test("the uncallable messages say the remedy", async () => {
+  const { find } = await mount(Skills, props);
+  const pr = find("[data-test=agent-skill-uncallable]")!.textContent!;
+  assert.match(pr, /ajoutez Skill aux outils autorisés/);
+});
+
 test("a skill says its use, never used when it is; pr is no longer in the catalogue, with no opener", async () => {
   const { find } = await mount(Skills, props);
   const card = (n: string) => find(`[data-test=agent-skills-installed] [data-skill=${n}]`)?.closest("[data-test=skill-card]") ?? [...document.querySelectorAll("[data-test=skill-card]")].find((c) => c.textContent!.includes(n))!;

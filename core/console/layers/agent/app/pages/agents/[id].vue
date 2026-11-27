@@ -111,7 +111,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
     <template v-else-if="tab === 'skills'">
       <AgentSkills v-if="skills.usage.value && skills.catalogue.value" :usage="skills.usage.value" :catalogue="skills.catalogue.value"
                    :detail="skills.detail.value" :open="skills.open.value" :busy="skills.busy.value" :error="skills.failure.value" :read-error="skills.readFailure.value"
-                   @install="skills.install" @uninstall="skills.uninstall" @explore="skills.explore" />
+                   @install="skills.install" @uninstall="skills.uninstall" @explore="skills.explore" @unlock="skills.unlock" />
     </template>
     <template v-else-if="tab === 'connectors'">
       <AgentConnectors :connectors="data.connectors" :now="now" @copy="copyLine" />

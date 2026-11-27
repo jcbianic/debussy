@@ -52,8 +52,8 @@
       "all": "Tout"
     },
     "skill": {
-      "noTool": "non appelable : outil Skill absent",
-      "humanOnly": "non appelable : réservé à l'humain",
+      "noTool": "non appelable : outil Skill absent — ajoutez Skill aux outils autorisés de l'agent (ou levez l'interdiction qui le retire)",
+      "humanOnly": "non appelable : réservé à l'humain (disable-model-invocation) — rendez-le appelable pour que l'agent s'en serve",
       "never": "jamais utilisé",
       "used": "{n} appel · dernier {last} | {n} appels · dernier {last}",
       "ownFrom": "fait sien · depuis {origin}",
@@ -454,6 +454,8 @@
       "installed": "Installés",
       "uninstall": "Désinstaller {name}",
       "noneInstalled": "Aucun skill installé : l'agent n'a que ceux de Claude Code.",
+      "unlock": "Rendre appelable",
+      "unlockName": "Rendre {name} appelable",
       "install": "Installer {name}",
       "noneInCatalogue": "Aucun skill : branchez une source sur la page Bibliothèque.",
       "allInstalled": "Tous les skills du catalogue sont installés.",
