@@ -15,7 +15,7 @@ test("the request is asked from the place it is given, then the Director is led 
   result.open.value = true;
   result.message.value = "Limite à 3";
   assert.equal(await result.submit(), true);
-  assert.equal(gateway.to("POST /api/cards/requests")[0]!.body.asked_from, "card:12");
+  assert.deepEqual((gateway.to("POST /api/cards/requests")[0]!.body as { asked_from: string }).asked_from, "card:12");
   assert.deepEqual(nuxt.navigations, ["/cards/214?vue=echange"]);
   assert.equal(result.open.value, false);
   assert.equal(result.message.value, "");
