@@ -214,6 +214,12 @@
       "howMany": "Combien",
       "howManyHelp": "les plus récentes, de 1 à 100"
     },
+    "settings": {
+      "title": "Réglages",
+      "harness": "Harnais",
+      "model": "Modèle",
+      "effort": "Effort"
+    },
     "rail": {
       "persona": "Persona",
       "permissions": "Permissions",
@@ -222,8 +228,6 @@
       "noPersona": "Aucun persona : l'agent ne se présente pas.",
       "department": "Département",
       "declaredBy": "Déclaré par",
-      "model": "Modèle",
-      "effort": "Effort",
       "skills": "Skills",
       "connectors": "Connecteurs",
       "account": "ceux du compte",

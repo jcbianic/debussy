@@ -1,5 +1,9 @@
 {
   "shell": {
+    "harness": {
+      "claude": "Claude Code",
+      "vibe": "Mistral Vibe"
+    },
     "ask": {
       "optional": "{n} optional | {n} optional",
       "required": "{n} required | {n} required",

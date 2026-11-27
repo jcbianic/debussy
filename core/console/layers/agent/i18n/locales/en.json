@@ -214,6 +214,12 @@
       "howMany": "How many",
       "howManyHelp": "the most recent, from 1 to 100"
     },
+    "settings": {
+      "title": "Settings",
+      "harness": "Harness",
+      "model": "Model",
+      "effort": "Effort"
+    },
     "rail": {
       "persona": "Persona",
       "permissions": "Permissions",
@@ -222,8 +228,6 @@
       "noPersona": "No persona: the agent does not introduce itself.",
       "department": "Department",
       "declaredBy": "Declared by",
-      "model": "Model",
-      "effort": "Effort",
       "skills": "Skills",
       "connectors": "Connectors",
       "account": "the account's",

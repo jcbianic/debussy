@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// An agent's rail: who it presents itself as (its face, its name, its short title, its personality), what it may do (who declares it, its model and
-// effort, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
+// An agent's rail: who it presents itself as (its face, its name, its short title, its personality), what it may do (who declares it, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
 // of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when its persona of the day names none (or it does not load): its initial is drawn then, as the badge does.
 import type { AgentPost, AgentView, PersonaView } from "../../utils/assignments";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
@@ -32,7 +31,6 @@ const connectors = computed(() => {
 });
 const facts = computed(() => [
   { label: t("agent.rail.declaredBy"), value: props.agent.declared_by.map((w) => (BY[w] ? label(BY[w]) : w)).join(" + ") || t("agent.rail.nobody") },
-  { label: t("agent.rail.model"), value: props.agent.model }, { label: t("agent.rail.effort"), value: props.agent.effort },
   { label: t("agent.rail.skills"), value: props.agent.skills.map((n) => (props.agent.skills_missing?.includes(n) ? t("agent.rail.skillMissing", { name: n }) : n)).join(", ") },
   { label: t("agent.rail.connectors"), value: connectors.value, mono: true },
   { label: t("agent.rail.tools"), value: props.agent.allowed_tools.join(", ") || t("agent.rail.all"), mono: true },
@@ -79,6 +77,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: p.sc
       <p v-if="agent.department" data-test="agent-department">{{ $t('agent.rail.department') }} · <NuxtLink :to="`${organisationPath()}?view=departments`" class="agent-link">{{ agent.department }}</NuxtLink></p>
     </div>
   </BaseFold>
+  <AgentSettings :agent="agent" />
   <BaseFold name="agent-rail-permissions" :title="$t('agent.rail.permissions')" icon="i-lucide-shield">
     <BaseFacts :facts="facts" data-test="agent-permissions" />
   </BaseFold>
