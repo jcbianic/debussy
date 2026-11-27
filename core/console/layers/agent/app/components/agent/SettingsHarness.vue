@@ -34,8 +34,8 @@ const close = () => {
   nextTick(() => root.value?.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.focus());
 };
 const confirm = () => { const harness = asked.value; asked.value = ""; emit("edit", { harness }); };
-const keyName = (k: string) => (KEY[k] ? t(KEY[k]) : k);
-const unheldText = (u: { kind: string; name: string }) => (UNHELD[u.kind] ? t(UNHELD[u.kind]!, { name: u.name }) : u.name);
+const keyName = (k: string) => { const key = KEY[k]; return key ? label(key) : k; };
+const unheldKind = (kind: string) => { const key = UNHELD[kind]; return key ? label(key) : kind; };
 const droppedText = computed(() => {
   const d = props.dropped ?? [];
   const harness = name(current.value);
@@ -55,7 +55,7 @@ const droppedText = computed(() => {
       <ul v-if="target.drops.length" class="agent-confirm__list"><li v-for="k in target.drops" :key="k.key">{{ keyName(k.key) }} <code>{{ k.value }}</code></li></ul>
       <p v-else class="agent-confirm__none">{{ $t('agent.settings.confirm.none', { what: $t('agent.settings.confirm.noneDrops') }) }}</p>
       <p class="agent-confirm__label">{{ $t('agent.settings.confirm.unheld', { harness: name(asked) }) }}</p>
-      <ul v-if="target.unheld.length" class="agent-confirm__list"><li v-for="u in target.unheld" :key="u.kind + u.name">{{ unheldText(u) }}</li></ul>
+      <ul v-if="target.unheld.length" class="agent-confirm__list"><li v-for="u in target.unheld" :key="u.kind + u.name">{{ unheldKind(u.kind) }} <code v-if="u.name">{{ u.name }}</code></li></ul>
       <p v-else class="agent-confirm__none">{{ $t('agent.settings.confirm.none', { what: $t('agent.settings.confirm.noneUnheld') }) }}</p>
       <div class="agent-confirm__actions">
         <UButton size="xs" :label="$t('agent.settings.confirm.go', { harness: name(asked) })" data-test="agent-harness-go" @click="confirm" />

@@ -252,8 +252,8 @@
         }
       },
       "unheld": {
-        "pattern": "the {name} ban",
-        "connector": "the {name} connector",
+        "pattern": "the ban on",
+        "connector": "the connector",
         "relief": "the relief at the context threshold"
       }
     },

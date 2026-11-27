@@ -252,8 +252,8 @@
         }
       },
       "unheld": {
-        "pattern": "l'interdit {name}",
-        "connector": "le connecteur {name}",
+        "pattern": "l'interdit",
+        "connector": "le connecteur",
         "relief": "la relève au seuil de contexte"
       }
     },
