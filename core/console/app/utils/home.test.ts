@@ -196,7 +196,6 @@ test("a thread's type is read from its kind, its state from the hand and its age
   assert.deepEqual([talk, recruit, steward, instance, about].map((t) => t!.type), ["conversation", "conversation", "board", "instance", "instance"]);
   assert.deepEqual([talk, recruit, steward, instance, about].map((t) => t!.state), ["director", "agent", "queued", "failed", "idle"]);
   assert.equal(talk!.minutes, 125);
-  assert.equal(talk!.said, "Tu valides ?");
   assert.equal(steward!.place, "Debussy");
   assert.equal(about!.place, "Ravel", "a discussion is placed at the agent it is about");
   assert.equal(talk!.session, "s-a");
@@ -239,4 +238,14 @@ test("the counts are the threads' alone, and the hand adds the cards that wait w
   assert.equal(threads.length, 7, "one assignment, one thread");
   assert.deepEqual(homeThreadCounts(threads, 3), { hand: 4, agent: 2, queued: 1, failed: 1 });
   assert.deepEqual(homeThreadCounts([], 0), { hand: 0, agent: 0, queued: 0, failed: 0 });
+});
+
+test("a thread is titled by its current session (the Director's opening line), else by the assignment's title, else by its label", () => {
+  const title = (a: Record<string, unknown>) => {
+    const base = conv("k", "talk", "idle", 5) as unknown as { assignment: Record<string, unknown> };
+    return homeThreads([{ ...base, assignment: { ...base.assignment, ...a } } as never], TNOW)[0]!.title;
+  };
+  assert.equal(title({ current: { id: "s", title: "Ouverture" }, title: "Mission" }), "Ouverture");
+  assert.equal(title({ current: { id: "s", title: "" }, title: "Mission" }), "Mission");
+  assert.equal(title({ current: null, title: "", label: "Agent · k" }), "Agent · k");
 });

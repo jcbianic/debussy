@@ -4,7 +4,7 @@ import { mount } from "../../../test/mount.ts";
 import type { HomeThread } from "../../utils/home.ts";
 import ThreadRow from "./ThreadRow.vue";
 
-const thread = (o: Partial<HomeThread> = {}): HomeThread => ({ key: "assignment:a1", type: "conversation", state: "agent", agent: "Ravel", title: "Découper les PR", place: "", said: "", since: "2026-11-27T10:00:00Z", minutes: 125, session: "s1", ...o });
+const thread = (o: Partial<HomeThread> = {}): HomeThread => ({ key: "assignment:a1", type: "conversation", state: "agent", agent: "Ravel", title: "Découper les PR", place: "", since: "2026-11-27T10:00:00Z", minutes: 125, session: "s1", ...o });
 
 test("a row says its agent, its title and its age, and tells a screen reader its type and its state", async () => {
   const { find } = await mount(ThreadRow, { thread: thread() });
@@ -29,13 +29,6 @@ test("the type is told by an icon and its title, and the place only when there i
   const instance = await mount(ThreadRow, { thread: thread({ type: "instance" }) });
   assert.equal(instance.find("[data-test=thread-type]")!.getAttribute("title"), "Steward de l'instance");
   assert.equal(instance.find("[data-test=thread-place]"), null);
-});
-
-test("what the agent said is shown only when the turn is the Director's", async () => {
-  const mine = await mount(ThreadRow, { thread: thread({ state: "director", said: "Tu valides ?" }) });
-  assert.equal(mine.find("[data-test=thread-said]")!.textContent, "Tu valides ?");
-  const other = await mount(ThreadRow, { thread: thread({ state: "agent", said: "Tu valides ?" }) });
-  assert.equal(other.find("[data-test=thread-said]"), null);
 });
 
 test("a click opens the thread; a click with ⌘ or Ctrl asks for its page instead", async () => {

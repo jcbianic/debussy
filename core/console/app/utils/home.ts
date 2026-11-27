@@ -172,8 +172,8 @@ export type ThreadType = "conversation" | "board" | "instance";
 export const THREAD_TYPES: readonly ThreadType[] = ["conversation", "board", "instance"];
 /** Whose turn it is: the brick's `hand.who`. */
 export type ThreadState = Conversation["assignment"]["hand"]["who"];
-/** A conversation as a row: `key` (the assignment's), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given) and what it last said when the turn is the Director's. `session`: the session that is read, "" when there is none yet. */
-export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; said: string; since: string; minutes: number; session: string }
+/** A conversation as a row: `key` (the assignment's), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given). `session`: the session that is read, "" when there is none yet. */
+export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string }
 
 const TYPE_OF: Record<Conversation["kind"], ThreadType> = { talk: "conversation", recruit: "conversation", steward: "board", instance: "instance", about: "instance" };
 const DAY = 24 * 60;
@@ -188,8 +188,8 @@ export function homeThreads(conversations: readonly Conversation[], now: number)
     if (seen.has(a.key)) continue;
     seen.add(a.key);
     threads.push({
-      key: a.key, type: TYPE_OF[c.kind], state: a.hand.who, agent: a.role_name, title: a.title || a.label || a.name,
-      place: c.kind === "about" ? c.about_name || c.about : c.board_name || c.board, said: a.hand.said, since: a.hand.since,
+      key: a.key, type: TYPE_OF[c.kind], state: a.hand.who, agent: a.role_name, title: a.current?.title || a.title || a.label || a.name,
+      place: c.kind === "about" ? c.about_name || c.about : c.board_name || c.board, since: a.hand.since,
       minutes: Math.max(0, Math.floor((now - (Date.parse(a.hand.since) || now)) / 60_000)), session: a.current?.id ?? "",
     });
   }

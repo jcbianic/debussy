@@ -486,6 +486,29 @@ test("the home has a line for each working board, and none for a post's board no
   assert.equal(await page.locator(`[data-test=home-board-${work}-hand]`).count(), 0, "nothing waits: the hand is only a zero");
 });
 
+test("a conversation with an agent, answered by the fake claude, is a thread at the head of the Home under « À toi », shows no emitted id, and opens in a panel", EACH, async () => {
+  const id = agentNamed("Fil du soir");
+  const told = await gateway(`/agents/${id}/conversations`, { method: "POST", headers: json, body: JSON.stringify({ text: "Parle-moi du fil du soir." }) });
+  assert.ok(told.ok, `the conversation is asked: ${told.status}`);
+  const [cookieName, ...cookieValue] = cookie.split("=");
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: BASE }]);   // the Director's session, as when the file is run alone
+  await page.goto(BASE);
+  const row = page.locator("[data-test=thread]", { hasText: "Parle-moi du fil du soir." });
+  await row.waitFor({ timeout: 30000 });
+  await page.locator("[data-test=thread][data-state=director] [data-test=thread-open]", { hasText: "Parle-moi du fil du soir." }).waitFor({ timeout: 30000 });   // the run ended: the turn is the Director's
+  assert.equal(await page.locator("[data-test=thread]").first().getAttribute("data-state"), "director", "yours come first");
+  assert.match(await row.locator("[data-test=thread-agent]").innerText(), /Fil du soir/);
+  assert.equal((await row.innerText()).includes(id), false, "no emitted id in the row");
+  await page.locator("[data-test=home-threads] [data-test=threads-scope] button", { hasText: /^À toi/ }).click();   // the filter keeps it
+  await row.waitFor();
+  await row.locator("[data-test=thread-open]").click();
+  const panel = page.locator("[role=dialog]:not([data-test=rail-peek])");
+  await panel.locator("[data-test=thread-title]").waitFor();
+  await panel.locator("[data-test=chat]").getByText("Réponse à : Parle-moi du fil du soir.").first().waitFor({ timeout: 20000 });
+  assert.equal(await panel.locator("[data-test=talk]").count(), 0, "read, not written");
+  assert.match(await panel.locator("[data-test=thread-page]").getAttribute("href"), /^\/observability\/sessions\//);
+});
+
 test("the index is empty at first, with the shell of the V2: sidebar and header", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.getByText("Aucune session.").waitFor();

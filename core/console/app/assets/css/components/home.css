@@ -144,7 +144,6 @@
 .thread__place { display: inline-flex; flex: none; max-width: 120px; overflow: hidden; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .thread__place span { overflow: hidden; text-overflow: ellipsis; }
 .thread__age { flex: none; min-width: 44px; color: var(--sk-ink2); font: 12px var(--sk-font-mono); text-align: right; }
-.thread__said { margin: 0; padding: 0 12px 10px 48px; color: var(--sk-ink2); font-size: 12.5px; overflow-wrap: anywhere; }
 .threads__empty { display: grid; justify-items: start; gap: 10px; margin: 12px; padding: 22px 20px; border: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); }
 .threads__empty p { margin: 0; }
 .threads__empty .threads__said { color: var(--sk-ink); font: var(--sk-title-weight) 18px/1.3 var(--sk-font-display); }
@@ -166,5 +165,4 @@
   .thread__agent { display: none; }
   .thread__place, .thread__age { grid-area: sub; min-width: 0; text-align: left; }
   .thread__place + .thread__age { margin-left: 8px; }
-  .thread__said { padding-left: 12px; }
-}
+  }

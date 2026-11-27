@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // A thread as a row of 44 px: the state (the border and an icon), the type, its agent and title (the whole row opens it), its place, and its age. A click opens the
-// thread; a click with ⌘ or Ctrl asks for its page instead (only when there is a session to lead to). When the turn is the Director's, what the agent last said
-// is shown under the row. Presenter: the Home gives the thread, already worked out.
+// thread; a click with ⌘ or Ctrl asks for its page instead (only when there is a session to lead to). Presenter: the Home gives the thread, already worked out.
 import type { HomeThread, ThreadState, ThreadType } from "~/utils/home";
 
 const props = defineProps<{ thread: HomeThread }>();
@@ -31,6 +30,5 @@ const click = (e: MouseEvent) => {
       <span v-if="thread.place" class="thread__place" :title="thread.place" data-test="thread-place"><span>{{ thread.place }}</span></span>
       <time class="thread__age num" :title="t('shell.home.threads.age')" data-test="thread-age">{{ lasting(Math.max(60, thread.minutes * 60)) }}</time>
     </div>
-    <p v-if="thread.state === 'director' && thread.said" class="thread__said" data-test="thread-said">{{ thread.said }}</p>
   </li>
 </template>
