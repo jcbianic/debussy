@@ -370,6 +370,22 @@
       "noRepository": "Carte sur aucun board : aucun dépôt où lire une diff.",
       "nothing": "Rien à comparer",
       "reread": "Relire",
+      "total": "{n} fichier | {n} fichiers",
+      "summary": "Fichiers modifiés",
+      "summaryOpen": "Afficher la liste des fichiers",
+      "summaryShut": "Replier la liste des fichiers",
+      "by": "Regrouper par",
+      "byModule": "Module",
+      "byNature": "Nature",
+      "byFolder": "Dossier",
+      "filter": "Filtrer les fichiers",
+      "filterNone": "Aucun fichier ne correspond au filtre.",
+      "filterClear": "Effacer le filtre",
+      "root": "racine",
+      "generated": "Généré",
+      "nature": { "source": "Source", "test": "Tests", "config": "Config", "docs": "Docs" },
+      "write": "Créé",
+      "edit": "Modifié",
       "missing": {
         "base": "Base {name} introuvable",
         "head": "Tête {name} introuvable",
@@ -420,6 +436,7 @@
       "send": "Envoyer le lot"
     },
     "files": {
+      "sent": "{n} commentaire envoyé | {n} commentaires envoyés",
       "pending": "{n} commentaire(s) en file"
     },
     "join": {

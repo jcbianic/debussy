@@ -1277,10 +1277,6 @@ export function cardNotesByUnit<T extends { line: number; end_line?: number | nu
   return out;
 }
 
-/** The diff's files by repository, in the order of the sources; a source with no file keeps its group. */
-export const cardDiffGroups = (files: readonly CardChange[], sources: readonly CardDiffSource[]) =>
-  sources.map((source) => ({ source, files: files.filter((f) => f.repository === source.repository) }));
-
 /** The repositories whose diff cannot be read for want of a base or of a clone: what the card's Diff tab warns of. A missing head is not one: the card has no branch yet. */
 export const cardDiffWarned = (sources: readonly CardDiffSource[]) => sources.filter((s) => s.missing === "base" || s.missing === "clone").length;
 

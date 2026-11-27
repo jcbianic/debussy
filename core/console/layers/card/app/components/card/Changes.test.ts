@@ -2,13 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { CHANGES, SOURCE } from "../../../test/fixtures.ts";
+import { cardDiffContents } from "../../utils/cardDiffContents.ts";
 import Changes from "./Changes.vue";
 
 test("the files are stacked on the left, the diff of the open one is on the right with no unfolding, and no session or run is named", async () => {
   const { findAll, find } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   const files = findAll("[data-test=card-change]");
   assert.equal(files.length, 2);
-  assert.match(files[0]!.textContent!, /tri\.py.*core.*\+1.*−1/);
+  assert.match(files[0]!.textContent!, /core.*tri\.py.*\+1.*−1/);
   assert.match(files[1]!.textContent!, /notes\.md.*\+2.*−0/);
   assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /run \d|card-1|aide/);
   assert.equal(files[0]!.getAttribute("aria-current"), "true");   // the first by default
@@ -160,6 +161,31 @@ test("a queued comment is reworded with its files: they are the field's, and go 
   assert.match(find("[data-test=card-queued] [data-test=chip]")!.textContent!, /photo\.png/);
   (find("[data-test=card-queued-save]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.amend, [[0, "un", [photo]]]);
+});
+
+test("the head says the total over every repository, then the selector and the filter, which ask the reading", async () => {
+  const api = { ...SOURCE, repository: "api" };
+  const files = [CHANGES[0]!, { ...CHANGES[1]!, path: "api/notes.md", repository: "api", added: 5 }];
+  const { find, findAll, emitted, set } = await mount(Changes, { files, sources: [SOURCE, api] });
+  assert.match(find("[data-test=card-summary-total]")!.textContent!, /2 fichiers.*\+6.*−1/);
+  assert.deepEqual([...findAll(".segmented button")].map((b) => b.textContent), ["Module", "Nature", "Dossier"]);
+  assert.equal(find(".segmented [aria-pressed=true]")!.textContent, "Module");
+  (findAll(".segmented button")[1] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.act, [[{ by: "nature" }]]);
+  const input = find("[data-test=card-summary-filter]") as HTMLInputElement;
+  input.value = "tri";
+  input.dispatchEvent(new Event("input"));
+  await set({});
+  assert.deepEqual(emitted.act!.at(-1), [{ filter: "tri" }]);
+});
+
+test("a filter that empties every group says so, with the way to clear it", async () => {
+  const contents = cardDiffContents(CHANGES, [SOURCE], { by: "module", filter: "zzz", toggled: new Set(), queue: [] });
+  const { find, emitted } = await mount(Changes, { files: CHANGES, sources: [SOURCE], reading: { contents, by: "module", filter: "zzz" } });
+  assert.match(find("[data-test=card-summary-none]")!.textContent!, /Aucun fichier ne correspond/);
+  assert.equal(find("[data-test=card-change]"), null);
+  (find("[data-test=card-summary-clear]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.act, [[{ filter: "" }]]);
 });
 
 test("a group per repository, each under its own head, its files below it", async () => {

@@ -1,15 +1,24 @@
 <script setup lang="ts">
 // What a card's branch changed, in two columns: its files stacked on the left by repository, each under its head (`CardChangeRepo`: what was
 // compared, and what is missing), the diff of the open file on the right. Nothing read yet says so, and so does a failed read; a card on no board has
-// no repository to read. The handler holds the open file (`selected`); this draws it and emits `select` and `reread`.
+// no repository to read. The handler holds the open file (`selected`) and how the files are read (`reading`: their groups, the grouping, the filter); this
+// draws them, the total, the selector and the filter above, and emits `select`, `act` (what the reading is asked) and `reread`. With no `reading`, the files
+// are grouped by module, unfiltered.
+import type { CardDiffBy, CardDiffContents } from "../../utils/cardDiffContents";
+import type { CardDiffAct } from "../../utils/cardDiffMove";
 import type { CardChange, CardDiffSource, CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
-const props = defineProps<{ files: readonly CardChange[] | null; sources?: readonly CardDiffSource[]; selected?: CardChange | null; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean; sendFailure?: string }>();
-const emit = defineEmits<{ reread: []; select: [key: string]; comment: [c: CardReviewComment]; send: []; discard: [index: number]; amend: [index: number, text: string, files: File[]] }>();
-const pending = computed(() => (props.queue ?? []).reduce<Record<string, number>>((n, c) => ({ ...n, [c.path]: (n[c.path] ?? 0) + 1 }), {}));
-const groups = computed(() => cardDiffGroups(props.files ?? [], props.sources ?? []));
-const open = computed(() => props.selected ?? props.files?.[0] ?? null);
+const props = defineProps<{ reading?: { contents: CardDiffContents; by: CardDiffBy; filter: string }; files: readonly CardChange[] | null; sources?: readonly CardDiffSource[]; selected?: CardChange | null; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean; sendFailure?: string }>();
+const emit = defineEmits<{ reread: []; select: [key: string]; act: [a: CardDiffAct]; comment: [c: CardReviewComment]; send: []; discard: [index: number]; amend: [index: number, text: string, files: File[]] }>();
+const contents = computed(() => props.reading?.contents ?? cardDiffContents(props.files ?? [], props.sources ?? [], { by: "module", filter: "", toggled: new Set(), queue: props.queue ?? [] }));
+const by = computed(() => props.reading?.by ?? "module");
+const filter = computed(() => props.reading?.filter ?? "");
+const open = computed(() => props.selected ?? contents.value.order[0]?.change ?? props.files?.[0] ?? null);
+const BY_LABEL = { module: "card.changes.byModule", nature: "card.changes.byNature", folder: "card.changes.byFolder" } as const;
+const options = computed(() => CARD_DIFF_BY.map((id) => ({ id, label: t(BY_LABEL[id]) })));
+const shut = ref(false);   // under 1100 px the list folds under its head; wider, it is always open
+const nothing = computed(() => !!filter.value.trim() && !contents.value.sections.some((x) => x.groups.length));
 const lacking = computed(() => (props.sources ?? []).some((x) => x.missing));
 </script>
 
@@ -19,11 +28,20 @@ const lacking = computed(() => (props.sources ?? []).some((x) => x.missing));
     <BaseEmpty v-else-if="!files">{{ busy ? t("card.changes.reading") : t("card.changes.unread") }}</BaseEmpty>
     <BaseEmpty v-else-if="!sources?.length">{{ t("card.changes.noRepository") }}</BaseEmpty>
     <div v-else class="card-changes__cols">
-      <div class="card-changes__side">
-        <template v-for="g in groups" :key="g.source.repository">
-          <CardChangeRepo :source="g.source" @reread="emit('reread')" />
-          <CardChangeFiles v-if="g.files.length" :files="g.files" :selected="open" :pending="pending" @select="(k) => emit('select', k)" />
-        </template>
+      <div class="card-changes__side" :aria-label="t('card.changes.summary')" data-test="card-summary">
+        <div class="card-summary__head">
+          <p class="card-summary__total" data-test="card-summary-total"><b>{{ t("card.changes.total", { n: contents.files }, contents.files) }}</b><span class="num"><i class="card-add">+{{ contents.added }}</i> <i class="card-del">−{{ contents.removed }}</i></span>
+            <button type="button" class="card-summary__fold" :aria-expanded="!shut" :aria-label="shut ? t('card.changes.summaryOpen') : t('card.changes.summaryShut')" data-test="card-summary-fold" @click="shut = !shut"><UIcon :name="shut ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'" aria-hidden="true" /></button></p>
+          <BaseSegmented :model-value="by" :options="options" :label="t('card.changes.by')" @update:model-value="(b) => emit('act', { by: b })" />
+          <UInput :model-value="filter" icon="i-lucide-search" size="sm" autocomplete="off" :placeholder="t('card.changes.filter')" :aria-label="t('card.changes.filter')" data-test="card-summary-filter" @update:model-value="(q) => emit('act', { filter: String(q ?? '') })" />
+        </div>
+        <div class="card-summary__list" :data-shut="shut || undefined">
+          <p v-if="nothing" class="card-summary__none" data-test="card-summary-none">{{ t("card.changes.filterNone") }} <button type="button" class="card-repo__reread" data-test="card-summary-clear" @click="emit('act', { filter: '' })">{{ t("card.changes.filterClear") }}</button></p>
+          <template v-for="x in contents.sections" :key="x.source.repository">
+            <CardChangeRepo :source="x.source" @reread="emit('reread')" />
+            <CardChangeFiles v-if="x.groups.length" :groups="x.groups" :by="by" :selected="open" @select="(k) => emit('select', k)" @act="(a) => emit('act', a)" />
+          </template>
+        </div>
         <CardChangeQueue :queue="queue ?? []" :sending="sending" :failure="sendFailure" @send="emit('send')" @discard="(i) => emit('discard', i)" @amend="(i, t, f) => emit('amend', i, t, f)" />
       </div>
       <CardChangeDiff v-if="open" :file="open" :queued="queue" @comment="(c) => emit('comment', c)" />

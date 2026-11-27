@@ -22,7 +22,7 @@ test("the selector offers module first, then nature and folder", () => {
 
 test("by module: the reference branch gives cli, console, domain, docs, racine, then the generated, folded; sources before tests", () => {
   const g = groups(REFERENCE);
-  assert.deepEqual(g.map((x) => x.label ?? x.name), ["cli", "console", "domain", "docs", "card.diff.root", "card.diff.generated"]);
+  assert.deepEqual(g.map((x) => x.label ?? x.name), ["cli", "console", "domain", "docs", "card.changes.root", "card.changes.generated"]);
   assert.deepEqual(g.map((x) => x.kind), ["module", "module", "module", "module", "root", "generated"]);
   assert.deepEqual(g.map((x) => x.folded), [false, false, false, false, false, true]);
   assert.deepEqual(g[1]!.entries.map((e) => e.change.path), ["core/console/A.vue", "core/console/A.test.ts"]);
@@ -32,19 +32,19 @@ test("by module: the reference branch gives cli, console, domain, docs, racine, 
 });
 
 test("the common prefix is read on the code only: a doc at the root does not flatten the modules", () => {
-  assert.deepEqual(names([file("core/console/a.vue", "source"), file("core/cli/b.py", "source"), file("AGENTS.md", "docs")]), ["cli", "console", "card.diff.root"]);
+  assert.deepEqual(names([file("core/console/a.vue", "source"), file("core/cli/b.py", "source"), file("AGENTS.md", "docs")]), ["cli", "console", "card.changes.root"]);
 });
 
 test("one folder gives one group, and sub-folders of a folder one group each, with no code a first segment each", () => {
   assert.deepEqual(names([file("a/b/x.py", "source"), file("a/b/y.py", "source")]), ["b"]);
   assert.deepEqual(names([file("a/b/x/1.py", "source"), file("a/b/y/2.py", "source")]), ["x", "y"]);
-  assert.deepEqual(names([file("docs/a.md", "docs"), file("api/b.json", "config"), file("c.md", "docs")]), ["api", "docs", "card.diff.root"]);
-  assert.deepEqual(names([file("x.py", "source")]), ["card.diff.root"]);
+  assert.deepEqual(names([file("docs/a.md", "docs"), file("api/b.json", "config"), file("c.md", "docs")]), ["api", "docs", "card.changes.root"]);
+  assert.deepEqual(names([file("x.py", "source")]), ["card.changes.root"]);
 });
 
 test("by nature: source, tests, config, docs, generated, the empty ones left out; by module then path inside", () => {
   const g = groups(REFERENCE, { by: "nature" });
-  assert.deepEqual(g.map((x) => x.label), ["card.diff.nature.source", "card.diff.nature.test", "card.diff.nature.docs", "card.diff.generated"]);
+  assert.deepEqual(g.map((x) => x.label), ["card.changes.nature.source", "card.changes.nature.test", "card.changes.nature.docs", "card.changes.generated"]);
   assert.deepEqual(g[0]!.entries.map((e) => e.change.path), ["core/cli/b.py", "core/console/A.vue", "core/domain/c.py"]);
   assert.equal(g[3]!.folded, true);
 });

@@ -2,29 +2,22 @@
 // is in the course), then read again when the card moved (a run ended, a cost came in, its journal grew) only while the Diff tab is open, and once
 // more when it is opened after a move, never on a tick: a diff asks `git`, which the console does not poll. And the Director's review: the comments
 // on lines are queued here, kept in `sessionStorage` per card, and nothing is asked of the gateway until `send` puts them all in one batch.
-import { cardChangeKey, cardKept, cardReviewQueue, cardReviewStore, type CardChange, type CardDiffSource, type CardReviewComment } from "../utils/cards";
+import { cardKept, cardReviewQueue, cardReviewStore, type CardChange, type CardDiffSource, type CardReviewComment } from "../utils/cards";
+
+import { useCardDiffReading } from "./useCardDiffReading";
 
 export function useCardDiff(card: () => string, open: () => boolean, moved: () => unknown) {
   const tongue = useTongue();
   const api = useCardsApi();
+  const queue = ref<CardReviewComment[]>([]);   // the comments to send, in the order they were made
   const files = ref<CardChange[] | null>(null);   // null: not read yet
   const branch = ref<string | null>(null);   // the branch read, "" when the card has none; null: not read yet
   const sources = ref<CardDiffSource[]>([]);   // what each repository was read on, and what is missing there
   const busy = ref(false);
   const failure = ref("");
-  const chosen = ref<string | null>(null);   // the key of the file the Director chose
-  /** The open file: the one chosen while it is still there (a new read keeps it), else the first. */
-  const selected = computed(() => files.value?.find((c) => cardChangeKey(c) === chosen.value) ?? files.value?.[0] ?? null);
-  const select = (key: string) => { chosen.value = key; };
-  /** The next file (`by` 1) or the previous one (`by` −1), stopping at the ends. */
-  const step = (by: number) => {
-    const all = files.value ?? [];
-    const i = all.findIndex((c) => c === selected.value);
-    const to = all[Math.min(all.length - 1, Math.max(0, i + by))];
-    if (to) chosen.value = cardChangeKey(to);
-  };
-  const queue = ref<CardReviewComment[]>([]);   // the comments to send, in the order they were made
   const sending = useAct();
+  const { contents, selected, select, step, by, filter, act } = useCardDiffReading(card, files, sources, queue);
+  const reading = computed(() => ({ contents: contents.value, by: by.value, filter: filter.value, focus: null }));
   const load = () => { try { queue.value = cardReviewQueue(globalThis.sessionStorage?.getItem(cardReviewStore(card())) ?? null); } catch { queue.value = []; } };
   const keep = () => {
     try {
@@ -56,7 +49,7 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
       busy.value = false;
     }
   }
-  watch(card, () => { chosen.value = null; files.value = null; branch.value = null; sources.value = []; load(); void read(); });
+  watch(card, () => { files.value = null; branch.value = null; sources.value = []; load(); void read(); });
   watch(queue, keep, { deep: true });
   onMounted(load);
   onMounted(() => {
@@ -65,5 +58,5 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
     watch(() => JSON.stringify(moved()), () => { if (open()) void read(); else stale = true; });
     watch(open, (now) => { if (now && stale) { stale = false; void read(); } });
   });
-  return { files, branch, sources, read, busy, failure, selected, select, step, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
+  return { files, branch, sources, read, busy, failure, selected, select, step, reading, act, queue, enqueue, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
 }

@@ -370,6 +370,22 @@
       "noRepository": "Card on no board: no repository to read a diff in.",
       "nothing": "Nothing to compare",
       "reread": "Read again",
+      "total": "{n} file | {n} files",
+      "summary": "Changed files",
+      "summaryOpen": "Show the list of files",
+      "summaryShut": "Fold the list of files",
+      "by": "Group by",
+      "byModule": "Module",
+      "byNature": "Nature",
+      "byFolder": "Folder",
+      "filter": "Filter files",
+      "filterNone": "No file matches the filter.",
+      "filterClear": "Clear the filter",
+      "root": "root",
+      "generated": "Generated",
+      "nature": { "source": "Source", "test": "Tests", "config": "Config", "docs": "Docs" },
+      "write": "Created",
+      "edit": "Modified",
       "missing": {
         "base": "Base {name} not found",
         "head": "Head {name} not found",
@@ -420,6 +436,7 @@
       "send": "Send the batch"
     },
     "files": {
+      "sent": "{n} comment sent | {n} comments sent",
       "pending": "{n} comment queued | {n} comments queued"
     },
     "join": {
