@@ -636,6 +636,12 @@
     "copyId": {
       "title": "Copy the id {id}",
       "label": "Copy the id"
+    },
+    "evolution": {
+      "card": "card",
+      "send": "Open the card",
+      "write": "What evolution?",
+      "hint": "The message opens a card on the instance's own board; its handler answers here."
     }
   }
 }

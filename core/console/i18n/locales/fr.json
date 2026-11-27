@@ -636,6 +636,12 @@
     "copyId": {
       "title": "Copier l'identifiant {id}",
       "label": "Copier l'identifiant"
+    },
+    "evolution": {
+      "card": "carte",
+      "send": "Ouvrir la carte",
+      "write": "Quelle évolution ?",
+      "hint": "Le message ouvre une carte sur le board de l'instance ; son handler répond ici."
     }
   }
 }
