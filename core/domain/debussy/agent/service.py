@@ -108,6 +108,7 @@ from debussy.agent.views import (
     DelegationPartner,
     DepartmentView,
     Instructions,
+    Installed,
     Learning,
     Miscast,
     NewAgent,
@@ -1137,6 +1138,13 @@ class Assignments:
             )
             for n, c, at in words.tally(installed, calls)
         ]
+
+    def install_skills(self, id: str, names: list[str], caller: Caller) -> Installed:
+        """`names` installed on the agent `id` (`Library.install`), and, among those just named, the ones its sessions could not call
+        and why (card 204): announced, never refused. Reads the files alone, no session."""
+        done = self.skills.install(id, names, caller)
+        why = self._uncallable(id)
+        return Installed(agent=id, skills=done, uncallable={n: why[n] for n in dict.fromkeys(names) if n in why})
 
     def _uncallable(self, id: str) -> dict[str, Literal["no_tool", "human_only"]]:
         """Why each skill installed on the agent `id` cannot be called by its sessions, by name (ADR 0066 §5, amended): `no_tool` when the

@@ -81,9 +81,12 @@ def usage(id: Id, as_json: Json = False) -> None:
         typer.echo("\n".join(usage_line(u) for u in found) or f"{id}: no skill installed, none called")
 
 
+REASONS = {"no_tool": "no Skill tool", "human_only": "human only"}
+
+
 def usage_line(u: SkillUsage) -> str:
     use = "never used" if u.never_used else f"{u.calls} call(s), last {u.last_used or '-'}"
-    why = {"no_tool": "  not callable: no Skill tool", "human_only": "  not callable: human only"}.get(u.uncallable, "")
+    why = f"  not callable: {REASONS[u.uncallable]}" if u.uncallable else ""
     return f"{u.name:<24} {use}" + ("" if u.installed else "  (not installed)") + ("" if u.in_catalogue else "  (in no library)") + why
 
 
@@ -92,7 +95,10 @@ def usage_line(u: SkillUsage) -> str:
 def add(id: Id, skill: Names) -> None:
     """Install skills on an agent: its file's `skills`, written; one a library offers is pulled first. Refused when no library holds a name."""
     d = wiring.debussy()
-    typer.echo(f"{id}: " + ", ".join(d.assignments.skills.install(id, skill, caller_of(d))))
+    done = d.assignments.install_skills(id, skill, caller_of(d))
+    typer.echo(f"{id}: " + ", ".join(done.skills))
+    for name, why in done.uncallable.items():
+        typer.echo(f"{id}: {name} not callable: {REASONS[why]}", err=True)
 
 
 @agent_skill.command()

@@ -813,3 +813,38 @@ def test_nothing_readable_gives_no_reason_and_downloads_nothing(world, library, 
 
 def test_no_tool_comes_before_the_lock(world, library, remote):
     assert pulled(world, library, remote, skills='skills = ["tdd"]\nallowed_tools = ["Read"]\n') == {"tdd": "no_tool"}
+
+
+# ---- the warning at install (card 204, C3)
+
+
+def installing(world, library, remote, names, skills="", tools='allowed_tools = ["Read"]\n'):
+    if not library.sources():
+        lock(remote, "tdd")
+        library.add("acme/skills", DIRECTOR)
+    agent_file(world, skills + tools)
+    world.assignments.skills = library
+    return world.assignments.install_skills("lead", names, DIRECTOR)
+
+
+def test_installing_a_skill_the_agent_cannot_call_installs_it_and_says_why(world, library, remote):
+    done = installing(world, library, remote, ["tdd"])
+    assert done.skills == ["tdd"] and done.uncallable == {"tdd": "no_tool"}
+    assert world.assignments.skills.installed("lead") == ["tdd"]
+    locked = installing(world, library, remote, ["tdd"], tools='allowed_tools = ["Read", "Skill"]\n')
+    assert locked.uncallable == {"tdd": "human_only"}
+
+
+def test_only_the_skills_just_installed_are_announced(world, library, remote):
+    done = installing(world, library, remote, ["pr"], skills='skills = ["tdd"]\n')
+    assert done.skills == ["tdd", "pr"] and done.uncallable == {"pr": "no_tool"}  # tdd, installed before, is not announced
+    assert installing(world, library, remote, ["tdd"], tools="").uncallable == {"tdd": "human_only"}
+    assert installing(world, library, remote, ["pr"], tools="").uncallable == {}  # callable: nothing said
+
+
+def test_installing_reads_no_session(world, library, remote, monkeypatch):
+    def fail(*a, **k):
+        raise AssertionError("install read a session")
+
+    monkeypatch.setattr(world.assignments._sessions, "skill_calls", fail)
+    assert installing(world, library, remote, ["tdd"]).uncallable == {"tdd": "no_tool"}

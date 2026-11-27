@@ -147,3 +147,16 @@ def test_a_skill_reserved_to_the_human_says_so_in_usage_and_show_until_its_lock_
     own = world.folder.parent / "skills" / "tdd" / "SKILL.md"
     own.write_text(own.read_text().replace("disable-model-invocation: true\n", ""))
     assert "not callable" not in cli("agent", "skill", "usage", "--id", "lead").output
+
+
+def test_add_warns_on_stderr_of_a_skill_the_agent_cannot_call_and_exits_0(cli, world, remote, lead):
+    cli("skills", "source", "add", "--source", "acme/skills")
+    agent = world.folder.parent / "agents" / "lead.toml"
+    called = cli("agent", "skill", "add", "--id", "lead", "--skill", "pr")
+    assert called.exit_code == 0 and called.stderr == ""  # callable: nothing said
+    agent.write_text('allowed_tools = ["Read"]\n')
+    r = cli("agent", "skill", "add", "--id", "lead", "--skill", "tdd")
+    assert r.exit_code == 0 and r.stdout.strip() == "lead: tdd"
+    assert r.stderr.strip() == "lead: tdd not callable: no Skill tool"
+    assert 'skills = ["tdd"]' in agent.read_text()
+    assert cli("agent", "skill", "add", "--id", "lead", "--skill", "ghost").exit_code == 1

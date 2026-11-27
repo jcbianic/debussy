@@ -964,3 +964,5 @@ class Installed(View):
 
     agent: str
     skills: list[str]
+    uncallable: dict[str, Literal["no_tool", "human_only"]] = {}
+    """After an install: why a skill just installed cannot be called by the agent's sessions, by name (as `SkillUsage.uncallable`); announced, never refused."""
