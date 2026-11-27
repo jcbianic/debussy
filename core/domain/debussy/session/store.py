@@ -308,6 +308,10 @@ _LISTED = (
     " (SELECT r.status FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_status,"
     " (SELECT r.rate_limits FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_rate_limits,"
     " (SELECT r.ended_at FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_ended_at,"
+    " (SELECT m.sender_kind FROM messages m WHERE m.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered'))"
+    " AS heard_kind,"
+    " (SELECT m.sender_ref FROM messages m WHERE m.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered'))"
+    " AS heard_ref,"
     " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name" + _FROM
 )
 # The orders a list can take: a column, read so that descending is the natural way (the newest, the dearest, what needs an eye first).
@@ -525,6 +529,8 @@ class SessionStore:
                 owner_name=r["owner_name"],
                 requester_name=r["requester_name"],
                 failure=r["last_result"] if r["last_missing"] else "",
+                heard=party_key(Owner(r["heard_kind"], r["heard_ref"])) if r["heard_kind"] else "",
+                last_said="" if r["last_missing"] else clipped_title(r["last_result"] or "", SAID_MAX),
                 cut_at=(r["last_ended_at"] or "")
                 if cut_by_quota(r["last_status"] or "", r["last_rate_limits"] or "", r["last_missing"] or "")
                 else "",
