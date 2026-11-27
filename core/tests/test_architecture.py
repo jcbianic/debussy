@@ -985,7 +985,7 @@ def test_the_docstring_guard_reads_every_package():
     assert {*bricks(), *MODULES, "kernel", "timing", "debussy_cli", "debussy_gateway"} <= {p.name for p in PACKAGES}
 
 
-def test_the_name_guard_bites():
+def test_the_docstring_name_guard_bites():
     doc = "host/ model.py (pure) · probe.py, store.py · _supervise.py"
     assert not_named(["model.py", "probe.py", "store.py", "_supervise.py"], doc) == []
     assert not_named(["views.py", "supervise.py"], doc) == ["views.py", "supervise.py"]

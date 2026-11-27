@@ -50,7 +50,7 @@ doesn't. Two guards and no list of exceptions (`test_the_core_runs_git_only_in_i
     core/tools/                         the steps of Debussy's own repository that are no package (ADR 0070; its tests in `tools/tests`, under `pytest` and `mypy`): report.py, the report of named numbers its `debussy test` ends on (`checkout.default_steps`, `Step.report`), which the core keeps without reading any tool's format: the coverage, the patch's, the complexity and the debts, each left out when it cannot be computed
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
-Each file of a brick, a module, the kernel or a Python edge is named on its folder's line of this map, and each file of the domain's root on a line of its own: `test_every_file_is_named_on_its_line_of_the_map` holds it.
+Each file of a package (a brick, a module, the kernel, `timing`, a Python edge) is named in that package's docstring, and each file of the domain's root in `debussy/__init__.py`'s: `test_every_file_is_named_in_its_package_s_docstring` holds it.
 
 Three Python packages in one uv workspace (`debussy`, `debussy-cli`, `debussy-gateway`). A brick is a deep module: outside it (an edge,
 another brick, an extension, `build.py`, `schema.py`) only its package is imported (`from debussy.session import Sessions, Tell`),
