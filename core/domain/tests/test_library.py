@@ -206,3 +206,37 @@ def test_keep_places_the_line_at_the_version_held_and_the_signal_goes_out(tmp_pa
 def test_stale_without_an_instance_is_refused(tmp_path: Path) -> None:
     kind = Upstream(None, tmp_path / "runtime").declare("persona", check=lambda n: n, only="Directeur")
     assert _refusal(lambda: kind.stale("a", Caller("director"))) == (Kind.REFUSED, "NO_INSTANCE")
+
+
+def test_a_line_s_file_is_read_from_its_kept_folder_then_its_source_s_copy_at_its_version_never_fetched(tmp_path: Path) -> None:
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
+
+    def commit(text: str) -> str:
+        (root / "x").mkdir(exist_ok=True)
+        (root / "x" / "a.md").write_text(text)
+        subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(root), *ident, "commit", "-q", "-m", "m"], check=True)
+        return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+    then = commit("then")
+    calls: list[str] = []
+
+    def fetch(url: str, here: Path) -> None:
+        calls.append(url)
+        subprocess.run(["git", "clone", "-q", f"file://{root}", str(here)], check=True)
+
+    up = Upstream(tmp_path / "library.toml", tmp_path / "runtime", fetch=fetch)
+    kind = _open(up, "skill")
+    line = Line("a", "o/r", "x", then)
+    assert kind.local(line, "a.md") is None and calls == []  # no kept folder, no copy: nothing, and nothing downloaded
+    kind.copy("o/r").parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "clone", "-q", f"file://{root}", str(kind.copy("o/r"))], check=True)
+    commit("now")  # the source moves on and its copy with it: the pin is read in the history
+    subprocess.run(["git", "-C", str(kind.copy("o/r")), "pull", "-q"], check=True)
+    assert kind.local(line, "a.md") == b"then" and kind.local(line, "ghost.md") is None
+    kept = tmp_path / "runtime" / "pulled" / f"a@{then[:12]}"
+    kept.mkdir(parents=True)
+    (kept / "a.md").write_text("kept")
+    assert kind.local(line, "a.md") == b"kept" and calls == []

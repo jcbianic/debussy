@@ -26,7 +26,7 @@
                              delegations it gave and received (`counts`) (a read of the bricks above's)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
   skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used, and why a session
-                             cannot call one (`uncallable`, from its file of today) (reads the streams of its live runs and of those ended since the last read: never polled)
+                             cannot call one (`uncallable`, from its file and its skills' of today) (reads the streams of its live runs and of those ended since the last read: never polled)
   library_usage()            the libraries, each with how many of its adopted skills a session called (reads the streams of the
                              instance's runs the first time: asked once a page, never polled)
   face(id)                   the image its persona names, in the instance's repository (a file)
@@ -1138,17 +1138,20 @@ class Assignments:
             for n, c, at in words.tally(installed, calls)
         ]
 
-    def _uncallable(self, id: str) -> dict[str, Literal["no_tool"]]:
+    def _uncallable(self, id: str) -> dict[str, Literal["no_tool", "human_only"]]:
         """Why each skill installed on the agent `id` cannot be called by its sessions, by name (ADR 0066 §5, amended): `no_tool` when the
-        agent's file of today leaves it no `Skill` tool (this instance's denied tools counted). A read of that file alone: no session, no
-        catalogue. A file that does not read gives none."""
+        agent's file of today leaves it no `Skill` tool (this instance's denied tools counted), which comes first; else `human_only` when
+        the skill's `SKILL.md` reserves it to the human. A read of files alone, none downloaded: no session, no catalogue. A file that does
+        not read, or a skill that does not, gives none."""
         try:
             agent = self._read(id)
         except DomainError:
             return {}
-        if agent is None or agent.has_tool("Skill", self._denied):
+        if agent is None or not agent.skills:
             return {}
-        return dict.fromkeys(agent.skills or (), "no_tool")
+        if not agent.has_tool("Skill", self._denied):
+            return dict.fromkeys(agent.skills, "no_tool")
+        return dict.fromkeys(self.skills.locked(agent.skills), "human_only")
 
     def library_usage(self) -> list[SkillSource]:
         """The libraries, each with how many of its adopted skills a session called (`used`). The first time it reads the streams of the

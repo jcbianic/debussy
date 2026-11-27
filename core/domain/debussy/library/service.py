@@ -24,6 +24,8 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
                                     there is none), the version it holds and that version as shown
     .at(line)                       the folder of a line at its version, downloaded when it is not there yet; None when it cannot be
     .shown(line)                    that folder when it is there, else the line's path in the source's copy, to show
+    .local(line, file)              a file of a line's folder where it already is (its kept folder, else the source's copy at its version), never
+                                    downloaded; None when nothing says it
     .moved(line)                    the version the source holds when the line's path differs there, as shown; empty otherwise
     .changes(line)                  the files that differ between the line's version and the source's
     .blob(ref, path, limit)         a file of a source's copy at the version it holds, as (version, bytes); INVALID (TOO_BIG) over `limit`;
@@ -127,6 +129,9 @@ class Upstream:
             return None
         looks = ", ".join(f"ni {what}" for _, what in self._offered.values())
         return invalid("EMPTY_SOURCE", f"{source.ref} ne contient {looks} : une bibliothèque vide est refusée")
+
+
+LOCAL_LIMIT = 65536  # the most `Declared.local` reads of a file
 
 
 class Declared:
@@ -323,6 +328,18 @@ class Declared:
             return None
         building.rename(target)
         return target
+
+    def local(self, line: Line, file: str) -> bytes | None:
+        """A file of a line's folder read where it already is, never downloaded: its kept folder in the runtime, else the source's copy at
+        the line's version. None when neither says it (no copy, a commit that copy lacks, no such file, one over 64 KiB)."""
+        kept = self._pulled / f"{line.name}@{line.version[:12]}" / file
+        try:
+            if kept.is_file():
+                return kept.read_bytes() if kept.stat().st_size <= LOCAL_LIMIT else None
+            copy = self.copy(line.source)
+            return git.blob(copy, line.version, f"{line.path}/{file}".lstrip("/"), LOCAL_LIMIT) if copy.is_dir() else None
+        except DomainError, OSError:
+            return None
 
     def shown(self, line: Line) -> Path | None:
         kept = self._pulled / f"{line.name}@{line.version[:12]}"

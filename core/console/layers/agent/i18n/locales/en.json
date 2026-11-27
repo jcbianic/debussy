@@ -53,6 +53,7 @@
     },
     "skill": {
       "noTool": "not callable: no Skill tool",
+      "humanOnly": "not callable: human only",
       "never": "never used",
       "used": "{n} call · last {last} | {n} calls · last {last}",
       "ownFrom": "made its own · from {origin}",

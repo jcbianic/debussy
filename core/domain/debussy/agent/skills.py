@@ -56,6 +56,12 @@ def front_matter(text: str) -> dict[str, str]:
     return found
 
 
+def locked(head: dict[str, str]) -> bool:
+    """Whether the head of a `SKILL.md` (as `front_matter` reads it) reserves the skill to the human: `disable-model-invocation: true`,
+    whatever the case. `user-invocable` does not count: it hides a skill from the menu, it does not keep the model from it."""
+    return head.get("disable-model-invocation", "").lower() == "true"
+
+
 def new_skill(name: str, description: str) -> str:
     said = " ".join(description.split()) or "À décrire : quand s'en servir, et ce qu'il fait."
     return f"---\nname: {checked_skill(name)}\ndescription: {said}\n---\n# {name}\n\n{said}\n"

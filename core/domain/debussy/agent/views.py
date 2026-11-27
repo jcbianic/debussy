@@ -947,7 +947,7 @@ class SkillDetail(View):
 class SkillUsage(View):
     """What an agent did with a skill, over all its sessions: `calls` (0 and `never_used` for one installed and never called), the start of
     the run of its last call, whether it is installed on the agent now, and whether a library still holds it.
-    `uncallable`: why a session of the agent cannot call it (`no_tool`: no `Skill` tool), read from the agent's file of today; empty when it can
+    `uncallable`: why a session of the agent cannot call it (`no_tool`: no `Skill` tool; `human_only`: its `SKILL.md` says `disable-model-invocation`), read from the agent's file and the skill's of today; empty when it can
     or when nothing reads."""
 
     name: str
@@ -956,7 +956,7 @@ class SkillUsage(View):
     calls: int
     last_used: str
     never_used: bool
-    uncallable: Literal["", "no_tool"] = ""
+    uncallable: Literal["", "no_tool", "human_only"] = ""
 
 
 class Installed(View):
