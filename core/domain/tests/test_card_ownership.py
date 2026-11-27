@@ -131,6 +131,8 @@ WRITES = {
     "progress": lambda w, k, c: w.cards.progress(k, "En route", c),
     "measure": lambda w, k, c: w.cards.measure(k, w.file.parent, c),
     "branch": lambda w, k, c: w.cards.branch(k, Branch(head="fix/x"), c),
+    "recipe": lambda w, k, c: w.cards.recipe(k, "framing", c),
+    "produce": lambda w, k, c: w.cards.produce(k, "framing", 1, c),
 }
 
 

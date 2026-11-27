@@ -1298,13 +1298,18 @@ def test_a_board_reads_a_journal_as_the_last_deposit_of_each_type_and_the_last_d
         Said(7, "decision", {"decision": "framing", "option": "go"}),
         Said(8, "decision", {"decision": "landing", "option": "fix"}),
     ]
-    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {})
-    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {})  # any iterable, once
+    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {}, 0)
+    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {}, 0)  # any iterable, once
 
 
 def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_to_nothing():
-    assert fold([Said(None, "artifact", {"type": "diff"}), Said(None, "decision", {"decision": "framing", "option": "go"})]) == ({}, {}, {})
-    assert fold([]) == ({}, {}, {})
+    assert fold([Said(None, "artifact", {"type": "diff"}), Said(None, "decision", {"decision": "framing", "option": "go"})]) == (
+        {},
+        {},
+        {},
+        0,
+    )
+    assert fold([]) == ({}, {}, {}, 0)
 
 
 # ---- the demand: what the Director asks for the entry into a state (card 54)
@@ -1329,7 +1334,7 @@ def test_a_demand_is_a_line_the_board_folds_by_the_state_it_aims_at_the_last_of_
         Said(6, "demand", {"for": "validation", "required": "shots proto", "optional": ""}),
         Said(None, "demand", {"for": "done", "required": "shots", "optional": ""}),  # not placed yet
     ]
-    _, _, demands = fold(lines)
+    _, _, demands, _ = fold(lines)
     assert demands == {"review": c.Demand(4, (), ("proto",)), "validation": c.Demand(6, ("shots", "proto"), ())}
 
 
@@ -1786,3 +1791,189 @@ def test_a_server_out_of_the_grammar_is_refused_with_its_place(extra, place):
 def test_run_cwd_and_repository_are_refused_on_any_other_form(key):
     file = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "doc"\n'
     assert "server" in refused(minimal(file + key + "\n"))
+
+
+# ---- the recipe (ADR 0099): `[[recipes]]`, cited by a `server` with `recipe =`
+
+RECIPE = '[[recipes]]\nid = "apercu"\nlabel = "Aperçu"\nrun = "node preview.mjs --port {port}"\ncwd = "core/console"\nready = "3m"\n'
+CITING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "apercu"\n'
+
+
+def test_a_server_cites_a_recipe_and_takes_its_command_folder_repository_and_delay():
+    repos = '[[repositories]]\nid = "api"\nrepository = "acme/api"\ndefault = true\n'
+    d = grammar.parse(minimal(repos + RECIPE.replace('ready = "3m"', 'ready = "3m"\nrepository = "api"') + CITING))
+    [r] = d.recipes
+    assert (r.id, r.label, r.argv, r.cwd, r.repository, r.ready) == (
+        "apercu",
+        "Aperçu",
+        ("node", "preview.mjs", "--port", "{port}"),
+        "core/console",
+        "api",
+        180,
+    )
+    [a] = d.cards.types[0].artifacts
+    assert (a.recipe, a.run, a.cwd, a.repository, a.ready) == ("apercu", r.argv, "core/console", "api", 180)
+    assert d.former == ()
+
+
+def test_a_recipe_with_no_ready_leaves_the_default_of_the_chantier():
+    d = grammar.parse(minimal(RECIPE.replace('ready = "3m"\n', "") + CITING))
+    assert (d.recipes[0].ready, d.cards.types[0].artifacts[0].ready) == (0, 0)
+
+
+def test_one_recipe_cited_by_two_types_gives_both_the_same_command():
+    two = CITING + CITING.replace('id = "idea"', 'id = "other"')
+    d = grammar.parse(minimal(RECIPE + two))
+    a, b = (t.artifacts[0] for t in d.cards.types)
+    assert (a.run, a.cwd, a.ready, a.recipe) == (b.run, b.cwd, b.ready, b.recipe) and a.run
+
+
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        (RECIPE + CITING.replace('"apercu"\n', '"inconnue"\n'), "types[0].artifacts[0].recipe"),
+        (RECIPE + RECIPE + CITING, "recipes"),  # two at one id
+        (RECIPE.replace("cwd", "dir") + CITING, "recipes[0].dir"),  # an unknown key
+        (RECIPE + RECIPE.replace("apercu", "autre") + CITING, "recipes[1]"),  # nobody cites it
+        (RECIPE + CITING.replace("server", "link"), "types[0].artifacts[0].recipe"),  # not on a form that cites none
+        (RECIPE + CITING + 'run = "make"\n', "types[0].artifacts[0].run"),  # a recipe and flat keys
+        (RECIPE + CITING + 'cwd = "web"\n', "types[0].artifacts[0].cwd"),
+        (RECIPE + CITING + 'repository = ""\n', "types[0].artifacts[0].repository"),
+        (RECIPE.replace("{port}", "{out}") + CITING, "recipes[0].run"),  # `{out}` is for what produces files
+        (RECIPE.replace('"3m"', '"30s"') + CITING, "recipes[0].ready"),
+        (RECIPE.replace('"3m"', '"2h"') + CITING, "recipes[0].ready"),
+        (RECIPE.replace('run = "node preview.mjs --port {port}"', 'run = "make; make"') + CITING, "recipes[0].run"),
+        (RECIPE.replace('cwd = "core/console"', 'cwd = "../x"') + CITING, "recipes[0].cwd"),
+        (RECIPE.replace('ready = "3m"', 'repository = "web"') + CITING, "recipes[0].repository"),
+    ],
+)
+def test_a_recipe_out_of_the_grammar_is_refused_with_its_place(text, place):
+    assert place in refused(minimal(text))
+
+
+def test_an_unknown_recipe_is_refused_listing_the_recipes():
+    assert "apercu" in refused(minimal(RECIPE + CITING.replace('"apercu"\n', '"inconnue"\n')))
+
+
+def test_a_server_with_flat_keys_is_still_read_and_said_former():
+    d = grammar.parse(minimal(SERVER + 'run = "make serve"\ncwd = "web"\n'))
+    assert (d.cards.types[0].artifacts[0].run, d.cards.types[0].artifacts[0].recipe) == (("make", "serve"), "")
+    assert [f.text for f in d.former] == [
+        "types[0].artifacts[0].run is now `recipe`",
+        "types[0].artifacts[0].cwd is now `recipe`",
+    ]
+
+
+# ---- the recipe of captures and files (ADR 0099): `{out}` is where they leave what they produce
+
+SHOTS = (
+    '[[recipes]]\nid = "parcours"\nlabel = "Parcours réel (e2e)"\nrun = "env E2E_SHOTS={out} pnpm e2e"\ncwd = "core/console"\n'
+    'skill = "demo"\n'
+)
+CAPTURING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "demo"\nform = "captures"\nrecipe = "parcours"\n'
+
+
+def test_captures_cite_a_recipe_with_out_and_take_its_command_and_skill():
+    d = grammar.parse(minimal(SHOTS + CAPTURING))
+    a = d.cards.types[0].artifacts[0]
+    assert (a.recipe, a.run, a.cwd, a.skill, a.ready) == ("parcours", ("env", "E2E_SHOTS={out}", "pnpm", "e2e"), "core/console", "demo", 0)
+    assert d.recipes[0].skill == "demo"
+
+
+def test_a_file_type_cites_a_recipe_with_out():
+    d = grammar.parse(minimal(SHOTS + CAPTURING.replace("captures", "file")))
+    assert d.cards.types[0].artifacts[0].recipe == "parcours"
+
+
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        (SHOTS.replace("E2E_SHOTS={out}", "E2E_SHOTS=x") + CAPTURING, "recipes[0].run"),  # no {out}
+        (SHOTS + CAPTURING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "parcours"\n', "recipes[0].run"),  # both
+        (SHOTS + 'ready = "3m"\n' + CAPTURING, "recipes[0].ready"),  # ready, no server
+        (SHOTS + CAPTURING.replace("captures", "questionnaire"), "types[0].artifacts[0].recipe"),
+        (SHOTS + CAPTURING.replace("captures", "link"), "types[0].artifacts[0].recipe"),
+        (SHOTS + CAPTURING.replace("captures", "prototype"), "types[0].artifacts[0].recipe"),
+        (SHOTS + CAPTURING.replace("captures", "dag"), "types[0].artifacts[0].recipe"),
+        (SHOTS + CAPTURING + 'skill = "other"\n', "types[0].artifacts[0].skill"),  # one source
+        (SHOTS.replace('skill = "demo"', 'skill = "a b"') + CAPTURING, "recipes[0].skill"),
+    ],
+)
+def test_a_recipe_of_captures_or_files_out_of_the_grammar_is_refused_with_its_place(text, place):
+    assert place in refused(minimal(text))
+
+
+def test_a_recipe_cited_by_a_server_and_by_captures_is_refused_saying_why():
+    both = SHOTS + CAPTURING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "parcours"\n'
+    assert "{out}" in refused(minimal(both))
+
+
+def test_the_card_type_text_says_the_recipe_of_an_artifact():
+    d = grammar.parse(minimal(SHOTS + CAPTURING))
+    text = prompts.card_type(d.cards.types[0], d.recipes)
+    assert "Recette `parcours` « Parcours réel (e2e) » : `env E2E_SHOTS={out} pnpm e2e`, dans `core/console`" in text
+    assert "charge le skill `demo`" in text
+    assert "Produit par sa recette : Debussy la lance" in text and "il ne se dépose pas à la main" in text
+    assert "debussy card" not in text  # no command of the CLI told to the agent
+
+
+def test_captures_that_cite_a_recipe_are_still_captures_in_the_grammar():
+    d = grammar.parse(minimal(SHOTS + CAPTURING))
+    assert d.cards.types[0].artifacts[0].form == "captures"  # the deposit by hand is refused by Card (T3)
+
+
+# ---- { tested = true } (card 187, T4)
+
+TESTED = minimal(
+    TYPE,
+    states='[[states]]\nid = "build"\n[[states]]\nid = "validation"\nwhen = { tested = true }\n[[states]]\nid = "done"\nend = "success"\n',
+)
+
+
+def test_fold_keeps_the_last_clean_measure():
+    lines = [
+        Said(1, "measured", {"dirty": ""}),
+        Said(2, "measured", {"dirty": "1"}),  # a dirty tree proves nothing
+        Said(3, "measured", {"dirty": ""}),
+        Said(4, "measured", {"dirty": "1"}),
+    ]
+    assert fold(lines)[3] == 3
+    assert fold(lines[1:2])[3] == 0 and fold([Said(None, "measured", {"dirty": ""})])[3] == 0
+
+
+def test_the_tested_condition_is_read_from_the_file_and_described_in_words():
+    by_id = {x.id: x for x in grammar.parse(TESTED).cards.states}
+    assert by_id["validation"].when == (c.Tested(),)
+    assert {s.id: s.when for s in Cycles.of(grammar.parse(TESTED).cards).cards.states}["validation"] == (
+        "des tests verts, mesurés depuis son entrée dans l'état"
+    )
+
+
+@pytest.mark.parametrize("when", ["{ tested = false }", '{ tested = "yes" }', "{ tested = true, demanded = true }"])
+def test_the_tested_condition_has_one_form(when):
+    assert "states[1].when" in refused(minimal(TYPE, states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n'))
+
+
+def test_tested_holds_only_after_a_clean_measure_since_the_card_entered_its_state():
+    cards = grammar.parse(TESTED).cards
+
+    def at(*lines, tested):
+        return Facts("build", type="t", lines=tuple(c.Line(i, k) for i, k in lines), tested=tested)
+
+    def refusal(f):
+        with pytest.raises(DomainError) as e:
+            cards.admit(f, "validation")
+        assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
+        return e.value.why
+
+    assert (
+        refusal(at((1, "state"), tested=0)) == "pour entrer dans validation, il faut des tests verts, mesurés depuis son entrée dans l'état"
+    )
+    refusal(at((1, "measured"), (2, "state"), tested=1))  # measured before the card entered its state
+    cards.admit(at((1, "state"), (2, "measured"), tested=2), "validation")
+    refusal(at((1, "state"), (2, "measured"), tested=0))  # the measure after was dirty
+
+
+def test_the_page_of_a_board_reads_state_and_measured_lines_only_if_it_asks_tested():
+    assert {"state", "measured"} <= set(Cycles.of(grammar.parse(TESTED).cards).cards.weighed)
+    assert not {"state", "measured"} & set(Cycles.of(grammar.parse(SPLIT).cards).cards.weighed)

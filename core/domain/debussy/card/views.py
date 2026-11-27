@@ -148,6 +148,30 @@ class DriftView(View):
     head: str = ""
 
 
+class RecipeRun(View):
+    """What to submit to run the recipe of an artifact type (ADR 0099): its `recipe` (id), the type's `label`, the command `argv` with `{out}`
+    replaced by a folder made for this run (`out`), and `cwd`, the folder it runs in."""
+
+    recipe: str
+    label: str
+    argv: list[str]
+    cwd: str
+    out: str
+
+
+class Produced(View):
+    """What a recipe's job deposited (ADR 0099): the `type`, its new `version`, the `commit` Debussy read (the tree's), the `recipe`, the
+    `job` (its id), how many `artifacts` the version holds, and the names `ignored`: what the recipe wrote in `{out}` and was not deposited."""
+
+    type: str
+    version: int
+    commit: str
+    recipe: str
+    job: int
+    artifacts: int
+    ignored: list[str]
+
+
 class ServerView(View):
     """The server of a card for an artifact of the form `server` (ADR 0097), as it is now: `name`, the type's id; `state` (`off`,
     `starting`, `up`, `failed`) and why it is off or failed (`why`, with the exit `code`); its `port` on 127.0.0.1 and its stamps;

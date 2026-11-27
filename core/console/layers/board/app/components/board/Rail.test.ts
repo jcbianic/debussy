@@ -9,7 +9,7 @@ const detail = (): BoardDetail => ({
   board: {
     id: "flux", name: "Flux", description: "", routines: [], presets: [], preset: "", modified: false, watch: null, created_at: "", updated_at: "2026-01-01T10:00:00Z", requester: "id-9", requester_name: "steward-flux", start: "todo",
     states: [{ id: "todo", label: "À faire", start: true, sources: null, when: "", end: "", fold: false, steward: null, demandable: [] }], columns: [], types: [], issues: [],
-    steward: post("board-steward", "lead"), activity: { first: "awaits", late: 0 }, repositories: [], migration: "", problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+    steward: post("board-steward", "lead"), recipes: [], activity: { first: "awaits", late: 0 }, repositories: [], migration: "", problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
   },
   definition: "", clone: { path: "", present: false, designated: false }, steward: null, conversations: [], sessions: [], journal: [],
 } as unknown as BoardDetail);
@@ -64,4 +64,15 @@ test("without a holder, the Postes fold is not drawn", async () => {
 test("on the board's page the agents are its recruits, not a fold of the rail", async () => {
   const { find } = await mount(Rail, { detail: detail() });
   assert.equal(find("[data-test=board-agents]"), null);
+});
+
+test("the rail has a fold Recettes with its count only when the board names recipes", async () => {
+  const none = await mount(Rail, { detail: detail() });
+  assert.equal(none.find("[data-test=board-recipes]"), null);
+  const named = detail();
+  named.board.recipes = [{ id: "p", label: "Parcours", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }];
+  const { find } = await mount(Rail, { detail: named });
+  const fold = find("[data-test=board-recipes]")!.closest("section")!;
+  assert.match(fold.textContent!, /Recettes/);
+  assert.match(fold.textContent!, /Parcours/);
 });

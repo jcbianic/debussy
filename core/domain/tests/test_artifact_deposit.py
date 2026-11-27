@@ -181,3 +181,53 @@ def test_pruned_files_are_marked_in_the_owners_transaction_then_dropped(w):
         w.artifacts.prune(OWNER, [b.place], 10)
     with pytest.raises(ValueError, match="kind"):
         w.artifacts.path("12", b)
+
+
+# ---- a folder a recipe wrote (ADR 0099): what the form takes of it, and the commit its depositor read
+
+
+def out(w: World, name: str, files: dict[str, bytes | str]) -> Path:
+    """A folder written by a recipe, made in the files folder."""
+    folder: Path = w.files / name
+    folder.mkdir()
+    for n, data in files.items():
+        (folder / n).write_bytes(data.encode() if isinstance(data, str) else data)
+    return folder
+
+
+def test_a_folder_of_captures_deposits_its_manifest_s_images_and_leaves_the_rest_aside(w):
+    folder = out(w, "o", {"m.toml": manifest(("a.png", "after", ""), commit=""), "a.png": PNG, "extra.png": PNG, "log.txt": "x"})
+    (folder / "sub").mkdir()
+    [a] = w.deposit(SCREENS, folder=folder, commit=COMMIT)
+    assert (a.name, a.deposit.commit, a.deposit.shot.ref) == ("a.png", COMMIT, "0123456") and w.kept() == ["a.png"]
+    assert kind_of(lambda: w.deposit(SCREENS, folder=out(w, "two", {"a.png": PNG}), commit=COMMIT)) == (Kind.INVALID, "MANIFEST")
+    both = out(w, "three", {"a.toml": manifest(("a.png", "after", "")), "b.toml": "", "a.png": PNG})
+    assert kind_of(lambda: w.deposit(SCREENS, folder=both, commit=COMMIT)) == (Kind.INVALID, "MANIFEST")
+
+
+def test_captures_given_a_commit_take_it_and_a_manifest_that_says_another_is_refused(w):
+    folder = out(w, "o", {"m.toml": manifest(("a.png", "after", ""), commit="fedcba9"), "a.png": PNG})
+    assert kind_of(lambda: w.deposit(SCREENS, folder=folder, commit=COMMIT)) == (Kind.REFUSED, "COMMIT")
+    assert w.kept() == [] and w.artifacts.of(OWNER) == {}
+
+
+def test_a_manifest_that_says_the_same_commit_short_or_long_is_taken(w):
+    for n, said in enumerate(("0123456", COMMIT, "")):
+        folder = out(w, f"o{n}", {"m.toml": manifest(("a.png", "after", ""), commit=said), "a.png": PNG})
+        [a] = w.deposit(SCREENS, folder=folder, commit=COMMIT)
+        assert a.deposit.commit == COMMIT
+    longer = out(w, "l", {"m.toml": manifest(("a.png", "after", ""), commit=COMMIT), "a.png": PNG})
+    assert w.deposit(SCREENS, folder=longer, commit="0123456")[0].deposit.commit == "0123456"
+
+
+def test_a_folder_of_files_deposits_its_top_files_and_none_is_refused(w):
+    [a, b] = w.deposit(NOTES, folder=out(w, "o", {"b.md": "b", "a.md": "a"}))
+    assert [x.name for x in (a, b)] == ["a.md", "b.md"]
+    assert kind_of(lambda: w.deposit(NOTES, folder=out(w, "empty", {}))) == (Kind.INVALID, "FILE")
+
+
+def test_a_folder_is_refused_on_any_other_form(w):
+    folder = out(w, "o", {"a.md": "a"})
+    for t in (LINK, QUESTIONS, PAGE):
+        assert kind_of(lambda t=t: w.deposit(t, folder=folder)) == (Kind.INVALID, "ARTIFACT")
+    assert kind_of(lambda: w.deposit(NOTES, [w.file("x.md")], folder=folder)) == (Kind.INVALID, "ARTIFACT")

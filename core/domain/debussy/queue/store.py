@@ -62,7 +62,7 @@ SCHEMA_V6 = """
     ALTER TABLE queue_ceilings ADD COLUMN mem_mib INTEGER CHECK (mem_mib = 0 OR mem_mib BETWEEN 64 AND 1048576);
 """
 
-# A job asked with `--detach` (its owner left to do something else, and is told when it ends), and when it was told (null: not yet).
+# A job asked detached (its owner left to do something else, and is told when it ends), and when it was told (null: not yet).
 SCHEMA_V7 = """
     ALTER TABLE jobs ADD COLUMN detached INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE jobs ADD COLUMN told_at TEXT;

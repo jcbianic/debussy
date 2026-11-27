@@ -85,7 +85,7 @@ test("« Gelées » is the cards put aside, read from the same word of activity 
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
   type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0, questions: 0, answered: 0,
-  versions: ids.length ? [{ n: 1, conform: 0, adjust: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", actor_kind: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false })), commit: "", commit_at: "" }] : [],
+  versions: ids.length ? [{ n: 1, conform: 0, adjust: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", actor_kind: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false, recipe: "", recipe_label: "", job: 0 })), commit: "", commit_at: "" }] : [],
   ...more,
 });
 const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];

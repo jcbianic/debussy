@@ -22,11 +22,13 @@ from debussy.artifact.model import (
     Question,
     Shot,
     checked_url,
+    commit_read,
     configured,
     dag,
     diagram,
     is_image,
     manifest,
+    named_files,
     prototype,
     questionnaire,
     served,
@@ -59,14 +61,21 @@ class Artifacts:
         interactive: bool = False,
         commit: str = "",
         path: str = "",
+        folder: Path | None = None,
     ) -> Iterator[list[tuple[str, Deposit]]]:
         """Step (1) of a deposit on `owner` (ADR 0060, D8), to be entered with the lock released: `files`, or the link `url` (its line
         named `title`, by default the address), checked as the form of `type` says, and each file copied into the owner's media. It
         yields what to write, each deposit with the name it is deposited with, one token for them all: the owner writes its lines and
         `add`s their rows in its transaction, inside the block. Anything raised in the block drops the files copied. Captures are tied to
         the commit their manifest declares (never read: ADR 0018). A server (ADR 0097) is deposited with no file and no address, only a
-        `commit` and an optional `path`; no other form takes either."""
+        `commit` and an optional `path`; captures take a `commit` too, the one their depositor read (ADR 0099), no other form takes either.
+        `folder`, instead of `files`: what the form takes of a folder a recipe wrote (captures: its one manifest and the images it names;
+        a file: each file at its top; the rest is left aside), a form that cannot take one refuses it."""
         ref = _ref(owner)
+        if folder is not None:
+            if files:
+                raise invalid("ARTIFACT", f"« {type.label} » : un dossier ou des fichiers, pas les deux")
+            files = _from_folder(type, folder)
         token = uuid4().hex[:8]
         if type.form == "server":
             if files or url.strip() or title.strip():
@@ -74,7 +83,7 @@ class Artifacts:
             sha, page = served(commit, path)
             yield [(checked_title(title) or type.label, Deposit(type.id, "", set=token, interactive=interactive, commit=sha, path=page))]
             return
-        if commit or path:
+        if path or (commit and type.form != "captures"):
             raise invalid("ARTIFACT", f"« {type.label} » ne se dépose pas avec un commit ou un chemin : cela ne vaut que pour un serveur")
         if type.form == "link":
             if files:
@@ -86,7 +95,7 @@ class Artifacts:
             raise invalid("ARTIFACT", f"« {type.label} » se dépose comme un fichier, pas comme une adresse")
         if not files:
             raise invalid("FILE", "aucun fichier à déposer")
-        found, sha = _checked(type, files)
+        found, sha = _checked(type, files, commit)
         kept: list[str] = []
         try:
             for f, *_ in found:
@@ -157,8 +166,25 @@ def _ref(owner: str) -> str:
     return owner.partition(":")[2]
 
 
+def _from_folder(t: ArtifactType, folder: Path) -> list[Path]:
+    """The files of a deposit that a form takes of `folder`, written by a recipe: for captures its one top-level manifest and the images
+    it names, for a file each top-level file; everything else is left aside, never refused (an e2e writes more than it declares)."""
+    if t.form not in ("captures", "file"):
+        raise invalid("ARTIFACT", f"« {t.label} » ne prend pas un dossier : cela ne vaut que pour des captures ou un fichier")
+    if not folder.is_dir():
+        raise not_found("FILE", f"pas de dossier {folder}")
+    top = sorted(f for f in folder.iterdir() if f.is_file())
+    if t.form == "file":
+        return top
+    toml = [f for f in top if f.suffix == ".toml"]
+    if len(toml) != 1:
+        raise invalid("MANIFEST", f"{t.label} : le dossier a un seul fichier TOML de premier niveau, le manifeste ([[shots]])")
+    named = set(named_files(_text(toml[0])))
+    return [toml[0], *(f for f in top if f.name in named)]
+
+
 def _checked(
-    t: ArtifactType, files: Sequence[Path]
+    t: ArtifactType, files: Sequence[Path], commit: str = ""
 ) -> tuple[list[tuple[Path, tuple[Question, ...], Shot | None, tuple[Node, ...], tuple[str, ...]]], str]:
     """The files of a deposit checked by the form of `t`, each with what its form reads from it (a questionnaire's questions, a
     capture's shot, a dag's boxes and the boxes it drops), and the commit captures declare; a mistake is refused. Captures drop their
@@ -166,8 +192,8 @@ def _checked(
     for f in files:
         diagram(f.name, _size(f))
     if t.form == "captures":
-        shots, commit = _captures(t, files)
-        return [(f, (), s, (), ()) for f, s in shots.items()], commit  # in the manifest's order: the flow's, not the command line's
+        shots, sha = _captures(t, files, commit)
+        return [(f, (), s, (), ()) for f, s in shots.items()], sha  # in the manifest's order: the flow's, not the command line's
     if t.form == "dag":
         if len(files) != 1:
             raise invalid("DAG", f"{t.label} : un DAG est un seul fichier TOML, toujours entier")
@@ -181,9 +207,10 @@ def _checked(
     return [(f, q, None, (), ()) for f, q in zip(files, asked, strict=True)], ""
 
 
-def _captures(t: ArtifactType, files: Sequence[Path]) -> tuple[dict[Path, Shot], str]:
+def _captures(t: ArtifactType, files: Sequence[Path], given: str = "") -> tuple[dict[Path, Shot], str]:
     """A deposit of captures is its manifest (one TOML, `[[shots]]`) and the images it describes, each checked to be an image, and the
-    commit they were taken at, as the manifest declares it (`commit`: declared, never read; none, each deposit is its own version). A
+    commit they were taken at: declared, or read by Debussy (`given`, which a manifest that says its own must match, the one a prefix of
+    the other, else refused `COMMIT`; none at all, each deposit is its own version). A
     capture with no `ref` is told its own: `origin/HEAD` for a before, the short commit for an
     after."""
     names = [f.name for f in files]
@@ -193,6 +220,8 @@ def _captures(t: ArtifactType, files: Sequence[Path]) -> tuple[dict[Path, Shot],
     if len(toml) != 1:
         raise invalid("MANIFEST", f"{t.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
     commit, found = manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+    if given:
+        commit = commit_read(given, commit)
     found = tuple(
         (n, replace(s, config=s.config or t.reference)) for n, s in found
     )  # a capture that names no config is taken in the reference

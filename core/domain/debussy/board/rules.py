@@ -128,6 +128,7 @@ class Rules:
     cards: Posts
     routines: list[RoutineView] = field(default_factory=list)
     steward: bool = True
+    recipes: dict[str, str] = field(default_factory=dict)  # its recipes' labels by id (ADR 0099), which a card shows on what a recipe made
 
     @classmethod
     def of(cls, board: str, x: definition.Definition, archive: Archive | None = None) -> Rules:
@@ -138,6 +139,7 @@ class Rules:
             cards=Posts(board, x, x.cards, archive=archive),
             routines=[RoutineView.of(y) for y in x.routines],
             steward=x.steward is not None,
+            recipes={r.id: r.label for r in x.recipes},
         )
 
 

@@ -22,6 +22,9 @@ const agentsOpen = ref(false);
     <p v-if="!here" class="board-none"><NuxtLink :to="boardConfigPath(board.id)" class="board-link" data-test="board-definition-link">{{ t('board.rail.see') }}</NuxtLink></p>
     <BaseFacts :facts="facts" data-test="board-facts" />
   </BaseFold>
+  <BaseFold v-if="board.recipes.length" name="board-rail-recipes" :title="t('board.rail.recipes')" icon="i-lucide-scroll-text" :count="board.recipes.length">
+    <BoardRecipes :recipes="board.recipes" />
+  </BaseFold>
   <BaseFold v-if="here && holders.length" v-model:open="agentsOpen" name="board-rail-posts" :title="t('board.rail.posts')" icon="i-lucide-briefcase" :count="holders.length">
     <ul class="board-agents" data-test="board-agents">
       <li v-for="r in holders" :key="r.agent">

@@ -12,6 +12,7 @@ from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, NODE_QUESTIONS_MAX, NO
 from debussy.board import grammar
 from debussy.board.definition import (
     Definition,
+    Recipe,
 )
 from debussy.board.grammar import starter
 from debussy.board.model import (
@@ -150,9 +151,10 @@ def workflow(id: str, d: Definition) -> str:
     return "\n".join(_described(id, d))
 
 
-def card_type(t: CardType) -> str:
-    """A card type for a session: what its cards carry (artifacts, decisions) and what their journal takes."""
-    return "\n".join(_typed(t))
+def card_type(t: CardType, recipes: tuple[Recipe, ...] = ()) -> str:
+    """A card type for a session: what its cards carry (artifacts, decisions) and what their journal takes; `recipes`, the board's, say
+    the command of each artifact that cites one."""
+    return "\n".join(_typed(t, recipes))
 
 
 def stage(id: str, d: Definition, state: str) -> str:
@@ -247,7 +249,7 @@ def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
 _FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)", "dag": " (un DAG)"}
 
 
-def _typed(t: CardType) -> list[str]:
+def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
     """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions
     and their options, its journal's kinds and who writes them."""
     lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
@@ -269,6 +271,14 @@ def _typed(t: CardType) -> list[str]:
             lines.append(f"- `{a.id}` {a.label}" + shown.get(a.form, "") + suspends.get(a.interactive, ""))
             if a.description:
                 lines.append("  " + a.description.replace("\n", "\n  "))
+            if r := next((r for r in recipes if r.id == a.recipe), None):
+                where = f", dans `{r.cwd}`" if r.cwd else ""
+                lines.append(f"  Recette `{r.id}` « {r.label} » : `{' '.join(r.argv)}`{where}")
+            if r and a.form in ("captures", "file"):
+                lines.append(
+                    "  Produit par sa recette : Debussy la lance quand tu la demandes et dépose ce qu'elle écrit dans `{out}`, au commit qu'il lit ;"
+                    " il ne se dépose pas à la main, et ton manifeste ne dit pas de commit."
+                )
             if a.skill:
                 lines.append(f"  Recette : charge le skill `{a.skill}` avant de le produire et de le déposer ; il sait comment.")
         if any(a.form == "questionnaire" for a in t.artifacts):

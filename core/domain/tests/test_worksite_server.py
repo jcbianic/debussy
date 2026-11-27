@@ -398,3 +398,29 @@ def test_a_server_on_the_loopback_is_up_and_checked_at_most_once_a_minute(sites,
     sites.server("12", "app")
     assert json.loads(path.read_text())["checked"] == checked  # not again within the minute
     sites.stop("12")
+
+
+# ---- the delay a launch is given (`ready` of a recipe, ADR 0099)
+
+
+def test_a_server_given_more_time_is_still_starting_past_the_default_and_fails_past_its_own(tmp_path):
+    sites = Worksites(tmp_path / "sites", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, within=0.3)
+    sites.serve("12", "app", ("sleep", "60"), where(tmp_path), within=30)
+    time.sleep(0.8)  # the default of 0.3 s is long over
+    assert sites.server("12", "app").state == "starting"
+    rewrite(tmp_path, "12", "app", started=time.time() - 31)
+    s = wait_until(sites, "12", "app", ("failed",))
+    assert (s.state, s.why) == ("failed", "timeout")
+
+
+def test_a_record_written_before_within_reads_with_the_default():
+    old = record()
+    assert old.within == 0.0
+    assert m.judge(old, alive=True, rc=None, answers=False, now=NOW + 5, within=4)[0].why == "timeout"
+
+
+def test_a_server_shows_the_delay_it_was_launched_with(sites, tmp_path):
+    assert sites.serve("12", "long", HTTP, where(tmp_path), within=180).within == 180
+    assert sites.server("12", "long").within == 180
+    assert sites.serve("12", "plain", HTTP, where(tmp_path)).within == 60
+    assert sites.server("12", "plain").within == 60

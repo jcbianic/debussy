@@ -156,6 +156,8 @@ class Words:
     ends: Mapping[str, str] = field(default_factory=dict)  # how a card ends at each state that ends one
     director_asks: frozenset[str] = frozenset()  # the kinds of line the Director may answer: a line of one waits on him until answered
 
+    recipes: Mapping[str, str] = field(default_factory=dict)  # the board's recipes now, id to label
+
     @property
     def artifacts(self) -> dict[str, str]:
         return {t.id: t.label for t in self.types}
@@ -164,10 +166,11 @@ class Words:
 # ---------------------------------------------------------------------------------------------------------------- the lines
 
 
-def deposit(card: int, at: str, actor: Caller, name: str, type: str, state: str) -> Entry:
+def deposit(card: int, at: str, actor: Caller, name: str, type: str, state: str, made: Mapping[str, str] = {}) -> Entry:
     """The line of a file or a link deposited on a card as an artifact, the event (ADR 0060, D1): `name`, the name it was deposited with
-    (a link's title), and its type, which the board folds; what it holds is its row in the module Artefact's table, at its place."""
-    return Entry(owner(card), at, actor, "artifact", name, data={"type": type}, state=state)
+    (a link's title), and its type, which the board folds; what it holds is its row in the module Artefact's table, at its place. `made`: when a recipe produced it
+    (ADR 0099), its `recipe`, `job` and `commit`."""
+    return Entry(owner(card), at, actor, "artifact", name, data={"type": type, **made}, state=state)
 
 
 def attached(files: Sequence[str]) -> dict[str, str]:
@@ -552,7 +555,7 @@ def facts(
     answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
     line answers which, and what suspends a verdict, from what its deposits hold (`held`, their rows by place)."""
     found = list(lines)
-    deposits, decisions, demands = fold(found)
+    deposits, decisions, demands, tested = fold(found)
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
     at, open_ = _interactive(found, held, deposits)
     return Facts(
@@ -565,19 +568,20 @@ def facts(
         interactive_at=at,
         unresolved=open_,
         children=children,
+        tested=tested,
     )
 
 
 def awaits(
     lines: Sequence[Entry], held: Mapping[int, Artifact], type: str, judge: Callable[[Facts], Sequence[str]]
 ) -> list[tuple[str, ...]]:
-    """After each line, what `judge` says of the card's facts as of that line, re-judged only at a `state`, `artifact` or `decision`
+    """After each line, what `judge` says of the card's facts as of that line, re-judged only at a `state`, `artifact`, `decision` or `measured`
     line, the others keeping the last answer. The journal is replayed once, the facts kept up to date line by line: the same answers
     as `facts` on each prefix, without its cost growing with the square of the journal."""
     found: list[tuple[str, ...]] = []
     now: tuple[str, ...] = ()
     state = ""
-    deposits, decisions, demands = fold(())
+    deposits, decisions, demands, tested = fold(())
     placed: list[Line] = []
     seen: list[Entry] = []
     at = 0  # the place of the last interactive deposit or answer so far
@@ -585,15 +589,16 @@ def awaits(
         seen.append(e)
         state = e.text if e.kind == "state" else state
         if e.id is not None:
-            if e.kind in ("artifact", "decision", "demand"):  # the only kinds `fold` reads: no fold for the others
-                d, c, m = fold((e,))
+            if e.kind in ("artifact", "decision", "demand", "measured"):  # the only kinds `fold` reads: no fold for the others
+                d, c, m, t = fold((e,))
+                tested = t or tested
                 deposits.update(d)
                 decisions.update(c)
                 demands.update(m)
             placed.append(Line(e.id, e.kind, answered(e)))
             if e.kind in ("reply", PROTOTYPE_ANSWER) or (e.kind == "artifact" and (a := held.get(e.id)) and a.deposit.interactive):
                 at = max(at, e.id)
-        if e.kind in ("state", "artifact", "decision"):
+        if e.kind in ("state", "artifact", "decision", "measured"):
             open_: tuple[str, ...] = ()
             if any((a := held.get(n)) is not None and a.deposit.interactive for n in deposits.values()):
                 open_ = _interactive(seen, held, deposits)[1]
@@ -608,6 +613,7 @@ def awaits(
                         lines=tuple(placed),
                         interactive_at=at,
                         unresolved=open_,
+                        tested=tested,
                     )
                 )
             )
@@ -658,6 +664,9 @@ class Notes:
     follow: Mapping[int, Mapping[str, tuple[Sequence[CommentView], str, int]]] = field(
         default_factory=dict
     )  # each of those boxes: its comments, how far its last send went, the version that took it
+    made: Mapping[int, Mapping[str, str]] = field(
+        default_factory=dict
+    )  # what the line of a deposit a recipe made says: recipe, job, commit
 
 
 def _mark(data: Mapping[str, str]) -> Mark | None:
@@ -702,7 +711,8 @@ def _notes(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[
             if e.data.get("box") and place in held:
                 boxed.setdefault((held[place].deposit.type, e.data["box"]), []).append(said)
     sends = [(e.id, r.artifact, r.question) for e in found if e.kind == "reply" and e.id is not None and (r := replied(e))]
-    return Notes(_replies(found, held, names), comments, _states(found, held, names), boxes.follow(held, sends, boxed, working))
+    made = {e.id: e.data for e in found if e.kind == "artifact" and e.id is not None and e.id in held and e.data.get("recipe")}
+    return Notes(_replies(found, held, names), comments, _states(found, held, names), boxes.follow(held, sends, boxed, working), made)
 
 
 def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes) -> ArtifactView:
@@ -715,6 +725,8 @@ def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes)
         notes.comments.get(a.place, []),
         notes.states.get(a.place),
         notes.follow.get(a.place),
+        notes.made.get(a.place),
+        words.recipes.get(notes.made.get(a.place, {}).get("recipe", ""), ""),
     )
 
 

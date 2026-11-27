@@ -6,6 +6,7 @@ import pytest
 from debussy.card import Answer, Decide, NewCard, Write
 from debussy.card import journal as j
 from debussy.cycle import Facts
+from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 
 BOARD = """
@@ -54,6 +55,10 @@ id = "framing"
 [[states]]
 id = "build"
 when = { decision = "framing" }
+
+[[states]]
+id = "validation"
+when = { tested = true }
 """
 
 QUESTIONS = """
@@ -100,7 +105,7 @@ def same(w):
     old, judged, now, state = [], [], (), ""
     for i, e in enumerate(journal):
         state = e.text if e.kind == "state" else state
-        if e.kind in ("state", "artifact", "decision"):
+        if e.kind in ("state", "artifact", "decision", "measured"):
             judged.append(f := j.facts(state, journal[: i + 1], held, "work"))
             now = tuple(x.label for x in cycles.awaited(f))
         old.append(now)
@@ -161,3 +166,11 @@ def test_a_decision_followed_by_its_pieces_deposited_again(card, tmp_path):
 def test_a_card_with_no_board_awaits_nothing_at_any_line(world):
     world.cards.create(NewCard(title="Libre"))
     assert not [r for p in world.cards.timeline("1").phases for r in p.rows if r.kind == "wait"]
+
+
+def test_a_clean_measure_is_judged_where_it_falls_and_a_dirty_one_is_not_counted(card, tmp_path):
+    put(card, "framing", tmp_path)
+    for dirty in ("1", "", "1"):
+        with card.cards._store.transaction():
+            card.journal.write(Entry("card:1", "2026-11-26T10:00:00Z", HANDLER, "measured", "m", data={"dirty": dirty}, state="framing"))
+        same(card)

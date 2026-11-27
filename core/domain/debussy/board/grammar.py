@@ -107,12 +107,26 @@ whose grammar is this module's:
                                         # a capture that names no config is taken in it, and the console opens on it, the others apart
 
     # A server (form = "server", ADR 0097) is "ready to look at, at this commit": the agent deposits a commit (and a path), the Director
-    # launches the dev server on the card's worktree from the page of the artifact, looks at it in a tab, stops it. Three keys, its own:
-    # run = "pnpm dev --port {port} --host 127.0.0.1"   # required: the command, split like a [[test]]'s and run WITHOUT a shell; `{port}` is
-    #                                                   # the port Debussy asks of the OS (also in PORT): listen on 127.0.0.1:{port}
-    # cwd = "web"                                       # optional: a folder of the repository, relative to its root, never above it
-    # repository = "api"                                # optional: the id of one of the board's [[repositories]] (default: the default one)
-    # `run`, `cwd` and `repository` are refused on any other form.
+    # launches the dev server on the card's worktree from the page of the artifact, looks at it in a tab, stops it. It cites a recipe
+    # of the board (ADR 0099), which says what runs:
+    # recipe = "apercu"                                 # required: the id of a [[recipes]] table; its command, folder, repository and delay
+    # `recipe` is refused on any other form but captures and file, and combined with `run`, `cwd` or `repository`. Those three keys,
+    # written on the server itself, are the former form: still read for a version, and said (`Former`).
+    # A captures or a file cites a recipe too, which produces its files: `{out}` in its command, a word or inside one, is the folder it
+    # leaves them in (ADR 0099); a recipe a server cites has none, and one cited by both is refused. Its `skill` becomes the type's, and
+    # the type then declares none of its own.
+
+    [[recipes]]                         # optional: the commands the board names once, which its artifact types cite (ADR 0099); each is cited
+    id = "apercu"                       # a word
+    label = "Aperçu de la console"      # optional (default: the id)
+    run = "pnpm dev --port {port} --host 127.0.0.1"
+                                        # required: the command, split like a [[test]]'s and run WITHOUT a shell; `{port}` is the port
+                                        # Debussy asks of the OS (also in PORT): listen on 127.0.0.1:{port}
+    cwd = "web"                         # optional: a folder of the repository, relative to its root, never above it
+    repository = "api"                  # optional: the id of one of the board's [[repositories]] (default: the default one)
+    ready = "3m"                        # optional: how long a server has to answer on its port, 1m to 30m (default: 60 s); refused when
+                                        # no server cites the recipe
+    skill = "demo"                      # optional: the name of the skill that knows the recipe, the `skill` of the types that cite it
 
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
@@ -213,14 +227,14 @@ Task Steward or a Handler; checked when the file is checked, edited or adopted, 
 (`parse(text, agents=...)`). A post has one agent: every assignment it gives is that agent's (ADR 0042, D3, D4, amended); a list of
 agents or a table of weights is refused.
 
-A condition (`when`) is one of four forms, the first two naming what at least one card type declares, and
+A condition (`when`) is one of five forms, the first two naming what at least one card type declares, and
 concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
 deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
 the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's handler
 reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
 required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
 conditions, never replaces them (ADR 0044). `{ children = "ended" }` holds when each sub-card of the card, those not archived, is at an end
-state, whatever its outcome (ADR 0069, D7), and when the card has none; no other value is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
+state, whatever its outcome (ADR 0069, D7), and when the card has none; no other value is read. `{ tested = true }` holds when the card's tree was measured clean (`debussy test`, every step passed) after the card entered its state (card 187, T4); nothing else is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
 only): without it, nothing is asked there; with it, the state applies the demands, `{ demanded = true }` being added to its `when` if it is not there (ADR 0044, D4).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
@@ -243,6 +257,7 @@ from debussy.board import poste
 from debussy.board.definition import (
     Definition,
     Preset,
+    Recipe,
     Repository,
     Routine,
     TestStep,
@@ -306,6 +321,7 @@ from debussy.cycle import (
     Sort,
     State,
     Targets,
+    Tested,
     Watch,
 )
 from debussy.kernel.errors import DomainError, invalid
@@ -551,7 +567,11 @@ label = "Carte"
 """
 
 
-SERVER_KEYS = ("run", "cwd", "repository")  # an artifact's keys that only the form `server` takes (ADR 0097)
+FLAT_KEYS = ("run", "cwd", "repository")  # a server's former keys (ADR 0097), now its recipe's (ADR 0099)
+SERVER_KEYS = (*FLAT_KEYS, "recipe")  # an artifact's keys that only the form `server` takes
+RECIPE_KEYS = {"id", "label", "run", "cwd", "repository", "ready", "skill"}
+RECIPE_FORMS = ("server", "captures", "file")  # the forms that cite a recipe: the first launches it, the others give it `{out}`
+READY_MAX = 30  # minutes: the longest a recipe's server may take to answer
 
 
 class _Reader:
@@ -562,6 +582,11 @@ class _Reader:
         self.state_ids: set[str] = set()
         self.artifact_ids: set[str] = set()
         self.repository_ids: set[str] = set()  # the ids of the board's `[[repositories]]`, read before its types
+        self.recipes: dict[
+            str, tuple[int, Recipe]
+        ] = {}  # the board's `[[recipes]]` by id, each with its place in the file, read before its types
+        self.cited: set[str] = set()  # the recipes its artifact types have cited
+        self.served: set[str] = set()  # those of them that a `server` cites: the only ones with a delay to answer in
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
         self.decision_ids: set[str] = set()
         self.paths: dict[str, tuple[Any, Any, str]] = {}  # a type's raw `states` and `from`, and its place, read once the states are
@@ -587,7 +612,21 @@ class _Reader:
         self.keys(
             data,
             "",
-            {"board", "states", "columns", "types", "activity", "routines", "presets", "watch", "split", "targets", "test", "repositories"},
+            {
+                "board",
+                "states",
+                "columns",
+                "types",
+                "activity",
+                "routines",
+                "presets",
+                "watch",
+                "split",
+                "targets",
+                "test",
+                "repositories",
+                "recipes",
+            },
         )
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
@@ -609,7 +648,16 @@ class _Reader:
         if not isinstance(is_self, bool):
             raise self.bad("board.self", f"true ou false, pas {is_self!r}")
         self.repository_ids = {r.id for r in repositories}
+        recipes = self.read_recipes(data.get("recipes", []))
         cards = self.cycle(name, data)
+        if late := [i for i, r in enumerate(recipes) if r.ready and r.id not in self.served]:
+            raise self.bad(
+                f"recipes[{late[0]}].ready", "ready est le délai d'un serveur pour répondre : aucun server ne cite cette recette"
+            )
+        if unused := [i for i, r in enumerate(recipes) if r.id not in self.cited]:
+            raise self.bad(
+                f"recipes[{unused[0]}]", f"la recette {recipes[unused[0]].id!r} n'est citée par aucun type d'artefact (recipe = \"…\")"
+            )
         columns = self.columns(data.get("columns"), cards.states)
         board_steward = (
             None if head.get(steward) is False else self.post(head.get(steward, STEWARD_ROLE), f"board.{steward}", BOARD_STEWARD)
@@ -642,7 +690,40 @@ class _Reader:
             requests_for,
             recruits,
             targets,
+            recipes,
         )
+
+    def read_recipes(self, value: Any) -> tuple[Recipe, ...]:
+        """The board's `[[recipes]]` (ADR 0099): an id, a label, the command and where it runs, how long a server has to answer."""
+        found = []
+        for i, x in enumerate(self.tables(value, "recipes")):
+            at = f"recipes[{i}]"
+            self.keys(x, at, RECIPE_KEYS)
+            id = self.word(x.get("id"), f"{at}.id")
+            ready = self.minutes(x["ready"], f"{at}.ready", '"3m"', most=READY_MAX) * 60 if "ready" in x else 0
+            found.append(
+                Recipe(
+                    id,
+                    self.label(x.get("label"), id, f"{at}.label"),
+                    self.argv(x.get("run"), f"{at}.run", "une recette"),
+                    self.directory(x.get("cwd", ""), f"{at}.cwd"),
+                    self.known_repository(x.get("repository", ""), f"{at}.repository"),
+                    ready,
+                    self.word(x["skill"], f"{at}.skill") if "skill" in x else "",
+                )
+            )
+        self.unique([r.id for r in found], "recipes")
+        self.recipes = {r.id: (i, r) for i, r in enumerate(found)}
+        return tuple(found)
+
+    def known_repository(self, value: Any, at: str) -> str:
+        """The id of one of the board's `[[repositories]]` (empty: the default one)."""
+        repository = self.text(value, at)
+        if repository and repository not in self.repository_ids:
+            raise self.bad(
+                at, f"un dépôt du board ([[repositories]]), pas {repository!r} : {', '.join(sorted(self.repository_ids)) or 'aucun'}"
+            )
+        return repository
 
     def recruits(self, value: Any) -> tuple[str, ...]:
         """The agents `[board] recruits` lists: a list of words, none twice."""
@@ -932,7 +1013,8 @@ class _Reader:
         found = EVERY.fullmatch(value) if isinstance(value, str) else None
         minutes = int(found[1]) * EVERY_UNIT[found[2]] if found else 0
         if not 1 <= minutes <= most:
-            raise self.bad(at, f'une durée de 1m à {most // EVERY_UNIT["d"]}d ({example}, "2h", "1d"), pas {value!r}')
+            top = f"{most // EVERY_UNIT['d']}d" if most % EVERY_UNIT["d"] == 0 else f"{most}m"
+            raise self.bad(at, f'une durée de 1m à {top} ({example}, "2h", "1d"), pas {value!r}')
         return minutes
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
@@ -945,10 +1027,16 @@ class _Reader:
 
     def condition(self, value: Any, at: str) -> Condition:
         c = self.table(value, at)
-        if len(c) != 1 or not {"artifact", "decision", "demanded", "children"} & c.keys():
+        if len(c) != 1 or not {"artifact", "decision", "demanded", "children", "tested"} & c.keys():
             raise self.bad(
-                at, 'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true } ou { children = "ended" }'
+                at,
+                'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true } ou { children = "ended" }'
+                " ou { tested = true }",
             )
+        if "tested" in c:
+            if c["tested"] is not True:
+                raise self.bad(f"{at}.tested", "true : des tests verts, mesurés depuis l'entrée dans l'état")
+            return Tested()
         if "children" in c:
             if c["children"] != "ended":
                 raise self.bad(f"{at}.children", '"ended" : toutes les sous-cartes de la carte sont à un état de fin')
@@ -1234,15 +1322,19 @@ class _Reader:
         if axes and form != "captures":
             raise self.bad(f"{at}.axes", "des axes ne se déclarent que sur un artefact de forme captures")
         default = self.default(a["default"], axes, f"{at}.default") if "default" in a else ()
-        if form != "server" and (own := [k for k in SERVER_KEYS if k in a]):
+        if form != "server" and (own := [k for k in FLAT_KEYS if k in a]):
             raise self.bad(f"{at}.{own[0]}", f"{own[0]} ne se déclare que sur un artefact de forme server")
-        run = self.argv(a.get("run"), f"{at}.run", "un serveur") if form == "server" else ()
-        repository = self.text(a.get("repository", ""), f"{at}.repository") if form == "server" else ""
-        if repository and repository not in self.repository_ids:
-            raise self.bad(
-                f"{at}.repository",
-                f"un dépôt du board ([[repositories]]), pas {repository!r} : {', '.join(sorted(self.repository_ids)) or 'aucun'}",
-            )
+        if "recipe" in a and form not in RECIPE_FORMS:
+            raise self.bad(f"{at}.recipe", "une recette se cite depuis server, captures ou file")
+        if "recipe" in a and "skill" in a:
+            raise self.bad(f"{at}.skill", "une seule source : le skill de la recette")
+        run: tuple[str, ...] = ()
+        cwd, repository, ready, recipe = "", "", 0, ""
+        if form == "server":
+            run, cwd, repository, ready, recipe = self.server(a, at)
+        elif "recipe" in a:
+            run, cwd, repository, ready, recipe = self.cite(a, at, produces=True)
+        skill = self.word(a["skill"], f"{at}.skill") if "skill" in a else self.recipes[recipe][1].skill if recipe else ""
         return ArtifactType(
             id,
             self.label(a.get("label"), id, f"{at}.label"),
@@ -1253,11 +1345,43 @@ class _Reader:
             description=description,
             axes=axes,
             default=default,
-            skill=self.word(a["skill"], f"{at}.skill") if "skill" in a else "",
+            skill=skill,
             run=run,
-            cwd=self.directory(a.get("cwd", ""), f"{at}.cwd") if form == "server" else "",
+            cwd=cwd,
             repository=repository,
+            recipe=recipe,
+            ready=ready,
         )
+
+    def server(self, a: dict[str, Any], at: str) -> tuple[tuple[str, ...], str, str, int, str]:
+        """What a server artifact launches (ADR 0099): the command, folder, repository and delay of the recipe it cites, or, said one
+        version more, its own flat keys (`Former`). A recipe and a flat key at once are refused."""
+        if "recipe" not in a:
+            for key in (k for k in FLAT_KEYS if k in a):
+                self.former.append(Former(f"{at}.{key}", "recipe"))
+            repository = self.known_repository(a.get("repository", ""), f"{at}.repository")
+            return self.argv(a.get("run"), f"{at}.run", "un serveur"), self.directory(a.get("cwd", ""), f"{at}.cwd"), repository, 0, ""
+        if flat := [k for k in FLAT_KEYS if k in a]:
+            raise self.bad(f"{at}.{flat[0]}", f"{flat[0]} et recipe à la fois : la recette porte la commande, le dossier et le dépôt")
+        found = self.cite(a, at, produces=False)
+        self.served.add(found[4])
+        return found
+
+    def cite(self, a: dict[str, Any], at: str, produces: bool) -> tuple[tuple[str, ...], str, str, int, str]:
+        """The recipe an artifact cites, resolved. A recipe that produces files (cited by captures or a file) has `{out}` in its command, one
+        that a server launches has none: a recipe cited by both is refused where the second cites it."""
+        word = self.word(a["recipe"], f"{at}.recipe")
+        if word not in self.recipes:
+            raise self.bad(f"{at}.recipe", f"une recette du board ([[recipes]]), pas {word!r} : {', '.join(self.recipes) or 'aucune'}")
+        i, r = self.recipes[word]
+        if produces and not any("{out}" in w for w in r.argv):
+            raise self.bad(
+                f"recipes[{i}].run", "une recette citée par captures ou file dit où elle dépose ses fichiers : {out} dans sa commande"
+            )
+        if not produces and any("{out}" in w for w in r.argv):
+            raise self.bad(f"recipes[{i}].run", "{out} est le dossier d'une recette qui produit des fichiers : un serveur n'en dépose pas")
+        self.cited.add(word)
+        return r.argv, r.cwd, r.repository, r.ready, word
 
     def default(self, value: Any, axes: tuple[tuple[str, tuple[str, ...]], ...], at: str) -> tuple[tuple[str, str], ...]:
         """The config of reference of captures: a value of a declared axis, for some axes or all (the others take their first value)."""

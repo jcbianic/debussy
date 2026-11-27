@@ -1332,7 +1332,7 @@ class Boards:
                 known = ", ".join(y.id for y in x.cards.types) or "aucun"
                 raise not_found("TYPE", f"le board « {x.name} » n'a pas de type de carte {type.strip()!r} : {known}")
             t = found
-        return CardTypeText(board=id, type=t.id, text=prompts.card_type(t))
+        return CardTypeText(board=id, type=t.id, text=prompts.card_type(t, x.recipes))
 
     def issue_group(self, board: str, group: str = "") -> IssueSource:
         """One of the board's issue groups ("" its first) and the repository it reads on GitHub: what a card is armed from, which the Card

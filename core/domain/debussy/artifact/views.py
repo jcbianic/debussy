@@ -174,6 +174,9 @@ class ArtifactView(View):
     nodes: list[NodeView] = []  # a dag's boxes, by level then in the file's order; those of its last version only
     tally: dict[str, int] = {}  # a dag's boxes by state, every state counted; empty for the other forms
     pruned: bool = False  # its file was dropped by pruning (`Artifacts.prune`): its line stays, there is nothing to open
+    recipe: str = ""  # the recipe that produced it (ADR 0099), its id; empty for a deposit by hand
+    recipe_label: str = ""  # that recipe's label as its owner names it now, its id when it is gone
+    job: int = 0  # the job of the queue that ran the recipe; 0: none
 
     @classmethod
     def of(
@@ -185,12 +188,16 @@ class ArtifactView(View):
         comments: Sequence[CommentView],
         states: Mapping[str, NodeState] | None = None,
         follow: Mapping[str, tuple[Sequence[CommentView], str, int]] | None = None,
+        made: Mapping[str, str] | None = None,
+        recipe_label: str = "",
     ) -> ArtifactView:
         """`a` as its owner shows it: `label`, its type's; `answers`, the last answer to each of its questions (by question id);
         `comments`, those made on it; a question is asked as `applicable` says, given the options chosen in `answers`; `states`, what
         `dag_states` says of the boxes of a dag, which are shown by level and counted by state; `follow`, by box, the comments on it, its
-        progress and the version that took it."""
+        progress and the version that took it; `made`, what the line of a deposit made by a recipe says of it (`recipe`, `job`, `commit`),
+        and `recipe_label`, that recipe's label now."""
         d = a.deposit
+        made = made or {}
         questions = question_views(d.questions, answers)
         nodes = node_views(d.nodes, states, follow or {}) if states else []
         shot = d.shot or Shot("", "", "")
@@ -212,13 +219,16 @@ class ArtifactView(View):
             ref=shot.ref,
             description=shot.description,
             expect=shot.expect,
-            commit=d.commit,
+            commit=d.commit or made.get("commit", ""),
             commit_at=d.commit_at,
             path=d.path,
             comments=list(comments),
             nodes=nodes,
             tally={s: sum(n.state == s for n in nodes) for s in NODE_STATES} if nodes else {},
             pruned=bool(a.pruned),
+            recipe=made.get("recipe", ""),
+            recipe_label=(recipe_label or made.get("recipe", "")) if made.get("recipe") else "",
+            job=int(made.get("job") or 0),
         )
 
 

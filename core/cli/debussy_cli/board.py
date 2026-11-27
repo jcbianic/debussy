@@ -170,6 +170,13 @@ def board_text(b: BoardView) -> str:
     if b.migration:
         lines.append(migration_text(b.migration))
     lines += [former_text(f) for f in b.former]
+    for r in b.recipes:  # ADR 0099: its command, where it runs, its delay for a server, and the artifacts that cite it
+        where = f" ({r.repository + ':' if r.repository else ''}{r.cwd})" if r.cwd or r.repository else ""
+        ready = f", ready {every_text(r.ready // 60)}" if r.ready else ""
+        lines.append(
+            f"recipe {r.id} « {r.label} »: {' '.join(r.argv)}{where}{ready}; cited by "
+            + ", ".join(f"{u.type}/{u.artifact}" for u in r.cited_by)
+        )
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:

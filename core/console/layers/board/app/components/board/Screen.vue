@@ -3,7 +3,7 @@
 // types), a field for each of its repository slots (ADR 0093, D5 b: required, owner/name, labelled by its role; the button stays closed until each
 // is named so), the tree of what it depends on (`Dependencies`: each agent, skill and avatar with the instance's answer, and the grants of each agent to
 // pull; the button pulls the board and its N dependencies in one gesture, closed only by an unknown agent), what it grants as written (its
-// `[[test]]` steps, which run in the repository, and its routines, which open cards by themselves), then the file whole, which is what a pull
+// `[[test]]` steps, which run in the repository, the command of each `server` it declares, and its routines, which open cards by themselves), then the file whole, which is what a pull
 // writes. Presenter: the page pulls (it holds the word, the source and the version); the screen holds what is typed in the slots, and emits it.
 import type { BoardPreview } from "../../utils/boardLibrary";
 
@@ -51,6 +51,24 @@ const list = (items: readonly string[]) => (items.length ? items.join(", ") : t(
             </span>
           </template>
           <template v-else>{{ t("board.library.emptyList") }}</template>
+        </dd>
+        <dt>{{ t("board.library.recipes") }}</dt>
+        <dd>
+          <template v-if="screen.recipes.length">
+            <span v-for="r in screen.recipes" :key="r.id" class="template-screen__item template-screen__item--line" data-test="screen-recipe">
+              <span class="mono">{{ r.id }} : {{ r.argv.join(" ") }}</span><template v-if="r.cwd"> · {{ t("board.library.cwd", { cwd: r.cwd }) }}</template><template v-if="r.repository"> · {{ r.repository }}</template><template v-if="r.ready"> · {{ t("board.library.recipeReady", { n: r.ready }) }}</template> · {{ t("board.library.recipeCitedBy", { by: r.cited_by.map((u) => `${u.type}/${u.artifact}`).join(", ") }) }}
+            </span>
+          </template>
+          <template v-else>{{ t("board.library.emptyList") }}</template>
+        </dd>
+        <dt>{{ t("board.library.servers") }}</dt>
+        <dd>
+          <template v-if="screen.servers.length">
+            <span v-for="v in screen.servers" :key="`${v.type}/${v.artifact}`" class="template-screen__item template-screen__item--line" data-test="screen-server">
+              <span class="mono">{{ v.type }}/{{ v.artifact }} : {{ v.argv.join(" ") }}</span><template v-if="v.cwd"> · {{ t("board.library.cwd", { cwd: v.cwd }) }}</template><template v-if="v.repository"> · {{ v.repository }}</template>
+            </span>
+          </template>
+          <template v-else>{{ t("board.library.noServer") }}</template>
         </dd>
         <dt>{{ t("board.library.routines") }}</dt>
         <dd>

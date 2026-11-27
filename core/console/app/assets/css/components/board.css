@@ -89,6 +89,10 @@
 .board-types__row small { color: var(--sk-ink2); font-size: 12px; }
 .board-types__row > span { text-align: right; overflow-wrap: anywhere; }
 .board-types [data-miss] { color: var(--sk-warn); font-weight: 700; }
+.board-recipes { display: flex; flex-direction: column; gap: 12px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 13px; }
+.board-recipes li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.board-recipes__run { display: block; font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.board-recipes small { color: var(--sk-ink2); font-size: 12px; }
 .board-none { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 
 /* BoardJournalState: which lines of the board's journal its rail shows, all of its cards' or those written at one of its states. */

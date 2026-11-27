@@ -2,12 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, readdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
-import { cleanEnv, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
+import { cleanEnv, demoShot, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -86,3 +86,44 @@ for (const [signal, status] of [["SIGTERM", 143], ["SIGINT", 130], ["SIGHUP", 12
     assert.deepEqual(await killed(signal), { status, sig: null, folderLeft: false, runs: 1 });
   });
 }
+
+// A page whose `screenshot` writes a one-byte file at the path it is given.
+const shooter = () => ({ screenshot: async ({ path }) => writeFileSync(path, "x") });
+
+async function withShots(value, run) {
+  const dir = mkdtempSync(join(tmpdir(), "demoshot-"));
+  const before = process.env.E2E_SHOTS;
+  if (value === undefined) delete process.env.E2E_SHOTS; else process.env.E2E_SHOTS = value === "dir" ? dir : value;
+  try { return await run(dir); } finally {
+    if (before === undefined) delete process.env.E2E_SHOTS; else process.env.E2E_SHOTS = before;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("demoShot writes nothing without E2E_SHOTS", async () => {
+  await withShots(undefined, async (dir) => {
+    await demoShot(shooter(), { key: "boards", side: "after", description: "d" });
+    assert.deepEqual(readdirSync(dir), []);
+  });
+});
+
+test("demoShot writes the image and one [[shots]] entry per call, in order", async () => {
+  await withShots("dir", async (dir) => {
+    await demoShot(shooter(), { key: "boards", side: "after", description: "The boards", expect: "a list", config: "dark" });
+    await demoShot(shooter(), { key: "card", side: "after", description: "A card" });
+    assert.deepEqual(readdirSync(dir).sort(), ["boards-after-dark.png", "card-after.png", "manifeste.toml"]);
+    const manifest = readFileSync(join(dir, "manifeste.toml"), "utf8");
+    assert.deepEqual(manifest.match(/^\[\[shots\]\]$/gm), ["[[shots]]", "[[shots]]"]);
+    assert.match(manifest, /file = "boards-after-dark\.png"\nkey = "boards"\nside = "after"\ndescription = "The boards"\nexpect = "a list"\nconfig = "dark"\n/);
+    assert.match(manifest, /file = "card-after\.png"\nkey = "card"\nside = "after"\ndescription = "A card"\n(?!expect|config)/);
+  });
+});
+
+test("a description with a quote and a backslash is escaped, and no entry carries a commit", async () => {
+  await withShots("dir", async (dir) => {
+    await demoShot(shooter(), { key: "k", side: "after", description: 'say "hi" in C:\\dir' });
+    const manifest = readFileSync(join(dir, "manifeste.toml"), "utf8");
+    assert.match(manifest, /description = "say \\"hi\\" in C:\\\\dir"/);
+    assert.doesNotMatch(manifest, /commit/);
+  });
+});

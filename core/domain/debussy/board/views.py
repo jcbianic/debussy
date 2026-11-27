@@ -205,6 +205,59 @@ class TestStepView(View):
         return cls(id=s.id, argv=list(s.argv), cwd=s.cwd, heavy=s.heavy)
 
 
+class ServerRunView(View):
+    """The command a type's artifact of the form `server` launches without a recipe (ADR 0097, the former form), as the file writes it: `argv`, run without a shell in
+    `cwd` of the work folder of `repository` (empty: the default one)."""
+
+    type: str
+    artifact: str
+    label: str
+    argv: list[str]
+    cwd: str = ""
+    repository: str = ""
+
+
+class RecipeUse(View):
+    """Where a recipe is cited (ADR 0099): the card type and the artifact type of it that name it, each with its label."""
+
+    type: str
+    type_label: str
+    artifact: str
+    artifact_label: str
+
+
+class RecipeView(View):
+    """A recipe the board names (ADR 0099): `argv`, run without a shell in `cwd` of the work folder of `repository` (empty: the default
+    one), the seconds a server it launches has to answer (`ready`, 0: the default), and the artifact types that cite it, in the file's order."""
+
+    id: str
+    label: str
+    argv: list[str]
+    cwd: str = ""
+    repository: str = ""
+    ready: int = 0
+    skill: str = ""
+    cited_by: list[RecipeUse] = []
+
+    @classmethod
+    def of(cls, r: definition.Recipe, x: definition.Definition) -> RecipeView:
+        return cls(
+            id=r.id,
+            label=r.label,
+            argv=list(r.argv),
+            cwd=r.cwd,
+            repository=r.repository,
+            ready=r.ready,
+            skill=r.skill,
+            cited_by=[
+                RecipeUse(type=t.id, type_label=t.label, artifact=a.id, artifact_label=a.label)
+                for t in x.cards.types
+                for a in t.artifacts
+                if a.recipe == r.id
+            ],
+        )
+
+
 class WatchView(View):
     """The board's watch (ADR 0046): the post of its task stewards, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
     card must have stood still, unexplained, to be told to one, and the times (`tries`) it is, for one entry in a state, before the
@@ -316,6 +369,7 @@ class BoardView(View):
     steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
+    recipes: list[RecipeView] = []  # the commands it names, each with the types that cite it, in its file's order (ADR 0099)
     watch: WatchView | None = None  # its task stewards (ADR 0046); None: it has none
     repositories: list[
         RepositoryView
@@ -423,6 +477,7 @@ class BoardView(View):
             steward=PostView.of(x.steward) if x.steward else None,
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
+            recipes=[RecipeView.of(r, x) for r in x.recipes],
             presets=[PresetView.of(p) for p in x.presets],
             preset=last.id if last else "",
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
@@ -771,7 +826,7 @@ class BoardPreview(View):
     """The screen of trust of a board a library offers, written nowhere: its file whole (`text`) at `version`, its grammar read (name,
     states, types), each post's answer, the tree of what it depends on (`dependencies`: its agents, then their skills, then their
     avatars, each once), its repository `slots`, which the pull asks to name, and what it grants, as written: its `[[test]]` steps and
-    its routines."""
+    its routines and the command of each of its `servers`."""
 
     word: str
     source: str
@@ -783,5 +838,7 @@ class BoardPreview(View):
     posts: list[PostAnswer]
     tests: list[TestStepView]
     routines: list[RoutineView]
+    recipes: list[RecipeView] = []
+    servers: list[ServerRunView] = []
     dependencies: list[Dependency] = []
     slots: list[RepositorySlot] = []

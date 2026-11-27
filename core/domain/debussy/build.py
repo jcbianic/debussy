@@ -237,6 +237,7 @@ def _job(j: queue.JobView) -> card.Job:
         j.ending,
         j.returncode,
         j.detached,
+        j.cwd,
     )
 
 

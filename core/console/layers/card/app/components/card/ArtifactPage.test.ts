@@ -211,3 +211,11 @@ test("« Citer » opens the comment on the whole with the quotation, to send the
   const field = find("[data-test=whole-composer] textarea") as HTMLTextAreaElement;
   assert.equal(field.value, "Le serveur ne démarre pas (exit 2) :\n    Error: no module\n    exit\n");
 });
+
+test("the provenance is drawn for an artifact a recipe made, and absent for one made by hand", async () => {
+  const by = { ...DEMO.versions[0]!.deposits[0]!, recipe: "parcours", recipe_label: "Parcours réel", job: 412, commit: "3f9c2e1" };
+  const made = await mount(ArtifactPage, { ...of(DEMO, 1), deposit: by });
+  assert.match(made.find("[data-test=artifact-recipe]")!.textContent!, /Parcours réel/);
+  const hand = await mount(ArtifactPage, of(DEMO, 1));
+  assert.equal(hand.find("[data-test=artifact-recipe]"), null);
+});

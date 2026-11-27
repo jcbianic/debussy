@@ -45,6 +45,46 @@ every = "1d"
 title = "Faire le point"
 """
 
+SERVING = (
+    FLOW.replace('name = "Flux"', 'name = "Serveurs"')
+    + """
+[[types.artifacts]]
+id = "app"
+label = "L'application"
+form = "server"
+recipe = "apercu"
+
+[[types]]
+id = "doc"
+label = "Document"
+handler = "archivist"
+
+[[types.artifacts]]
+id = "vitrine"
+label = "La vitrine"
+form = "server"
+recipe = "apercu"
+
+[[types.artifacts]]
+id = "site"
+label = "Le site"
+form = "server"
+run = "make serve"
+repository = "produit"
+
+[[repositories]]
+id = "produit"
+repository = "acme/produit"
+default = true
+
+[[recipes]]
+id = "apercu"
+label = "Aperçu de la console"
+run = "pnpm dev --port {port}"
+cwd = "web"
+ready = "3m"
+"""
+)
 NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('handler = "archivist"', 'handler = "reviewer"')
 GHOST = FLOW.replace('name = "Flux"', 'name = "Fantôme"').replace('handler = "archivist"', 'handler = "ghost"')
 BROKEN = '[board]\nname = "Cassé"\n'  # no state: the grammar refuses it
@@ -97,6 +137,7 @@ def remote(tmp_path):
         ("equipe", TEAM),
         ("ailleurs", FOREIGN),
         ("produit", SLOTTED),
+        ("serveurs", SERVING),
     ):
         (root / "boards" / f"{word}.toml").write_text(text)
     (root / "agents").mkdir()
@@ -148,7 +189,7 @@ def refusal(fn):
 
 def test_a_source_offers_its_boards_by_word_to_pull(lab):
     offered = lab.boards.offered()
-    assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux", "produit"]
+    assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux", "produit", "serveurs"]
     assert [(o.source, o.state, o.board, o.update) for o in offered if o.word == "flux"] == [("acme/boards", "to_pull", "", "")]
 
 
@@ -163,6 +204,17 @@ def test_the_preview_shows_the_grammar_the_posts_the_steps_and_the_routines_and_
     assert p.text == FLOW
     assert not lab.folder.is_dir() or not any(lab.folder.glob("*.toml"))
     assert not (lab.folder.parent / "library.toml").read_text().count("[[board]]")
+
+
+def test_the_screen_of_trust_lists_the_command_of_a_server_of_the_former_form(lab):
+    p = lab.boards.preview("serveurs", "acme/boards")
+    assert [(s.type, s.artifact, s.label, s.argv, s.cwd, s.repository) for s in p.servers] == [
+        ("doc", "site", "Le site", ["make", "serve"], "", "produit"),
+    ]  # the servers that cite a recipe are in `recipes`, so that no command shows twice
+
+
+def test_a_board_without_server_shows_no_server_on_its_screen(lab):
+    assert lab.boards.preview("flux", "acme/boards").servers == []
 
 
 def test_a_post_that_a_source_offers_is_to_pull_and_one_nobody_knows_is_unknown(lab):
@@ -467,3 +519,25 @@ def test_a_text_filled_that_no_longer_reads_is_refused_before_anything_is_writte
         lab.boards.pull("produit", DIRECTOR, "acme/boards", repositories={"produit": "acme/docs"})
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEFINITION") and "acme/docs est déclaré deux fois" in e.value.why
     assert written(lab) == before
+
+
+def test_the_screen_of_trust_lists_each_recipe_with_who_cites_it(lab):
+    p = lab.boards.preview("serveurs", "acme/boards")
+    [r] = p.recipes
+    assert (r.id, r.label, r.argv, r.cwd, r.repository, r.ready) == (
+        "apercu", "Aperçu de la console", ["pnpm", "dev", "--port", "{port}"], "web", "", 180,
+    )  # fmt: skip
+    assert [(u.type, u.type_label, u.artifact, u.artifact_label) for u in r.cited_by] == [
+        ("carte", "carte", "app", "L'application"),
+        ("doc", "Document", "vitrine", "La vitrine"),
+    ]
+
+
+def test_a_board_shows_its_recipes_in_its_files_order_with_the_types_that_cite_them(lab):
+    b = lab.define("recettes", SERVING.replace("Serveurs", "Recettes"))
+    assert [(r.id, [u.artifact for u in r.cited_by]) for r in b.recipes] == [("apercu", ["app", "vitrine"])]
+    assert lab.define("flux", FLOW).recipes == []
+
+
+def test_a_board_without_recipe_shows_none_on_its_screen(lab):
+    assert lab.boards.preview("flux", "acme/boards").recipes == []
