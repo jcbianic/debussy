@@ -1,7 +1,7 @@
 """runner: the seam between a session and the harness that runs it (ADR 0090, D2): the port and its types, nothing else.
 
 The port is `AgentRunner`, four verbs and one question; one adapter per harness, flat in this brick: `claude.ClaudeLocal` (Claude Code), `fake.FakeAgent`
-(the test double), the supervisor `_supervise.py` common to the real ones.
+(the test double), `local.py` and its supervisor `_supervise.py` common to the real ones.
 
   launch(l)          a new session of the harness, in its own process group
   send(session, l)   a new run of an existing session
