@@ -620,6 +620,10 @@ def test_in_the_work_debussy_finds_no_runtime(tmp_path):
     assert "DEBUSSY_RUNTIME" in e.value.why and "travail" in e.value.why
     named = Settings.from_env({"DEBUSSY_TOKEN": "t", "DEBUSSY_RUNTIME": str(tmp_path / "st")}, cwd=clone / "src")
     assert named.runtime == tmp_path / "st"
+    # a named instance with no named runtime is the same hole: it would resolve the real ledger by the instance's id
+    with pytest.raises(DomainError) as e:
+        Settings.from_env({"DEBUSSY_TOKEN": "t", "DEBUSSY_INSTANCE": str(clone)}, cwd=tmp_path)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "IN_THE_WORK")
     assert Settings.from_env({}, cwd=clone / "src").instance is not None  # outside a run, nothing changes
 
 

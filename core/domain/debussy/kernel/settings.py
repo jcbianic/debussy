@@ -8,8 +8,8 @@ DEBUSSY_INSTANCE  the instance's folder, its repository, which holds `debussy.to
 DEBUSSY_RUNTIME   the instance's state: the ledger (debussy.sqlite), the logs. Default: out of the instance's repository, so that no
                   agent working there reaches it by accident (ADR 0015), `$XDG_STATE_HOME/debussy/<id>` (`~/.local/state/debussy/<id>`);
                   without an instance, <home>/runtime, and installed without one, nothing: NOT_FOUND
-DEBUSSY_TOKEN     a run's token (ADR 0075, amended): the Debussy of a run's work, not told its runtime, finds none by the folder it
-                  runs in when that folder is under an instance (NOT_FOUND `IN_THE_WORK`); a checkout with no instance above it keeps its own
+DEBUSSY_TOKEN     a run's token (ADR 0075, amended): the Debussy of a run's work, not told its runtime (DEBUSSY_RUNTIME), finds none: not by the folder it
+                  runs in when that folder is under an instance, nor by a DEBUSSY_INSTANCE it names (NOT_FOUND `IN_THE_WORK`); a checkout with no instance above it keeps its own
 <instance>/.env.local   this machine's settings for the instance, git-ignored (`kernel.instance.read_local`): DEBUSSY_GATEWAY_PORT,
                   DEBUSSY_CONSOLE_PORT, DEBUSSY_CLAUDE_DIR, DEBUSSY_VIBE_DIR and DEBUSSY_VIBE; the shell's environment comes first, then this file, then
                   `debussy.toml`, then the defaults. It is merged into `env`, so every command, `debussy start` and the sessions it runs have it
@@ -62,11 +62,11 @@ class Settings:
         named = env.get("DEBUSSY_INSTANCE")
         here = (cwd or Path.cwd()).resolve()
         folder = Path(named) if named else _instance.find(here)
-        if env.get("DEBUSSY_TOKEN") and not env.get("DEBUSSY_RUNTIME") and not named and folder:
+        if env.get("DEBUSSY_TOKEN") and not env.get("DEBUSSY_RUNTIME") and folder:
             raise not_found(
                 "IN_THE_WORK",
                 f"ce Debussy tourne dans le travail d'un run (DEBUSSY_TOKEN) et ne nomme pas son runtime (DEBUSSY_RUNTIME) : "
-                f"il ne le cherche pas dans {folder}, l'instance d'un clone ; le `debussy` du travail est celui du lanceur",
+                f"il ne le cherche pas dans {folder}, l'instance d'un clone (trouvée ou nommée par DEBUSSY_INSTANCE) ; le `debussy` du travail est celui du lanceur",
             )
         inst = _instance.read(folder) if folder else None
         if folder:

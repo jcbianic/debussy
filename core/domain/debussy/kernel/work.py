@@ -110,7 +110,10 @@ class Work:
                 return
         except OSError:
             pass
-        self.bin.mkdir(parents=True, exist_ok=True)
+        self.bin.mkdir(mode=0o700, parents=True, exist_ok=True)
+        mine = self.bin.stat()
+        if mine.st_uid != os.getuid() or mine.st_mode & 0o077:
+            raise OSError(f"{self.bin} is not the user's alone (owner, mode 0700): refusing to put the launcher there")
         building = self.bin / f".{LAUNCHER}.{uuid.uuid4().hex}"
         building.write_text(text)
         building.chmod(0o755)
@@ -178,7 +181,7 @@ def main():
     except BrokenPipeError:
         return 1
     except (OSError, ValueError) as e:
-        say("the stream from the gateway broke before the command's code (" + str(e) + ")")
+        say("the stream from the gateway broke before the command's code (" + str(e) + "); after `debussy instance restart` it is expected: run the command again")
         return 1
     say("the stream from the gateway ended before the command's code")
     return 1

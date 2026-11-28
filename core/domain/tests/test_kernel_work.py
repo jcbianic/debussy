@@ -4,6 +4,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import CONTEXT, Work
 
@@ -159,3 +161,19 @@ def test_relayed_takes_who_asks_from_the_token_never_from_the_client(tmp_path):
     assert env["DEBUSSY_CAP"] == "4" and "VIRTUAL_ENV" not in env  # the gateway's other settings; the context the work never carries
     assert env["PATH"] == "/usr/bin" and env["HOME"] == "/home/x"
     assert "DEBUSSY_JOB_ID" not in work.relayed({}, gateway, Bearer("s", "r"))  # none given: the gateway's is not lent
+
+
+def test_the_launcher_folder_is_the_users_alone_and_a_looser_one_is_refused(tmp_path):
+    work = Work.of(an_instance(tmp_path), tmp=tmp_path / "tmp")
+    work.env({})
+    assert work.bin.stat().st_mode & 0o777 == 0o700
+    work.bin.chmod(0o755)
+    (work.bin / "debussy").unlink()
+    with pytest.raises(OSError, match="0700"):
+        work.env({})
+
+
+def test_the_launcher_says_a_restart_of_the_gateway_is_to_be_run_again():
+    from debussy.kernel.work import LAUNCHER_SOURCE
+
+    assert "debussy instance restart" in LAUNCHER_SOURCE and "run the command again" in LAUNCHER_SOURCE
