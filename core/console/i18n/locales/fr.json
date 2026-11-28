@@ -181,7 +181,10 @@
       "search": "Chercher partout",
       "clear": "Effacer la recherche",
       "found": "{n} élément répond | {n} éléments répondent",
-      "nothing": "Rien ne répond"
+      "nothing": "Rien ne répond",
+      "emptyIn": "Rien ne répond dans {view}.",
+      "elsewhere": "Ça répond dans d'autres vues :",
+      "allSourcesN": "Toutes les sources ({n})"
     },
     "observability": {
       "title": "Observabilité",
