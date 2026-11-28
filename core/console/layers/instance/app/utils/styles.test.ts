@@ -23,3 +23,10 @@ test("a style offered shows under the source chosen alone, and the tally of the 
   const offers = [{ word: "a", source: "x/s" }, { word: "c", source: "y/t" }] as StyleOffer[];
   for (const source of ["x/s", "y/t", "z/u"]) assert.equal(stylesTally(offers)[source] ?? 0, offers.filter((o) => styleMatch(o, { source })).length);
 });
+
+test("a style offered answers a term as a palette does, and the tally says as many", () => {
+  const offers = [{ word: "partition", name: "Partition", source: "x/s" }, { word: "dawn", name: "", source: "y/t" }] as StyleOffer[];
+  assert.deepEqual(stylesTally(offers, "PARTITION"), { "x/s": 1 });
+  for (const q of ["", "partition", "zzz"]) for (const source of ["x/s", "y/t"])
+    assert.equal(stylesTally(offers, q)[source] ?? 0, offers.filter((o) => styleMatch(o, { source, q })).length);
+});

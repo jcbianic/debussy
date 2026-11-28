@@ -22,3 +22,11 @@ test("a palette offered shows under the source chosen alone, and the tally of th
   const offers = [{ word: "a", source: "x/s" }, { word: "c", source: "y/t" }] as PaletteOffer[];
   for (const source of ["x/s", "y/t", "z/u"]) assert.equal(palettesTally(offers)[source] ?? 0, offers.filter((o) => paletteMatch(o, { source })).length);
 });
+
+test("a palette offered answers a term in its word, its name and its source, and the tally says as many", () => {
+  const offers = [{ word: "dusk", name: "Crépuscule", source: "x/s" }, { word: "dawn", name: "", source: "y/t" }] as PaletteOffer[];
+  assert.deepEqual(palettesTally(offers, "CREPUSCULE"), { "x/s": 1 });
+  assert.deepEqual(palettesTally(offers, "dawn"), { "y/t": 1 });
+  for (const q of ["", "crepuscule", "y/t", "zzz"]) for (const source of ["x/s", "y/t", "z/u"])
+    assert.equal(palettesTally(offers, q)[source] ?? 0, offers.filter((o) => paletteMatch(o, { source, q })).length);
+});
