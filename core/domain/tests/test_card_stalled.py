@@ -4,7 +4,7 @@ its board's `[watch] stalled`. Never kept, no state's name. Through the interfac
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard, Write
+from debussy.card import Change, NewCard, Write
 from debussy.cycle import Facts
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.queue import SetQueueCeilings
@@ -131,7 +131,7 @@ def test_a_card_that_works_awaits_waits_its_turn_is_done_or_is_manual_is_never_s
     tick(watched, 5)
     assert watched.cards.get(working).activity.word == "running" and not stalled(watched, working)
     done = new(watched)
-    watched.cards.set_state(done, "done")
+    watched.cards.set(done, Change.to_state("done"))
     tick(watched, 5)
     assert watched.cards.get(done).activity.word == "done" and not stalled(watched, done)
     watched.define("manuel", WATCHED.replace('handler = "card-handler"\n', ""))

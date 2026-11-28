@@ -5,7 +5,7 @@ the world's ledger (a FakeAgent runs nothing)."""
 import pytest
 
 from debussy.board import HANDLER_ROLE, SetCapacity
-from debussy.card import NewCard, NewRequest
+from debussy.card import Change, NewCard, NewRequest
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -148,10 +148,10 @@ def test_the_requests_of_a_place_are_listed_while_they_are_open(instance):
     assert asked(asked_from="board:other") == [gone.id, mine.id]
     assert asked(asked_from="instance") == [elsewhere.id]
     assert asked(asked_from="board:other", open=True) == [gone.id, mine.id]
-    w.cards.set_state(str(gone.id), "done")  # a state that ends
+    w.cards.set(str(gone.id), Change.to_state("done"))  # a state that ends
     assert asked(asked_from="board:other", open=True) == [mine.id]
     assert asked(asked_from="board:other") == [gone.id, mine.id]  # not narrowed to the open ones unless asked
-    w.cards.archive(str(mine.id))
+    w.cards.set(str(mine.id), Change.archived())
     assert asked(asked_from="board:other", open=True) == []
     assert asked(asked_from="board:other", archived=True, open=True) == []  # an archived card is never open
     assert plain.id in asked(open=True) and elsewhere.id in asked(open=True)  # `open` narrows any list

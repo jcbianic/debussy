@@ -2,7 +2,7 @@
 told when the board has no steward) and the pass that delivers it (a message, a `told` line of the board's journal signed `engine`, nothing
 for a card put aside, nothing read on a board without targets). Through the interface, on an in-memory ledger."""
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card import model as d
 from debussy.cycle import Gap
 
@@ -94,7 +94,7 @@ def born(w, cost=3.0):
     n = w.cards.create(NewCard(title="Une carte", board="cibles", type="work")).id
     w.agent.finish(w.sessions.get(f"card-{n}").runs[0].id, cost=cost)
     w.sessions.sweep()
-    w.cards.set_state(str(n), "build")
+    w.cards.set(str(n), Change.to_state("build"))
     return n
 
 
@@ -148,10 +148,10 @@ def test_with_no_steward_nothing_is_told_and_nothing_is_said_again(world):
 def test_a_card_put_aside_is_told_nothing_and_its_gap_is_told_once_it_resumes(world):
     world.define("cibles", BOARD + TARGETS)
     n = born(world)
-    world.cards.pause(str(n))
+    world.cards.set(str(n), Change.aside())
     world.cards.sweep()
     assert said(world) == [] and world.cards.get(str(n)).activity.missed == []
-    world.cards.resume(str(n))
+    world.cards.set(str(n), Change.aside(on=False))
     world.cards.sweep()
     assert len(said(world)) == 1
 
@@ -164,7 +164,7 @@ def test_a_card_that_enters_another_state_rearms_its_stay(world):
     n = born(world)
     world.at = at(10, 5)
     world.cards.sweep()
-    world.cards.set_state(str(n), "review")
+    world.cards.set(str(n), Change.to_state("review"))
     world.at = at(10, 10)
     world.cards.sweep()
     assert [m.split("l'état `")[1].split("`")[0] for m in said(world)] == ["build", "review"]
@@ -186,5 +186,5 @@ def test_the_activity_says_which_figures_the_pass_judged_over(world):
     world.at = at(10, 30)
     world.cards.sweep()
     assert world.cards.get(str(n)).activity.missed == ["cost", "stay"]
-    world.cards.set_state(str(n), "done")
+    world.cards.set(str(n), Change.to_state("done"))
     assert world.cards.get(str(n)).activity.missed == ["cost"]  # its stay was of a state it left; its cost still holds

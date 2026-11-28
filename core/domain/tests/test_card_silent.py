@@ -5,7 +5,7 @@ import pytest
 
 from conftest import World
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import Caller
 
 BOARD = """
@@ -119,7 +119,7 @@ def test_a_delegation_at_work_makes_its_card_running_and_so_silent(silent):
 
 def test_a_card_put_aside_by_the_director_is_not_told(silent):
     c = new(silent)
-    silent.cards.pause(c, reason="un temps")
+    silent.cards.set(c, Change.aside(reason="un temps"))
     tick(silent, 30)
     silent.cards.sweep()
     assert silent.cards.get(c).activity.word == "paused" and told(silent) == []

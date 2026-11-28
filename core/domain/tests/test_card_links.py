@@ -3,7 +3,7 @@ source and what GitHub says of a pull request, read on demand and never kept, an
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.git import Pull
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -80,7 +80,7 @@ def test_a_pull_request_is_asked_anew_only_when_the_director_asks(landing):
 def test_a_link_opens_the_guard_of_its_type_and_a_new_deposit_dates_the_type_without_replacing(landing):
     assert any(m.state == "landing" and m.refused for m in landing.cards.get("1").moves)
     landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
-    assert landing.cards.set_state("1", "landing", HANDLER).state == "landing"
+    assert landing.cards.set("1", Change.to_state("landing"), HANDLER).state == "landing"
     landing.cards.deposit("1", "pr", caller=HANDLER, url=PR + "0")
     shelf = next(t for g in landing.cards.get("1").groups for t in g.types if t.type == "pr")
     assert (shelf.form, shelf.count) == ("link", 2)

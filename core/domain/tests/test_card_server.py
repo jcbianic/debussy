@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from debussy.card import Decide, NewCard
+from debussy.card import Change, Decide, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -212,7 +212,7 @@ def test_a_decision_on_the_card_stops_its_servers(card, tmp_path):
 
 def test_archiving_the_card_stops_its_servers(card, tmp_path):
     pid = up(card, tmp_path)
-    card.cards.archive("1")
+    card.cards.set("1", Change.archived())
     assert (card.cards.servers.read("1", "app").why, gone(pid)) == ("archive", True)
 
 

@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card import journal as j
 from debussy.card.model import CardEntry
 from debussy.cycle import fold
@@ -145,7 +145,7 @@ def test_a_session_measures_its_own_card_alone(two, repo):
 
 
 def test_an_archived_card_is_not_measured(two, repo):
-    two.cards.archive("1")
+    two.cards.set("1", Change.archived())
     with pytest.raises(DomainError) as e:
         two.cards.measure("1", repo)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "ARCHIVED") and lines_of(two, 1) == []
@@ -365,11 +365,11 @@ def test_a_state_that_asks_tested_refuses_a_card_without_a_clean_measure_then_ta
     world.cards.create(NewCard(title="Une", board="teste"))
     handler = session_of(world, 1)
     with pytest.raises(DomainError) as e:
-        world.cards.set_state("1", "validation", handler)
+        world.cards.set("1", Change.to_state("validation"), handler)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION") and "des tests verts" in e.value.why
     world.cards.measure("1", repo, handler)  # the tree is dirty: the measure proves nothing
     with pytest.raises(DomainError):
-        world.cards.set_state("1", "validation", handler)
+        world.cards.set("1", Change.to_state("validation"), handler)
     subprocess.run(["git", "-C", str(repo), *IDENT, "commit", "-qam", "work"], check=True)
     world.cards.measure("1", repo, handler)
-    assert world.cards.set_state("1", "validation", handler).state == "validation"
+    assert world.cards.set("1", Change.to_state("validation"), handler).state == "validation"

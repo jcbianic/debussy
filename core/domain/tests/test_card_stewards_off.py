@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 
 from conftest import World
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card.store import CardStore
 from debussy.kernel.clock import instant, stamp
 from debussy.kernel.errors import DomainError, Kind
@@ -89,7 +89,7 @@ def test_a_watch_switched_off_tells_no_one_and_tells_once_back_on(world):
 def test_a_stage_steward_switched_off_is_told_once_back_on(world):
     c = world.cards.create(NewCard(title="Une", board="veille")).id
     world.cards.switch_steward("veille", "stage:landing", False)
-    world.cards.set_state(str(c), "landing")
+    world.cards.set(str(c), Change.to_state("landing"))
     world.cards.sweep()
     assert "stage-veille-landing" not in names(world) and post(world, "stage:landing").status == "off"
     assert post(world, "watch").status == "unborn"  # the other posts are not concerned
@@ -106,7 +106,7 @@ def test_the_archivist_of_a_final_state_switched_off_waits(world):
     world.archive = Archive(agent="nadia", after=0)
     c = world.cards.create(NewCard(title="Une", board="veille")).id
     world.cards.switch_steward("veille", "stage:done", False)
-    world.cards.set_state(str(c), "done")
+    world.cards.set(str(c), Change.to_state("done"))
     world.cards.sweep()
     assert "stage-veille-done" not in names(world) and not post(world, "stage:done").cards[0].told
     world.cards.switch_steward("veille", "stage:done", True)
@@ -120,7 +120,7 @@ def test_a_kept_card_that_ends_while_off_frees_its_place(world):
     world.cards.sweep()
     assert post(world, "watch").cards[0].kept_by == "task-veille-1"
     world.cards.switch_steward("veille", "watch", False)
-    world.cards.set_state(c, "done")
+    world.cards.set(c, Change.to_state("done"))
     world.cards.sweep()
     assert world.cards.get(c).activity.kept_by == ""
 

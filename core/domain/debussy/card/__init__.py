@@ -25,13 +25,13 @@ another brick, an extension):
     cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
-    cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
+    cards.set("12", Change.to_state("building"), caller)    # one field of its record changed, the journal says who and why: its state, a word its board admits (any, on no board);
+    cards.set("12", Change.to_type("fix")); cards.set("12", Change.titled("Le tableau"))    # its type, one whose path holds its state; its title, one line;
+    cards.set("12", Change.archived(reason="en double"), caller)    # archived: out of the lists and off its board, kept (`on=False`: back, at its state);
+    cards.set("12", Change.aside(reason="le temps de réfléchir"))   # put aside by the Director alone, soft (`on=False`: back by its number, ADR 0059)
     cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 20 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
-    cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.servers.switch("12", "app", True); cards.servers.read("12", "app")    # a card's server launched (False: stopped), the Director's; read (ADR 0097)
     cards.servers.live(); cards.servers.halt()     # the servers that live in the instance, each with its card; all of them told to end (the gateway going down)
-    cards.pause("12", caller, "le temps de réfléchir"); cards.resume("12", caller)    # put aside by the Director alone, soft; back by its number (ADR 0059)
-    cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", [Path("demo.gif")], caller)    # an artifact of a type its board declares, kept in the media: its files, or a link's `url`, a server's `commit`
     cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its handler
     cards.deposit("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
@@ -66,7 +66,7 @@ another brick, an extension):
     DEBUSSY_GH                          the `gh` executable that reads a board's issues and a link's pull request on GitHub, through the
                                         module Git, logged in on this machine (default: gh)
 
-Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: its kinds of line, written
+Behind it, the brick's own files: model.py (the words and the rules, pure), change.py (what `Cards.set` is asked: a field of a card's record and its value, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
 card keeps of itself, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
 the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s.
@@ -94,6 +94,7 @@ from collections.abc import Callable, Sequence
 
 from debussy.agent import Assignments
 from debussy.board import Boards
+from debussy.card.change import Change
 from debussy.card.model import DENIED, ENTRY_KINDS, Job
 from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
@@ -281,6 +282,7 @@ __all__ = [
     "CardView",
     "Cards",
     "CardsOnBoard",
+    "Change",
     "Comment",
     "Commented",
     "Decide",

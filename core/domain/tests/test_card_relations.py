@@ -7,7 +7,7 @@ import pytest
 
 from conftest import touching
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import Decide, NewCard
+from debussy.card import Change, Decide, NewCard
 from debussy.card import relations as rel
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -868,7 +868,7 @@ def landing(world):
     world.at = "2026-11-08T10:00:00Z"
     card = world.cards.create(NewCard(title="Une carte", board="stewarded")).id
     at(world, "10:01:00")
-    world.cards.set_state(str(card), "landing")
+    world.cards.set(str(card), Change.to_state("landing"))
     world.cards.sweep()
     return card
 
@@ -899,7 +899,7 @@ def test_a_steward_s_run_shared_with_another_card_out_of_the_window_stays_shared
     world.define("stewarded", STEWARDED)
     world.at = "2026-11-08T09:00:00Z"
     first = world.cards.create(NewCard(title="Avant", board="stewarded")).id
-    world.cards.set_state(str(first), "landing")
+    world.cards.set(str(first), Change.to_state("landing"))
     world.cards.sweep()
     mine = lander(world)
     at(world, "09:02:00")

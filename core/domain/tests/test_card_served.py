@@ -4,7 +4,7 @@ delegation at any depth, and whether a session of them runs. Through the interfa
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card import model as d
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
@@ -61,8 +61,8 @@ def test_a_card_at_an_end_state_or_archived_serves_nobody_even_with_a_delegation
     m = world.cards.create(NewCard(title="Autre", board="ms")).id
     delegate(world, f"card:{n}", "reviewer", "revue")
     delegate(world, f"card:{m}", "satie", "relecture")
-    world.cards.set_state(str(n), "done")
-    world.cards.archive(str(m))
+    world.cards.set(str(n), Change.to_state("done"))
+    world.cards.set(str(m), Change.archived())
     assert world.cards.served("ms") == {}
 
 

@@ -1,6 +1,6 @@
 """The search of cards ignores case and accents (card 99): `fold` and the filter of `list` and `on_board`, through the interface."""
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card.model import fold
 from debussy.card.store import CardStore
 
@@ -94,7 +94,7 @@ def test_on_a_tie_the_latest_modified_comes_first(world):
     world.add_board("self", "draft")
     old = card(world, "Plan A")
     card(world, "Plan B")
-    world.cards.rename(str(old.id), "Plan A bis")
+    world.cards.set(str(old.id), Change.titled("Plan A bis"))
     assert titles(world.cards.search("plan")) == ["Plan A bis", "Plan B"]
 
 
@@ -102,7 +102,7 @@ def test_an_archived_card_comes_after_the_living_unless_it_is_the_exact_number(w
     world.add_board("self", "draft")
     old = card(world, "Plan ancien")
     card(world, "Un plan vivant dedans")
-    world.cards.archive(str(old.id))
+    world.cards.set(str(old.id), Change.archived())
     assert titles(world.cards.search("plan")) == ["Un plan vivant dedans", "Plan ancien"]
     assert world.cards.search(str(old.id)).cards[0].archived is True
 
@@ -132,7 +132,7 @@ def test_an_empty_text_gives_the_latest_living_cards(world):
     a = card(world, "Ancienne")
     card(world, "Récente")
     gone = card(world, "Rangée")
-    world.cards.archive(str(gone.id))
+    world.cards.set(str(gone.id), Change.archived())
     assert titles(world.cards.search("")) == ["Récente", "Ancienne"]
     assert a.id
 

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
-from debussy.card import TimelineRow, TimeSplit
+from debussy.card import Change, TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.queue import SetQueueCeilings
@@ -1416,7 +1416,7 @@ def test_relations_shows_a_steward_with_its_post_state_runs_and_cost_and_no_off_
     world.define("steward", STEWARDED)
     world.at = "2026-11-08T10:00:00Z"
     cli("card", "create", "--title", "T", "--board", "steward")
-    world.cards.set_state("1", "landing")
+    world.cards.set("1", Change.to_state("landing"))
     world.cards.sweep()
     handler = world.cards.get("1").handler.id
     post = world.assignments.get("stage-steward-landing").assignment
@@ -1438,7 +1438,7 @@ def test_instruments_tell_a_stewards_tools_and_its_shared_runs_on_the_board(worl
     world.define("steward", STEWARDED)
     world.at = "2026-11-08T10:00:00Z"
     cli("card", "create", "--title", "T", "--board", "steward")
-    world.cards.set_state("1", "landing")
+    world.cards.set("1", Change.to_state("landing"))
     world.cards.sweep()
     handler = world.cards.get("1").handler.id
     post = world.assignments.get("stage-steward-landing").assignment
@@ -1583,7 +1583,7 @@ def test_the_cards_are_listed_by_origin_and_openness(world, cli):
     cli("card", "request", "Un", "--from", "board:garden")
     cli("card", "request", "Deux", "--from", "board:garden")
     cli("card", "request", "Trois", "--from", "instance")
-    world.cards.set_state("2", "done")
+    world.cards.set("2", Change.to_state("done"))
     listed = lambda *a: [x["id"] for x in json.loads(cli("card", "list", *a, "--json").output)["cards"]]  # noqa: E731
     assert listed("--from", "board:garden") == [2, 1] and listed("--from", "board:garden", "--open") == [1]
     assert listed("--from", "instance") == [3] and listed("--open") == [3, 1]

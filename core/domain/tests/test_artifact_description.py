@@ -5,7 +5,7 @@ handler where it needs it (a demand, a refused entry, `board show --card-type`) 
 import pytest
 
 from debussy.board import grammar, prompts
-from debussy.card import Ask, NewCard
+from debussy.card import Ask, Change, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -102,7 +102,7 @@ def test_a_demand_of_types_without_description_says_what_it_always_said(world_):
 def test_a_refused_entry_says_what_the_missing_artifact_must_hold(world_):
     c = new(world_)
     with pytest.raises(DomainError) as e:
-        world_.cards.set_state(c, "build")
+        world_.cards.set(c, Change.to_state("build"))
     assert e.value.kind == Kind.REFUSED and e.value.code == "CONDITION"
     assert e.value.why == f"pour entrer dans build, il faut un artefact « Le cadrage »\n« Le cadrage » : {FRAMING}"
 
@@ -114,7 +114,7 @@ def test_a_refused_entry_for_a_demand_says_what_each_missing_artifact_must_hold(
     world_.cards.deposit(c, "framing", [f], HANDLER)
     world_.cards.demand(c, Ask(required=["proto"]))
     with pytest.raises(DomainError) as e:
-        world_.cards.set_state(c, "build")
+        world_.cards.set(c, Change.to_state("build"))
     assert e.value.why == "pour entrer dans build, il faut les artefacts demandés : « Le prototype »\n« Le prototype » : Une page."
 
 

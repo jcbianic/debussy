@@ -4,7 +4,7 @@ on an in-memory ledger shared with `Sessions`, `Assignments` and `Boards`."""
 
 import pytest
 
-from debussy.card import Answer, Answers, Comment, Decide, NewCard, Write
+from debussy.card import Answer, Answers, Change, Comment, Decide, NewCard, Write
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 from debussy.session import Attachment
@@ -146,12 +146,12 @@ def test_the_files_of_a_box_comment_go_in_its_message_and_its_line(card, tmp_pat
 
 
 def test_a_decision_on_a_card_put_aside_keeps_the_paths_in_the_held_message(card):
-    card.cards.pause("1")
+    card.cards.set("1", Change.aside())
     told = len(mail(card))
     card.cards.decide("1", Decide(decision="framing", option="go", files=files("a.png")))
     (path,) = kept(card)
     assert len(mail(card)) == told
-    card.cards.resume("1")
+    card.cards.set("1", Change.aside(on=False))
     assert f"- {path} (" in mail(card)[-1]
 
 

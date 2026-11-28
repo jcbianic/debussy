@@ -1,7 +1,7 @@
 """The Board brick over HTTP: each route calls `Boards` as the Director and serves its view; refusals become 404, 422, 409. A card moves
 on its board through `/cards`."""
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.ids import is_issued
 
 FLOW = (
@@ -85,7 +85,7 @@ def test_a_card_moved_by_its_handler_is_read_on_its_board_and_the_director_has_n
     world.define("flux", FLOW)
     card = client.post("/cards", json={"title": "T", "board": "flux"}).json()
     assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).status_code == 404  # its handler moves it (ADR 0065)
-    world.cards.set_state(str(card["id"]), "doing")
+    world.cards.set(str(card["id"]), Change.to_state("doing"))
     on = client.get("/cards/board/flux").json()
     assert [[s["state"] for s in col["states"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
     assert [x["id"] for x in client.get("/cards", params={"board": "flux"}).json()["cards"]] == [card["id"]]
@@ -242,7 +242,7 @@ def test_a_states_capacity_is_set_read_and_held_against_the_cards_at_it(client, 
     for title in ("un", "deux"):
         client.post("/cards", json={"title": title, "board": "b"})
     for n in (1, 2):
-        world.cards.set_state(str(n), "doing")
+        world.cards.set(str(n), Change.to_state("doing"))
     on = client.get("/cards/board/b").json()
     assert on["state_lines"] == {"doing": {"capacity": 1, "placed": [1], "queue": [2], "paused": False}}
     assert client.get("/cards/2").json()["activity"]["turn"] == 1
@@ -270,7 +270,7 @@ def test_a_state_is_paused_read_with_who_waits_and_resumed(client, world):
     assert client.put("/boards/b/pause", json={"state": "doing", "paused": True}).json() == {"board": "b", "state": "doing", "paused": True}
     assert list(client.get("/boards/b").json()["board"]["state_pause"]) == ["doing"]
     client.post("/cards", json={"title": "un", "board": "b"})
-    world.cards.set_state("1", "doing")
+    world.cards.set("1", Change.to_state("doing"))
     line = client.get("/cards/board/b").json()["state_lines"]["doing"]
     assert (line["paused"], line["placed"], line["queue"]) == (True, [], [1])
     assert client.get("/cards/1").json()["activity"]["paused"] is True
@@ -521,8 +521,8 @@ def test_what_an_agent_does_on_a_board_is_read_and_an_unknown_board_is_not_found
 def test_the_stewards_route_serves_each_relief_with_its_cards(client, world):
     world.define("b", FLOW + '[[states]]\nid = "landing"\nsteward = "lander"\n[[states]]\nid = "fin"\nend = "success"\n')
     n = client.post("/cards", json={"title": "Livrée", "board": "b"}).json()["id"]
-    world.cards.set_state(str(n), "landing")
-    world.cards.set_state(str(n), "fin")
+    world.cards.set(str(n), Change.to_state("landing"))
+    world.cards.set(str(n), Change.to_state("fin"))
     stage = next(m for m in client.get("/boards/b/stewards").json()["stewards"] if m["id"] == "stage:landing")
     assert stage["reliefs_out"] == 0
     (relief,) = stage["reliefs"]

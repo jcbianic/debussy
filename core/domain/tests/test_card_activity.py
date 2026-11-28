@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from conftest import card_branch, touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetPause
-from debussy.card import Decide, NewCard, ReviewComment, Split, SubCard
+from debussy.card import Change, Decide, NewCard, ReviewComment, Split, SubCard
 from debussy.card.model import waits_for_the_director
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -183,7 +183,7 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(act, 
 
 def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(act):
     c = new(act)
-    moved = act.cards.set_state(c, "done", HANDLER)
+    moved = act.cards.set(c, Change.to_state("done"), HANDLER)
     a = act.cards.get(c).activity
     assert (a.word, a.since, a.active) == ("done", moved.state_at, 1)  # its handler still runs
 
@@ -242,7 +242,7 @@ def test_a_card_whose_handler_the_quota_cut_is_queued_not_failed_and_nobody_is_t
 def test_the_cards_waiting_in_line_for_the_quota_are_counted_and_not_those_put_aside(act):
     one, two = new(act), new(act)
     assert act.cards.quota_queued() == 0
-    act.cards.pause(two, DIRECTOR)
+    act.cards.set(two, Change.aside(), DIRECTOR)
     act.paused = True  # a gate holds what would start, as a closed quota does
     cut_by_quota(act)
     assert act.cards.get(one).activity.word == "queued"
@@ -258,11 +258,11 @@ def test_a_card_whose_handler_failed_for_another_reason_stays_failed_without_a_q
 
 def test_a_card_put_aside_after_a_quota_cut_stays_so_when_the_gate_opens_and_resumes_after(act):
     c = new(act)
-    act.cards.pause(c, DIRECTOR)  # a run under way finishes, nothing is killed
+    act.cards.set(c, Change.aside(), DIRECTOR)  # a run under way finishes, nothing is killed
     cut_by_quota(act)  # the sweep that settles it finds the gate open: the card is aside, nothing is re-armed
     assert len(act.sessions.get("card-1").runs) == 1
     assert act.cards.get(c).activity.word == "paused"
-    act.cards.resume(c, DIRECTOR)
+    act.cards.set(c, Change.aside(on=False), DIRECTOR)
     act.sessions.sweep()
     assert len(act.sessions.get("card-1").runs) == 2  # re-armed with the note once resumed
 
@@ -426,7 +426,7 @@ def test_progress_is_a_few_words_on_one_line(act, text):
 
 def test_an_archived_card_takes_no_more_progress(act):
     c = new(act)
-    act.cards.archive(c)
+    act.cards.set(c, Change.archived())
     assert kind_of(lambda: act.cards.progress(c, "encore")) == (Kind.REFUSED, "ARCHIVED")
 
 
@@ -498,7 +498,7 @@ def test_what_awaits_is_read_from_the_ledger_and_a_board_that_no_longer_reads_ke
 def test_an_archived_card_awaits_no_one(act, tmp_path):
     c = new(act)
     deposit(act, c, tmp_path)
-    act.cards.archive(c, DIRECTOR, "en double")
+    act.cards.set(c, Change.archived(reason="en double"), DIRECTOR)
     assert act.cards.awaiting().cards == []
 
 
@@ -976,7 +976,7 @@ def test_a_batch_has_a_ceiling_a_text_limit_and_is_not_empty(reviewed):
 def test_a_card_without_a_branch_is_refused_and_an_archived_one_too(act):
     w, c = act, new(act)
     assert kinded(lambda: w.cards.review(c, rc(), DIRECTOR)) == (Kind.INVALID, "DIFF_FILE")
-    w.cards.archive(c, DIRECTOR, "fini")
+    w.cards.set(c, Change.archived(reason="fini"), DIRECTOR)
     assert kinded(lambda: w.cards.review(c, rc(), DIRECTOR)) == (Kind.REFUSED, "ARCHIVED")
 
 
@@ -994,7 +994,7 @@ def test_counts_tell_how_many_cards_await_the_director_on_each_board(act, tmp_pa
     for c in (a, b, archived, other):
         deposit(act, c, tmp_path)
     end_run(act, "card-4", rc=1, error=True)  # `failed` is not waiting for the Director
-    act.cards.archive(archived, DIRECTOR, "en double")
+    act.cards.set(archived, Change.archived(reason="en double"), DIRECTOR)
     counts = act.cards.counts()
     assert counts.awaiting == {"act": 2, "act2": 1}
     assert int(quiet) not in [x.card.id for x in act.cards.awaiting().cards] and int(failed) not in [
@@ -1090,7 +1090,7 @@ def test_the_list_gives_each_card_its_activity_only_when_asked_and_not_to_an_arc
     act.define("act2", ACT)
     waits, quiet, other, gone = new(act), new(act), new(act, board="act2"), new(act)
     deposit(act, waits, tmp_path)
-    act.cards.archive(str(int(gone)))
+    act.cards.set(str(int(gone)), Change.archived())
     assert act.cards.list().activity == {}  # the CLI and the delegations pay nothing for it
     listing = act.cards.list(activity=True, archived=None)
     assert sorted(listing.activity) == sorted(int(c) for c in (waits, quiet, other))

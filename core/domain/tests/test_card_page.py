@@ -5,7 +5,7 @@ answered. On an in-memory ledger shared with `Sessions` and `Boards`."""
 import pytest
 
 from conftest import card_branch, git
-from debussy.card import Answer, Ask, Comment, Decide, NewCard
+from debussy.card import Answer, Ask, Change, Comment, Decide, NewCard
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -129,11 +129,11 @@ def shelves(w):
 def walk(w, tmp_path):
     deposit(w, "framing", tmp_path, "cadrage.md")
     decide(w, "framing", "go")
-    w.cards.set_state("1", "build", HANDLER)
+    w.cards.set("1", Change.to_state("build"), HANDLER)
     deposit(w, "demo", tmp_path, "a.png")
-    w.cards.set_state("1", "validation", HANDLER)
+    w.cards.set("1", Change.to_state("validation"), HANDLER)
     decide(w, "validation", "fix", "La colonne déborde.")
-    w.cards.set_state("1", "build", HANDLER)
+    w.cards.set("1", Change.to_state("build"), HANDLER)
 
 
 def test_a_card_carries_the_icon_of_its_board_the_default_one_or_the_one_it_declares(auto, world):
@@ -207,7 +207,7 @@ def test_a_free_piece_stands_in_the_stage_where_the_card_deposited_it_and_in_the
     assert where() == ["framing"]
     deposit(world, "framing", tmp_path, "cadrage.md")
     decide(world, "framing", "go")
-    world.cards.set_state("1", "build", HANDLER)
+    world.cards.set("1", Change.to_state("build"), HANDLER)
     deposit(world, "plan", tmp_path, "plan.md")
     assert where() == ["build"]  # filed under the state the card was at, as its journal says
     deposit(world, "plan", tmp_path, "plan.md", "v2")
@@ -225,7 +225,7 @@ def test_a_stage_lasts_the_sum_of_its_states_and_stays_visited_once_the_card_is_
     deposit(world, "demo", tmp_path, "a.png")
     for at, state in (("11:00", "build"), ("13:00", "validation"), ("13:30", "build")):  # build → validation → build, then now is 14:00
         world.at = f"2026-11-08T{at}:00Z"
-        world.cards.set_state("1", state, HANDLER)
+        world.cards.set("1", Change.to_state(state), HANDLER)
     world.at = "2026-11-08T14:00:00Z"
     framing, build, result = world.cards.get("1").course
     assert (framing.status, framing.seconds) == ("visited", 3600)
@@ -395,7 +395,7 @@ def test_an_answer_is_refused_with_why(auto, tmp_path):
     assert kind_of(lambda: answer(question="ailleurs")) == (Kind.INVALID, "QUESTION")
     assert kind_of(lambda: answer(option="peut-etre")) == (Kind.INVALID, "OPTION")
     assert kind_of(lambda: answer(note="  ")) == (Kind.INVALID, "ANSWER")
-    auto.cards.archive("1", DIRECTOR, "fini")
+    auto.cards.set("1", Change.archived(reason="fini"), DIRECTOR)
     assert kind_of(lambda: answer(option="keep")) == (Kind.REFUSED, "ARCHIVED")
 
 
@@ -471,7 +471,7 @@ def test_only_the_current_version_of_a_questionnaire_makes_the_card_ask(auto, tm
 
 def test_an_archived_card_with_an_open_questionnaire_asks_nothing(auto, tmp_path):
     deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
-    auto.cards.archive("1", DIRECTOR, "fini")
+    auto.cards.set("1", Change.archived(reason="fini"), DIRECTOR)
     rest(auto)
     assert auto.cards.get("1").activity.word != "asks"
 
@@ -678,7 +678,7 @@ def test_the_recap_counts_the_versions_the_page_shows(shots, tmp_path):
     put(shots, tmp_path, shot("b.png", key="empty", description="Vide"), ["b.png"], commit="un")  # a second deposit at the same commit
     put(shots, tmp_path, shot("a.png"), commit="deux")
     assert len(versions(shots)) == 2
-    shots.cards.archive("1")
+    shots.cards.set("1", Change.archived())
     assert "- artefacts déposés : screens (2)\n" in shots.cards.recap("1", "Fini.").text  # one rule, Artefact's, for both
 
 
@@ -774,7 +774,7 @@ def test_a_comment_is_refused_with_why(shots, tmp_path):
     assert kind_of(lambda: comment(text="x" * 301)) == (Kind.INVALID, "TEXT")
     assert kind_of(lambda: comment(text="  ")) == (Kind.INVALID, "COMMENT")  # neither a text nor a mark
     assert kind_of(lambda: shots.cards.comment("1", [], DIRECTOR)) == (Kind.INVALID, "COMMENT")
-    shots.cards.archive("1", DIRECTOR, "fini")
+    shots.cards.set("1", Change.archived(reason="fini"), DIRECTOR)
     assert kind_of(lambda: comment()) == (Kind.REFUSED, "ARCHIVED")
 
 

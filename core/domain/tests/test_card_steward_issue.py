@@ -6,7 +6,7 @@ interface, on an in-memory ledger."""
 import pytest
 
 from conftest import World
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card import journal as j
 from debussy.kernel.caller import Caller
 
@@ -109,7 +109,7 @@ def test_a_stop_that_is_no_more_the_cards_is_lifted(world):
 def test_a_card_that_ended_has_its_notice_lifted(world):
     (c,) = stall(world)
     world.cards.sweep()
-    world.cards.set_state(c, "done")
+    world.cards.set(c, Change.to_state("done"))
     assert [h.outcome for h in post(world, "watch").handled] == ["lifted"]
 
 
@@ -145,10 +145,10 @@ def test_the_handled_are_the_latest_first_and_bounded(world):
 def test_a_stage_steward_s_handled_is_empty_its_cards_are_under_its_reliefs(world):
     a, b = (str(world.cards.create(NewCard(title=t, board="veille")).id) for t in ("A", "B"))
     for c in (a, b):
-        world.cards.set_state(c, "landing")
+        world.cards.set(c, Change.to_state("landing"))
     tick(world, 2)
     world.cards.sweep()
-    world.cards.set_state(a, "done")
+    world.cards.set(a, Change.to_state("done"))
     stage = post(world, "stage:landing")
     assert stage.handled == []
     by_card = {h.card: h for r in stage.reliefs for h in r.cards}

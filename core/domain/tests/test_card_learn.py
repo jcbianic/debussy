@@ -6,7 +6,7 @@ import pytest
 
 from debussy.agent import AssignmentTell, Birth, Learning
 from debussy.board import HANDLER_ROLE
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.text import TITLE_MAX
@@ -78,10 +78,10 @@ def test_a_second_learning_of_the_same_agent_is_refused_while_the_first_is_open_
     e = refusal(lambda: w.cards.learn("lead", Learning(among="all")))
     assert (e.kind, e.code) == (Kind.REFUSED, "LEARNING") and f"la carte {first.id}" in e.why
     assert [c.id for c in w.cards.list(board="own").cards] == [first.id]  # nothing was born
-    w.cards.set_state(str(first.id), "done")
+    w.cards.set(str(first.id), Change.to_state("done"))
     second = w.cards.learn("lead", Learning(among="all"))  # the first ended
     assert second.id == first.id + 1
-    w.cards.archive(str(second.id))
+    w.cards.set(str(second.id), Change.archived())
     assert w.cards.learn("lead", Learning(among="all")).id == second.id + 1  # the second archived
 
 

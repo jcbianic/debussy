@@ -9,7 +9,7 @@ import pytest
 
 from debussy import account, board, build, git, host, instance, queue, session
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel import settings
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Credentials
@@ -245,7 +245,7 @@ def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and
     assert rank is not None
     a = d.cards.create(NewCard(title="x", board="a")).id
     b = d.cards.create(NewCard(title="y", board="b")).id
-    d.cards.set_state(str(b), "landing")
+    d.cards.set(str(b), Change.to_state("landing"))
     on = {card: d.assignments.birth(f"agent-{card}", Birth(role="card-handler", owner=f"card:{card}")).key for card in (a, b)}
     assert rank("board:a", "board-steward") == (0, 1, 2)  # a steward: its board, no state
     assert rank(on[b], "card-handler") == (1, 0, 0)  # through its agent to its card: board b, at landing

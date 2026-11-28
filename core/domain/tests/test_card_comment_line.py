@@ -3,7 +3,7 @@ numbers it, all or none, told once. Through `Cards`, on an in-memory ledger."""
 
 import pytest
 
-from debussy.card import Comment, NewCard
+from debussy.card import Change, Comment, NewCard
 from debussy.card import journal as j
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -285,7 +285,7 @@ def test_a_pruned_artifact_refuses(card, tmp_path):
     f = tmp_path / "v2.md"
     f.write_text("deux\n")
     card.cards.deposit("1", "notes", [f], HANDLER)
-    card.cards.set_state("1", "done")
+    card.cards.set("1", Change.to_state("done"))
     card.cards.recap("1", "Le récap.")
     card.cards.prune("1", DIRECTOR)
     assert kind_of(lambda: card.cards.source("1", str(card.notes))) == (Kind.NOT_FOUND, "ARTIFACT")

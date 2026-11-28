@@ -4,7 +4,7 @@ import time
 
 from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard, Split, SubCard, Write
+from debussy.card import Change, NewCard, Split, SubCard, Write
 from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
@@ -82,7 +82,7 @@ def test_the_listing_filters_the_requests_of_a_place_and_the_open_ones(client, w
     world.define("own", OWN)
     ask = lambda text, origin: client.post("/cards/requests", json={"text": text, "asked_from": origin}).json()["card"]["id"]  # noqa: E731
     one, two, three = ask("Un", "board:garden"), ask("Deux", "board:garden"), ask("Trois", "instance")
-    world.cards.set_state(str(two), "done")
+    world.cards.set(str(two), Change.to_state("done"))
     ids = lambda **params: [x["id"] for x in client.get("/cards", params=params).json()["cards"]]  # noqa: E731
     assert ids(asked_from="board:garden") == [two, one] and ids(asked_from="board:garden", open="true") == [one]
     assert ids(asked_from="instance") == [three] and ids(open="true") == [three, one]
@@ -93,7 +93,7 @@ def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world
     world.add_board("self", "todo", "draft")
     r = client.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})
     assert r.status_code == 201 and (r.json()["id"], r.json()["state"]) == (1, "todo")
-    world.cards.set_state("1", "draft")  # its handler moves it: no route for the Director (ADR 0065)
+    world.cards.set("1", Change.to_state("draft"))  # its handler moves it: no route for the Director (ADR 0065)
     archived = client.post("/cards/1/archive", json={"reason": "en double"}).json()
     assert archived["id"] == 1 and archived["archived_at"]
     back = client.post("/cards/1/unarchive", json={"reason": "pas en double"}).json()
@@ -470,7 +470,7 @@ def test_a_cards_type_changes_through_its_route_and_is_refused_what_its_board_do
     assert (detail["outcome"], detail["stray"], [(t["type"], bool(t["refused"])) for t in detail["retypes"]]) == ("", False, [("b", True)])
     refused = client.post(f"/cards/{made['id']}/type", json={"to": "b"})
     assert refused.status_code == 409 and refused.json()["code"] == "PATH"
-    world.cards.set_state(str(made["id"]), "done")
+    world.cards.set(str(made["id"]), Change.to_state("done"))
     assert client.post(f"/cards/{made['id']}/type", json={"to": "b"}).json()["type"] == "b"
     assert client.get(f"/cards/{made['id']}").json()["outcome"] == "success"
 
@@ -586,7 +586,7 @@ def test_a_sessions_home_is_its_card_and_board(client, world):
 def test_a_cards_timeline_is_read_apart(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Le tableau", "board": "self"})
-    world.cards.set_state("1", "draft")
+    world.cards.set("1", Change.to_state("draft"))
     t = client.get("/cards/1/timeline").json()
     assert (t["card"], t["live"], [p["state"] for p in t["phases"]]) == (1, True, ["todo", "draft"])
     assert t["total_s"] == sum(t["split"].values()) and t["phases"][1]["open"]
@@ -711,7 +711,7 @@ def test_a_finished_card_s_recap_is_served_apart_from_the_card_null_when_it_has_
     )
     n = str(world.cards.create(NewCard(title="Une carte", board="recaps")).id)
     assert client.get(f"/cards/{n}/recap").json() is None and client.get(f"/cards/{n}").json()["recapped_at"] == ""
-    world.cards.set_state(n, "done")
+    world.cards.set(n, Change.to_state("done"))
     world.cards.recap(n, "Ce qui a été fait.")
     got = client.get(f"/cards/{n}/recap").json()
     assert got["text"].startswith("Ce qui a été fait.") and "## Chiffres" in got["text"] and got["by"] == "director"
@@ -724,7 +724,7 @@ def test_a_finished_card_is_pruned_once_it_has_a_recap_and_the_route_says_what_l
         "prunes", '[board]\nname = "P"\n[[states]]\nid = "build"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "work"\n'
     )
     n = str(world.cards.create(NewCard(title="Une carte", board="prunes")).id)
-    world.cards.set_state(n, "done")
+    world.cards.set(n, Change.to_state("done"))
     assert client.post(f"/cards/{n}/prune").status_code == 409  # no recap
     world.cards.recap(n, "Fait.")
     assert client.post(f"/cards/{n}/prune").json() == {"card": int(n), "dropped": [], "kept": []}
@@ -881,7 +881,7 @@ def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):
     client.post("/cards", json={"title": "Regrouper", "board": "self"})
     assert client.get("/cards/1").json()["split"] is None
     world.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
-    world.cards.archive("3")
+    world.cards.set("3", Change.archived())
     mother, sub = client.get("/cards/1").json(), client.get("/cards/2").json()
     assert mother["card"]["parent"] == 0 and sub["card"]["parent"] == 1
     for s in (mother["split"], sub["split"]):
@@ -896,7 +896,7 @@ def test_a_board_draws_a_split_as_groups_in_its_columns_and_says_it_in_splits(cl
     for title in ("Mère", "Seule"):
         client.post("/cards", json={"title": title, "board": "self"})
     world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
-    world.cards.set_state("4", "draft")
+    world.cards.set("4", Change.to_state("draft"))
     on = client.get("/cards/board/self").json()
     (split,) = on["splits"]
     assert (split["parent"], split["title"], split["done"], split["total"], split["waiting"]) == (1, "Mère", 0, 2, 0)
@@ -1087,7 +1087,7 @@ steward = "lander"
 def test_an_answer_not_received_is_told_again_by_its_line_and_a_line_that_is_none_is_refused(client, world):
     world.define("sw", STEWARDED)
     client.post("/cards", json={"title": "T", "board": "sw"})
-    world.cards.set_state("1", "landing")
+    world.cards.set("1", Change.to_state("landing"))
     world.cards.sweep()
     lander = Caller("session", world.assignments.get("stage-sw-landing").assignment.current.id)
     asked = world.cards.write("1", Write(kind="question", text="Une page ?"), lander).entry

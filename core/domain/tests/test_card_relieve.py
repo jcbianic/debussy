@@ -5,7 +5,7 @@ interface, on an in-memory ledger."""
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card import model as d
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -156,7 +156,7 @@ def test_a_relief_is_refused_while_debussy_is_paused(relief):
 def test_a_relief_is_refused_on_a_card_put_aside(relief):
     c = new(relief)
     rest(relief)
-    relief.cards.pause(c)
+    relief.cards.set(c, Change.aside())
     assert refused_with(lambda: relief.cards.relieve(c, "x")) == (Kind.REFUSED, "PAUSED")
     assert born(relief) == 1
 
@@ -165,9 +165,9 @@ def test_a_relief_is_refused_on_an_archived_card_and_on_one_at_an_end_state(reli
     c, other = new(relief), new(relief)
     rest(relief)
     rest(relief, "card-2")
-    relief.cards.archive(c)
+    relief.cards.set(c, Change.archived())
     assert refused_with(lambda: relief.cards.relieve(c, "x")) == (Kind.REFUSED, "ARCHIVED")
-    relief.cards.set_state(other, "done")
+    relief.cards.set(other, Change.to_state("done"))
     assert refused_with(lambda: relief.cards.relieve(other, "x")) == (Kind.REFUSED, "FINISHED")
 
 

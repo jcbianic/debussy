@@ -105,6 +105,7 @@ from debussy.card import (
     CardRelations,
     CardsOnBoard,
     CardView,
+    Change,
     Comment,
     Commented,
     Decide,
@@ -297,19 +298,19 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/title", response_model=CardView)
     def rename_card(id: str, body: Title) -> CardView:
-        return bricks().cards.rename(id, body.title, DIRECTOR)
+        return bricks().cards.set(id, Change.titled(body.title), DIRECTOR)
 
     @r.post("/{id}/type", response_model=CardView)
     def set_card_type(id: str, body: To) -> CardView:
-        return bricks().cards.set_type(id, body.to, DIRECTOR)
+        return bricks().cards.set(id, Change.to_type(body.to), DIRECTOR)
 
     @r.post("/{id}/archive", response_model=CardView)
     def archive_card(id: str, body: CardWhy | None = None) -> CardView:
-        return bricks().cards.archive(id, DIRECTOR, body.reason if body else "")
+        return bricks().cards.set(id, Change.archived(reason=body.reason if body else ""), DIRECTOR)
 
     @r.post("/{id}/pause", response_model=CardView)
     def pause_card(id: str, body: CardWhy | None = None) -> CardView:
-        return bricks().cards.pause(id, DIRECTOR, body.reason if body else "")
+        return bricks().cards.set(id, Change.aside(reason=body.reason if body else ""), DIRECTOR)
 
     @r.get("/{id}/servers/{type}", response_model=ServerView)
     def card_server(id: str, type: str) -> ServerView:
@@ -329,11 +330,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/resume", response_model=CardView)
     def resume_card(id: str) -> CardView:
-        return bricks().cards.resume(id, DIRECTOR)
+        return bricks().cards.set(id, Change.aside(on=False), DIRECTOR)
 
     @r.post("/{id}/unarchive", response_model=CardView)
     def unarchive_card(id: str, body: CardWhy | None = None) -> CardView:
-        return bricks().cards.unarchive(id, DIRECTOR, body.reason if body else "")
+        return bricks().cards.set(id, Change.archived(on=False, reason=body.reason if body else ""), DIRECTOR)
 
     @r.post("/{id}/decisions", response_model=Decided)
     def decide_card(id: str, body: Decide) -> Decided:

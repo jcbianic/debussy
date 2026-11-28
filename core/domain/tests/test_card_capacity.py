@@ -6,7 +6,7 @@ import pytest
 
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity, SetPause
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card import model as d
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
@@ -107,11 +107,11 @@ def test_the_pass_starts_the_oldest_card_in_line_when_a_card_ends_or_is_archived
     capacity(cap, 1)
     first, second, third = new(cap), new(cap), new(cap)
     assert cap.cards.sweep().started == []  # the board is full
-    cap.cards.set_state(str(first), "done")  # an end state frees its place, set by the Director
+    cap.cards.set(str(first), Change.to_state("done"))  # an end state frees its place, set by the Director
     assert cap.cards.sweep().started == [second]
     assert turns(cap) == (1, [second], [third])
     assert cap.cards.get(str(second)).handler is not None and word(cap, third) == ("queued", 1)
-    cap.cards.archive(str(second))
+    cap.cards.set(str(second), Change.archived())
     assert cap.cards.sweep().started == [third] and turns(cap) == (1, [third], [])
     assert cap.cards.sweep().started == []  # started once, never again
 
@@ -142,7 +142,7 @@ def test_a_card_in_line_may_be_moved_but_its_handler_is_not_started_by_hand(cap)
     capacity(cap, 1)
     new(cap)
     waiting = new(cap)
-    assert cap.cards.set_state(str(waiting), "done").state == "done"  # nothing refuses its moves; done, it leaves the line
+    assert cap.cards.set(str(waiting), Change.to_state("done")).state == "done"  # nothing refuses its moves; done, it leaves the line
     assert turns(cap)[2] == []
     held = new(cap)
     assert kind_of(lambda: cap.cards.relaunch(str(held))) == (Kind.REFUSED, "QUEUED")
@@ -219,7 +219,7 @@ def test_the_cards_at_work_finish_while_the_board_is_paused_and_their_places_sti
     halt(cap)
     c = new(cap)
     assert turns(cap) == (2, [a, b], [c])
-    cap.cards.set_state(str(a), "done")  # a place frees, but the pause holds it
+    cap.cards.set(str(a), Change.to_state("done"))  # a place frees, but the pause holds it
     assert cap.cards.sweep().started == [] and turns(cap) == (2, [b], [c])
     halt(cap, False)
     assert cap.cards.sweep().started == [c]

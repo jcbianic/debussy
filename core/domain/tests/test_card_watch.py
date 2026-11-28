@@ -6,7 +6,7 @@ import pytest
 
 from conftest import World
 from debussy.agent import AssignmentTell
-from debussy.card import Decide, NewCard, Split, SubCard, Write
+from debussy.card import Change, Decide, NewCard, Split, SubCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
 WATCHED = """
@@ -154,7 +154,7 @@ def test_a_card_that_said_why_is_not_told(watched):
 def test_a_card_finished_frees_its_place_and_the_next_one_is_kept_by_the_same_task_steward(watched):
     cards = stall(watched, 5)
     watched.cards.sweep()
-    watched.cards.set_state(cards[0], "done")  # its place is free
+    watched.cards.set(cards[0], Change.to_state("done"))  # its place is free
     watched.cards.sweep()
     (late,) = stall(watched)
     watched.cards.sweep()
@@ -165,7 +165,7 @@ def test_a_card_finished_frees_its_place_and_the_next_one_is_kept_by_the_same_ta
 def test_a_card_archived_frees_its_place_too(watched):
     cards = stall(watched, 5)
     watched.cards.sweep()
-    watched.cards.archive(cards[0], reason="en double")
+    watched.cards.set(cards[0], Change.archived(reason="en double"))
     watched.cards.sweep()
     (late,) = stall(watched)
     watched.cards.sweep()
@@ -292,7 +292,7 @@ def test_a_card_that_enters_a_new_state_starts_its_tries_again(asking):
     asking.cards.sweep()
     stop_again(asking, c)
     asking.cards.sweep()
-    asking.cards.set_state(c, "done")
+    asking.cards.set(c, Change.to_state("done"))
     assert len(questions(asking, c)) == 1
 
 
@@ -423,7 +423,7 @@ def test_a_card_finished_leaves_the_keepers_and_its_rotation_ends(asking):
     (c,) = stall(asking)
     asking.cards.sweep()
     rest(asking)
-    asking.cards.set_state(c, "done")
+    asking.cards.set(c, Change.to_state("done"))
     asking.cards.sweep()
     assert keepers(asking).keepers == []  # the keeper has no card and no live assignment
     assert [(a.name, a.archived) for a in gardiens(asking)] == [("task-veille-1", True)]
@@ -434,7 +434,7 @@ def test_a_card_finished_leaves_the_keepers_and_its_rotation_ends(asking):
 def test_a_keeper_that_still_works_keeps_its_line_and_is_archived_by_a_later_pass_at_rest(asking):
     (c,) = stall(asking)
     asking.cards.sweep()
-    asking.cards.set_state(c, "done")
+    asking.cards.set(c, Change.to_state("done"))
     asking.cards.sweep()  # its run is not over: refused, nothing archived
     (k,) = keepers(asking).keepers
     assert k.name == "task-veille-1" and k.cards == [] and rotations(asking) == []
@@ -458,7 +458,7 @@ def test_a_new_stop_goes_to_a_keeper_born_again_under_the_same_name_and_costs_it
     (c,) = stall(asking)
     asking.cards.sweep()
     first = rest(asking, cost=0.5)
-    asking.cards.set_state(c, "done")
+    asking.cards.set(c, Change.to_state("done"))
     asking.cards.sweep()
     assert keepers(asking).keepers == []
     stall(asking)
@@ -474,7 +474,7 @@ def test_a_switched_off_post_archives_no_keeper_until_it_is_back_on(asking):
     (c,) = stall(asking)
     asking.cards.sweep()
     rest(asking)
-    asking.cards.set_state(c, "done")
+    asking.cards.set(c, Change.to_state("done"))
     asking.cards.switch_steward("veille", "watch", False)
     asking.cards.sweep()
     assert [a.archived for a in gardiens(asking)] == [False] and rotations(asking) == []
@@ -488,7 +488,7 @@ def test_the_director_writing_to_an_archived_keeper_by_its_key_makes_no_line_and
     asking.cards.sweep()
     rest(asking)
     old = gardiens(asking)[0].key
-    asking.cards.set_state(c, "done")
+    asking.cards.set(c, Change.to_state("done"))
     asking.cards.sweep()
     assert keepers(asking).keepers == []
     asking.assignments.tell(AssignmentTell(name=old, text="Encore ?"))  # archived, it answers and stays archived
@@ -653,7 +653,7 @@ def cut(w, parent="1", n=2):
 def end(w, parent, *numbers):
     """The sub-cards `numbers` ended: the engine wakes the parent's handler, which rests again."""
     for n in numbers:
-        w.cards.set_state(str(n), "done")
+        w.cards.set(str(n), Change.to_state("done"))
     w.cards.sweep()
     settle(w, parent)
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.card import Branch, NewCard, ReviewComment
+from debussy.card import Branch, Change, NewCard, ReviewComment
 from debussy.git import Pull
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -163,7 +163,7 @@ def test_a_declaration_names_a_repository_of_its_board_and_a_ref_name(world):
         e = refusal(lambda bad=bad: world.cards.branch(c, Branch(head=bad)))
         assert (e.kind, e.code) == (Kind.INVALID, "BRANCH")
     assert refusal(lambda: world.cards.branch(c, Branch(head="a", base="a"))).code == "BRANCH"
-    world.cards.archive(c)
+    world.cards.set(c, Change.archived())
     assert refusal(lambda: world.cards.branch(c, Branch(head="a"))).kind is Kind.REFUSED
 
 

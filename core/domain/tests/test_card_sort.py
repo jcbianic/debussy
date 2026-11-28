@@ -3,7 +3,7 @@ Through the interface, on an in-memory ledger shared with `Boards`."""
 
 import random
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.cycle import ActivityWord, Sort
 
 SORT = """
@@ -40,7 +40,7 @@ def test_a_state_that_declares_no_sort_keeps_its_cards_newest_first(world):
     world.define("sort", SORT)
     cards = [new(world) for _ in range(5)]
     for c in (cards[3], cards[1]):
-        world.cards.set_state(str(c), "doing")
+        world.cards.set(str(c), Change.to_state("doing"))
     assert numbers(world, "todo") == [cards[4], cards[2], cards[0]]
     assert numbers(world, "doing") == [cards[3], cards[1]]
 
@@ -134,9 +134,9 @@ def tick(w, minutes):
 def test_a_state_sorted_by_entered_shows_the_last_entry_first_whatever_the_number(world):
     work(world)
     c1, c2 = new(world, "work"), new(world, "work")
-    world.cards.set_state(str(c2), "done")
+    world.cards.set(str(c2), Change.to_state("done"))
     tick(world, 1)
-    world.cards.set_state(str(c1), "done")
+    world.cards.set(str(c1), Change.to_state("done"))
     assert numbers(world, "done", "work") == [c2, c1]
     work(world, done='sort = { by = "entered" }')
     assert numbers(world, "done", "work") == [c1, c2]
@@ -158,9 +158,9 @@ def test_a_state_sorted_by_activity_groups_its_cards_by_what_they_do(world):
 def test_the_sort_changes_with_the_file_and_without_a_restart(world):
     work(world, done='sort = { by = "entered" }')
     c1, c2 = new(world, "work"), new(world, "work")
-    world.cards.set_state(str(c2), "done")
+    world.cards.set(str(c2), Change.to_state("done"))
     tick(world, 1)
-    world.cards.set_state(str(c1), "done")
+    world.cards.set(str(c1), Change.to_state("done"))
     assert numbers(world, "done", "work") == [c1, c2]
     work(world)  # the file rewritten with no sort: the order as before
     assert numbers(world, "done", "work") == [c2, c1]
@@ -170,7 +170,7 @@ def test_a_sorted_column_does_not_move_while_nothing_changes(world):
     work(world, doing='sort = { activity = ["running", "idle"], by = "entered" }', done='sort = { by = "entered" }')
     cards = [new(world, "work") for _ in range(4)]
     for c in cards[:2]:
-        world.cards.set_state(str(c), "done")
+        world.cards.set(str(c), Change.to_state("done"))
     before = [numbers(world, s, "work") for s in ("doing", "done")]
     tick(world, 60)
     assert [numbers(world, s, "work") for s in ("doing", "done")] == before

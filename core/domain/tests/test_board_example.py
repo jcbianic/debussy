@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from debussy.board import grammar
-from debussy.card import Decide, NewCard, Write
+from debussy.card import Change, Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -31,7 +31,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
         world.cards.deposit(c, type, [f], HANDLER)
 
     def move(to):
-        return world.cards.set_state(c, to, HANDLER).state
+        return world.cards.set(c, Change.to_state(to), HANDLER).state
 
     def decide(decision, option, note=""):
         world.cards.decide(c, Decide(decision=decision, option=option, note=note), DIRECTOR)
@@ -118,13 +118,13 @@ def test_the_example_board_keeps_a_card_out_of_a_step_until_what_the_director_de
 
     deposit("framing")
     world.cards.decide(c, Decide(decision="framing", option="go"), DIRECTOR)
-    world.cards.set_state(c, "build", HANDLER)
+    world.cards.set(c, Change.to_state("build"), HANDLER)
     deposit("demo")
     with pytest.raises(DomainError) as e:
-        world.cards.set_state(c, "validation", HANDLER)
+        world.cards.set(c, Change.to_state("validation"), HANDLER)
     assert "les artefacts demandés" in e.value.why
     deposit("postmortem")
-    assert world.cards.set_state(c, "validation", HANDLER).state == "validation"
+    assert world.cards.set(c, Change.to_state("validation"), HANDLER).state == "validation"
 
 
 class Sized:
@@ -144,7 +144,7 @@ class Sized:
         self.world.cards.deposit(card or self.c, type, [f], DIRECTOR)
 
     def move(self, to, card=""):
-        return self.world.cards.set_state(card or self.c, to, DIRECTOR).state
+        return self.world.cards.set(card or self.c, Change.to_state(to), DIRECTOR).state
 
     def decide(self, decision, option):
         self.world.cards.decide(self.c, Decide(decision=decision, option=option), DIRECTOR)
@@ -179,7 +179,7 @@ def test_a_small_card_that_becomes_medium_in_validation_is_framed_and_given_its_
     s.move("build")
     s.deposit("demo")
     s.move("validation")
-    assert world.cards.set_type(s.c, "m", DIRECTOR).type == "m"
+    assert world.cards.set(s.c, Change.to_type("m"), DIRECTOR).type == "m"
     s.refused("build")  # a medium card builds on a framing verdict, which this one never had
     assert s.move("framing") == "framing"
     s.deposit("framing")

@@ -135,6 +135,7 @@ from debussy.card import (
     CardRelations,
     CardSplit,
     CardView,
+    Change,
     Comment,
     Commented,
     Decide,
@@ -727,7 +728,7 @@ def waiting(board: Board = "", as_json: Json = False) -> None:
 def state(id: Id = "", to: Annotated[str, typer.Option("--to", help="The new state, a word.")] = "", as_json: Json = False) -> None:
     """Change a card's state; the journal says who and when."""
     debussy = wiring.debussy()
-    output(debussy.cards.set_state(_needed(id), to, caller_of(debussy)), as_json, lambda c: f"state {c.id} {c.state}")
+    output(debussy.cards.set(_needed(id), Change.to_state(to), caller_of(debussy)), as_json, lambda c: f"state {c.id} {c.state}")
 
 
 @app.command("type")
@@ -737,7 +738,7 @@ def type_(
 ) -> None:
     """Change a card's type: one of its board's whose path holds its state; the journal says who and when."""
     debussy = wiring.debussy()
-    output(debussy.cards.set_type(_needed(id), to, caller_of(debussy)), as_json, lambda c: f"type {c.id} {c.type}")
+    output(debussy.cards.set(_needed(id), Change.to_type(to), caller_of(debussy)), as_json, lambda c: f"type {c.id} {c.type}")
 
 
 @app.command()
@@ -749,7 +750,7 @@ def rename(
 ) -> None:
     """Change a card's title; the journal keeps the old one and says who renamed it. Its number, branch and handler stay."""
     debussy = wiring.debussy()
-    output(debussy.cards.rename(_needed(id), title, caller_of(debussy)), as_json, lambda c: f"renamed {c.id} « {c.title} »")
+    output(debussy.cards.set(_needed(id), Change.titled(title), caller_of(debussy)), as_json, lambda c: f"renamed {c.id} « {c.title} »")
 
 
 @app.command()
@@ -784,7 +785,11 @@ def split(
 def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
     """Archive a card: out of the default lists and off its board, kept with its journal, which says who and why."""
     debussy = wiring.debussy()
-    output(debussy.cards.archive(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"archived {c.id} « {c.title} »")
+    output(
+        debussy.cards.set(_needed(id), Change.archived(reason=reason), caller_of(debussy)),
+        as_json,
+        lambda c: f"archived {c.id} « {c.title} »",
+    )
 
 
 @app.command()
@@ -792,7 +797,9 @@ def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
 def pause(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
     """Put a card aside, the Director's alone: nothing is started or told for it until it resumes (a run under way finishes)."""
     debussy = wiring.debussy()
-    output(debussy.cards.pause(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"paused {c.id} « {c.title} »")
+    output(
+        debussy.cards.set(_needed(id), Change.aside(reason=reason), caller_of(debussy)), as_json, lambda c: f"paused {c.id} « {c.title} »"
+    )
 
 
 @app.command()
@@ -808,7 +815,7 @@ def relieve(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
 def resume(id: Id = "", as_json: Json = False) -> None:
     """Resume a card put aside: its handler is told, in one message, what was kept for it; the Director's alone."""
     debussy = wiring.debussy()
-    output(debussy.cards.resume(_needed(id), caller_of(debussy)), as_json, lambda c: f"resumed {c.id} « {c.title} »")
+    output(debussy.cards.set(_needed(id), Change.aside(on=False), caller_of(debussy)), as_json, lambda c: f"resumed {c.id} « {c.title} »")
 
 
 @app.command()
@@ -854,7 +861,11 @@ def prune(id: Id = "", as_json: Json = False) -> None:
 def unarchive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
     """Unarchive a card: back in the lists and on its board, at its state, which may change again; the journal says who and why."""
     debussy = wiring.debussy()
-    output(debussy.cards.unarchive(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"unarchived {c.id} « {c.title} »")
+    output(
+        debussy.cards.set(_needed(id), Change.archived(on=False, reason=reason), caller_of(debussy)),
+        as_json,
+        lambda c: f"unarchived {c.id} « {c.title} »",
+    )
 
 
 @app.command()

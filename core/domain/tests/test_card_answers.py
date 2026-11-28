@@ -7,7 +7,7 @@ any line. Distinct from a questionnaire's answers (`Cards.answer`, ADR 0025). Th
 import pytest
 from pydantic import ValidationError
 
-from debussy.card import Decide, NewCard, Write
+from debussy.card import Change, Decide, NewCard, Write
 from debussy.card import journal as j
 from debussy.cycle import WaitingView
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -231,7 +231,7 @@ def test_the_boards_threshold_makes_a_waiting_line_late(ask):
 def test_an_archived_card_awaits_nothing(ask):
     c = new(ask)
     put(ask, c)
-    ask.cards.archive(c)
+    ask.cards.set(c, Change.archived())
     assert ask.cards.get(c).waiting == [] and ask.cards.get(c).activity.word != "awaits"
     assert kind_of(lambda: put(ask, c, "x", kind="answer", caller=DIRECTOR, to=1)) == (Kind.REFUSED, "ARCHIVED")
 

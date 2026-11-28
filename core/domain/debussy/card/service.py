@@ -12,21 +12,17 @@ its verbs:
   get(key)                      a card, archived or not: its journal, its assignments' sessions and its handler's, its artifacts and
                                 decisions, and on a board the states it may be moved to and the decisions it awaits
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
-  set_state(key, to, caller)    the card's state becomes `to` (a word its board admits), and the journal says so; the same word again
-                                changes nothing; refused on an archived card
-  set_type(key, to, caller)     the card's type becomes `to`, one its board declares whose path holds the card's state (framing chooses
-                                it, ADR 0030); the journal says so and its handler is told; the same type again changes nothing
+  set(key, change, caller)      one field of the card's record changed (`Change`), and the journal says who and why; the same value
+                                again changes nothing. Its state: a word its board admits, refused on an archived card. Its type: one
+                                its board declares whose path holds the card's state (framing chooses it, ADR 0030), its handler told.
+                                Its title: one line, its handler told. Archived: out of the default lists and off its board, kept with
+                                its journal, nothing stopped but its servers, its assignments its own; back, at its state (a stray if
+                                its board no longer declares it). Aside, the Director's alone (ADR 0059): nothing started or told for
+                                it, a run under way finishes, what is told meanwhile kept; back, its handler told it in one message
   split(key, req, caller)       the card cut into 2 to 20 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its handler's alone, once, while it is at its birth state
   measure(key, root, caller, report, timings)    the card's tree measured: a line `measured` of its journal, read by the module Git, with the named numbers of
                                 the repository's report kept as they are; told to no one (ADR 0070)
-  archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
-                                stopped, its assignments stay its own
-  pause(key, caller, reason)    the card put aside, the Director's alone (ADR 0059): nothing started or told for it, a run under way
-                                finishes, what is told meanwhile is kept; the journal says who and why
-  resume(key, caller)           back at work: its handler told what was kept, in one message; its turn is by its number
-  unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
-                                state free to change again; the journal says who and why
   deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
                                 board declares: a file is kept in the media, a link's address stays in its journal line
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
@@ -108,12 +104,14 @@ from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, 
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
+from debussy.card import change as ch
 from debussy.card import journal as j
 from debussy.card import measure as ms
 from debussy.card import model as d
 from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
+from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply, clipped, in_order, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, Pass
@@ -240,6 +238,18 @@ from debussy.worksite import Changes, Worksites
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
+
+
+@dataclass(frozen=True)
+class _Made:
+    """A change made to a card's record (`Cards.set`), as its rule hands it back once the field is written: when, the line its journal
+    takes (its kind, its text, its data), and what follows with the lock released, given the card as it is then."""
+
+    at: str
+    kind: str
+    text: str = ""
+    data: dict[str, str] | None = None
+    then: Callable[[CardEntry], object] | None = None
 
 
 @dataclass(frozen=True)
@@ -468,47 +478,109 @@ class Cards:
         handler = self._pass.handler(card)
         return handler.current.id if handler and handler.current else ""
 
-    def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
+    def set(self, key: str, change: Change, caller: Caller = DIRECTOR) -> CardView:
+        """One field of the card's record changed (`change.py`: its state, its type, its title, archived, put aside), every change
+        the same way: who may ask it (`change.permitted`), the caller's own card (`_own`), its value (`change.checked`); in ONE
+        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_archived`, `_aside`: it refuses, or
+        finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
+        follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
+        ch.permitted(change, caller)
         self._own(key, caller)
-        state = checked_state(to)
+        change = ch.checked(change)
+        rule = {"state": self._to_state, "type": self._to_type, "title": self._titled, "archived": self._archived, "aside": self._aside}
         with self._lock, self._store.transaction():
+            made = rule[change.field](self._need(key), change, caller)
             c = self._need(key)
-            if c.archived_at is not None:
-                raise refused("ARCHIVED", f"carte {c.id} archivée : son état ne change plus")
-            if c.state != state:
-                if c.board:
-                    kids = self._store.sub_states([c.id]).get(c.id, [])
-                    self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id), kids=kids), state)
-                at = self._clock()
-                self._store.set_state(c.id, state, at)
-                self._journals.write(Entry(d.owner(c.id), at, caller, "state", state, state=state))
-            moved = self._need(key)
-        if c.board and c.state != state:
-            self._pass.announce(c.board, caller)
-            self._pass.stage(c.board, caller, ARCHIVED_PER_PASS)
-            self._pass.wakes(c.board, caller)
-            if c.parent:
-                self._pass.reunions(c.board, caller)  # the last sub-card to end tells its parent card's handler
-        return self._view(moved)
-
-    def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
-        """The card's type becomes `to`: one its board declares whose path holds the card's state, any for a card off its type (its
-        board's rules, `retype`). What it carries already stays (never rewritten); its new type says what may be added. Told to its
-        handler, unless it changed it itself."""
-        self._own(key, caller)
-        to = checked_state(to)
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'a pas de type")
-            if (c.type or self._cycle_for(c.board).cards.type().id) == to:
-                return self._view(c)
-            t = self._cycle_for(c.board).cards.retype(self._facts(c, *self._journal(c.id)), to)
-            at = self._clock()
-            self._retype(c, t.id, at, caller)
-            c = self._need(key)
-        self._pass.tell_handler(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
+            if made is not None:
+                self._journals.write(Entry(d.owner(c.id), made.at, caller, made.kind, made.text, data=made.data or {}, state=c.state))
+        if made is not None and made.then is not None:
+            made.then(c)
         return self._view(c)
+
+    def _to_state(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card's state becomes a word its board admits, from where the card is (any well-formed word on no board); refused on an
+        archived card. Then the board's pass: who is announced, the stage's steward, who is woken, a parent card's reunion."""
+        if c.archived_at is not None:
+            raise refused("ARCHIVED", f"carte {c.id} archivée : son état ne change plus")
+        if c.state == change.to:
+            return None
+        if c.board:
+            kids = self._store.sub_states([c.id]).get(c.id, [])
+            self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id), kids=kids), change.to)
+        at = self._clock()
+        self._store.set_state(c.id, change.to, at)
+
+        def moved(now: CardEntry) -> None:
+            self._pass.announce(now.board, caller)
+            self._pass.stage(now.board, caller, ARCHIVED_PER_PASS)
+            self._pass.wakes(now.board, caller)
+            if now.parent:
+                self._pass.reunions(now.board, caller)  # the last sub-card to end tells its parent card's handler
+
+        return _Made(at, "state", change.to, then=moved if c.board else None)
+
+    def _to_type(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card's type becomes one its board declares whose path holds the card's state, any for a card off its type (its board's
+        rules, `retype`). What it carries already stays (never rewritten); its new type says what may be added. Told to its handler,
+        unless it changed it itself."""
+        self._unarchived(c)
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'a pas de type")
+        if (c.type or self._cycle_for(c.board).cards.type().id) == change.to:
+            return None
+        t = self._cycle_for(c.board).cards.retype(self._facts(c, *self._journal(c.id)), change.to)
+        at = self._clock()
+        self._store.set_type(c.id, t.id, at)
+        told = f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`)."
+        return _Made(at, "type", t.id, then=lambda now: self._tells(now, told, caller))
+
+    def _titled(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card's title becomes one line (as at its creation); the journal keeps the old one in its `renamed` line, and its
+        `created` line is never rewritten. The title is a label: nothing is derived from it. A title the Director gave is his alone
+        to change. Told to its handler, unless it renamed it."""
+        self._unarchived(c)
+        if caller != DIRECTOR and j.directors_title(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id))):
+            raise refused("DIRECTOR_TITLE", "le Directeur a donné ce titre : lui seul le change")
+        if c.title == change.to:
+            return None
+        at = self._clock()
+        self._store.set_title(c.id, change.to, at)
+        told = f"Ta carte {c.id} a été renommée : « {c.title} » devient « {change.to} »."
+        return _Made(at, "renamed", change.to, {"from": c.title}, then=lambda now: self._tells(now, told, caller))
+
+    def _archived(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """Archived: out of the default lists and off its board; the card and its journal are kept. Idempotent: the first archiving
+        stays, with its reason. Its assignments and their sessions stay its own and run on; its servers (ADR 0097) are stopped once
+        the archiving is made, the lock released. Back: in the lists and on its board, at the state it was archived at (a stray if
+        its board no longer declares it), its state free to change again; a card not archived is left as it is."""
+        if change.on == (c.archived_at is not None):
+            return None
+        at = self._clock()
+        self._store.archive(c.id, at if change.on else None, at)
+        if not change.on:
+            return _Made(at, "unarchived", change.reason)
+        return _Made(at, "archived", change.reason, then=lambda now: self._worksite.stop(str(now.id), why="archive"))
+
+    def _aside(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """Put aside by the Director (ADR 0059): no run starts for the card and Card tells its handler nothing until it is back (what
+        it is told is kept); a run under way finishes, nothing is killed, and Session, which knows no card, holds nothing back. It
+        holds no place of its board, and is neither asked of the Director nor late. Back at work: its handler is told, in one
+        message, what was said to it meanwhile, and a card that waited for a place takes its turn by its number, never the place it
+        had. Idempotent: a card already put aside keeps its first pause. Refused on an archived card."""
+        self._unarchived(c)
+        if change.on == (c.id in self._store.paused([c.id])):
+            return None
+        if change.on:
+            at = self._clock()
+            self._store.set_pause(c.id, at, change.reason)
+            return _Made(at, "paused", change.reason)
+        held = self._store.clear_pause(c.id)
+        return _Made(self._clock(), "resumed", then=lambda now: self._tells(now, d.resumed(now, held), caller))
+
+    def _tells(self, c: CardEntry, text: str, caller: Caller) -> None:
+        """What follows a change, told to the card's handler; nothing to say, nothing told."""
+        if text:
+            self._pass.tell_handler(c, text, caller)
 
     def _retype(self, c: CardEntry, to: str, at: str, caller: Caller) -> None:
         """The card's type is `to`, and its journal says `type`: the one write of a change of type, in the caller's transaction."""
@@ -570,53 +642,6 @@ class Cards:
             if cycles is not None:
                 self._hand(c, rules, cycles, caller)
         return [self._card(c, self._names([caller])) for c, _ in born]
-
-    def rename(self, key: str, title: str, caller: Caller = DIRECTOR) -> CardView:
-        """The card's title becomes `title`, one line (as at its creation); the journal keeps the old one in its `renamed` line, and its
-        `created` line is never rewritten. The title is a label: nothing is derived from it. Told to its handler, unless it renamed it."""
-        self._own(key, caller)
-        title = checked_title(title, required=True)
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if caller != DIRECTOR and j.directors_title(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id))):
-                raise refused("DIRECTOR_TITLE", "le Directeur a donné ce titre : lui seul le change")
-            if c.title == title:
-                return self._view(c)
-            at = self._clock()
-            self._store.set_title(c.id, title, at)
-            self._journals.write(Entry(d.owner(c.id), at, caller, "renamed", title, data={"from": c.title}, state=c.state))
-            old, c = c.title, self._need(key)
-        self._pass.tell_handler(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
-        return self._view(c)
-
-    def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
-        """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
-        Idempotent: the first archiving stays. Its assignments and their sessions stay its own and run on; its servers (ADR 0097) are
-        stopped, `archive`, once the archiving is made, the lock released."""
-        self._own(key, caller)
-        with self._lock, self._store.transaction():
-            c = self._need(key)
-            fresh = c.archived_at is None
-            if fresh:
-                at = self._clock()
-                self._store.archive(c.id, at, at)
-                self._journals.write(Entry(d.owner(c.id), at, caller, "archived", reason.strip(), state=c.state))
-            view = self._view(self._need(key))
-        if fresh:
-            self._worksite.stop(str(c.id), why="archive")
-        return view
-
-    def unarchive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
-        """Back in the default lists and on its board, at the state it was archived at (a stray if its board no longer declares it), and
-        its state may change again; the journal says who brought it back and why. Idempotent: a card not archived is left as it is."""
-        self._own(key, caller)
-        with self._lock, self._store.transaction():
-            c = self._need(key)
-            if c.archived_at is not None:
-                at = self._clock()
-                self._store.archive(c.id, None, at)
-                self._journals.write(Entry(d.owner(c.id), at, caller, "unarchived", reason.strip(), state=c.state))
-            return self._view(self._need(key))
 
     def _walk(self, board: str, *, with_board: bool = False) -> tuple[builtins.list[CardEntry], dict[str, Any]]:
         """The one walk of the registry `served` and `agent_work` share: the board's cards neither archived nor at an end state, and what
@@ -763,38 +788,6 @@ class Cards:
         if not folder.is_dir():
             raise not_found(code, f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
         return home, work, folder
-
-    def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
-        """The card put aside by the Director (ADR 0059), and the journal says why: no run starts for it and Card tells its handler
-        nothing until `resume` (what it is told is kept and told then, in one message); a run under way finishes, nothing is killed, and
-        Session, which knows no card, holds nothing back. It holds no place of its board, and is neither asked of the Director nor late.
-        The Director's alone; idempotent: a card already put aside keeps its first pause. Refused on an archived card."""
-        self._director(caller, "mettre une carte en pause")
-        why = reason.strip()
-        if len(why) > TEXT_MAX:
-            raise invalid("TEXT", f"une raison de pause : {TEXT_MAX} caractères au plus")
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if c.id not in self._store.paused([c.id]):
-                at = self._clock()
-                self._store.set_pause(c.id, at, why)
-                self._journals.write(Entry(d.owner(c.id), at, caller, "paused", why, state=c.state))
-            return self._view(c)
-
-    def resume(self, key: str, caller: Caller = DIRECTOR) -> CardView:
-        """The card back at work: its handler is told, in one message, what was said to it while it was put aside, and a card that
-        waited for a place takes its turn by its number, never the place it had. The Director's alone; idempotent. Refused on an
-        archived card."""
-        self._director(caller, "reprendre une carte")
-        held: builtins.list[str] = []
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if c.id in self._store.paused([c.id]):
-                held = self._store.clear_pause(c.id)
-                self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "resumed", "", state=c.state))
-        if text := d.resumed(c, held):
-            self._pass.tell_handler(c, text, caller)
-        return self._view(c)
 
     def relieve(self, key: str, why: str, caller: Caller = DIRECTOR) -> Told:
         """The card's handler relieved by the Director (ADR 0042, D5): a new one is born of its type's handler as its board
@@ -3092,7 +3085,9 @@ class Cards:
         ]
         return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored, stewards)
 
-    def _parties(self, c: CardEntry, reach: _Reach) -> tuple[builtins.list[rel.Member], builtins.list[rel.Member], set[str], Words]:
+    def _parties(
+        self, c: CardEntry, reach: _Reach
+    ) -> tuple[builtins.list[rel.Member], builtins.list[rel.Member], builtins.set[str], Words]:
         """What `relations` and `instruments` read of the parties: the card's missions with their runs, messages and persona, the stewards
         of its board that exchanged with them (`_stewards`), the sessions given by hand (`ignored`: no party's) and the board's words."""
         cycles = self._cycles(c)
@@ -3134,7 +3129,7 @@ class Cards:
         self,
         c: CardEntry,
         words: Words,
-        told: set[str],
+        told: builtins.set[str],
         heard: Mapping[str, builtins.list[rel.Said]],
     ) -> builtins.list[rel.Member]:
         """The stewards of the card's board (a stage's, a task's, the archivist: an assignment of the board whose thread has a post) that
@@ -3849,7 +3844,10 @@ class Cards:
         raise refused("NOT_YOURS", f"carte {m.id} : seuls le Directeur et le handler de la carte la découpent")
 
     def _live(self, key: str) -> CardEntry:
-        c = self._need(key)
+        return self._unarchived(self._need(key))
+
+    @staticmethod
+    def _unarchived(c: CardEntry) -> CardEntry:
         if c.archived_at is not None:
             raise refused("ARCHIVED", f"carte {c.id} archivée : plus rien ne s'y dépose ni ne s'y décide")
         return c

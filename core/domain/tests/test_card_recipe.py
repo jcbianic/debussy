@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.git import Tree
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller
@@ -152,10 +152,10 @@ def test_a_recipe_of_a_file_deposits_its_files(card):
 
 def test_produce_fills_the_entry_condition_on_the_artifact(card):
     with pytest.raises(DomainError):
-        card.cards.set_state("1", "review")
+        card.cards.set("1", Change.to_state("review"))
     job, _ = run(card)
     card.cards.produce("1", "demo", job, handler(card))
-    assert card.cards.set_state("1", "review").state == "review"
+    assert card.cards.set("1", Change.to_state("review")).state == "review"
 
 
 def refuses_and_leaves_the_journal(card, f, code, kind=Kind.REFUSED):

@@ -3,7 +3,7 @@ optional. It is a line of the journal that the board reads to judge the entry in
 
 import pytest
 
-from debussy.card import Ask, Decide, NewCard
+from debussy.card import Ask, Change, Decide, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -159,7 +159,7 @@ def test_a_card_on_no_board_or_archived_is_not_asked_anything(world_):
     loose = new(world_, board="")
     assert code(lambda: world_.cards.demand(loose, Ask(required=["demo"]))) == (Kind.INVALID, "NO_BOARD")
     c = new(world_)
-    world_.cards.archive(c)
+    world_.cards.set(c, Change.archived())
     assert code(lambda: world_.cards.demand(c, Ask(required=["demo"]))) == (Kind.REFUSED, "ARCHIVED")
 
 
@@ -167,17 +167,17 @@ def test_a_step_is_entered_once_what_was_demanded_for_it_is_deposited_after_the_
     c = new(world_)
     deposit(world_, c, "framing", tmp_path)
     world_.cards.decide(c, Decide(decision="framing", option="go"))
-    world_.cards.set_state(c, "build")
+    world_.cards.set(c, Change.to_state("build"))
     deposit(world_, c, "shots", tmp_path)  # before the demand: it does not answer it
     deposit(world_, c, "demo", tmp_path)
     world_.cards.demand(c, Ask(required=["shots"], optional=["proto"]))
     with pytest.raises(DomainError) as e:
-        world_.cards.set_state(c, "review")
+        world_.cards.set(c, Change.to_state("review"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
     assert e.value.why == "pour entrer dans review, il faut les artefacts demandés : « Les captures »"
     assert [m.refused for m in world_.cards.get(c).moves if m.state == "review"] == [e.value.why]
     deposit(world_, c, "shots", tmp_path)  # after it: the optional prototype is still missing, and does not matter
-    assert world_.cards.set_state(c, "review").state == "review"
+    assert world_.cards.set(c, Change.to_state("review")).state == "review"
     d = world_.cards.get(c)
     assert [(x.type, x.deposited, x.missing) for x in d.demands] == [("shots", True, False), ("proto", False, False)]
 

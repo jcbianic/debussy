@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from debussy import card as card_brick
 from debussy.board import HANDLER_ROLE, GroupIssues
-from debussy.card import Arm, NewCard, wire
+from debussy.card import Arm, Change, NewCard, wire
 from debussy.card.store import CardStore
 from debussy.git import Issue, IssueProject
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -193,7 +193,7 @@ def test_an_issue_arms_one_card_not_archived_at_most(armed):
     armed.cards.arm(Arm(board="p", issue=12))
     e = refusal(lambda: armed.cards.arm(Arm(board="p", group="v5", issue=12)))  # from another group, the same issue
     assert (e.kind, e.code, e.why) == (Kind.REFUSED, "ARMED", "l'issue acme/produit#12 a déjà sa carte : 1")
-    armed.cards.archive("1", DIRECTOR, "en double")
+    armed.cards.set("1", Change.archived(reason="en double"), DIRECTOR)
     assert armed.cards.armable("p").issues[0].card is None  # its card archived: it may be armed again
     assert armed.cards.arm(Arm(board="p", issue=12)).id == 2
 
