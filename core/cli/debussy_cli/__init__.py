@@ -17,8 +17,8 @@ Adding a brick: its noun module here, its `add_typer` line in app.py.
 `board.py`: the noun of the Board brick.
 `brand.py`: the moon `debussy start` opens on, on a terminal.
 `card.py`: the noun of the Card brick.
-`director.py`: the Director's login in the CLI, `debussy director` (ADR 0027, `kernel.director`): the name and the password the
-    console's door asks, once they are set, in place of the key `debussy start` prints.
+`director.py`: the Directors' logins in the CLI, `debussy director` (ADR 0027, 0103, `kernel.director`): invite, revoke, list and the
+    image of each login, which the console's door asks in place of the key `debussy start` prints.
 `host.py`: the Host brick in the CLI, `debussy host`.
 `instance.py`: the instance Debussy runs for (ADR 0015; `debussy.instance`).
 `instance_agents.py`: the agent templates Debussy carries, which the instance pulls (ADR 0032, D6 bis; `debussy instance

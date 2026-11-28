@@ -1,10 +1,11 @@
 """preflight: what `debussy start` makes sure of before it starts anything, and what it shows the Director once it is up.
 
-    ensure(settings)                Claude Code is there and the shell reaches it, and the Director's login is set; else it refuses (1)
+    ensure(settings)                Claude Code is there and the shell reaches it, and a login exists; else it refuses (1)
     door(settings, s, console)      the block `debussy start` ends on: version, instance, the one address to open, the login
 
-`ensure` says what is missing and the command that fixes it. A login that is not set is asked for on a terminal, the way
-`debussy director password` does; with none, or with no answer, nothing starts: the console's door is never open on a key alone.
+`ensure` says what is missing and the command that fixes it. The first login is asked for on a terminal (its login, its name, its
+password: whoever types the password is whoever will use it); with none, or with no answer, nothing starts: the console's door is never
+open on a key alone. The others are invited by `debussy director invite` (ADR 0103).
 The account Claude Code is logged in to does not stop a start (the console's page Account signs it in): it is a warning."""
 
 from __future__ import annotations
@@ -40,25 +41,31 @@ def ensure(settings: Settings) -> None:
             err=True,
         )
         raise typer.Exit(1)
-    if settings.director.login() is None:
+    if settings.directors.asks() == "key":
         _ask_login(settings)
+    if (former := settings.directors.migrated()) is not None:
+        typer.echo(
+            f"The former login is now the login {former}. A password under 12 characters no longer opens the door: "
+            f"`debussy director invite {former}` sets a new one."
+        )
 
 
 def _ask_login(settings: Settings) -> None:
-    how = "set it with `debussy director password --name <name>` in a terminal, then `debussy start` again"
+    how = "start `debussy start` in a terminal: it asks the first login"
     if not wiring.interactive():
-        typer.echo(f"START: the Director has no login, and the console does not open without one: {how}", err=True)
+        typer.echo(f"START: no Director has a login, and the console does not open without one: {how}", err=True)
         raise typer.Exit(1)
-    typer.echo("The Director has no login yet: the console's door asks one. Set it now.")
+    typer.echo("No Director has a login yet: the console's door asks one. Set the first now.")
     for _ in range(3):
-        name = typer.prompt("Name")
-        secret = typer.prompt("Password", hide_input=True, confirmation_prompt=True)
+        login = typer.prompt("Login")
+        name = typer.prompt("Name", default=login)
+        secret = typer.prompt("Password (12 characters at least)", hide_input=True, confirmation_prompt=True)
         try:
-            login = settings.director.set_login(name, secret)
+            settings.directors.found(login, name, secret)
         except DomainError as e:
             typer.echo(str(e), err=True)
             continue
-        typer.echo(f"the Director's login is set: {login.name}")
+        typer.echo(f"the login {login} is set")
         return
     typer.echo(f"START: no valid login set: {how}", err=True)
     raise typer.Exit(1)
@@ -74,9 +81,8 @@ def door(settings: Settings, s: stack.Site, *, console: bool) -> str:
     rows = [("version", version)]
     if i:
         rows.append(("instance", f"{i.name} ({i.id}) {i.version}"))
-    login = settings.director.login()
-    how = "debussy director password --name <name>"
-    rows.append(("login", f"the Director, {login.name}  (to change it: {how})" if login else f"-  (to set it: {how})"))
+    shown = ", ".join(x.login for x in settings.directors.logins() if x.state != "revoked")
+    rows.append(("logins", f"{shown or '-'}  (to invite or reset one: debussy director invite <login>)"))
     rows.append(("open", f"{s.console_url}/login" if console else s.gateway_url))
     width = max(len(k) for k, _ in rows)
     lines = ["", "  debussy is up", ""] + [f"  {k:<{width}}  {v}" for k, v in rows] + ["", "  Ctrl-C to stop (or `debussy stop`)", ""]

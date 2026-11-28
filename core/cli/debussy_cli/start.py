@@ -265,8 +265,8 @@ def _an_instance(settings: Settings) -> Settings:
 
 def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, rebuild: bool, console: bool) -> str:
     """Run the gateway and the console until Ctrl-C (""), a restart asked ("restart") or an update asked ("update"); a service that
-    dies stops everything (1). `settings`: the Director's credentials are its own; the key is made before the gateway reads it."""
-    settings.director.key()
+    dies stops everything (1). `settings`: the Directors' key and logins are its own; the key is made before the gateway reads it."""
+    settings.directors.key()
     remember_commands(s.runtime, commands())  # the gateway checks the commands an agent cites against these: it never imports the CLI
     try:
         if console:

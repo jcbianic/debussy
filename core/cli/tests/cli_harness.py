@@ -108,7 +108,8 @@ def fake_claude(folder) -> str:
 def logged_in(runtime) -> None:
     """A first login in `runtime`, as the first `debussy start` makes it."""
     runtime.mkdir(parents=True, exist_ok=True)
-    Directors(runtime).found("directeur", "Directeur", "un mot de passe")
+    if Directors(runtime).asks() == "key":
+        Directors(runtime).found("directeur", "Directeur", "un mot de passe")
 
 
 @pytest.fixture

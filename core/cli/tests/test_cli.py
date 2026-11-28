@@ -269,7 +269,7 @@ def test_help_lists_the_verbs(cli):
 # ---- start
 
 
-LOGIN = "Directeur\nun mot de passe\nun mot de passe\n"  # what a person types when asked for the Director's login
+LOGIN = "directeur\nDirecteur\nun mot de passe\nun mot de passe\n"  # what a person types when asked for the first login
 
 
 def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(tmp_path, start_cmd, FakeStack):
@@ -1008,7 +1008,7 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
     r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
     folder = tmp_path / "work" / "acme"
     # made, then stopped short: the Director has no login, and nobody is there to set one
-    assert r.exit_code == 1 and "the Director has no login" in r.output, r.output
+    assert r.exit_code == 1 and "no Director has a login" in r.output, r.output
     assert (
         f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .gitignore; product acme/shop"
         in r.output
@@ -1035,7 +1035,7 @@ def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(bare):
     assert bare("instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
     r = bare("instance", "init", tty=True, input="\nacme/app\n\n" + LOGIN)
     assert (
-        r.exit_code == 0 and "instance work (work) created" in r.output and "the Director's login is set: Directeur" in r.output
+        r.exit_code == 0 and "instance work (work) created" in r.output and "the login directeur is set" in r.output
     )  # the folder's name, by default
 
 
@@ -1051,7 +1051,7 @@ def test_start_without_an_instance_and_nobody_to_ask_does_not_start(tmp_path, ba
 
 
 def test_start_without_an_instance_offers_one_then_starts_for_it(tmp_path, bare):
-    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\nDirecteur\nun mot de passe\nun mot de passe\n")
+    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\n" + LOGIN)
     assert r.exit_code == 0, r.output
     assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
     assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
@@ -1086,27 +1086,27 @@ def test_start_refuses_while_claude_is_out_of_the_shell_s_reach(verb, FakeStack)
 
 
 def test_start_refuses_without_a_login_when_nobody_can_set_one(tmp_path, verb, FakeStack):
-    (tmp_path / "runtime" / "director.login").unlink(missing_ok=True)
+    (tmp_path / "runtime" / "directors.json").unlink(missing_ok=True)
     fake = FakeStack()
     r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")})
-    assert r.exit_code == 1 and "no login" in r.output and "debussy director password" in r.output and fake.calls == []
+    assert r.exit_code == 1 and "no Director has a login" in r.output and fake.calls == []
 
 
 def test_start_asks_the_login_on_a_terminal_then_starts(monkeypatch, tmp_path, verb, FakeStack):
     monkeypatch.setattr(wiring, "interactive", lambda: True)
     other = tmp_path / "other"
     fake = FakeStack()
-    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(other)}, input="Jc\ncourt\ncourt\nJc\nun bon mot de passe\nun bon mot de passe\n")
+    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(other)}, input="jc\nJc\ncourt\ncourt\njc\nJc\nun bon mot de passe\nun bon mot de passe\n")
     assert r.exit_code == 0, r.output
     assert "too short" in r.output or "trop court" in r.output  # the first password is refused, the second kept
-    assert "the Director's login is set: Jc" in r.output and "login     the Director, Jc" in r.output
-    assert (other / "director.login").exists()
+    assert "the login jc is set" in r.output and "logins    jc" in r.output
+    assert (other / "directors.json").exists()
 
 
 def test_start_gives_up_after_three_logins_that_do_not_read(monkeypatch, tmp_path, verb, FakeStack):
     monkeypatch.setattr(wiring, "interactive", lambda: True)
     fake = FakeStack()
-    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")}, input="Jc\ncourt\ncourt\n" * 3)
+    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")}, input="jc\nJc\ncourt\ncourt\n" * 3)
     assert r.exit_code == 1 and "no valid login set" in r.output and fake.calls == []
 
 
