@@ -5,7 +5,9 @@ tree a folder is in (a look at the folders, no process).
     tags(url)              the names of the tags `url` publishes (`git ls-remote --tags --refs`, nothing fetched); NOT_FOUND
                            (UPSTREAM) with why when it does not answer
     head(repo, ref)        the short id of the commit `ref` (HEAD) is at; None when git cannot say, never raises
-    clone(url, folder)     a shallow copy of `url` in `folder`; NOT_FOUND (UPSTREAM) with why when it fails (a library of skills)
+    clone(url, folder)     a shallow copy of `url` in `folder`; NOT_FOUND (UPSTREAM) with why when it fails (a library of skills); `whole=True`:
+                           every branch and no working tree, made aside then renamed, so that a folder is there whole or not at all
+    refresh(folder)        that copy's `origin` fetched, deleted branches pruned, in 30 s at most; whether it worked, never raises (card 226)
     update(folder)         that copy brought up to date with the branch it follows, fast-forward only
     root(folder)           the root of the tree `folder` is in, or None when it is in none
     revision(repo, ref)    the full id `ref` names in a copy (a commit, or `<commit>:<path>`: a folder's tree at that commit), or None
@@ -18,6 +20,7 @@ tree a folder is in (a look at the folders, no process).
 from __future__ import annotations
 
 import re
+import shutil
 import tarfile
 from pathlib import Path
 
@@ -50,11 +53,30 @@ def committed(repo: Path, path: str) -> str | None:
     return (last.out.strip() or None) if last.ok else None
 
 
-def clone(url: str, folder: Path) -> None:
+def clone(url: str, folder: Path, *, whole: bool = False) -> None:
     folder.parent.mkdir(parents=True, exist_ok=True)
-    r = git("clone", "--depth", "1", url, str(folder), timeout=CLONE_TIMEOUT)
+    if not whole:
+        r = git("clone", "--depth", "1", url, str(folder), timeout=CLONE_TIMEOUT)
+        if not r.ok:
+            raise not_found("UPSTREAM", f"{url}: {r.said or 'git clone a échoué'}")
+        return
+    building = folder.with_name(f".{folder.name}.tmp")
+    shutil.rmtree(building, ignore_errors=True)
+    r = git("clone", "--no-checkout", url, str(building), timeout=CLONE_TIMEOUT)
     if not r.ok:
+        shutil.rmtree(building, ignore_errors=True)
         raise not_found("UPSTREAM", f"{url}: {r.said or 'git clone a échoué'}")
+    # `clone` makes a local branch of the default one that no fetch moves: a copy keeps none, only `origin/*`, which `refresh` moves
+    git("update-ref", "--no-deref", "HEAD", "HEAD", folder=building)  # detached first: a checked-out branch cannot be deleted
+    for ref in git("for-each-ref", "--format=%(refname)", "refs/heads", folder=building).out.split():
+        git("update-ref", "-d", ref, folder=building)
+    git("fetch", "origin", folder=building)  # so that the copy says when it was read: its FETCH_HEAD exists from its first minute
+    building.replace(folder)
+
+
+def refresh(folder: Path) -> bool:
+    """`folder`'s `origin` fetched, the branches it no longer has pruned: whether it worked. Raises nothing; a copy is read as it is when not."""
+    return git("fetch", "--prune", "origin", folder=folder).ok  # the process's own 30 s
 
 
 def update(folder: Path) -> None:

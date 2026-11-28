@@ -57,6 +57,13 @@ test("a missing head is a plain notice, not a warning", async () => {
   assert.match(notice.textContent!, /normal tant que la branche n'est pas poussée/);
 });
 
+test("a card at an atelier that has not pushed reads « carte sans branche », not a missing head", async () => {
+  const source = { ...SOURCE, copied: true, missing: "head" as const, missing_from: "default" as const, looked: ["origin/card-42"], files: 0 };
+  const text = (await mount(ChangeRepo, { source })).find("[data-test=card-repo-notice]")!.textContent!;
+  assert.match(text, /Carte sans branche/);
+  assert.doesNotMatch(text, /introuvable|clone/);
+});
+
 test("an unreadable clone is a warning that names no ref", async () => {
   const { find } = await mount(ChangeRepo, { source: { ...SOURCE, missing: "clone", looked: ["/c/app"], files: 0 } });
   const notice = find("[data-test=card-repo-notice]")!;
@@ -88,4 +95,13 @@ test("a stale base carries a clock, with the age of the last fetch when it is kn
   assert.match(unknown.textContent!, /sans fetch récent/);
   const known = (await mount(ChangeRepo, { source: { ...SOURCE, stale: true, fetched_at: "2020-01-01T00:00:00Z" } })).find("[data-test=card-repo-stale]")!;
   assert.match(known.textContent!, /dernier fetch/);
+});
+
+test("a source read on a copy says how long ago it was read, and a clone says nothing of it", async () => {
+  assert.equal((await mount(ChangeRepo, { source: SOURCE })).find("[data-test=card-repo-copy]"), null);
+  const copy = { ...SOURCE, copied: true, clone: "acme/app", fetched_at: "2020-01-01T00:00:00Z" };
+  const read = (await mount(ChangeRepo, { source: copy })).find("[data-test=card-repo-copy]")!;
+  assert.match(read.textContent!, /Lue il y a \d+ j/);
+  assert.equal((await mount(ChangeRepo, { source: copy })).find("[data-test=card-repo-stale]"), null);
+  assert.equal((await mount(ChangeRepo, { source: { ...copy, fetched_at: "" } })).find("[data-test=card-repo-copy]"), null);
 });

@@ -3,6 +3,7 @@ write on any. Through the interface, on an in-memory ledger shared with `Session
 
 import pytest
 
+from debussy import git as debussy_git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
 from debussy.card import Answer, Branch, Comment, Decide, NewCard, ReviewComment, Write
@@ -129,7 +130,7 @@ WRITES = {
     "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
     "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
     "progress": lambda w, k, c: w.cards.progress(k, "En route", c),
-    "measure": lambda w, k, c: w.cards.measure(k, w.file.parent, c),
+    "measure": lambda w, k, c: w.cards.measure(k, debussy_git.Tree("abc1234", False, "", (), {}), c),
     "branch": lambda w, k, c: w.cards.branch(k, Branch(head="fix/x"), c),
     "recipe": lambda w, k, c: w.cards.recipe(k, "framing", c),
     "produce": lambda w, k, c: w.cards.produce(k, "framing", 1, c),

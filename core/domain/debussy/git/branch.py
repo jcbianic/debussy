@@ -2,7 +2,7 @@
 text is read here and understood by `patch`. What a branch is the work of, and which refs to ask for, is its caller's (ADR 0099).
 
     Ref(name, prefix)                  a ref asked of a clone: empty `name`, the remote's default branch (`refs/remotes/origin/HEAD`);
-                                       `prefix`, the newest local branch `name` or `name-…`; else the exact name, local then `origin/`
+                                       `prefix`, the newest branch `name` or `name-…`, local then on `origin/`; else the exact name, local then `origin/`
     branch_changes(repo, head, base)   the two refs found (or not, with where each was looked for), the head's files as numbered rows and
                                        its last commit. Raises nothing, returns no None: git that does not answer is `answered=False`
 
@@ -26,8 +26,8 @@ _HEADS, _ORIGIN = "refs/heads/", "refs/remotes/origin/"
 
 @dataclass(frozen=True)
 class Ref:
-    """A ref asked of a clone. `name` empty: the remote's default branch. `prefix`: the newest local branch named `name` or `name-…`
-    (the default of a head). Otherwise the exact name: `refs/heads/<name>`, then `refs/remotes/origin/<name>`."""
+    """A ref asked of a clone. `name` empty: the remote's default branch. `prefix`: the newest branch named `name` or `name-…`, local first,
+    then `refs/remotes/origin/` (the default of a head). Otherwise the exact name: `refs/heads/<name>`, then `refs/remotes/origin/<name>`."""
 
     name: str = ""
     prefix: bool = False
@@ -64,8 +64,12 @@ def _find(ref: Ref, listed: list[str]) -> tuple[str, tuple[str, ...]]:
     if not ref.name:
         places = (f"{_ORIGIN}HEAD",)
     elif ref.prefix:
-        places = (f"{_HEADS}{ref.name}", f"{_HEADS}{ref.name}-*")
-        return next((r for r in listed if r == places[0] or r.startswith(f"{_HEADS}{ref.name}-")), ""), places
+        places = (f"{_HEADS}{ref.name}", f"{_HEADS}{ref.name}-*", f"{_ORIGIN}{ref.name}", f"{_ORIGIN}{ref.name}-*")
+        for where in (_HEADS, _ORIGIN):  # the local branch first, then what was pushed; the newest of each (the list is newest first)
+            found = next((r for r in listed if r == f"{where}{ref.name}" or r.startswith(f"{where}{ref.name}-")), "")
+            if found:
+                return found, places
+        return "", places
     else:
         places = (f"{_HEADS}{ref.name}", f"{_ORIGIN}{ref.name}")
     return next((p for p in places if p in listed), ""), places

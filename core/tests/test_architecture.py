@@ -107,7 +107,7 @@ ADAPTERS = {
     "ids": {"service", "store"},
     "git": {"github", "branch", "repository", "pin", "tree", "_process"},
     "cycle": set(),  # pure, all of it
-    "worksite": {"service"},
+    "worksite": {"service", "copies"},  # copies: the seat's copies of the repositories it reads, a folder, a lock, a thread (card 226)
     "library": {"service"},  # model is pure
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
@@ -584,9 +584,9 @@ INTERFACE = {
         8,
     ),  # + SCHEMA_V3: journal_kind, the lines of some kinds read by an index, a migration having to be exported (card 116, ticket 2; ADR 0070, D3); + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
-        29,
+        30,
         0,
-    ),  # carte 193 (T3): + committed: whether a file is clean and its last commit, which build.py hands to Agent; card 189 (T3): + pulled: le dépôt et le numéro d'une PR lus dans son adresse, que Card rattache à un dépôt du board avant d'interroger GitHub (ADR 0099); card 189 (T1): + Ref: the head and the base asked of a clone, which Card names for each repository (ADR 0099); card 182 (T2): + drift, Drift: how far a worktree is from the commit deposited, a light read that Card shows beside a server (ADR 0097); + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); - run, PULL: the dev mode is gone (card 190); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+    ),  # card 226 (T6a-3): + refresh: a whole copy's origin fetched and pruned, which the seat keeps to read a card's branch when its laptop is shut (ADR 0099 D6); `clone` gains `whole` and grows no name; carte 193 (T3): + committed: whether a file is clean and its last commit, which build.py hands to Agent; card 189 (T3): + pulled: le dépôt et le numéro d'une PR lus dans son adresse, que Card rattache à un dépôt du board avant d'interroger GitHub (ADR 0099); card 189 (T1): + Ref: the head and the base asked of a clone, which Card names for each repository (ADR 0099); card 182 (T2): + drift, Drift: how far a worktree is from the commit deposited, a light read that Card shows beside a server (ADR 0097); + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); - run, PULL: the dev mode is gone (card 190); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     "cycle": (
         50,
         0,

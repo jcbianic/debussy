@@ -4,7 +4,8 @@ base a clone is asked for, and what a read that found less than that says.
     pulls_of(urls, repositories)  the pull request each repository is tied to, from the addresses deposited (the last wins)
     wanted(card, clones, declared, pulls)   the `Want` of each clone `(repository, default, path)`: the head and base the card declares for
                            it, else those of its pull request, by exact name, else the head `card-<n>` by prefix against the default branch
-    said(want, read)       the `DiffSource` of a clone read: what was compared, what is missing and where it was looked for"""
+    said(want, read, copied)  the `DiffSource` of a clone read: what was compared, what is missing and where it was looked for; read on the
+                           seat's copy of `copied` (`owner/name`) when it is not empty: that name is what is shown, never `stale`"""
 
 from __future__ import annotations
 
@@ -77,20 +78,21 @@ def wanted(
     return out
 
 
-def said(w: Want, read: BranchChanges) -> DiffSource:
-    """What the clone was read on. Several refs missing: one is named, the clone, then the base, then the head."""
+def said(w: Want, read: BranchChanges, copied: str = "") -> DiffSource:
+    """What the clone was read on, or the copy of the seat when `copied` names it. Several refs missing: one is named, the clone (the
+    copy), then the base, then the head. A copy is fetched by the core at most once a minute: it is never `stale`, `fetched_at` says its age."""
     missing: Literal["", "clone", "base", "head"] = ""
     from_: Literal["", "declared", "pull", "default"] = ""
     looked: list[str] = []
     if not read.answered:
-        missing, looked = "clone", [w.clone]
+        missing, looked = "clone", [copied or w.clone]
     elif not read.base.name:
         missing, from_, looked = "base", w.base_from, list(read.base.looked)
     elif not read.head.name:
         missing, from_, looked = "head", w.head_from, list(read.head.looked)
     return DiffSource(
         repository=w.repository,
-        clone=w.clone,
+        clone=copied or w.clone,
         head=read.head.name or w.head.name,
         base=read.base.name or w.base.name or "origin/HEAD",
         source=min(w.head_from, w.base_from, key=_STRENGTH.index),
@@ -103,6 +105,7 @@ def said(w: Want, read: BranchChanges) -> DiffSource:
         pull=(pulled(w.pull) or ("", 0))[1],
         pull_url=w.pull,
         pull_state=w.pull_state,
-        stale=read.base.remote and w.base_from != "default",
+        stale=not copied and read.base.remote and w.base_from != "default",
+        copied=bool(copied),
         fetched_at=read.fetched_at,
     )

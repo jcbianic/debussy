@@ -24,6 +24,7 @@ from debussy.git import (
     is_pull,
     publish_pin,
     pulled,
+    refresh,
     revision,
     root,
     tags,
@@ -213,10 +214,15 @@ def test_a_missing_base_is_said_with_where_it_was_looked_for_and_no_file(tmp_pat
     assert found.files == () and found.head.name == "card-9" and found.commit and found.answered
 
 
-def test_a_missing_head_by_prefix_says_both_patterns_it_looked_for(tmp_path):
+def test_a_default_head_looked_for_says_the_four_places_in_order(tmp_path):
     clone, _ = a_clone(tmp_path)
     found = branch_changes(clone, CARD)
-    assert found.head.name == "" and found.head.looked == ("refs/heads/card-7", "refs/heads/card-7-*")
+    assert found.head.name == "" and found.head.looked == (
+        "refs/heads/card-7",
+        "refs/heads/card-7-*",
+        "refs/remotes/origin/card-7",
+        "refs/remotes/origin/card-7-*",
+    )
     assert found.base.name == "origin/HEAD" and found.files == () and found.commit == ""  # the base is looked for anyway
 
 
@@ -717,3 +723,109 @@ def test_a_base_found_only_on_the_remote_is_said_remote_with_the_last_fetch(tmp_
     assert found.fetched_at == "1970-01-02T00:00:00Z" and found.base.remote  # origin/HEAD is on the remote too
     g("branch", "epic")
     assert branch_changes(clone, Ref("epic")).head.remote is False  # a local branch is found first
+
+
+def test_a_default_head_pushed_only_is_found_on_origin_by_prefix(tmp_path):
+    clone, g = a_clone(tmp_path)
+    g("checkout", "-q", "-b", "card-7-work")
+    (clone / "a.py").write_text("print(1)\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "work")
+    g("push", "-q", "origin", "card-7-work")
+    g("checkout", "-q", "main")
+    g("branch", "-q", "-D", "card-7-work")  # as a copy: only what was pushed
+    found = branch_changes(clone, CARD)
+    assert found.head.name == "origin/card-7-work" and found.head.remote and [f.path for f in found.files] == ["a.py"]
+    assert found.commit == g("rev-parse", "--short", "origin/card-7-work")
+
+
+def test_a_local_default_head_wins_over_the_one_on_origin(tmp_path, monkeypatch):
+    clone, g = a_clone(tmp_path)
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-11-01T10:00:00Z")
+    g("checkout", "-q", "-b", "card-7")
+    g("commit", "-q", "--allow-empty", "-m", "local")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-11-02T10:00:00Z")  # the remote one is newer, the local one still wins
+    g("checkout", "-q", "-b", "card-7-later", "main")
+    g("commit", "-q", "--allow-empty", "-m", "remote")
+    g("push", "-q", "origin", "card-7-later")
+    g("checkout", "-q", "main")
+    g("branch", "-q", "-D", "card-7-later")
+    found = branch_changes(clone, CARD)
+    assert found.head.name == "card-7" and found.head.remote is False
+
+
+def a_remote(tmp_path):
+    """A repository with a `main` and a `side` branch, and the function that runs git in it."""
+    origin = tmp_path / "origin"
+    origin.mkdir()
+
+    def g(*args):
+        done = subprocess.run(
+            ["git", "-C", str(origin), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True
+        )
+        return done.stdout.strip()
+
+    g("init", "-q", "-b", "main")
+    (origin / "a.txt").write_text("a\n")
+    g("add", "."), g("commit", "-qm", "one")
+    g("checkout", "-q", "-b", "side")
+    g("commit", "-q", "--allow-empty", "-m", "side")
+    g("checkout", "-q", "main")
+    return origin, g
+
+
+def test_a_whole_copy_holds_every_branch_and_no_working_tree(tmp_path):
+    origin, _ = a_remote(tmp_path)
+    copy = tmp_path / "copies" / "acme" / "app"
+    clone(f"file://{origin}", copy, whole=True)
+    heads = subprocess.run(["git", "-C", str(copy), "branch", "-r"], capture_output=True, text=True, check=True).stdout
+    assert "origin/main" in heads and "origin/side" in heads
+    assert not (copy / "a.txt").exists() and not list(copy.parent.glob(".*.tmp"))  # no checkout, and the temporary renamed away
+    shallow = tmp_path / "shallow"
+    clone(f"file://{origin}", shallow)
+    assert (shallow / "a.txt").exists()  # the library's copy is as it was
+
+
+def test_a_copy_keeps_no_local_branch_so_a_moved_base_is_read_as_it_is_on_origin(tmp_path):
+    origin, g = a_remote(tmp_path)
+    copy = tmp_path / "copy"
+    clone(f"file://{origin}", copy, whole=True)
+    g("checkout", "-q", "-b", "work", "main")
+    (origin / "w.txt").write_text("w\n")
+    g("add", "."), g("commit", "-qm", "work")
+    g("checkout", "-q", "main")
+    (origin / "m.txt").write_text("m\n")
+    g("add", "."), g("commit", "-qm", "main moves")
+    assert refresh(copy) is True
+    locals_ = subprocess.run(["git", "-C", str(copy), "for-each-ref", "refs/heads"], capture_output=True, text=True, check=True).stdout
+    assert locals_.strip() == ""
+    found = branch_changes(copy, Ref("work"), Ref("main"))
+    assert found.base.name == "origin/main" and [f.path for f in found.files] == ["w.txt"]
+
+
+def test_a_whole_copy_that_fails_leaves_no_folder_and_no_temporary(tmp_path):
+    copy = tmp_path / "copies" / "acme" / "app"
+    with pytest.raises(DomainError) as e:
+        clone(f"file://{tmp_path / 'nowhere'}", copy, whole=True)
+    assert e.value.kind is Kind.NOT_FOUND and not copy.exists() and not list(copy.parent.glob(".*"))
+
+
+def test_a_refresh_brings_a_new_branch_and_prunes_a_deleted_one(tmp_path):
+    origin, g = a_remote(tmp_path)
+    copy = tmp_path / "copy"
+    clone(f"file://{origin}", copy, whole=True)
+    g("branch", "-D", "side")
+    g("branch", "later")
+    assert refresh(copy) is True
+    heads = subprocess.run(["git", "-C", str(copy), "branch", "-r"], capture_output=True, text=True, check=True).stdout
+    assert "origin/later" in heads and "origin/side" not in heads
+    assert (copy / ".git" / "FETCH_HEAD").exists()
+
+
+def test_a_refresh_that_fails_says_so_and_raises_nothing(tmp_path):
+    assert refresh(tmp_path / "nowhere") is False
+    origin, _ = a_remote(tmp_path)
+    copy = tmp_path / "copy"
+    clone(f"file://{origin}", copy, whole=True)
+    origin.rename(tmp_path / "moved")
+    assert refresh(copy) is False

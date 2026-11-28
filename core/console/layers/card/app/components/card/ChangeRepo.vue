@@ -9,6 +9,7 @@ const { ago } = useFormat();
 const props = defineProps<{ source: CardDiffSource }>();
 const emit = defineEmits<{ reread: [] }>();
 const mark = computed(() => CARD_SOURCE_ICON[props.source.source]);
+const noBranch = computed(() => props.source.copied && props.source.missing === "head" && props.source.missing_from === "default");
 const warned = computed(() => props.source.missing === "base" || props.source.missing === "clone");
 </script>
 
@@ -22,15 +23,18 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
       <code class="mono card-repo__refs">
         <span :data-missing="source.missing === 'base' || undefined" data-test="card-repo-base">{{ source.base }}</span><span v-if="source.stale" class="card-repo__stale" data-test="card-repo-stale"><UIcon name="i-lucide-clock-alert" class="icon-s" />{{ source.fetched_at ? t("card.changes.staleSince", { ago: ago(source.fetched_at) }) : t("card.changes.stale") }}</span> ← <span :data-missing="source.missing === 'head' || undefined" data-test="card-repo-head">{{ source.head }}</span>
       </code>
+      <span v-if="source.copied && source.fetched_at" class="card-repo__copy" data-test="card-repo-copy"><UIcon name="i-lucide-clock" class="icon-s" />{{ t("card.changes.readAgo", { ago: ago(source.fetched_at) }) }}</span>
       <span class="card-repo__n num" data-test="card-repo-counts">{{ source.files }} · <i class="card-add">+{{ source.added }}</i> <i class="card-del">−{{ source.removed }}</i></span>
     </header>
     <BaseNotice v-if="source.missing" :tone="warned ? 'warn' : undefined" :icon="warned ? 'i-lucide-triangle-alert' : 'i-lucide-info'" data-test="card-repo-notice">
       <span class="card-repo__why">
-        <b v-if="source.missing === 'base'">{{ t("card.changes.missing.base", { name: source.base }) }}</b>
+        <b v-if="noBranch">{{ t("card.changes.missing.noBranch") }}</b>
+        <b v-else-if="source.missing === 'base'">{{ t("card.changes.missing.base", { name: source.base }) }}</b>
         <b v-else-if="source.missing === 'head'">{{ t("card.changes.missing.head", { name: source.head }) }}</b>
         <b v-else>{{ t("card.changes.missing.clone") }}</b>
         <small class="mono">{{ t("card.changes.looked", { where: source.looked.join(", ") }) }}</small>
-        <small v-if="source.missing === 'clone'">{{ t("card.changes.fix.clone") }}</small>
+        <small v-if="noBranch">{{ t("card.changes.fix.noBranch") }}</small>
+        <small v-else-if="source.missing === 'clone'">{{ t("card.changes.fix.clone") }}</small>
         <small v-else-if="source.missing === 'head'">{{ t("card.changes.fix.head") }}</small>
         <small v-else-if="source.missing_from === 'declared'">{{ t("card.changes.fix.base.declared") }}</small>
         <small v-else-if="source.missing_from === 'pull'">{{ t("card.changes.fix.base.pull") }}</small>

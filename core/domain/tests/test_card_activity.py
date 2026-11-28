@@ -703,7 +703,13 @@ def test_a_card_without_its_branch_says_the_head_is_missing_where_and_from_the_d
     d = act.cards.diff(c)
     [s] = d.sources
     assert (s.missing, s.missing_from, s.head, d.branch) == ("head", "default", f"card-{c}", "")
-    assert s.looked == [f"refs/heads/card-{c}", f"refs/heads/card-{c}-*"] and (s.base, s.source, s.files) == ("origin/HEAD", "default", 0)
+    assert s.looked == [
+        f"refs/heads/card-{c}",
+        f"refs/heads/card-{c}-*",
+        f"refs/remotes/origin/card-{c}",
+        f"refs/remotes/origin/card-{c}-*",
+    ]
+    assert (s.base, s.source, s.files) == ("origin/HEAD", "default", 0)
 
 
 def test_a_clone_without_origin_head_says_the_base_is_missing_and_shows_no_file(act):

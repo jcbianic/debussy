@@ -10,7 +10,10 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
     sites.serve("12", "app", run, cwd)           # a server launched on a work folder (`Server`), its port the OS's; `server` reads it, `stop` ends it
     sites.servers()                              # the servers that live, with their key; `sweep(now)` judges every record and says what moved
 
-Behind it: model.py (`Place`, `Changes`, `Server`, `Record`, `judge`: pure), service.py (`Worksites`, on the disk and the module Git)."""
+    sites.changes("12", asked)                   # a key at an atelier is read on the seat's copy of its repository, never on a clone
+
+Behind it: model.py (`Place`, `Changes`, `Server`, `Record`, `judge`: pure), service.py (`Worksites`, on the disk and the module Git), copies.py
+(`Copies`, the seat's whole copies of the repositories it reads, `<root>/<owner>/<name>`, fetched at most once a minute)."""
 
 from debussy.worksite.model import Changes, Server
 from debussy.worksite.service import Worksites

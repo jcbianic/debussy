@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 
 from conftest import card_branch, git
+from debussy import git as debussy_git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
 from debussy.card import TimelineRow, TimeSplit
@@ -1221,14 +1222,14 @@ def test_show_tells_the_eight_metrics_of_the_measure_absent_when_a_card_was_neve
 
 def test_show_tells_a_structure_that_did_not_move_unchanged(world, cli):
     cli("card", "create", "--title", "Une")
-    world.cards.measure("1", card_branch(world, 1), report='{"structure.deps": 0, "structure.edges": 0}')
+    world.cards.measure("1", debussy_git.tree(card_branch(world, 1)), report='{"structure.deps": 0, "structure.edges": 0}')
     block = cli("card", "show", "--id", "1").output.split("measure:\n")[1].splitlines()
     assert block[-1].split() == ["structure", "card:", "unchanged", "repo:", "absent"]
 
 
 def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):
     cli("card", "create", "--title", "Une")
-    world.cards.measure("1", card_branch(world, 1))
+    world.cards.measure("1", debussy_git.tree(card_branch(world, 1)))
     block = cli("card", "show", "--id", "1").output.split("measure:\n")[1].splitlines()
     assert block[0].split() == [
         "lines",

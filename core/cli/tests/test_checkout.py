@@ -8,7 +8,9 @@ import tempfile
 import pytest
 from typer.testing import CliRunner
 
+from debussy import git as debussy_git
 from debussy.card import NewCard
+from debussy.card import journal as j
 from debussy.journal import Journal
 from debussy.kernel.work import CONTEXT
 from debussy.session import Start, Tell
@@ -414,6 +416,14 @@ def test_when_every_step_passed_in_a_cards_session_its_tree_is_measured_once_and
     [line] = measures(world)
     assert r.exit_code == 0 and "all 2 steps passed" in r.output and line.text in r.output and line.text.startswith("mesure ")
     assert line.actor.ref == work["DEBUSSY_SESSION_ID"]
+
+
+def test_debussy_test_measures_the_tree_where_it_ran(world, cli, terminal, work, repo):
+    committed(repo)
+    cli("test", env=work)
+    [line] = measures(world)
+    here = debussy_git.tree(repo)
+    assert here is not None and j.measurement(line).commit == here.commit
 
 
 @pytest.mark.parametrize("fast", [False, True])

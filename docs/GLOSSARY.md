@@ -564,6 +564,12 @@ _Avoid_: Project, source
 A git copy of one of a board's repositories on an atelier, made by an agent: Debussy says where it is and clones nothing. French: *clone*.
 _Avoid_: Checkout, workspace, worktree
 
+**Copy**:
+A repository the core keeps on its machine to read, never to work in: one folder per `owner/name` under `<runtime>/copies/`, in lower
+case. One word for the Library's **sources** (ADR 0093) and the seat's **read copy** of a board's repositories, to read a card's diff
+(card 226, ADR 0099 D4, D6). Neither a **clone** nor a worktree. French: *copie*.
+_Avoid_: Mirror, cache, read clone
+
 **Worksite**:
 Where a card works, apart from every other: its folder and a work folder for each of its board's repositories, on its atelier, where its
 delegations work too (ADR 0083). French: *chantier*.

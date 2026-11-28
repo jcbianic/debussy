@@ -39,6 +39,7 @@ class Changes:
     files: tuple[FilePatch, ...] = ()
     commit: str = ""  # the branch's last commit, the short id, of the first clone that has it
     reads: tuple[BranchChanges, ...] = ()  # what each clone said, in the order asked: its refs found or missing, and why
+    copied: tuple[str, ...] = ()  # for each read, the `owner/name` of the seat's copy it was read on; empty for a clone (ADR 0099 D6)
 
 
 def merged(reads: Sequence[tuple[str, BranchChanges]]) -> Changes:

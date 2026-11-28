@@ -18,7 +18,7 @@ its verbs:
                                 it, ADR 0030); the journal says so and its handler is told; the same type again changes nothing
   split(key, req, caller)       the card cut into 2 to 20 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its handler's alone, once, while it is at its birth state
-  measure(key, root, caller, report, timings)    the card's tree measured: a line `measured` of its journal, read by the module Git, with the named numbers of
+  measure(key, tree, caller, report, timings)    the card's tree (a `Tree`, read where the tests ran) measured: a line `measured` of its journal, with the named numbers of
                                 the repository's report kept as they are; told to no one (ADR 0070)
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
@@ -228,6 +228,7 @@ from debussy.cycle import (
 )
 from debussy.cycle import Wait as CycleWait
 from debussy.git import Gh, Issue, Pull, is_pull, locate
+from debussy.git import Tree as GitTree
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, shown
 from debussy.kernel.clock import now, seconds, shifted
@@ -314,6 +315,9 @@ class Cards:
         pulls: Callable[[str, bool], Pull | None] | None = None,
         folders: Path | None = None,
         env: Callable[[], Mapping[str, str]] = lambda: dict(os.environ),
+        copies: Path | None = None,
+        where: Callable[[str], str] = lambda key: "",
+        copy_url: Callable[[str], str] | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
@@ -322,11 +326,15 @@ class Cards:
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
         (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
-        is launched with (`Work.apart`, ADR 0097)."""
+        is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
+        card 226), `where`: the atelier a card's key works at, empty for the seat (the composition root's), `copy_url`: where a copy comes from
+        (default: GitHub's)."""
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
-        self._worksite = Worksites(folders, pulls or gh.pull, env)  # where each card works, apart from the others (ADR 0083)
+        self._worksite = Worksites(
+            folders, pulls or gh.pull, env, copies=copies, where=where, copy_url=copy_url
+        )  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -747,10 +755,20 @@ class Cards:
                 "NOT_DEPOSITED",
                 f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur",
             )
-        _, _, folder = self._where(c, a, "SERVER_CWD")
         return self._server_view(
-            a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder), within=a.ready or None), self._drift(c, a, deposited)
+            a, deposited, self._worksite.serve(str(c.id), a.id, a.run, self._at(c, a), within=a.ready or None), self._drift(c, a, deposited)
         )
+
+    def _at(self, c: CardEntry, a: ArtifactTypeView) -> str:
+        """Where a server of type `a` runs, relative to the card's folder: its repository's work folder (`work` for one with no id) and its
+        `cwd`. Not found `SERVER_CWD` when the board no longer declares the repository; the Chantier checks that the folder is there."""
+        ids = [r.id for r in self._boards.repositories(c.board)]
+        if self._worksite.open(str(c.id), ids) is None:
+            raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, rien n'y tourne")
+        if a.repository and a.repository not in ids:
+            raise not_found("SERVER_CWD", f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
+        work = (a.repository or ids[0] if ids else a.repository) or "work"
+        return f"{work}/{a.cwd}" if a.cwd else work
 
     def _where(self, c: CardEntry, a: ArtifactTypeView, code: str) -> tuple[str, Path, Path]:
         """Where the command of artifact type `a` runs on card `c`: the home of its worksite, the work folder of the type's repository (the
@@ -1359,7 +1377,7 @@ class Cards:
             journal, held = self._journal(c.id)
         wants, changes = self._branch(c, journal, held, only=repo)
         line = j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
-        return Branched(line=line, source=bs.said(wants[0], changes.reads[0]))
+        return Branched(line=line, source=bs.said(wants[0], changes.reads[0], changes.copied[0]))
 
     def _branch(
         self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], only: str | None = None
@@ -1376,6 +1394,7 @@ class Cards:
             *((r.id, False, r.path) for r in repositories if not r.default and r.present),
         ]
         clones = [x for x in clones if only is None or x[0] == only]
+        names = {r.id: r.repository for r in repositories}  # a copy is the repository's `owner/name`, empty when the board declares none
         declared = j.declared(journal)
         urls = [a.deposit.url for _, a in sorted(held.items()) if is_pull(a.deposit.url)]
         tied = bs.pulls_of(urls, {r.id: r.repository for r in repositories})
@@ -1385,13 +1404,14 @@ class Cards:
             if (url := tied.get(repo))
         }
         wants = bs.wanted(c.id, clones, declared, pulls)
-        return wants, self._worksite.changes([(w.prefix, Path(w.clone), w.head, w.base) for w in wants])
+        found = self._worksite.changes(str(c.id), [(w.prefix, names.get(w.repository, ""), Path(w.clone), w.head, w.base) for w in wants])
+        return wants, found
 
     @staticmethod
     def _nothing(wants: list[bs.Want], changes: Changes) -> str:
         """What stops a diff, as a refusal says it: the first thing missing in the clones read, and where it was looked for; empty when nothing is."""
-        for w, read in zip(wants, changes.reads, strict=True):
-            if (s := bs.said(w, read)).missing:
+        for w, read, copied in zip(wants, changes.reads, changes.copied, strict=True):
+            if (s := bs.said(w, read, copied)).missing:
                 at = f"clone {s.clone}" if s.missing == "clone" else f"{', '.join(s.looked)} dans {s.clone} ({s.missing_from})"
                 return {"clone": f"clone illisible : {s.clone}", "base": f"base introuvable : {at}", "head": f"tête introuvable : {at}"}[
                     s.missing
@@ -1734,22 +1754,19 @@ class Cards:
     def measure(
         self,
         key: str,
-        root: Path,
+        found: GitTree,
         caller: Caller = DIRECTOR,
         report: str | None = None,
         timings: Mapping[str, float] | None = None,
     ) -> JournalLine:
-        """The card's tree measured: one line `measured` of its journal (ADR 0070), written from what the module Git reads of `root` now,
-        the lock released, and told to no one. A session measures its own card alone; refused on an archived card; NOT_FOUND when git
-        says nothing of `root`. `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
+        """The card's tree measured: one line `measured` of its journal (ADR 0070), written from `found`, the tree its caller read where the
+        tests ran (pure data, no path), and told to no one. A session measures its own card alone; refused on an archived card.
+        `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
         that is no finite number ignored, a text that cannot be read noted on the line. `timings` are the seconds each step of the suite took,
         by step, and `total`: kept as `time.<name>`, the one figure two measures of the same tree do not share."""
         self._own(key, caller)
         with self._lock:
             self._live(key)
-        found = self._worksite.tree(root)
-        if found is None:
-            raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
         with self._lock, self._store.transaction():
             c = self._live(key)
             m = ms.measure(found, report, timings, self._ended_measures(c))
@@ -2059,7 +2076,7 @@ class Cards:
                 )
                 for f in files
             ],
-            sources=[bs.said(w, read) for w, read in zip(wants, changes.reads, strict=True)],
+            sources=[bs.said(w, read, copied) for w, read, copied in zip(wants, changes.reads, changes.copied, strict=True)],
         )
 
     def artifact(self, key: str, n: str) -> ArtifactFile:
