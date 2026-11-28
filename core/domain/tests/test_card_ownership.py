@@ -3,6 +3,7 @@ write on any. Through the interface, on an in-memory ledger shared with `Session
 
 import pytest
 
+from conftest import seen_of
 from debussy import git as debussy_git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
@@ -120,7 +121,7 @@ WRITES = {
     "archive": lambda w, k, c: w.cards.archive(k, c),
     "unarchive": lambda w, k, c: w.cards.unarchive(k, c),
     "deposit": lambda w, k, c: w.cards.deposit_set(k, "framing", [w.file], c),
-    "decide": lambda w, k, c: w.cards.decide(k, Decide(decision="framing", option="go"), c),
+    "decide": lambda w, k, c: w.cards.decide(k, Decide(seen=seen_of(w.cards, k), decision="framing", option="go"), c),
     "write": lambda w, k, c: w.cards.write(k, Write(kind="question", text="Et ?"), c),
     "answer": lambda w, k, c: w.cards.answer(k, Answer(artifact=1, question="q", option="a"), c),
     "comment": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, text="Vu"), c),

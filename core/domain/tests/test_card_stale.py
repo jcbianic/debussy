@@ -7,8 +7,8 @@ import pytest
 from pydantic import ValidationError
 
 from conftest import seen_of
+from debussy.card import Answer, Ask, Decide, NewCard, Write
 from debussy.card.model import owner
-from debussy.card import Answer, Ask, Comment, Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind
 

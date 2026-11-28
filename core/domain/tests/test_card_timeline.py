@@ -1,6 +1,7 @@
 """A card's timeline: its journal told as time. The rule (`card.timeline`) on lines, runs and waits written out, to the second; then
 `Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
 
+from conftest import seen_of
 from debussy.card import Decide, Job, NewCard
 from debussy.card.timeline import Run, Split, timeline
 from debussy.journal import Entry
@@ -161,7 +162,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     world.agent.finish(run, cost=0.4)
     world.agent.finish(sub.run, cost=0.1, rc=1, error=True)
     world.sessions.sweep()
-    world.cards.decide(c, Decide(decision="framing", option="go"))
+    world.cards.decide(c, Decide(seen=seen_of(world.cards, c), decision="framing", option="go"))
     world.cards.set_state(c, "build", HANDLER)
     t = world.cards.timeline(c)
     assert (t.card, t.live, t.cost_usd) == (1, True, 0.5)

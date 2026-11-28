@@ -3,6 +3,7 @@
 is full or paused, a gate holds its handler), each with its reason, its place in line and since when;
 computed once in the brick, whatever the search of the board's page. Through the interface, on an in-memory ledger."""
 
+from conftest import seen_of
 from debussy.board import SetCapacity, SetPause
 from debussy.card import Decide, NewCard, Split, SubCard, Write
 from debussy.cycle import DIRECTOR_WORDS
@@ -188,7 +189,7 @@ def test_a_card_that_is_answered_or_given_its_verdict_leaves_the_line(world, tmp
     assert [w.reason for w in world.cards.waiting("wait").cards] == ["asks"]  # it asks: never said to await
     answer(world, c, q)
     assert [w.reason for w in world.cards.waiting("wait").cards] == ["awaits"]
-    world.cards.decide(str(c), Decide(decision="framing", option="go"))
+    world.cards.decide(str(c), Decide(seen=seen_of(world.cards, str(c)), decision="framing", option="go"))
     assert world.cards.waiting("wait").cards == []
 
 

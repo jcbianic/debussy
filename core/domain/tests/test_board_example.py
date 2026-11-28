@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import seen_of
 from debussy.board import grammar
 from debussy.card import Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -34,7 +35,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
         return world.cards.set_state(c, to, HANDLER).state
 
     def decide(decision, option, note=""):
-        world.cards.decide(c, Decide(decision=decision, option=option, note=note), DIRECTOR)
+        world.cards.decide(c, Decide(seen=seen_of(world.cards, c), decision=decision, option=option, note=note), DIRECTOR)
 
     deposit("framing")
     assert [x.id for x in world.cards.get(c).awaited] == ["framing"]
@@ -117,7 +118,7 @@ def test_the_example_board_keeps_a_card_out_of_a_step_until_what_the_director_de
         world.cards.deposit(c, type, f, HANDLER)
 
     deposit("framing")
-    world.cards.decide(c, Decide(decision="framing", option="go"), DIRECTOR)
+    world.cards.decide(c, Decide(seen=seen_of(world.cards, c), decision="framing", option="go"), DIRECTOR)
     world.cards.set_state(c, "build", HANDLER)
     deposit("demo")
     with pytest.raises(DomainError) as e:
@@ -147,7 +148,7 @@ class Sized:
         return self.world.cards.set_state(card or self.c, to, DIRECTOR).state
 
     def decide(self, decision, option):
-        self.world.cards.decide(self.c, Decide(decision=decision, option=option), DIRECTOR)
+        self.world.cards.decide(self.c, Decide(seen=seen_of(self.world.cards, self.c), decision=decision, option=option), DIRECTOR)
 
     def awaited(self):
         return [x.id for x in self.world.cards.get(self.c).awaited]

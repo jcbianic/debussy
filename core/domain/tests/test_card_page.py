@@ -4,7 +4,7 @@ answered. On an in-memory ledger shared with `Sessions` and `Boards`."""
 
 import pytest
 
-from conftest import card_branch, git
+from conftest import card_branch, git, seen_of
 from debussy import git as debussy_git
 from debussy.card import Answer, Ask, Comment, Decide, NewCard
 from debussy.journal import Entry
@@ -117,7 +117,7 @@ def deposit_set(w, type, tmp_path, *names):
 
 
 def decide(w, decision, option, note=""):
-    return w.cards.decide("1", Decide(decision=decision, option=option, note=note), DIRECTOR)
+    return w.cards.decide("1", Decide(seen=seen_of(w.cards, "1"), decision=decision, option=option, note=note), DIRECTOR)
 
 
 def shelves(w):
@@ -694,7 +694,7 @@ def test_a_new_commit_opens_a_new_version_that_asks_nothing_of_the_last(shots, t
 
 def test_a_decision_on_the_type_closes_the_version_even_at_the_same_commit(shots, tmp_path):
     put(shots, tmp_path, shot("a.png"), commit="aaaaaaa")
-    shots.cards.decide("1", Decide(decision="screens", option="ok"), DIRECTOR)
+    shots.cards.decide("1", Decide(seen=seen_of(shots.cards, "1"), decision="screens", option="ok"), DIRECTOR)
     put(shots, tmp_path, shot("a.png"), commit="aaaaaaa")
     v1, v2 = versions(shots)
     assert v1.decision is not None and v2.decision is None

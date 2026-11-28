@@ -3,6 +3,7 @@ optional. It is a line of the journal that the board reads to judge the entry in
 
 import pytest
 
+from conftest import seen_of
 from debussy.card import Ask, Decide, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -166,7 +167,7 @@ def test_a_card_on_no_board_or_archived_is_not_asked_anything(world_):
 def test_a_step_is_entered_once_what_was_demanded_for_it_is_deposited_after_the_demand_and_an_optional_never_stops_it(world_, tmp_path):
     c = new(world_)
     deposit(world_, c, "framing", tmp_path)
-    world_.cards.decide(c, Decide(decision="framing", option="go"))
+    world_.cards.decide(c, Decide(seen=seen_of(world_.cards, c), decision="framing", option="go"))
     world_.cards.set_state(c, "build")
     deposit(world_, c, "shots", tmp_path)  # before the demand: it does not answer it
     deposit(world_, c, "demo", tmp_path)
@@ -186,13 +187,15 @@ def test_a_decision_and_a_demand_are_one_gesture_and_neither_is_written_when_one
     c = new(world_)
     deposit(world_, c, "framing", tmp_path)
     before = kinds(world_, c)
-    bad = Decide(decision="framing", option="go", ask=Ask(required=["plan"]))
+    bad = Decide(seen=seen_of(world_.cards, c), decision="framing", option="go", ask=Ask(required=["plan"]))
     assert code(lambda: world_.cards.decide(c, bad)) == (Kind.INVALID, "ARTIFACT")
     assert kinds(world_, c) == before and world_.cards.get(c).decisions == []  # an invalid demand: no decision either
-    refused = Decide(decision="framing", option="revise", ask=Ask(required=["shots"]))
+    refused = Decide(seen=seen_of(world_.cards, c), decision="framing", option="revise", ask=Ask(required=["shots"]))
     assert code(lambda: world_.cards.decide(c, refused)) == (Kind.INVALID, "NOTE")
     assert kinds(world_, c) == before  # a decision refused by its board: no demand
-    ok = world_.cards.decide(c, Decide(decision="framing", option="go", ask=Ask(required=["shots"], to="review")))
+    ok = world_.cards.decide(
+        c, Decide(seen=seen_of(world_.cards, c), decision="framing", option="go", ask=Ask(required=["shots"], to="review"))
+    )
     assert ok.taken.green and kinds(world_, c)[-2:] == ["decision", "demand"]
     assert "pour « review »" in world_.sessions.get("card-1").messages[-1].body
 
@@ -200,7 +203,7 @@ def test_a_decision_and_a_demand_are_one_gesture_and_neither_is_written_when_one
 def test_a_session_may_not_ask_through_a_decision_either(world_, tmp_path):
     c = new(world_)
     deposit(world_, c, "framing", tmp_path)
-    d = Decide(decision="framing", option="go", ask=Ask(required=["shots"]))
+    d = Decide(seen=seen_of(world_.cards, c), decision="framing", option="go", ask=Ask(required=["shots"]))
     assert code(lambda: world_.cards.decide(c, d, HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert "decision" not in kinds(world_, c)
 

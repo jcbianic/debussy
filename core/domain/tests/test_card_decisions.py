@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import seen_of
 from debussy import card as card_brick
 from debussy.board import HANDLER_ROLE
 from debussy.card import Decide, NewCard, Write
@@ -104,7 +105,9 @@ def deposit(w, c, type, tmp_path, name="f.txt", caller=None, body="x"):
 
 def decide(w, c, decision, option, note="", caller=DIRECTOR, seen=None):
     """A decision taken on a fresh reading of the card, unless `seen` says what was read."""
-    return w.cards.decide(c, Decide(decision=decision, option=option, note=note, seen=seen_of(w.cards, c) if seen is None else seen), caller)
+    return w.cards.decide(
+        c, Decide(decision=decision, option=option, note=note, seen=seen_of(w.cards, c) if seen is None else seen), caller
+    )
 
 
 # ---- the handler
@@ -556,7 +559,16 @@ def test_a_decision_with_a_note_and_a_file_reaches_the_handler_with_nothing_adde
 
     c = new(auto)
     deposit(auto, c, "framing", tmp_path)
-    auto.cards.decide(c, Decide(decision="framing", option="revise", note="Trop large.", files=[Attachment(name="p.png", data=b"x")]))
+    auto.cards.decide(
+        c,
+        Decide(
+            seen=seen_of(auto.cards, c),
+            decision="framing",
+            option="revise",
+            note="Trop large.",
+            files=[Attachment(name="p.png", data=b"x")],
+        ),
+    )
     body = last(auto)
     head, _, tail = body.partition("\n")
     assert head == "Décision, Verdict de cadrage : Réviser le cadrage."
@@ -576,7 +588,9 @@ def test_a_decision_with_a_demand_carries_its_line_without_an_order(asking, tmp_
 
     c = new(asking)
     deposit(asking, c, "framing", tmp_path)
-    asking.cards.decide(c, Decide(decision="framing", option="revise", note="Encore.", ask=Ask(required=["demo"])))
+    asking.cards.decide(
+        c, Decide(seen=seen_of(asking.cards, c), decision="framing", option="revise", note="Encore.", ask=Ask(required=["demo"]))
+    )
     body = last(asking)
     assert body.startswith("Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Encore.\nDemande, pour « ")
     assert body.endswith("« La démo » (obligatoire).")
