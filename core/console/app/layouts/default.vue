@@ -7,6 +7,7 @@
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
 import type { HomeReads, HomeThread } from "~/utils/home";
+import { libraryFilterOf } from "~/utils/libraryFilter";
 
 const { t } = useI18n();
 const boardsNav = useBoardNav();   // a board defined, an entry each
@@ -43,8 +44,9 @@ const onHome = () => route.path === "/";
 const onObservability = () => route.path.startsWith("/observability");
 // The Library's eight lists are read here, once on each arrival on one of its views (the route's meta, never its path or its query), so that a tab's click reads nothing; each layer reads its own, the tabs wear their counts, and a page that acted tells `changed`.
 const onLibrary = () => !!route.meta.library;
-const agentLibrary = useAgentLibrary(onLibrary);
-const libraryReads = [agentLibrary, useBoardLibraryTally(onLibrary), useInstanceSkinsTally(onLibrary)];
+const libraryTerm = () => libraryFilterOf(route.query).q;   // the term in the address narrows the tallies, a computation: it reads nothing again
+const agentLibrary = useAgentLibrary(onLibrary, libraryTerm);
+const libraryReads = [agentLibrary, useBoardLibraryTally(onLibrary, libraryTerm), useInstanceSkinsTally(onLibrary, libraryTerm)];
 provideLibraryBar({ tallies: Object.assign({}, ...libraryReads.map((r) => r.tallies)), sources: () => agentLibrary.sources.value?.map((s) => s.source), changed: () => Promise.all(libraryReads.map((r) => r.refresh())) });   // the sources plugged, as the selector of the bar and the address's `?source=` know them
 provideObservabilityCounts({ [tk("session.title")]: useSessionRunning(), [tk("card.title")]: useCardCount(onObservability), [tk("agent.assignments")]: useAssignmentCount(onObservability), [tk("queue.title")]: useQueueRunning(onObservability) });   // the badges of the Observabilité tabs, whichever tab is shown
 provideOwners({ card: cardOwner, board: boardOwner });   // how a mission shows whom it works for: the agent layer names no brick, the layout gives it theirs

@@ -83,3 +83,21 @@ test("`refresh` reads each list again, once", async () => {
   assert.deepEqual(count(), [2, 2, 2, 2, 2]);
   await unmount();
 });
+
+test("a term narrows the tally of each view, and reads nothing: one read of each list, whatever is typed", async () => {
+  plays();
+  gateway.on("GET /api/personas/offered", () => [{ word: "farrenc", name: "Farrenc", personality: "intraitable sur la justesse", source: "acme/s", state: "offered", update: "" }]);
+  const term = shallowRef("");
+  const { result, unmount } = await mountComposable(() => useAgentLibrary(() => true, () => term.value));
+  await settle();
+  term.value = "JUSTESSE";
+  await settle();
+  assert.deepEqual(result.tallies[tk("agent.libraryPage.viewPersonas")]!.value, { "acme/s": 1 });
+  assert.deepEqual(result.tallies[tk("agent.libraryPage.viewSkills")]!.value, {});
+  assert.deepEqual(result.tallies[tk("agent.libraryPage.viewAvatars")]!.value, {});
+  term.value = "tdd";
+  await settle();
+  assert.deepEqual(result.tallies[tk("agent.libraryPage.viewSkills")]!.value, { "acme/s": 1 });
+  assert.deepEqual(count(), [1, 1, 1, 1, 1], "nothing was read for a term");
+  await unmount();
+});
