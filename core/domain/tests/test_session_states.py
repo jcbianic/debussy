@@ -137,7 +137,9 @@ def test_a_session_held_by_the_capacity_says_which_gate_holds_it_and_why(world):
         assert got[first.session].held == ""
         waits = got[second.session]
         assert (waits.held, waits.held_why) == ("CAPACITY", "1 sessions en cours sur 1 : en attente d'une place")
-        assert waits.held_at == ""  # the capacity has no stamp of its own
+        assert waits.held_at  # dated by the clock when the verdict was written
+        full.sessions.sweep()
+        assert full.sessions.states([second.session])[second.session].held_at == waits.held_at  # the same verdict keeps its date
     finally:
         full.close()
 
@@ -148,7 +150,7 @@ def test_the_reason_is_gone_once_the_session_launches(world):
         full.agent.finish(first.run)
         full.sessions.sweep()  # the place is free: `second` runs
         launched = full.sessions.states([second.session])[second.session]
-        assert (launched.live, launched.held, launched.held_why) == (True, "", "")
+        assert (launched.live, launched.held, launched.held_why, launched.held_at) == (True, "", "", "")
     finally:
         full.close()
 

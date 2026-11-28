@@ -329,10 +329,10 @@ class Sessions:
     def _keep_hold(self, s: SessionEntry, verdict: gates.Verdict) -> SessionEntry:
         """Inside the lock: what holds `s` says its row, written when it changes (a gate that lets it go, or none of the soft ones: nothing
         holds it). A pass that finds the same verdict writes nothing, and opens no transaction."""
-        code, why, at = (verdict.code, verdict.why, verdict.at) if isinstance(verdict, gates.Held) else ("", "", "")
-        if (s.hold_code, s.hold_why, s.hold_at) != (code, why, at):
+        code, why = (verdict.code, verdict.why) if isinstance(verdict, gates.Held) else ("", "")
+        if (s.hold_code, s.hold_why) != (code, why):
             with self._store.transaction():
-                return self._store.hold(s, code, why, at)
+                return self._store.hold(s, code, why, self._clock() if code else "")  # dated when it is written, by the clock
         return s
 
     def _rearm(self, s: SessionEntry) -> bool:
@@ -810,7 +810,7 @@ class Sessions:
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
         if isinstance(verdict, gates.Held):
             if verdict.code in gates.CODES:  # the soft gates; a word of its owner (ASIDE, RELIEF) is not one
-                self._store.hold(s, verdict.code, verdict.why, verdict.at)  # why it waits, for a brick above that shows it
+                self._store.hold(s, verdict.code, verdict.why, at)  # why it waits, for a brick above that shows it
             self._act("tell", caller, s.id, at=at)
             return Told(outcome="held", session=s.id, name=s.name, why=verdict.why), None
         launching = self._prepare(s, caller, terms)

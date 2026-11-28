@@ -328,6 +328,60 @@ def test_a_folder_on_a_branch_never_pushed_is_kept(tmp_path):
     assert sites.clear("12") == [str(work)] and work.is_dir()
 
 
+def test_a_commit_of_another_local_branch_never_pushed_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    git(work, "checkout", "-q", "-b", "feature")
+    (work / "f.py").write_text("f")
+    git(work, "add", "."), git(work, "commit", "-qm", "feature work")
+    git(work, "checkout", "-q", "work-1")  # back on the pushed branch: HEAD is clean and pushed
+    assert sites.clear("12") == [str(work)] and work.is_dir()
+
+
+def test_a_linked_worktree_with_a_commit_not_pushed_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    nested = work / ".worktrees" / "nested"
+    git(work, "worktree", "add", "-q", str(nested), "-b", "nested")
+    (nested / "n.py").write_text("n")
+    git(nested, "add", "."), git(nested, "commit", "-qm", "nested work")
+    assert sites.clear("12") == [str(work)] and (nested / "n.py").is_file()
+
+
+def test_a_linked_worktree_detached_on_a_commit_no_remote_has_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    nested = work / ".worktrees" / "nested"
+    git(work, "worktree", "add", "-q", "--detach", str(nested), "work-1")
+    (nested / "n.py").write_text("n")
+    git(nested, "add", "."), git(nested, "commit", "-qm", "detached work")  # on no branch: only the worktree's HEAD holds it
+    assert sites.clear("12") == [str(work)] and (nested / "n.py").is_file()
+
+
+def test_a_linked_worktree_with_a_modified_file_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    nested = work / ".worktrees" / "nested"
+    git(work, "worktree", "add", "-q", str(nested), "work-1", "--detach")
+    (nested / "a.py").write_text("changed\n")
+    assert sites.clear("12") == [str(work)] and (nested / "a.py").read_text() == "changed\n"
+
+
+def test_a_stash_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    (work / "a.py").write_text("changed\n")
+    git(work, "stash", "-q")
+    assert sites.clear("12") == [str(work)] and work.is_dir()
+
+
+def test_a_linked_worktree_all_pushed_lets_the_folder_go(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    git(work, "worktree", "add", "-q", str(work / ".worktrees" / "nested"), "work-1", "--detach")
+    assert sites.clear("12") == [] and not (tmp_path / "sites" / "12").exists()
+
+
 def test_a_folder_that_holds_no_git_goes(tmp_path):
     sites = Worksites(tmp_path / "sites")
     place = sites.open("12", ["api"])

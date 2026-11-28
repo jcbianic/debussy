@@ -167,7 +167,7 @@ def test_capacity_holds_at_the_cap_and_not_below():
     assert g.admit(g.Facts(running=3, cap=4)) == g.Go()
 
 
-def test_a_held_verdict_says_its_code_its_reason_and_its_own_stamp():
+def test_a_held_verdict_says_its_code_and_its_reason():
     for facts, code in (
         (g.Facts(running=4, cap=4), "CAPACITY"),
         (g.Facts(budget=1.0, spent=2.0), "BUDGET"),
@@ -175,7 +175,7 @@ def test_a_held_verdict_says_its_code_its_reason_and_its_own_stamp():
     ):
         v = g.admit(facts)
         assert isinstance(v, g.Held)
-        assert (v.code, bool(v.why), v.at) == (code, True, "")  # the stamp is the verdict's own: none of these gates has one
+        assert (v.code, bool(v.why)) == (code, True)
 
 
 def test_the_gates_keep_their_order_when_several_object():

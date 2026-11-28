@@ -508,8 +508,8 @@ class SessionStore:
 
     def hold(self, s: SessionEntry, code: str, why: str, at: str) -> SessionEntry:
         """What holds `s` now (`gates.Held`; empty: nothing), written only when it is not what its row says: a pass that finds the same
-        verdict again writes nothing. The entry as it is now."""
-        if (s.hold_code, s.hold_why, s.hold_at) == (code, why, at):
+        verdict again writes nothing (and keeps its date: `at` is when the verdict began). The entry as it is now."""
+        if (s.hold_code, s.hold_why) == (code, why):
             return s
         self._db.execute("UPDATE sessions SET hold_code=?, hold_why=?, hold_at=? WHERE id=?", (code, why, at, s.id))
         return replace(s, hold_code=code, hold_why=why, hold_at=at)
