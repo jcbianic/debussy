@@ -173,7 +173,13 @@ end = "success"
 def test_an_archived_card_and_a_card_on_no_board_show_their_activity_as_before(agree):
     off = agree.cards.create(NewCard(title="Hors board")).id
     on_none = agree.cards.get(str(off)).activity
-    assert (on_none.word, on_none.turn, on_none.paused, on_none.deposited, on_none.handler_name) == ("manual", 0, False, [], "")  # as on next
+    assert (on_none.word, on_none.turn, on_none.paused, on_none.deposited, on_none.handler_name) == (
+        "manual",
+        0,
+        False,
+        [],
+        "",
+    )  # as on next
     agree.boards.set_capacity("agree", SetCapacity(value=1))
     first, second, third = new(agree, "Alpha"), new(agree, "Beta"), new(agree, "Gamma")
     assert said(agree.cards.get(str(third)).activity) == ("queued", 2)

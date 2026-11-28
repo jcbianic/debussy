@@ -2016,9 +2016,7 @@ class Cards:
         return (mother, found) if mother is not None and ids and mother.board else None
 
     @staticmethod
-    def _split_view(
-        mother: CardEntry, members: Sequence[CardEntry], activity: Mapping[int, CardActivity], cycles: Cycles
-    ) -> CardSplit:
+    def _split_view(mother: CardEntry, members: Sequence[CardEntry], activity: Mapping[int, CardActivity], cycles: Cycles) -> CardSplit:
         """The split of `mother` and her `members` (not archived, in order), each as `activity` says, counted."""
         cards = [
             SubCardView(
