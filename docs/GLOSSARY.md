@@ -969,7 +969,8 @@ How many of a board's cards may work at once, a setting of the machine the ledge
 handler has a session and it is neither at an end state nor archived; one that asks or awaits the Director keeps its place. A card put on
 a full board is created whole and waits its **line**; the core computes who works and who waits, and a capacity lowered below the
 cards at work stops none (ADR 0034). A board may give a **state** one too (ADR 0036): at most that many cards at it at once, the
-others stay at it in its line. A state may also be **paused** (ADR 0037): no card is placed at it that was not there when it was paused,
+others stay at it in its line. A state's capacity counts while the board's file declares the state; one it no longer declares keeps its row
+and counts for nothing, and comes back with the state. A state may also be **paused** (ADR 0037): no card is placed at it that was not there when it was paused,
 those that were keep their places, and the others wait in its line until it is resumed. French: *capacité*, *pause*.
 _Avoid_: Limit, quota (the account's), WIP
 

@@ -24,6 +24,7 @@
   set_queue_share(key, req, caller)  how many of its jobs the queue lets run at once, the Director's (0: none); queue_share(key) reads it
   set_capacity(key, req, caller)  how many of its cards may work at once, or be at one state (`req.state`), kept by the ledger (0: no
                             limit); capacity(key) and state_capacity(key) read them
+                            (a state the file no longer declares counts for nothing)
   removal(key)              what goes with it if it is deleted: its cards (`held`, handed by the composition root)
   delete(key, caller)       the board deleted whole, the Director's: its cards (`purge`, handed likewise), its sessions archived,
                             its file, its rows; a post's board is refused
@@ -442,7 +443,7 @@ class Boards:
                 self._product,
                 self._store.groups(b.id),
                 self._store.capacity(b.id),
-                self._store.state_capacity(b.id),
+                self._state_capacity(b),
                 self._store.state_pause(b.id),
                 bool(self._store.board_paused(b.id)),
                 self._place(b.id),
@@ -862,10 +863,20 @@ class Boards:
             return self._store.capacity(self._need(key).id)
 
     def state_capacity(self, key: str) -> dict[str, int]:
-        """How many of the board's cards may be at each of its states at once, for the states with a limit. What the Card brick holds
-        its cards to."""
+        """How many of the board's cards may be at each of its states at once, for the states with a limit, and only those its file
+        declares (`_state_capacity`). What the Card brick holds its cards to."""
         with self._lock:
-            return self._store.state_capacity(self._need(key).id)
+            return self._state_capacity(self._need(key))
+
+    def _state_capacity(self, b: BoardEntry) -> dict[str, int]:
+        """The capacities that count for the board: the ledger's, for the states its file declares. A state it no longer declares keeps
+        its row and counts for nothing; it gets its capacity back if a state of the same id returns. A file that does not read gives
+        all the ledger keeps: its states are unknown, and a broken file must not lift a limit the pass applies. Under the lock."""
+        kept = self._store.state_capacity(b.id)
+        if _problem(b.definition):
+            return kept
+        declared = {s.id for s in _parsed(b.definition).cards.states}
+        return {state: n for state, n in kept.items() if state in declared}
 
     def routined(self) -> builtins.list[str]:
         """The boards whose active definition declares routines (ADR 0041), by id, from the ledger alone; one that no longer reads is
@@ -1049,7 +1060,7 @@ class Boards:
                 b,
                 self._names(b),
                 capacity=self._store.capacity(b.id),
-                by_state=self._store.state_capacity(b.id),
+                by_state=self._state_capacity(b),
                 paused=self._store.state_pause(b.id),
                 halted=bool(self._store.board_paused(b.id)),
                 applied=p.id,
@@ -1200,7 +1211,7 @@ class Boards:
         with self._lock:
             b = self._need(key)
             kept = [(id, self._clone_path(b.id, which), bool(self._store.clone(b.id, which))) for which, id in self._clone_ids(b)]
-            groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._store.state_capacity(b.id)
+            groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._state_capacity(b)
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
             applied = self._store.preset(b.id)
         owned = self._agents.owned(f"board:{b.id}")
@@ -1264,7 +1275,7 @@ class Boards:
             ]
             groups = {b.id: self._store.groups(b.id) for b in found}
             capacities = {b.id: self._store.capacity(b.id) for b in found}
-            by_state = {b.id: self._store.state_capacity(b.id) for b in found}
+            by_state = {b.id: self._state_capacity(b) for b in found}
             paused = {b.id: self._store.state_pause(b.id) for b in found}
             halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
             applied = {b.id: self._store.preset(b.id) for b in found}
