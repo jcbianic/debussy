@@ -181,7 +181,7 @@ says why for each entry, and only shrinks.
 - **A card's session writes on its own card alone** (ADR 0047). A session whose home is a card is refused (`NOT_YOURS`, exit 3) the
   write verbs of any other card. `test_every_write_is_refused_to_the_handler_of_another_card_and_leaves_the_journal_as_it_was`.
 - **A session's sender and requester are derived, never claimed.** Inside a session the caller is that session, proved at the gateway's door by the run token (declared by `DEBUSSY_SESSION_ID` in the
-  subprocess it runs); elsewhere, the Director. Identity is declared, never proven (ADR 0018): a right on the caller guards against a mistake, and is never a
+  subprocess it runs); elsewhere, the Director. Identity is proved at the door, never a boundary (ADR 0018): a right on the caller guards against a mistake, and is never a
   security boundary. The gateway answers whoever presents the Director's session (ADR 0027), so the console reads through `useGateway`,
   never `$fetch`. `test_inside_a_session_the_caller_is_that_session`, `test_the_caller_is_the_session_that_runs_it`,
   `test_without_a_session_every_route_but_health_and_director_answers_401`.

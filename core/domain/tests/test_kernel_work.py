@@ -152,6 +152,9 @@ def test_relayed_takes_who_asks_from_the_token_never_from_the_client(tmp_path):
         "DEBUSSY_RUNTIME": "/the/client/runtime",
         "DEBUSSY_CAP": "99",
         "VIRTUAL_ENV": "/the/client/venv",
+        "PYTHONPATH": "/a/branch/core/domain",
+        "PYTHONHOME": "/a/python",
+        "UV_PROJECT_ENVIRONMENT": "/a/branch/.venv",
     }
     gateway = {"PATH": "/gateway/bin", "DEBUSSY_CAP": "4", "DEBUSSY_SESSION_ID": "gw", "DEBUSSY_TOKEN": "gw", "DEBUSSY_JOB_ID": "9"}
     env = work.relayed(client, gateway, Bearer("s-1", "r-1"))
@@ -160,6 +163,7 @@ def test_relayed_takes_who_asks_from_the_token_never_from_the_client(tmp_path):
     assert env["DEBUSSY_RUNTIME"] == work.context["DEBUSSY_RUNTIME"]  # the instance's, never the client's
     assert env["DEBUSSY_CAP"] == "4" and "VIRTUAL_ENV" not in env  # the gateway's other settings; the context the work never carries
     assert env["PATH"] == "/usr/bin" and env["HOME"] == "/home/x"
+    assert not {"PYTHONPATH", "PYTHONHOME", "UV_PROJECT_ENVIRONMENT"} & set(env)  # the work never picks the code the seat's CLI runs
     assert "DEBUSSY_JOB_ID" not in work.relayed({}, gateway, Bearer("s", "r"))  # none given: the gateway's is not lent
 
 

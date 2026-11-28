@@ -1,4 +1,4 @@
-"""A run is born with a token of its own (221-2): the launch carries it, the ledger keeps only its SHA-256, nothing reads it yet."""
+"""A run is born with a token of its own (221-2): the launch carries it, the ledger keeps only its SHA-256, the gateway reads it at its door (`bearer`)."""
 
 import hashlib
 import sqlite3

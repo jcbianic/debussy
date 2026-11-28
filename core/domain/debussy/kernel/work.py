@@ -29,6 +29,7 @@ from debussy.kernel.settings import Settings
 CONTEXT = ("DEBUSSY_HOME", "DEBUSSY_INSTANCE", "DEBUSSY_RUNTIME", "VIRTUAL_ENV", *LOCAL_KEYS)
 LAUNCHER = "debussy"
 KEPT = ("DEBUSSY_TOKEN", "DEBUSSY_JOB_ID")  # the `DEBUSSY_*` of a client that the gateway relays: its token, and the job it runs under
+CODE = ("PYTHONPATH", "PYTHONHOME", "UV_PROJECT_ENVIRONMENT")  # which code runs the seat's CLI: the work never chooses it
 WHO = ("DEBUSSY_SESSION_ID", "DEBUSSY_RUN_ID")  # who asks: told by a token alone
 
 
@@ -76,10 +77,10 @@ class Work:
 
     def relayed(self, client: Mapping[str, str], base: Mapping[str, str], bearer: Bearer) -> dict[str, str]:
         """The environment of a command the gateway runs for a client (`POST /cli`): what the old launcher gave Debussy. The client's
-        own but for its `DEBUSSY_*` and the context (`DEBUSSY_TOKEN` and `DEBUSSY_JOB_ID` stay), then the gateway's `DEBUSSY_*` that are
+        own but for its `DEBUSSY_*`, the context and the variables of `CODE` (`DEBUSSY_TOKEN` and `DEBUSSY_JOB_ID` stay), then the gateway's `DEBUSSY_*` that are
         no context and tell nobody (`base`), then the instance's `context`; last, who asks, from the `bearer` the token proved and
         never from the client, whatever it declares. Pure."""
-        own = carried(client)
+        own = {k: v for k, v in carried(client).items() if k not in CODE}
         gateway = {k: v for k, v in base.items() if k.startswith("DEBUSSY_") and k not in CONTEXT and k not in (*KEPT, *WHO)}
         return {**own, **gateway, **self.context, "DEBUSSY_SESSION_ID": bearer.session, "DEBUSSY_RUN_ID": bearer.run}
 
@@ -159,7 +160,7 @@ def main():
         URL + "/cli", data=body, headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     )
     try:
-        response = urllib.request.urlopen(request)
+        response = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request)  # never a proxy: the token stays on 127.0.0.1
     except urllib.error.HTTPError as e:
         if e.code == 401:
             say("the gateway refuses this token: the run it belongs to is over")

@@ -9,7 +9,7 @@ code, the commands and the console speak them. Each word is defined in a sentenc
 
 **Director**:
 A person who directs Debussy: they own the intent and take the decisions, known by their login. Debussy takes as a Director whoever
-opened the hub's door, at the console or at a terminal outside any session, as declared, never proven (ADR 0018, 0027). French: *Directeur*.
+opened the hub's door, at the console or at a terminal outside any session, proved at the door only by the Director's key, never a boundary (ADR 0018, 0027). French: *Directeur*.
 _Avoid_: User, operator, admin
 
 **Peer**:
@@ -109,7 +109,7 @@ _Avoid_: Server, seat (a post's word, and a licence's), headquarters, host (a ma
 **Runner**:
 A Debussy on a Director's machine, or the hub's own, that runs the runs the hub gives it and reports them back: it keeps no ledger and
 decides nothing. A session runs on one runner, fixed at its birth. French: *atelier*.
-_Avoid_: Atelier (its French), workshop (too close to Worksite), worker, node, client, runner as the code's `AgentRunner` (`session/runner.py`, Session's adapter that launches a run on an atelier: not a runner)
+_Avoid_: Atelier (its French), workshop (too close to Worksite), worker, node, client, runner as the code's `AgentRunner` (`session/runner.py`, Session's adapter that launches a run on a runner: not a runner)
 
 **Absent** (a runner):
 Said of a runner the hub has heard nothing from for longer than it allows: its work waits, and past that delay its runs that were
@@ -145,7 +145,7 @@ _Avoid_: Job, task, turn (an exchange inside a run)
 **Run token**:
 The secret a run is given at its launch, which its CLI presents to the hub with each command: the hub derives the caller from it, that
 run's session, for as long as the run goes on. A job it asked for carries it too, but a detached one that outlives its run is refused
-(exit 3). It names the run and proves nothing (ADR 0018, 0075). Carried in `DEBUSSY_TOKEN`; only its SHA-256 is kept. French: *jeton de run*.
+(exit 3). It names the run, proved at the door and never a boundary (ADR 0018, 0075). Carried in `DEBUSSY_TOKEN`; only its SHA-256 is kept. French: *jeton de run*.
 _Avoid_: Token alone (an artifact's deposit has one), key (a party's, the Director's), session id, credential
 
 **Message**:
@@ -164,7 +164,7 @@ French: *demandeur*.
 _Avoid_: Owner, author
 
 **Caller**:
-Who asks for an act (a Director, a session or the engine), as declared, never proven: a right that rests on it guards an honest party
+Who asks for an act (a Director, a session or the engine), proved at the door, never a boundary: a right that rests on it guards an honest party
 against a mistake, never Debussy against a party that lies (ADR 0018). French: *appelant*.
 _Avoid_: User, identity
 

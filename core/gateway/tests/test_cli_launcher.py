@@ -39,6 +39,17 @@ if what == "who":
 if what == "sleep":
     open(rest[0], "w").write(str(os.getpid()))
     time.sleep(60)
+if what == "job":  # `debussy test` as it waits: a real job of the queue (its own supervisor, its own group), then waits for it
+    from pathlib import Path
+    from debussy.kernel.caller import DIRECTOR
+    from debussy.kernel.settings import Settings
+    from debussy.queue import wire
+    from debussy.schema import open_ledger
+    runtime = Path(rest[1])
+    queue = wire(open_ledger(runtime / "debussy.sqlite"), Settings(home=None, runtime=runtime, instance=None, env={{}}))
+    code = "import os, time; open(%r, 'w').write(str(os.getpid())); time.sleep(60)" % rest[0]
+    queue.submit([sys.executable, "-c", code], str(runtime), DIRECTOR)
+    time.sleep(60)
 if what == "marker":
     open(rest[0], "w").write("it ran")
 """
@@ -64,13 +75,13 @@ class Launcher:
         self.path = self.work.bin / "debussy"
         self.work.env({})  # written
 
-    def popen(self, *argv, token: str | None, cwd=None, path=None, **kw) -> subprocess.Popen[str]:
-        env = {"PATH": path or os.environ["PATH"], "HOME": os.environ["HOME"], **({"DEBUSSY_TOKEN": token} if token else {})}
+    def popen(self, *argv, token: str | None, cwd=None, path=None, env=None, **kw) -> subprocess.Popen[str]:
+        env = {"PATH": path or os.environ["PATH"], "HOME": os.environ["HOME"], **({"DEBUSSY_TOKEN": token} if token else {}), **(env or {})}
         return subprocess.Popen([str(self.path), *argv], env=env, cwd=cwd, text=True, **kw)
 
-    def run(self, *argv, token: str | None, cwd=None, stdin=subprocess.DEVNULL, input=None, path=None, timeout=30):
+    def run(self, *argv, token: str | None, cwd=None, stdin=subprocess.DEVNULL, input=None, path=None, env=None, timeout=30):
         kw = {"stdin": subprocess.PIPE} if input is not None else {"stdin": stdin}
-        p = self.popen(*argv, token=token, cwd=cwd, path=path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+        p = self.popen(*argv, token=token, cwd=cwd, path=path, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
         out, err = p.communicate(input, timeout=timeout)
         return p.returncode, out, err
 
@@ -193,33 +204,79 @@ def test_the_launcher_names_no_interpreter_of_a_virtualenv(gate):
     assert first == "#!/usr/bin/env python3" and ".venv" not in launcher.path.read_text()
 
 
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def until(condition, seconds: float, said: str):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if found := condition():
+            return found
+        time.sleep(0.05)
+    raise AssertionError(said)
+
+
 @pytest.mark.slow
-def test_a_launcher_killed_kills_its_command_and_spares_the_job(gate, tmp_path):
+def test_a_launcher_killed_kills_its_command_and_spares_the_job_it_submitted(gate, tmp_path):
+    """The command waits for a real job of the queue, submitted through `/cli`; its launcher is killed: the command goes, the job goes on."""
     world, launcher = gate
     _, _, token = a_run(world)
-    job = subprocess.Popen(["sleep", "60"], start_new_session=True)  # a job of the queue: its own group, never the command's
-    pidfile = tmp_path / "pid"
+    jobpid = tmp_path / "job-pid"
+    p = launcher.popen("job", str(jobpid), str(tmp_path / "runtime"), token=token, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    job = None
     try:
-        p = launcher.popen("sleep", str(pidfile), token=token, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        deadline = time.monotonic() + 15
-        while not pidfile.exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
-        pid = int(pidfile.read_text())
-        os.kill(pid, 0)  # alive while the launcher is there
+        job = int(until(lambda: jobpid.exists() and jobpid.read_text(), 30, "the job never started"))
         p.kill()
         p.communicate()
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                break
-            time.sleep(0.1)
-        else:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(pid, signal.SIGKILL)
-            raise AssertionError("the command outlived its launcher")
-        assert job.poll() is None  # the job survives
+        time.sleep(1)  # the gateway sees the cut and stops the command; the job is in a group of its own
+        assert alive(job), "the job died with the launcher"
     finally:
-        job.kill()
-        job.wait()
+        if job and alive(job):
+            os.kill(job, signal.SIGKILL)
+        p.kill()
+
+
+@pytest.mark.slow
+def test_a_launcher_killed_kills_its_command(gate, tmp_path):
+    world, launcher = gate
+    _, _, token = a_run(world)
+    pidfile = tmp_path / "pid"
+    p = launcher.popen("sleep", str(pidfile), token=token, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    pid = int(until(lambda: pidfile.exists() and pidfile.read_text(), 15, "the command never started"))
+    try:
+        p.kill()
+        p.communicate()
+        until(lambda: not alive(pid), 10, "the command outlived its launcher")
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(pid, signal.SIGKILL)
+
+
+def test_the_launcher_ignores_an_http_proxy(gate):
+    """The run token goes to 127.0.0.1 and nowhere else: a proxy in the environment is never asked."""
+    world, launcher = gate
+    _, _, token = a_run(world)
+    seen: list[str] = []
+
+    class Proxy(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(self.headers.get("authorization", ""))
+            self.send_response(502)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    proxy = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
+    threading.Thread(target=proxy.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{proxy.server_address[1]}"
+        code, _, err = launcher.run("exit", "7", token=token, env={"HTTP_PROXY": url, "http_proxy": url, "ALL_PROXY": url})
+    finally:
+        proxy.shutdown()
+    assert code == 7 and not seen, err
