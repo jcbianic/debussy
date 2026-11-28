@@ -1127,7 +1127,7 @@ def director_named_in(source: str) -> list[int]:
             return (not (n.args or n.keywords) and id(n) not in skipped) or (bool(n.args) and _names_the_director(n.args[0]))
         return False
 
-    return sorted(n.lineno for n in walked(source) if named(n))
+    return sorted(n.lineno for n in walked(source) if isinstance(n, (ast.Name, ast.Call)) and named(n))
 
 
 def test_the_gateway_names_no_director():
