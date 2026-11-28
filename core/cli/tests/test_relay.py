@@ -155,3 +155,21 @@ def test_a_session_under_the_work_environment_reaches_the_engine_through_the_lau
     with pytest.raises(typer.Exit) as e:
         relay.handover(["session", "list"], where=lambda: branch, code=branch / "core" / "x.py", run=lambda *a: site.ran.append(a))
     assert e.value.exit_code == 3 and "NOT_ITS_DEBUSSY" in capsys.readouterr().err and site.ran == []
+
+
+def test_in_the_work_a_command_in_a_clone_of_the_instance_exits_1_and_says_why_unless_its_runtime_is_named(tmp_path, monkeypatch):
+    """ADR 0075 (amended): the Debussy of a run's work, started in the instance's clone, is not led to the instance by its folder."""
+    from typer.testing import CliRunner
+
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    (clone / FILE).write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    for name in ("DEBUSSY_INSTANCE", "DEBUSSY_RUNTIME", "DEBUSSY_SESSION_ID"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(wiring, "settings", Settings.from_env)
+    monkeypatch.chdir(clone)
+    monkeypatch.setenv("DEBUSSY_TOKEN", "t")
+    refused = CliRunner().invoke(app.app, ["session", "list"])
+    assert refused.exit_code == EXIT[Kind.NOT_FOUND] == 1 and "IN_THE_WORK" in refused.output
+    monkeypatch.setenv("DEBUSSY_RUNTIME", str(tmp_path / "st"))
+    assert "IN_THE_WORK" not in CliRunner().invoke(app.app, ["session", "list"]).output
