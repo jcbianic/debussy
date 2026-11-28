@@ -2,7 +2,7 @@
 // plug one, and where the old addresses of the Library and of the page Skills lead; its views are pages (card 214).
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { KindCounts } from "../../../../app/utils/libraryKinds.ts";
-import { libraryFrom, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
+import { libraryFits, libraryMatches, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
 import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import type { Schemas } from "../../../../app/utils/gateway.gen.ts";
@@ -73,16 +73,16 @@ export const LIBRARY_KEYS = {
   catalogue: "skills-catalogue", sources: "skills-sources", agents: "skills-agents", avatars: "library-avatars", personas: "library-personas", templates: "library-templates",
 } as const;
 
-/** What the view Avatars holds, by source. */
-export const avatarsTally = (avatars: readonly AvatarView[]): Tally => tallyBy(avatars, (a) => a.source);
+/** Whether an avatar, a template, a persona shows under the filter (see `skillMatch`): its source, and the term in its word or name, its collection, its personality. */
+export const avatarMatch = (a: Pick<AvatarView, "source"> & Partial<Pick<AvatarView, "name" | "collection">>, filter: LibraryFilter): boolean => libraryFits(filter, a.source, a.name, a.collection, a.source);
+export const templateMatch = (t: Pick<TemplateView, "source"> & Partial<Pick<TemplateView, "id" | "agent">>, filter: LibraryFilter): boolean => libraryFits(filter, t.source, t.id, t.agent, t.source);
+export const personaMatch = (p: Pick<PersonaView, "source"> & Partial<Pick<PersonaView, "word" | "name" | "personality">>, filter: LibraryFilter): boolean => libraryFits(filter, p.source, p.word, p.name, p.personality, p.source);
+/** What the view Avatars holds, by source, of what answers the term `q`. */
+export const avatarsTally = (avatars: readonly AvatarView[], q = ""): Tally => tallyBy(avatars.filter((a) => avatarMatch(a, { source: "", q })), (a) => a.source);
 /** What the view Agents holds, by source: the templates the sources offer. */
-export const templatesTally = (templates: readonly TemplateView[]): Tally => tallyBy(agentsOffered(templates), (t) => t.source);
+export const templatesTally = (templates: readonly TemplateView[], q = ""): Tally => tallyBy(agentsOffered(templates).filter((t) => templateMatch(t, { source: "", q })), (t) => t.source);
 /** What the view Personas holds, by source. */
-export const personasTally = (personas: readonly PersonaView[]): Tally => tallyBy(personas, (p) => p.source);
-/** Whether an avatar, a template, a persona shows under the filter (see `skillMatch`). */
-export const avatarMatch = (a: Pick<AvatarView, "source">, filter: LibraryFilter): boolean => libraryFrom(a.source, filter);
-export const templateMatch = (t: Pick<TemplateView, "source">, filter: LibraryFilter): boolean => libraryFrom(t.source, filter);
-export const personaMatch = (p: Pick<PersonaView, "source">, filter: LibraryFilter): boolean => libraryFrom(p.source, filter);
-/** What the view Updates holds, by source: the skills, the avatars and the personas whose source moved. */
-export const updatesTally = (skills: readonly { source: string }[], avatars: readonly { source: string }[], personas: readonly { source: string }[]): Tally =>
-  tallyBy([...skills, ...avatars, ...personas], (i) => i.source);
+export const personasTally = (personas: readonly PersonaView[], q = ""): Tally => tallyBy(personas.filter((p) => personaMatch(p, { source: "", q })), (p) => p.source);
+/** What the view Updates holds, by source: the skills, the avatars and the personas whose source moved, those whose name answers the term. */
+export const updatesTally = (skills: readonly { name: string; source: string }[], avatars: readonly { name: string; source: string }[], personas: readonly { name: string; source: string }[], q = ""): Tally =>
+  tallyBy([...skills, ...avatars, ...personas].filter((i) => libraryMatches(q, i.name)), (i) => i.source);

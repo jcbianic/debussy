@@ -91,7 +91,7 @@ test("each view tallies what it holds by source: the agents are the sources' tem
   assert.deepEqual(avatarsTally([{ source: "a" }, { source: "a" }, { source: "b" }] as AvatarView[]), { a: 2, b: 1 });
   assert.deepEqual(templatesTally([t("hr", ""), t("ravel", "a"), t("bach", "a")]), { a: 2 });
   assert.deepEqual(personasTally([{ source: "a" }] as PersonaView[]), { a: 1 });
-  assert.deepEqual(updatesTally([{ source: "a" }], [{ source: "b" }], [{ source: "a" }]), { a: 2, b: 1 });
+  assert.deepEqual(updatesTally([{ name: "s", source: "a" }], [{ name: "f.png", source: "b" }], [{ name: "P", source: "a" }]), { a: 2, b: 1 });
 });
 
 test("an avatar, a template and a persona show under the source chosen alone, and the tally of each view says as many", () => {
@@ -103,4 +103,30 @@ test("an avatar, a template and a persona show under the source chosen alone, an
     assert.equal(templatesTally(templates)[source] ?? 0, agentsOffered(templates.filter((t) => templateMatch(t, { source }))).length);
     assert.equal(personasTally(personas)[source] ?? 0, personas.filter((p) => personaMatch(p, { source })).length);
   }
+});
+
+test("an avatar, a template and a persona answer a term in their own fields, and the tally of each view says as many", () => {
+  const avatars = [{ name: "farrenc-portrait.png", collection: "portraits", source: "x/s" }, { name: "b.png", collection: "", source: "y/t" }] as AvatarView[];
+  const templates = [{ id: "hr", agent: "Ressources", state: "to_pull", source: "x/s" }, { id: "ravel", agent: "", state: "to_pull", source: "y/t" }, { id: "own", agent: "", state: "to_pull", source: "" }] as TemplateView[];
+  const personas = [persona({ word: "farrenc", name: "Farrenc", personality: "intraitable sur la justesse", source: "x/s" }), persona({ word: "bach", name: "Bach", personality: "", source: "y/t" })];
+  assert.deepEqual(personasTally(personas, "JUSTESSE"), { "x/s": 1 });
+  assert.equal(personaMatch(personas[0]!, { source: "", q: "farrenc" }), true, "its word");
+  assert.equal(personaMatch(personas[1]!, { source: "", q: "justesse" }), false);
+  assert.deepEqual(avatarsTally(avatars, "portraits"), { "x/s": 1 }, "its collection");
+  assert.deepEqual(avatarsTally(avatars, "B.PNG"), { "y/t": 1 });
+  assert.deepEqual(templatesTally(templates, "ressources"), { "x/s": 1 }, "its agent's name");
+  assert.deepEqual(templatesTally(templates, "own"), {}, "the package's templates are not the Library's, a term does not bring them in");
+  for (const q of ["", "justesse", "portraits", "ravel", "zzz"]) for (const source of ["x/s", "y/t", "z/u"]) {
+    const filter = { source, q };
+    assert.equal(avatarsTally(avatars, q)[source] ?? 0, avatars.filter((a) => avatarMatch(a, filter)).length);
+    assert.equal(templatesTally(templates, q)[source] ?? 0, agentsOffered(templates.filter((t) => templateMatch(t, filter))).length);
+    assert.equal(personasTally(personas, q)[source] ?? 0, personas.filter((p) => personaMatch(p, filter)).length);
+  }
+});
+
+test("the updates answer a term by the name of the element", () => {
+  const tally = (q: string) => updatesTally([{ name: "tdd", source: "a" }], [{ name: "farrenc.png", source: "b" }], [{ name: "Farrenc", source: "a" }], q);
+  assert.deepEqual(tally("farrenc"), { a: 1, b: 1 });
+  assert.deepEqual(tally("tdd"), { a: 1 });
+  assert.deepEqual(tally("zzz"), {});
 });

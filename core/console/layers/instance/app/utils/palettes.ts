@@ -1,7 +1,7 @@
 // What the Library shows of the palettes a source offers (ADR 0093, D3), without Vue or Nuxt: the gateway's shape (generated) and the order of
 // the catalogue. The brick checks every colour and refuses the pull itself; the console only shows what a palette gives.
 import type { Schemas } from "~/utils/gateway.gen";
-import { libraryFrom, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
+import { libraryFits, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
 
 export type PaletteOffer = Schemas["PaletteView"];
 
@@ -21,8 +21,8 @@ export const paletteTitle = (p: Pick<PaletteOffer, "name" | "word">): string => 
 /** What the Library reads a kind copied as data under (`palettes`, `styles`): one name, shared by the layout that reads it and the page that draws it. */
 export const copiedKey = (folder: "palettes" | "styles"): string => `library-${folder}`;
 
-/** What the palettes of the view Skins hold, by source. */
-export const palettesTally = (offers: readonly Pick<PaletteOffer, "source">[]): Tally => tallyBy(offers, (o) => o.source);
+/** Whether a palette offered shows under the filter: its source is the one chosen, and the term is in its word, its name or its source. */
+export const paletteMatch = (o: Pick<PaletteOffer, "source"> & Partial<Pick<PaletteOffer, "word" | "name">>, filter: LibraryFilter): boolean => libraryFits(filter, o.source, o.word, o.name, o.source);
 
-/** Whether a palette offered shows under the filter: its source is the one chosen, or none is. */
-export const paletteMatch = (o: Pick<PaletteOffer, "source">, filter: LibraryFilter): boolean => libraryFrom(o.source, filter);
+/** What the palettes of the view Skins hold, by source, of what answers the term `q`. */
+export const palettesTally = (offers: readonly (Pick<PaletteOffer, "source"> & Partial<Pick<PaletteOffer, "word" | "name">>)[], q = ""): Tally => tallyBy(offers.filter((o) => paletteMatch(o, { source: "", q })), (o) => o.source);

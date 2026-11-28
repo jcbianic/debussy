@@ -4,7 +4,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 import type { AgentListing } from "./assignments.ts";
 import { dayOf, type Tongue } from "../../../../app/utils/format.ts";
-import { libraryFrom, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
+import { libraryFits, libraryMatches, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
 
 export type SkillUsage = Schemas["SkillUsage"];
 export type LibrarySkill = Schemas["LibrarySkill"];
@@ -52,13 +52,10 @@ export function agentSkillCards(catalogue: readonly LibrarySkill[], usage: reado
 }
 
 const OWN = "skills/";
-const matches = (c: AgentSkill, text: string): boolean => {
-  const word = text.trim().toLowerCase();
-  return !word || `${c.name} ${c.skill?.description ?? ""}`.toLowerCase().includes(word);
-};
+const matches = (c: AgentSkill, text: string): boolean => libraryMatches(text, c.name, c.skill?.description);
 const fromSource = (c: AgentSkill, source: string): boolean => source === "all" || c.skill?.source === source;
 
-/** The cards in two groups, those installed then those to install, narrowed by a word of the name or description and by a source:
+/** The cards in two groups, those installed then those to install, narrowed by the words of the name or description (case and accents aside) and by a source:
  *  `"all"`, `"skills/"` (the instance's) or a library. A card no source holds passes with `"all"` alone. */
 export const agentSkillGroups = (cards: readonly AgentSkill[], text = "", source = "all"): { installed: AgentSkill[]; available: AgentSkill[] } => {
   const kept = cards.filter((c) => matches(c, text) && fromSource(c, source));
@@ -118,12 +115,9 @@ export const skillsOffered = (catalogue: readonly LibrarySkill[], source: string
   catalogue.filter((s) => s.source === source && s.state === "library");
 
 export type SkillsFilter = "all" | "mine" | "library";
-/** The catalogue as the Director narrows it: by a word of its name or description, and to the skills the instance has or to those to pull. */
-export const skillsFiltered = (catalogue: readonly LibrarySkill[], text: string, filter: SkillsFilter): LibrarySkill[] => {
-  const word = text.trim().toLowerCase();
-  return catalogue.filter((s) => (filter === "all" || (filter === "library") === (s.state === "library"))
-    && (!word || `${s.name} ${s.description}`.toLowerCase().includes(word)));
-};
+/** The catalogue as the Director narrows it: by the term (the fields of `skillMatch`), and to the skills the instance has or to those to pull. */
+export const skillsFiltered = (catalogue: readonly LibrarySkill[], text: string, filter: SkillsFilter): LibrarySkill[] =>
+  catalogue.filter((s) => (filter === "all" || (filter === "library") === (s.state === "library")) && skillMatch(s, { source: "", q: text }));
 
 /** The skills of a folder of a section; `label` is empty for the root, or when the library has but one folder. */
 export interface SkillsFolder {
@@ -231,12 +225,14 @@ export const candidatesMatching = (candidates: SkillCandidate[], text: string): 
 /** A skill to write, as the Director typed it. */
 export const toNewSkill = (name: string, description: string) => ({ name: name.trim(), description: description.trim() });
 
-/** What the view Skills holds, by source. */
-export const skillsTally = (catalogue: readonly LibrarySkill[]): Tally => tallyBy(catalogue, (s) => s.source);
+/** What the view Skills holds, by source, of what answers the term `q`. */
+export const skillsTally = (catalogue: readonly LibrarySkill[], q = ""): Tally => tallyBy(catalogue.filter((s) => skillMatch(s, { source: "", q })), (s) => s.source);
 
-/** Whether a skill, a source plugged, shows under the filter: its source is the one chosen, or none is. */
-export const skillMatch = (s: Pick<LibrarySkill, "source">, filter: LibraryFilter): boolean => libraryFrom(s.source, filter);
-export const sourceMatch = (s: Pick<SkillSource, "source">, filter: LibraryFilter): boolean => libraryFrom(s.source, filter);
+/** Whether a skill shows under the filter: its source is the one chosen, and the term is in its name, description, path or source. */
+export const skillMatch = (s: Pick<LibrarySkill, "source"> & Partial<Pick<LibrarySkill, "name" | "description" | "path">>, filter: LibraryFilter): boolean =>
+  libraryFits(filter, s.source, s.name, s.description, s.path, s.source);
+/** Whether a source plugged shows under the filter: it is the one chosen, and the term is in its name. */
+export const sourceMatch = (s: Pick<SkillSource, "source">, filter: LibraryFilter): boolean => libraryFits(filter, s.source, s.source);
 
-/** What the view Sources holds: each source plugged counts for one. */
-export const sourcesTally = (sources: readonly SkillSource[]): Tally => tallyBy(sources, (s) => s.source);
+/** What the view Sources holds, by source: each source plugged counts for one, if it answers the term. */
+export const sourcesTally = (sources: readonly SkillSource[], q = ""): Tally => tallyBy(sources.filter((s) => sourceMatch(s, { source: "", q })), (s) => s.source);

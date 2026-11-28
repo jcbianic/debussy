@@ -57,3 +57,11 @@ test("a board offered shows under the source chosen alone, and the tally of the 
   const offers = [{ word: "a", source: "x/s" }, { word: "b", source: "x/s" }, { word: "c", source: "y/t" }] as BoardOffer[];
   for (const source of ["x/s", "y/t", "z/u"]) assert.equal(boardsTally(offers)[source] ?? 0, offers.filter((o) => boardOfferMatch(o, { source })).length);
 });
+
+test("a board offered answers a term in its word and its source, and the tally of the view says as many", () => {
+  const offers = [{ word: "Édition", board: "", source: "x/s" }, { word: "c", board: "", source: "y/t" }] as BoardOffer[];
+  assert.deepEqual(boardsTally(offers, "EDITION"), { "x/s": 1 });
+  assert.deepEqual(boardsTally(offers, "y/t"), { "y/t": 1 });
+  for (const q of ["", "edition", "y/t", "zzz"]) for (const source of ["x/s", "y/t", "z/u"])
+    assert.equal(boardsTally(offers, q)[source] ?? 0, offers.filter((o) => boardOfferMatch(o, { source, q })).length);
+});
