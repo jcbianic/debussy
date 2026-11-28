@@ -385,7 +385,7 @@ def test_a_message_for_a_resting_handler_waits_a_place_in_line_since_it_came(act
     _full(act)
     act.cards.tell(c, "reprends")
     word, who, what, since = _both(act, c)
-    assert (word, who, what) == ("queued", "queue", "message à card-1, attend une place")
+    assert (word, who, what) == ("queued", "queue", "4 sessions en cours sur 4 : en attente d'une place")
     assert since == act.sessions.get("card-1").messages[-1].at
 
 
@@ -396,7 +396,7 @@ def test_a_delegation_born_while_the_capacity_is_full_is_queued_then_at_work_for
     _full(act)
     act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     word, who, what, _ = _both(act, c)
-    assert (word, who, what) == ("queued", "queue", "message à relecture, attend une place")
+    assert (word, who, what) == ("queued", "queue", "4 sessions en cours sur 4 : en attente d'une place")
     act.agent.finish(act.sessions.get("a").runs[-1].id)
     act.sessions.sweep()  # a place frees up: the delegation goes
     word, who, what, since = _both(act, c)
@@ -1287,3 +1287,37 @@ def test_the_board_reads_the_names_of_its_agents_at_work_once_whatever_its_cards
         other = new(act, title=n)
         delegate(act, other, f"relecture-{n}", "reviewer")
     assert reads() == 1  # once for the page, not once a card
+
+
+# ---- why a card is queued (card 227, T7a-1): the gate that holds its handler, in its words, never « session X »
+
+
+def _capacity(w):
+    _full(w)
+    return "4 sessions en cours sur 4 : en attente d'une place"
+
+
+def _budget(w):
+    spent = w.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w")))
+    w.agent.finish(spent.run, cost=5.0)
+    w.sessions.sweep()
+    w.sessions.set_ceilings(SetCeilings(budget_usd=5), DIRECTOR)
+    return "budget atteint : 5 $ dépensés sur 24 h pour 5 $ : en attente"
+
+
+def _pace(w):
+    w.at = "2026-11-05T15:00:00Z"
+    run = w.sessions.tell(Tell(name="pace", text="x", start=Start(cwd="/w"))).run
+    w.agent.rate_limits(run, RateWindowView(kind="seven_day", used=0.62, resets_at="2026-11-09T15:00:00Z", status="allowed"))
+    w.sessions.sweep()
+    w.accounts.set_pace("target", "seven_day")
+    return "rythme dépassé : 7 j à 62 % pour une cible de 43 % : en attente"
+
+
+@pytest.mark.parametrize("hold", [_capacity, _budget, _pace], ids=["CAPACITY", "BUDGET", "PACE"])
+def test_a_card_queued_behind_a_gate_says_that_gate_s_reason_and_not_its_session(act, hold):
+    why = hold(act)
+    c = new(act)
+    word, who, what, since = _both(act, c)
+    assert (word, who, what) == ("queued", "queue", why)
+    assert since == act.cards.get(c).handler.started_at  # dated from the message that waits

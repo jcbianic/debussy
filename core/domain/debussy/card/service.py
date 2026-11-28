@@ -3837,7 +3837,7 @@ class Cards:
         waits = [
             CycleWait("delegation", f"rapport de {s.role} (session {s.name})", s.started_at, going=True)
             if s.status in ("starting", "running") or s.tree_active
-            else CycleWait("queue", f"message à {s.name}, attend une place", s.pending_since or s.started_at)
+            else CycleWait("queue", s.held_why or f"message à {s.name}, attend une place", s.held_at or s.pending_since or s.started_at)
             for s in below
             if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
         ]
@@ -3848,7 +3848,7 @@ class Cards:
             for x in jobs
         ]
         if handler is not None and handler.pending and handler.status not in ("starting", "running"):
-            waits.append(CycleWait("queue", f"message à {handler.name}, attend une place", handler.pending_since))
+            waits.append(CycleWait("queue", handler.held_why or f"message à {handler.name}, attend une place", handler.held_at or handler.pending_since))
         works = Works(
             handled=type is not None and type.handler is not None,
             handler_status=status,
@@ -3883,6 +3883,7 @@ class Cards:
             kept_by=stage if doing.word == "handed" else kept if doing.stalled and d.stop_told(told, doing.since) else "",
             waits_for=doing.waits_for,
             waits_on=doing.waits_on,
+            waits_at=doing.waits_at,
             handler=handler.id if handler is not None else "",
             handler_name=handler.label if handler is not None else "",
             handler_agent=agent if handler is not None else "",

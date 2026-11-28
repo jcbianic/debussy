@@ -464,6 +464,7 @@ class Doing:
         default="", compare=False
     )  # who it waits for: `director`, `handler`, `queue`, `stage`, `job` or `delegation`; empty: nothing is identified (`CycleRules.doing`)
     waits_on: str = field(default="", compare=False)  # what it waits for, in words
+    waits_at: str = field(default="", compare=False)  # since when, when what it waits for dates itself (a gate's verdict, a message in line); empty: it does not
 
 
 @dataclass(frozen=True)

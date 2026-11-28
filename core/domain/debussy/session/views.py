@@ -401,6 +401,9 @@ class SessionView(View):
     pending: int = 0
     awaits: bool = False  # it spoke last: its run ended on something said and nothing is left for it to read (`model.awaits`)
     pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
+    held: str = ""  # the gate that holds its messages now (CAPACITY, BUDGET, PACE), empty when none does (`SessionState.held`)
+    held_why: str = ""
+    held_at: str = ""
     sub_sessions: int = 0  # its sub-sessions not archived
     tree_active: int = 0  # the sessions below it, at any depth, in a run now (archived ones too)
     tree_pending: int = 0  # the sessions below it, at any depth, with a message waiting (archived ones too)
@@ -447,6 +450,9 @@ class SessionView(View):
             pending=x.pending,
             awaits=d.awaits(s.status, x.pending, x.said),
             pending_since=x.pending_since,
+            held=s.hold_code,
+            held_why=s.hold_why,
+            held_at=s.hold_at,
             sub_sessions=x.sub_sessions,
             tree_active=x.tree_active,
             tree_pending=x.tree_pending,
