@@ -47,7 +47,7 @@ if what == "marker":
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+        return int(s.getsockname()[1])
 
 
 def a_run(world, name="alpha"):
@@ -64,7 +64,7 @@ class Launcher:
         self.path = self.work.bin / "debussy"
         self.work.env({})  # written
 
-    def popen(self, *argv, token: str | None, cwd=None, path=None, **kw) -> subprocess.Popen:
+    def popen(self, *argv, token: str | None, cwd=None, path=None, **kw) -> "subprocess.Popen[str]":
         env = {"PATH": path or os.environ["PATH"], "HOME": os.environ["HOME"], **({"DEBUSSY_TOKEN": token} if token else {})}
         return subprocess.Popen([str(self.path), *argv], env=env, cwd=cwd, text=True, **kw)
 
