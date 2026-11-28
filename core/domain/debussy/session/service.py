@@ -84,7 +84,6 @@ from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
     Archived,
-    Attachment,
     Capacity,
     Ceilings,
     CostByModel,
@@ -251,9 +250,9 @@ class Sessions:
             self._store.save_session(d.archive(s, at, reason))
             self._act("archive", caller, s.id, detail=reason, at=at)
             text = d.SEPARATOR.join(x for x in (req.text.strip(), *(m.body for m in pending)) if x)
-            waited = [Attachment(name=f, data=self._media.path(s.id, f).read_bytes()) for m in pending for f in m.names]
+            waited = [self._media.path(s.id, f) for m in pending for f in m.names]  # kept for the new message as `_succeed` keeps them: no bound
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
-            told, launching = self._tell(req.model_copy(update={"text": text, "files": [*req.files, *waited]}), caller, paused, pace, terms)
+            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, pace, terms, waited)
             if told.session != s.id:
                 self._carry_title(s, self._need(told.session), at)
         if launching is not None and not self._launch(launching):
@@ -739,8 +738,11 @@ class Sessions:
         """The one place a line of the trail is written (inside a transaction): every act of this module goes through it."""
         self._store.log(Event(at or self._clock(), caller, verb, session, run, outcome, detail))
 
-    def _tell(self, req: Tell, caller: Caller, paused: bool, pace: str, terms: LaunchTerms | None) -> tuple[Told, _Launching | None]:
-        """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, and `pace`: what the quota's pace holds back, read before the lock."""
+    def _tell(
+        self, req: Tell, caller: Caller, paused: bool, pace: str, terms: LaunchTerms | None, carried: Sequence[Path] = ()
+    ) -> tuple[Told, _Launching | None]:
+        """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, and `pace`: what the quota's pace holds back, read before the lock.
+        `carried`: files already kept (a relief's), copied to the message as they are, outside the bound a person's tell has."""
         at = self._clock()
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
@@ -787,7 +789,7 @@ class Sessions:
         elif due and terms is not None and not isinstance(verdict, gates.Held):
             s = self._succeed(s, terms, caller, at)
             created = True
-        kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
+        kept = [self._media.write(s.id, f.name, f.data) for f in req.files] + [self._media.keep(s.id, p) for p in carried]
         self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions)))
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)

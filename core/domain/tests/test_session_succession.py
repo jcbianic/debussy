@@ -149,6 +149,38 @@ def test_a_session_hands_what_waits_for_it_to_another_and_is_archived(world):
     assert world.sessions.get(told.session).session.owner == "ticket:13"
 
 
+def test_a_relief_hands_over_more_than_five_waiting_files(world):
+    from debussy.session import Attachment
+
+    first = tell(world, "un")
+    filled(world, first, 150_000)
+    png = Attachment(name="a.png", data=b"\x89PNG")
+    tell(world, "deux", LaunchTerms(at=0.7, hold=True), files=[png] * 3)
+    tell(world, "trois", LaunchTerms(at=0.7, hold=True), files=[png] * 3)
+    other = Tell(name="lead-12.b", text="Ta passation.", start=Start(owner=OWNER, role=ROLE, instructions="Tu mènes."))
+    told = world.sessions.hand_over(first.session, other, "relevée")
+    assert told.outcome == "started"
+    [view] = [m for m in world.sessions.get(told.session).messages][-1:]
+    assert len(view.files) == 6
+
+
+def test_a_relief_whose_waiting_file_is_gone_is_refused_by_a_domain_error_and_changes_nothing(world):
+    import pytest
+
+    from debussy.kernel.errors import DomainError
+    from debussy.session import Attachment
+
+    first = tell(world, "un")
+    filled(world, first, 150_000)
+    tell(world, "deux", LaunchTerms(at=0.7, hold=True), files=[Attachment(name="a.png", data=b"\x89PNG")])
+    [view] = world.sessions.get(first.session).messages[-1].files
+    world.sessions.attachment(first.session, view.name).unlink()
+    other = Tell(name="lead-12.b", text="Ta passation.", start=Start(owner=OWNER, role=ROLE, instructions="Tu mènes."))
+    with pytest.raises(DomainError):
+        world.sessions.hand_over(first.session, other, "relevée")
+    assert not world.sessions.get(first.session).session.archived
+
+
 def test_a_launch_carries_its_files_as_keys(world):
     from debussy.session import Attachment
 
