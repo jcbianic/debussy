@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agentSkillCards, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUncallable, skillUpdate, skillUpdates, skillUse, skillsFiltered,
-  skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, skillsTally, sourcesTally, toNewSkill, type LibrarySkill, type SkillSource,
+  skillMatch, skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, skillsTally, sourceMatch, sourcesTally, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -273,4 +273,21 @@ test("the sources: all, the instance's (always), then each library by name; the 
 test("the view Skills tallies the catalogue by source, the view Sources one per source", () => {
   assert.deepEqual(skillsTally([{ source: "a" }, { source: "a" }, { source: "" }] as LibrarySkill[]), { a: 2, "": 1 });
   assert.deepEqual(sourcesTally([{ source: "a" }, { source: "b" }] as SkillSource[]), { a: 1, b: 1 });
+});
+
+test("a skill and a source show under the source chosen alone, and the tally of each view says as many", () => {
+  const catalogue = [{ name: "a", source: "x/s" }, { name: "b", source: "x/s" }, { name: "c", source: "y/t" }, { name: "mine", source: "" }] as LibrarySkill[];
+  const sources = [{ source: "x/s" }, { source: "y/t" }] as SkillSource[];
+  for (const source of ["x/s", "y/t", "z/u"]) {
+    assert.equal(skillsTally(catalogue)[source] ?? 0, catalogue.filter((s) => skillMatch(s, { source })).length);
+    assert.equal(sourcesTally(sources)[source] ?? 0, sources.filter((s) => sourceMatch(s, { source })).length);
+  }
+  assert.equal(catalogue.filter((s) => skillMatch(s, { source: "" })).length, 4);
+});
+
+test("grouped for a source, the catalogue holds its section alone, and no empty skills/ to write in", () => {
+  const catalogue = [{ name: "a", source: "x/s", state: "library" }, { name: "c", source: "y/t", state: "library" }] as LibrarySkill[];
+  const sources = [{ source: "x/s" }, { source: "y/t" }] as SkillSource[];
+  assert.deepEqual(skillsGrouped(catalogue, sources, "", "all", "x/s").map((s) => s.source), ["x/s"]);
+  assert.deepEqual(skillsGrouped(catalogue, sources, "", "all").map((s) => s.source), ["skills/", "x/s", "y/t"]);
 });

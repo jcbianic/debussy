@@ -48,3 +48,6 @@ export function librarySourceOptions(tallies: Readonly<Record<string, Tally | nu
   const shelves = Object.entries(tallies).filter(([label]) => !apart.includes(label)).map(([, tally]) => tally);
   return sources.map((source) => ({ source, n: shelves.reduce((sum, tally) => sum + (tally?.[source] ?? 0), 0) }));
 }
+
+/** Whether something offered by `source` shows under the filter: the rule each layer's `xMatch` builds on, so that a view and its tally agree. */
+export const libraryFrom = (source: string, filter: LibraryFilter): boolean => !filter.source || source === filter.source;

@@ -4,7 +4,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 import type { AgentListing } from "./assignments.ts";
 import { dayOf, type Tongue } from "../../../../app/utils/format.ts";
-import { tallyBy, type Tally } from "../../../../app/utils/libraryFilter.ts";
+import { libraryFrom, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
 
 export type SkillUsage = Schemas["SkillUsage"];
 export type LibrarySkill = Schemas["LibrarySkill"];
@@ -184,8 +184,8 @@ function foldersOf(whole: readonly LibrarySkill[], shown: readonly LibrarySkill[
  * order of `sources`, then one section per source no longer plugged. A skill is in one section, the first of its source. The search and the
  * filter apply first; a section left empty is hidden, but skills/ stays, empty, when the instance has none of its own, with no filter and no word.
  */
-export function skillsGrouped(catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], text: string, filter: SkillsFilter): SkillsSection[] {
-  const shown = skillsFiltered(catalogue, text, filter);
+export function skillsGrouped(catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], text: string, filter: SkillsFilter, source = ""): SkillsSection[] {
+  const shown = skillsFiltered(catalogue, text, filter).filter((s) => skillMatch(s, { source }));
   const plugged = new Set(sources.map((s) => s.source));
   const gone = [...new Set(catalogue.filter((s) => s.state !== "own" && !plugged.has(s.source)).map((s) => s.source))].sort();
   // Which skills each section takes, in order, of a list: the same rule for the whole catalogue (the folders' labels) and for the result.
@@ -200,7 +200,7 @@ export function skillsGrouped(catalogue: readonly LibrarySkill[], sources: reado
   };
   const wholes = split(catalogue);
   const mine = split(shown);
-  const bare = !catalogue.some((s) => s.state === "own") && filter === "all" && !text.trim();
+  const bare = !catalogue.some((s) => s.state === "own") && filter === "all" && !text.trim() && !source;
   return parts.map((p, i): SkillsSection => {
     const skills = [...mine[i]!].sort(byName);
     const count = (state: LibrarySkill["state"]) => skills.filter((s) => s.state === state).length;
@@ -233,6 +233,10 @@ export const toNewSkill = (name: string, description: string) => ({ name: name.t
 
 /** What the view Skills holds, by source. */
 export const skillsTally = (catalogue: readonly LibrarySkill[]): Tally => tallyBy(catalogue, (s) => s.source);
+
+/** Whether a skill, a source plugged, shows under the filter: its source is the one chosen, or none is. */
+export const skillMatch = (s: Pick<LibrarySkill, "source">, filter: LibraryFilter): boolean => libraryFrom(s.source, filter);
+export const sourceMatch = (s: Pick<SkillSource, "source">, filter: LibraryFilter): boolean => libraryFrom(s.source, filter);
 
 /** What the view Sources holds: each source plugged counts for one. */
 export const sourcesTally = (sources: readonly SkillSource[]): Tally => tallyBy(sources, (s) => s.source);
