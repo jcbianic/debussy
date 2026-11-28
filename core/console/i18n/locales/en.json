@@ -181,7 +181,10 @@
       "search": "Search everywhere",
       "clear": "Clear the search",
       "found": "{n} item matches | {n} items match",
-      "nothing": "Nothing matches"
+      "nothing": "Nothing matches",
+      "emptyIn": "Nothing matches in {view}.",
+      "elsewhere": "It matches in other views:",
+      "allSourcesN": "All sources ({n})"
     },
     "observability": {
       "title": "Observability",
