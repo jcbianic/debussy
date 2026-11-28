@@ -56,7 +56,6 @@
       "queued": "{n} in line"
     },
     "drain": {
-      "days": "≈ {n} d",
       "hours": "≈ {n} h",
       "hour": "{n} h",
       "under": "< 1 h",

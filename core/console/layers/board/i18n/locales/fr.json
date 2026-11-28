@@ -56,7 +56,6 @@
       "queued": "{n} en file"
     },
     "drain": {
-      "days": "≈ {n} j",
       "hours": "≈ {n} h",
       "hour": "{n} h",
       "under": "< 1 h",

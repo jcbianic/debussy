@@ -24,12 +24,12 @@ test("its label says the cards, the places, the median over the exits and the ca
   assert.match(label, /Le calendrier sera plus long/);
 });
 
-test("under an hour: « < 1 h » with its caveat; 50 h: « ≈ 2 j »; empty: « 0 h » with none", async () => {
+test("under an hour: « < 1 h » with its caveat; 50 h: « ≈ 50 h »; empty: « 0 h » with none", async () => {
   const { find, set } = await mount(ColumnDrain, props({ cards: 2, places: 2, median: 1800, seconds: 1800 }));
   assert.equal(find("[data-test=column-drain]")!.textContent!.trim(), "< 1 h");
   assert.match(find("[data-test=column-drain]")!.getAttribute("aria-label")!, /Temps de travail seul/);
   await set(props({ seconds: 50 * H }));
-  assert.equal(find("[data-test=column-drain]")!.textContent!.trim(), "≈ 2 j");
+  assert.equal(find("[data-test=column-drain]")!.textContent!.trim(), "≈ 50 h");
   await set(props({ cards: 0, exits: 3, places: 0, median: null, seconds: 0 }));
   assert.equal(find("[data-test=column-drain]")!.textContent!.trim(), "0 h");
   assert.doesNotMatch(find("[data-test=column-drain]")!.getAttribute("aria-label")!, /Temps de travail seul/);
