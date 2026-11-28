@@ -255,7 +255,7 @@ def test_off_loopback_the_key_opens_no_door(gateway, tmp_path, monkeypatch):
     (tmp_path / "director" / "director.key").write_text("la-cle\n")
     exposed = Directors(tmp_path / "director", exposed=True)  # no login yet, and the hub is exposed
     door = gateway(directors=exposed)
-    assert door.get("/director").json() == {"director": False, "asks": "login", "instance": "", "language": "fr"}
+    assert door.get("/director").json() == {"director": False, "login": "", "asks": "login", "instance": "", "language": "fr"}
     wrong = door.post("/director", json={"key": "la-cle"})
     assert wrong.status_code == 401 and not wrong.cookies and door.get("/sessions").status_code == 401
     session = director.session("la-cle", now=time.time())  # a session of the key, signed as the key signs it
