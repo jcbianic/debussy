@@ -7,9 +7,9 @@ The accounts are `<runtime>/directors.json`, apart from the ledger, read again w
 write it, under a lock). Shared by the gateway, which checks the badges, and the CLI, which makes the logins; never a proof against
 a session of the seat: it runs as the same user and reads the key (ADR 0018, ADR 0103).
 
-    d = Directors(runtime)              (`Settings.directors`)
+    d = Directors(runtime, clock, exposed)  (`Settings.directors`; `exposed`: the seat listens off 127.0.0.1, ADR 0102)
     d.key()                             the key, made at first need: it signs
-    d.asks()                            "key" while no login exists, revoked ones included; else "login"
+    d.asks()                            "key" while no login exists, revoked ones included; else "login"; an exposed seat: always "login"
     d.found(login, name, password)      the first login, with its password (the terminal's, at the first start); REFUSED once any exists
     d.invite(login, name="")            a secret for a link good once and for a day; on an existing login it resets it (password gone,
                                         generation + 1, badges closed); a revoked login: REFUSED
@@ -64,6 +64,7 @@ class Login:
 class Directors:
     runtime: Path
     clock: Callable[[], float] = time.time
+    exposed: bool = False  # the seat listens on the local network: the key opens no door, whatever the logins say
     _seen: tuple[int, int, int] | None = field(default=None, init=False, repr=False, compare=False)
     _kept: dict[str, Any] = field(default_factory=dict, init=False, repr=False, compare=False)
 
@@ -80,7 +81,7 @@ class Directors:
         return key
 
     def asks(self) -> Literal["key", "login"]:
-        return "login" if self._read()["logins"] else "key"
+        return "login" if self.exposed or self._read()["logins"] else "key"
 
     # -- the logins
 

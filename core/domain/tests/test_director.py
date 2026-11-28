@@ -230,6 +230,14 @@ def test_the_key_opens_while_no_login_exists_and_never_after(d):
     assert d2.asks() == "login"  # revoked ones too
 
 
+def test_an_exposed_seat_never_asks_for_the_key(tmp_path):
+    exposed = Directors(tmp_path, exposed=True)
+    assert Directors(tmp_path).asks() == "key"
+    assert exposed.asks() == "login"  # no login yet, and still not the key
+    exposed.found("jc", "JC", PASSWORD)
+    assert exposed.asks() == "login"
+
+
 def test_the_former_login_becomes_the_first(tmp_path, clock):
     hashed = module.hashed("un mot de passe")
     (tmp_path / "director.login").write_text(json.dumps({"name": "Jean Bianic", "password": hashed}))

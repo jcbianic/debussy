@@ -102,7 +102,7 @@ class Settings:
     @property
     def directors(self) -> Directors:
         """The Directors' key and logins (ADR 0027, 0103): what the gateway asks of whoever reaches it."""
-        return Directors(self.runtime)
+        return Directors(self.runtime, exposed=bool(self.env.get("DEBUSSY_LISTEN_EXPOSED")))
 
 
 def console_dir(home: Path | None, runtime: Path) -> Path:

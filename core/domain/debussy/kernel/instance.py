@@ -29,6 +29,10 @@ owns it, and its definition is a versioned file of its repository, not a table o
     gateway = 3251              # default 3151
     console = 3250              # default 3150; an option of `debussy start`, then DEBUSSY_GATEWAY_PORT and DEBUSSY_CONSOLE_PORT, come first
 
+    [listen]                    # optional: the address the console listens on, the only service that listens off 127.0.0.1 (ADR 0102)
+    address = "192.168.1.20"    # a private IP address of this machine (never 0.0.0.0, a name or a public address); default 127.0.0.1;
+                                # `--listen` of `debussy start`, then DEBUSSY_LISTEN_ADDRESS, come first; `debussy start` judges it
+
     [relief]                    # optional: how full a session's context may get before its assignment is relieved or starts a new
     threshold = 70              # session (ADR 0042, D6): a share of its model's window, in percent (default: 70)
     models = { opus = 60 }      # a model's own, over the instance's; a post's, in a board's file, over both
@@ -44,6 +48,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     # <the instance's repository>/.env.local     git-ignored, this machine's own settings (ADR 0020, amended)
     DEBUSSY_GATEWAY_PORT=3251   # `KEY=value` lines, `#` comments; only the keys below are read, others are ignored
     DEBUSSY_CONSOLE_PORT=3250   # over `[ports]`, under the shell's environment
+    DEBUSSY_LISTEN_ADDRESS=192.168.1.20   # over `[listen] address`, the same
     DEBUSSY_CLAUDE_DIR=.claude-b  # where Claude Code keeps this instance's login and transcripts (default: `.claude-instance/` at the
                                 # instance's root, git-ignored, made when needed; relative: from the instance's root); it holds nothing
                                 # of the user's own `~/.claude`, no CLAUDE.md, command or skill
@@ -126,6 +131,9 @@ class Ports(View):
     console: int = CONSOLE_PORT
 
 
+LOOPBACK = "127.0.0.1"  # where the console listens when nothing says otherwise; the gateway listens there always
+
+
 THRESHOLD = 70  # the instance's threshold when its file says none (ADR 0042, D6: the default left open, proposed at 70 %)
 
 
@@ -172,6 +180,8 @@ class Instance(View):
     language: Language = "fr"
     product: str | None = None
     ports: Ports = Ports()
+    listen: str = Field(default=LOOPBACK, exclude=True)  # `[listen] address` as written: `debussy start` judges it (stack.listen_refusal)
+    listen_written: bool = Field(default=False, exclude=True)  # whether `[listen]` writes it: where the address came from
     channel: Channel = Field(default="stable", exclude=True)  # the console reads it in an update check, which it acts on
     ports_written: frozenset[str] = Field(default=frozenset(), exclude=True)  # the keys `[ports]` writes: the others are the defaults
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
@@ -190,7 +200,7 @@ class Instance(View):
 
 
 LOCAL = ".env.local"  # the instance's settings for this machine, never versioned
-LOCAL_KEYS = ("DEBUSSY_GATEWAY_PORT", "DEBUSSY_CONSOLE_PORT", "DEBUSSY_CLAUDE_DIR", "DEBUSSY_VIBE_DIR", "DEBUSSY_VIBE")
+LOCAL_KEYS = ("DEBUSSY_GATEWAY_PORT", "DEBUSSY_CONSOLE_PORT", "DEBUSSY_LISTEN_ADDRESS", "DEBUSSY_CLAUDE_DIR", "DEBUSSY_VIBE_DIR", "DEBUSSY_VIBE")
 CLAUDE_FOLDER = (
     ".claude-instance"  # Claude Code's folder of the instance, by default: its login and its transcripts, at its root, never versioned
 )
@@ -261,6 +271,7 @@ def read(folder: Path) -> Instance:
     if language not in get_args(Language):
         raise bad("language : fr ou en est attendu")
     ports = _ports(data.get("ports", {}), bad)
+    listen = _listen(data.get("listen", {}), bad)
     priority, former = _priority(data.get("priority", {}), bad)
     if "steward" in section and "master" in section:
         raise bad("instance : `steward` et `master` à la fois : master est l'ancienne clé de steward, garde `steward`")
@@ -277,6 +288,8 @@ def read(folder: Path) -> Instance:
         channel=channel,
         ports=ports,
         ports_written=frozenset(data.get("ports", {})),
+        listen=listen or LOOPBACK,
+        listen_written=bool(listen),
         priority=priority,
         former=former,
         relief=_relief(data.get("relief", {}), bad),
@@ -305,6 +318,19 @@ def _ports(table: object, bad: Callable[[str], DomainError]) -> Ports:
             )
         raise bad(f"ports : le gateway et la console ne peuvent pas écouter sur le même port ({ports.gateway})")
     return ports
+
+
+def _listen(table: object, bad: Callable[[str], DomainError]) -> str:
+    """`[listen]` read: its `address`, a text, as written ("" when the table or the key is left out). Whether it may be listened on is
+    for `debussy start` to judge."""
+    if not isinstance(table, dict):
+        raise bad("listen : une table est attendue, [listen]")
+    if unknown := sorted(set(table) - {"address"}):
+        raise bad(f"listen : clé inconnue {unknown[0]!r}, address est attendue")
+    address = table.get("address", "")
+    if not isinstance(address, str) or ("address" in table and not address.strip()):
+        raise bad("listen.address : une adresse IP, un texte non vide")
+    return address.strip()
 
 
 def _priority(table: object, bad: Callable[[str], DomainError]) -> tuple[Priority, tuple[Former, ...]]:
