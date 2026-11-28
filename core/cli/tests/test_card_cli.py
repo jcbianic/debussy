@@ -939,6 +939,7 @@ def test_a_declared_session_the_ledger_does_not_know_is_refused(world, cli):
     assert [m.sender for m in world.sessions.get("card-1").messages if m.body == "Encore."] == []  # nothing was done as anyone
     assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: the Director, as before
 
+
 def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli):
     world.define("self", '[board]\nname = "self"\n[[types]]\nid = "work"\nhandler = "bach"\n[[states]]\nid = "draft"\n')
     for t in ("Une", "Deux", "Trois"):

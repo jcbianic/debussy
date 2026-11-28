@@ -55,9 +55,11 @@ def call(client, token, *argv, env=None, stdin=None, cwd="/"):
 
 def test_with_a_live_token_whoami_is_the_token_s_session_whatever_the_env_claims(served):
     world, client = served
-    session, run, token = a_run(world)
+    session, _, token = a_run(world)
     other, _, _ = a_run(world, "beta")
-    status, _, out, err, code = call(client, token, "whoami", env={"DEBUSSY_SESSION_ID": other, "DEBUSSY_RUN_ID": "x", "DEBUSSY_TOKEN": token})
+    status, _, out, err, code = call(
+        client, token, "whoami", env={"DEBUSSY_SESSION_ID": other, "DEBUSSY_RUN_ID": "x", "DEBUSSY_TOKEN": token}
+    )
     assert status == 200 and code == [0], err
     assert f"session {session}\n" in out.decode() and "name alpha" in out.decode()
 
@@ -80,7 +82,9 @@ def test_without_a_token_or_with_the_director_s_session_cli_answers_401(served, 
     (tmp_path / "director").mkdir()
     (tmp_path / "director" / "director.key").write_text("la-cle\n")
     settings = Settings(home=None, runtime=tmp_path / "runtime", instance=None)
-    app = create_app(world.debussy_for(settings), credentials=Credentials(tmp_path / "director"), sweep_every=0, update_every=0, watch_every=0)
+    app = create_app(
+        world.debussy_for(settings), credentials=Credentials(tmp_path / "director"), sweep_every=0, update_every=0, watch_every=0
+    )
     with TestClient(app) as door:
         assert door.post("/director", json={"key": "la-cle"}).status_code == 204  # the Director's session, the cookie the client keeps
         assert door.get("/sessions").status_code == 200  # it opens every other route
@@ -92,7 +96,7 @@ def test_the_stream_carries_out_and_err_apart_and_the_exact_exit(served):
     world, client = served
     _, _, token = a_run(world)
     world.define("recaps", BOARD)
-    status, lines, out, err, code = call(client, token, "whoami")
+    _, lines, out, err, code = call(client, token, "whoami")
     assert code == [0] and out and not err and list(lines[-1]) == ["exit"]  # the exit ends the stream
     assert call(client, token, "card", "create", "--title", "T", "--board", "recaps")[4] == [0]
     assert call(client, token, "card", "state", "--id", "1", "--to", "done")[4] == [0]
