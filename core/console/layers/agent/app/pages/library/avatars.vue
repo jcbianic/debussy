@@ -13,7 +13,7 @@ useHead({ title: () => t("agent.libraryPage.viewAvatars") });
     <template #title>{{ t("agent.libraryPage.title") }}</template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="skills.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
-    <AgentLibraryAvatars v-if="skills.avatars.value" :avatars="skills.avatars.value" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" @pull-collection="skills.pullCollection" />
+    <AgentLibraryAvatars v-if="skills.avatars.value" :avatars="skills.avatars.value.filter((a) => avatarMatch(a, bar.filter.value))" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" @pull-collection="skills.pullCollection" @source="bar.setSource" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>

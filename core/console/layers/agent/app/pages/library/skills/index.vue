@@ -27,8 +27,8 @@ useHead({ title: () => t("agent.libraryPage.title") });
     </template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="skills.failure.value && !writing" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
-    <AgentSkillsCatalogue v-if="skills.catalogue.value && skills.sources.value" :catalogue="catalogue" :sources="sources" :agents="skills.agents.value" :busy="skills.busy.value"
-                          @pull="(name) => skills.pull([name])" @install="skills.install" @uninstall="skills.uninstall" @write="writing = true" />
+    <AgentSkillsCatalogue v-if="skills.catalogue.value && skills.sources.value" :catalogue="catalogue" :sources="sources" :source="bar.filter.value.source" :agents="skills.agents.value" :busy="skills.busy.value"
+                          @pull="(name) => skills.pull([name])" @source="bar.setSource" @install="skills.install" @uninstall="skills.uninstall" @write="writing = true" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>

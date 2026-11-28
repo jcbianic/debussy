@@ -36,13 +36,13 @@ useHead({ title: () => t("instance.skins.kind") });
       <section class="library-skins__kind" aria-labelledby="skins-palettes" data-test="skins-palettes">
         <h2 id="skins-palettes">{{ t("instance.palettes.kind") }}</h2>
         <BaseNotice v-if="palettes.lib.failure.value && !paletteScreening" tone="bad" icon="i-lucide-circle-alert" data-test="library-palettes-error">{{ palettes.lib.failure.value }}</BaseNotice>
-        <InstanceLibraryPalettes v-if="palettes.lib.offers.value" :offers="palettes.lib.offers.value" :busy="palettes.lib.busy.value" @open="palettes.see" />
+        <InstanceLibraryPalettes v-if="palettes.lib.offers.value" :offers="palettes.lib.offers.value.filter((o) => paletteMatch(o, bar.filter.value))" :busy="palettes.lib.busy.value" @open="palettes.see" @source="bar.setSource" />
         <BaseEmpty v-else>{{ t("instance.palettes.reading") }}</BaseEmpty>
       </section>
       <section class="library-skins__kind" aria-labelledby="skins-styles" data-test="skins-styles">
         <h2 id="skins-styles">{{ t("instance.styles.kind") }}</h2>
         <BaseNotice v-if="styles.lib.failure.value && !styleScreening" tone="bad" icon="i-lucide-circle-alert" data-test="library-styles-error">{{ styles.lib.failure.value }}</BaseNotice>
-        <InstanceLibraryStyles v-if="styles.lib.offers.value" :offers="styles.lib.offers.value" :busy="styles.lib.busy.value" @open="styles.see" />
+        <InstanceLibraryStyles v-if="styles.lib.offers.value" :offers="styles.lib.offers.value.filter((o) => styleMatch(o, bar.filter.value))" :busy="styles.lib.busy.value" @open="styles.see" @source="bar.setSource" />
         <BaseEmpty v-else>{{ t("instance.styles.reading") }}</BaseEmpty>
       </section>
     </div>
