@@ -8,20 +8,32 @@ words; the code, the commands and the console speak them.
 ### Debussy as a whole
 
 **Director**:
-A person who directs Debussy: they own the intent and take the decisions. An instance has one or several, its **peers**, each known by
-their login, which is the key of their acts (`director:<login>`; the code still says `director` alone, the Director unnamed, and a line from before names no one else). A Director is not renamed: another login is another Director. Debussy takes as a Director whoever opened the hub's door, at the console or a terminal outside any session, as declared, never proven (ADR 0018); the console's door asks them their login, or their key (ADR 0027).
+A person who directs Debussy: they own the intent and take the decisions. An instance has one or several, its **peers**, none an administrator over another, each known by
+their login, which is the key of their acts (`director:<login>`; the code still says `director` alone, the Director unnamed, and a line from before names no one else). A Director is not renamed: another login is another Director. Debussy takes as a Director whoever opened the hub's door, at the console or a terminal outside any session: from the network the door **establishes** which one by their login; at the hub, it stays declared, never proven (ADR 0018, ADR 0103).
 _Avoid_: User, operator, admin
 
 **Director's key**:
-A secret kept in the instance's runtime, one per hub, which signs the console's **sessions**, those of every Director: a session opens the gateway to a browser for a day.
-Until a Director sets their login, the key opens the door too, given by the link `debussy start` prints. French: *clé du Directeur*.
+A secret kept in the instance's runtime, one per hub, which signs the **badges** of every Director. Until a login exists, it opens the console's door too, by the link
+`debussy start` prints; it never opens it when the hub is exposed. French: *clé du Directeur*.
 _Avoid_: Token, password, authentication (it proves nothing)
 
 **Director's login**:
-A Director's name and a password, which they set on a terminal (`debussy director password`) and which then open the console's
-door, in place of the key; one login per Director. The name is the Director's own, for Debussy to show, and is their key `director:<login>`: it is never changed. Like the key, it makes speaking to the gateway as the
-Director harder for a session, never impossible: a session runs as the Director's user (ADR 0027). French: *login du Directeur*.
-_Avoid_: Account (a harness's account is another thing), user, credentials
+A Director's immutable identifier, `[a-z][a-z0-9-]{0,31}`, the `<login>` of `director:<login>`. It carries a display name apart, a
+hashed password of 12 characters at least and a generation, which rises each time the password is set again and when the login is
+revoked. A login is never given again once revoked, so that the journal never changes author. The door is a boundary against a machine
+of the network that holds no secret, and against nothing else: neither a session of the seat nor a peer (ADR 0018 D3, ADR 0103).
+French: *login du Directeur*.
+_Avoid_: Account (a harness's account is another thing: the brick Account, the page *Compte*), user, profile
+
+**Badge**:
+The cookie the console's door hands out: a login, a generation and an end, signed by the key, valid 24 hours. Setting a password again
+or revoking the login closes its badges at once. French: *badge*.
+_Avoid_: Session (those are the agents'), token
+
+**Invitation**:
+The single-use link that sets a login's password, on creation or on reset: `/welcome#<secret>`, the secret in the fragment no server
+receives, valid 24 hours. Whoever holds it is as good as the password until it is used. French: *invitation*.
+_Avoid_: Signup, reset link
 
 **Core**:
 What every instance runs, whatever its context: the domain and the edges that serve it.
@@ -305,7 +317,7 @@ The line of work a session belongs to, named freely; several sessions may share 
 _Avoid_: Topic, project, context
 
 **Caller**:
-Who asks for an act, as declared, never proven: a Director (`director:<login>` once named: the kernel's key already says it, nothing sets the login yet), a session or the engine. Inside a session the hub derives it from the run's **run token**, never from what the session says; a message's **sender** is derived from its
+Who asks for an act: a Director (`director:<login>`), a session or the engine. From the network a Director's login establishes it; at the hub it is declared, never proven. Inside a session the hub derives it from the run's **run token**, never from what the session says; a message's **sender** is derived from its
 caller, never claimed. A right that rests on the caller guards an honest party against a mistake, never Debussy against a party
 that lies about who it is (ADR 0018).
 _Avoid_: User, identity
