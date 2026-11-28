@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Tongue } from "./format.ts";
-import { libraryElsewhere, libraryFilterOf, libraryFits, libraryFrom, libraryLink, libraryMatches, libraryFilterQuery, librarySourceOptions, tabCounts, tallyAdd, tallyBy, tallyTotal } from "./libraryFilter.ts";
+import { libraryElsewhere, libraryFilterOf, libraryFits, libraryFound, libraryFrom, libraryLink, libraryMatches, libraryFilterQuery, librarySourceOptions, tabCounts, tallyAdd, tallyBy, tallyTotal } from "./libraryFilter.ts";
 
 test("a tally counts what a view holds, by source", () => {
   const held = [{ source: "acme/s" }, { source: "acme/s" }, { source: "acme/t" }];
@@ -103,4 +103,9 @@ test("the views elsewhere are the other tabs that hold something, with their fig
   assert.deepEqual(libraryElsewhere(counts, tabs, "/library/boards"), [{ to: "/library/personas", label: "Personas", n: 1 }]);
   assert.equal(libraryElsewhere(counts, [{ to: "/library/skills?q=x", label: "Skills" }, { to: "/library/boards?q=x", label: "Boards" }], "/library/skills").length, 1, "the query of a link is not part of its view");
   assert.deepEqual(libraryElsewhere({}, tabs, "/library/skills"), []);
+});
+
+test("what answers is the sum of the tabs, those not read yet counting for nothing", () => {
+  assert.equal(libraryFound({ Skills: 2, Boards: null, Personas: 1 }), 3);
+  assert.equal(libraryFound({}), 0);
 });
