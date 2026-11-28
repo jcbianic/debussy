@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentsOffered, avatarImage, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
+import { agentsOffered, avatarImage, avatarsTally, personasTally, templatesTally, updatesTally, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
 import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -84,4 +84,12 @@ test("a persona's face is its avatar, the instance's once it has it, the source'
   const all = [persona({ word: "a", state: "offered" }), persona({ word: "b", state: "offered", source: "other/s" }), persona({ word: "c" })];
   assert.deepEqual(personasOffered(all, "acme/s").map((p) => p.word), ["a"]);
   assert.deepEqual(personaUpdates([persona({ update: "x" }), persona({}), persona({ state: "offered", update: "y" })]).length, 1);
+});
+
+test("each view tallies what it holds by source: the agents are the sources' templates alone, the updates what moved", () => {
+  const t = (id: string, source: string) => ({ id, source }) as TemplateView;
+  assert.deepEqual(avatarsTally([{ source: "a" }, { source: "a" }, { source: "b" }] as AvatarView[]), { a: 2, b: 1 });
+  assert.deepEqual(templatesTally([t("hr", ""), t("ravel", "a"), t("bach", "a")]), { a: 2 });
+  assert.deepEqual(personasTally([{ source: "a" }] as PersonaView[]), { a: 1 });
+  assert.deepEqual(updatesTally([{ source: "a" }], [{ source: "b" }], [{ source: "a" }]), { a: 2, b: 1 });
 });

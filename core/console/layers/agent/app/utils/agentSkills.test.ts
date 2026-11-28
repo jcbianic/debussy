@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agentSkillTiles, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUncallable, skillUpdate, skillUpdates, skillUse, skillsFiltered,
-  skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
+  skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, skillsTally, sourcesTally, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -268,4 +268,9 @@ test("the sources: all, the instance's (always), then each library by name; the 
   assert.deepEqual(ids(""), [["all", 6], ["skills/", 1], ["acme/s", 1], ["ann/lib", 1], ["zed/lib", 1]]);
   assert.deepEqual(ids("test"), [["all", 2], ["skills/", 1], ["acme/s", 1], ["ann/lib", 0], ["zed/lib", 0]]);
   assert.deepEqual(agentSkillSources([], "").map((o) => [o.id, o.count]), [["all", 0], ["skills/", 0]]);
+});
+
+test("the view Skills tallies the catalogue by source, the view Sources one per source", () => {
+  assert.deepEqual(skillsTally([{ source: "a" }, { source: "a" }, { source: "" }] as LibrarySkill[]), { a: 2, "": 1 });
+  assert.deepEqual(sourcesTally([{ source: "a" }, { source: "b" }] as SkillSource[]), { a: 1, b: 1 });
 });
