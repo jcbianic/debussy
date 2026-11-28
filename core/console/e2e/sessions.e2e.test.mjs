@@ -6254,6 +6254,54 @@ test("a source filters the eight views: the address, the counts of the tabs, the
   }
 });
 
+test("search everywhere: « / » puts the focus in the field, a term counts on each tab without reading a list, an empty view says where to look, Escape and Enter", EACH, async () => {
+  const LISTS = ["/api/skills", "/api/skills/sources", "/api/avatars", "/api/personas/offered", "/api/templates", "/api/library/boards", "/api/palettes", "/api/styles"];
+  const undo = handSource("acme", "muses", { "personas/farrenc.toml": 'name = "Farrenc"\npersonality = "Intraitable sur la justesse"\n' });
+  const field = page.locator("[data-test=library-search]");
+  const count = (tab, n) => page.locator(`[data-test=tab-count-${tab}]`).filter({ hasText: new RegExp(`^${n}$`) }).waitFor();
+  const reads = [];
+  const onRead = (r) => { const u = new URL(r.url()); if (r.method() === "GET" && LISTS.includes(u.pathname)) reads.push(u.pathname); };
+  try {
+    await page.goto(`${BASE}/library/skills`);
+    await hydrated();
+    await count("Personas", 1);
+    page.on("request", onRead);
+    await page.keyboard.press("/");
+    assert.equal(await field.evaluate((f) => f === document.activeElement), true, "« / » puts the focus in the field of the bar");
+    await page.keyboard.type("JUSTESSE");   // the case and the accent of the term are not the persona's
+    await page.waitForURL((u) => u.pathname === "/library/skills" && u.searchParams.get("q") === "JUSTESSE");
+    await count("Personas", 1);
+    await count("Skills", 0);
+    await page.waitForTimeout(500);   // a read the typing would start has begun by now
+    assert.deepEqual(reads, [], "typing reads no list");
+    page.off("request", onRead);
+    const empty = page.locator("[data-test=library-empty]");
+    await empty.waitFor();
+    assert.match(await empty.innerText(), /Rien ne répond dans Skills[\s\S]*Personas\s*1/);
+    assert.equal(await page.locator("[data-test=skills-search]").count(), 0, "Skills has no field of its own");
+    await empty.locator("a", { hasText: "Personas" }).click();
+    await page.waitForURL((u) => u.pathname === "/library/personas" && u.searchParams.get("q") === "JUSTESSE");
+    await hydrated();
+    assert.equal(await field.inputValue(), "JUSTESSE", "the term follows the click on a tab");
+    assert.equal(await page.locator("[data-test=library-persona]").count(), 1, "Personas shows the line its tab counts");
+    await field.focus();
+    await page.keyboard.press("Escape");
+    await page.waitForURL((u) => !u.searchParams.has("q"));
+    assert.equal(await field.inputValue(), "", "Escape clears the term");
+    await page.goto(`${BASE}/library/skills?q=justesse`);   // a link carries the term to the field, and Enter opens the first view that answers
+    await hydrated();
+    assert.equal(await field.inputValue(), "justesse");
+    await page.locator("[data-test=library-empty]").waitFor();
+    await field.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL((u) => u.pathname === "/library/personas" && u.searchParams.get("q") === "justesse");
+  } finally {
+    page.off("request", onRead);
+    writeFileSync(join(instance, "library.toml"), "");
+    undo();
+  }
+});
+
 test("after Vérifier on Sources, Boards is up to date: a board that came into a source's copy is on its tab, with no reload", EACH, async () => {
   const upstream = join(tmp, "upstream");
   const undo = handSource("acme", "templates", { "boards/tailles.toml": '[board]\nname = "Tailles"\n' }, upstream);
