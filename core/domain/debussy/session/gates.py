@@ -35,6 +35,7 @@ class Go:
 class Held:
     code: str
     why: str
+    at: str = ""  # the verdict's own stamp, when its gate has one: empty for the capacity and the budget
 
 
 @dataclass(frozen=True)
