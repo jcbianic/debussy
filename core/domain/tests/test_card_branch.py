@@ -332,7 +332,7 @@ def settled(w, c):
 def test_before_the_push_a_card_at_an_atelier_reads_card_without_branch(world, tmp_path):
     c, _ = at_an_atelier(world, tmp_path)
     s = settled(world, c).sources[0]
-    assert (s.missing, s.copy, s.clone, s.stale) == ("head", True, "acme/app", False) and s.fetched_at
+    assert (s.missing, s.copied, s.clone, s.stale) == ("head", True, "acme/app", False) and s.fetched_at
 
 
 def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_and_not_stale(world, tmp_path):
@@ -344,7 +344,7 @@ def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_an
     d = world.cards.diff(c)
     assert [f.path for f in d.files] == ["b.py"]
     s = d.sources[0]
-    assert (s.missing, s.copy, s.stale, s.head) == ("", True, False, f"origin/card-{c}")
+    assert (s.missing, s.copied, s.stale, s.head) == ("", True, False, f"origin/card-{c}")
     assert time.time() - fetch_head.stat().st_mtime < 60
     world.cards.branch(c, Branch(head=f"card-{c}", base="main"))
     assert world.cards.diff(c).sources[0].stale is False  # a declared base found on origin only: the copy is not the one that is late
@@ -356,7 +356,7 @@ def test_a_card_at_the_seat_is_not_read_on_a_copy(world, tmp_path):
     stacked(world.folder.parent)
     commit(world.folder.parent, f"card-{c}", {"c.py": "C\n"}, "main")
     s = world.cards.diff(c).sources[0]
-    assert (s.copy, s.clone, [f.path for f in world.cards.diff(c).files]) == (False, str(world.folder.parent), ["c.py"])
+    assert (s.copied, s.clone, [f.path for f in world.cards.diff(c).files]) == (False, str(world.folder.parent), ["c.py"])
     assert not (tmp_path / "runtime" / "copies").exists()
 
 
@@ -379,4 +379,4 @@ def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_d
     while not failed.exists() and time.monotonic() < end:
         time.sleep(0.05)
     s = world.cards.diff(c).sources[0]
-    assert (s.missing, s.copy, s.clone) == ("clone", True, "acme/app")
+    assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")

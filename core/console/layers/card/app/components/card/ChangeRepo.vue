@@ -22,7 +22,7 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
       <code class="mono card-repo__refs">
         <span :data-missing="source.missing === 'base' || undefined" data-test="card-repo-base">{{ source.base }}</span><span v-if="source.stale" class="card-repo__stale" data-test="card-repo-stale"><UIcon name="i-lucide-clock-alert" class="icon-s" />{{ source.fetched_at ? t("card.changes.staleSince", { ago: ago(source.fetched_at) }) : t("card.changes.stale") }}</span> ← <span :data-missing="source.missing === 'head' || undefined" data-test="card-repo-head">{{ source.head }}</span>
       </code>
-      <span v-if="source.copy && source.fetched_at" class="card-repo__copy" data-test="card-repo-copy"><UIcon name="i-lucide-clock" class="icon-s" />{{ t("card.changes.readAgo", { ago: ago(source.fetched_at) }) }}</span>
+      <span v-if="source.copied && source.fetched_at" class="card-repo__copy" data-test="card-repo-copy"><UIcon name="i-lucide-clock" class="icon-s" />{{ t("card.changes.readAgo", { ago: ago(source.fetched_at) }) }}</span>
       <span class="card-repo__n num" data-test="card-repo-counts">{{ source.files }} · <i class="card-add">+{{ source.added }}</i> <i class="card-del">−{{ source.removed }}</i></span>
     </header>
     <BaseNotice v-if="source.missing" :tone="warned ? 'warn' : undefined" :icon="warned ? 'i-lucide-triangle-alert' : 'i-lucide-info'" data-test="card-repo-notice">

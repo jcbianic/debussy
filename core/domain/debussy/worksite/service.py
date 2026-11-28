@@ -63,13 +63,13 @@ class Worksites:
         within: float = m.START_WITHIN,
         copies: Path | None = None,
         where: Callable[[str], str] = lambda key: "",
-        copy_url: Callable[[str], str] = github,
+        copy_url: Callable[[str], str] | None = None,
     ):
         """`env`: the environment a server is launched with (asked at each launch); `grace`, `within`: the seconds a group gets to end
         before it is killed, and a server to answer before it has failed. `copies`: where the seat keeps its copies of the repositories
-        (None: none is read); `where(key)`: the atelier a key works at, empty for the seat; `copy_url(name)`: where a copy comes from."""
+        (None: none is read); `where(key)`: the atelier a key works at, empty for the seat; `copy_url(name)`: where a copy comes from (None: GitHub's)."""
         self._root, self._pulls, self._env, self._grace, self._within = root, pulls, env, grace, within
-        self._copies = Copies(copies, copy_url) if copies is not None else None
+        self._copies = Copies(copies, copy_url or github) if copies is not None else None
         self._where = where
 
     def open(self, key: str, repositories: Sequence[str]) -> Place | None:

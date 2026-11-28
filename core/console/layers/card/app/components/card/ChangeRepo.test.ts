@@ -92,7 +92,7 @@ test("a stale base carries a clock, with the age of the last fetch when it is kn
 
 test("a source read on a copy says how long ago it was read, and a clone says nothing of it", async () => {
   assert.equal((await mount(ChangeRepo, { source: SOURCE })).find("[data-test=card-repo-copy]"), null);
-  const copy = { ...SOURCE, copy: true, clone: "acme/app", fetched_at: "2020-01-01T00:00:00Z" };
+  const copy = { ...SOURCE, copied: true, clone: "acme/app", fetched_at: "2020-01-01T00:00:00Z" };
   const read = (await mount(ChangeRepo, { source: copy })).find("[data-test=card-repo-copy]")!;
   assert.match(read.textContent!, /Lue il y a \d+ j/);
   assert.equal((await mount(ChangeRepo, { source: copy })).find("[data-test=card-repo-stale]"), null);

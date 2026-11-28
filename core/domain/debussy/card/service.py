@@ -331,8 +331,9 @@ class Cards:
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
-        extra = {"copy_url": copy_url} if copy_url else {}
-        self._worksite = Worksites(folders, pulls or gh.pull, env, copies=copies, where=where, **extra)  # where each card works (ADR 0083)
+        self._worksite = Worksites(
+            folders, pulls or gh.pull, env, copies=copies, where=where, copy_url=copy_url
+        )  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's

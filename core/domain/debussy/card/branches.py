@@ -106,6 +106,6 @@ def said(w: Want, read: BranchChanges, copied: str = "") -> DiffSource:
         pull_url=w.pull,
         pull_state=w.pull_state,
         stale=not copied and read.base.remote and w.base_from != "default",
-        copy=bool(copied),
+        copied=bool(copied),
         fetched_at=read.fetched_at,
     )
