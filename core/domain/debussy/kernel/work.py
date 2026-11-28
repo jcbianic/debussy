@@ -21,11 +21,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from debussy.kernel.caller import Bearer
 from debussy.kernel.instance import LOCAL_KEYS
 from debussy.kernel.settings import Settings
 
 CONTEXT = ("DEBUSSY_HOME", "DEBUSSY_INSTANCE", "DEBUSSY_RUNTIME", "VIRTUAL_ENV", *LOCAL_KEYS)
 LAUNCHER = "debussy"
+KEPT = ("DEBUSSY_TOKEN", "DEBUSSY_JOB_ID")  # the `DEBUSSY_*` of a client that the gateway relays: its token, and the job it runs under
+WHO = ("DEBUSSY_SESSION_ID", "DEBUSSY_RUN_ID")  # who asks: told by a token alone
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,15 @@ class Work:
         venv = f"{base['VIRTUAL_ENV']}/bin" if base.get("VIRTUAL_ENV") else None
         rest = [p for p in base["PATH"].split(os.pathsep) if p not in (here, venv)] if base.get("PATH") else []
         return {**{k: v for k, v in base.items() if k not in CONTEXT}, "PATH": os.pathsep.join([here, *rest])}
+
+    def relayed(self, client: Mapping[str, str], base: Mapping[str, str], bearer: Bearer) -> dict[str, str]:
+        """The environment of a command the gateway runs for a client (`POST /cli`): what the old launcher gave Debussy. The client's
+        own but for its `DEBUSSY_*` and the context (`DEBUSSY_TOKEN` and `DEBUSSY_JOB_ID` stay), then the gateway's `DEBUSSY_*` that are
+        no context and tell nobody (`base`), then the instance's `context`; last, who asks, from the `bearer` the token proved and
+        never from the client, whatever it declares. Pure."""
+        own = {k: v for k, v in client.items() if k in KEPT or (not k.startswith("DEBUSSY_") and k not in CONTEXT)}
+        gateway = {k: v for k, v in base.items() if k.startswith("DEBUSSY_") and k not in CONTEXT and k not in (*KEPT, *WHO)}
+        return {**own, **gateway, **self.context, "DEBUSSY_SESSION_ID": bearer.session, "DEBUSSY_RUN_ID": bearer.run}
 
     def apart(self, base: Mapping[str, str]) -> dict[str, str]:
         """`base` for a process that is no agent's work, a server of a card (ADR 0097): no variable `DEBUSSY_*` at all, none of `CONTEXT`,

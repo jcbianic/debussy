@@ -700,6 +700,11 @@ class SessionStore:
         row = self._db.execute("SELECT * FROM runs WHERE id=?", (id,)).fetchone()
         return _load(Run, row) if row else None
 
+    def live_run_of(self, token_hash: str) -> Run | None:
+        """The live run whose token has this hash, or None (unknown, or over)."""
+        row = self._db.execute(f"SELECT * FROM runs WHERE token_hash=? AND status IN {_LIVE}", (token_hash,)).fetchone()
+        return _load(Run, row) if row else None
+
     def live_runs(self) -> list[Run]:
         """Every live run of the ledger, oldest first."""
         return [_load(Run, r) for r in self._db.execute(f"SELECT * FROM runs WHERE status IN {_LIVE} ORDER BY started_at, id")]

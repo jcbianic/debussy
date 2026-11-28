@@ -57,7 +57,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
+from debussy.kernel.caller import DIRECTOR, Bearer, Caller, engine, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -405,6 +405,13 @@ class Sessions:
             if not any(name in m.names for m in self._store.messages(sid)):
                 raise not_found("FILE", f"pas de fichier {name!r} dans cette session")
         return self._media.path(sid, name)
+
+    def bearer(self, token: str) -> Bearer | None:
+        """Who a run's token proves, while its run lives: found by the token's hash, under the lock. None for a token unknown or of a run
+        that is over: a token dies with its run. The gateway is the only one that checks a token."""
+        with self._lock:
+            run = self._store.live_run_of(hashlib.sha256(token.encode()).hexdigest()) if token else None
+        return Bearer(run.session, run.id) if run else None
 
     def held(self, owner: str, role: str) -> SessionView | None:
         """The session `owner` holds in `role` (`session:<name>`, `<kind>:<ref>`…), or None: the one not archived first, the newest

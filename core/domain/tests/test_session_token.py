@@ -63,3 +63,14 @@ def test_a_ledger_before_the_token_migrates_and_its_old_runs_have_none(tmp_path)
     except sqlite3.IntegrityError:
         return
     raise AssertionError("two runs share a token hash")
+
+
+def test_a_live_run_s_token_is_borne_by_its_session_and_run_and_an_ended_one_is_nobody(world):
+    told = tell(world, "alpha")
+    token = world.agent.launches[-1][0].token
+    bearer = world.sessions.bearer(token)
+    assert bearer is not None and (bearer.session, bearer.run) == (told.session, told.run)
+    assert world.sessions.bearer("") is None and world.sessions.bearer("not-a-token") is None
+    world.agent.finish(told.run)
+    world.sessions.sweep()
+    assert world.sessions.bearer(token) is None

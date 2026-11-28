@@ -30,6 +30,14 @@ class Caller:
 DIRECTOR = Caller("director")
 
 
+@dataclass(frozen=True)
+class Bearer:
+    """Who a run's token proves: the session and the run (their ids) it was born with. Proven, unlike a `Caller` declared."""
+
+    session: str
+    run: str
+
+
 def engine(entry: str) -> Caller:
     return Caller("engine", entry)
 

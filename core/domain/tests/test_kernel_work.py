@@ -122,3 +122,28 @@ def test_a_server_carries_no_debussy_variable_and_finds_no_launcher(tmp_path):
         "/x/.venv/bin",
     ]  # neither the launcher nor the virtualenv's bin; no launcher written
     assert not (s.runtime / "bin").exists() and work.apart({}) == {}
+
+
+def test_relayed_takes_who_asks_from_the_token_never_from_the_client(tmp_path):
+    from debussy.kernel.caller import Bearer
+
+    work = Work.of(an_instance(tmp_path))
+    client = {
+        "PATH": "/usr/bin",
+        "HOME": "/home/x",
+        "DEBUSSY_TOKEN": "tok",
+        "DEBUSSY_JOB_ID": "7",
+        "DEBUSSY_SESSION_ID": "someone-else",
+        "DEBUSSY_RUN_ID": "another-run",
+        "DEBUSSY_RUNTIME": "/the/client/runtime",
+        "DEBUSSY_CAP": "99",
+        "VIRTUAL_ENV": "/the/client/venv",
+    }
+    gateway = {"PATH": "/gateway/bin", "DEBUSSY_CAP": "4", "DEBUSSY_SESSION_ID": "gw", "DEBUSSY_TOKEN": "gw", "DEBUSSY_JOB_ID": "9"}
+    env = work.relayed(client, gateway, Bearer("s-1", "r-1"))
+    assert (env["DEBUSSY_SESSION_ID"], env["DEBUSSY_RUN_ID"]) == ("s-1", "r-1")
+    assert (env["DEBUSSY_TOKEN"], env["DEBUSSY_JOB_ID"]) == ("tok", "7")  # the client's own, the two it keeps
+    assert env["DEBUSSY_RUNTIME"] == work.context["DEBUSSY_RUNTIME"]  # the instance's, never the client's
+    assert env["DEBUSSY_CAP"] == "4" and "VIRTUAL_ENV" not in env  # the gateway's other settings; the context the work never carries
+    assert env["PATH"] == "/usr/bin" and env["HOME"] == "/home/x"
+    assert "DEBUSSY_JOB_ID" not in work.relayed({}, gateway, Bearer("s", "r"))  # none given: the gateway's is not lent
