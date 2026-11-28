@@ -8,6 +8,7 @@ const bar = useLibraryBar();
 const skills = useLibrary(bar.changed);
 const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
+const found = computed(() => catalogue.value.some((s) => skillMatch(s, bar.filter.value)));   // the catalogue narrowed by the bar, as its sections will be
 const writing = ref(false);
 const write = async (name: string, description: string) => {
   const made = await skills.write(name, description);
@@ -27,7 +28,8 @@ useHead({ title: () => t("agent.libraryPage.title") });
     </template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="skills.failure.value && !writing" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
-    <AgentSkillsCatalogue v-if="skills.catalogue.value && skills.sources.value" :catalogue="catalogue" :sources="sources" :source="bar.filter.value.source" :agents="skills.agents.value" :busy="skills.busy.value"
+    <BaseLibraryEmpty v-if="skills.catalogue.value && skills.sources.value && bar.filtered.value && !found" v-bind="bar.empty.value" v-on="bar.on" />
+    <AgentSkillsCatalogue v-else-if="skills.catalogue.value && skills.sources.value" :catalogue="catalogue" :sources="sources" :source="bar.filter.value.source" :q="bar.filter.value.q" :agents="skills.agents.value" :busy="skills.busy.value"
                           @pull="(name) => skills.pull([name])" @source="bar.setSource" @install="skills.install" @uninstall="skills.uninstall" @write="writing = true" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>

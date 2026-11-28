@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentsOffered, avatarMatch, personaMatch, templateMatch, avatarImage, avatarsTally, personasTally, templatesTally, updatesTally, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
+import { agentsOffered, updateMatch, avatarMatch, personaMatch, templateMatch, avatarImage, avatarsTally, personasTally, templatesTally, updatesTally, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
 import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -122,6 +122,12 @@ test("an avatar, a template and a persona answer a term in their own fields, and
     assert.equal(templatesTally(templates, q)[source] ?? 0, agentsOffered(templates.filter((t) => templateMatch(t, filter))).length);
     assert.equal(personasTally(personas, q)[source] ?? 0, personas.filter((p) => personaMatch(p, filter)).length);
   }
+});
+
+test("an element with an update shows under the source chosen and the term in its name, as the tally says", () => {
+  const items = [{ name: "tdd", source: "a" }, { name: "Farrenc", source: "b" }];
+  for (const q of ["", "farrenc", "zzz"]) for (const source of ["a", "b"])
+    assert.equal(updatesTally(items, [], [], q)[source] ?? 0, items.filter((i) => updateMatch(i, { source, q })).length);
 });
 
 test("the updates answer a term by the name of the element", () => {

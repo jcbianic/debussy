@@ -23,6 +23,9 @@ function shelf<O extends { word: string; source: string; version: string }>(lib:
 }
 const palettes = shelf<PaletteOffer>(useInstancePalettes(bar.changed));
 const styles = shelf<StyleOffer>(useInstanceStyles(bar.changed));
+const shownPalettes = computed(() => (palettes.lib.offers.value ?? []).filter((o) => paletteMatch(o, bar.filter.value)));
+const shownStyles = computed(() => (styles.lib.offers.value ?? []).filter((o) => styleMatch(o, bar.filter.value)));
+const nothing = computed(() => !!palettes.lib.offers.value && !!styles.lib.offers.value && bar.filtered.value && !shownPalettes.value.length && !shownStyles.value.length);   // neither kind answers: the bar says where to look
 const { screen: paletteScreen, screening: paletteScreening } = palettes;
 const { screen: styleScreen, screening: styleScreening } = styles;
 useHead({ title: () => t("instance.skins.kind") });
@@ -32,17 +35,18 @@ useHead({ title: () => t("instance.skins.kind") });
   <AppPage keep-tools>
     <template #title>{{ t("instance.skins.parent") }}</template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
-    <div class="library-skins">
+    <BaseLibraryEmpty v-if="nothing" v-bind="bar.empty.value" v-on="bar.on" />
+    <div v-else class="library-skins">
       <section class="library-skins__kind" aria-labelledby="skins-palettes" data-test="skins-palettes">
         <h2 id="skins-palettes">{{ t("instance.palettes.kind") }}</h2>
         <BaseNotice v-if="palettes.lib.failure.value && !paletteScreening" tone="bad" icon="i-lucide-circle-alert" data-test="library-palettes-error">{{ palettes.lib.failure.value }}</BaseNotice>
-        <InstanceLibraryPalettes v-if="palettes.lib.offers.value" :offers="palettes.lib.offers.value.filter((o) => paletteMatch(o, bar.filter.value))" :busy="palettes.lib.busy.value" @open="palettes.see" @source="bar.setSource" />
+        <InstanceLibraryPalettes v-if="palettes.lib.offers.value" :offers="shownPalettes" :busy="palettes.lib.busy.value" @open="palettes.see" @source="bar.setSource" />
         <BaseEmpty v-else>{{ t("instance.palettes.reading") }}</BaseEmpty>
       </section>
       <section class="library-skins__kind" aria-labelledby="skins-styles" data-test="skins-styles">
         <h2 id="skins-styles">{{ t("instance.styles.kind") }}</h2>
         <BaseNotice v-if="styles.lib.failure.value && !styleScreening" tone="bad" icon="i-lucide-circle-alert" data-test="library-styles-error">{{ styles.lib.failure.value }}</BaseNotice>
-        <InstanceLibraryStyles v-if="styles.lib.offers.value" :offers="styles.lib.offers.value.filter((o) => styleMatch(o, bar.filter.value))" :busy="styles.lib.busy.value" @open="styles.see" @source="bar.setSource" />
+        <InstanceLibraryStyles v-if="styles.lib.offers.value" :offers="shownStyles" :busy="styles.lib.busy.value" @open="styles.see" @source="bar.setSource" />
         <BaseEmpty v-else>{{ t("instance.styles.reading") }}</BaseEmpty>
       </section>
     </div>
