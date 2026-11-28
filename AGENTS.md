@@ -98,8 +98,9 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   has a user in production code outside it; a view nested in another needs no export of its own. What only the tests use is listed in
   `FOR_TESTS` and `VERBS_FOR_TESTS` (core/tests/test_architecture.py), with why: lists that only shrink.
   `test_every_name_and_verb_of_an_interface_has_a_user_outside` holds it.
-- **An interface grows by decision, never by drift.** Each brick's and module's interface, the names its package exports and the public
-  verbs of its service, is counted and pinned in `INTERFACE` (core/tests/test_architecture.py): a count that moves fails. Lower the pin
+- **An interface grows by decision, never by drift.** Each brick's and module's interface, the names its package exports and its verbs
+  (the public methods of every class a caller reaches: one it exports, one such a class holds in a public attribute or returns, and so
+  on; views and Protocols aside), is counted and pinned in `INTERFACE` (core/tests/test_architecture.py): a count that moves fails. Lower the pin
   when the interface shrinks; raise it only in a commit that says why it must grow, which the review weighs.
   `test_an_interface_grows_only_by_decision` holds it.
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
