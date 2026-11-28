@@ -2,7 +2,7 @@
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CardInstrumentsRead, CardRelationsRead } from "../utils/cardRelations";
-import type { CardLiveServer, CardCost, CardRecap, CardServerState, CardAnswer, CardAnswers, CardsAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
+import type { CardLiveServer, CardCost, CardRecap, CardServerState, CardAnswer, CardAnswers, CardsAwaiting, CardDecision, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
 /** A body whose `files` (what the Director chose) go as the gateway takes them, in base64 (ADR 0080); none, none sent. */
 const uploaded = async <T extends { files?: File[] }>({ files, ...rest }: T) => (files?.length ? { ...rest, files: await Promise.all(files.map(toUpload)) } : rest);
@@ -52,7 +52,7 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** Back at work: its handler is told, in one message, what was kept for it. */
   resume: (id: string) => gateway<CardView>(`${at(id)}/resume`, { method: "POST" }),
   /** A decision its board declares, told to its handler. */
-  decide: async (id: string, body: CardChoice) => gateway<CardDecided>(`${at(id)}/decisions`, { method: "POST", body: await uploaded(body) }),
+  decide: async (id: string, body: CardDecision) => gateway<CardDecided>(`${at(id)}/decisions`, { method: "POST", body: await uploaded(body) }),
   /** What the Director asks for a step ahead of it: artifacts, each required or optional; told to its handler. */
   demand: (id: string, body: Schemas["Ask"]) => gateway<Schemas["Written"]>(`${at(id)}/demand`, { method: "POST", body }),
   /** A line of a kind its type declares, written to its journal and told to its handler. */

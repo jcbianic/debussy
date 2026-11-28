@@ -15,7 +15,7 @@ export const gateway = {
   /** Answers `route` with `answer` from now on. */
   on(route: string, answer: Answer) { this.routes.set(route, answer); },
   /** A gateway error as `$fetch` throws it. */
-  failure(statusCode: number, detail: string) { return Object.assign(new Error(detail), { statusCode, data: { detail } }); },
+  failure(statusCode: number, detail: string, code?: string) { return Object.assign(new Error(detail), { statusCode, data: { detail, ...(code ? { code } : {}) } }); },
   /** The calls made to `route` (`"METHOD /path"`), oldest first. */
   to(route: string) { return this.calls.filter((c) => `${c.method} ${c.path}` === route); },
 };

@@ -21,22 +21,24 @@ export function useCard(id: Ref<string>) {
   /** Unarchived, the card stays on its page, which shows it back: its state may change again. */
   const unarchive = () => run(async () => { await api.unarchive(id.value); await refresh(); });
 
-  const { deciding, decide } = useCardDecide(() => id.value, refresh);
+  const { deciding, decide, stale, catchUp } = useCardDecide(() => id.value, () => data.value, refresh);
+  /** An act of the Director's on this page that went through: what it wrote is read, so the decision that follows is not refused for it (ADR 0102). */
+  const read = async (done: boolean) => { if (done) catchUp(); return done; };
   const asking = useAct();
-  const demand = (ask: Schemas["Ask"]) => asking.run(async () => { await api.demand(id.value, ask); await refresh(); });
+  const demand = async (ask: Schemas["Ask"]) => read(await asking.run(async () => { await api.demand(id.value, ask); await refresh(); }));
   const answering = useAct();
-  const answer = (a: CardAnswer | CardAnswer[] | CardAnswers) => answering.run(async () => { await api.answer(id.value, a); await refresh(); });
+  const answer = async (a: CardAnswer | CardAnswer[] | CardAnswers) => read(await answering.run(async () => { await api.answer(id.value, a); await refresh(); }));
   const prototyping = useAct();
   /** What a prototype proposed, sent once the Director confirmed it: a choice is an answer to the questionnaire it names, a note a line of
    *  the journal; the core refuses what the questionnaire or the board does not know, and its why is in `prototyping.failure`. */
-  const prototyped = (m: CardPrototypeMessage) => prototyping.run(async () => {
+  const prototyped = async (m: CardPrototypeMessage) => read(await prototyping.run(async () => {
     if (m.type === "choice") await api.answer(id.value, { artifact: m.artifact, question: m.question, option: m.option, note: m.note ?? "" });
     else await api.write(id.value, { kind: CARD_PROTOTYPE_NOTE, text: m.text });
     await refresh();
-  });
+  }));
   const replying = useAct();
   /** The line it answers is named by its place; once written, it no longer waits. */
-  const reply = (r: CardReply) => replying.run(async () => { await api.write(id.value, r); await refresh(); });
+  const reply = async (r: CardReply) => read(await replying.run(async () => { await api.write(id.value, r); await refresh(); }));
   const telling = useAct();
   const message = ref("");
   const files = ref<File[]>([]);
@@ -54,12 +56,12 @@ export function useCard(id: Ref<string>) {
 
   const writing = useAct();
   const line = ref(emptyCardWrite());
-  const write = () => writing.run(async () => {
+  const write = async () => read(await writing.run(async () => {
     const kind = line.value.kind || data.value?.writable[0]?.id || "";
     await api.write(id.value, { kind, text: line.value.text, files: line.value.files });
     line.value = emptyCardWrite();
     await refresh();
-  });
+  }));
 
-  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, telling, message, files, tell, writing, line, write };
+  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, stale, catchUp, asking, demand, answering, answer, prototyping, prototyped, replying, reply, telling, message, files, tell, writing, line, write };
 }
