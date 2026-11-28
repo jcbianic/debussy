@@ -73,6 +73,13 @@ jamais à la branche de sa mère (ADR 0069 ne bouge pas : la mère n'a rien de s
   déclaré, ce que dit la PR. Le module Git ne gagne aucune commande qu'un agent pourrait lancer : la lecture reste celle de la console.
 - **ADR 0083** (« ce que ses branches ont changé ») : la tête et la base qu'on lui nomme, clone par clone, avec ce qui manque.
 
+- **D4, amendé le 2026-11-28 (carte 226, T6a)** : le défaut `card-<n>` se cherche par préfixe dans `refs/heads/`, puis dans
+  `refs/remotes/origin/` ; la branche locale l'emporte. `looked` nomme les deux endroits, dans cet ordre. Une tête poussée dont
+  la branche n'existe que sur `origin` se trouve donc, au siège comme ailleurs.
+- **D6, amendé le 2026-11-28 (carte 226, T6a)** : le core ne fetch toujours jamais dans le clone d'un agent. Il fetch dans sa
+  **copie** (`<runtime>/copies/<owner>/<name>`, voir le glossaire), au plus une fois par minute, sans tenir le verrou de la brique.
+  `stale` vaut faux sur une copie, et `fetched_at` s'y montre toujours.
+
 ## Ce qui reste ouvert
 
 - **La mesure** (`git/tree.py`) et **la référence « avant » des captures** (`artifact/service.py`) supposent toujours `origin/HEAD` ; elles
