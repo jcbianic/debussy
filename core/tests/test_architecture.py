@@ -568,9 +568,9 @@ INTERFACE = {
         26,
     ),  # card 205 (T4a): + Conversations, conversations: the conversations the Director may take up in one read, theirs with any agent, the working boards' and the Instance Steward's subjects and discussions (its commits left out), open or closed for under 7 days, which the gateway serves on GET /instance/conversations for the Home; carte 193 (T3): + commit: the Instance Steward asked to commit a file the Director wrote, which build.py hands to Agent as a port; + styles, preview_style, pull_style, StyleView: the kind `style` of the library, data only, on the mechanism the palettes share (ADR 0093, D12, card 166, T7a); + palettes, preview_palette, pull_palette, PaletteView: the kind `palette` of the library, data only, the Director's pull (ADR 0093, D3, card 127, T4a); + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (
-        12,
+        11,
         9,
-    ),  # - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77)
+    ),  # - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
     "artifact": (
         29,
         8,

@@ -34,13 +34,12 @@ from typing import Literal
 
 from debussy.git import publish_pin
 from debussy.kernel.clock import now
-from debussy.kernel.errors import refused
-from debussy.kernel.instance import debussy_build, debussy_version
+from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.runtime.cycle import Cycle, Phase
 from debussy.runtime.service import Restart, Runtime
-from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, read_engine
+from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.runtime.update import UPSTREAM, UpdateCheck, Updates, releases, remote_tags
 
 
@@ -70,25 +69,6 @@ def wire(
     )
 
 
-def own(settings: Settings, code: Path) -> None:
-    """Refused (NOT_ITS_DEBUSSY) when a session is declared (DEBUSSY_SESSION_ID), the ledger names its engine and `code`, a file of the
-    Debussy that runs, is not under that engine's root: a branch's CLI shares a version with the instance's, not its code, and may not
-    know the ledger. A guard against a mistake, never a boundary (ADR 0018). Passes without a session, an engine or a ledger."""
-    if not settings.env.get("DEBUSSY_SESSION_ID") or (engine := read_engine(settings.ledger)) is None:
-        return
-    here = code.resolve()
-    if engine.root.resolve() in here.parents:
-        return
-    mine, commit = debussy_build()
-    named = f"{engine.version} ({engine.commit})" if engine.commit else engine.version
-    this = f"{mine} ({commit})" if commit else mine
-    raise refused(
-        "NOT_ITS_DEBUSSY",
-        f"ce CLI n'est pas le Debussy qui sert ce ledger : celui-ci est en version {this}, dans {here} ; "
-        f"le ledger est servi par la version {named}, dans {engine.root}",
-    )
-
-
 __all__ = [
     "SCHEMA_V1",
     "SCHEMA_V2",
@@ -99,7 +79,6 @@ __all__ = [
     "Restart",
     "Runtime",
     "UpdateCheck",
-    "own",
     "upstream",
     "wire",
 ]
