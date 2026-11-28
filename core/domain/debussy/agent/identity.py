@@ -56,7 +56,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
 from typing import Any
 
-from debussy.agent.model import KIND, checked_role
+from debussy.agent.model import checked_role
+from debussy.kernel.caller import KIND
 from debussy.kernel.errors import DomainError, invalid
 from debussy.library import parse_source
 from debussy.session import Kit

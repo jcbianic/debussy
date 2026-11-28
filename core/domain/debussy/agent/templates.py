@@ -46,10 +46,10 @@ from typing import Protocol
 from debussy.agent import learning
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wrong
-from debussy.agent.model import KIND, checked_role
+from debussy.agent.model import checked_role
 from debussy.agent.views import AgentPost, AgentPreview, Citation, SkillNeed, TemplateView, Unfilled
 from debussy.ids import Ids, is_issued
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import KIND, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import FILE, SHORT, Declared, Line, Upstream
 

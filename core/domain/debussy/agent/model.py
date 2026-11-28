@@ -23,27 +23,19 @@ from math import isqrt
 from typing import Any, NamedTuple, Protocol
 
 from debussy.agent import conversation
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, KIND, OF_THE_DIRECTOR, Caller, Owner
 from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.session import ServerSeen, SessionView
 
-KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # a session's: the agent's current session bears its name
 NOT_OWNERS = ("engine", "session", "external")  # a caller; one of an agent's own sessions; a session outside Debussy's model
 FINGERPRINT = 12  # the hexadecimal digits a version's fingerprint keeps
 
 
-@dataclass(frozen=True)
-class Owner:
-    """Who an agent works for: the Director (`ref` empty), an agent (`ref` its id), or something of a brick above, as it was given."""
-
-    kind: str = "director"
-    ref: str = ""
-
-
 def parse_owner(text: str) -> Owner:
-    """`director`, `assignment:<id>`, or `<kind>:<ref>` of a brick above (`ticket:12`)."""
+    """Who an agent works for: `director`, an agent's assignment (`assignment:<id>`), or `<kind>:<ref>` of a brick above (`ticket:12`),
+    as it was given."""
     kind, _, ref = text.strip().partition(":")
     if KIND.fullmatch(kind) is None or kind in NOT_OWNERS or (kind == "director") != (ref == ""):
         raise invalid("OWNER", f"owner invalide {text!r} : director, assignment:<id> ou <kind>:<ref> d'une autre brique")
@@ -101,7 +93,7 @@ class AssignmentEntry:
     name: str
     born_at: str
     role: str
-    owner: Owner = Owner()
+    owner: Owner = OF_THE_DIRECTOR
     requester: Caller = DIRECTOR
     title: str = ""
     model: str = ""

@@ -12,11 +12,11 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Final, Protocol
 
 from debussy.journal.digest import compute
-from debussy.journal.model import OWNER, Entry, actor_of
+from debussy.journal.model import Entry, actor_of
 from debussy.journal.store import JournalStore
 from debussy.journal.views import JOURNAL_MAX, Digest, Line, Page, Wait
 from debussy.kernel import clock
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import OWNED, Caller
 from debussy.kernel.errors import invalid
 from debussy.kernel.sqlite import Ledger
 
@@ -205,7 +205,7 @@ class Journal:
 
     def _reach(self, scope: str) -> tuple[list[str], list[str]]:
         """The owners a scope reaches and the kinds it reaches whole, from the readers."""
-        if scope != "*" and not (OWNER.fullmatch(scope) and any(r.kind == scope.partition(":")[0] for r in self._readers)):
+        if scope != "*" and not (OWNED.fullmatch(scope) and any(r.kind == scope.partition(":")[0] for r in self._readers)):
             raise invalid("SCOPE", f"portée {scope!r} : `*`, ou un propriétaire (`<genre>:<réf>`) dont un lecteur lit le genre")
         owners: set[str] = set()
         kinds: set[str] = set()

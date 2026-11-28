@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal, NamedTuple, get_args
 
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, KIND, OF_THE_DIRECTOR, Caller, Owner
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import invalid, not_found, refused
 
@@ -35,7 +35,6 @@ STATUS_GROUPS: dict[str, tuple[SessionStatus, ...]] = {"ongoing": ("held", *LIVE
 # The owners Session itself knows. Any other kind names something of another brick, given by that brick: Session keeps it as it was
 # given (`<kind>:<ref>`), shows it, filters on it, and never reads into it (ADR 0016).
 OWN_OWNERS = ("director", "session", "external")
-KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 FILE_MAX = 25 * 1024 * 1024  # a file attached to a message, in bytes
 FILES_MAX = 5  # the files one message carries
@@ -98,18 +97,9 @@ def valid_name(name: str) -> bool:
 SEPARATOR = "\n\n---\n\n"  # between the messages of one batch, read by one run; after the instructions a start puts before the text
 
 
-@dataclass(frozen=True)
-class Owner:
-    """Who a session works for, fixed at its creation. `ref` is the session's id for a session, what another brick gave for something
-    of its own; it is empty for the Director and for `external` (a session started outside the model: nothing can be told to its
-    owner)."""
-
-    kind: str = "director"
-    ref: str = ""
-
-
 def parse_owner(text: str) -> Owner:
-    """`director`, `external`, `session:<name>`, or `<kind>:<ref>` for something of another brick (`ticket:12`)."""
+    """Who a session works for, fixed at its creation: `director`, `external` (a session started outside the model: nothing can be
+    told to its owner), `session:<name>`, or `<kind>:<ref>` for something of another brick (`ticket:12`)."""
     kind, _, ref = text.partition(":")
     # the engine is a caller, never an owner; the Director and `external` name no one else
     if KIND.fullmatch(kind) is None or kind == "engine" or (kind in ("director", "external")) != (ref == ""):
@@ -327,7 +317,7 @@ class SessionEntry:
     id: str
     name: str
     started_at: str
-    owner: Owner = Owner()
+    owner: Owner = OF_THE_DIRECTOR
     requester: Caller = DIRECTOR
     status: SessionStatus = "held"
     cwd: str = ""

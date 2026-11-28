@@ -378,7 +378,7 @@ def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
     from debussy.session import Effort
 
     assert set(CORE_KINDS) == set(ENTRY_KINDS)
-    assert (agent_model.NAME.pattern, agent_model.KIND.pattern) == (session_model.NAME.pattern, session_model.KIND.pattern)
+    assert agent_model.NAME.pattern == session_model.NAME.pattern  # a kind's word is the kernel's, once (`kernel.caller.KIND`)
     assert {"", *agent_roles.EFFORTS} == set(typing.get_args(Effort.__value__))
 
 

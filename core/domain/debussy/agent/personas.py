@@ -43,9 +43,8 @@ from typing import Any
 
 from debussy.agent import avatars
 from debussy.agent.identity import Agent, Persona, persona_of, without_persona
-from debussy.agent.model import KIND
 from debussy.agent.views import Migrated, Miscast, PersonaView
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import KIND, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
 

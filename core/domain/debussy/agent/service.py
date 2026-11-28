@@ -133,7 +133,7 @@ from debussy.agent.views import (
 )
 from debussy.ids import Ids, is_issued
 from debussy.journal import Entry, Journal
-from debussy.kernel.caller import DIRECTOR, Caller, engine, key
+from debussy.kernel.caller import DIRECTOR, Caller, Owner, engine, key
 from debussy.kernel.clock import instant, now, stamp
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
@@ -1451,7 +1451,7 @@ class Assignments:
         of: dict[str, list[SessionView]] = {}
         for s in sessions:
             of.setdefault(s.owner, []).append(s)
-        by: dict[d.Owner, list[Listed]] = {}
+        by: dict[Owner, list[Listed]] = {}
         for a in found:
             by.setdefault(a.entry.owner, []).append(a)
         result = {}
@@ -1785,7 +1785,7 @@ class Assignments:
         )
         return Tell(owner=_own(a), role=e.role, name=e.name, text=text, files=list(files), start=start)
 
-    def _owner(self, text: str) -> d.Owner:
+    def _owner(self, text: str) -> Owner:
         """The owner a request names; an agent owner by `assignment:<id>` or by its name, kept by its id."""
         o = d.parse_owner(text)
         if o.kind != "assignment":
@@ -1794,9 +1794,9 @@ class Assignments:
             found = self._store.assignment(o.ref) or self._store.assignment(f"assignment:{o.ref}")
         if found is None:
             raise not_found("OWNER", f"pas d'agent {o.ref!r} pour owner")
-        return d.Owner("assignment", str(found.entry.id))
+        return Owner("assignment", str(found.entry.id))
 
-    def _owners(self, texts: Iterable[str]) -> dict[str, d.Owner]:
+    def _owners(self, texts: Iterable[str]) -> dict[str, Owner]:
         """`_owner` of each of `texts`, an agent owner by its id checked in one read for them all; one by its name, or that names no
         agent, read as `_owner` reads it."""
         parsed = {t: d.parse_owner(t) for t in texts}
@@ -1806,7 +1806,7 @@ class Assignments:
         found = {}
         for t, o in parsed.items():
             if o.kind == "assignment" and o.ref not in names and o.ref.isdigit() and int(o.ref) in ids:
-                found[t] = d.Owner("assignment", str(int(o.ref)))
+                found[t] = Owner("assignment", str(int(o.ref)))
             else:
                 found[t] = self._owner(t)
         return found
