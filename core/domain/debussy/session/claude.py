@@ -40,6 +40,7 @@ from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
 from debussy.session._supervise import alive as process_alive
+from debussy.session.places import PlaceKey, keyed
 from debussy.session.runner import Events, Launch, LaunchError, Ref, at
 from debussy.session.stream import Step, Summary, parse_stream
 from debussy.session.trace import RunTrace
@@ -292,9 +293,9 @@ class ClaudeLocal:
         except OSError, ValueError:
             return None
 
-    def _transcript(self, session: str) -> str | None:
+    def _transcript(self, session: str) -> PlaceKey | None:
         hits = list((self._claude_dir / "projects").glob(f"*/{session}.jsonl"))
-        return str(max(hits, key=lambda p: p.stat().st_mtime)) if hits else None
+        return keyed(str(max(hits, key=lambda p: p.stat().st_mtime)), self._roots) if hits else None
 
 
 def _hidden(rel: Path) -> bool:

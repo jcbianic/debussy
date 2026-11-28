@@ -45,6 +45,7 @@ from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
 from debussy.session._supervise import alive as process_alive
+from debussy.session.places import PlaceKey, keyed
 from debussy.session.runner import Events, Launch, LaunchError, Ref, at
 from debussy.session.stream import Step, Summary
 from debussy.session.trace import RunTrace
@@ -251,10 +252,10 @@ class VibeLocal:
         except OSError, ValueError:
             return None
 
-    def _transcript(self, native: str) -> str | None:
+    def _transcript(self, native: str) -> PlaceKey | None:
         """The folder of the session's journal in Vibe's own logs, once the run has ended."""
         folder = self._home / "logs" / "session" / "unified" / native
-        return str(folder) if native and folder.is_dir() else None
+        return keyed(str(folder), self._roots) if native and folder.is_dir() else None
 
 
 def _vibe_tools(names: Any) -> list[str]:

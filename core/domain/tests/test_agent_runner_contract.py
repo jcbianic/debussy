@@ -63,8 +63,8 @@ class Fake:
         self.runner.say(run, "je travaille")
 
     def transcript(self, ref: Ref) -> str:
-        self.runner.transcript(ref.run, "/cd/projects/p/s-1.jsonl")
-        return "/cd/projects/p/s-1.jsonl"
+        self.runner.transcript(ref.run, "local:cd/projects/p/s-1.jsonl")
+        return "local:cd/projects/p/s-1.jsonl"
 
     def end(self, ref: Ref, result: str) -> None:
         self.runner.finish(ref.run, result=result, cost=0.01)
@@ -89,7 +89,7 @@ class Local:
         path = self.runner._claude_dir / "projects" / "p" / f"{ref.session}.jsonl"
         path.parent.mkdir(parents=True)
         path.write_text("{}\n")
-        return str(path)
+        return "local:" + str(path).lstrip("/")
 
     def end(self, ref: Ref, result: str) -> None:
         (self.gates / ref.run).write_text(result)
@@ -122,7 +122,7 @@ def adapter(request, tmp_path, monkeypatch):
 
 
 def launch(run: str, session: str = "s-1") -> Launch:
-    return Launch(session=session, run=run, told=(("bonjour", ()),), cwd="", model="sonnet")
+    return Launch(session=session, run=run, told=(("bonjour", ()),), cwd=PlaceKey(""), model="sonnet")
 
 
 def test_a_ready_harness_says_nothing(adapter):
@@ -222,7 +222,7 @@ def test_the_real_adapter_launches_in_the_folder_a_key_of_place_resolves_to(tmp_
         claude_dir=tmp_path / "cd",
         roots={"runtime": runtime},
     )
-    ref = runner.launch(Launch(session="s-1", run="r-1", told=(("go", ()),), cwd="runtime:work/224", model="sonnet"))
+    ref = runner.launch(Launch(session="s-1", run="r-1", told=(("go", ()),), cwd=PlaceKey("runtime:work/224"), model="sonnet"))
     for _ in range(500):
         ev = runner.observe(ref, steps=5)
         if not ev.alive and ev.exit_code is not None:
@@ -235,7 +235,7 @@ def test_a_launch_with_an_absolute_cwd_is_refused():
     from debussy.kernel.errors import DomainError
 
     with pytest.raises(DomainError) as e:
-        Launch(session="s", run="r", told=(("x", ()),), cwd="/etc", model="m")
+        Launch(session="s", run="r", told=(("x", ()),), cwd=PlaceKey("/etc"), model="m")
     assert e.value.code == "PLACE"
 
 
@@ -253,7 +253,9 @@ def test_a_launch_carries_its_files_as_keys_and_the_harness_reads_them_at_their_
         claude_dir=tmp_path / "cd",
         roots={"runtime": runtime},
     )
-    launch = Launch(session="s-1", run="r-1", told=(("regarde", (PlaceKey("runtime:media/sessions/s-1/a.png"),)),), cwd="", model="sonnet")
+    launch = Launch(
+        session="s-1", run="r-1", told=(("regarde", (PlaceKey("runtime:media/sessions/s-1/a.png"),)),), cwd=PlaceKey(""), model="sonnet"
+    )
     assert "/" not in launch.told[0][1][0].split(":", 1)[0] and launch.prompt.count("runtime:media/sessions/s-1/a.png") == 1
     ref = runner.launch(launch)
     for _ in range(500):

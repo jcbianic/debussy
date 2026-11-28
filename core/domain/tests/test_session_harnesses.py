@@ -5,11 +5,12 @@ import pytest
 
 from debussy.session import FakeAgent
 from debussy.session.harnesses import Harnesses
+from debussy.session.places import PlaceKey
 from debussy.session.runner import Launch, LaunchError, Ref
 
 
 def launch(harness="claude", run="r1"):
-    return Launch(session="s1", run=run, told=(("go", ()),), cwd="local:w", model="m", harness=harness)
+    return Launch(session="s1", run=run, told=(("go", ()),), cwd=PlaceKey("local:w"), model="m", harness=harness)
 
 
 def test_a_launch_goes_to_the_adapter_of_its_harness():

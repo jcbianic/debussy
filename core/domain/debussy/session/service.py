@@ -1008,7 +1008,7 @@ class Sessions:
                 turns=ev.summary.turns,
                 result=d.missing_why(lacking) if lacking else ev.summary.result,
                 exit_code=ev.exit_code,
-                transcript=self._keyed(ev.transcript) if ev.transcript else ev.transcript,
+                transcript=ev.transcript,
                 missing=json.dumps(list(lacking)) if lacking else "",
             )
             self._store.save_run(ended)
@@ -1117,14 +1117,14 @@ class Sessions:
             pace=pace,
         )
 
-    def _keyed(self, cwd: str) -> str:
+    def _keyed(self, cwd: str) -> PlaceKey:
         """A folder as its key: a relative one is made absolute here, in this process."""
         return keyed(os.path.abspath(cwd) if cwd and ":" not in cwd else cwd, self._roots)
 
     def _ref(self, r: Run, s: SessionEntry) -> Ref:
-        """A run of the ledger as its runner knows it: with the transcript its end found, as the path it has on this machine and not to be
+        """A run of the ledger as its runner knows it: with the transcript its end found, as the key it was kept under and not to be
         looked for again, and the harness of its session and the id that harness gave it."""
-        return Ref(r.id, r.pid, r.session, located(r.transcript, self._roots) if r.transcript else r.transcript, s.harness, s.native)
+        return Ref(r.id, r.pid, r.session, PlaceKey(r.transcript) if r.transcript else None, s.harness, s.native)
 
     def _keyed_kit(self, kit: Kit) -> Kit:
         """The kit with the folder of each skill as a key (one already a key is left as it is)."""

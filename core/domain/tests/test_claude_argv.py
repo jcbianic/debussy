@@ -22,6 +22,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Kit, Sessions, Start, Tell
 from debussy.session.claude import ClaudeLocal
+from debussy.session.places import PlaceKey
 
 DENIED = ("Bash(debussy ticket close *)", "WebFetch")  # what the instance's bricks above deny every agent
 READS = ("Bash(read *)",)  # what Bash reads as in a read-only launch
@@ -329,4 +330,4 @@ def test_an_isolated_kit_in_an_instance_without_hooks_in_its_settings_gets_no_se
 def test_a_kit_that_is_not_isolated_is_given_none_of_the_isolation(wired):
     (wired.tmp / "claude-dir" / "settings.json").write_text(json.dumps({"hooks": HOOKS}))
     runner = ClaudeLocal(wired.logs, work=None, claude_dir=wired.tmp / "claude-dir")  # type: ignore[arg-type]
-    assert runner.translate(Kit(agent="lead", context="x", folders={"a": "/a"})) == []
+    assert runner.translate(Kit(agent="lead", context="x", folders={"a": PlaceKey("local:a")})) == []

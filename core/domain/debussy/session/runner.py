@@ -37,7 +37,7 @@ class Launch:
     session: str
     run: str
     told: tuple[tuple[str, tuple[PlaceKey, ...]], ...]
-    cwd: str  # a key of place (`runtime:work/224`, `local:srv/x`, `""`), never a path: the adapter resolves it with its roots
+    cwd: PlaceKey  # a key of place (`runtime:work/224`, `local:srv/x`, `""`), never a path: the adapter resolves it with its roots
     model: str
     effort: str = ""
     harness: str = "claude"  # the harness the session runs on, fixed at its birth: which adapter takes the run (`Harnesses`)
@@ -54,8 +54,12 @@ class Launch:
         return self.text(lambda k: k)
 
     def __post_init__(self) -> None:
-        if not well_formed(self.cwd):
-            raise invalid("PLACE", f"cwd {self.cwd!r} : une clé de lieu (`racine:relatif`) est attendue, jamais un chemin absolu")
+        keys = [("cwd", self.cwd)]
+        keys += [("fichier joint", k) for _, files in self.told for k in files]
+        keys += [(f"skill {n}", k) for n, k in (self.kit.folders if self.kit else {}).items()]
+        for what, k in keys:
+            if not well_formed(k):
+                raise invalid("PLACE", f"{what} {k!r} : une clé de lieu (`racine:relatif`) est attendue, jamais un chemin absolu")
 
 
 @dataclass(frozen=True)
@@ -66,7 +70,7 @@ class Ref:
     run: str
     pid: int | None = None
     session: str = ""
-    transcript: str | None = None
+    transcript: PlaceKey | None = None  # a key of place: the adapter that finds it keys it, the one that reads it locates it
     harness: str = "claude"
     native: str = ""  # the id the harness gave the session, when the ledger knows it: where a harness that chooses its own id keeps it
 
@@ -77,7 +81,7 @@ class Events:
     exit_code: int | None = None  # None: the run has not ended, or left no exit code
     summary: Summary = field(default_factory=Summary)
     steps: tuple[Step, ...] = ()
-    transcript: str | None = None
+    transcript: PlaceKey | None = None
     trace: RunTrace = field(default_factory=RunTrace)
     native: str = ""  # the id the harness gave the session, as soon as the run says it ("": not yet, or a harness that takes ours)
 

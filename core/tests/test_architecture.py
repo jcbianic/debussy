@@ -14,6 +14,7 @@ import re
 import sys
 import tomllib
 import typing
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ import typer.main
 from pydantic import BaseModel
 
 from debussy.kernel.views import View
+from debussy.session.places import PlaceKey
 
 CORE = Path(__file__).resolve().parents[1]
 DOMAIN = CORE / "domain" / "debussy"
@@ -645,7 +647,9 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     # + claude: the adapter of Claude Code, its kit translation and its plugin tested alone (card 101)
     # + vibe, vibe_stream, harnesses: the adapter of Mistral Vibe on a stand-in `vibe`, its pure reader on the recorded streams, and the router
     # of the runners on two fakes: each tested alone against its contract (card 101, T3)
+    # + places: the keys of a place, a type the runner's seam speaks and the package does not export (card 224, T4.1)
     "session": {
+        "places",
         "_supervise",
         "fake",
         "runner",
@@ -1763,3 +1767,79 @@ def test_the_steward_guard_bites():
     assert the_master_word_in("docs/operating/x.md", "its master\n") == []
     assert the_master_word_in("core/domain/debussy/board/grammar.py", 'FORMER_MASTER = "master"\n') == []
     assert the_master_word_in("core/domain/debussy/card/model.py", "mastery, a grandmaster\n") == []  # not the word
+
+
+# T4.1 of the workshop (card 224): what crosses the runner's seam names a place by a key, never by a path, so that the machine that runs
+# a session may be another than the one that decided it. `summary`, `steps` and `trace` are read at the seat in the stream, not models
+# that cross, so they are not walked.
+CROSSES = {"Launch": True, "Ref": False, "Events": False}  # name: walked deep (the types reached from it) or by its own fields only
+PATH_WORDS = ("cwd", "path", "file", "folder", "transcript")
+
+
+def _leaves(tp: Any) -> list[Any]:
+    """The types a field is made of: containers opened (a dict by its values), unions split."""
+    args = typing.get_args(tp)
+    origin = typing.get_origin(tp)
+    if origin is dict:
+        return _leaves(args[1])
+    if origin in (tuple, list, set, frozenset, typing.Union) or str(origin) == "<class 'types.UnionType'>":
+        return [leaf for a in args if a is not type(None) and a is not Ellipsis for leaf in _leaves(a)]
+    return [tp]
+
+
+def _fields(model: Any) -> dict[str, Any]:
+    if isinstance(model, type) and issubclass(model, BaseModel):
+        return {n: f.annotation for n, f in model.model_fields.items()}
+    return typing.get_type_hints(model)
+
+
+def path_leaks(model: Any, deep: bool, seen: set[Any] | None = None) -> list[str]:
+    """The fields of `model` (and of the models it reaches, when `deep`) that hold a path: a `Path`, or a field called like one that is
+    not a `PlaceKey` (or a container of them)."""
+    seen = seen if seen is not None else set()
+    if model in seen:
+        return []
+    seen.add(model)
+    found: list[str] = []
+    for name, tp in _fields(model).items():
+        leaves = _leaves(tp)
+        where = f"{model.__name__}.{name}"
+        if any(leaf is Path for leaf in leaves):
+            found.append(f"{where}: a Path crosses the seam, make it a PlaceKey")
+        elif any(w in name for w in PATH_WORDS) and any(leaf is not PlaceKey for leaf in leaves):
+            found.append(f"{where}: named like a path, it is not a PlaceKey")
+        if deep:
+            for leaf in leaves:
+                if isinstance(leaf, type) and (issubclass(leaf, BaseModel) or hasattr(leaf, "__dataclass_fields__")):
+                    found += path_leaks(leaf, deep, seen)
+    return found
+
+
+def test_no_absolute_path_crosses_the_atelier_protocol():
+    from debussy.session import runner
+
+    found = [leak for name, deep in CROSSES.items() for leak in path_leaks(getattr(runner, name), deep)]
+    assert not found, "\n".join(found)
+
+
+@dataclass
+class _Inner:
+    folder: str
+
+
+@dataclass
+class _Made:
+    where: Path
+    cwd: str
+    keys: tuple[PlaceKey, ...]
+    inner: _Inner | None = None
+    note: str = ""
+
+
+def test_the_atelier_path_guard_bites():
+    assert path_leaks(_Made, True) == [
+        "_Made.where: a Path crosses the seam, make it a PlaceKey",
+        "_Made.cwd: named like a path, it is not a PlaceKey",
+        "_Inner.folder: named like a path, it is not a PlaceKey",
+    ]
+    assert path_leaks(_Made, False) == path_leaks(_Made, True)[:2]

@@ -19,6 +19,7 @@ from debussy.kernel.text import TITLE_MAX
 from debussy.kernel.views import View
 from debussy.session import model as d
 from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus, Working
+from debussy.session.places import PlaceKey
 
 
 class McpServer(BaseModel):
@@ -51,7 +52,7 @@ class Kit(BaseModel):
     tools: tuple[str, ...] | None = None
     denied: tuple[str, ...] = ()
     skills: tuple[str, ...] | None = None
-    folders: dict[str, str] = {}
+    folders: dict[str, PlaceKey] = {}
     isolated: bool = False
     context: str = ""
     model: str = ""

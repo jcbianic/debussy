@@ -22,6 +22,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from debussy.kernel.clock import instant
+from debussy.session.places import PlaceKey
 from debussy.session.runner import Events, Launch, LaunchError, Ref
 from debussy.session.stream import parse_stream
 from debussy.session.views import RateWindowView
@@ -35,7 +36,7 @@ class _Script:
     result: dict[str, Any] = field(default_factory=dict)  # what the run's `result` event says, so far
     window: int = 0
     served: dict[str, dict[str, Any]] = field(default_factory=dict)  # what each model served says in `modelUsage`
-    transcript: str | None = None
+    transcript: PlaceKey | None = None
     session: str = ""
     native: str = ""  # the id the harness gave the session, once the run says it
     per_run: bool = False  # the run's `result` says the run's own cost (Vibe), not the session's cumulative (Claude Code)
@@ -176,9 +177,9 @@ class FakeAgent:
         """The run's cost is its own, as Vibe's export says it: `finish(cost=)` and `spend` write it as it is, with no cumulative under it."""
         self._runs[run].per_run = True
 
-    def transcript(self, run: str, path: str) -> None:
+    def transcript(self, run: str, key: str) -> None:
         """Where Claude Code kept the session's transcript: `observe` gives it once the run has ended."""
-        self._runs[run].transcript = path
+        self._runs[run].transcript = PlaceKey(key)
 
     def _write(self, run: str, event: dict[str, Any]) -> None:
         self._runs[run].stream.append(json.dumps(event))
