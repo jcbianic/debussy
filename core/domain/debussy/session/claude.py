@@ -150,6 +150,7 @@ class ClaudeLocal:
                 "CLAUDE_CONFIG_DIR": str(self._claude_dir),
                 "DEBUSSY_SESSION_ID": launch.session,
                 "DEBUSSY_RUN_ID": launch.run,
+                "DEBUSSY_TOKEN": launch.token,
             }
             proc = subprocess.Popen(
                 [sys.executable, str(SUPERVISOR), json.dumps(cfg)],

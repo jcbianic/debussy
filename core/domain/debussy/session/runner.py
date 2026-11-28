@@ -42,6 +42,7 @@ class Launch:
     effort: str = ""
     harness: str = "claude"  # the harness the session runs on, fixed at its birth: which adapter takes the run (`Harnesses`)
     kit: Kit | None = None  # what the session is given to run on, in no harness's words (ADR 0090): the adapter translates it
+    token: str = ""  # the run's own token, born at the launch and given to the work (`DEBUSSY_TOKEN`); the ledger keeps its hash only
     args: tuple[str, ...] = ()  # of a row before the kit: what its starter added to each run's command line, passed as it gave it
 
     def text(self, locate: Callable[[str], str]) -> str:

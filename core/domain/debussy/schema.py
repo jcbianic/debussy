@@ -195,6 +195,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V21,  # 105. runs.instructions, runs.resumed and instructions: the text each run was given, kept once by fingerprint, and whether it resumed (card 199)
     card.SCHEMA_V23,  # 106. cards.asked_from: where a request for an evolution was asked from, fixed at birth; a learning card gets `agent:<id>` (ADR 0101, card 206)
     session.SCHEMA_V22,  # 107. sessions.hold_code, hold_why, hold_at: the last verdict of the gates over a message that waits, kept to say why a card waits (card 227, T7a-1)
+    session.SCHEMA_V23,  # 108. runs.token_hash: the SHA-256 of a run's token, kept for the one who will check it, never the token (card 221)
 )
 
 

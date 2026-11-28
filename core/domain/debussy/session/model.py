@@ -150,6 +150,7 @@ class Run:
         None  # the fingerprint of the text it was given (`digest`); "" nothing given; None not kept (before V21, or `args`)
     )
     resumed: bool | None = None  # whether it was a `send` (True) or a `launch` (False); None before V21
+    token_hash: str | None = None  # the SHA-256 of the token the run was given (V22); None for a run of before it. The token is never kept
 
     @property
     def live(self) -> bool:

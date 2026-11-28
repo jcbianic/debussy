@@ -293,6 +293,13 @@ SCHEMA_V22 = """
     ALTER TABLE sessions ADD COLUMN hold_at TEXT NOT NULL DEFAULT '';
 """
 
+# 108. `runs.token_hash`: the SHA-256 of the run's token (221-2), which the launch gives the run and the ledger never keeps; unique, so a
+# hash finds one run. NULL for a run of before it, and the index lets any number of them be.
+SCHEMA_V23 = """
+    ALTER TABLE runs ADD COLUMN token_hash TEXT;
+    CREATE UNIQUE INDEX runs_token_hash ON runs(token_hash);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}

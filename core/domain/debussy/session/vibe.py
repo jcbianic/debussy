@@ -142,6 +142,7 @@ class VibeLocal:
                 "VIBE_HOME": str(self._home),
                 "DEBUSSY_SESSION_ID": launch.session,
                 "DEBUSSY_RUN_ID": launch.run,
+                "DEBUSSY_TOKEN": launch.token,
             }
             proc = subprocess.Popen(
                 [sys.executable, str(SUPERVISOR), json.dumps(cfg)],

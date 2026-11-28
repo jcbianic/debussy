@@ -46,8 +46,10 @@ and a verb called under it could not release it before its launch or its kill.""
 from __future__ import annotations
 
 import builtins
+import hashlib
 import json
 import os
+import secrets
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -942,7 +944,13 @@ class Sessions:
         launched = any(r.pid is not None for r in runs)  # a run that failed to launch never reached its harness: this is a birth
         resume = d.resumes(s.harness, s.native, launched)
         given = kit.prompt() if kit is not None else "" if not s.launch_args else None  # None: launched by `args`, not kept
-        run = replace(run, instructions=None if given is None else d.digest(given), resumed=resume)
+        token = secrets.token_urlsafe(32)  # the run's own, given to its work through the launch; the ledger keeps its hash
+        run = replace(
+            run,
+            instructions=None if given is None else d.digest(given),
+            resumed=resume,
+            token_hash=hashlib.sha256(token.encode()).hexdigest(),
+        )
         if kit is not None and given:
             self._store.keep_instructions(d.digest(given), kit.persona, kit.instructions)
         self._store.save_run(run)
@@ -963,6 +971,7 @@ class Sessions:
                 effort=s.effort,
                 harness=s.harness,
                 kit=kit,
+                token=token,
                 args=() if kit is not None else s.launch_args,
             ),
             resume=resume,
