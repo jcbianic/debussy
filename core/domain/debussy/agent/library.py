@@ -130,6 +130,7 @@ class Library:
             avatars.declared(shared)
             templates.declared(shared)
             personas.declared(shared)
+        self._offers = shared.offers  # what a source offers, by kind
         self._up = shared.declare(
             "skill",
             check=checked_skill,
@@ -243,7 +244,7 @@ class Library:
                 raise not_found("UPSTREAM", f"{n} ne se télécharge pas de {f.view.source} à {head[:SHORT]}")
             added.append(line)
         if added:
-            self._up.edit(lambda refs, now: (refs, [*now, *added]))
+            self._up.record(*added)
         return [p.name for p in added]
 
     def needs(self, names: Iterable[str], requires: Sequence[Sequence[str]] = ()) -> builtins.list[SkillNeed]:
@@ -474,7 +475,7 @@ class Library:
         commit = self._up.commit(ref)
         if (root := self._up.root(ref)) is None:
             return shown(None, commit, str(here / parse_source(ref).folder), f"{parse_source(ref).folder} n'est plus un dossier du dépôt")
-        offers = self._up.offers(ref)
+        offers = self._offers(ref)
         return shown(offers.get("skill", 0), commit, str(root), offers=offers)
 
     def _own_skills(self) -> dict[str, Path]:

@@ -28,20 +28,15 @@ def checked_word(word: str) -> str:
     return word
 
 
-def offers(root: Path) -> dict[str, Path]:
-    """The boards a source's folder offers in `boards/`, by word (pure reading of a folder)."""
-    here = root / SOURCE
-    return {f.stem: f for f in sorted(here.glob(f"*{SUFFIX}")) if f.is_file() and WORD.fullmatch(f.stem)} if here.is_dir() else {}
-
-
 def declared(up: Upstream) -> Declared:
     """The kind `board` declared on `up`: what a source offers of it is counted there, whoever asks (copied, never pinned in place)."""
     return up.declare(
         "board",
         check=lambda name: name,  # a line names the board by its emitted id, not a word
         only="seul le Directeur tire un board dans l'instance (ADR 0093, D5)",
-        offered=offers,
+        files=(SOURCE, WORD),
         looks_for="board (boards/)",
+        limit=LIMIT,
     )
 
 

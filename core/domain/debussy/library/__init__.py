@@ -2,10 +2,12 @@
 source, a line of the lockfile and the kinds of item an owner declares; it hides Git, the copies kept in the runtime and the lockfile.
 
     wire(settings)                  the instance's `Upstream` (no lockfile to write when Debussy runs without an instance)
-    Upstream(file, home, fetch=, refresh=); .declare(kind, check=, only=, offered=, looks_for=)    the one upstream and the handle of a kind, `Declared`;
+    Upstream(file, home, fetch=, refresh=); .declare(kind, check=, only=, offered=, files=, looks_for=, limit=)    the one upstream and the handle of a kind, `Declared`;
     .offers(ref)                    what a source offers, `{kind: n}`, for the kinds that say how to count it (ADR 0093)
-    Declared.offered(first=, source=); .stale(name, caller); .keep(name, caller)    the items the sources offer (`Offer`: name, source, path, file),
-                                    the line whose source moved, and that line kept at the source's version: once for every kind
+    Declared.offered(first=, source=); .take(name, source, missing); .read(item); .record(*lines); .renew(name, caller, write=)
+                                    one pull from a source, once for every kind: the items the sources offer (`Offer`: name, source,
+                                    path, file, the line `pulled` from it), one of them found and read at the version its source's copy
+                                    holds, the lines of what was pulled, and the line whose source moved taken to that version
     parse_source, is_folder, walkable, Line, FILE, SHORT    the words of a source and of a line pulled (`walkable`: whether a step of a path may be walked)
 
 `model.py`: the words of what an instance pulls from a repository, and the file that says it (pure; the upstream reads and

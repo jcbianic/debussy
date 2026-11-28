@@ -11,8 +11,7 @@ version. No id is emitted: the word is the name. Only the Director pulls, and no
     .preview(word, source)          the screen of an item of `source`, written nowhere; NOT_FOUND (NO_SOURCE, NO_<KIND>), INVALID (BAD_<KIND>)
     .pull(word, caller, source, version)
                                     the file written and its line kept; REFUSED `MOVED` when the source holds another version than the
-                                    one shown, `EXISTS` for an item already there, `DIRECTOR` for a session
-    offers(root, folder)            the files a source's folder offers in `folder`, by word (pure reading of a folder)"""
+                                    one shown, `EXISTS` for an item already there, `DIRECTOR` for a session"""
 
 from __future__ import annotations
 
@@ -24,16 +23,11 @@ from typing import Any
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.views import View
-from debussy.library import SHORT, Line, Upstream
+from debussy.library import SHORT, Line, Offer, Upstream
 
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 LIMIT = 16 * 1024
 SUFFIX = ".toml"
-
-
-def offers(root: Path, folder: str) -> dict[str, Path]:
-    here = root / folder
-    return {f.stem: f for f in sorted(here.glob(f"*{SUFFIX}")) if f.is_file() and WORD.fullmatch(f.stem)} if here.is_dir() else {}
 
 
 class Copied[V: View]:
@@ -56,8 +50,9 @@ class Copied[V: View]:
             kind,
             check=self._checked,
             only=f"seul le Directeur tire {a} dans l'instance (ADR 0093, {adr})",
-            offered=lambda root: offers(root, folder),
+            files=(folder, WORD),
             looks_for=f"{kind} ({folder}/)",
+            limit=LIMIT,
         )
         self._folder = instance / folder if instance is not None else None
 
@@ -73,19 +68,19 @@ class Copied[V: View]:
             if o.name in lines:
                 continue
             try:
-                version, data = self._lib.blob(o.source, o.path, LIMIT)
+                version, data = self._lib.read(o)
                 found.append(self._screen(o.name, o.source, version, data))
             except DomainError:
                 continue  # a file that does not read is not offered: its preview says why
         return found
 
     def preview(self, word: str, source: str) -> V:
-        return self._load(word, source)[2]
+        return self._load(word, source)[3]
 
     def pull(self, word: str, caller: Caller, source: str, version: str = "") -> V:
         self._lib.director(caller)
         self._lib.writable()
-        commit, text, shown = self._load(word, source)
+        offer, commit, text, shown = self._load(word, source)
         if version and not commit.startswith(version):
             raise refused(
                 "MOVED",
@@ -98,17 +93,19 @@ class Copied[V: View]:
             raise refused("EXISTS", f"{self._the} {word} ({self._name}/{word}{SUFFIX}) est déjà dans l'instance : le fichier fait foi")
         self._folder.mkdir(exist_ok=True)
         file.write_bytes(text)
-        path = next(o.path for o in self._lib.offered(source=source) if o.name == word)
-        self._lib.edit(lambda refs, lines: (refs, [*lines, Line(word, source, path, commit)]))
+        self._lib.record(Line(word, source, offer.path, commit))
         return shown.model_copy(update={"state": "pulled"})
 
-    def _load(self, word: str, source: str) -> tuple[str, bytes, V]:
-        """(version, file, screen) of the item `word` of `source` at the version its copy holds."""
-        found = {o.name: o for o in self._lib.offered(source=source)}
-        if word not in found:
-            raise not_found(self._missing, f"{source} n'offre pas de {self._kind} {word!r} ; elle offre : {', '.join(found) or 'rien'}")
-        version, data = self._lib.blob(source, found[word].path, LIMIT)
-        return version, data, self._screen(word, source, version, data)
+    def _load(self, word: str, source: str) -> tuple[Offer, str, bytes, V]:
+        """(offer, version, file, screen) of the item `word` of `source` at the version its copy holds."""
+        offer, version, data = self._lib.take(
+            word,
+            source,
+            lambda has: not_found(
+                self._missing, f"{source} n'offre pas de {self._kind} {word!r} ; elle offre : {', '.join(has) or 'rien'}"
+            ),
+        )
+        return offer, version, data, self._screen(word, source, version, data)
 
     def _screen(self, word: str, source: str, version: str, data: bytes) -> V:
         try:

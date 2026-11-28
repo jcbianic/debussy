@@ -32,7 +32,6 @@ from __future__ import annotations
 import builtins
 import re
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
 from debussy.agent.views import AvatarView
@@ -78,6 +77,7 @@ def declared(up: Upstream) -> Declared:
         only="seul le Directeur tire un avatar dans l'instance (ADR 0088)",
         offered=offers,
         looks_for="avatar (avatars/)",
+        limit=LIMIT,
     )
 
 
@@ -143,14 +143,14 @@ class Avatars:
                 where = " et ".join(o.path for o in options)
                 raise refused("AMBIGUOUS", f"{n} est offert à deux chemins : {where} ; l'instance est à plat, rien n'est écrit")
             chosen[n] = options[0]
-        read = {n: self._up.blob(o.source, o.path, LIMIT) for n, o in chosen.items()}
+        read = {n: self._up.read(o) for n, o in chosen.items()}
         if read:
             self._folder.mkdir(exist_ok=True)
         for n, (_, data) in read.items():
             (self._folder / n).write_bytes(data)
         added = [Line(n, chosen[n].source, chosen[n].path, v) for n, (v, _) in read.items()]
         if added:
-            self._up.edit(lambda refs, lines: (refs, [*lines, *added]))
+            self._up.record(*added)
         return wanted
 
     def updates(self) -> builtins.list[AvatarView]:
@@ -165,21 +165,15 @@ class Avatars:
     def upstream(self, name: str) -> bytes:
         line = next((p for p in self._up.lines() if p.name == name), None)
         if line is not None:
-            return self._up.blob(line.source, line.path, LIMIT)[1]
-        o = next((o for o in self._up.offered(first=True) if o.name == name), None)
-        if o is None:
-            raise not_found("NO_AVATAR", f"{name} : aucune source n'offre cet avatar")
-        return self._up.blob(o.source, o.path, LIMIT)[1]
+            return self._up.read(line)[1]
+        return self._up.take(name, None, lambda _: not_found("NO_AVATAR", f"{name} : aucune source n'offre cet avatar"))[2]
 
     def replace(self, name: str, caller: Caller) -> str:
-        line = self._up.stale(name, caller)
-        version, data = self._up.blob(line.source, line.path, LIMIT)
-        (self._need_folder() / name).write_bytes(data)
-        self._up.edit(lambda refs, lines: (refs, [replace(p, version=version) if p.name == name else p for p in lines]))
+        self._up.renew(name, caller, lambda _, data: (self._need_folder() / name).write_bytes(data))
         return name
 
     def keep(self, name: str, caller: Caller) -> str:
-        self._up.keep(name, caller)
+        self._up.renew(name, caller)
         return name
 
     def _need_folder(self) -> Path:
