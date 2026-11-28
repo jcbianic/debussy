@@ -671,9 +671,9 @@ French: *clone*.
 _Avoid_: Checkout, workspace (a session's), worktree
 
 **Copy**:
-A repository the core keeps on its machine to read it, never to work in: one folder per `owner/name`, under `<runtime>/copies/<owner>/<name>`, in
-lower case. One word for the two uses: the **sources** of the Library (ADR 0093) and the **read copy** the seat keeps of a board's repositories to
-read a card's diff (card 226, ADR 0099 D4 and D6). It is neither a **clone** (ADR 0017 A6: where an agent works, and the board's) nor a
+A repository the core keeps on its machine to read it, never to work in. The word is shared by two uses, each with its own folder: the **sources**
+of the Library (ADR 0093), under `<runtime>/library/sources/`, and the **read copy** the seat keeps of a board's repositories to read a card's diff
+(card 226, ADR 0099 D4 and D6), one folder per `owner/name`, in lower case, under `<runtime>/copies/<owner>/<name>`. It is neither a **clone** (ADR 0017 A6: where an agent works, and the board's) nor a
 **worktree**: no agent works in it, and what the core does there is read, and fetch. In the code: `copy`, `copies`. (*Seat* and *atelier*
 stay working names until the ADR of card 224.)
 French: *copie*.

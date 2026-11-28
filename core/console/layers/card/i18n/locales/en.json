@@ -404,7 +404,8 @@
       "missing": {
         "base": "Base {name} not found",
         "head": "Head {name} not found",
-        "clone": "Clone unreadable"
+        "clone": "Clone unreadable",
+        "noBranch": "Card without a branch"
       },
       "pull": "PR #{n}",
       "pullUnread": "PR #{n} unreadable",
@@ -419,7 +420,8 @@
           "pull": "It comes from the PR: change its target branch, or declare the base on the card."
         },
         "head": "Not in the clone yet: expected until the branch is pushed.",
-        "clone": "Git does not answer in this clone: it is missing, or not a repository."
+        "clone": "Git does not answer in this clone: it is missing, or not a repository.",
+        "noBranch": "It has not pushed its branch yet: expected until something is pushed."
       }
     },
     "diff": {

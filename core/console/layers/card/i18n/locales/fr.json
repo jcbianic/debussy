@@ -404,7 +404,8 @@
       "missing": {
         "base": "Base {name} introuvable",
         "head": "Tête {name} introuvable",
-        "clone": "Clone illisible"
+        "clone": "Clone illisible",
+        "noBranch": "Carte sans branche"
       },
       "pull": "PR #{n}",
       "pullUnread": "PR #{n} illisible",
@@ -419,7 +420,8 @@
           "pull": "Vient de la PR : changez sa branche cible, ou déclarez la base sur la carte."
         },
         "head": "Pas encore dans le clone : normal tant que la branche n'est pas poussée.",
-        "clone": "Git ne répond pas dans ce clone : il manque, ou ce n'est pas un dépôt."
+        "clone": "Git ne répond pas dans ce clone : il manque, ou ce n'est pas un dépôt.",
+        "noBranch": "Elle n'a pas encore poussé sa branche : normal tant que rien n'est poussé."
       }
     },
     "diff": {

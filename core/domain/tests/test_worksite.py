@@ -226,7 +226,14 @@ def test_two_boards_with_the_same_repository_share_one_copy(tmp_path):
     assert [p.name for p in (tmp_path / "copies" / "acme").iterdir()] == ["app"]
 
 
-@pytest.mark.parametrize("name", ["app", "../x/y", "acme/app/extra", "Acme/App ", "acme/", "/app", "a b/c"])
+def test_a_name_in_capitals_is_read_in_the_folder_of_its_lower_case(tmp_path):
+    origin = remote_with_work(tmp_path)
+    sites = at_an_atelier(tmp_path, {"acme/app": origin})
+    assert read(sites, "at-3", "Acme/App", tmp_path / "z").branch == "origin/work-7"
+    assert [p.name for p in (tmp_path / "copies").iterdir() if not p.name.startswith(".")] == ["acme"]
+
+
+@pytest.mark.parametrize("name", ["app", "../x/y", "acme/app/extra", "Acme/App x", "acme/", "/app", "a b/c"])
 def test_a_name_that_is_no_owner_slash_name_makes_no_folder(tmp_path, name):
     sites = at_an_atelier(tmp_path, {})
     found = sites.changes("at-12", [("", name, tmp_path / "none", Ref("work-7", prefix=True), Ref())])
