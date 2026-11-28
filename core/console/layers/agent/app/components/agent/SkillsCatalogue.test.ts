@@ -103,7 +103,7 @@ test("a library of several folders folds them, closed, each with its counts; the
     skill("root", "library", { folder: "" }), skill("tdd", "pulled", { folder: "skills/engineering", version: "v1", update: "v2" }),
     skill("lint", "pulled", { folder: "skills/engineering", version: "v1" }), skill("pr", "library", { folder: "skills/misc" }),
   ];
-  const { findAll, find, set } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, available: 4 }] });
+  const { findAll, set } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, available: 4 }] });
   const heads = () => findAll("[data-test=skills-folder] > .fold__bar .fold__head");
   const said = () => heads().map((h) => [h.querySelector(".fold__title")!, h.querySelector(".fold__meta")!].map((e) => e.textContent).join(" "));
   assert.deepEqual(said(), ["engineering 2 skills · 2 tirés · 1 mise à jour", "misc 1 skill"]);
