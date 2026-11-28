@@ -213,10 +213,15 @@ def test_a_missing_base_is_said_with_where_it_was_looked_for_and_no_file(tmp_pat
     assert found.files == () and found.head.name == "card-9" and found.commit and found.answered
 
 
-def test_a_missing_head_by_prefix_says_both_patterns_it_looked_for(tmp_path):
+def test_a_default_head_looked_for_says_the_four_places_in_order(tmp_path):
     clone, _ = a_clone(tmp_path)
     found = branch_changes(clone, CARD)
-    assert found.head.name == "" and found.head.looked == ("refs/heads/card-7", "refs/heads/card-7-*")
+    assert found.head.name == "" and found.head.looked == (
+        "refs/heads/card-7",
+        "refs/heads/card-7-*",
+        "refs/remotes/origin/card-7",
+        "refs/remotes/origin/card-7-*",
+    )
     assert found.base.name == "origin/HEAD" and found.files == () and found.commit == ""  # the base is looked for anyway
 
 
@@ -717,3 +722,32 @@ def test_a_base_found_only_on_the_remote_is_said_remote_with_the_last_fetch(tmp_
     assert found.fetched_at == "1970-01-02T00:00:00Z" and found.base.remote  # origin/HEAD is on the remote too
     g("branch", "epic")
     assert branch_changes(clone, Ref("epic")).head.remote is False  # a local branch is found first
+
+
+def test_a_default_head_pushed_only_is_found_on_origin_by_prefix(tmp_path):
+    clone, g = a_clone(tmp_path)
+    g("checkout", "-q", "-b", "card-7-work")
+    (clone / "a.py").write_text("print(1)\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "work")
+    g("push", "-q", "origin", "card-7-work")
+    g("checkout", "-q", "main")
+    g("branch", "-q", "-D", "card-7-work")  # a copy keeps no local branch: only what was pushed
+    found = branch_changes(clone, CARD)
+    assert found.head.name == "origin/card-7-work" and found.head.remote and [f.path for f in found.files] == ["a.py"]
+    assert found.commit == g("rev-parse", "--short", "origin/card-7-work")
+
+
+def test_a_local_default_head_wins_over_the_one_on_origin(tmp_path, monkeypatch):
+    clone, g = a_clone(tmp_path)
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-11-01T10:00:00Z")
+    g("checkout", "-q", "-b", "card-7")
+    g("commit", "-q", "--allow-empty", "-m", "local")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-11-02T10:00:00Z")  # the remote one is newer, the local one still wins
+    g("checkout", "-q", "-b", "card-7-later", "main")
+    g("commit", "-q", "--allow-empty", "-m", "remote")
+    g("push", "-q", "origin", "card-7-later")
+    g("checkout", "-q", "main")
+    g("branch", "-q", "-D", "card-7-later")
+    found = branch_changes(clone, CARD)
+    assert found.head.name == "card-7" and found.head.remote is False
