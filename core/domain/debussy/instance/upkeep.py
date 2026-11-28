@@ -269,7 +269,7 @@ class Upkeep:
             if a.thread == "talk"
         ]
         boards = [_at_board(c) for c in self._boards.conversations()] if self._boards is not None else []
-        found = [*talks, *boards, *self._own()]
+        found = [*talks, *boards, *self._own_conversations()]
         today = self._clock()
         recent = [c for c in found if not c.assignment.archived or seconds(c.assignment.hand.since, today) < WINDOW_DAYS * 86400]
         names = self._agents.agent_names({c.about for c in recent if c.about})
@@ -550,7 +550,7 @@ class Upkeep:
         steward = self._agents.owned(f"instance:{self._instance.id}").assignment(name=STEWARD)
         return [a.key for a in self._agents.list(owner=steward.key, archived=None, named=False).assignments] if steward is not None else []
 
-    def _own(self) -> list[Conversation]:
+    def _own_conversations(self) -> list[Conversation]:
         """The conversations of the Instance Steward: `about:<agent>` its discussions, any other its subjects (those born before the
         threads too), `commit:<agent>` none."""
         if self._instance is None:
