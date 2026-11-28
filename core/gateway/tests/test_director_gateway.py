@@ -7,7 +7,8 @@ import pytest
 from test_card_gateway import AUTO
 
 from debussy.card import NewCard
-from debussy.kernel.caller import DIRECTOR, director as named
+from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import director as named
 from debussy.kernel.director import Credentials
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings

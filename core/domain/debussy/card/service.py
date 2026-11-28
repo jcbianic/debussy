@@ -569,7 +569,13 @@ class Cards:
                 self._retype(m, mother.id, self._clock(), caller)
             for title, p in zip(titles, pieces, strict=True):
                 new = CardEntry(
-                    title, "", brief=p.brief.strip(), board=m.board, requester=caller, parent=m.id, director=d.born_director(caller, home, m.director)
+                    title,
+                    "",
+                    brief=p.brief.strip(),
+                    board=m.board,
+                    requester=caller,
+                    parent=m.id,
+                    director=d.born_director(caller, home, m.director),
                 )
                 born.append(self._born(new, p.type, caller, text=f"née du découpage de la carte {m.id}"))
             numbers = [c.id for c, _ in born]
@@ -3659,7 +3665,9 @@ class Cards:
     ) -> CardView:
         """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one. Its Director is
         born with it (`d.born_director`)."""
-        c = replace(c, director=d.born_director(caller, self._home_director(caller), None))  # read before the lock: the home reads the sessions
+        c = replace(
+            c, director=d.born_director(caller, self._home_director(caller), None)
+        )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
             c, cycles = self._born(c, type, caller, ask, provisional=provisional, files=files)
         if cycles is not None:
