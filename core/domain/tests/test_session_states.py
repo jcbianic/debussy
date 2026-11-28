@@ -167,7 +167,7 @@ def test_the_reason_changes_with_the_gate_that_holds(world):
 
 
 def test_a_pass_that_changes_nothing_writes_nothing(world):
-    full, first, second = waiting_behind_a_full_house(world)
+    full, _first, _second = waiting_behind_a_full_house(world)
     try:
         full.sessions.sweep()  # the verdict is the one `tell` kept: nothing to write
 
