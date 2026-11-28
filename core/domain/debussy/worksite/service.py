@@ -101,7 +101,7 @@ class Worksites:
                 found = self._copies.of(name) if self._copies is not None and name else None
                 folder = found or self._absent(name)
             reads.append((prefix, branch_changes(folder, head, base)))
-            copied.append((name or "(owner/name)") if remote else "")  # a repository with no name: the message does not show the seat's clone
+            copied.append((name or "(owner/name)") if remote else "")
         return replace(merged(reads), copied=tuple(copied))
 
     def _absent(self, name: str) -> Path:
