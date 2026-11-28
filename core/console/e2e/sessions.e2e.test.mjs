@@ -6148,6 +6148,111 @@ test("Library bar: each view a tab at the same rank; Boards reached by the keybo
   }
 });
 
+/** A source plugged by hand, as `plug` leaves it: its line in library.toml, its copy in the runtime (a repository at a commit) with `files`; returns what undoes it. */
+function handSource(owner, name, files) {
+  const copy = join(tmp, "runtime", "library", "sources", `${owner}--${name}`);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(copy, path)), { recursive: true });
+    writeFileSync(join(copy, path), text);
+  }
+  execFileSync("git", ["init", "-q", copy]);
+  execFileSync("git", ["add", "."], { cwd: copy });
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: copy });
+  appendFileSync(join(instance, "library.toml"), `[[source]]\nsource = "${owner}/${name}"\n`);
+  return () => rmSync(copy, { recursive: true, force: true });
+}
+const skillFile = (name) => `---\nname: ${name}\ndescription: ${name}.\n---\n`;
+
+test("a source filters the eight views: the address, the counts of the tabs, the links, a reload and the back button; a name clicked, a source unplugged, 390 px", EACH, async () => {
+  const undo = [
+    handSource("acme", "templates", { "boards/tailles.toml": '[board]\nname = "Tailles"\n', "skills/relecture/SKILL.md": skillFile("relecture") }),
+    handSource("beta", "kit", { "boards/audit.toml": '[board]\nname = "Audit"\n', "skills/revue/SKILL.md": skillFile("revue"), "skills/revue-bis/SKILL.md": skillFile("revue-bis") }),
+  ];
+  const count = (tab) => page.locator(`[data-test=tab-count-${tab}]`).innerText();
+  const select = page.locator("[data-test=library-source-select]");
+  const settled = async (tab, n) => page.locator(`[data-test=tab-count-${tab}]`).filter({ hasText: new RegExp(`^${n}$`) }).waitFor();
+  try {
+    await page.goto(`${BASE}/library/skills`);
+    await hydrated();
+    await settled("Skills", 3);
+    await settled("Boards", 2);
+    assert.deepEqual(await select.locator("option").allInnerTexts(), ["Toutes les sources", "acme/templates (2)", "beta/kit (3)"]);
+    await select.selectOption("beta/kit");
+    await page.waitForURL((u) => u.pathname === "/library/skills" && u.searchParams.get("source") === "beta/kit");
+    await settled("Skills", 2);
+    await settled("Boards", 1);
+    assert.equal(await page.locator("[data-test=skills-row]").count(), 2, "Skills shows the lines its tab counts");
+    for (const tab of ["Skills", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]) {
+      assert.match(await page.locator(`[data-test=tab-${tab}]`).getAttribute("href"), /\?source=beta%2Fkit$/, `the link of ${tab} keeps the source`);
+    }
+    await page.locator("[data-test=tab-Boards]").click();
+    await page.waitForURL((u) => u.pathname === "/library/boards" && u.searchParams.get("source") === "beta/kit");
+    await page.locator("[data-test=library-board]").first().waitFor();
+    assert.equal(await page.locator("[data-test=library-board]").count(), 1, "Boards shows the line its tab counts");
+    assert.equal(await select.inputValue(), "beta/kit");
+    await page.goBack();   // the choice was a `replace`: back leaves the tab, with the source it had
+    await page.waitForURL((u) => u.pathname === "/library/skills" && u.searchParams.get("source") === "beta/kit");
+    await hydrated();
+    assert.equal(await select.inputValue(), "beta/kit", "the back button keeps the source");
+    await page.goForward();
+    await page.waitForURL((u) => u.pathname === "/library/boards");
+    await page.reload();
+    await hydrated();
+    await settled("Boards", 1);
+    assert.equal(await select.inputValue(), "beta/kit", "a reload keeps the source");
+    await select.selectOption("");
+    await page.waitForURL((u) => !u.searchParams.has("source"));
+    await settled("Boards", 2);
+    // A click on the name of a source in a view filters by it.
+    await page.goto(`${BASE}/library/boards`);
+    await hydrated();
+    await page.locator("[data-test=library-board] [data-test=library-by]", { hasText: "acme/templates" }).click();
+    await page.waitForURL((u) => u.searchParams.get("source") === "acme/templates");
+    await settled("Boards", 1);
+    // 390 px: the selector tires on a line of its own, and the header stays short.
+    await page.setViewportSize({ width: 390, height: 800 });
+    const box = await page.locator(".library-bar__find").boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= 390, "the band stays on the screen");
+    assert.ok((await page.locator(".page-head").boundingBox()).height < 200, "the header stays under 200 px at 390 px");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    // Unplugging the source takes it out of the address, once the sources are read again.
+    await page.locator("[data-test=tab-Sources]").click();
+    await page.waitForURL((u) => u.pathname === "/library/sources" && u.searchParams.get("source") === "acme/templates");
+    await page.locator("[data-test=library-source]").first().waitFor();
+    assert.equal(await page.locator("[data-test=library-source]").count(), 1, "Sources shows the source chosen alone");
+    await page.locator("[data-test=skills-unplug]").click();
+    await page.waitForURL((u) => !u.searchParams.has("source"));
+    assert.equal(await select.inputValue(), "");
+  } finally {
+    writeFileSync(join(instance, "library.toml"), "");
+    for (const u of undo) u();
+  }
+});
+
+test("after Vérifier on Sources, Boards is up to date: a board that came into a source's copy is on its tab, with no reload", EACH, async () => {
+  const undo = handSource("acme", "templates", { "boards/tailles.toml": '[board]\nname = "Tailles"\n' });
+  const copy = join(tmp, "runtime", "library", "sources", "acme--templates");
+  try {
+    await page.goto(`${BASE}/library/boards`);
+    await hydrated();
+    await page.locator("[data-test=tab-count-Boards]").filter({ hasText: /^1$/ }).waitFor();
+    writeFileSync(join(copy, "boards/audit.toml"), '[board]\nname = "Audit"\n');
+    execFileSync("git", ["add", "."], { cwd: copy });
+    execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "audit"], { cwd: copy });
+    await page.locator("[data-test=tab-Sources]").click();
+    await page.waitForURL(/\/library\/sources$/);
+    await page.locator("[data-test=skills-check]").click();
+    await page.locator("[data-test=tab-count-Boards]").filter({ hasText: /^2$/ }).waitFor();   // read again by the layout, told by the act
+    await page.locator("[data-test=tab-Boards]").click();
+    await page.waitForURL(/\/library\/boards$/);
+    await page.locator("[data-test=library-board]").nth(1).waitFor();
+    assert.equal(await page.locator("[data-test=library-board]").count(), 2);
+  } finally {
+    writeFileSync(join(instance, "library.toml"), "");
+    undo();
+  }
+});
+
 test("the Library's skins: a palette and a style pulled from /library/skins are chosen in Appearance and dress <html>; a style that no longer reads is offered no more", EACH, async () => {
   // A source acme/templates, a repository git finds in place of github.com/acme/ (as acme/demo), offering a palette and a style, plugged as the
   // Director does it. The palette gives the colours of Estampe (every token, both modes); the style is Partition's, its corners and its depth changed.
