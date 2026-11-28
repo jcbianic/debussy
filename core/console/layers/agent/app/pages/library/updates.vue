@@ -5,6 +5,9 @@ definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/
 const { t } = useI18n();
 const bar = useLibraryBar();
 const skills = useLibrary(bar.changed);
+const mine = <T extends { name: string; source: string }>(list: T[]) => list.filter((i) => updateMatch(i, bar.filter.value));
+const moved = computed(() => skills.catalogue.value && skills.avatars.value && skills.personas.value
+  ? { skills: mine(skillUpdates(skills.catalogue.value)), avatars: mine(avatarUpdates(skills.avatars.value)), personas: mine(personaUpdates(skills.personas.value)) } : null);
 useHead({ title: () => t("agent.libraryPage.viewUpdates") });
 </script>
 
@@ -13,7 +16,8 @@ useHead({ title: () => t("agent.libraryPage.viewUpdates") });
     <template #title>{{ t("agent.libraryPage.title") }}</template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="skills.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
-    <AgentLibraryUpdates v-if="skills.catalogue.value && skills.avatars.value && skills.personas.value" :skills="skillUpdates(skills.catalogue.value).filter((s) => skillMatch(s, bar.filter.value))" :avatars="avatarUpdates(skills.avatars.value).filter((a) => avatarMatch(a, bar.filter.value))" :personas="personaUpdates(skills.personas.value).filter((p) => personaMatch(p, bar.filter.value))" :agents="skills.agents.value" :filtered="!!bar.filter.value.source" :busy="skills.busy.value"
+    <BaseLibraryEmpty v-if="moved && bar.filtered.value && !moved.skills.length && !moved.avatars.length && !moved.personas.length" v-bind="bar.empty.value" v-on="bar.on" />
+    <AgentLibraryUpdates v-else-if="moved" :skills="moved.skills" :avatars="moved.avatars" :personas="moved.personas" :agents="skills.agents.value" :filtered="!!bar.filter.value.source" :busy="skills.busy.value"
                           @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" @replace-persona="skills.replacePersona" @keep-persona="skills.keepPersona" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>

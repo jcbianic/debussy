@@ -2,7 +2,7 @@
 // plug one, and where the old addresses of the Library and of the page Skills lead; its views are pages (card 214).
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { KindCounts } from "../../../../app/utils/libraryKinds.ts";
-import { libraryFits, libraryMatches, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
+import { libraryFits, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
 import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import type { Schemas } from "../../../../app/utils/gateway.gen.ts";
@@ -83,6 +83,8 @@ export const avatarsTally = (avatars: readonly AvatarView[], q = ""): Tally => t
 export const templatesTally = (templates: readonly TemplateView[], q = ""): Tally => tallyBy(agentsOffered(templates).filter((t) => templateMatch(t, { source: "", q })), (t) => t.source);
 /** What the view Personas holds, by source. */
 export const personasTally = (personas: readonly PersonaView[], q = ""): Tally => tallyBy(personas.filter((p) => personaMatch(p, { source: "", q })), (p) => p.source);
+/** Whether an element with an update (a skill, an avatar, a persona) shows under the filter: its source, and the term in its name alone. */
+export const updateMatch = (i: { name: string; source: string }, filter: LibraryFilter): boolean => libraryFits(filter, i.source, i.name);
 /** What the view Updates holds, by source: the skills, the avatars and the personas whose source moved, those whose name answers the term. */
 export const updatesTally = (skills: readonly { name: string; source: string }[], avatars: readonly { name: string; source: string }[], personas: readonly { name: string; source: string }[], q = ""): Tally =>
-  tallyBy([...skills, ...avatars, ...personas].filter((i) => libraryMatches(q, i.name)), (i) => i.source);
+  tallyBy([...skills, ...avatars, ...personas].filter((i) => updateMatch(i, { source: "", q })), (i) => i.source);

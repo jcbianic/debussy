@@ -7,6 +7,7 @@ definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/
 const { t } = useI18n();
 const bar = useLibraryBar();
 const skills = useLibrary(bar.changed);
+const shown = computed(() => (skills.templates.value ?? []).filter((t) => templateMatch(t, bar.filter.value)));
 const screen = ref<AgentPreview | null>(null);
 const screening = ref(false);
 const see = async (word: string, source: string) => { const shown = await skills.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };
@@ -21,7 +22,8 @@ useHead({ title: () => t("agent.libraryPage.viewAgents") });
     <template #title>{{ t("agent.libraryPage.title") }}</template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="skills.failure.value && !screening" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
-    <AgentLibraryAgents v-if="skills.templates.value" :templates="skills.templates.value.filter((t) => templateMatch(t, bar.filter.value))" :busy="skills.busy.value" @open="see" @source="bar.setSource" />
+    <BaseLibraryEmpty v-if="skills.templates.value && bar.filtered.value && !agentsOffered(shown.value).length" v-bind="bar.empty.value" v-on="bar.on" />
+    <AgentLibraryAgents v-else-if="skills.templates.value" :templates="shown" :busy="skills.busy.value" @open="see" @source="bar.setSource" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
     <AgentTemplateScreen v-model:open="screening" :screen="screen" :pulled="skills.pulledAgent.value" :busy="skills.busy.value" :error="screening ? skills.failure.value : ''" @pull="pullAgent" @avatar="pullFace" @plug="plugFor" />
   </AppPage>

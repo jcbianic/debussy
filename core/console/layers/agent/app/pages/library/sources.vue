@@ -39,7 +39,8 @@ useHead({ title: () => t("agent.libraryPage.viewSources") });
     </template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="skills.failure.value && !plugging" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
-    <AgentLibrarySources v-if="skills.sources.value" :sources="sourceRows" :units="units" :reading="skills.reading.value" :busy="skills.busy.value" @unplug="skills.unplug" @source="bar.setSource" />
+    <BaseLibraryEmpty v-if="skills.sources.value && bar.filtered.value && !sourceRows.length" v-bind="bar.empty.value" v-on="bar.on" />
+    <AgentLibrarySources v-else-if="skills.sources.value" :sources="sourceRows" :units="units" :reading="skills.reading.value" :busy="skills.busy.value" @unplug="skills.unplug" @source="bar.setSource" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>
