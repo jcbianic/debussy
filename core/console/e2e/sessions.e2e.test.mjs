@@ -6171,18 +6171,21 @@ test("Library bar: each view a tab at the same rank; Boards reached by the keybo
   }
 });
 
-/** A source plugged by hand, as `plug` leaves it: its line in library.toml, its copy in the runtime (a repository at a commit) with `files`; returns what undoes it. */
-function handSource(owner, name, files) {
+/** A source plugged by hand, as `plug` leaves it: its line in library.toml, its copy in the runtime (a repository at a commit) with `files`; returns what undoes it.
+ *  With `upstream`, the copy is a clone of a repository of its own, which a check can read again (and where a commit is made to be found). */
+function handSource(owner, name, files, upstream = "") {
   const copy = join(tmp, "runtime", "library", "sources", `${owner}--${name}`);
+  const origin = upstream ? join(upstream, `${owner}--${name}`) : copy;
   for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(copy, path)), { recursive: true });
-    writeFileSync(join(copy, path), text);
+    mkdirSync(dirname(join(origin, path)), { recursive: true });
+    writeFileSync(join(origin, path), text);
   }
-  execFileSync("git", ["init", "-q", copy]);
-  execFileSync("git", ["add", "."], { cwd: copy });
-  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: copy });
+  execFileSync("git", ["init", "-q", "-b", "main", origin]);
+  execFileSync("git", ["add", "."], { cwd: origin });
+  execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: origin });
+  if (upstream) { mkdirSync(dirname(copy), { recursive: true }); execFileSync("git", ["clone", "-q", origin, copy]); }
   appendFileSync(join(instance, "library.toml"), `[[source]]\nsource = "${owner}/${name}"\n`);
-  return () => rmSync(copy, { recursive: true, force: true });
+  return () => { rmSync(copy, { recursive: true, force: true }); rmSync(origin, { recursive: true, force: true }); };
 }
 const skillFile = (name) => `---\nname: ${name}\ndescription: ${name}.\n---\n`;
 
@@ -6191,7 +6194,6 @@ test("a source filters the eight views: the address, the counts of the tabs, the
     handSource("acme", "templates", { "boards/tailles.toml": '[board]\nname = "Tailles"\n', "skills/relecture/SKILL.md": skillFile("relecture") }),
     handSource("beta", "kit", { "boards/audit.toml": '[board]\nname = "Audit"\n', "skills/revue/SKILL.md": skillFile("revue"), "skills/revue-bis/SKILL.md": skillFile("revue-bis") }),
   ];
-  const count = (tab) => page.locator(`[data-test=tab-count-${tab}]`).innerText();
   const select = page.locator("[data-test=library-source-select]");
   const settled = async (tab, n) => page.locator(`[data-test=tab-count-${tab}]`).filter({ hasText: new RegExp(`^${n}$`) }).waitFor();
   try {
@@ -6206,7 +6208,7 @@ test("a source filters the eight views: the address, the counts of the tabs, the
     await settled("Boards", 1);
     assert.equal(await page.locator("[data-test=skills-row]").count(), 2, "Skills shows the lines its tab counts");
     for (const tab of ["Skills", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]) {
-      assert.match(await page.locator(`[data-test=tab-${tab}]`).getAttribute("href"), /\?source=beta%2Fkit$/, `the link of ${tab} keeps the source`);
+      assert.match(await page.locator(`[data-test="tab-${tab}"]`).getAttribute("href"), /\?source=beta%2Fkit$/, `the link of ${tab} keeps the source`);
     }
     await page.locator("[data-test=tab-Boards]").click();
     await page.waitForURL((u) => u.pathname === "/library/boards" && u.searchParams.get("source") === "beta/kit");
@@ -6253,8 +6255,9 @@ test("a source filters the eight views: the address, the counts of the tabs, the
 });
 
 test("after Vérifier on Sources, Boards is up to date: a board that came into a source's copy is on its tab, with no reload", EACH, async () => {
-  const undo = handSource("acme", "templates", { "boards/tailles.toml": '[board]\nname = "Tailles"\n' });
-  const copy = join(tmp, "runtime", "library", "sources", "acme--templates");
+  const upstream = join(tmp, "upstream");
+  const undo = handSource("acme", "templates", { "boards/tailles.toml": '[board]\nname = "Tailles"\n' }, upstream);
+  const copy = join(upstream, "acme--templates");   // where the source moves; the copy in the runtime is read again by the check
   try {
     await page.goto(`${BASE}/library/boards`);
     await hydrated();
