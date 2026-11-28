@@ -106,15 +106,27 @@ test("the way to create a card is offered at the start state only", async () => 
   const wrapper = defineComponent({ render: () => h(Columns, props(), { start: () => h("button", { "data-test": "new" }, "Nouvelle carte") }) });
   const { findAll, find } = await mount(wrapper);
   assert.equal(findAll("[data-test=new]").length, 1);
-  assert.ok(find("[data-test=board-state-todo] [data-test=new]"));
+  assert.ok(find("[data-test=board-column-todo] > [data-test=new]"));
+});
+
+test("the start slot leads the birth column, before the halo of a group", async () => {
+  const columns = withGroups({ todo: [{ parent: 40, here: 1, cards: [inState(40, "todo")] }] }, { todo: [placed(1, "todo")] });
+  const wrapper = defineComponent({ render: () => h(Columns, props({ columns, board: "flux", splits: [SPLIT40] }), { start: () => h("button", { "data-test": "new" }, "Nouvelle carte") }) });
+  const { find, findAll } = await mount(wrapper);
+  const col = find("[data-test=board-column-todo]")!;
+  const kids = [...col.children];
+  const at = (sel: string) => kids.findIndex((k) => k.matches(sel) || k.querySelector(sel) !== null);
+  assert.equal(findAll("[data-test=new]").length, 1);
+  assert.ok(at("[data-test=new]") >= 0 && at("[data-test=new]") < at("[data-test=split-group]"));
+  assert.equal(find("[data-test=board-state-todo] [data-test=new]"), null);
 });
 
 test("it follows the start mark onto another column", async () => {
   const moved = COLUMNS.map((c) => ({ ...c, states: c.states.map((s) => ({ ...s, start: s.state === "review" })) }));
   const wrapper = defineComponent({ render: () => h(Columns, props({ columns: moved }), { start: () => h("button", { "data-test": "new" }) }) });
   const { find } = await mount(wrapper);
-  assert.ok(find("[data-test=board-column-work] [data-test=board-state-review] [data-test=new]"));
-  assert.equal(find("[data-test=board-state-todo] [data-test=new]"), null);
+  assert.ok(find("[data-test=board-column-work] > [data-test=new]"));
+  assert.equal(find("[data-test=board-column-todo] [data-test=new]"), null);
 });
 
 test("the page draws what holds a state's cards back in the head of a column that has one state, in each state's head otherwise", async () => {
