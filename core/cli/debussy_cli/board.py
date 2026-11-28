@@ -110,7 +110,7 @@ from debussy.board import (
     SetPause,
     SetQueueShare,
 )
-from debussy.card import Routines, RoutineState, StateLineView, Stewards, TurnsView
+from debussy.card import RoutineRun, Routines, RoutineState, StateLineView, Stewards, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import Former
@@ -791,7 +791,7 @@ def routines(id: Id = "", as_json: Json = False) -> None:
 def routine_run(id: Id = "", routine: Routine = "", as_json: Json = False) -> None:
     """Open a routine's card now, whatever holds it back (its interval, the quota, the places, the pause)."""
     debussy = wiring.debussy()
-    card = debussy.cards.run_routine(_needed(id), _routine(routine), caller_of(debussy))
+    card = debussy.cards.create(RoutineRun(_needed(id), _routine(routine)), caller_of(debussy))
     output(card, as_json, lambda c: f"opened card {c.id} « {c.title} » of the routine {c.routine}")
 
 

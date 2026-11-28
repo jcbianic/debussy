@@ -326,7 +326,7 @@ def request(
     debussy = wiring.debussy()
     req = NewRequest(text=text, asked_from=asked_from)
     output(
-        debussy.cards.request(req, caller_of(debussy)),
+        debussy.cards.create(req, caller_of(debussy)),
         as_json,
         lambda r: f"requested {r.card.id} « {r.card.title} » on {r.card.board}",
     )
@@ -367,7 +367,7 @@ def arm(
     """Arm a card from an issue of one of its board's groups: its title and text become the card's, which keeps the issue."""
     req = Arm.model_validate({"board": board, "group": group, "issue": issue, "type": type})
     debussy = wiring.debussy()
-    output(debussy.cards.arm(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.issue}")
+    output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.issue}")
 
 
 @app.command()

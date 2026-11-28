@@ -1084,7 +1084,7 @@ neither composed nor prefixed (ADR 0076, amending 0051, D5). French: *`for` (boa
 _Avoid_: Owner (a card's, an assignment's), parent, target
 
 **Request** (*demande d'évolution*, *requête*):
-A card of the instance's own board (`self = true`), born by `Cards.request` from a place (**asked from**): its text is the brief, its
+A card of the instance's own board (`self = true`), born by `Cards.create(NewRequest(…))` from a place (**asked from**): its text is the brief, its
 title provisional, its handler started, its type the board's first; open to the Director and to any session (ADR 0101). In an instance
 with no board `self`, a request is, as before, a card of a post's board, of its only type `requete`, which has no handler: its title is
 what is asked of the post, its brief the detail, its journal what the post notes of it; it goes through *cadrage* (where it is born),

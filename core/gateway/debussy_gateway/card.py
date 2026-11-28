@@ -112,6 +112,7 @@ from debussy.card import (
     Decide,
     Decided,
     FoundCards,
+    Learn,
     NewCard,
     NewRequest,
     Pruned,
@@ -220,11 +221,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/requests", response_model=Requested, status_code=201)
     def request_card(body: NewRequest) -> Requested:
-        return bricks().cards.request(body, DIRECTOR)
+        return bricks().cards.create(body, DIRECTOR)
 
     @r.post("/arm", response_model=CardView, status_code=201)
     def arm_card(body: Arm) -> CardView:
-        return bricks().cards.arm(body, DIRECTOR)
+        return bricks().cards.create(body, DIRECTOR)
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
     def cards_on_board(board: str, query: str = "", agent: str = "") -> CardsOnBoard:
@@ -408,6 +409,6 @@ def learning_router(bricks: Callable[[], Debussy]) -> APIRouter:
     def learn(id: str, body: Learning) -> CardView:
         """A card of the instance's own board, born to make the agent learn from the assignments the body chooses: 404 an unknown agent;
         409 nothing to read, no own board (NO_SELF_BOARD) or one of this agent's learning still open (LEARNING)."""
-        return bricks().cards.learn(id, body, DIRECTOR)
+        return bricks().cards.create(Learn(id, body), DIRECTOR)
 
     return r

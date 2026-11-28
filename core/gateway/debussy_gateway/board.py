@@ -106,7 +106,7 @@ from debussy.board import (
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import AgentWork, CardView, Routines, RoutineState, Stewards
+from debussy.card import AgentWork, CardView, RoutineRun, Routines, RoutineState, Stewards
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Attachment, Told
 
@@ -239,7 +239,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/routines/{routine}/run", response_model=CardView, status_code=201)
     def run_routine(id: str, routine: str) -> CardView:
-        return bricks().cards.run_routine(id, routine, DIRECTOR)
+        return bricks().cards.create(RoutineRun(id, routine), DIRECTOR)
 
     @r.put("/{id}/routines/{routine}", response_model=RoutineState)
     def switch_routine(id: str, routine: str, body: Switch) -> RoutineState:

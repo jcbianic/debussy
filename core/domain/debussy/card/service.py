@@ -1,12 +1,16 @@
 """service: `Cards`, the deep module of the Card brick. Everything else (the ledger, the journal, the assignments a card owns) sits behind
 its verbs:
 
-  create(req, caller)           a new card: its title, brief, board and first state; the journal's first line says who created it;
-                                its board's handler started for it, if the board gives one
-  learn(agent, req, caller)     an agent made to learn: a card of the instance's own board, `learning_brief` its brief, the agent kept on it;
-                                one open per agent (ADR 0042, D8)
-  arm(req, caller)              a new card armed from an issue of one of its board's groups: its title and text the issue's, which
-                                it keeps; an issue arms one card not archived at most
+  create(birth, caller)         a card born, a type per way of being born (`births.py`), each with its own rule and all with one tail:
+                                the card written in one transaction, the journal's first line saying who created it, its board's
+                                handler started for it, if the board gives one:
+                                  NewCard     created by hand: its title, brief, board and first state
+                                  Learn       an agent made to learn: a card of the instance's own board, `learning_brief` its brief,
+                                              the agent kept on it; one open per agent (ADR 0042, D8)
+                                  Arm         armed from an issue of one of its board's groups: its title and text the issue's,
+                                              which it keeps; an issue arms one card not archived at most
+                                  NewRequest  a request for an evolution, a card of the instance's own board (ADR 0101)
+                                  RoutineRun  a routine's card opened now, whatever holds it back: the caller's
   armable(board, group)         the issues of one of a board's groups, read on GitHub now, each with the card armed from it
   deposited(key, type)          the last version of a type of artifact as it was deposited: the text of each file, a link's address (card 55)
   get(key)                      a card, archived or not: its journal, its assignments' sessions and its handler's, its artifacts and
@@ -49,7 +53,6 @@ its verbs:
                                 drawing, its assignments, the cards told and to tell, the next due (card 56); reads no card's activity without a [watch]
   routines(board)               the routines a board declares, each where it is: when it last opened a card and when it is due, and
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
-  run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
   switch(board, id, on, caller) a routine switched off or on again on this machine (the ledger's, never the board's file)
   switch_steward(board, post, on, caller)  a steward's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
                                 told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
@@ -100,9 +103,10 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, Learning, OwnerWork, PostWork
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, link_kind, versions
-from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
+from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, post_of, steward_name
+from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
 from debussy.card import change as ch
@@ -113,6 +117,7 @@ from debussy.card import model as d
 from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
+from debussy.card.births import Learn, RoutineRun
 from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply, clipped, in_order, task_outcome
@@ -137,6 +142,7 @@ from debussy.card.views import (
     BoardLines,
     BoardStats,
     BoardStays,
+    Born,
     Branch,
     Branched,
     CardActivity,
@@ -235,7 +241,7 @@ from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
+from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeNode, check_files, with_files
 from debussy.worksite import Changes, Worksites
 
@@ -393,6 +399,13 @@ class Cards:
             Review: (self._diff_of, self._reviewed),  # read first: the diff of the card's branch, and each comment's place in it
             Answers: (None, self._replied),
         }  # each kind of line `write` takes: what it reads first with the lock released, and its rule in the transaction
+        self._births: dict[type, Callable[[Any, Caller], bi.Newborn]] = {
+            NewCard: bi.plain,
+            Arm: self._armed,
+            Learn: self._learning,
+            NewRequest: self._requested,
+            RoutineRun: self._of_routine,
+        }  # each birth `create` takes: what it reads first with the lock released, and the entry its rule makes of it
         self.servers = Servers(  # the servers of the cards, an interface of its own (ADR 0097): the gateway's alone
             self._lock,
             self._worksite,
@@ -405,79 +418,45 @@ class Cards:
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
-    def create(self, req: NewCard, caller: Caller = DIRECTOR) -> CardView:
-        title = checked_title(req.title)
-        derived = not title
-        if derived and not (title := opening_title(req.brief, at=d.PROVISIONAL_MAX)):
-            raise invalid("TITLE", "une carte se crée avec un titre ou une demande")
-        board = checked_id(req.board) if req.board.strip() else ""
-        state = checked_state(req.state) if req.state.strip() else ""
-        if req.type.strip() and not board:
-            raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
-        check_files([len(f.data) for f in req.files])  # refused before anything is written
-        return self._add(
-            CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller),
-            req.type,
-            caller,
-            req.ask,
-            provisional=derived,
-            files=req.files,
-        )
+    def create[R](self, birth: Born[R], caller: Caller = DIRECTOR) -> R:
+        """A card born, each way of being born a type of its own (`births.py`: `NewCard`, `Arm`, `Learn`, `NewRequest`,
+        `RoutineRun`) and every one the same way: who may ask it (`births.permitted`: a learning is the Director's), what its kind
+        reads first, the lock released, and the entry its rule makes of it (`_births`: it refuses, or hands a `Newborn`); in ONE
+        transaction the card written on its board, of its type, at its birth state, its files kept and its journal opened (`_born`);
+        then, the lock released, its handler started, if its type gives one (`_hand`), and the birth's own answer: the card, and for
+        a request the session of its handler with it."""
+        bi.permitted(birth, caller)
+        card = self._add(self._births[type(birth)](birth, caller), caller)
+        return cast(R, Requested(card=card, session=self._handler_session(card.id)) if isinstance(birth, NewRequest) else card)
 
-    def arm(self, req: Arm, caller: Caller = DIRECTOR) -> CardView:
-        """A card armed from an issue of one of its board's groups, read on GitHub now with the lock released (`_issues`): the
-        issue must be in the group now and arm no other card not archived. Its title (one line, clipped) and its text become the card's,
-        which keeps the issue it comes from; the card is then born as any card of its board, its handler started."""
+    def _armed(self, req: Arm, caller: Caller) -> bi.Newborn:
+        """Read first for a card armed from an issue: its board's group and that group's issues, on GitHub now (`_issues`)."""
         board = checked_id(req.board)
-        source, issues = self._issues(board, req.group, fresh=True)
-        found = next((i for i in issues if i.number == req.issue), None)
-        if found is None:
-            g = source.group
-            raise refused(
-                "NOT_IN_GROUP",
-                f"l'issue #{req.issue} de {source.repository} n'est pas dans le groupe « {g.label} » ({g.criteria}) : fermée, réassignée ?",
-            )
-        ref = d.issue_ref(source.repository, found.number)
-        title = clipped_title(found.title) or ref
-        return self._add(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref), req.type, caller)
+        return bi.armed(req, board, *self._issues(board, req.group, fresh=True), caller)
 
-    def learn(self, agent: str, req: Learning, caller: Caller = DIRECTOR) -> CardView:
-        """The agent `agent` made to learn from the assignments `req` chooses (ADR 0042, D8): a card of the instance's own board
-        (`Boards.own`), at the type it is born in, asked by the Director, its brief `Assignments.learning_brief` (data only), its handler
-        started, the agent kept on it (`learns`) and the card asked from it (`agent:<id>`, as `request` does: ADR 0101). The Director's act alone; refused without a board `self` (NO_SELF_BOARD) and while a
-        card of that agent's learning is open (LEARNING); the refusals of `learning_brief` pass as they are (UNKNOWN, NOTHING)."""
-        if caller.kind != "director":
-            raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
+    def _learning(self, req: Learn, caller: Caller) -> bi.Newborn:
+        """Read first for a learning: the instance's own board (NO_SELF_BOARD), the brief Agent composes from the assignments chosen
+        (its refusals pass as they are: UNKNOWN, NOTHING) and the agent's name. A card of that agent's learning still open is refused
+        in the transaction (LEARNING, `_born`)."""
         board = self._self_board("un apprentissage")
-        brief = self._agents.learning_brief(agent, req)
-        title = clipped_title(f"Apprendre : {self._agents.agent_names([agent])[agent]}")
-        return self._add(
-            CardEntry(title, "", brief=brief, board=board, requester=caller, learns=agent, asked_from=f"agent:{agent}"), "", caller
-        )
+        brief = self._agents.learning_brief(req.agent, req.learning)
+        return bi.learning(req, board, brief, self._agents.agent_names([req.agent])[req.agent], caller)
 
-    def request(self, req: NewRequest, caller: Caller = DIRECTOR) -> Requested:
-        """A request for an evolution (ADR 0101): a card of the instance's own board (`Boards.own`), at the type it is born in, its text
-        its brief (its title provisional, from the text), its files kept, where it was asked from kept on it and in the line `created` of
-        its journal, its handler started. Open to any caller (creating a card is free, ADR 0047, D4)."""
-        brief = req.text.strip()
-        if not brief:
-            raise invalid("TEXT", "une demande d'évolution se dit en quelques mots : son texte est vide")
-        kind, ref = d.asked_from(req.asked_from)
+    def _requested(self, req: NewRequest, caller: Caller) -> bi.Newborn:
+        """Read first for a request for an evolution: the instance's own board (NO_SELF_BOARD), and that the place it is asked from
+        exists (ORIGIN)."""
+        kind, ref = bi.origin(req)
         board = self._self_board("une demande d'évolution")
         self._origin_exists(kind, ref, req.asked_from)
-        card = self._add(
-            CardEntry(
-                opening_title(brief, at=d.PROVISIONAL_MAX), "", brief=brief, board=board, requester=caller, asked_from=req.asked_from
-            ),
-            "",
-            caller,
-            provisional=True,
-            files=req.files,
-        )
-        return Requested(card=card, session=self._handler_session(card.id))
+        return bi.requested(req, board, caller)
+
+    def _of_routine(self, req: RoutineRun, caller: Caller) -> bi.Newborn:
+        """Read first for a routine's card opened now: the routine its board declares under that id (ROUTINE)."""
+        board = checked_id(req.board)
+        return bi.of_routine(board, self._declared(self._boards.rules(board), req.routine), caller)
 
     def _self_board(self, what: str) -> str:
-        """The instance's own board, or refused (NO_SELF_BOARD) when it has none: what `learn` and `request` share."""
+        """The instance's own board, or refused (NO_SELF_BOARD) when it has none: what a learning and a request share."""
         if not (board := self._boards.own()):
             raise refused(
                 "NO_SELF_BOARD",
@@ -2648,13 +2627,6 @@ class Cards:
             board, keeper.name, reason, d.relief_text(board, keeper.name, cards, self._board_names([board])[board]), caller
         )
 
-    def run_routine(self, board: str, id: str, caller: Caller = DIRECTOR) -> CardView:
-        """The routine's card opened now, written as the caller's (the Director's by default): nothing holds it back, neither its
-        interval, its card in flight, the quota, the places, the switch nor the pause (a card born in the pause waits for it to end).
-        The interval counts from it."""
-        board = checked_id(board)
-        return self._open(board, self._declared(self._boards.rules(board), id), caller)
-
     def switch(self, board: str, id: str, on: bool, caller: Caller = DIRECTOR) -> RoutineState:
         """The routine switched on or off on this machine: off, the pass opens none of its cards (the Director may still run it). The
         board's file is not touched: a change of interval is a decision of design, this is for stopping one for a while."""
@@ -3352,18 +3324,11 @@ class Cards:
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
 
-    def _add(
-        self,
-        c: CardEntry,
-        type: str,
-        caller: Caller,
-        ask: Ask | None = None,
-        provisional: bool = False,
-        files: Sequence[Attachment] = (),
-    ) -> CardView:
-        """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one."""
+    def _add(self, new: bi.Newborn, caller: Caller) -> CardView:
+        """`new` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one: the tail
+        every birth shares, `create`'s and the pass's (a routine's card it opens by itself)."""
         with self._lock, self._store.transaction():
-            c, cycles = self._born(c, type, caller, ask, provisional=provisional, files=files)
+            c, cycles = self._born(new.entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files)
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
         return self._card(c, self._names([caller]))
@@ -3419,8 +3384,8 @@ class Cards:
         return r
 
     def _open(self, board: str, r: RoutineView, caller: Caller) -> CardView:
-        """A routine's card, born as any card of its board, of the routine's type, title and brief."""
-        return self._add(CardEntry(r.title, "", brief=r.brief, board=board, requester=caller, routine=r.id), r.type, caller)
+        """A routine's card, born as any card of its board, of the routine's type, title and brief: what the pass opens."""
+        return self._add(bi.of_routine(board, r, caller), caller)
 
     def _hand(self, c: CardEntry, rules: Rules, cycles: Cycles, caller: Caller) -> None:
         """The handler of a new card born, an agent the card owns, if its board's rules give one, and its first session started on

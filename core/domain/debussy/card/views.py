@@ -44,6 +44,12 @@ class Writes[R]:
     read (`write(key, Decide(…))` answers a `Decided`), and the list the ownership rule's test walks."""
 
 
+class Born[R]:
+    """The birth of a card `Cards.create` is asked, and what it answers with (`R`). Each way of being born is a request of its own
+    (`NewCard`, `Arm`, `NewRequest`; `births.Learn`, `births.RoutineRun`) and says so by deriving from this. A mark the types read, as
+    `Writes` is, and apart from it: a birth is free to any caller, a line is its own card's (the ownership rule's test walks `Writes`)."""
+
+
 class Ask(BaseModel, Writes["Written"]):
     """What the Director asks for a step of a card, artifacts each required (the board keeps the card out of the step until they are
     deposited after the demand) or optional (asked and shown, never in the way): the step it aims at (`to`, a state ahead of the card
@@ -54,7 +60,7 @@ class Ask(BaseModel, Writes["Written"]):
     optional: list[str] = []
 
 
-class NewCard(BaseModel):
+class NewCard(BaseModel, Born["CardView"]):
     """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
     no board, its state may be given (a word), or left for later, and it has no type."""
 
@@ -67,7 +73,7 @@ class NewCard(BaseModel):
     files: list[Attachment] = []  # kept with the brief and told to its handler at their paths (ADR 0080); Session's bounds, per text
 
 
-class NewRequest(BaseModel):
+class NewRequest(BaseModel, Born["Requested"]):
     """A request for an evolution (ADR 0101): its text, which becomes the brief of a card of the instance's own board, the files kept with
     it, and where it was asked from, a key: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`."""
 
@@ -91,7 +97,7 @@ class Split(BaseModel):
     cards: list[SubCard]
 
 
-class Arm(BaseModel):
+class Arm(BaseModel, Born["CardView"]):
     """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
     repository, and its card type (default: the board's first)."""
 

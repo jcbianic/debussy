@@ -21,6 +21,7 @@ from debussy.card import (
     Progress,
     Review,
     ReviewComment,
+    RoutineRun,
     Write,
 )
 from debussy.card.model import own_card
@@ -301,7 +302,9 @@ def test_an_handler_creates_a_card_arms_and_runs_routines_without_being_held_to_
     mine = session_of(two, 1)
     made = two.cards.create(NewCard(title="Fille", board="auto"), mine)
     assert made.requester == mine.ref
-    assert refusal(lambda: two.cards.run_routine("auto", "nope", mine)).kind == Kind.NOT_FOUND  # an unknown routine, not a stranger's card
+    assert (
+        refusal(lambda: two.cards.create(RoutineRun("auto", "nope"), mine)).kind == Kind.NOT_FOUND
+    )  # an unknown routine, not a stranger's card
     assert refusal(lambda: two.cards.switch("auto", "nope", True, mine)).kind == Kind.NOT_FOUND
 
 

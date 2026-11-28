@@ -5,7 +5,7 @@ the interface, on an in-memory ledger and a clock a test sets (`world.at`)."""
 import pytest
 
 from debussy.board import SetCapacity, SetPause
-from debussy.card import Change, NewCard
+from debussy.card import Change, NewCard, RoutineRun
 from debussy.card.store import CardStore
 from debussy.kernel.errors import DomainError, Kind, refused
 from debussy.kernel.sqlite import Ledger
@@ -194,7 +194,7 @@ def test_the_director_runs_a_routine_now_whatever_holds_it_back_and_is_the_autho
     hyg.quota = "bad"
     hyg.paused = True
     hyg.cards.switch("hyg", "architecture", False)
-    card = hyg.cards.run_routine("hyg", "architecture")
+    card = hyg.cards.create(RoutineRun("hyg", "architecture"))
     assert (card.id, card.routine, card.requester) == (first + 1, "architecture", "director")
     journal = hyg.cards.get(str(card.id)).journal[0]
     assert (journal.actor, journal.text) == ("director", "née de la routine architecture")
@@ -203,7 +203,7 @@ def test_the_director_runs_a_routine_now_whatever_holds_it_back_and_is_the_autho
 
 def test_running_a_routine_that_is_not_declared_is_refused(hyg):
     with pytest.raises(DomainError) as e:
-        hyg.cards.run_routine("hyg", "nowhere")
+        hyg.cards.create(RoutineRun("hyg", "nowhere"))
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "ROUTINE")
     with pytest.raises(DomainError) as e:
         hyg.cards.switch("hyg", "nowhere", False)

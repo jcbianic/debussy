@@ -68,7 +68,7 @@ def test_a_group_offers_its_issues_each_with_the_card_armed_from_it(armed):
         ("acme/produit#12", "Le tableau", None),
         ("acme/produit#7", "Une autre", None),
     ]
-    armed.cards.arm(Arm(board="p", issue=12))
+    armed.cards.create(Arm(board="p", issue=12))
     assert [(x.issue.number, x.card) for x in armed.cards.armable("p").issues] == [(12, 1), (7, None)]
     assert armed.cards.armable("p", "v5").group.milestone == "v5" and armed.github_asked[-1][1].id == "v5"
     assert armed.lock_free()
@@ -79,7 +79,7 @@ def test_the_issues_are_asked_anew_only_when_asked_and_when_arming(armed):
     assert armed.fresh_asked == []
     armed.cards.armable("p", fresh=True)
     assert armed.fresh_asked == ["acme/produit"]
-    armed.cards.arm(Arm(board="p", issue=12))
+    armed.cards.create(Arm(board="p", issue=12))
     assert armed.fresh_asked == ["acme/produit"] * 2
 
 
@@ -94,7 +94,7 @@ def test_wire_keeps_what_gh_says_a_minute_and_arming_reads_it_anew(armed, tmp_pa
     cards.armable("p")
     cards.armable("p")
     assert calls() == 1
-    cards.arm(Arm(board="p", issue=1))
+    cards.create(Arm(board="p", issue=1))
     assert calls() == 2
 
 
@@ -128,14 +128,14 @@ def test_wire_reads_github_with_the_gh_debussy_gh_names(armed, tmp_path):
 
 
 def test_an_issue_arms_a_card_on_its_board_with_its_title_and_text_and_the_card_keeps_it(armed):
-    c = armed.cards.arm(Arm(board="p", group="backlog", issue=12))
+    c = armed.cards.create(Arm(board="p", group="backlog", issue=12))
     assert (c.id, c.board, c.state, c.type, c.title, c.brief) == (1, "p", "framing", "idea", "Le tableau", "Une page qui liste les cartes.")
     assert (c.issue, c.issue_url, c.requester) == ("acme/produit#12", "https://github.com/acme/produit/issues/12", "director")
     d = armed.cards.get("1")
     assert d.card.issue == "acme/produit#12" and [(e.kind, e.text) for e in d.journal] == [("created", "Le tableau"), ("state", "framing")]
     assert armed.cards.list(board="p").cards[0].issue == "acme/produit#12"
     assert armed.cards.on_board("p").columns[0].states[0].cards[0].card.issue_url.endswith("/issues/12")
-    fix = armed.cards.arm(Arm(board="p", issue=7, type="fix"), Caller("session", "id-0001"))
+    fix = armed.cards.create(Arm(board="p", issue=7, type="fix"), Caller("session", "id-0001"))
     assert (fix.type, fix.brief, fix.requester) == ("fix", "", "id-0001")
 
 
@@ -159,7 +159,7 @@ def test_a_group_of_a_connected_repository_arms_a_card_of_that_repository(world)
     found = world.cards.armable("p", "back")
     assert (found.repository, [i.issue.ref for i in found.issues]) == ("acme/api", ["acme/api#3"])
     assert world.github_asked[-1][0] == "acme/api"
-    c = world.cards.arm(Arm(board="p", group="back", issue=3))
+    c = world.cards.create(Arm(board="p", group="back", issue=3))
     assert (c.issue, c.issue_url, c.title) == ("acme/api#3", "https://github.com/acme/api/issues/3", "Une route")
     assert world.cards.armable("p", "back").issues[0].card == c.id
 
@@ -169,7 +169,7 @@ def test_a_group_without_a_repository_reads_the_default_one(world):
     world.boards.group("p", GroupIssues(id="front", assignee=""))
     world.on_github["acme/app"] = [AUTRE]
     assert world.cards.armable("p", "front").repository == "acme/app"
-    assert world.cards.arm(Arm(board="p", group="front", issue=7)).issue == "acme/app#7"
+    assert world.cards.create(Arm(board="p", group="front", issue=7)).issue == "acme/app#7"
 
 
 def test_a_group_whose_repository_left_the_file_arms_nothing(world):
@@ -178,28 +178,28 @@ def test_a_group_whose_repository_left_the_file_arms_nothing(world):
     world.define("p", PRODUIT)  # no repository declared any more: the Product
     world.github_asked.clear()
     assert (refusal(lambda: world.cards.armable("p", "back")).kind, world.github_asked) == (Kind.REFUSED, [])
-    assert refusal(lambda: world.cards.arm(Arm(board="p", group="back", issue=3))).kind is Kind.REFUSED
+    assert refusal(lambda: world.cards.create(Arm(board="p", group="back", issue=3))).kind is Kind.REFUSED
     assert world.cards.list(board="p").total == 0
 
 
 def test_a_long_title_is_cut_to_one_line_and_an_empty_one_is_the_issues_reference(armed):
     armed.on_github["acme/produit"] = [Issue(3, "Un titre\nsur deux lignes " + "x" * 200), Issue(4, "")]
-    long = armed.cards.arm(Arm(board="p", issue=3)).title
+    long = armed.cards.create(Arm(board="p", issue=3)).title
     assert long.startswith("Un titre sur deux lignes x") and long.endswith("x…") and len(long) == TITLE_MAX
-    assert armed.cards.arm(Arm(board="p", issue=4)).title == "acme/produit#4"
+    assert armed.cards.create(Arm(board="p", issue=4)).title == "acme/produit#4"
 
 
 def test_an_issue_arms_one_card_not_archived_at_most(armed):
-    armed.cards.arm(Arm(board="p", issue=12))
-    e = refusal(lambda: armed.cards.arm(Arm(board="p", group="v5", issue=12)))  # from another group, the same issue
+    armed.cards.create(Arm(board="p", issue=12))
+    e = refusal(lambda: armed.cards.create(Arm(board="p", group="v5", issue=12)))  # from another group, the same issue
     assert (e.kind, e.code, e.why) == (Kind.REFUSED, "ARMED", "l'issue acme/produit#12 a déjà sa carte : 1")
     armed.cards.set("1", Change.archived(reason="en double"), DIRECTOR)
     assert armed.cards.armable("p").issues[0].card is None  # its card archived: it may be armed again
-    assert armed.cards.arm(Arm(board="p", issue=12)).id == 2
+    assert armed.cards.create(Arm(board="p", issue=12)).id == 2
 
 
 def test_an_issue_the_group_does_not_offer_now_is_refused(armed):
-    e = refusal(lambda: armed.cards.arm(Arm(board="p", issue=99)))
+    e = refusal(lambda: armed.cards.create(Arm(board="p", issue=99)))
     assert (e.kind, e.code) == (Kind.REFUSED, "NOT_IN_GROUP")
     assert (
         e.why
@@ -210,17 +210,17 @@ def test_an_issue_the_group_does_not_offer_now_is_refused(armed):
 
 def test_arming_is_refused_on_a_board_without_that_group_unknown_or_when_github_refuses(armed):
     armed.add_board("bare", "todo")
-    assert refusal(lambda: armed.cards.arm(Arm(board="bare", issue=12))).code == "GROUP"
-    assert refusal(lambda: armed.cards.arm(Arm(board="p", group="nope", issue=12))).code == "GROUP"
+    assert refusal(lambda: armed.cards.create(Arm(board="bare", issue=12))).code == "GROUP"
+    assert refusal(lambda: armed.cards.create(Arm(board="p", group="nope", issue=12))).code == "GROUP"
     assert refusal(lambda: armed.cards.armable("p", "nope")).kind == Kind.INVALID
-    assert (refusal(lambda: armed.cards.arm(Arm(board="zz", issue=12))).kind, refusal(lambda: armed.cards.armable("zz")).code) == (
+    assert (refusal(lambda: armed.cards.create(Arm(board="zz", issue=12))).kind, refusal(lambda: armed.cards.armable("zz")).code) == (
         Kind.NOT_FOUND,
         "UNKNOWN",
     )
-    assert refusal(lambda: armed.cards.arm(Arm(board="Pas un id", issue=12))).code == "ID"
-    assert refusal(lambda: armed.cards.arm(Arm(board="p", issue=12, type="nope"))).code == "TYPE"
+    assert refusal(lambda: armed.cards.create(Arm(board="Pas un id", issue=12))).code == "ID"
+    assert refusal(lambda: armed.cards.create(Arm(board="p", issue=12, type="nope"))).code == "TYPE"
     armed.github_down = "gh auth login"
-    assert refusal(lambda: armed.cards.arm(Arm(board="p", issue=12))).code == "GITHUB"
+    assert refusal(lambda: armed.cards.create(Arm(board="p", issue=12))).code == "GITHUB"
     assert armed.cards.list().total == 0
 
 
@@ -232,7 +232,7 @@ def test_an_arming_request_names_a_board_and_an_issue_number():
 
 
 def test_the_handler_of_an_armed_card_is_told_the_issue_it_comes_from(armed):
-    armed.cards.arm(Arm(board="p", issue=12))
+    armed.cards.create(Arm(board="p", issue=12))
     o = armed.cards.get("1").handler
     assert o is not None and o.role == HANDLER_ROLE
     first = armed.sessions.get(o.name).messages[0].body
