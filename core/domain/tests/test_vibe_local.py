@@ -34,7 +34,9 @@ def runner(tmp_path, *, key=True, vibe="vibe") -> VibeLocal:
 
 
 def launch(tmp_path, kit=None, **kw) -> Launch:
-    return Launch(session="s-1", run="r-1", prompt="go", cwd=str(tmp_path), model="sonnet", harness="vibe", kit=kit, **kw)
+    return Launch(
+        session="s-1", run="r-1", prompt="go", cwd="local:" + str(tmp_path).lstrip("/"), model="sonnet", harness="vibe", kit=kit, **kw
+    )
 
 
 def words(tmp_path, kit=None, resume=False, **kw) -> list[str]:
@@ -270,7 +272,7 @@ def test_a_run_is_launched_observed_and_resumed_on_a_stand_in_vibe(tmp_path, mon
     assert seen["prompt"] == "go" and seen["home"] == str(tmp_path / "vibe-home") and seen["key"] is False
     assert seen["debussy"] == str(tmp_path / "data" / "bin" / "debussy")  # `command -v debussy` in the agent's bash: the runtime's launcher
     assert "--resume" not in seen["argv"]
-    again = Launch(session="s-1", run="r-2", prompt="encore", cwd=str(tmp_path), model="sonnet", harness="vibe")
+    again = Launch(session="s-1", run="r-2", prompt="encore", cwd="local:" + str(tmp_path).lstrip("/"), model="sonnet", harness="vibe")
     second = r.send(NATIVE, again)
     ev2 = _wait(r, Ref("r-2", second.pid, "s-1", None, "vibe", NATIVE))
     assert json.loads((tmp_path / "logs" / "r-2.out" / "seen.json").read_text())["argv"].count("--resume") == 1

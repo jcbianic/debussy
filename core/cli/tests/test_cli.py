@@ -778,7 +778,7 @@ def test_list_pages_searches_and_says_how_many_there_are(cli, spawn):
         spawn(name=n, cwd=f"/work/{n}")
     out = cli("session", "list", "--limit", "2", "--offset", "1").output
     assert "c " in out and "b " in out and " a " not in out and "showing 2 of 4" in out
-    assert "d " in cli("session", "list", "--query", "/work/d").output
+    assert "d " in cli("session", "list", "--query", "work/d").output
     assert json.loads(cli("session", "list", "--limit", "1", "--json").output)["total"] == 4
     assert cli("session", "list", "--status", "ongoing").exit_code == 0
     assert cli("session", "list", "--offset", "-1").exit_code == 2

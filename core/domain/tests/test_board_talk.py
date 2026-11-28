@@ -53,7 +53,7 @@ def test_a_conversation_belongs_to_the_board_works_where_its_cards_do_and_is_tit
         board.boards.workdir("b"),
         "Vivaldi · Deux",
     )
-    assert board.agent.launches[-1][0].cwd == board.boards.workdir("b")
+    assert board.agent.launches[-1][0].cwd == "local:" + str(board.boards.workdir("b")).lstrip("/")
     board.boards.talk("b", "dev", "Encore", DIRECTOR)
     board.boards.talk("b", "dev", "Autre sujet", DIRECTOR, new=True)
     assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["talk-b-dev.2", "talk-b-dev"]
