@@ -1294,7 +1294,7 @@ test("a wide zone opens at 100 %, a small one at the zoom that makes it about 70
   assert.equal(cardZoneZoom({ x: 0.5, y: 0.5, w: 0, h: 0 }, zooms), 200, "a point is taken as a quarter of the image");
 });
 
-const SOURCE = { repository: "app", clone: "/c/app", head: "card-7", base: "origin/HEAD", source: "default" as const, missing: "" as const, missing_from: "" as const, looked: [], files: 0, added: 0, removed: 0 };
+const SOURCE = { repository: "app", clone: "/c/app", head: "card-7", base: "origin/HEAD", source: "default" as const, missing: "" as const, missing_from: "" as const, looked: [], files: 0, added: 0, removed: 0, fetched_at: "", pull: 0, pull_state: "", pull_url: "", stale: false };
 
 test("the diff's warning counts the repositories without a base or a clone, never one without a head", () => {
   assert.equal(cardDiffWarned([]), 0);

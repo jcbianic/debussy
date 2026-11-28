@@ -23,7 +23,7 @@ export function pageWindow(page: number, pages: number): (number | "…")[] {
 export const PAGE_SIZES = [25, 50, 100] as const;
 export const PAGE_SIZE = 50;
 
-type Query = Record<string, string | string[] | null | undefined>;
+type Query = Record<string, string | null | (string | null)[] | undefined>;
 const first = (v: Query[string]) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 /** The page and size a route's query asks for, under `prefix`: a page that is not an integer ≥ 1 is 1, a size out of the list is 50. */

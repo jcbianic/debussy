@@ -1336,7 +1336,7 @@ class Cards:
         return Reviewed(count=len(found), told=told, why=why)
 
     def branch(self, key: str, req: Branch, caller: Caller = DIRECTOR) -> Branched:
-        """The card declares the head and the base its diff is read on in one repository (ADR 0099): a line `branch` of its journal, the
+        """The card declares the head and the base its diff is read on in one repository (ADR 0102): a line `branch` of its journal, the
         last of a repository winning whole (no base: the default one). Names are exact branch names, checked as names only; a head that is
         not pushed yet is no refusal. The answer says how the repository is read now, git asked with the lock released."""
         self._own(key, caller)

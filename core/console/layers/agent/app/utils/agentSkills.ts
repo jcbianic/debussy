@@ -33,8 +33,8 @@ export interface AgentSkill {
 export const skillUncallable = (u: Pick<SkillUsage, "uncallable">, { t }: Tongue): string =>
   u.uncallable === "no_tool" ? t("agent.skill.noTool") : u.uncallable === "human_only" ? t("agent.skill.humanOnly") : "";
 
-/** The catalogue and the usage merged, one card per name, sorted by name: the catalogue line says whether a skill is held, never `in_catalogue`. */
-export function agentSkillCards(catalogue: readonly LibrarySkill[], usage: readonly SkillUsage[]): AgentSkill[] {
+/** The catalogue and the usage merged, one tile per name, sorted by name: the catalogue line says whether a skill is held, never `in_catalogue`. */
+export function agentSkillTiles(catalogue: readonly LibrarySkill[], usage: readonly SkillUsage[]): AgentSkill[] {
   const lines = new Map(catalogue.map((s) => [s.name, s]));
   const uses = new Map(usage.map((u) => [u.name, u]));
   const folders = new Map<string, Set<string>>();
@@ -57,18 +57,18 @@ const matches = (c: AgentSkill, text: string): boolean => {
 };
 const fromSource = (c: AgentSkill, source: string): boolean => source === "all" || c.skill?.source === source;
 
-/** The cards in two groups, those installed then those to install, narrowed by a word of the name or description and by a source:
- *  `"all"`, `"skills/"` (the instance's) or a library. A card no source holds passes with `"all"` alone. */
-export const agentSkillGroups = (cards: readonly AgentSkill[], text = "", source = "all"): { installed: AgentSkill[]; available: AgentSkill[] } => {
-  const kept = cards.filter((c) => matches(c, text) && fromSource(c, source));
+/** The tiles in two groups, those installed then those to install, narrowed by a word of the name or description and by a source:
+ *  `"all"`, `"skills/"` (the instance's) or a library. A tile no source holds passes with `"all"` alone. */
+export const agentSkillGroups = (tiles: readonly AgentSkill[], text = "", source = "all"): { installed: AgentSkill[]; available: AgentSkill[] } => {
+  const kept = tiles.filter((c) => matches(c, text) && fromSource(c, source));
   return { installed: kept.filter((c) => c.installed), available: kept.filter((c) => !c.installed) };
 };
 
 /** The options of the source filter: all, the instance's (always there), then each library the catalogue holds, by name; each counts the
- *  cards the search leaves. */
-export function agentSkillSources(cards: readonly AgentSkill[], text: string): { id: string; label: string; count: number }[] {
-  const libraries = [...new Set(cards.flatMap((c) => (c.skill && c.skill.source !== OWN ? [c.skill.source] : [])))].sort((a, b) => a.localeCompare(b));
-  const found = cards.filter((c) => matches(c, text));
+ *  tiles the search leaves. */
+export function agentSkillSources(tiles: readonly AgentSkill[], text: string): { id: string; label: string; count: number }[] {
+  const libraries = [...new Set(tiles.flatMap((c) => (c.skill && c.skill.source !== OWN ? [c.skill.source] : [])))].sort((a, b) => a.localeCompare(b));
+  const found = tiles.filter((c) => matches(c, text));
   return [{ id: "all", label: "", count: found.length }, { id: OWN, label: "", count: found.filter((c) => c.skill?.source === OWN).length },
     ...libraries.map((id) => ({ id, label: id, count: found.filter((c) => c.skill?.source === id).length }))];
 }

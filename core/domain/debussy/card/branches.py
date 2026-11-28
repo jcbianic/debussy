@@ -1,4 +1,4 @@
-"""branches: on what the diff of a card is read, repository by repository, pure (ADR 0099). The one place that says which head and which
+"""branches: on what the diff of a card is read, repository by repository, pure (ADR 0102). The one place that says which head and which
 base a clone is asked for, and what a read that found less than that says.
 
     pulls_of(urls, repositories)  the pull request each repository is tied to, from the addresses deposited (the last wins)

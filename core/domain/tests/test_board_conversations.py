@@ -52,7 +52,9 @@ def test_a_closed_conversation_is_given_too_with_its_hand_closed(world):
 
 
 def test_a_board_of_post_and_the_instance_s_own_board_have_none(world):
+    world.boards.sync()
+    post = world.post_of()  # made before the instance has an own board: none is made once it has one (ADR 0101)
     world.define("own", team("Soi").replace("[board]\n", "[board]\nself = true\n"))
     steward(world, "own")
-    steward(world, world.post_of())
+    steward(world, post)
     assert world.boards.conversations() == []

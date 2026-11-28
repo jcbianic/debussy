@@ -150,10 +150,10 @@ test("what was sent is shown, not editable: the mark on the pill and a line, the
   v.conform = 0;
   v.adjust = 1;
   v.proofs[0]!.mark = "adjust";
-  v.proofs[0]!.before!.comments = [{ id: 1, text: "Vu.", mark: "conform", at: "2026-11-09T09:00:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "" }];
+  v.proofs[0]!.before!.comments = [{ id: 1, text: "Vu.", mark: "conform", at: "2026-11-09T09:00:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "", zone: null }];
   v.proofs[0]!.after!.comments = [
-    { id: 2, text: "Le bandeau déborde.", mark: "adjust", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "" },
-    { id: 3, text: "Sans avis.", mark: null, at: "2026-11-09T10:30:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "" },
+    { id: 2, text: "Le bandeau déborde.", mark: "adjust", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "", zone: null },
+    { id: 3, text: "Sans avis.", mark: null, at: "2026-11-09T10:30:00Z", actor: "director", actor_name: "director", line: 0, end_line: 0, anchor: "", zone: null },
   ];
   const { find, findAll } = await mount(Captures, { ...props, shelf });
   assert.match(find("[data-test=card-marked]")!.textContent!, /Marquée à ajuster à ce commit/);

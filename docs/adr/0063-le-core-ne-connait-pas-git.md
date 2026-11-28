@@ -45,7 +45,7 @@ commande `gh` ou le `.git` d'un arbre. `test_the_core_runs_git_only_in_its_modul
   console, à la demande ; aucun agent n'est là pour la faire.
 - **Le diff de la branche d'une carte** (`branch_diff`, `head`, `branch.py` ; `parse_diff`, `locate`, `patch.py`) : la console le
   lit en direct, et la revue (ADR 0053) vérifie chaque ligne commentée contre le diff d'à présent. Un dépôt du diff par l'agent serait
-  périmé dès le commit suivant. Card garde son nom de branche (`card-<n>`, `model.branch`) ; le module ne connaît qu'un nom. *Amendé par l'ADR 0099 : le module ne connaît que les refs qu'on lui nomme (`Ref`) ; Card garde les noms : le défaut, ce qu'elle a déclaré, ce que dit la PR (`gh pr view` lit aussi `headRefName` et `baseRefName`, dans le même appel et le même cache).*
+  périmé dès le commit suivant. Card garde son nom de branche (`card-<n>`, `model.branch`) ; le module ne connaît qu'un nom. *Amendé par l'ADR 0102 : le module ne connaît que les refs qu'on lui nomme (`Ref`) ; Card garde les noms : le défaut, ce qu'elle a déclaré, ce que dit la PR (`gh pr view` lit aussi `headRefName` et `baseRefName`, dans le même appel et le même cache).*
 - **Les versions de Debussy** (`tags`, `run`, `PULL`, `repository.py`) : Debussy se met à jour lui-même ; ce n'est pas le travail
   d'un agent. L'instance ne fait plus que comparer des versions.
 - **La racine de l'arbre de `debussy test`** (`root`) : un regard sur les dossiers, sans processus.

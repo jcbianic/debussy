@@ -1137,7 +1137,7 @@ _Avoid_: Script, task, preset
 A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0056): an **id** (a word, unique in the board),
 its `owner/name`, a **role** (what is found in it, one line, for the agents) and whether it is the board's default one. The **default
 repository** is the one a board's cards move forward first and the one meant when none is named: exactly one when the file declares
-any, else the instance's **Product**. The others are its **connected repositories**: a card's handler is told where each one's clone is, and its diff reads, in each clone that is there, the card's **head** and **base**, resolved per repository (declared > pull request > default `card-<n>` against the remote's default branch; ADR 0099). The former `[board] repository = "owner/name"` is
+any, else the instance's **Product**. The others are its **connected repositories**: a card's handler is told where each one's clone is, and its diff reads, in each clone that is there, the card's **head** and **base**, resolved per repository (declared > pull request > default `card-<n>` against the remote's default branch; ADR 0102). The former `[board] repository = "owner/name"` is
 read as the default repository alone, and said to be migrated. French: *dépôt*, *dépôt par défaut*, *dépôt connecté*.
 _Avoid_: Project, module (a repository of the instance's Product is not a repository of a board's), source
 

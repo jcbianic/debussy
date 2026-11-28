@@ -51,7 +51,7 @@ une carte qui touche deux dépôts a une branche dans chacun. Un board à un dé
 le clone du dépôt par défaut (le dépôt de l'instance tant qu'il n'a pas de clone, comme avant) puis dans chaque clone présent d'un dépôt connecté, dont
 les fichiers sont nommés `<id>/<chemin>` ; un dépôt connecté sans clone n'est pas remplacé par celui de l'instance. *Amendé par
 l'ADR 0075, D4 : le worktree d'une carte est dans son dossier de travail, un par dépôt, plus dans le clone ; sa branche, elle, reste
-dans le clone, où se lit le diff.* *Amendé par l'ADR 0099 : une carte touche les dépôts où sa tête existe (déclarée, lue dans la PR, ou `card-<n>`) ; le brief le dit, et le `repositories_brief` d'un board à un dépôt reste vide.*
+dans le clone, où se lit le diff.* *Amendé par l'ADR 0102 : une carte touche les dépôts où sa tête existe (déclarée, lue dans la PR, ou `card-<n>`) ; le brief le dit, et le `repositories_brief` d'un board à un dépôt reste vide.*
 
 ## Retour arrière
 
