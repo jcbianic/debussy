@@ -287,6 +287,7 @@
 .library-source__face { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-source__select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 @media (max-width: 640px) {
+  .library-bar__find { padding: 4px; }
   .library-source { height: 36px; }
   .library-source:not([data-on]) .library-source__face { display: none; }
 }
