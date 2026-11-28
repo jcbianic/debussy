@@ -1,11 +1,14 @@
 """`Sessions` through its interface, on a FakeAgent and an in-memory ledger: its verbs and the pass."""
 
+from dataclasses import replace
+
 import pytest
 from pydantic import ValidationError
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import Start, Tell
+from debussy.schema import open_ledger
+from debussy.session import FakeAgent, Sessions, Start, Tell
 from debussy.session.model import LAUNCH_S
 
 START = Start(cwd="/w", model="sonnet")
@@ -33,9 +36,43 @@ def test_tell_starts_a_new_session(world):
     t = tell(world, "alpha", "bonjour", START)
     assert (t.outcome, t.n, t.name) == ("started", 1, "alpha")
     launch, resumes = world.agent.launches[0]
-    assert resumes is None and launch.prompt == "bonjour" and launch.cwd == "/w"
+    assert resumes is None and launch.prompt == "bonjour" and launch.cwd == "local:w"
     d = world.sessions.get("alpha")
     assert d.session.status == "starting" and d.messages[0].state == "delivered" and d.messages[0].sender == "director"
+
+
+def test_a_session_started_in_the_runtime_is_launched_with_a_key_and_shown_at_its_path(world):
+    runtime = world.folder.parent / "runtime"
+    tell(world, "alpha", "x", Start(cwd=str(runtime / "work/224"), model="sonnet"))
+    assert world.agent.launches[-1][0].cwd == "runtime:work/224"
+    assert world.sessions.get("alpha").session.cwd == str(runtime / "work/224")
+
+
+def test_a_folder_under_no_root_is_launched_as_a_local_key(world):
+    tell(world, "alpha", "x", Start(cwd="/srv/clone", model="sonnet"))
+    assert world.agent.launches[-1][0].cwd == "local:srv/clone"
+    assert world.sessions.get("alpha").session.cwd == "/srv/clone"
+
+
+def test_the_longest_root_wins(tmp_path):
+    agent = FakeAgent()
+    sessions = Sessions(open_ledger(":memory:"), agent, media=tmp_path, roots={"instance": tmp_path, "runtime": tmp_path / "runtime"})
+    sessions.tell(Tell(name="a", text="x", start=Start(cwd=str(tmp_path / "runtime/work"))), DIRECTOR)
+    sessions.tell(Tell(name="b", text="x", start=Start(cwd=str(tmp_path / "docs"))), DIRECTOR)
+    assert [x[0].cwd for x in agent.launches] == ["runtime:work", "instance:docs"]
+
+
+def test_a_session_kept_with_an_absolute_cwd_is_keyed_at_its_next_launch(world):
+    first = tell(world, "alpha", "x", START)
+    world.store.save_session(replace(world.store.session(first.session), cwd="/w"))
+    settle(world, first)
+    tell(world, "alpha", "y")
+    assert world.agent.launches[-1][0].cwd == "local:w"
+
+
+def test_a_key_that_climbs_out_of_its_root_is_refused(world):
+    assert kind_of(lambda: tell(world, "alpha", "x", Start(cwd="runtime:../etc", model="sonnet"))) == (Kind.INVALID, "PLACE")
+    assert not world.agent.launches
 
 
 def test_a_typo_never_starts_a_session(world):

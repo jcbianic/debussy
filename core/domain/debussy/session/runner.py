@@ -19,6 +19,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from debussy.kernel.errors import DomainError, invalid
+from debussy.session.places import Roots, located, well_formed
 from debussy.session.stream import Step, Summary
 from debussy.session.trace import RunTrace
 from debussy.session.views import Kit
@@ -32,12 +34,16 @@ class Launch:
     session: str
     run: str
     prompt: str
-    cwd: str
+    cwd: str  # a key of place (`runtime:work/224`, `local:srv/x`, `""`), never a path: the adapter resolves it with its roots
     model: str
     effort: str = ""
     harness: str = "claude"  # the harness the session runs on, fixed at its birth: which adapter takes the run (`Harnesses`)
     kit: Kit | None = None  # what the session is given to run on, in no harness's words (ADR 0090): the adapter translates it
     args: tuple[str, ...] = ()  # of a row before the kit: what its starter added to each run's command line, passed as it gave it
+
+    def __post_init__(self) -> None:
+        if not well_formed(self.cwd):
+            raise invalid("PLACE", f"cwd {self.cwd!r} : une clé de lieu (`racine:relatif`) est attendue, jamais un chemin absolu")
 
 
 @dataclass(frozen=True)
@@ -70,6 +76,14 @@ class LaunchError(Exception):
     def __init__(self, why: str):
         super().__init__(why)
         self.why = why
+
+
+def at(key: str, roots: Roots) -> str:
+    """Where an adapter runs a launch: its `cwd` key as a path on this machine; a key it cannot read is a launch that starts nothing."""
+    try:
+        return located(key, roots)
+    except DomainError as e:
+        raise LaunchError(e.why) from e
 
 
 class AgentRunner(Protocol):

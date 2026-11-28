@@ -37,6 +37,7 @@ import shutil
 import signal
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +45,7 @@ from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
 from debussy.session._supervise import alive as process_alive
-from debussy.session.runner import Events, Launch, LaunchError, Ref
+from debussy.session.runner import Events, Launch, LaunchError, Ref, at
 from debussy.session.stream import Step, Summary
 from debussy.session.trace import RunTrace
 from debussy.session.vibe_stream import parse_vibe
@@ -76,7 +77,8 @@ class VibeLocal:
     """`vibe -p` runs on this machine. `logs`: where the run's files go; `vibe`: the executable; `vibe_dir`: Vibe's own folder, the
     instance's (its key in `.env`, its profiles, its session logs): the runs get it as VIBE_HOME; `work`: the environment a run gets."""
 
-    def __init__(self, logs: Path | str, *, work: Work, vibe: str = "vibe", vibe_dir: Path | str):
+    def __init__(self, logs: Path | str, *, work: Work, vibe: str = "vibe", vibe_dir: Path | str, roots: Mapping[str, Path] | None = None):
+        self._roots = {k: os.path.abspath(v) for k, v in (roots or {}).items()}
         self._logs = Path(logs)
         self._work = work
         self._vibe = vibe
@@ -126,7 +128,7 @@ class VibeLocal:
             raise LaunchError(str(e)) from e
         cfg: dict[str, Any] = {
             "exe": exe,
-            "cwd": launch.cwd,
+            "cwd": at(launch.cwd, self._roots),
             "prompt": str(self._logs / f"{launch.run}.prompt"),
             "out": str(self._logs / f"{launch.run}.jsonl"),
             "err": str(self._logs / f"{launch.run}.err"),

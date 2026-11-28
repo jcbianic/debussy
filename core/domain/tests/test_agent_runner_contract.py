@@ -204,3 +204,35 @@ def test_an_ended_run_gives_the_transcript_of_its_session(adapter):
     path = adapter.transcript(ref)
     adapter.end(ref, "fini")
     assert adapter.until_ended(ref).transcript == path
+
+
+def test_the_real_adapter_launches_in_the_folder_a_key_of_place_resolves_to(tmp_path):
+    stub = tmp_path / "claude"
+    stub.write_text(
+        f"#!{sys.executable}\nimport json, os\nprint(json.dumps({{'type': 'result', 'result': os.getcwd(), 'num_turns': 1}}), flush=True)\n"
+    )
+    stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
+    runtime = tmp_path / "data"
+    (runtime / "work" / "224").mkdir(parents=True)
+    runner = ClaudeLocal(
+        tmp_path / "logs",
+        work=Work.of(Settings(home=None, runtime=runtime)),
+        claude=str(stub),
+        claude_dir=tmp_path / "cd",
+        roots={"runtime": runtime},
+    )
+    ref = runner.launch(Launch(session="s-1", run="r-1", prompt="go", cwd="runtime:work/224", model="sonnet"))
+    for _ in range(500):
+        ev = runner.observe(ref, steps=5)
+        if not ev.alive and ev.exit_code is not None:
+            break
+        time.sleep(0.02)
+    assert Path(ev.summary.result).resolve() == (runtime / "work" / "224").resolve()
+
+
+def test_a_launch_with_an_absolute_cwd_is_refused():
+    from debussy.kernel.errors import DomainError
+
+    with pytest.raises(DomainError) as e:
+        Launch(session="s", run="r", prompt="x", cwd="/etc", model="m")
+    assert e.value.code == "PLACE"

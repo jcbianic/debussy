@@ -9,7 +9,7 @@ from debussy.session.runner import Launch, LaunchError, Ref
 
 
 def launch(harness="claude", run="r1"):
-    return Launch(session="s1", run=run, prompt="go", cwd="/w", model="m", harness=harness)
+    return Launch(session="s1", run=run, prompt="go", cwd="local:w", model="m", harness=harness)
 
 
 def test_a_launch_goes_to_the_adapter_of_its_harness():

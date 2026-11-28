@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import builtins
 import json
+import os
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -78,6 +79,7 @@ from debussy.session.model import (
     checked_budget,
     checked_cap,
 )
+from debussy.session.places import keyed, located
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
@@ -163,6 +165,7 @@ class Sessions:
         runner: AgentRunner,
         *,
         media: Path,
+        roots: Mapping[str, Path] | None = None,
         model: str = "sonnet",
         cap: int = 4,
         cap_from_env: bool = False,
@@ -174,6 +177,9 @@ class Sessions:
         new_id: Callable[[], str] = new_id,
     ):
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
+        self._roots = {
+            k: os.path.abspath(v) for k, v in (roots or {}).items()
+        }  # where each root of a place key is on this machine (`places`)
         self._terms = terms
         self._say = labels
         self._model, self._cap, self._cap_from_env, self._paused, self._pace, self._clock, self._new_id = (
@@ -270,7 +276,7 @@ class Sessions:
             self._act("annotate", caller, s.id, detail=title, at=at)
         with self._lock:
             [x] = self._store.listed(id=s.id)
-        return self._labelled([SessionView.of(x)])[0]
+        return self._labelled([self._view(x)])[0]
 
     def sweep(self, rank: Rank | None = None) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages), each in its own
@@ -355,7 +361,7 @@ class Sessions:
             last = runs[-1]
             seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last, x.entry), steps).steps]
         return Detail(
-            session=self._labelled([SessionView.of(x)])[0],
+            session=self._labelled([self._view(x)])[0],
             runs=[
                 RunView.model_validate(r).model_copy(
                     update={
@@ -449,7 +455,7 @@ class Sessions:
         with self._lock:
             s = self._need(key)
             kept = [r for r in self._store.runs(s.id) if runs is None or r.id in runs]
-        return tr.digest(s.id, [(r, self._runner.observe(_ref(r, s)).trace) for r in kept], s.cwd)
+        return tr.digest(s.id, [(r, self._runner.observe(_ref(r, s)).trace) for r in kept], located(s.cwd, self._roots))
 
     def skill_calls(self, role: str = "") -> builtins.list[SkillCalls]:
         """The skills the runs of the sessions of `role` (all of them when empty) called, archived ones too, each with its calls and the
@@ -537,7 +543,7 @@ class Sessions:
             found = self._store.listed(**narrowed, sort=sort, asc=asc, limit=limit, offset=offset)
             at = self._clock()
             listing = Listing(
-                sessions=[SessionView.of(x) for x in found],
+                sessions=[self._view(x) for x in found],
                 capacity=capacity,
                 total=self._store.counted(**narrowed),
                 summary=Summary(
@@ -559,9 +565,7 @@ class Sessions:
         with self._lock:
             narrowed = self._owner(owner) if owner else None
             several = tuple(self._owner(o) for o in owners if o)
-            found = [
-                SessionView.of(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, archived=archived, limit=limit)
-            ]
+            found = [self._view(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, archived=archived, limit=limit)]
         return self._labelled(found)
 
     def states(self, ids: Iterable[str]) -> dict[str, SessionState]:
@@ -760,7 +764,7 @@ class Sessions:
                 started_at=at,
                 owner=self._owner(start.owner, caller),
                 requester=caller,
-                cwd=start.cwd,
+                cwd=self._keyed(start.cwd),
                 model=start.model or self._model,
                 effort=start.effort,
                 harness=harness,
@@ -925,7 +929,7 @@ class Sessions:
                 session=s.id,
                 run=run.id,
                 prompt=prompt,
-                cwd=s.cwd,
+                cwd=self._keyed(s.cwd),  # a row kept with an absolute path is keyed here, at its next launch
                 model=s.model,
                 effort=s.effort,
                 harness=s.harness,
@@ -1110,6 +1114,14 @@ class Sessions:
             spent=spent,
             pace=pace,
         )
+
+    def _keyed(self, cwd: str) -> str:
+        """A folder as its key: a relative one is made absolute here, in this process."""
+        return keyed(os.path.abspath(cwd) if cwd and ":" not in cwd else cwd, self._roots)
+
+    def _view(self, x: d.Listed) -> SessionView:
+        """The session as a view: its folder as the path it is on this machine, the ledger keeping its key."""
+        return SessionView.of(x).model_copy(update={"cwd": located(x.entry.cwd, self._roots)})
 
     def _refresh(self, session: str) -> None:
         """The session's roll-up, from its runs (inside a transaction)."""

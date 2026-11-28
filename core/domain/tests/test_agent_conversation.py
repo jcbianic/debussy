@@ -191,7 +191,7 @@ def test_a_conversation_at_a_place_takes_its_owner_folder_brief_and_mark_from_it
     first = world.sessions.get(talk.current.id).messages[0]
     assert first.body.endswith("Où en est-on ?")
     assert "Tu parles du lieu b." in first.body
-    assert world.agent.launches[-1][0].cwd == "/work/b"
+    assert world.agent.launches[-1][0].cwd == "local:work/b"
 
 
 def test_the_conversations_at_a_place_are_found_by_owner_and_follow_the_same_rules_as_the_directors(world):

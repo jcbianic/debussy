@@ -32,6 +32,7 @@ import shutil
 import signal
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,7 @@ from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
 from debussy.session._supervise import alive as process_alive
-from debussy.session.runner import Events, Launch, LaunchError, Ref
+from debussy.session.runner import Events, Launch, LaunchError, Ref, at
 from debussy.session.stream import Step, Summary, parse_stream
 from debussy.session.trace import RunTrace
 from debussy.session.views import Kit, McpServer
@@ -67,7 +68,9 @@ class ClaudeLocal:
         plugins: Path | str | None = None,
         mcp: Path | str | None = None,
         env_local: Path | str | None = None,
+        roots: Mapping[str, Path] | None = None,
     ):
+        self._roots = {k: os.path.abspath(v) for k, v in (roots or {}).items()}
         self._logs = Path(logs)
         self._plugins = Path(plugins) if plugins is not None else self._logs.parent / "skills" / "plugins"
         self._mcp = Path(mcp) if mcp is not None else self._logs.parent / "mcp"
@@ -132,7 +135,7 @@ class ClaudeLocal:
         ]
         cfg: dict[str, Any] = {
             "exe": self._claude,
-            "cwd": launch.cwd,
+            "cwd": at(launch.cwd, self._roots),
             "prompt": str(prompt),
             "out": str(self._logs / f"{launch.run}.jsonl"),
             "err": str(self._logs / f"{launch.run}.err"),
