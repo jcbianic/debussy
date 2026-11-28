@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
-import { tallyBy, type Tally } from "../../../../app/utils/libraryFilter.ts";
+import { libraryFrom, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
 
 export type BoardOffer = Schemas["BoardOffer"];
 export type BoardPreview = Schemas["BoardPreview"];
@@ -52,3 +52,6 @@ export const BOARD_LIBRARY_KEY = "library-boards";
 
 /** What the view Boards holds, by source. */
 export const boardsTally = (offers: readonly BoardOffer[]): Tally => tallyBy(offers, (o) => o.source);
+
+/** Whether a board offered shows under the filter: its source is the one chosen, or none is. */
+export const boardOfferMatch = (o: Pick<BoardOffer, "source">, filter: LibraryFilter): boolean => libraryFrom(o.source, filter);

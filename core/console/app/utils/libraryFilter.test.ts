@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Tongue } from "./format.ts";
-import { libraryFilterOf, libraryFilterQuery, librarySourceOptions, tabCounts, tallyAdd, tallyBy, tallyTotal } from "./libraryFilter.ts";
+import { libraryFilterOf, libraryFrom, libraryFilterQuery, librarySourceOptions, tabCounts, tallyAdd, tallyBy, tallyTotal } from "./libraryFilter.ts";
 
 test("a tally counts what a view holds, by source", () => {
   const held = [{ source: "acme/s" }, { source: "acme/s" }, { source: "acme/t" }];
@@ -47,4 +47,11 @@ test("the address is written with the source, the rest of it kept, and without i
 test("a source of the selector counts what the shelves hold from it, the views apart and those not read left out", () => {
   const tallies = { Skills: { a: 3, b: 1 }, Boards: { a: 1 }, Sources: { a: 1, b: 1 }, Skins: null };
   assert.deepEqual(librarySourceOptions(tallies, ["Sources"], ["a", "b", "c"]), [{ source: "a", n: 4 }, { source: "b", n: 1 }, { source: "c", n: 0 }]);
+});
+
+test("an item is from the source chosen, or from any when none is", () => {
+  assert.equal(libraryFrom("acme/s", { source: "" }), true);
+  assert.equal(libraryFrom("acme/s", { source: "acme/s" }), true);
+  assert.equal(libraryFrom("acme/t", { source: "acme/s" }), false);
+  assert.equal(libraryFrom("", { source: "acme/s" }), false);
 });

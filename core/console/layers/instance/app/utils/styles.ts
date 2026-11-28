@@ -1,7 +1,8 @@
 // What the Library shows of the styles a source offers (ADR 0093, D12), without Vue or Nuxt: the gateway's shape (generated). A style is data, a
 // base of the console and typed values: the brick checks each value and refuses the pull itself; the console only shows what a style sets.
 import type { Schemas } from "~/utils/gateway.gen";
-import { paletteTitle, palettesOrdered, palettesTally } from "./palettes.ts";
+import type { LibraryFilter } from "../../../../app/utils/libraryFilter.ts";
+import { paletteMatch, paletteTitle, palettesOrdered, palettesTally } from "./palettes.ts";
 
 export type StyleOffer = Schemas["StyleView"];
 
@@ -17,3 +18,6 @@ export const styleSettings = (s: Pick<StyleOffer, "base" | "values">): [string, 
 
 /** What the styles of the view Skins hold, by source. */
 export const stylesTally = (offers: readonly Pick<StyleOffer, "source">[]): Tally => palettesTally(offers);
+
+/** Whether a style offered shows under the filter (as a palette). */
+export const styleMatch: (s: Pick<StyleOffer, "source">, filter: LibraryFilter) => boolean = paletteMatch;

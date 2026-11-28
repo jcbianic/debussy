@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentsOffered, avatarImage, avatarsTally, personasTally, templatesTally, updatesTally, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
+import { agentsOffered, avatarMatch, personaMatch, templateMatch, avatarImage, avatarsTally, personasTally, templatesTally, updatesTally, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
 import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -92,4 +92,15 @@ test("each view tallies what it holds by source: the agents are the sources' tem
   assert.deepEqual(templatesTally([t("hr", ""), t("ravel", "a"), t("bach", "a")]), { a: 2 });
   assert.deepEqual(personasTally([{ source: "a" }] as PersonaView[]), { a: 1 });
   assert.deepEqual(updatesTally([{ source: "a" }], [{ source: "b" }], [{ source: "a" }]), { a: 2, b: 1 });
+});
+
+test("an avatar, a template and a persona show under the source chosen alone, and the tally of each view says as many", () => {
+  const avatars = [{ name: "a.png", source: "x/s" }, { name: "b.png", source: "y/t" }] as AvatarView[];
+  const templates = [{ id: "hr", state: "to_pull", source: "x/s" }, { id: "ravel", state: "to_pull", source: "y/t" }, { id: "own", state: "to_pull", source: "" }] as TemplateView[];
+  const personas = [{ word: "farrenc", source: "x/s" }, { word: "own", source: "" }] as PersonaView[];
+  for (const source of ["x/s", "y/t", "z/u"]) {
+    assert.equal(avatarsTally(avatars)[source] ?? 0, avatars.filter((a) => avatarMatch(a, { source })).length);
+    assert.equal(templatesTally(templates)[source] ?? 0, agentsOffered(templates.filter((t) => templateMatch(t, { source }))).length);
+    assert.equal(personasTally(personas)[source] ?? 0, personas.filter((p) => personaMatch(p, { source })).length);
+  }
 });

@@ -2,7 +2,7 @@
 // plug one, and where the old addresses of the Library and of the page Skills lead; its views are pages (card 214).
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { KindCounts } from "../../../../app/utils/libraryKinds.ts";
-import { tallyBy, type Tally } from "../../../../app/utils/libraryFilter.ts";
+import { libraryFrom, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
 import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import type { Schemas } from "../../../../app/utils/gateway.gen.ts";
@@ -79,6 +79,10 @@ export const avatarsTally = (avatars: readonly AvatarView[]): Tally => tallyBy(a
 export const templatesTally = (templates: readonly TemplateView[]): Tally => tallyBy(agentsOffered(templates), (t) => t.source);
 /** What the view Personas holds, by source. */
 export const personasTally = (personas: readonly PersonaView[]): Tally => tallyBy(personas, (p) => p.source);
+/** Whether an avatar, a template, a persona shows under the filter (see `skillMatch`). */
+export const avatarMatch = (a: Pick<AvatarView, "source">, filter: LibraryFilter): boolean => libraryFrom(a.source, filter);
+export const templateMatch = (t: Pick<TemplateView, "source">, filter: LibraryFilter): boolean => libraryFrom(t.source, filter);
+export const personaMatch = (p: Pick<PersonaView, "source">, filter: LibraryFilter): boolean => libraryFrom(p.source, filter);
 /** What the view Updates holds, by source: the skills, the avatars and the personas whose source moved. */
 export const updatesTally = (skills: readonly { source: string }[], avatars: readonly { source: string }[], personas: readonly { source: string }[]): Tally =>
   tallyBy([...skills, ...avatars, ...personas], (i) => i.source);

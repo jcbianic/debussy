@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copiedKey, paletteTitle, palettesOrdered, palettesTally, type PaletteOffer } from "./palettes.ts";
+import { copiedKey, paletteMatch, paletteTitle, palettesOrdered, palettesTally, type PaletteOffer } from "./palettes.ts";
 
 const offer = (word: string, state: PaletteOffer["state"], name = "") => ({ word, state, name }) as PaletteOffer;
 
@@ -16,4 +16,9 @@ test("a palette is read by its name, else its word", () => {
 test("the palettes are tallied by source, and read under the name of their folder", () => {
   assert.deepEqual(palettesTally([{ source: "a" }, { source: "a" }, { source: "b" }]), { a: 2, b: 1 });
   assert.equal(copiedKey("palettes"), "library-palettes");
+});
+
+test("a palette offered shows under the source chosen alone, and the tally of the view says as many", () => {
+  const offers = [{ word: "a", source: "x/s" }, { word: "c", source: "y/t" }] as PaletteOffer[];
+  for (const source of ["x/s", "y/t", "z/u"]) assert.equal(palettesTally(offers)[source] ?? 0, offers.filter((o) => paletteMatch(o, { source })).length);
 });
