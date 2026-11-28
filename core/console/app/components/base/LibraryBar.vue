@@ -17,7 +17,7 @@ const { t } = useI18n();
         <UIcon name="i-lucide-library" class="library-source__icon icon-s" />
         <span class="library-source__face">{{ source || t("shell.library.allSources") }}</span>
         <UIcon name="i-lucide-chevrons-up-down" class="library-source__icon icon-s" />
-        <select :value="source ?? ''" class="library-source__select" :aria-label="t('shell.library.source')" data-test="library-source" @change="$emit('source', ($event.target as HTMLSelectElement).value)">
+        <select :value="source ?? ''" class="library-source__select" :aria-label="t('shell.library.source')" data-test="library-source-select" @change="$emit('source', ($event.target as HTMLSelectElement).value)">
           <option value="">{{ t("shell.library.allSources") }}</option>
           <option v-for="o in sources" :key="o.source" :value="o.source">{{ t("shell.library.sourceOption", { source: o.source, n: o.n }) }}</option>
         </select>

@@ -13,7 +13,7 @@ test("the bar is one link per view, in the order given, under a navigation the L
 });
 
 const sources = [{ source: "acme/s", n: 4 }, { source: "acme/t", n: 1 }];
-const choice = (find: (s: string) => Element | null) => find('[data-test="library-source"]') as HTMLSelectElement;
+const choice = (find: (s: string) => Element | null) => find('[data-test="library-source-select"]') as HTMLSelectElement;
 
 test("the band to find is apart from the tabs, and none while the bar is given no sources", async () => {
   const bare = await mount(LibraryBar, { tabs });
