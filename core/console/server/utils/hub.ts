@@ -1,8 +1,8 @@
-// The seat's door on the console's side (ADR 0102): which requests the console answers when it listens on the local network.
+// The hub's door on the console's side (ADR 0103): which requests the console answers when it listens on the local network.
 // `debussy start` says the `Host` values it answers to in DEBUSSY_CONSOLE_HOSTS (comma-separated, `address:port`, nothing else); a request
-// whose `Host` is another is refused (a name pointed at the seat, DNS rebinding), and so is an `Origin` that is another one on `/api/**`
+// whose `Host` is another is refused (a name pointed at the hub, DNS rebinding), and so is an `Origin` that is another one on `/api/**`
 // (a page of another origin, a card's server on another port, ADR 0097, that posts to the console). It holds no rule of the domain.
-// Pure: `server/middleware/seat.ts` reads the request and the environment and calls it.
+// Pure: `server/middleware/hub.ts` reads the request and the environment and calls it.
 
 export type Verdict = { ok: true } | { ok: false; why: string };
 

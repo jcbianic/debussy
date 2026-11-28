@@ -231,7 +231,7 @@ def test_dev_runs_nuxt_dev_on_the_console_port(tmp_path):
     assert co.argv[:4] == ("pnpm", "exec", "nuxt", "dev") and "3150" in co.argv
 
 
-# ---- the address the console listens on (ADR 0102)
+# ---- the address the console listens on (ADR 0103)
 
 
 PRIVATE = "192.168.1.20"

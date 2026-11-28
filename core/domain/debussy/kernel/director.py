@@ -5,11 +5,11 @@ hashed (12 characters at least) and a **generation** that rises when the passwor
 carries the generation it was given at, so a reset or a revocation closes it at once. A login is never given again once revoked.
 The accounts are `<runtime>/directors.json`, apart from the ledger, read again when its `stat` changes (the CLI and the gateway both
 write it, under a lock). Shared by the gateway, which checks the badges, and the CLI, which makes the logins; never a proof against
-a session of the seat: it runs as the same user and reads the key (ADR 0018, ADR 0103).
+a session of the hub: it runs as the same user and reads the key (ADR 0018, ADR 0103).
 
-    d = Directors(runtime, clock, exposed)  (`Settings.directors`; `exposed`: the seat listens off 127.0.0.1, ADR 0102)
+    d = Directors(runtime, clock, exposed)  (`Settings.directors`; `exposed`: the hub listens off 127.0.0.1, ADR 0103)
     d.key()                             the key, made at first need: it signs
-    d.asks()                            "key" while no login exists, revoked ones included; else "login"; an exposed seat: always "login"
+    d.asks()                            "key" while no login exists, revoked ones included; else "login"; an exposed hub: always "login"
     d.found(login, name, password)      the first login, with its password (the terminal's, at the first start); REFUSED once any exists
     d.invite(login, name="")            a secret for a link good once and for a day; on an existing login it resets it (password gone,
                                         generation + 1, badges closed); a revoked login: REFUSED
@@ -64,7 +64,7 @@ class Login:
 class Directors:
     runtime: Path
     clock: Callable[[], float] = time.time
-    exposed: bool = False  # the seat listens on the local network: the key opens no door, whatever the logins say
+    exposed: bool = False  # the hub listens on the local network: the key opens no door, whatever the logins say
     _seen: tuple[int, int, int] | None = field(default=None, init=False, repr=False, compare=False)
     _kept: dict[str, Any] = field(default_factory=dict, init=False, repr=False, compare=False)
 

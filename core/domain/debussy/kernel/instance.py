@@ -29,7 +29,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     gateway = 3251              # default 3151
     console = 3250              # default 3150; an option of `debussy start`, then DEBUSSY_GATEWAY_PORT and DEBUSSY_CONSOLE_PORT, come first
 
-    [listen]                    # optional: the address the console listens on, the only service that listens off 127.0.0.1 (ADR 0102)
+    [listen]                    # optional: the address the console listens on, the only service that listens off 127.0.0.1 (ADR 0103)
     address = "192.168.1.20"    # a private IP address of this machine (never 0.0.0.0, a name or a public address); default 127.0.0.1;
                                 # `--listen` of `debussy start`, then DEBUSSY_LISTEN_ADDRESS, come first; `debussy start` judges it
 

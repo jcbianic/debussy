@@ -1,5 +1,5 @@
 """The Directors' logins in the CLI (ADR 0027, 0103): `debussy start` makes the key and says how to open the console, `debussy director
-invite`, `revoke` and `list` manage the logins, on the seat's terminal only."""
+invite`, `revoke` and `list` manage the logins, on the hub's terminal only."""
 
 import pytest
 from typer.testing import CliRunner
@@ -42,7 +42,7 @@ def test_with_no_console_the_one_address_is_the_gateway_s(start_cmd, FakeStack):
 
 @pytest.fixture
 def director(monkeypatch, tmp_path):
-    """`debussy director ...`, its state in `tmp_path/runtime`; `tty`: a person is at the seat's terminal."""
+    """`debussy director ...`, its state in `tmp_path/runtime`; `tty`: a person is at the hub's terminal."""
 
     def invoke(*args: str, tty: bool = True):
         monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}))
@@ -61,6 +61,12 @@ def test_invite_prints_a_link_that_serves_once(tmp_path, director):
     assert d.reads(d.welcome(secret, PASSWORD)) == "bob"
     assert director("invite", "bob").exit_code == 0  # the same verb resets
     assert directors(tmp_path).logins()[0].state == "invited"
+
+
+def test_invite_prints_its_link_at_the_address_the_hub_listens_on(director):
+    r = director("invite", "bob", "--listen", "192.168.1.20")  # as `debussy start --listen` says it
+    assert r.exit_code == 0, r.output
+    assert r.stdout.strip().startswith("http://192.168.1.20:3150/welcome#")
 
 
 def test_invite_and_revoke_are_refused_without_a_terminal(tmp_path, director):

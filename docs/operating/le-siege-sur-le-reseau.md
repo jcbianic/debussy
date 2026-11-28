@@ -50,6 +50,7 @@ Au terminal du siège (jamais depuis une session) :
 
 ```
 debussy director invite alice --name "Alice"   # imprime http://192.168.1.20:3150/welcome#<secret>
+debussy director invite alice --listen 192.168.1.20   # le lien suit `--listen` de `debussy start`, comme `[listen]`
 debussy director invite alice                  # sur un login qui existe : une réinitialisation, ses badges tombent aussitôt
 debussy director revoke alice                  # ses badges tombent aussitôt, et le login n'est jamais réattribué
 debussy director list                          # les logins, sans aucun secret
@@ -63,10 +64,10 @@ son mot de passe, de douze caractères au moins, dans son navigateur.
 - **`Host`** : celui de l'adresse et du port écoutés, rien d'autre. Un nom qu'on aurait pointé vers le siège est refusé (403).
 - **`Origin`** : sur `/api/**`, une `Origin` présente et étrangère est refusée (403) ; la même origine et une `Origin` absente passent. Cela ferme aussi le POST d'un
   serveur de carte (ADR 0097) lancé sur un autre port de la même machine.
-- **Les mauvais essais** : ceux d'un même login se font l'un après l'autre, chacun suivi d'une seconde de pause tenue dans le verrou ; les logins inconnus
+- **Les mauvais essais** : ceux d'un même login se font l'un après l'autre, chacun suivi d'une seconde de pause tenue dans le verrou (compromis assumé, ADR 0103 D7 : une machine qui envoie N essais faux sur `jc` met le vrai `jc` en file N secondes) ; les logins inconnus
   partagent un seul verrou ; au plus deux calculs de mot de passe tournent en même temps.
 
-Tant que la passerelle ne reçoit pas l'appelant (ticket suivant de la carte 223), chaque Directeur entre sous son login mais le journal signe encore « Directeur ».
+Chaque Directeur entre sous son login et le journal le signe : `director:<login>`.
 
 ## Sans exposer le siège : un tunnel SSH ou un VPN
 
@@ -78,8 +79,9 @@ Laissez `[listen]` tel quel (`127.0.0.1`) et faites arriver le poste jusqu'à la
 ssh -N -L 3150:127.0.0.1:3150 <utilisateur>@<siège>
 ```
 
-puis `http://127.0.0.1:3150/login` dans son navigateur. Le trafic est chiffré par SSH, et la console reste sur la boucle locale du siège : aucune des vérifications
-ci-dessus n'est en jeu. Un login par Directeur reste nécessaire pour être nommé au journal.
+puis `http://127.0.0.1:3150/login` dans son navigateur. Le trafic est chiffré par SSH, et la console reste sur la boucle locale du siège : l'`Origin` n'est pas en jeu, mais `Host`
+l'est encore : sur la boucle locale, la console ne répond qu'à `127.0.0.1:<port>`, `localhost:<port>` et `[::1]:<port>`, où `<port>` est celui de la console. Un tunnel
+ouvert vers un autre port local (`-L 4000:127.0.0.1:3150`) reçoit donc un 403 : gardez le même port des deux côtés. Un login par Directeur reste nécessaire pour être nommé au journal.
 
 **VPN** (WireGuard, Tailscale…) : le siège et les postes sont sur un réseau chiffré. Avec une adresse privée de ce réseau, posez-la en `[listen]` ; si le VPN
 donne des adresses que Debussy ne tient pas pour privées (Tailscale), passez par le tunnel SSH à travers lui.

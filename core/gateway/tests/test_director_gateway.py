@@ -246,14 +246,14 @@ def test_the_door_says_who_is_asking_and_the_journal_signs_each_director(world, 
     ]
 
 
-# ---- the seat on the local network (ADR 0102)
+# ---- the hub on the local network (ADR 0103)
 
 
 def test_off_loopback_the_key_opens_no_door(gateway, tmp_path, monkeypatch):
     monkeypatch.setattr(director, "PAUSE", 0)
     (tmp_path / "director").mkdir()
     (tmp_path / "director" / "director.key").write_text("la-cle\n")
-    exposed = Directors(tmp_path / "director", exposed=True)  # no login yet, and the seat is exposed
+    exposed = Directors(tmp_path / "director", exposed=True)  # no login yet, and the hub is exposed
     door = gateway(directors=exposed)
     assert door.get("/director").json() == {"director": False, "asks": "login", "instance": "", "language": "fr"}
     wrong = door.post("/director", json={"key": "la-cle"})

@@ -1,7 +1,7 @@
-// Before every route: the console answers only to the `Host` and the `Origin` the seat listens as (ADR 0102, `server/utils/seat.ts`).
+// Before every route: the console answers only to the `Host` and the `Origin` the hub listens as (ADR 0103, `server/utils/hub.ts`).
 // A call the console makes to itself (its server rendering, `localFetch`) has no peer on a socket and carries no browser's `Host`: it is
 // not a request of the network, and passes.
-import { hostsOf, judge } from "../utils/seat";
+import { hostsOf, judge } from "../utils/hub";
 
 export default defineEventHandler((event) => {
   if (!event.node.req.socket?.remoteAddress) return;

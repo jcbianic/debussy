@@ -4,7 +4,7 @@
 each from the first that gives it: an option of `debussy start`, DEBUSSY_GATEWAY_PORT or DEBUSSY_CONSOLE_PORT, the instance's
 `[ports]` (`debussy.toml`), then 3151 and 3150; `Site` keeps where each came from, for `debussy start` to say. The gateway listens on
 127.0.0.1 always; the console on `listen`, from `--listen`, DEBUSSY_LISTEN_ADDRESS, `[listen] address`, then 127.0.0.1, and it is the
-only service that may listen off loopback (ADR 0102): `listen_refusal`, pure, says when `debussy start` must not start on it.
+only service that may listen off loopback (ADR 0103): `listen_refusal`, pure, says when `debussy start` must not start on it.
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
 group and wait until it answers), `wait` (block until one exits, a restart is asked, or until interrupted), `down` (stop them all). The processes, the
@@ -67,8 +67,8 @@ PIDFILE = "debussy.pid"
 LAYERS = "DEBUSSY_CONSOLE_LAYERS"  # for the build and the dev server: the extensions' console layers, folders joined by `os.pathsep`
 Origin = Literal["option", "environment", "debussy.toml", "default"]
 LISTEN = "DEBUSSY_LISTEN_ADDRESS"  # the address the console listens on
-EXPOSED = "DEBUSSY_LISTEN_EXPOSED"  # for the gateway: the seat listens off loopback, so the key opens no door
-HOSTS = "DEBUSSY_CONSOLE_HOSTS"  # for the console: the `Host` values it answers to (`server/middleware/seat.ts`), comma-separated
+EXPOSED = "DEBUSSY_LISTEN_EXPOSED"  # for the gateway: the hub listens off loopback, so the key opens no door
+HOSTS = "DEBUSSY_CONSOLE_HOSTS"  # for the console: the `Host` values it answers to (`server/middleware/hub.ts`), comma-separated
 RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
 
 
@@ -191,7 +191,7 @@ def _ip(address: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
 
 def listen_refusal(s: Site, *, dev: bool, logins: int | None = None) -> str | None:
     """Why `debussy start` must not start on this `Site`'s address, in a line that says what to change; None when it may. Loopback is
-    always fine. Off it, the console is on the local network (ADR 0102), so it refuses: an address that is no IP (a name), every
+    always fine. Off it, the console is on the local network (ADR 0103), so it refuses: an address that is no IP (a name), every
     interface (0.0.0.0, ::), an address that is not private, `--dev` (the dev server holds no door), and no active login (`logins`
     counts them; None: not counted yet, the address alone is judged)."""
     ip, here = _ip(s.listen), f"the address {s.listen} (from {s.listen_from})"

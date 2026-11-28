@@ -1,5 +1,5 @@
 """director: the Directors' logins in the CLI, `debussy director` (ADR 0027, 0103, `kernel.director`): who may enter the console and
-under which name. The accounts are managed by whoever holds the seat's terminal, without an administrator: a session, which has none,
+under which name. The accounts are managed by whoever holds the hub's terminal, without an administrator: a session, which has none,
 is refused (3), and so is a command with no terminal (3). The first login is typed at the first `debussy start`; the others are
 invited, and the invited Director chooses their password in their own browser.
 
@@ -12,6 +12,7 @@ debussy director avatar --login L --clear        remove it"""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
@@ -34,14 +35,21 @@ def _at_the_terminal() -> None:
 def invite(
     login: Annotated[str, typer.Argument(help="The Director's login: a letter, then letters, digits and dashes.")],
     name: Annotated[str, typer.Option("--name", help="The name shown for them (default: the login).")] = "",
+    listen: Annotated[
+        str | None,
+        typer.Option("--listen", help="The address the hub listens on, as `debussy start --listen` says it: the link's address."),
+    ] = None,
 ) -> None:
     """Invite a Director, or reset a login: print the link where they choose their password. On a terminal only (3 otherwise)."""
     from debussy_cli import stack
 
     _at_the_terminal()
     settings = wiring.settings()
+    site = stack.Site.of(settings)
+    if listen is not None:
+        site = replace(site, listen=stack.option_listen(listen), listen_from="option")
     secret = settings.directors.invite(login, name)
-    typer.echo(f"{stack.Site.of(settings).console_url}/welcome#{secret}")
+    typer.echo(f"{site.console_url}/welcome#{secret}")
     typer.echo("Good once and for a day; whoever holds it can set the password, so hand it over by a channel you hold.", err=True)
 
 

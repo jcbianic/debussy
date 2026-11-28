@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hostsOf, judge } from "../utils/seat.ts";
+import { hostsOf, judge } from "../utils/hub.ts";
 
 const hosts = hostsOf("192.168.1.20:3150");
 
@@ -9,7 +9,7 @@ test("the hosts are read from the environment's text, none when it is unset", ()
   assert.deepEqual(hostsOf(undefined), []);
 });
 
-test("nothing is checked while the seat has said no host (a console run on its own)", () => {
+test("nothing is checked while the hub has said no host (a console run on its own)", () => {
   assert.deepEqual(judge({ host: "evil.example", origin: "http://evil.example", path: "/api/cards" }, []), { ok: true });
 });
 

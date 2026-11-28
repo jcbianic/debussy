@@ -3,6 +3,7 @@
 import { test, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import http from "node:http";
 import zlib from "node:zlib";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -220,7 +221,7 @@ test("the door asks the Director's login, and the key no more", EACH, async () =
 });
 
 test("an invitation: the Director chooses their password at /welcome, and the console opens under their login, name and image", EACH, async () => {
-  // `debussy director invite` needs the seat's terminal (3 without one): the same verb, through the domain
+  // `debussy director invite` needs the hub's terminal (3 without one): the same verb, through the domain
   const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('bob', 'Bob'))"], { cwd: core, env, encoding: "utf8" });
   assert.equal(invited.status, 0, invited.stderr);
   const secret = invited.stdout.trim();
@@ -235,6 +236,22 @@ test("an invitation: the Director chooses their password at /welcome, and the co
   const again = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret, password: "le mot de passe de bob" }) });
   assert.equal(again.status, 401);   // an invitation serves once
   await context.close();
+});
+
+// What a browser forbids a page to write (`Host`, `Origin`), said by a raw request to the console as served (ADR 0103 D7): the check runs
+// before the relay to the gateway, so /api answers 403 and the gateway never sees the request.
+const rawGet = (path, headers) => new Promise((resolve, reject) => {
+  http.get({ host: "127.0.0.1", port: CONSOLE, path, headers }, (res) => { res.resume(); res.on("end", () => resolve(res.statusCode)); }).on("error", reject);
+});
+
+test("the console refuses a foreign Host or Origin on /api before it relays it", EACH, async () => {
+  const host = `127.0.0.1:${CONSOLE}`;
+  assert.equal(await rawGet("/api/director", { Host: host }), 200, "its own Host, no Origin: relayed");
+  assert.equal(await rawGet("/api/director", { Host: host, Origin: `http://${host}` }), 200, "its own Origin: relayed");
+  assert.equal(await rawGet("/api/director", { Host: "evil.example" }), 403, "a foreign Host");
+  assert.equal(await rawGet("/api/director", { Host: host, Origin: "http://evil.example" }), 403, "a foreign Origin");
+  assert.equal(await rawGet("/api/director", { Host: host, Origin: `http://127.0.0.1:${CONSOLE + 1}` }), 403, "a card's server, another port");
+  assert.equal(await rawGet("/login", { Host: "evil.example" }), 403, "and a page");
 });
 
 test("the door with no gateway behind it: the scene says it does not answer, never a form, and « Réessayer » opens the door once it does", EACH, async () => {

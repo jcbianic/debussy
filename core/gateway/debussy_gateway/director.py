@@ -26,11 +26,11 @@ its own (`test_the_gateway_names_no_director`), and every verb it calls that tak
 
 Wrong tries are serialized: one login's tries go one after another, each followed by its `PAUSE` held inside its lock (one lock per
 known login, one shared by every unknown one, so invented names grow nothing), and at most `SCRYPTS` password checks run at once (each
-costs 32 MiB): so the pause holds against tries made in parallel, on a network (ADR 0102).
+costs 32 MiB): so the pause holds against tries made in parallel, on a network (ADR 0103).
 
 `opens` is the door `app.py` puts before every route: /health and these three answer anyone, the others whoever presents a badge. It
 is a boundary against a machine of the network that holds no secret, and against nothing else: the key is a file of the Directors'
-user, which a session of the seat runs as, and signs a badge for any login (ADR 0018 D3, ADR 0103)."""
+user, which a session of the hub runs as, and signs a badge for any login (ADR 0018 D3, ADR 0103)."""
 
 from __future__ import annotations
 
