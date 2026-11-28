@@ -4,6 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
+import { tallyBy, type Tally } from "../../../../app/utils/libraryFilter.ts";
 
 export type BoardOffer = Schemas["BoardOffer"];
 export type BoardPreview = Schemas["BoardPreview"];
@@ -45,3 +46,9 @@ export const slotLabel = (slot: Pick<RepositorySlot, "id" | "role">): string => 
 /** The boards a source offers, to pull first, then the pulled; each by its word. */
 export const boardsOrdered = (offers: readonly BoardOffer[]): BoardOffer[] =>
   [...offers].sort((a, b) => Number(a.state === "pulled") - Number(b.state === "pulled") || a.word.localeCompare(b.word));
+
+/** What the Library's offers of boards are read under: one name, shared by the layout that reads them and the page that draws them. */
+export const BOARD_LIBRARY_KEY = "library-boards";
+
+/** What the view Boards holds, by source. */
+export const boardsTally = (offers: readonly BoardOffer[]): Tally => tallyBy(offers, (o) => o.source);

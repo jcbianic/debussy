@@ -1,11 +1,19 @@
-// The Library's boards (ADR 0093, D5): the boards the plugged sources offer, read when the page is shown (the brick reads git: never polled) and again
-// after a pull; the screen of trust of one, read and written nowhere; its pull with its whole tree, at the versions the screen showed, its repository
+// The Library's boards (ADR 0093, D5): the boards the plugged sources offer, read by the layout once on each arrival on a view of the Library (the brick reads
+// git: never polled), taken here by the page, and told to the layout after a pull (`onChange`, which reads them again); the screen of trust of one, read and written nowhere; its pull with its whole tree, at the versions the screen showed, its repository
 // slots named. A refusal stays in `failure`.
-import { pullVersions, type BoardOffer, type BoardPreview } from "../utils/boardLibrary";
+import { BOARD_LIBRARY_KEY, boardsTally, pullVersions, type BoardOffer, type BoardPreview } from "../utils/boardLibrary";
 
-export function useBoardLibrary(gateway = useGateway()) {
+/** What the layout reads for the view Boards: the offers, once on each arrival (`onLibrary`); the tally the tab wears, by the message key of its label. */
+export function useBoardLibraryTally(onLibrary: () => boolean) {
+  const gateway = useGateway();
+  const offers = useLibraryRead<BoardOffer[]>(BOARD_LIBRARY_KEY, () => gateway<BoardOffer[]>("/api/library/boards"), onLibrary);
+  const tallies = { [tk("board.library.kind")]: computed(() => (offers.data.value ? boardsTally(offers.data.value) : null)) };
+  return { tallies, refresh: () => offers.refresh() };
+}
+
+export function useBoardLibrary(onChange: () => Promise<unknown>, gateway = useGateway()) {
   const { busy, failure, run } = useAct();
-  const offers = useAsyncData<BoardOffer[]>("library-boards", () => gateway<BoardOffer[]>("/api/library/boards"), { server: false, lazy: true });
+  const offers = useNuxtData<BoardOffer[]>(BOARD_LIBRARY_KEY).data;
 
   /** What pulling the board would write and grant; null when the brick refused (its why in `failure`). */
   async function preview(word: string, source: string): Promise<BoardPreview | null> {
@@ -19,8 +27,8 @@ export function useBoardLibrary(gateway = useGateway()) {
     const repositories = Object.fromEntries((screen.slots ?? []).map((s) => [s.id, (named[s.id] ?? "").trim()]));
     const body = { source: screen.source, version: screen.version, versions: pullVersions(screen), repositories };
     if (!(await run(() => gateway(`/api/library/boards/${encodeURIComponent(screen.word)}/pull`, { method: "POST", body })))) return false;
-    await offers.refresh();
+    await onChange();
     return true;
   }
-  return { offers: offers.data, preview, pull, busy, failure };
+  return { offers, preview, pull, busy, failure };
 }

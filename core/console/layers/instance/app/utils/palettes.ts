@@ -1,6 +1,7 @@
 // What the Library shows of the palettes a source offers (ADR 0093, D3), without Vue or Nuxt: the gateway's shape (generated) and the order of
 // the catalogue. The brick checks every colour and refuses the pull itself; the console only shows what a palette gives.
 import type { Schemas } from "~/utils/gateway.gen";
+import { tallyBy, type Tally } from "../../../../app/utils/libraryFilter.ts";
 
 export type PaletteOffer = Schemas["PaletteView"];
 
@@ -16,3 +17,9 @@ export const palettesOrdered = <O extends Pick<PaletteOffer, "state" | "word">>(
 
 /** What a palette says of itself: its name, else its word. */
 export const paletteTitle = (p: Pick<PaletteOffer, "name" | "word">): string => p.name || p.word;
+
+/** What the Library reads a kind copied as data under (`palettes`, `styles`): one name, shared by the layout that reads it and the page that draws it. */
+export const copiedKey = (folder: "palettes" | "styles"): string => `library-${folder}`;
+
+/** What the palettes of the view Skins hold, by source. */
+export const palettesTally = (offers: readonly Pick<PaletteOffer, "source">[]): Tally => tallyBy(offers, (o) => o.source);

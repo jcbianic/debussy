@@ -5,7 +5,7 @@
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title") }], library: { label: tk("agent.libraryPage.viewSkills"), order: 10 } });
 const { t } = useI18n();
 const bar = useLibraryBar();
-const skills = useLibrary();
+const skills = useLibrary(bar.changed);
 const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
 const writing = ref(false);
