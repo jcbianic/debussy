@@ -112,6 +112,21 @@ def test_outside_a_session_the_caller_is_the_director_the_login_signs(world, cli
     assert world.cards.get("3").card.requester == t.session  # inside a session nothing changes
 
 
+def test_show_says_the_director_of_the_card_or_that_it_is_shared(world, cli, tmp_path):
+    cli("card", "create", "--title", "Partagée")
+    Credentials(tmp_path / "runtime").set_login("alice", "un mot de passe")
+    cli("card", "create", "--title", "D'alice")
+    assert "director - (shared)" in cli("card", "show", "--id", "1").output
+    assert "director alice" in cli("card", "show", "--id", "2").output
+
+
+def test_awaiting_is_read_for_the_login_the_credentials_hold(world, cli, tmp_path):
+    world.add_board("self", "draft")
+    cli("card", "create", "--title", "Une", "--board", "self")
+    Credentials(tmp_path / "runtime").set_login("alice", "un mot de passe")
+    assert "-- 0 card(s) await the Director" in cli("card", "awaiting").output
+
+
 def test_a_session_of_a_card_is_refused_with_exit_3_on_another_card(world, cli):
     cli("card", "create", "--title", "Une")
     cli("card", "create", "--title", "Deux")

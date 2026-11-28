@@ -108,6 +108,7 @@ class CardEntry:
     asked_from: str = (
         ""  # where a request for an evolution was asked from (ADR 0101), a key (`asked_from_key`), fixed at birth; empty: none
     )
+    director: str = ""  # the login of the Director of the card (ADR 0102), fixed at birth; empty: a shared card
 
 
 @dataclass(frozen=True)
@@ -171,6 +172,23 @@ def asked_from(text: str) -> tuple[str, str]:
     ):
         raise invalid("ORIGIN", f"origine invalide {text!r} : `board:<id>`, `agent:<id>`, `card:<n>` ou `instance`")
     return found["kind"], found["ref"]
+
+
+def born_director(caller: Caller, home: str, mother: str | None) -> str:
+    """The Director a new card is born with (ADR 0102): its mother's, whoever asks (`mother` None: it has none); else the login of a named
+    Director who creates it; else, for a session, the Director of its card (`home`, empty when it belongs to none); any other caller
+    (the anonymous Director, the engine, a routine) leaves it shared, empty."""
+    if mother is not None:
+        return mother
+    if caller.kind == "session":
+        return home
+    return caller.ref if is_director(caller) else ""
+
+
+def counts_for(director: str, caller: Caller) -> bool:
+    """Whether a card of this Director counts for the caller: always, but for a named Director, for whom only his own and the shared
+    ones do. The anonymous Director, a session and the engine see every card."""
+    return not (is_director(caller) and caller.ref) or director in (caller.ref, "")
 
 
 def own_card(home: int, card: int) -> None:

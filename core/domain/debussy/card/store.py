@@ -219,6 +219,11 @@ SCHEMA_V23 = """
     UPDATE cards SET asked_from = 'agent:' || learns WHERE learns != '';
 """
 
+# The card's Director (ADR 0102), a login, fixed at birth; empty: a shared card, which every Director counts. The cards before it are shared.
+SCHEMA_V24 = """
+    ALTER TABLE cards ADD COLUMN director TEXT NOT NULL DEFAULT '';
+"""
+
 
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
@@ -278,8 +283,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns, asked_from)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns, asked_from, director)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -297,6 +302,7 @@ class CardStore:
                 c.brief_files,
                 c.learns,
                 c.asked_from,
+                c.director,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
@@ -554,4 +560,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         brief_files=r["brief_files"],
         learns=r["learns"],
         asked_from=r["asked_from"],
+        director=r["director"],
     )

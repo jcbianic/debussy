@@ -200,8 +200,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         )
 
     @r.get("/stats", response_model=BoardLines)  # before `/{id}`
-    def card_lines() -> BoardLines:
-        return bricks().cards.lines()
+    def card_lines(who: Who) -> BoardLines:
+        return bricks().cards.lines(who)
 
     @r.get("/search", response_model=FoundCards)  # before `/{id}`
     def search_cards(q: str = "", limit: int = Query(8, ge=1, le=50)) -> FoundCards:
@@ -228,12 +228,12 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.on_board(board, query, agent=agent)
 
     @r.get("/counts", response_model=CardCounts)
-    def card_counts() -> CardCounts:
-        return bricks().cards.counts()
+    def card_counts(who: Who) -> CardCounts:
+        return bricks().cards.counts(who)
 
     @r.get("/awaiting", response_model=AwaitingCards)
-    def awaiting_cards(board: str = "") -> AwaitingCards:
-        return bricks().cards.awaiting(board)
+    def awaiting_cards(who: Who, board: str = "") -> AwaitingCards:
+        return bricks().cards.awaiting(board, who)
 
     @r.get("/board/{board}/stats", response_model=BoardStats)
     def board_stats(board: str) -> BoardStats:

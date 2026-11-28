@@ -377,6 +377,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         lines = [
             f"{c.id}  « {c.title} »",
             f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
+            f"director {c.director or '- (shared)'}",
             *activity_lines(d.activity),
         ]
         if c.issue:
@@ -647,7 +648,8 @@ def awaiting(as_json: Json = False) -> None:
         ]
         return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
 
-    output(wiring.debussy().cards.awaiting(), as_json, text)
+    debussy = wiring.debussy()
+    output(debussy.cards.awaiting(caller=caller_of(debussy)), as_json, text)
 
 
 @app.command()

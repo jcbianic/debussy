@@ -7,7 +7,7 @@ import pytest
 from test_card_gateway import AUTO
 
 from debussy.card import NewCard
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, director as named
 from debussy.kernel.director import Credentials
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
@@ -125,6 +125,26 @@ def test_a_decision_taken_behind_the_login_s_door_is_signed_with_it_and_one_behi
         ("director:alice", "alice"),
     ]
     assert door.get("/director/persona").json() == {"login": "alice", "name": "Alice D.", "has_avatar": False}
+
+
+def test_what_awaits_the_director_is_read_for_the_login_the_cookie_signs(door, credentials, world, tmp_path):
+    world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
+    for who in (named("alice"), named("bob"), DIRECTOR):  # cards 1, 2 and 3: alice's, bob's and a shared one
+        world.cards.create(NewCard(title="T", board="auto"), who)
+    demo = tmp_path / "demo.gif"
+    demo.write_bytes(b"GIF89a")
+    for n in "123":
+        world.cards.deposit(n, "demo", demo)
+
+    def waits(login):
+        credentials.set_login(login, "un mot de passe")
+        assert door.post("/director", json={"login": login, "password": "un mot de passe"}).status_code == 204
+        found = [a["card"]["id"] for a in door.get("/cards/awaiting").json()["cards"]]
+        assert door.get("/cards/counts").json()["awaiting"] == {"auto": len(found)}
+        return sorted(found)
+
+    assert (waits("alice"), waits("bob")) == ([1, 3], [2, 3])
+    assert door.get("/cards/2").json()["card"]["director"] == "bob"
 
 
 def test_a_cookie_whose_login_was_changed_or_that_predates_the_signed_login_answers_401(door, credentials):

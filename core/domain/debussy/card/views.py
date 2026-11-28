@@ -117,6 +117,7 @@ class CardView(View):
     learns_name: str = ""  # that agent's name, what a person reads (its id when it has none)
     asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request
     asked_from_name: str = ""  # that place's name, what a person reads (its key when it is gone)
+    director: str = ""  # the login of the card's Director (ADR 0102); empty: a shared card
 
     @classmethod
     def of(
@@ -151,6 +152,7 @@ class CardView(View):
             learns_name=(agents or {}).get(c.learns) or c.learns,
             asked_from=c.asked_from,
             asked_from_name=(asked or {}).get(c.asked_from) or c.asked_from,
+            director=c.director,
         )
 
 

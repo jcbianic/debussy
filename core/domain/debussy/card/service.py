@@ -546,6 +546,7 @@ class Cards:
         in the same transaction, a `type` line before the `split` one, and is refused (`PATH`) when that type's path misses its state.
         Then each sub-card's handler is started in order, and this card's is told, unless it did it itself."""
         self._own(key, caller)
+        home = self._home_director(caller)
         pieces = req.cards
         if not 2 <= len(pieces) <= MAX_SUB_CARDS:
             raise invalid("SPLIT_COUNT", f"un découpage donne de 2 à {MAX_SUB_CARDS} sous-cartes, pas {len(pieces)}")
@@ -567,7 +568,9 @@ class Cards:
             if mother is not None:
                 self._retype(m, mother.id, self._clock(), caller)
             for title, p in zip(titles, pieces, strict=True):
-                new = CardEntry(title, "", brief=p.brief.strip(), board=m.board, requester=caller, parent=m.id)
+                new = CardEntry(
+                    title, "", brief=p.brief.strip(), board=m.board, requester=caller, parent=m.id, director=d.born_director(caller, home, m.director)
+                )
                 born.append(self._born(new, p.type, caller, text=f"née du découpage de la carte {m.id}"))
             numbers = [c.id for c, _ in born]
             at = self._clock()
@@ -2953,20 +2956,20 @@ class Cards:
             self._store.set_off(board, f"routine:{r.id}", None if on else self._clock())
         return self._pass.routine(board, r, self._cycle_for(board))
 
-    def counts(self) -> CardCounts:
-        """How many cards not archived each board has, by state, and how many of them await the Director: cheap, from the ledger alone
-        (the console's sidebar polls it)."""
+    def counts(self, caller: Caller = DIRECTOR) -> CardCounts:
+        """How many cards not archived each board has, by state, and how many of them await the Director, the caller's (`awaiting`): cheap,
+        from the ledger alone (the console's sidebar polls it)."""
         with self._lock:
             rows = self._store.counts()
         boards: dict[str, dict[str, int]] = {}
         for board, state, n in rows:
             boards.setdefault(board, {})[state] = n
-        return CardCounts(boards=boards, awaiting={b: t.total for b, t in self.awaiting().boards.items()})
+        return CardCounts(boards=boards, awaiting={b: t.total for b, t in self.awaiting(caller=caller).boards.items()})
 
-    def lines(self) -> BoardLines:
+    def lines(self, caller: Caller = DIRECTOR) -> BoardLines:
         """Each working board on one line (`BoardLine`), by board id (the console orders them as it orders its boards): a post's board and the instance's own
         have none (their requests and learnings are threads of the Home). Its figures are each board's own reading of its cards in
-        progress, so `awaiting` is what `awaiting` counts, plus the cards that reached a success state within `st.WEEK`. A board that no
+        progress, so `awaiting` is what `awaiting` counts for the caller, plus the cards that reached a success state within `st.WEEK`. A board that no
         longer reads says why and counts nothing. Cheap, from the ledger alone: the console polls it."""
         now = self._clock()
         found = []
@@ -2983,6 +2986,7 @@ class Cards:
             doing = st.count(
                 [(p.activity.word, d.waits_for_the_director(p.activity.word, p.activity.failure)) for p in _every_placed(on)], b.paused
             )
+            mine = [p for p in _every_placed(on) if d.counts_for(p.card.director, caller)]
             won = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id) == "success"]
             with self._lock:
                 delivered = self._store.delivered_since(b.id, won, shifted(now, -st.WEEK))
@@ -2990,7 +2994,9 @@ class Cards:
                 BoardLine(
                     board=b.id,
                     board_name=b.name,
-                    awaiting=doing.awaiting,
+                    awaiting=st.count(
+                        [(p.activity.word, d.waits_for_the_director(p.activity.word, p.activity.failure)) for p in mine], b.paused
+                    ).awaiting,
                     running=doing.running,
                     queued=doing.queued,
                     failed=doing.failed,
@@ -3000,13 +3006,14 @@ class Cards:
             )
         return BoardLines(boards=found)
 
-    def awaiting(self, board: str = "") -> AwaitingCards:
+    def awaiting(self, board: str = "", caller: Caller = DIRECTOR) -> AwaitingCards:
         """The cards not archived that wait for the Director (`d.waits_for_the_director`), on every board that has some, or on `board`
         alone: those that `asks` an answer first, then those that `awaits` a verdict, the longest wait first in each, then the cards
         whose handler's run was stopped for a tool it lacks (`failed` with its reason: no other failure), on a board that is not paused;
         and each board's tally of them (`AwaitingBoard`). Each board's own reading of its cards (`on_board`, a split's sub-cards and the
         strays among them), so what is listed, and counted by `counts`, is what the boards show. Cheap, from the ledger alone: the
-        console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
+        console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`). For a named Director, only
+        his cards and the shared ones (`d.counts_for`, ADR 0102); any other caller sees them all."""
         if board:
             boards = [checked_id(board)]
         else:
@@ -3031,9 +3038,11 @@ class Cards:
                     waiting=p.waiting,
                 )
                 for p in _every_placed(on)
-                if d.waits_for_the_director(p.activity.word, p.activity.failure)
+                if d.waits_for_the_director(p.activity.word, p.activity.failure) and d.counts_for(p.card.director, caller)
             ]
-            answers += [AnsweredCard(card=p.card, receipt=r) for p in _every_placed(on) for r in p.answered]
+            answers += [
+                AnsweredCard(card=p.card, receipt=r) for p in _every_placed(on) if d.counts_for(p.card.director, caller) for r in p.answered
+            ]
         cards = sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id))
         by_board: dict[str, builtins.list[AwaitingCard]] = {}
         for a in cards:
@@ -3648,7 +3657,9 @@ class Cards:
         provisional: bool = False,
         files: Sequence[Attachment] = (),
     ) -> CardView:
-        """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one."""
+        """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one. Its Director is
+        born with it (`d.born_director`)."""
+        c = replace(c, director=d.born_director(caller, self._home_director(caller), None))  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
             c, cycles = self._born(c, type, caller, ask, provisional=provisional, files=files)
         if cycles is not None:
@@ -3735,6 +3746,21 @@ class Cards:
                 "READ_ONLY", "cette session est une conversation du board avec le Directeur : elle lit les cartes, n'en écrit aucune"
             )
         d.own_card(home.card, d.key(key))
+
+    def _home_director(self, caller: Caller) -> str:
+        """The Director of the card a session works for (empty: a shared card, a caller that is no session, or a session of no card, as a
+        steward's or a conversation): read before the lock, the home reads the sessions."""
+        if caller.kind != "session":
+            return ""
+        try:
+            home, _ = self._home(caller.ref, named=False)
+        except DomainError as e:
+            if e.kind != Kind.NOT_FOUND:
+                raise
+            return ""  # a session the ledger does not know belongs to no card
+        with self._lock:
+            c = self._store.card(home.card) if home.card else None
+        return c.director if c else ""
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
