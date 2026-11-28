@@ -8,9 +8,9 @@ def test_the_removal_is_read_then_the_board_is_deleted_and_answers_what_went(cli
     world.add_board("alpha", "todo", "shipped")
     world.add_board("beta", "todo", "shipped")
     world.cards.create(NewCard(title="Une carte", board="alpha"), DIRECTOR)
-    assert client.get("/boards/alpha/removal").json() == {"board": "alpha", "name": "alpha", "cards": 1}
+    assert client.get("/boards/alpha/removal").json() == {"board": "alpha", "name": "alpha", "cards": 1, "kept": []}
     gone = client.delete("/boards/alpha")
-    assert gone.status_code == 200 and gone.json() == {"board": "alpha", "name": "alpha", "cards": 1}
+    assert gone.status_code == 200 and gone.json() == {"board": "alpha", "name": "alpha", "cards": 1, "kept": []}
     assert client.get("/boards/alpha").status_code == 404 and client.get("/boards/beta").status_code == 200
     assert world.cards.held("alpha") == 0
 

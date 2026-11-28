@@ -280,7 +280,7 @@ def test_a_leftover_temporary_of_a_clone_that_died_is_removed_before_the_next_on
 
 
 def a_pushed_work(sites: Worksites, tmp_path: Path, key: str, repo: str = "api") -> Path:
-    """The work folder `repo` of owner `key`: a clone of a bare remote, on `card-1` pushed, so that its upstream is its own head."""
+    """The work folder `repo` of owner `key`: a clone of a bare remote, on `work-1` pushed, so that its upstream is its own head."""
     bare = tmp_path / f"remote-{key}-{repo}.git"
     bare.mkdir()
     git(bare, "init", "-q", "--bare", "-b", "main")
@@ -294,8 +294,8 @@ def a_pushed_work(sites: Worksites, tmp_path: Path, key: str, repo: str = "api")
     work = Path(place.works[0])
     work.rmdir()
     git(tmp_path, "clone", "-q", str(bare), str(work))
-    git(work, "checkout", "-q", "-b", "card-1")
-    git(work, "push", "-q", "-u", "origin", "card-1")
+    git(work, "checkout", "-q", "-b", "work-1")
+    git(work, "push", "-q", "-u", "origin", "work-1")
     return work
 
 
