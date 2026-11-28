@@ -95,7 +95,7 @@ def ahead(w):
 
 
 def answer(w, artifact, question):
-    w.cards.answer("1", Answer(artifact=artifact, question=question, option="keep" if question == "mobile" else "activity"), DIRECTOR)
+    w.cards.write("1", Answer(artifact=artifact, question=question, option="keep" if question == "mobile" else "activity"), DIRECTOR)
 
 
 def refused(fn):

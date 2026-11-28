@@ -63,9 +63,9 @@ def test_no_message_the_handler_gets_of_the_director_carries_the_relay(world, tm
     world.cards.write("1", Decide(decision="framing", option="revise", note="Encore."), DIRECTOR)
     world.cards.write("1", Ask(required=["framing"]), DIRECTOR)
     world.cards.write("1", Write(kind="line", text="Une ligne."), DIRECTOR)
-    world.cards.answer("1", Answer(artifact=plan.id, question="q1", option="x"), DIRECTOR)
-    world.cards.comment("1", Comment(artifact=framing.id, line=2, text="Pourquoi ?"), DIRECTOR)
-    world.cards.comment("1", Comment(artifact=plan.id, box="a", text="Pense au cache."), DIRECTOR)
+    world.cards.write("1", Answer(artifact=plan.id, question="q1", option="x"), DIRECTOR)
+    world.cards.write("1", Comment(artifact=framing.id, line=2, text="Pourquoi ?"), DIRECTOR)
+    world.cards.write("1", Comment(artifact=plan.id, box="a", text="Pense au cache."), DIRECTOR)
 
     heard = mails()[before:]
     assert len(heard) >= 6

@@ -35,9 +35,9 @@ another brick, an extension):
     cards.deposit("12", "demo", [Path("demo.gif")], caller)    # an artifact of a type its board declares, kept in the media: its files, or a link's `url`, a server's `commit`
     cards.write("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its handler
     cards.deposit("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
-    cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
-    cards.review("12", [ReviewComment(path="a.py", line=3, text="Pourquoi ?")], caller)   # comments on lines of the diff, told in one message
-    cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
+    cards.write("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
+    cards.write("12", Review(comments=[ReviewComment(path="a.py", line=3, text="Pourquoi ?")]), caller)   # comments on lines of the diff, told in one message
+    cards.write("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.deposited("12", "plan")                  # the last version of a type as it was deposited: its files' text, a link's address
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its handler
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its handler
@@ -150,6 +150,7 @@ from debussy.card.views import (
     CardView,
     Comment,
     Commented,
+    Comments,
     Decide,
     Decided,
     Deposited,
@@ -162,6 +163,7 @@ from debussy.card.views import (
     RecapView,
     Released,
     Requested,
+    Review,
     ReviewComment,
     Reviewed,
     Routines,
@@ -286,6 +288,7 @@ __all__ = [
     "Change",
     "Comment",
     "Commented",
+    "Comments",
     "Decide",
     "Decided",
     "Deposited",
@@ -299,6 +302,7 @@ __all__ = [
     "RecapView",
     "Released",
     "Requested",
+    "Review",
     "ReviewComment",
     "Reviewed",
     "RoutineState",

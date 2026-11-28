@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from conftest import card_branch, touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetPause
-from debussy.card import Change, Decide, NewCard, Progress, ReviewComment, Split, SubCard
+from debussy.card import Change, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
 from debussy.card.model import waits_for_the_director
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -683,9 +683,9 @@ def test_a_review_comments_a_line_of_a_connected_repositorys_file_by_its_prefixe
     _, api = two_clones(world)
     c = new(world)
     branched(api, c, {"x.py": "a\nb\n"})
-    told = world.cards.review(c, rc(path="api/x.py", line=2))
+    told = world.cards.write(c, rc(path="api/x.py", line=2))
     assert told.count == 1
-    assert kinded(lambda: world.cards.review(c, rc(path="x.py", line=2))) == (Kind.INVALID, "DIFF_FILE")
+    assert kinded(lambda: world.cards.write(c, rc(path="x.py", line=2))) == (Kind.INVALID, "DIFF_FILE")
 
 
 def based(repo):
@@ -741,7 +741,7 @@ def test_a_review_on_a_repository_whose_base_is_missing_is_refused_saying_which_
     _git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
     branched(repo, c, {"a.py": "1\n"})
     with pytest.raises(DomainError) as e:
-        act.cards.review(c, rc("a.py", 1), DIRECTOR)
+        act.cards.write(c, rc("a.py", 1), DIRECTOR)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "DIFF_FILE") and "base" in e.value.why
     assert "refs/remotes/origin/HEAD" in e.value.why and str(repo) in e.value.why and "default" in e.value.why
 
@@ -776,7 +776,7 @@ def comments(w, c):
 def test_a_review_is_a_line_each_and_one_message_grouped_by_file_in_the_diffs_order(reviewed):
     w, c = reviewed
     batch = [rc("b.py", 2, "Et y ?"), rc("a.py", 2, " Pourquoi ? "), rc("a.py", 2, "Ancienne ligne", "old")]
-    r = w.cards.review(c, batch, DIRECTOR)
+    r = w.cards.write(c, Review(comments=batch), DIRECTOR)
     assert (r.count, r.told) == (3, "queued")
     assert [e.text for e in comments(w, c)] == ["b.py:2 : Et y ?", "a.py:2 : Pourquoi ?", "a.py:2 : Ancienne ligne"]
     [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue, branche")]
@@ -791,7 +791,7 @@ def test_a_review_is_a_line_each_and_one_message_grouped_by_file_in_the_diffs_or
 
 def test_a_review_reaches_the_handler_without_the_card_its_title_or_a_command(reviewed):
     w, c = reviewed
-    w.cards.review(c, [rc("a.py", 2, "Pourquoi ?")], DIRECTOR)
+    w.cards.write(c, Review(comments=[rc("a.py", 2, "Pourquoi ?")]), DIRECTOR)
     [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue, branche")]
     assert not any(x in m.body for x in ("ta carte", "Un tableau", "Relis-la", "debussy card show"))
 
@@ -804,7 +804,7 @@ def test_a_review_comment_takes_its_files_under_its_own_line_in_the_message_and_
         ReviewComment(path="b.py", line=2, text="Avec image", files=png),
         rc("a.py", 2, "Ancienne", "old"),
     ]
-    w.cards.review(c, batch, DIRECTOR)
+    w.cards.write(c, Review(comments=batch), DIRECTOR)
     [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue, branche")]
     [path] = (w.media / "1").iterdir()
     assert (
@@ -820,14 +820,14 @@ def test_a_refused_review_keeps_no_file(reviewed):
     w, c = reviewed
     png = [Attachment(name="a.png", data=b"\x89PNG")]
     with pytest.raises(DomainError):
-        w.cards.review(c, [rc("a.py", 2), ReviewComment(path="zz.py", line=2, text="x", files=png)], DIRECTOR)
+        w.cards.write(c, Review(comments=[rc("a.py", 2), ReviewComment(path="zz.py", line=2, text="x", files=png)]), DIRECTOR)
     assert not (w.media / "1").exists() or list((w.media / "1").iterdir()) == []
 
 
 def test_a_review_changes_neither_the_state_nor_the_activity_and_is_shown_with_its_file(reviewed):
     w, c = reviewed
     before = w.cards.get(c)
-    w.cards.review(c, rc(), DIRECTOR)
+    w.cards.write(c, rc(), DIRECTOR)
     after = w.cards.get(c)
     assert (after.card.state, after.activity) == (before.card.state, before.activity)
     [a, b] = w.cards.diff(c).files
@@ -838,7 +838,7 @@ def test_a_review_changes_neither_the_state_nor_the_activity_and_is_shown_with_i
 
 def test_a_comment_whose_line_moved_with_the_branch_is_shown_outdated(reviewed):
     w, c = reviewed
-    w.cards.review(c, rc(), DIRECTOR)
+    w.cards.write(c, rc(), DIRECTOR)
     (w.repo / "a.py").write_text("one\nTROIS\nthree\n")
     _git(w.repo, "commit", "-qam", "again")
     [x] = w.cards.diff(c).files[0].comments
@@ -848,7 +848,7 @@ def test_a_comment_whose_line_moved_with_the_branch_is_shown_outdated(reviewed):
 def long_line(w, c, size):
     (w.repo / "long.py").write_text("x" * size + "\n")
     _git(w.repo, "add", "-A"), _git(w.repo, "commit", "-qm", "long")
-    w.cards.review(c, rc("long.py", 1), DIRECTOR)
+    w.cards.write(c, rc("long.py", 1), DIRECTOR)
     [x] = next(f for f in w.cards.diff(c).files if f.path == "long.py").comments
     return x
 
@@ -867,11 +867,14 @@ def test_a_comment_on_a_line_of_2500_characters_keeps_an_anchor_of_2000_and_is_n
 
 def test_a_review_is_refused_whole_for_a_file_or_a_line_outside_the_diff(reviewed):
     w, c = reviewed
-    assert kinded(lambda: w.cards.review(c, [rc(), rc("zz.py")], DIRECTOR)) == (Kind.INVALID, "DIFF_FILE")
-    assert kinded(lambda: w.cards.review(c, [rc(), rc(line=9)], DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")
-    assert kinded(lambda: w.cards.review(c, [rc(), rc(line=1, side="old")], DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")  # kept, not removed
+    assert kinded(lambda: w.cards.write(c, Review(comments=[rc(), rc("zz.py")]), DIRECTOR)) == (Kind.INVALID, "DIFF_FILE")
+    assert kinded(lambda: w.cards.write(c, Review(comments=[rc(), rc(line=9)]), DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")
+    assert kinded(lambda: w.cards.write(c, Review(comments=[rc(), rc(line=1, side="old")]), DIRECTOR)) == (
+        Kind.INVALID,
+        "DIFF_LINE",
+    )  # kept, not removed
     assert comments(w, c) == []  # the valid one of each refused batch was not written either
-    assert w.cards.review(c, rc(line=2, side="old"), DIRECTOR).count == 1  # `two`, removed: a line of the old side
+    assert w.cards.write(c, rc(line=2, side="old"), DIRECTOR).count == 1  # `two`, removed: a line of the old side
 
 
 @pytest.fixture
@@ -894,7 +897,7 @@ def ranged(reviewed):
 
 def test_a_range_is_one_line_of_the_journal_with_its_end_and_an_anchor_of_its_lines(ranged):
     w, c = ranged
-    r = w.cards.review(c, rc("c.py", 2, "Ces trois-là", end=4), DIRECTOR)
+    r = w.cards.write(c, rc("c.py", 2, "Ces trois-là", end=4), DIRECTOR)
     assert r.count == 1
     [e] = comments(w, c)
     assert e.text == "c.py:2-4 : Ces trois-là"
@@ -904,7 +907,7 @@ def test_a_range_is_one_line_of_the_journal_with_its_end_and_an_anchor_of_its_li
 
 def test_a_comment_on_one_line_is_written_as_before_and_read_with_its_end_equal_to_its_line(ranged):
     w, c = ranged
-    w.cards.review(c, [rc("c.py", 2), rc("c.py", 3, end=3)], DIRECTOR)
+    w.cards.write(c, Review(comments=[rc("c.py", 2), rc("c.py", 3, end=3)]), DIRECTOR)
     one, same = [e for e in Journal(w.ledger).of(f"card:{c}") if e.kind == "comment"]
     assert one.text == "c.py:2 : Pourquoi ?" and same.text == "c.py:3 : Pourquoi ?"
     assert all("end_line" not in e.data for e in (one, same))  # the line is written as it was before ranges
@@ -920,20 +923,20 @@ def test_a_range_is_refused_whole_for_a_gap_the_other_side_a_far_end_or_a_backwa
         rc("c.py", 4, end=2),  # backward
     ]
     for x in bad:
-        assert kinded(lambda x=x: w.cards.review(c, [rc("c.py", 2), x], DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")
+        assert kinded(lambda x=x: w.cards.write(c, Review(comments=[rc("c.py", 2), x]), DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")
     assert comments(w, c) == []  # a faulty batch writes nothing
     with pytest.raises(DomainError) as e:
-        w.cards.review(c, rc("c.py", 7, end=9), DIRECTOR)
+        w.cards.write(c, rc("c.py", 7, end=9), DIRECTOR)
     assert "n'a pas les lignes 7 à 9 (new)" in e.value.why
     with pytest.raises(DomainError) as e:
-        w.cards.review(c, rc("c.py", 99), DIRECTOR)
+        w.cards.write(c, rc("c.py", 99), DIRECTOR)
     assert "n'a pas de ligne 99 (new)" in e.value.why
-    assert w.cards.review(c, rc("c.py", 2, end=4, side="old"), DIRECTOR).count == 1  # removed lines 2 to 4 are whole
+    assert w.cards.write(c, rc("c.py", 2, end=4, side="old"), DIRECTOR).count == 1  # removed lines 2 to 4 are whole
 
 
 def test_a_range_is_outdated_when_one_of_its_lines_changes_or_it_is_no_longer_whole(ranged):
     w, c = ranged
-    w.cards.review(c, [rc("c.py", 2, end=4), rc("c.py", 5, end=7)], DIRECTOR)
+    w.cards.write(c, Review(comments=[rc("c.py", 2, end=4), rc("c.py", 5, end=7)]), DIRECTOR)
     repo = w.repo
     (repo / "c.py").write_text((repo / "c.py").read_text().replace("n3", "N3"))
     _git(repo, "commit", "-qam", "move")
@@ -949,8 +952,10 @@ def test_a_range_is_outdated_when_one_of_its_lines_changes_or_it_is_no_longer_wh
 
 def test_a_batch_with_ranges_is_one_message_sorted_by_the_first_line_and_says_removed_lines(ranged):
     w, c = ranged
-    w.cards.review(
-        c, [rc("c.py", 9, end=11, text="B"), rc("c.py", 2, end=4, text="A"), rc("c.py", 2, end=3, side="old", text="C")], DIRECTOR
+    w.cards.write(
+        c,
+        Review(comments=[rc("c.py", 9, end=11, text="B"), rc("c.py", 2, end=4, text="A"), rc("c.py", 2, end=3, side="old", text="C")]),
+        DIRECTOR,
     )
     [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue, branche")]
     assert m.body.split("\n")[1:4] == [
@@ -962,11 +967,11 @@ def test_a_batch_with_ranges_is_one_message_sorted_by_the_first_line_and_says_re
 
 def test_a_batch_has_a_ceiling_a_text_limit_and_is_not_empty(reviewed):
     w, c = reviewed
-    assert kinded(lambda: w.cards.review(c, [rc()] * 101, DIRECTOR)) == (Kind.INVALID, "REVIEW")
-    assert kinded(lambda: w.cards.review(c, [], DIRECTOR)) == (Kind.INVALID, "REVIEW")
-    assert kinded(lambda: w.cards.review(c, rc(text="x" * 301), DIRECTOR)) == (Kind.INVALID, "TEXT")
-    assert kinded(lambda: w.cards.review(c, rc(text="  "), DIRECTOR)) == (Kind.INVALID, "TEXT")
-    assert w.cards.review(c, [rc()] * 100, DIRECTOR).count == 100
+    assert kinded(lambda: w.cards.write(c, Review(comments=[rc()] * 101), DIRECTOR)) == (Kind.INVALID, "REVIEW")
+    assert kinded(lambda: w.cards.write(c, Review(comments=[]), DIRECTOR)) == (Kind.INVALID, "REVIEW")
+    assert kinded(lambda: w.cards.write(c, rc(text="x" * 301), DIRECTOR)) == (Kind.INVALID, "TEXT")
+    assert kinded(lambda: w.cards.write(c, rc(text="  "), DIRECTOR)) == (Kind.INVALID, "TEXT")
+    assert w.cards.write(c, Review(comments=[rc()] * 100), DIRECTOR).count == 100
     with pytest.raises(ValidationError):
         ReviewComment(path="a.py", line=0, text="x")
     with pytest.raises(ValidationError):
@@ -975,14 +980,14 @@ def test_a_batch_has_a_ceiling_a_text_limit_and_is_not_empty(reviewed):
 
 def test_a_card_without_a_branch_is_refused_and_an_archived_one_too(act):
     w, c = act, new(act)
-    assert kinded(lambda: w.cards.review(c, rc(), DIRECTOR)) == (Kind.INVALID, "DIFF_FILE")
+    assert kinded(lambda: w.cards.write(c, rc(), DIRECTOR)) == (Kind.INVALID, "DIFF_FILE")
     w.cards.set(c, Change.archived(reason="fini"), DIRECTOR)
-    assert kinded(lambda: w.cards.review(c, rc(), DIRECTOR)) == (Kind.REFUSED, "ARCHIVED")
+    assert kinded(lambda: w.cards.write(c, rc(), DIRECTOR)) == (Kind.REFUSED, "ARCHIVED")
 
 
 def test_the_handler_reviewing_is_not_told_its_own_review(reviewed):
     w, c = reviewed
-    assert w.cards.review(c, rc(), HANDLER).told == ""
+    assert w.cards.write(c, rc(), HANDLER).told == ""
 
 
 # ---- how many cards await the Director, by board (the sidebar's badge)

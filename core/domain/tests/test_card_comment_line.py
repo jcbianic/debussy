@@ -3,7 +3,7 @@ numbers it, all or none, told once. Through `Cards`, on an in-memory ledger."""
 
 import pytest
 
-from debussy.card import Change, Comment, NewCard
+from debussy.card import Change, Comment, Comments, NewCard
 from debussy.card import journal as j
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -78,7 +78,7 @@ def card(world, tmp_path):
 
 
 def test_a_line_comment_is_written_with_its_anchor(card):
-    out = card.cards.comment("1", Comment(artifact=card.notes, line=4, text=" À reprendre. "), DIRECTOR)
+    out = card.cards.write("1", Comment(artifact=card.notes, line=4, text=" À reprendre. "), DIRECTOR)
     assert out.count == 1 and "ligne 4" in out.text and "« troisième »" in out.text
     [c] = card.cards.get("1").artifacts[0].comments
     assert (c.line, c.anchor, c.text, c.mark, c.actor_name) == (4, "troisième", "À reprendre.", None, "director")
@@ -87,7 +87,7 @@ def test_a_line_comment_is_written_with_its_anchor(card):
 
 def test_a_comment_without_a_line_means_the_artifact_as_a_whole(card):
     sent = len(card.sessions.get("card-1").messages)
-    out = card.cards.comment("1", Comment(artifact=card.notes, text="Dans l'ensemble, oui."), DIRECTOR)
+    out = card.cards.write("1", Comment(artifact=card.notes, text="Dans l'ensemble, oui."), DIRECTOR)
     assert (out.count, out.told) == (1, "queued")
     e = card.cards.get("1").journal[-1]
     assert e.kind == "comment" and e.text.endswith(" : Dans l'ensemble, oui.") and e.text != "Dans l'ensemble, oui."
@@ -109,33 +109,33 @@ def test_an_image_a_prototype_a_link_and_a_dag_take_a_whole_comment_and_a_questi
     plan = card.cards.deposit("1", "plan", [dag], HANDLER)[0].id
     quiz = card.cards.deposit("1", "questions", [questions], HANDLER)[0].id
     for n in (proto, plan, link):
-        assert card.cards.comment("1", Comment(artifact=n, text="Ensemble."), DIRECTOR).count == 1
+        assert card.cards.write("1", Comment(artifact=n, text="Ensemble."), DIRECTOR).count == 1
     assert "https://github.com/acme/p/pull/1" in card.sessions.get("card-1").messages[-1].body
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=quiz, text="x"), DIRECTOR)) == (Kind.INVALID, "COMMENT_FORM")
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=999, text="x"), DIRECTOR)) == (Kind.NOT_FOUND, "CAPTURE")
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=quiz, text="x"), DIRECTOR)) == (Kind.INVALID, "COMMENT_FORM")
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=999, text="x"), DIRECTOR)) == (Kind.NOT_FOUND, "CAPTURE")
 
 
 def test_a_mark_belongs_to_a_capture_alone(card):
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, mark="conform", text="ok"), DIRECTOR)) == (
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, mark="conform", text="ok"), DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT",
     )
 
 
 def test_a_line_past_the_file_is_refused(card):
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, line=5, text="x"), DIRECTOR)) == (
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, line=5, text="x"), DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT_LINE",
     )
-    assert card.cards.comment("1", Comment(artifact=card.notes, line=4, text="x"), DIRECTOR).count == 1  # the last line is there
+    assert card.cards.write("1", Comment(artifact=card.notes, line=4, text="x"), DIRECTOR).count == 1  # the last line is there
 
 
 def test_a_line_takes_a_text_not_a_mark(card):
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, line=1, mark="conform"), DIRECTOR)) == (
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, line=1, mark="conform"), DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT",
     )
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, line=1), DIRECTOR)) == (Kind.INVALID, "COMMENT")
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, line=1), DIRECTOR)) == (Kind.INVALID, "COMMENT")
 
 
 def test_a_line_on_a_capture_is_refused(world, tmp_path):
@@ -145,11 +145,11 @@ def test_a_line_on_a_capture_is_refused(world, tmp_path):
     plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nconfig = 'device=mobile'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
     [shot] = world.cards.deposit("1", "screens", [plan, png], HANDLER)
-    assert kind_of(lambda: world.cards.comment("1", Comment(artifact=shot.id, line=1, text="x"), DIRECTOR)) == (
+    assert kind_of(lambda: world.cards.write("1", Comment(artifact=shot.id, line=1, text="x"), DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT_FORM",
     )
-    assert world.cards.comment("1", Comment(artifact=shot.id, text="x"), DIRECTOR).count == 1  # line 0: the capture as a whole
+    assert world.cards.write("1", Comment(artifact=shot.id, text="x"), DIRECTOR).count == 1  # line 0: the capture as a whole
 
 
 def test_a_prototype_a_questionnaire_and_a_link_take_no_line_comment(card, tmp_path):
@@ -163,7 +163,7 @@ def test_a_prototype_a_questionnaire_and_a_link_take_no_line_comment(card, tmp_p
     )
     quiz = card.cards.deposit("1", "questions", [questions], HANDLER)[0].id
     for n in (proto, link, quiz):
-        assert kind_of(lambda n=n: card.cards.comment("1", Comment(artifact=n, line=1, text="x"), DIRECTOR)) == (
+        assert kind_of(lambda n=n: card.cards.write("1", Comment(artifact=n, line=1, text="x"), DIRECTOR)) == (
             Kind.INVALID,
             "COMMENT_FORM",
         )
@@ -174,21 +174,21 @@ def test_a_binary_file_has_no_lines(card, tmp_path):
     f = tmp_path / "b.bin"
     f.write_bytes(b"\xff\xfe\x00\x80")
     n = card.cards.deposit("1", "notes", [f], HANDLER)[0].id
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=n, line=1, text="x"), DIRECTOR)) == (Kind.INVALID, "COMMENT_FORM")
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=n, line=1, text="x"), DIRECTOR)) == (Kind.INVALID, "COMMENT_FORM")
 
 
 def test_a_batch_is_all_or_nothing_and_the_handler_is_told_once(card):
     card.sessions.get("card-1")
     sent = len(card.sessions.get("card-1").messages)
-    out = card.cards.comment(
-        "1", [Comment(artifact=card.notes, line=1, text="a"), Comment(artifact=card.notes, line=2, text="b")], DIRECTOR
+    out = card.cards.write(
+        "1", Comments(comments=[Comment(artifact=card.notes, line=1, text="a"), Comment(artifact=card.notes, line=2, text="b")]), DIRECTOR
     )
     assert (out.count, out.told) == (2, "queued")
     messages = card.sessions.get("card-1").messages
     assert len(messages) == sent + 1 and "ligne 1" in messages[-1].body and "ligne 2" in messages[-1].body
     before = card.journal.page("card:1").model_dump()
     bad = [Comment(artifact=card.notes, line=1, text="c"), Comment(artifact=card.notes, line=9, text="d")]
-    assert kind_of(lambda: card.cards.comment("1", bad, DIRECTOR)) == (Kind.INVALID, "COMMENT_LINE")
+    assert kind_of(lambda: card.cards.write("1", Comments(comments=bad), DIRECTOR)) == (Kind.INVALID, "COMMENT_LINE")
     assert card.journal.page("card:1").model_dump() == before
 
 
@@ -205,7 +205,7 @@ def test_a_mixed_batch_of_a_line_a_capture_and_a_box_tells_the_handler_once(card
         Comment(artifact=shot.id, mark="conform", text="Bien."),
         Comment(artifact=place, box="b", text="Pense au cache."),
     ]
-    out = card.cards.comment("1", batch, DIRECTOR)
+    out = card.cards.write("1", Comments(comments=batch), DIRECTOR)
     assert (out.count, out.told) == (3, "queued")
     assert len(card.sessions.get("card-1").messages) == sent + 1
     assert [e.kind for e in card.cards.get("1").journal if e.kind == "comment"] == ["comment"] * 3
@@ -214,9 +214,14 @@ def test_a_mixed_batch_of_a_line_a_capture_and_a_box_tells_the_handler_once(card
 def test_a_range_is_written_with_its_end_its_anchor_and_the_diffs_form(card):
     card.sessions.get("card-1")
     sent = len(card.sessions.get("card-1").messages)
-    out = card.cards.comment(
+    out = card.cards.write(
         "1",
-        [Comment(artifact=card.notes, line=1, end_line=2, text="Ensemble ?"), Comment(artifact=card.notes, line=4, text="Seule")],
+        Comments(
+            comments=[
+                Comment(artifact=card.notes, line=1, end_line=2, text="Ensemble ?"),
+                Comment(artifact=card.notes, line=4, text="Seule"),
+            ]
+        ),
         DIRECTOR,
     )
     assert out.count == 2 and "lignes 1-2" in out.text and "ligne 4 " in out.text
@@ -230,8 +235,8 @@ def test_a_range_is_written_with_its_end_its_anchor_and_the_diffs_form(card):
 
 
 def test_a_range_ending_on_the_last_line_is_allowed_and_past_it_refused(card):
-    assert card.cards.comment("1", Comment(artifact=card.notes, line=3, end_line=4, text="x"), DIRECTOR).count == 1
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, line=3, end_line=5, text="x"), DIRECTOR)) == (
+    assert card.cards.write("1", Comment(artifact=card.notes, line=3, end_line=4, text="x"), DIRECTOR).count == 1
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, line=3, end_line=5, text="x"), DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT_LINE",
     )
@@ -247,12 +252,12 @@ def test_a_range_needs_a_line_and_an_end_that_does_not_precede_it(card, tmp_path
         Comment(artifact=card.notes, end_line=2, mark="conform", text="x"),
         Comment(artifact=place, box="b", end_line=1, text="x"),
     ):
-        assert kind_of(lambda bad=bad: card.cards.comment("1", bad, DIRECTOR))[0] == Kind.INVALID
+        assert kind_of(lambda bad=bad: card.cards.write("1", bad, DIRECTOR))[0] == Kind.INVALID
 
 
 def test_a_batch_over_the_limit_is_refused(card):
     batch = [Comment(artifact=card.notes, line=1, text="x")] * 101
-    assert kind_of(lambda: card.cards.comment("1", batch, DIRECTOR)) == (Kind.INVALID, "COMMENT")
+    assert kind_of(lambda: card.cards.write("1", Comments(comments=batch), DIRECTOR)) == (Kind.INVALID, "COMMENT")
 
 
 def test_a_line_written_before_ranges_reads_as_it_did(card):
@@ -278,7 +283,7 @@ def test_source_lines_splits_on_the_exotic_breaks_as_the_console_must(text):
 
 
 def test_the_handler_is_not_told_of_its_own_line_comment(card):
-    assert card.cards.comment("1", Comment(artifact=card.notes, line=1, text="a"), HANDLER).told == ""
+    assert card.cards.write("1", Comment(artifact=card.notes, line=1, text="a"), HANDLER).told == ""
 
 
 def test_a_pruned_artifact_refuses(card, tmp_path):
@@ -289,7 +294,7 @@ def test_a_pruned_artifact_refuses(card, tmp_path):
     card.cards.recap("1", "Le récap.")
     card.cards.prune("1", DIRECTOR)
     assert kind_of(lambda: card.cards.source("1", str(card.notes))) == (Kind.NOT_FOUND, "ARTIFACT")
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, line=1, text="a"), DIRECTOR)) == (
+    assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, line=1, text="a"), DIRECTOR)) == (
         Kind.NOT_FOUND,
         "ARTIFACT",
     )

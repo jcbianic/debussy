@@ -184,8 +184,8 @@ def test_a_review_comment_is_checked_against_the_declared_diff(act):
     c = new(act)
     stacked(act.folder.parent)
     act.cards.write(c, Branch(head="fix/x", base="epic"))
-    assert act.cards.review(c, ReviewComment(path="b.py", line=1, text="Vu")).count == 1
-    e = refusal(lambda: act.cards.review(c, ReviewComment(path="a.py", line=1, text="Vu")))
+    assert act.cards.write(c, ReviewComment(path="b.py", line=1, text="Vu")).count == 1
+    e = refusal(lambda: act.cards.write(c, ReviewComment(path="a.py", line=1, text="Vu")))
     assert (e.kind, e.code) == (Kind.INVALID, "DIFF_FILE")
 
 

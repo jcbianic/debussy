@@ -108,6 +108,7 @@ from debussy.card import (
     Change,
     Comment,
     Commented,
+    Comments,
     Decide,
     Decided,
     FoundCards,
@@ -117,6 +118,7 @@ from debussy.card import (
     QualityTrend,
     RecapView,
     Requested,
+    Review,
     ReviewComment,
     Reviewed,
     ServersView,
@@ -346,17 +348,15 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/answers", response_model=Answered)
     def answer_card(id: str, body: Answer | list[Answer] | Answers) -> Answered:
-        if isinstance(body, Answers):
-            return bricks().cards.answer(id, body.answers, DIRECTOR, body.closing, body.files)
-        return bricks().cards.answer(id, body, DIRECTOR)
+        return bricks().cards.write(id, Answers(answers=body) if isinstance(body, list) else body, DIRECTOR)
 
     @r.post("/{id}/comments", response_model=Commented)
     def comment_card(id: str, body: Comment | list[Comment]) -> Commented:
-        return bricks().cards.comment(id, body, DIRECTOR)
+        return bricks().cards.write(id, Comments(comments=body) if isinstance(body, list) else body, DIRECTOR)
 
     @r.post("/{id}/review", response_model=Reviewed)
     def review_card(id: str, body: ReviewComment | list[ReviewComment]) -> Reviewed:
-        return bricks().cards.review(id, body, DIRECTOR)
+        return bricks().cards.write(id, Review(comments=body) if isinstance(body, list) else body, DIRECTOR)
 
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:

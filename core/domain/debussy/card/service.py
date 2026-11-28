@@ -26,18 +26,17 @@ its verbs:
   deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
                                 board declares: a file is kept in the media, a link's address stays in its journal line
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
-  comment(key, req, caller)     a comment on a capture deposited on the card, written in the journal and told to its handler
-  review(key, req, caller)      comments on lines of the card's branch diff, a line of the journal each, all or none, told to its
-                                handler in one message; it moves nothing
-  answer(key, req, caller)      an answer, or a batch of them, to questions of a questionnaire deposited on the card, a line each in the
-                                journal, told to its handler in one message; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
   write(key, lines, caller)     a line written to its journal, a type per kind (`lines.py`), every kind through one pipeline: who
                                 may write it, the caller's own card, one transaction, one message. `Write`: a line of a kind its type
                                 declares, told to its handler, or to whom asked when it answers a line (`to`). `Decide`: a decision
                                 its board declares, the Director's alone, told to its handler. `Ask`: what the Director asks for a
                                 step ahead, told to its handler. `Progress`: where the card is, the core's kind `progress`, the last
-                                one shown with its activity. `Branch`: the head and the base its diff is read on in a repository
+                                one shown with its activity. `Branch`: the head and the base its diff is read on in a repository.
+                                `Comment` (`Comments`, several): a comment on an artifact deposited on the card. `ReviewComment`
+                                (`Review`): comments on lines of the card's branch diff. `Answer` (`Answers`, with a closing
+                                word): answers to questions of a questionnaire deposited on it. A send of several is a line each,
+                                all or none, told to its handler in one message; it moves nothing
   tell(key, text, caller)       a message to its handler, started on it if it has none (and its type gives one)
   relaunch(key, caller)         its handler asked, in the brick's words, where the card is; started if it has none
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
@@ -102,7 +101,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Learning, OwnerWork, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, link_kind, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
@@ -123,10 +122,10 @@ from debussy.card.store import CardStore
 from debussy.card.views import (
     AgentAtWork,
     AgentWork,
-    Answer,
     Answered,
     AnsweredCard,
     AnswerReceipt,
+    Answers,
     Arm,
     ArmableIssue,
     ArmableIssues,
@@ -158,8 +157,8 @@ from debussy.card.views import (
     CardSplit,
     CardView,
     ColumnDrain,
-    Comment,
     Commented,
+    Comments,
     CostFamily,
     CostModel,
     CostPart,
@@ -189,7 +188,7 @@ from debussy.card.views import (
     Released,
     Relief,
     Requested,
-    ReviewComment,
+    Review,
     Reviewed,
     Routines,
     RoutineState,
@@ -229,7 +228,7 @@ from debussy.cycle import (
     Works,
 )
 from debussy.cycle import Wait as CycleWait
-from debussy.git import Gh, Issue, Pull, is_pull, locate
+from debussy.git import Gh, Issue, Pull, is_pull
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, shown
 from debussy.kernel.clock import now, seconds, shifted
@@ -390,6 +389,9 @@ class Cards:
             Ask: (None, self._demanded),
             Progress: (None, self._progressed),
             Branch: (None, self._branched),
+            Comments: (lambda key, line: {r.artifact: self._source(key, r.artifact) for r in line.comments if r.line}, self._commented),
+            Review: (self._diff_of, self._reviewed),  # read first: the diff of the card's branch, and each comment's place in it
+            Answers: (None, self._replied),
         }  # each kind of line `write` takes: what it reads first with the lock released, and its rule in the transaction
         self.servers = Servers(  # the servers of the cards, an interface of its own (ADR 0097): the gateway's alone
             self._lock,
@@ -1065,118 +1067,6 @@ class Cards:
             )
         return a.interactive == "always" or flag
 
-    def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
-        """Comments on artifacts deposited on the card, written in the journal, a line each, all or none, then told to its handler
-        in one message that sums them up, unless it commented itself. On a capture (`line` 0): a text, a mark `mark` (`conform` or `adjust`), or both
-        (the Director alone marks; the last mark of a key and config holds for the capture's commit, and a batch holds one at most for each). `line` 0 on any other artifact but a questionnaire (a link, an image, a prototype, a dag, a file): a text on the artifact as a whole, no mark. On a line of the text of a file (`line` from 1, `end_line` the last of a range: its form
-        `file`, its text as `source` numbers it, read with the lock released): a text, and the first line's text is kept with it. A batch is `COMMENT_MAX` at most. A comment moves nothing."""
-        self._own(key, caller)
-        batch = [req] if isinstance(req, Comment) else list(req)
-        if not batch:
-            raise invalid("COMMENT", "un envoi de retours en porte au moins un")
-        if len(batch) > d.COMMENT_MAX:
-            raise invalid("COMMENT", f"un envoi de retours : {d.COMMENT_MAX} commentaires au plus, pas {len(batch)}")
-        for r in batch:
-            if len(r.text.strip()) > d.TEXT_MAX:
-                raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
-            if not r.text.strip() and not r.mark:
-                raise invalid("COMMENT", "un retour porte un texte, une appréciation, ou les deux")
-            if r.mark and caller.kind != "director":
-                raise refused("NOT_YOURS", "seul le Directeur donne une appréciation sur une clé et sa config")
-            if r.mark and r.line:
-                raise invalid("COMMENT", "on n'apprécie pas une ligne : une appréciation porte sur une capture")
-            if r.zone and (r.mark or r.line or r.end_line or r.box or not r.text.strip()):
-                raise invalid("COMMENT", "le commentaire d'une zone est un texte : ni appréciation, ni ligne, ni boîte")
-            if r.box and (r.mark or r.line or r.end_line or not r.text.strip()):
-                raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni appréciation, ni ligne")
-            if (r.end_line is not None and r.end_line < r.line) or (r.end_line is not None and not r.line):
-                raise invalid("COMMENT_LINE", "une plage va d'une ligne de départ (à partir de 1) à une ligne de fin qui ne la précède pas")
-        marked = [r.artifact for r in batch if r.mark]
-        if len(marked) != len(set(marked)):  # the capture of one place is one key and config at one commit
-            raise invalid("COMMENT", "un envoi porte une appréciation au plus pour une même capture")
-        sources = {r.artifact: self._source(key, r.artifact) for r in batch if r.line}  # read with the lock released
-        with self._lock, self._store.transaction(), self._keeping() as keep:
-            c = self._live(key)
-            said: list[str] = []
-            spoken: list[str] = []  # each of `said`, then where its files are
-            entries = []
-            held = self._held(c.id)
-            boxed = 0
-            adjusted = False
-            for r in batch:
-                a = held.get(r.artifact)
-                text = r.text.strip()
-                names = keep(c.id, r.files)
-                if r.box:
-                    node = next((n for n in a.deposit.nodes if n.id == r.box), None) if a else None
-                    if node is None:
-                        raise invalid("COMMENT_BOX", f"carte {c.id} : pas de boîte {r.box!r} dans l'artefact {r.artifact} (un DAG)")
-                    said.append(f"Commentaire, boîte `{node.id}` « {node.label} » : {text}")
-                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, box=node.id, files=names))
-                    spoken.append(self._with_paths(c, said[-1], names))
-                    boxed += 1
-                    continue
-                if r.line:
-                    lines = sources[r.artifact]
-                    end = r.end_line or r.line
-                    if end > len(lines):
-                        raise invalid(
-                            "COMMENT_LINE", f"carte {c.id} : l'artefact {r.artifact} n'a pas de ligne {end} ({len(lines)} lignes)"
-                        )
-                    anchor = lines[r.line - 1][: d.TEXT_MAX]
-                    name = a.name if a else ""
-                    said.append(j.line_said(name, r.line, anchor, text, end))
-                    entries.append(
-                        j.commented(
-                            c.id, self._clock(), caller, text, r.artifact, None, c.state, r.line, anchor, files=names, end=end, name=name
-                        )
-                    )
-                    spoken.append(self._with_paths(c, said[-1], names))
-                    continue
-                if a is None:
-                    raise not_found("CAPTURE", f"carte {c.id} : pas d'artefact à la ligne {r.artifact}")
-                x = a.deposit.shot
-                if r.zone and x is None:
-                    raise invalid(
-                        "COMMENT_FORM", f"carte {c.id} : l'artefact {r.artifact} n'est pas une capture, il n'a pas de zone à commenter"
-                    )
-                if x is None:  # line 0 on anything but a capture: the artifact as a whole, a text and no verdict
-                    if r.mark:
-                        raise invalid("COMMENT", "une appréciation porte sur une capture : on n'apprécie pas un autre artefact")
-                    if self._form(c, a.deposit.type) == "questionnaire":
-                        raise invalid(
-                            "COMMENT_FORM",
-                            f"carte {c.id} : l'artefact {r.artifact} est un questionnaire : on y répond, on ne le commente pas",
-                        )
-                    name = a.name
-                    said.append(j.whole_said(name, a.deposit.url, text))
-                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, files=names, name=name))
-                    spoken.append(self._with_paths(c, said[-1], names))
-                    continue
-                if r.zone:  # a place on a capture: side and commit read from the capture, its path told beside the place
-                    where = (x.key, x.config, a.deposit.commit, x.side, r.zone, text)
-                    said.append(j.zone_said(*where))
-                    line = j.zone_said(*where, quote=False)
-                    entries.append(
-                        j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, files=names, zone=r.zone, said=line)
-                    )
-                    shot_path = self._artifacts.path(f"card:{c.id}", a)
-                    spoken.append(self._with_paths(c, f"{said[-1]}\n  capture : {shot_path}", names))
-                    continue
-                said.append(j.mark_said(x.key, x.config, a.deposit.commit, r.mark, x.expect, text))
-                adjusted = adjusted or r.mark == "adjust"
-                entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, r.mark, c.state, files=names))
-                spoken.append(self._with_paths(c, said[-1], names))
-            for e in entries:
-                self._journals.write(e)
-        body = "Retour :\n" + "\n".join(f"- {t}" for t in spoken)
-        if adjusted:
-            body += "\n\n" + j.ADJUST_NOTE
-        if boxed == len(said):  # boxes only: each line already says whose it is and where
-            body = "\n".join(spoken)
-        told, why = self._pass.tell_handler(c, body, caller)
-        return Commented(text="\n".join(said), count=len(said), told=told, why=why)
-
     def source(self, key: str, n: str) -> ArtifactSource:
         """The text of the file of the artifact at line `n` of the card's journal, line by line (what a comment's `line` counts), read
         with the lock released. Only a file of the form `file` has one, and only a text."""
@@ -1196,48 +1086,6 @@ class Cards:
             return j.source_lines(Path(f.path).read_text(encoding="utf-8"))
         except UnicodeDecodeError:
             raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas du texte") from None
-
-    def review(self, key: str, req: ReviewComment | Sequence[ReviewComment], caller: Caller = DIRECTOR) -> Reviewed:
-        """Comments on lines of the card's diff (ADR 0053), a line of the journal each (the core's kind `comment`), all or none, then told to
-        its handler in one message grouped by file, unless it reviewed itself. Each file and line must be in the diff of the card's
-        branch as read now (`git`, with the lock released); a review moves nothing: no gate, no change of the card's activity."""
-        self._own(key, caller)
-        batch = [req] if isinstance(req, ReviewComment) else list(req)
-        if not batch:
-            raise invalid("REVIEW", "un lot de revue porte au moins un commentaire")
-        if len(batch) > d.REVIEW_MAX:
-            raise invalid("REVIEW", f"un lot de revue : {d.REVIEW_MAX} commentaires au plus, pas {len(batch)}")
-        with self._lock:
-            c = self._live(key)
-            journal, held = self._journal(c.id)
-        wants, changes = self._branch(c, journal, held)
-        branch, files, commit = changes.branch, changes.files, changes.commit
-        if not branch:
-            raise invalid("DIFF_FILE", f"carte {c.id} : {self._nothing(wants, changes) or 'pas de branche'}, rien à relire")
-        found = []  # each comment with its place in the diff, and where it stands in the batch
-        for n, x in enumerate(batch, 1):
-            text = x.text.strip()
-            if not text or len(text) > d.TEXT_MAX:
-                raise invalid("TEXT", f"commentaire {n} : un texte de 1 à {d.TEXT_MAX} caractères")
-            if x.path not in {f.path for f in files}:
-                lacking = f" ({gap})" if (gap := self._nothing(wants, changes)) else ""
-                raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}{lacking}")
-            end = x.end_line or x.line
-            if (at := locate(files, x.path, x.side, x.line, end)) is None:
-                what = f"de ligne {x.line}" if end == x.line else f"les lignes {x.line} à {end}"
-                raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas {what} ({x.side}) dans le diff de la branche")
-            found.append((at, j.Spot(x.path, x.line, x.side, j.anchor(r.text for r in at[1]), commit, end), text, x.files))
-        spoken: list[tuple[tuple[int, int], j.Spot, str]] = []  # each comment with its files' paths, in the diff's order
-        with self._lock, self._store.transaction(), self._keeping() as keep:
-            c = self._live(key)
-            for at, spot, text, sent in found:
-                names = keep(c.id, sent)
-                self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state, names))
-                spoken.append((at[0], spot, self._with_paths(c, text, names)))
-        spoken.sort(key=lambda f: f[0])  # by place, the diff's order
-        message = j.review_message(branch, commit, [(spot, text) for _, spot, text in spoken])
-        told, why = self._pass.tell_handler(c, message, caller)
-        return Reviewed(count=len(found), told=told, why=why)
 
     def _branch(
         self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], only: str | None = None
@@ -1299,15 +1147,16 @@ class Cards:
 
     def write[R](self, key: str, lines: Writes[R], caller: Caller = DIRECTOR) -> R:
         """A line written to the card's journal, each kind a type of its own (`lines.py`: `Write`, `Decide`, `Ask`, `Progress`,
-        `Branch`) and every kind the same way: who may write it (`lines.permitted`: the Director's kinds refused first), the caller's
-        own card (`_own`), the line as it is kept (`lines.checked`), what its kind reads first, the lock released (`_kinds`); in ONE
-        transaction the card read, not archived, the kind's own rule (`_written`, `_decided`, `_demanded`, `_progressed`,
-        `_branched`: it refuses, or writes through the pen, which keeps its files too) all or none; then, the lock released, what
+        `Branch`, and `Comment`, `ReviewComment`, `Answer`, one or a send of several) and every kind the same way: who may write it
+        (`lines.permitted`: the Director's kinds refused first), the caller's own card (`_own`), the line as it is kept
+        (`lines.checked`), what its kind reads first, the lock released (`_kinds`); in ONE transaction the card read, not archived,
+        the kind's own rule (`_written`, `_decided`, `_demanded`, `_progressed`, `_branched`, `_commented`, `_reviewed`, `_replied`:
+        it refuses, or writes through the pen, which keeps its files too) all or none; then, the lock released, what
         follows, ONE message to whom the line is for (its handler, or whom it answers; a kind that says nothing tells no one), and the
         kind's own answer, with what the telling came to."""
         ln.permitted(lines, caller)
         self._own(key, caller)
-        line = ln.checked(lines)
+        line = ln.checked(ln.sent(lines), caller)
         first, rule = self._kinds[type(line)]
         read = first(key, line) if first is not None else None
         with self._lock, self._store.transaction(), self._keeping() as keep:
@@ -1404,6 +1253,93 @@ class Cards:
 
         return _Penned(read)
 
+    def _commented(self, c: CardEntry, line: Comments, caller: Caller, pen: _Pen, sources: Mapping[int, Sequence[str]]) -> _Penned:
+        """Comments on artifacts deposited on the card, a line each, all or none, told to its handler in one message that sums them
+        up, unless it commented itself. What each is made on, and what it may be there, is `lines.remark`'s: a capture (a text, the
+        Director's mark, or both; the last mark of a key and config holds for the capture's commit), a zone of one, any other
+        artifact but a questionnaire as a whole, a line or a range of a file's text (`sources`: its lines, read first with the lock
+        released, as `source` numbers them; the first line's text is kept), a box of a dag. A comment moves nothing."""
+        held = self._held(c.id)
+        made: list[ln.Remark] = []
+        spoken: list[str] = []  # what each says, then where its files are
+        for r in line.comments:
+            a = held.get(r.artifact)
+            names = pen.keep(r.files)
+            stamp = ln.Stamp(c.id, self._clock(), caller, c.state)
+            made.append(ln.remark(stamp, r, a, sources.get(r.artifact, ()), partial(self._form, c), names))
+            said = made[-1].said
+            if a is not None and made[-1].on == "zone":  # the capture's path told beside the place
+                said += f"\n  capture : {self._artifacts.path(f'card:{c.id}', a)}"
+            spoken.append(self._with_paths(c, said, names))
+        for m in made:
+            pen.put(m.entry)
+        body = ln.comments_told(spoken, all(m.on == "box" for m in made), any(r.mark == "adjust" for r in line.comments))
+        text = "\n".join(m.said for m in made)
+        return _Penned(lambda told, why: Commented(text=text, count=len(made), told=told, why=why), body)
+
+    def _diff_of(self, key: str, line: Review) -> tuple[str, str, builtins.list[ln.Spotted]]:
+        """What a review reads first, the lock released: the diff of the card's branch as git says it now (its branch, its last
+        commit), and each comment at its place in it (`lines.spotted`), or refused."""
+        with self._lock:
+            c = self._live(key)
+            journal, held = self._journal(c.id)
+        wants, changes = self._branch(c, journal, held)
+        gap = self._nothing(wants, changes)
+        return changes.branch, changes.commit, ln.spotted(c.id, line.comments, changes.branch, changes.files, changes.commit, gap)
+
+    def _reviewed(self, c: CardEntry, line: Review, caller: Caller, pen: _Pen, read: tuple[str, str, Sequence[ln.Spotted]]) -> _Penned:
+        """Comments on lines of the card's diff (ADR 0053), a line of the journal each (the core's kind `comment`), all or none,
+        told to its handler in one message grouped by file, unless it reviewed itself. Each file and line is in the diff of the
+        card's branch as read first (`_diff_of`); a review moves nothing: no gate, no change of the card's activity."""
+        branch, commit, found = read
+        spoken = []  # each comment with its files' paths, at its place in the diff
+        for f in found:
+            names = pen.keep(f.files)
+            pen.put(j.diff_commented(c.id, self._clock(), caller, f.text, f.spot, c.state, names))
+            spoken.append((f.place, f.spot, self._with_paths(c, f.text, names)))
+        spoken.sort(key=lambda x: x[0])  # by place, the diff's order
+        message = j.review_message(branch, commit, [(spot, text) for _, spot, text in spoken])
+        return _Penned(lambda told, why: Reviewed(count=len(found), told=told, why=why), message)
+
+    def _replied(self, c: CardEntry, line: Answers, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
+        answer, valid for any question), a line each, all or none, told to its handler in one message, unless it answered itself.
+        A closing word (not blank) is written after them, a line of its own, and ends that message; the send's files are kept by
+        the card and carried by the closing line, which a send with files writes even with no word (ADR 0080). The last answer to
+        a question counts; an answer moves nothing."""
+        batch = line.answers
+        journal, held = self._journal(c.id)
+        sent = None
+        if any((x := held.get(a.artifact)) and x.deposit.nodes for a in batch):  # a box of a dag: the whole box, one, the Director's
+            sent = boxes.sendable(
+                held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], caller.kind == "director"
+            )
+            batch = [a.model_copy(update={"artifact": sent.place}) for a in batch]  # written on the version now current
+        chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
+        for a in batch:  # the send's own answers say which questions are asked
+            chosen[a.artifact][a.question] = a.option
+        said: builtins.list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
+        entries = []
+        for a in batch:
+            said.append(ln.answered(c.id, a, chosen[a.artifact], held))
+            reply = Reply(a.artifact, a.question, a.option, a.note.strip())
+            entries.append(j.answer(c.id, self._clock(), caller, said[-1][0], reply, c.state))
+        word = line.closing.strip()
+        names = pen.keep(line.files)
+        if word or names:
+            entries.append(j.closing(c.id, self._clock(), caller, word, c.state, names))
+        for e in entries:
+            pen.put(e)
+        due = self._after_answers(c)
+        box = ""
+        if sent:
+            box = boxes.message(sent, said, word, j.box_states(journal, held, sent.type), j.box_states(*self._journal(c.id), sent.type))
+        text = "\n".join(t for t, _ in said)
+        return _Penned(
+            lambda told, why: Answered(text=text, count=len(said), told=told, why=why),
+            self._with_paths(c, ln.answers_told(said, word, due, box), names),
+        )
+
     def _line(self, c: CardEntry, e: Entry, caller: Caller, known: Mapping[str, Cycles] | None = None) -> JournalLine:
         """A line just written to the card's journal, as a person reads it (`journal.read`), in its board's words (`known`: read already)."""
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c], known))[0]
@@ -1425,63 +1361,6 @@ class Cards:
         reach = {s.id for s in self._reach(c.id).sessions}
         return d.answer_route(author.ref, reach, (a.key, a.name, a.owner, a.thread), c.board)
 
-    def answer(
-        self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR, closing: str = "", files: Sequence[Attachment] = ()
-    ) -> Answered:
-        """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
-        answer, valid for any question), written in the journal, a line each, all or none, then told to its handler in one
-        message, unless it answered itself. A `closing` word (not blank) is written after them, a line of its own, and ends that message.
-        `files`: one list for the whole send, kept by the card and carried by the closing line, which a send with files writes even with no
-        word, told with the message (ADR 0080). The last answer to a question counts; an answer moves nothing."""
-        self._own(key, caller)
-        batch = [req] if isinstance(req, Answer) else list(req)
-        if not batch:
-            raise invalid("ANSWER", "un envoi de réponses en porte au moins une")
-        with self._lock, self._store.transaction(), self._keeping() as keep:
-            c = self._live(key)
-            said: list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
-            entries = []
-            journal, held = self._journal(c.id)
-            sent = None
-            if any((x := held.get(a.artifact)) and x.deposit.nodes for a in batch):  # a box of a dag: the whole box, one, the Director's
-                sent = boxes.sendable(
-                    held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], caller.kind == "director"
-                )
-                batch = [a.model_copy(update={"artifact": sent.place}) for a in batch]  # written on the version now current
-            chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
-            for a in batch:  # the batch's own answers say which questions are asked
-                chosen[a.artifact][a.question] = a.option
-            for a in batch:
-                text, note = self._answered(c, a, chosen[a.artifact], held)
-                said.append((text, note))
-                entries.append(
-                    j.answer(c.id, self._clock(), caller, text, Reply(a.artifact, a.question, a.option, a.note.strip()), c.state)
-                )
-            word = closing.strip()
-            names = keep(c.id, files)
-            if word or names:
-                entries.append(j.closing(c.id, self._clock(), caller, word, c.state, names))
-            for e in entries:
-                self._journals.write(e)
-            due = self._after_answers(c)
-            if sent:
-                after = j.box_states(*self._journal(c.id), sent.type)
-        texts = [t for t, _ in said]
-        if sent:
-            before = j.box_states(journal, held, sent.type)
-            body = boxes.message(sent, said, word, before, after)
-        elif len(said) == 1:
-            body = f"Réponse, {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
-        else:
-            lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
-            body = "Réponses :\n" + "\n".join(lines)
-        if due:
-            body += f"\n{due}"
-        if word and not sent:
-            body += f"\nMessage du Directeur : {word}"
-        told, why = self._pass.tell_handler(c, self._with_paths(c, body, names), caller)
-        return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
-
     def _after_answers(self, c: CardEntry) -> str:
         """What the card's decisions will be taken on, read after an answer was written (the lock held): for each decision it is due
         whose pieces are all deposited, hence before the answers, the line that says they will be taken on those pieces deposited after
@@ -1498,26 +1377,6 @@ class Cards:
                 what = pieces[0] if len(pieces) == 1 else f"{', '.join(pieces[:-1])} et {pieces[-1]}"
                 lines.append(f"Le « {x.label} » se prendra sur {what} déposé{'s' if len(pieces) > 1 else ''} après ces réponses.")
         return "\n".join(lines)
-
-    def _answered(self, c: CardEntry, req: Answer, chosen: dict[str, str], held: Mapping[int, Artifact]) -> tuple[str, str]:
-        """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty).
-        A question whose condition is not met, given the answers `chosen` (the batch's with the earlier ones), is refused."""
-        note = req.note.strip()
-        questions = x.deposit.every_question if (x := held.get(req.artifact)) else ()
-        if not questions:
-            raise not_found("QUESTIONNAIRE", f"carte {c.id} : pas de questionnaire à la ligne {req.artifact}")
-        q = next((x for x in questions if x.id == req.question), None)
-        if q is None:
-            raise invalid("QUESTION", f"le questionnaire n'a pas de question {req.question!r} : {', '.join(x.id for x in questions)}")
-        if q.id not in {x.id for x in applicable(questions, chosen)}:
-            parent, option = q.after or ("", "")
-            raise invalid("QUESTION", f"la question « {q.text} » n'est posée que si « {parent} » a pour réponse {option!r}")
-        label = q.option(req.option) if req.option else ""
-        if label is None:
-            raise invalid("OPTION", f"la question « {q.text} » n'a pas d'option {req.option!r} : {', '.join(o for o, _ in q.options)}")
-        if not label and not note:
-            raise invalid("ANSWER", "une réponse choisit une option, écrit une note, ou les deux")
-        return f"{q.text} : {label or note}", note if label else ""
 
     def attachment(self, key: str, name: str) -> Path:
         """Where a file the card carries is, for the gateway to serve (its brief's, or one of its journal's lines'); not found for any

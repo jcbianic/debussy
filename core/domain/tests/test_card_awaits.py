@@ -3,7 +3,7 @@ The reference is the former algorithm, written here; the cards are made through 
 
 import pytest
 
-from debussy.card import Answer, Decide, NewCard, Write
+from debussy.card import Answer, Answers, Decide, NewCard, Write
 from debussy.card import journal as j
 from debussy.cycle import Facts
 from debussy.journal import Entry
@@ -125,9 +125,9 @@ def test_a_questionnaire_answered_in_part_then_whole_with_a_conditional_question
     put(card, "framing", tmp_path)
     q = put(card, "questions", tmp_path, QUESTIONS)
     same(card)
-    card.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
+    card.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
     same(card)
-    card.cards.answer("1", Answer(artifact=q.id, question="why", option="x"), DIRECTOR)
+    card.cards.write("1", Answer(artifact=q.id, question="why", option="x"), DIRECTOR)
     put(card, "framing", tmp_path)
     same(card)
 
@@ -136,7 +136,7 @@ def test_a_dag_with_a_box_undone_then_done(card, tmp_path):
     put(card, "framing", tmp_path)
     p = put(card, "plan", tmp_path, DAG)
     same(card)
-    card.cards.answer("1", [Answer(artifact=p.id, question="q1", option="x")], DIRECTOR)
+    card.cards.write("1", Answers(answers=[Answer(artifact=p.id, question="q1", option="x")]), DIRECTOR)
     put(card, "framing", tmp_path)
     same(card)
 

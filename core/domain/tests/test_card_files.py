@@ -121,7 +121,7 @@ def put_plan(w, tmp_path):
 def test_the_files_of_a_box_sent_ride_the_closing_line_and_its_message(card, tmp_path):
     place = put_plan(card, tmp_path)
     before = len(mail(card))
-    card.cards.answer("1", [Answer(artifact=place, question="q1", option="x")], closing="", files=files("a.png"))
+    card.cards.write("1", Answers(answers=[Answer(artifact=place, question="q1", option="x")], closing="", files=files("a.png")))
     (path,) = kept(card)
     closing = line(card, "closing")  # a send with files writes the line even with no word
     assert [f.name for f in closing.files] == [path.name]
@@ -138,7 +138,7 @@ def test_answers_carry_files_by_the_gateway_model(card, tmp_path):
 def test_the_files_of_a_box_comment_go_in_its_message_and_its_line(card, tmp_path):
     place = put_plan(card, tmp_path)
     before = len(mail(card))
-    card.cards.comment("1", Comment(artifact=place, box="a", text="Pense au cache.", files=files("a.png")))
+    card.cards.write("1", Comment(artifact=place, box="a", text="Pense au cache.", files=files("a.png")))
     (path,) = kept(card)
     assert [f.name for f in line(card, "comment").files] == [path.name]
     sent = mail(card)[before:]
@@ -160,8 +160,11 @@ def test_a_refused_send_writes_no_line_and_keeps_no_file(card, tmp_path):
     assert refusal(lambda: card.cards.write("1", Decide(decision="framing", option="inconnue", files=files("a.png")))) == "OPTION"
     place = put_plan(card, tmp_path)
     n = len(card.journal.page("card:1").lines)
-    assert refusal(lambda: card.cards.answer("1", [Answer(artifact=place, question="zz", option="x")], files=files("a.png"))) == "QUESTION"
-    assert refusal(lambda: card.cards.comment("1", Comment(artifact=place, box="zz", text="x", files=files("a.png")))) == "COMMENT_BOX"
+    assert (
+        refusal(lambda: card.cards.write("1", Answers(answers=[Answer(artifact=place, question="zz", option="x")], files=files("a.png"))))
+        == "QUESTION"
+    )
+    assert refusal(lambda: card.cards.write("1", Comment(artifact=place, box="zz", text="x", files=files("a.png")))) == "COMMENT_BOX"
     assert len(card.journal.page("card:1").lines) == n and kept(card) == []
 
 

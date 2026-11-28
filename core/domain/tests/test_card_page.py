@@ -5,7 +5,7 @@ answered. On an in-memory ledger shared with `Sessions` and `Boards`."""
 import pytest
 
 from conftest import card_branch, git
-from debussy.card import Answer, Ask, Change, Comment, Decide, NewCard
+from debussy.card import Answer, Answers, Ask, Change, Comment, Comments, Decide, NewCard
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -363,11 +363,11 @@ def test_a_questionnaire_is_read_at_its_deposit_and_its_questions_are_answered(a
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     assert [x.id for x in q.questions] == ["mobile", "default"] and q.questions[0].recommend == "keep"
     assert shelves(auto)["questions"].open == 2
-    told = auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop", note="Trop large."), DIRECTOR)
+    told = auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop", note="Trop large."), DIRECTOR)
     assert (told.text, told.told) == ("Sur mobile, garder la colonne Activité ? : La retirer", "queued")
     assert auto.sessions.get("card-1").messages[-1].body.startswith("Réponse, Sur mobile")
-    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)  # the last answer counts
-    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Celui de la page d'avant."), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)  # the last answer counts
+    auto.cards.write("1", Answer(artifact=q.id, question="default", note="Celui de la page d'avant."), DIRECTOR)
     shelf = shelves(auto)["questions"]
     mobile, default = shelf.versions[-1].deposits[0].questions
     assert (mobile.answer.option, mobile.answer.label, mobile.answer.note, mobile.answer.actor_name) == (
@@ -383,13 +383,13 @@ def test_a_questionnaire_is_read_at_its_deposit_and_its_questions_are_answered(a
 
 def test_an_answer_the_handler_gives_itself_is_not_told_to_it(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
-    assert auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), HANDLER).told == ""
+    assert auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), HANDLER).told == ""
 
 
 def test_an_answer_is_refused_with_why(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     f = deposit(auto, "framing", tmp_path, "cadrage.md")
-    answer = lambda **kw: auto.cards.answer("1", Answer(**{"artifact": q.id, "question": "mobile", **kw}), DIRECTOR)  # noqa: E731
+    answer = lambda **kw: auto.cards.write("1", Answer(**{"artifact": q.id, "question": "mobile", **kw}), DIRECTOR)  # noqa: E731
     assert kind_of(lambda: answer(artifact=f.id)) == (Kind.NOT_FOUND, "QUESTIONNAIRE")
     assert kind_of(lambda: answer(artifact=999)) == (Kind.NOT_FOUND, "QUESTIONNAIRE")
     assert kind_of(lambda: answer(question="ailleurs")) == (Kind.INVALID, "QUESTION")
@@ -403,13 +403,13 @@ def test_an_answer_with_no_handler_to_tell_is_only_written(world, tmp_path):
     world.define("self", SELF.replace('handler = "card-handler"\n', ""))
     world.cards.create(NewCard(title="Le tri", board="self"))
     q = deposit(world, "questions", tmp_path, "questions.toml", QUESTIONS)
-    assert world.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR).told == ""
+    assert world.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR).told == ""
 
 
 def test_an_answer_whose_telling_is_refused_stays_written(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     auto.paused = True
-    told = auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    told = auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     assert told.told == "" and told.why and auto.cards.get("1").journal[-1].kind == "reply"
 
 
@@ -434,10 +434,10 @@ def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_an
         assert (read().word, read().since, read().late) == ("asks", q.at, False)
     assert [a.card.id for a in auto.cards.awaiting().cards] == [1]  # the Director owes an answer: the card is in his queue (ADR 0023, D16)
     assert auto.cards.counts().awaiting == {"self": 1}  # and on its board's badge
-    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word == "asks"  # one question is still open
-    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
     rest(auto)
     assert auto.cards.get("1").activity.word == "idle" and placed_card(auto).activity.word == "idle"
 
@@ -449,8 +449,8 @@ def test_open_questions_come_before_the_verdict_and_the_verdict_is_awaited_once_
     deposit(auto, "framing", tmp_path, "framing.md")
     rest(auto)
     assert placed_card(auto).activity.word == "asks"  # the answers come first, the verdict waits for the last
-    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
-    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word == "idle"  # the answers make the framing stale: no verdict yet
     deposit(auto, "framing", tmp_path, "framing-v2.md")
@@ -463,7 +463,7 @@ def test_only_the_current_version_of_a_questionnaire_makes_the_card_ask(auto, tm
     second = deposit(auto, "questions", tmp_path, "v2.toml", "[[questions]]" + QUESTIONS.split("[[questions]]")[1])
     rest(auto)
     assert placed_card(auto).activity.word == "asks"
-    auto.cards.answer("1", Answer(artifact=second.id, question="mobile", option="keep"), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=second.id, question="mobile", option="keep"), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word == "idle"  # the first version's open questions are no longer asked
     assert first.id != second.id
@@ -479,12 +479,14 @@ def test_an_archived_card_with_an_open_questionnaire_asks_nothing(auto, tmp_path
 def test_answers_in_a_batch_write_a_line_each_and_tell_the_handler_once(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     before = len(auto.sessions.get("card-1").messages)
-    told = auto.cards.answer(
+    told = auto.cards.write(
         "1",
-        [
-            Answer(artifact=q.id, question="mobile", option="drop", note="Trop large."),
-            Answer(artifact=q.id, question="default", note="Autre."),
-        ],
+        Answers(
+            answers=[
+                Answer(artifact=q.id, question="mobile", option="drop", note="Trop large."),
+                Answer(artifact=q.id, question="default", note="Autre."),
+            ]
+        ),
         DIRECTOR,
     )
     assert told.told == "queued" and told.count == 2
@@ -507,15 +509,15 @@ def test_a_batch_is_written_whole_or_not_at_all(auto, tmp_path):
         (Answer(artifact=q.id, question="default"), "ANSWER"),
         (Answer(artifact=q.id, question="ailleurs", option="x"), "QUESTION"),
     ):
-        assert kind_of(lambda bad=bad: auto.cards.answer("1", [good, bad], DIRECTOR)) == (Kind.INVALID, code)
-    assert kind_of(lambda: auto.cards.answer("1", [], DIRECTOR)) == (Kind.INVALID, "ANSWER")
+        assert kind_of(lambda bad=bad: auto.cards.write("1", Answers(answers=[good, bad]), DIRECTOR)) == (Kind.INVALID, code)
+    assert kind_of(lambda: auto.cards.write("1", Answers(answers=[]), DIRECTOR)) == (Kind.INVALID, "ANSWER")
     assert [e for e in auto.cards.get("1").journal if e.kind == "reply"] == []
     assert len(auto.sessions.get("card-1").messages) == 1  # only its brief: nothing was told
 
 
 def test_a_free_answer_is_valid_for_any_question_with_options_or_without(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
-    told = auto.cards.answer("1", Answer(artifact=q.id, question="mobile", note="  Ni l'un ni l'autre.  "), DIRECTOR)
+    told = auto.cards.write("1", Answer(artifact=q.id, question="mobile", note="  Ni l'un ni l'autre.  "), DIRECTOR)
     assert told.text == "Sur mobile, garder la colonne Activité ? : Ni l'un ni l'autre."
     answer = shelves(auto)["questions"].versions[-1].deposits[0].questions[0].answer
     assert (answer.option, answer.label, answer.note) == ("", "", "Ni l'un ni l'autre.")
@@ -548,20 +550,22 @@ def test_the_branch_of_a_question_is_in_its_view_and_only_asked_questions_are_op
     q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
     assert [x.after and (x.after.question, x.after.option) for x in q.questions] == [None, None, ("mobile", "drop")]
     assert shelves(auto)["questions"].open == 2  # « why » is not asked yet
-    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
     assert shelves(auto)["questions"].open == 2  # « default » and now « why »
-    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word == "asks"  # « why » is asked, and open
-    auto.cards.answer("1", Answer(artifact=q.id, question="why", option="wide"), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="why", option="wide"), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word != "asks" and shelves(auto)["questions"].open == 0
 
 
 def test_a_question_whose_condition_is_not_met_does_not_make_the_card_ask(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
-    auto.cards.answer(
-        "1", [Answer(artifact=q.id, question="mobile", option="keep"), Answer(artifact=q.id, question="default", note="x")], DIRECTOR
+    auto.cards.write(
+        "1",
+        Answers(answers=[Answer(artifact=q.id, question="mobile", option="keep"), Answer(artifact=q.id, question="default", note="x")]),
+        DIRECTOR,
     )
     rest(auto)
     assert placed_card(auto).activity.word != "asks" and shelves(auto)["questions"].open == 0
@@ -569,29 +573,31 @@ def test_a_question_whose_condition_is_not_met_does_not_make_the_card_ask(auto, 
 
 def test_an_answer_that_changes_a_branch_closes_the_question_it_hides(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
-    auto.cards.answer(
+    auto.cards.write(
         "1",
-        [Answer(artifact=q.id, question=i, option=o) for i, o in (("mobile", "drop"), ("default", "created"), ("why", "wide"))],
+        Answers(
+            answers=[Answer(artifact=q.id, question=i, option=o) for i, o in (("mobile", "drop"), ("default", "created"), ("why", "wide"))]
+        ),
         DIRECTOR,
     )
     rest(auto)
     assert placed_card(auto).activity.word != "asks"
-    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)  # « why » is no longer asked
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)  # « why » is no longer asked
     rest(auto)
     assert placed_card(auto).activity.word != "asks" and shelves(auto)["questions"].open == 0
-    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)  # asked again: its answer stands
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)  # asked again: its answer stands
     assert shelves(auto)["questions"].open == 0
 
 
 def test_an_answer_to_a_question_that_is_not_asked_is_refused_and_a_batch_counts_its_own_answers(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
     refused = Answer(artifact=q.id, question="why", option="wide")
-    assert kind_of(lambda: auto.cards.answer("1", refused, DIRECTOR)) == (Kind.INVALID, "QUESTION")
+    assert kind_of(lambda: auto.cards.write("1", refused, DIRECTOR)) == (Kind.INVALID, "QUESTION")
     keep = Answer(artifact=q.id, question="mobile", option="keep")
-    assert kind_of(lambda: auto.cards.answer("1", [keep, refused], DIRECTOR)) == (Kind.INVALID, "QUESTION")
+    assert kind_of(lambda: auto.cards.write("1", Answers(answers=[keep, refused]), DIRECTOR)) == (Kind.INVALID, "QUESTION")
     assert [e for e in auto.cards.get("1").journal if e.kind == "reply"] == []  # whole or nothing
     drop = Answer(artifact=q.id, question="mobile", option="drop")
-    assert auto.cards.answer("1", [refused, drop], DIRECTOR).count == 2  # the batch itself says « drop »
+    assert auto.cards.write("1", Answers(answers=[refused, drop]), DIRECTOR).count == 2  # the batch itself says « drop »
 
 
 # ---- captures
@@ -753,7 +759,7 @@ def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_p
 
 def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_path):
     [capture] = put(shots, tmp_path, shot("a.png", config="device=mobile,theme=dark"))
-    told = shots.cards.comment("1", Comment(artifact=capture.id, text="  Le bandeau déborde. "), DIRECTOR)
+    told = shots.cards.write("1", Comment(artifact=capture.id, text="  Le bandeau déborde. "), DIRECTOR)
     assert (told.count, told.told) == (1, "queued")
     body = shots.sessions.get("card-1").messages[-1].body
     assert (
@@ -764,16 +770,16 @@ def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_pat
     [c] = versions(shots)[-1].proofs[0].after.comments
     assert (c.text, c.actor_name, c.mark) == ("Le bandeau déborde.", "director", None)
     assert shots.cards.get("1").journal[-1].kind == "comment"
-    assert shots.cards.comment("1", Comment(artifact=capture.id, text="ok"), HANDLER).told == ""
+    assert shots.cards.write("1", Comment(artifact=capture.id, text="ok"), HANDLER).told == ""
 
 
 def test_a_comment_is_refused_with_why(shots, tmp_path):
     [capture] = put(shots, tmp_path, shot("a.png"))
-    comment = lambda **kw: shots.cards.comment("1", Comment(**{"artifact": capture.id, "text": "ok", **kw}), DIRECTOR)  # noqa: E731
+    comment = lambda **kw: shots.cards.write("1", Comment(**{"artifact": capture.id, "text": "ok", **kw}), DIRECTOR)  # noqa: E731
     assert kind_of(lambda: comment(artifact=999)) == (Kind.NOT_FOUND, "CAPTURE")
     assert kind_of(lambda: comment(text="x" * 301)) == (Kind.INVALID, "TEXT")
     assert kind_of(lambda: comment(text="  ")) == (Kind.INVALID, "COMMENT")  # neither a text nor a mark
-    assert kind_of(lambda: shots.cards.comment("1", [], DIRECTOR)) == (Kind.INVALID, "COMMENT")
+    assert kind_of(lambda: shots.cards.write("1", Comments(comments=[]), DIRECTOR)) == (Kind.INVALID, "COMMENT")
     shots.cards.set("1", Change.archived(reason="fini"), DIRECTOR)
     assert kind_of(lambda: comment()) == (Kind.REFUSED, "ARCHIVED")
 
@@ -798,9 +804,15 @@ def test_a_batch_of_marks_and_comments_is_written_whole_and_told_once(shots, tmp
     a, b, c = feedback_put(shots, tmp_path)
     shots.sessions.get("card-1")  # the handler exists: the deposit woke it
     sent = len(shots.sessions.get("card-1").messages)
-    out = shots.cards.comment(
+    out = shots.cards.write(
         "1",
-        [Comment(artifact=a, mark="conform"), Comment(artifact=b, text="Trop bas."), Comment(artifact=c, text="Vu", mark="conform")],
+        Comments(
+            comments=[
+                Comment(artifact=a, mark="conform"),
+                Comment(artifact=b, text="Trop bas."),
+                Comment(artifact=c, text="Vu", mark="conform"),
+            ]
+        ),
         DIRECTOR,
     )
     assert out.count == 3 and out.told == "queued"
@@ -826,7 +838,9 @@ def test_an_adjust_tells_what_was_expected_and_ends_the_message_once_with_what_t
             commit="aaaaaaa",
         )
     ]
-    shots.cards.comment("1", [Comment(artifact=a, mark="adjust"), Comment(artifact=b, mark="adjust", text="Rien à voir.")], DIRECTOR)
+    shots.cards.write(
+        "1", Comments(comments=[Comment(artifact=a, mark="adjust"), Comment(artifact=b, mark="adjust", text="Rien à voir.")]), DIRECTOR
+    )
     lines = shots.sessions.get("card-1").messages[-1].body.split("\n")
     assert "- home · device=mobile,theme=dark (aaaaaaa) : à ajuster — attendu : « Le bandeau tient. »" in lines
     [empty] = [x for x in lines if x.startswith("- empty")]  # no expect: no « attendu »
@@ -840,13 +854,13 @@ def test_an_adjust_tells_what_was_expected_and_ends_the_message_once_with_what_t
 
 def test_a_mark_with_a_text_and_an_expect_says_both(shots, tmp_path):
     [a] = [c.id for c in put(shots, tmp_path, shot("a.png", expect="Ça tient."), commit="aaaaaaa")]
-    shots.cards.comment("1", Comment(artifact=a, mark="adjust", text="Trop haut"), DIRECTOR)
+    shots.cards.write("1", Comment(artifact=a, mark="adjust", text="Trop haut"), DIRECTOR)
     assert "(aaaaaaa) : à ajuster — attendu : « Ça tient. », « Trop haut »" in shots.sessions.get("card-1").messages[-1].body
 
 
 def test_a_mark_is_written_as_mark_and_a_bare_text_writes_none(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
-    shots.cards.comment("1", [Comment(artifact=a, mark="adjust"), Comment(artifact=b, text="Un mot")], DIRECTOR)
+    shots.cards.write("1", Comments(comments=[Comment(artifact=a, mark="adjust"), Comment(artifact=b, text="Un mot")]), DIRECTOR)
     first, second = [e for e in shots.journal.of("card:1") if e.kind == "comment"][-2:]
     assert (first.data["mark"], "validated" not in first.data) == ("adjust", True)
     assert "mark" not in second.data and "validated" not in second.data  # none: the key is absent, never ""
@@ -867,9 +881,14 @@ def test_two_marks_of_one_config_in_a_batch_are_refused_and_write_nothing(shots,
     a, b, _ = feedback_put(shots, tmp_path)
     before = shots.journal.page("card:1").model_dump()
     twice = [Comment(artifact=a, mark="conform"), Comment(artifact=a, mark="adjust")]
-    assert kind_of(lambda: shots.cards.comment("1", twice, DIRECTOR)) == (Kind.INVALID, "COMMENT")
+    assert kind_of(lambda: shots.cards.write("1", Comments(comments=twice), DIRECTOR)) == (Kind.INVALID, "COMMENT")
     assert shots.journal.page("card:1").model_dump() == before
-    assert shots.cards.comment("1", [Comment(artifact=a, mark="conform"), Comment(artifact=b, mark="conform")], DIRECTOR).count == 2
+    assert (
+        shots.cards.write(
+            "1", Comments(comments=[Comment(artifact=a, mark="conform"), Comment(artifact=b, mark="conform")]), DIRECTOR
+        ).count
+        == 2
+    )
 
 
 def test_the_old_key_is_refused_with_a_word_that_points_to_mark(shots):
@@ -881,13 +900,13 @@ def test_the_old_key_is_refused_with_a_word_that_points_to_mark(shots):
 
 def test_the_last_mark_counts_in_the_order_of_the_journal_and_a_text_changes_nothing(shots, tmp_path):
     [a, *_] = feedback_put(shots, tmp_path)
-    mark = lambda m: shots.cards.comment("1", Comment(artifact=a, mark=m), DIRECTOR)  # noqa: E731
+    mark = lambda m: shots.cards.write("1", Comment(artifact=a, mark=m), DIRECTOR)  # noqa: E731
     state = lambda: next(p.mark for p in versions(shots)[-1].proofs)  # noqa: E731
     mark("conform")
     assert state() == "conform"
     mark("adjust")
     assert (state(), versions(shots)[-1].conform, versions(shots)[-1].adjust) == ("adjust", 0, 1)
-    shots.cards.comment("1", Comment(artifact=a, text="Encore un mot"), DIRECTOR)
+    shots.cards.write("1", Comment(artifact=a, text="Encore un mot"), DIRECTOR)
     assert state() == "adjust"
     mark("conform")
     assert state() == "conform"
@@ -895,11 +914,11 @@ def test_the_last_mark_counts_in_the_order_of_the_journal_and_a_text_changes_not
 
 def test_the_last_mark_wins_across_the_two_sides_whichever_came_last(shots, tmp_path):
     before, after = put(shots, tmp_path, shot("v.png", side="before", ref="v5") + shot("a.png"), ["v.png", "a.png"])
-    shots.cards.comment("1", Comment(artifact=after.id, mark="conform"), DIRECTOR)
-    shots.cards.comment("1", Comment(artifact=before.id, mark="adjust"), DIRECTOR)
+    shots.cards.write("1", Comment(artifact=after.id, mark="conform"), DIRECTOR)
+    shots.cards.write("1", Comment(artifact=before.id, mark="adjust"), DIRECTOR)
     [p] = versions(shots)[-1].proofs
     assert p.mark == "adjust"
-    shots.cards.comment("1", Comment(artifact=after.id, mark="conform"), DIRECTOR)
+    shots.cards.write("1", Comment(artifact=after.id, mark="conform"), DIRECTOR)
     [p] = versions(shots)[-1].proofs
     assert p.mark == "conform"
 
@@ -907,11 +926,15 @@ def test_the_last_mark_wins_across_the_two_sides_whichever_came_last(shots, tmp_
 def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
     before = shots.journal.page("card:1").model_dump()
-    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, mark="conform"), Comment(artifact=999, text="x")], DIRECTOR)) == (
+    assert kind_of(
+        lambda: shots.cards.write("1", Comments(comments=[Comment(artifact=a, mark="conform"), Comment(artifact=999, text="x")]), DIRECTOR)
+    ) == (
         Kind.NOT_FOUND,
         "CAPTURE",
     )
-    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, mark="conform"), Comment(artifact=b)], DIRECTOR)) == (
+    assert kind_of(
+        lambda: shots.cards.write("1", Comments(comments=[Comment(artifact=a, mark="conform"), Comment(artifact=b)]), DIRECTOR)
+    ) == (
         Kind.INVALID,
         "COMMENT",
     )
@@ -921,10 +944,12 @@ def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path)
 def test_a_mark_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
     before = shots.journal.page("card:1").model_dump()
-    refusal = kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, mark="adjust")], HANDLER))
+    refusal = kind_of(
+        lambda: shots.cards.write("1", Comments(comments=[Comment(artifact=a, text="ok"), Comment(artifact=b, mark="adjust")]), HANDLER)
+    )
     assert refusal == (Kind.REFUSED, "NOT_YOURS")
     assert shots.journal.page("card:1").model_dump() == before
-    assert shots.cards.comment("1", Comment(artifact=a, text="Un mot"), HANDLER).count == 1  # a text stays open to it
+    assert shots.cards.write("1", Comment(artifact=a, text="Un mot"), HANDLER).count == 1  # a text stays open to it
 
 
 def test_the_messages_of_a_refused_comment_say_appreciation_never_verdict_or_validate(shots, tmp_path):
@@ -932,7 +957,7 @@ def test_the_messages_of_a_refused_comment_say_appreciation_never_verdict_or_val
     seen = []
     for batch, who in (([Comment(artifact=a)], DIRECTOR), ([Comment(artifact=a, mark="conform")], HANDLER)):
         with pytest.raises(DomainError) as e:
-            shots.cards.comment("1", batch, who)
+            shots.cards.write("1", Comments(comments=batch), who)
         seen.append(e.value.why.lower())
     assert all("appréciation" in w for w in seen)
     assert not any(w in " ".join(seen) for w in ("verdict", "valid"))
@@ -940,7 +965,7 @@ def test_the_messages_of_a_refused_comment_say_appreciation_never_verdict_or_val
 
 def test_a_mark_holds_for_the_commit_of_its_capture_alone(shots, tmp_path):
     [a, *_] = feedback_put(shots, tmp_path)
-    shots.cards.comment("1", Comment(artifact=a, mark="conform"), DIRECTOR)
+    shots.cards.write("1", Comment(artifact=a, mark="conform"), DIRECTOR)
     put(shots, tmp_path, shot("a.png", config="device=mobile,theme=dark"), commit="bbbbbbb")
     first, second = versions(shots)
     assert (first.conform, second.conform, second.adjust) == (1, 0, 0)
@@ -950,7 +975,7 @@ def test_a_mark_holds_for_the_commit_of_its_capture_alone(shots, tmp_path):
 def test_a_mark_moves_neither_the_card_nor_the_decision_of_its_version(shots, tmp_path):
     [a, *_] = feedback_put(shots, tmp_path)
     before = shots.cards.get("1")
-    shots.cards.comment("1", Comment(artifact=a, mark="adjust"), DIRECTOR)
+    shots.cards.write("1", Comment(artifact=a, mark="adjust"), DIRECTOR)
     after = shots.cards.get("1")
     assert after.card.state == before.card.state
     assert versions(shots)[-1].decision is None
@@ -958,7 +983,7 @@ def test_a_mark_moves_neither_the_card_nor_the_decision_of_its_version(shots, tm
 
 def test_the_last_mark_counts_whichever_side_it_was_given_on(shots, tmp_path):
     before, _ = put(shots, tmp_path, shot("v.png", side="before", ref="v5") + shot("a.png"), ["v.png", "a.png"])
-    shots.cards.comment("1", Comment(artifact=before.id, mark="conform"), DIRECTOR)
+    shots.cards.write("1", Comment(artifact=before.id, mark="conform"), DIRECTOR)
     [p] = versions(shots)[-1].proofs
     assert p.mark == "conform" and versions(shots)[-1].conform == 1
 
@@ -970,11 +995,11 @@ def test_a_type_counts_the_questions_asked_and_those_answered_a_free_answer_incl
     q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
     count = lambda: (shelves(auto)["questions"].questions, shelves(auto)["questions"].answered)  # noqa: E731
     assert count() == (2, 0)  # `why` follows `drop`: not asked yet
-    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     assert count() == (2, 1)
-    auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Le mien."), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="default", note="Le mien."), DIRECTOR)
     assert count() == (2, 2)
-    auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
     assert count() == (3, 2)  # `why` is asked now, and open
 
 
@@ -982,7 +1007,7 @@ def test_a_closing_word_is_a_line_of_its_own_and_ends_the_one_message_to_the_han
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     sent = [Answer(artifact=q.id, question="mobile", option="keep"), Answer(artifact=q.id, question="default", note="Le mien.")]
     before = len(auto.sessions.get("card-1").messages)
-    told = auto.cards.answer("1", sent, DIRECTOR, closing="  Merci, allez-y.  ")
+    told = auto.cards.write("1", Answers(answers=sent, closing="  Merci, allez-y.  "), DIRECTOR)
     assert told.count == 2
     assert [(e.kind, e.text) for e in auto.cards.get("1").journal[-3:]] == [
         ("reply", "Sur mobile, garder la colonne Activité ? : La garder"),
@@ -995,11 +1020,11 @@ def test_a_closing_word_is_a_line_of_its_own_and_ends_the_one_message_to_the_han
 
 def test_a_blank_closing_word_writes_nothing_and_a_refused_batch_keeps_it_out(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
-    auto.cards.answer("1", [Answer(artifact=q.id, question="mobile", option="keep")], DIRECTOR, closing="  \n")
+    auto.cards.write("1", Answers(answers=[Answer(artifact=q.id, question="mobile", option="keep")], closing="  \n"), DIRECTOR)
     assert auto.cards.get("1").journal[-1].kind == "reply"
     assert "Message du Directeur" not in auto.sessions.get("card-1").messages[-1].body
     bad = [Answer(artifact=q.id, question="mobile", option="z")]
-    assert kind_of(lambda: auto.cards.answer("1", bad, DIRECTOR, closing="Un mot")) == (Kind.INVALID, "OPTION")
+    assert kind_of(lambda: auto.cards.write("1", Answers(answers=bad, closing="Un mot"), DIRECTOR)) == (Kind.INVALID, "OPTION")
     assert [e.kind for e in auto.cards.get("1").journal].count("closing") == 0
 
 

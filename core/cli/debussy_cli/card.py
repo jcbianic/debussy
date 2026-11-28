@@ -138,6 +138,7 @@ from debussy.card import (
     Change,
     Comment,
     Commented,
+    Comments,
     Decide,
     Decided,
     Deposited,
@@ -145,6 +146,7 @@ from debussy.card import (
     NewRequest,
     Progress,
     QualityTrend,
+    Review,
     ReviewComment,
     Reviewed,
     Split,
@@ -1077,7 +1079,7 @@ def answer(
     as_json: Json = False,
 ) -> None:
     """Answer questions of a questionnaire deposited on a card (one, or a --batch); the handler is told once, and nothing moves."""
-    req: Answer | list[Answer]
+    req: Answers
     if batch is not None:
         try:
             parsed = TypeAdapter(list[Answer] | Answers).validate_json(read_text(batch))
@@ -1087,11 +1089,12 @@ def answer(
                 f"--batch : une liste JSON de {{artifact, question, option, note}}, ou {{answers, closing}} : {e.errors()[0]['msg']}",
             ) from None
         if isinstance(parsed, Answers):
-            req, closing = parsed.answers, closing or parsed.closing
+            req = Answers(answers=parsed.answers, closing=closing or parsed.closing)
         else:
-            req = parsed
+            req = Answers(answers=parsed, closing=closing)
     else:
-        req = Answer.model_validate({"artifact": artifact, "question": question, "option": option, "note": note})
+        one = Answer.model_validate({"artifact": artifact, "question": question, "option": option, "note": note})
+        req = Answers(answers=[one], closing=closing)
     debussy = wiring.debussy()
 
     def text(x: Answered) -> str:
@@ -1100,7 +1103,7 @@ def answer(
             return f"answered {x.text}" + (f"  {told}" if told else "")
         return "\n".join([f"answered {x.count}:", *(f"  {t}" for t in x.text.split("\n")), *([told] if told else [])])
 
-    output(debussy.cards.answer(_needed(id), req, caller_of(debussy), closing), as_json, text)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, text)
 
 
 @app.command()
@@ -1129,12 +1132,12 @@ def review(
     as_json: Json = False,
 ) -> None:
     """Comment lines of the diff of a card's branch (one, or a --batch), all or none; the handler is told once, and nothing moves."""
-    req: ReviewComment | list[ReviewComment]
+    req: ReviewComment | Review
     if batch is not None:
         if text or path or line or end_line:
             raise invalid("BATCH", "--batch : seul, les commentaires sont dans le fichier")
         try:
-            req = TypeAdapter(list[ReviewComment]).validate_json(read_text(batch))
+            req = Review(comments=TypeAdapter(list[ReviewComment]).validate_json(read_text(batch)))
         except ValidationError as e:
             raise invalid("BATCH", f"--batch : une liste JSON de {{path, line, end_line, side, text}} : {e.errors()[0]['msg']}") from None
     else:
@@ -1147,7 +1150,7 @@ def review(
         told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
         return f"reviewed {x.count}" + (f"  {told}" if told else "")
 
-    output(debussy.cards.review(_needed(id), req, caller_of(debussy)), as_json, lines)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, lines)
 
 
 @app.command()
@@ -1190,10 +1193,10 @@ def comment(
     as_json: Json = False,
 ) -> None:
     """Comment an artifact deposited on a card: a capture, and mark it (a text, --mark conform|adjust, or both), or a line or a range of lines of a file's text (--line, --end-line), or a box of a dag (--box), or a zone of a capture (--zone, with a text and no mark); one, or a --batch; the handler is told once, and nothing moves."""
-    req: Comment | list[Comment]
+    req: Comment | Comments
     if batch is not None:
         try:
-            req = TypeAdapter(list[Comment]).validate_json(read_text(batch))
+            req = Comments(comments=TypeAdapter(list[Comment]).validate_json(read_text(batch)))
         except ValidationError as e:
             raise invalid(
                 "BATCH", f"--batch : une liste JSON de {{artifact, text, mark, line, end_line, box, zone}} : {e.errors()[0]['msg']}"
@@ -1220,7 +1223,7 @@ def comment(
         head = f"commented {x.text}" if x.count == 1 else "\n".join([f"commented {x.count}:", *(f"  {t}" for t in x.text.split("\n"))])
         return head + (f"  {told}" if told and x.count == 1 else f"\n{told}" if told else "")
 
-    output(debussy.cards.comment(_needed(id), req, caller_of(debussy)), as_json, line)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, line)
 
 
 @app.command()

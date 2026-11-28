@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from debussy.artifact import Zone
-from debussy.card import Comment, NewCard
+from debussy.card import Comment, Comments, NewCard
 from debussy.card import journal as j
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -77,7 +77,7 @@ def comments(world):
 
 def test_a_zone_on_a_capture_is_written_with_its_place_and_read_back_on_its_side(card):
     after, before = card.shots["after"].id, card.shots["before"].id
-    out = card.cards.comment("1", Comment(artifact=after, zone=Zone(x=0.34, y=0.12, w=0.24, h=0.08), text=" Le bouton déborde. "), DIRECTOR)
+    out = card.cards.write("1", Comment(artifact=after, zone=Zone(x=0.34, y=0.12, w=0.24, h=0.08), text=" Le bouton déborde. "), DIRECTOR)
     assert out.count == 1
     [e] = comments(card)
     assert e.data["zone"] == "0.3400,0.1200,0.2400,0.0800" and e.data["comment"] == "Le bouton déborde."
@@ -89,7 +89,7 @@ def test_a_zone_on_a_capture_is_written_with_its_place_and_read_back_on_its_side
 
 
 def test_a_point_is_a_zone_of_no_size_and_reads_as_a_point(card):
-    card.cards.comment("1", Comment.model_validate({"artifact": card.shots["after"].id, "zone": "0.34,0.12,0,0", "text": "Ici."}), DIRECTOR)
+    card.cards.write("1", Comment.model_validate({"artifact": card.shots["after"].id, "zone": "0.34,0.12,0,0", "text": "Ici."}), DIRECTOR)
     [e] = comments(card)
     assert e.data["zone"] == "0.3400,0.1200,0.0000,0.0000"
     assert e.text.endswith("(c7e03b1), après, point 34 % × 12 % : Ici.")  # noqa: RUF001
@@ -97,7 +97,7 @@ def test_a_point_is_a_zone_of_no_size_and_reads_as_a_point(card):
 
 def test_the_handler_is_told_the_key_config_commit_side_and_place_of_a_zone_and_the_capture_s_path(card):
     sent = len(card.sessions.get("card-1").messages)
-    card.cards.comment("1", Comment(artifact=card.shots["before"].id, zone=Zone(x=0.1, y=0.2, w=0.3, h=0.1), text="Trop serré."), DIRECTOR)
+    card.cards.write("1", Comment(artifact=card.shots["before"].id, zone=Zone(x=0.1, y=0.2, w=0.3, h=0.1), text="Trop serré."), DIRECTOR)
     messages = card.sessions.get("card-1").messages
     assert len(messages) == sent + 1
     body = messages[-1].body
@@ -113,7 +113,7 @@ def test_a_zone_leaves_the_capture_s_mark_as_it_was(card):
         Comment(artifact=after, zone=Zone(x=0.1, y=0.1, w=0.1, h=0.1), text="Ici."),
         Comment(artifact=after, zone=Zone(x=0.5, y=0.5, w=0.1, h=0.1), text="Là."),
     ]
-    assert card.cards.comment("1", batch, DIRECTOR).count == 3
+    assert card.cards.write("1", Comments(comments=batch), DIRECTOR).count == 3
     proofs = [p for a in card.cards.get("1").artifacts if a.id == after for p in a.comments]
     assert [c.mark for c in proofs] == ["conform", None, None]
 
@@ -138,7 +138,12 @@ def test_a_zone_is_refused_without_a_text_with_a_mark_a_line_or_a_box_and_off_a_
         (Comment(artifact=link, zone=z, text="x"), (Kind.INVALID, "COMMENT_FORM")),
     ]
     for req, expected in cases:
-        assert kind_of(lambda req=req: card.cards.comment("1", [Comment(artifact=after, zone=z, text="valide"), req], DIRECTOR)) == expected
+        assert (
+            kind_of(
+                lambda req=req: card.cards.write("1", Comments(comments=[Comment(artifact=after, zone=z, text="valide"), req]), DIRECTOR)
+            )
+            == expected
+        )
     assert len(card.cards.get("1").journal) == before  # all or none
 
 

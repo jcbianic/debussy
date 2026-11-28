@@ -39,7 +39,8 @@ from debussy.session import Attachment, SessionView
 
 class Writes[R]:
     """A line `Cards.write` writes to a card's journal, and what writing it answers with (`R`). Each kind of line is a request of
-    its own (`Write`, `Decide`, `Ask`, `Progress`, `Branch`) and says so by deriving from this. It carries nothing: a mark the types
+    its own (`Write`, `Decide`, `Ask`, `Progress`, `Branch`; `Comment`, `ReviewComment` and `Answer`, and a send of several of each:
+    `Comments`, `Review`, `Answers`) and says so by deriving from this. It carries nothing: a mark the types
     read (`write(key, Decide(…))` answers a `Decided`), and the list the ownership rule's test walks."""
 
 
@@ -361,7 +362,7 @@ class Progress(BaseModel, Writes["JournalLine"]):
     text: str
 
 
-class Comment(BaseModel):
+class Comment(BaseModel, Writes["Commented"]):
     """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a mark (`conform` or
     `adjust`, the Director's alone), or both; the former key `validated` is refused, with a word that points to `mark`; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), or a range of lines (`end_line`, from `line` to the
     file's end), a text; on a box of a
@@ -386,6 +387,12 @@ class Comment(BaseModel):
         return data
 
 
+class Comments(BaseModel, Writes["Commented"]):
+    """A send of comments on artifacts deposited on a card, all or none, told to its handler in one message (`COMMENT_MAX` at most)."""
+
+    comments: list[Comment]
+
+
 class Commented(View):
     """Comments written in the journal (one line each: what each says, per capture), and what telling the card's handler came to (as `Answered`)."""
 
@@ -395,7 +402,7 @@ class Commented(View):
     why: str = ""
 
 
-class ReviewComment(BaseModel):
+class ReviewComment(BaseModel, Writes["Reviewed"]):
     """A comment on a line of the card's diff, or on a range of consecutive lines (ADR 0053): the file, the line's number on a side (`new`:
     what was added or kept; `old`: what was removed), `end_line` its last line when it is a range, and the comment."""
 
@@ -405,6 +412,12 @@ class ReviewComment(BaseModel):
     text: str = Field(min_length=1)
     files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
     end_line: int | None = Field(default=None, ge=1)
+
+
+class Review(BaseModel, Writes["Reviewed"]):
+    """A review: comments on lines of the card's diff, all or none, told to its handler in one message (`REVIEW_MAX` at most)."""
+
+    comments: list[ReviewComment]
 
 
 class Branch(BaseModel, Writes["Branched"]):
@@ -564,7 +577,7 @@ class WaitingLine(WaitingView):
     actor_name: str = ""
 
 
-class Answer(BaseModel):
+class Answer(BaseModel, Writes["Answered"]):
     """An answer to a question of a questionnaire deposited on a card (its line in the journal): an option of it, a note, or both."""
 
     artifact: int
@@ -573,7 +586,7 @@ class Answer(BaseModel):
     note: str = ""
 
 
-class Answers(BaseModel):
+class Answers(BaseModel, Writes["Answered"]):
     """A batch of answers with a closing word for the card's handler, said once for all of them (empty: none)."""
 
     answers: list[Answer]

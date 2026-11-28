@@ -7,7 +7,22 @@ import pytest
 
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
-from debussy.card import Answer, Ask, Branch, Cards, Change, Comment, Decide, NewCard, Progress, ReviewComment, Write
+from debussy.card import (
+    Answer,
+    Answers,
+    Ask,
+    Branch,
+    Cards,
+    Change,
+    Comment,
+    Comments,
+    Decide,
+    NewCard,
+    Progress,
+    Review,
+    ReviewComment,
+    Write,
+)
 from debussy.card.model import own_card
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
@@ -132,6 +147,13 @@ LINES = {
     "write": Write(kind="question", text="Et ?"),
     "progress": Progress(text="En route"),
     "branch": Branch(head="fix/x"),
+    "answer": Answer(artifact=1, question="q", option="a"),
+    "answer batch": Answers(answers=[Answer(artifact=1, question="q", option="a")], closing="Merci"),
+    "comment": Comment(artifact=1, text="Vu"),
+    "comment line": Comment(artifact=1, line=1, text="Vu"),
+    "comment batch": Comments(comments=[Comment(artifact=1, text="Vu"), Comment(artifact=1, mark="conform")]),
+    "review": ReviewComment(path="a.py", line=1, text="Vu"),
+    "review batch": Review(comments=[ReviewComment(path="a.py", line=1, text="Vu")]),
 }
 
 # The Director's alone: refused to every session before its card is asked, its own's included
@@ -150,11 +172,6 @@ WRITES = {
     **{f"set {name}": changing(change) for name, change in CHANGES.items()},
     "deposit": lambda w, k, c: w.cards.deposit(k, "framing", [w.file], c),
     **{name: writing(line) for name, line in LINES.items()},
-    "answer": lambda w, k, c: w.cards.answer(k, Answer(artifact=1, question="q", option="a"), c),
-    "comment": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, text="Vu"), c),
-    "comment line": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, line=1, text="Vu"), c),
-    "review": lambda w, k, c: w.cards.review(k, ReviewComment(path="a.py", line=1, text="Vu"), c),
-    "comment batch": lambda w, k, c: w.cards.comment(k, [Comment(artifact=1, text="Vu"), Comment(artifact=1, mark="conform")], c),
     "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
     "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
     "measure": lambda w, k, c: w.cards.measure(k, w.file.parent, c),
