@@ -1491,7 +1491,7 @@ def test_a_server_is_deposited_with_a_commit_and_a_path_and_no_file_or_address(w
     deposit = lambda *a: cli("card", "artifact", "--id", "1", "--type", "app", *a)  # noqa: E731
     r = deposit("--commit", "0123abc", "--path", "/panier")
     assert r.exit_code == 0 and "deposited" in r.output and "app" in r.output
-    assert world.cards.server("1", "app").commit == "0123abc" and world.cards.server("1", "app").path == "/panier"
+    assert world.cards.servers.read("1", "app").commit == "0123abc" and world.cards.servers.read("1", "app").path == "/panier"
     assert json.loads(deposit("--commit", "0123abd", "--json").output)["path"] == ""
     f = tmp_path / "x.html"
     f.write_text("x")

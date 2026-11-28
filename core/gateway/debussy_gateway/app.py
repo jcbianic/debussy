@@ -119,7 +119,7 @@ def create_app(
         for task in tasks:
             task.cancel()
         await asyncio.to_thread(
-            lambda: bricks().cards.halt()
+            lambda: bricks().cards.servers.halt()
         )  # `debussy stop`, a restart and an update end the gateway here: no server outlives it (ADR 0097)
         recorder.flush()  # the minute under way is written now: the cancelled task is not awaited
 

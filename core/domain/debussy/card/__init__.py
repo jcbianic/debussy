@@ -28,7 +28,8 @@ another brick, an extension):
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 20 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
-    cards.serve("12", "app"); cards.server("12", "app"); cards.stop_server("12", "app")    # a card's server launched, read, stopped: the Director's (ADR 0097)
+    cards.servers.switch("12", "app", True); cards.servers.read("12", "app")    # a card's server launched (False: stopped), the Director's; read (ADR 0097)
+    cards.servers.live(); cards.servers.halt()     # the servers that live in the instance, each with its card; all of them told to end (the gateway going down)
     cards.pause("12", caller, "le temps de réfléchir"); cards.resume("12", caller)    # put aside by the Director alone, soft; back by its number (ADR 0059)
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", [Path("demo.gif")], caller)    # an artifact of a type its board declares, kept in the media: its files, or a link's `url`, a server's `commit`
@@ -79,6 +80,9 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
     waits and what is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a
     routine's state and the cards the due ones open (`routine`, `open_due`), a card's handler started (`start`) and how it is
     addressed (`handler`, `address`, `repositories_brief`).
+`servers.py`: the servers of the cards (`Servers`, what `Cards.servers` is; ADR 0097): what Card knows of a server (its type's
+    declaration, its last deposit, its folder in the card's worktree, the drift from the deposit, the Director's right, the card
+    each one serves), the process being the module Chantier's.
 `prune.py`: which files of a card's earlier versions can go, and which stay (pure; ADR 0055).
 `stats.py`: what a board has cost and delivered, pure.
 """

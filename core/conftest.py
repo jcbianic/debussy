@@ -576,7 +576,7 @@ class World:
         sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2)
         for verb in ("open", "serve", "server", "stop", "servers", "sweep"):
             setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
-        self.cards._worksite = sites
+        self.cards._worksite = self.cards.servers._worksite = sites
         self._sites = (sites, root)
         return sites
 

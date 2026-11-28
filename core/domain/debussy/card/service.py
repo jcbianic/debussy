@@ -67,6 +67,8 @@ its verbs:
                                 last lines, as a person reads them
   works(agent)                  the work of each handler post an agent holds (ADR 0042, D9): a card type of a board,
                                 and each card of that type with its outcome and the Director's interventions
+  servers                       the servers of the cards, an interface of its own (`Servers`, servers.py: `read`, `switch`, `live`,
+                                `halt`; ADR 0097); `Cards` itself only ends a card's servers, at a decision, an archiving, a purge
 
 A session whose home is a card (`home`) writes on that card alone: any other write verb is refused (`NOT_YOURS`, ADR 0047); reading,
 creating a card and the engine's own writes are free.
@@ -115,6 +117,7 @@ from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply, clipped, in_order, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, Pass
+from debussy.card.servers import Servers
 from debussy.card.store import CardStore
 from debussy.card.views import (
     AgentAtWork,
@@ -165,7 +168,6 @@ from debussy.card.views import (
     DepositCount,
     Deposited,
     DepositedFile,
-    DriftView,
     FoundCard,
     FoundCards,
     GapView,
@@ -174,7 +176,6 @@ from debussy.card.views import (
     JournalLine,
     Keeper,
     LinkState,
-    LiveServer,
     NewCard,
     NewRequest,
     PlacedCard,
@@ -190,8 +191,6 @@ from debussy.card.views import (
     Reviewed,
     Routines,
     RoutineState,
-    ServersView,
-    ServerView,
     SessionHome,
     Split,
     SplitGroup,
@@ -236,7 +235,7 @@ from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeNode, check_files, with_files
-from debussy.worksite import Changes, Server, Worksites
+from debussy.worksite import Changes, Worksites
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
@@ -349,6 +348,15 @@ class Cards:
             quota=quota,
             media=media,
             worksite=self._worksite,
+        )
+        self.servers = Servers(  # the servers of the cards, an interface of its own (ADR 0097): the gateway's alone
+            self._lock,
+            self._worksite,
+            cycle_for=cycle_for,
+            card=lambda key, live: self._live(key) if live else self._need(key),
+            held=self._held,
+            work=self._work_folder,
+            where=self._where,
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -730,138 +738,31 @@ class Cards:
             self._worksite.clear(str(i))
         return len(ids)
 
-    def serve(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
-        """The server of the artifact `type` launched on the card's worksite (ADR 0097), the Director's alone: the command its board
-        declares (`run`, in its `cwd` of the repository's work folder) at a port the OS gives, on 127.0.0.1. Refused on a card that is
-        archived, on no board, or whose `type` is no server of its type; `NOT_DEPOSITED` until the agent has deposited it; not found without
-        a worksite or a folder (`SERVER_CWD`). One that is `starting` or `up` is given back, never a second. The module Chantier is
-        called with the lock released."""
-        self._director(caller, "lancer un serveur")
-        c, a, deposited = self._server_of(key, type)
-        if deposited is None:
-            raise refused(
-                "NOT_DEPOSITED",
-                f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur",
-            )
-        _, _, folder = self._where(c, a, "SERVER_CWD")
-        return self._server_view(
-            a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder), within=a.ready or None), self._drift(c, a, deposited)
-        )
+    def _work_folder(self, c: CardEntry, a: ArtifactTypeView) -> tuple[str, Path | None]:
+        """The home of card `c`'s worksite (empty: it has none) and, in it, the work folder of the repository of artifact type `a`, the
+        tree's root (None: no worksite, or a repository the board declares no more). The one place a type's work folder is looked up.
+        Called with the lock released."""
+        ids = [r.id for r in self._boards.repositories(c.board)]
+        place = self._worksite.open(str(c.id), ids)
+        if place is None:
+            return "", None
+        if a.repository and a.repository not in ids:
+            return place.home, None
+        return place.home, Path(place.works[ids.index(a.repository) if a.repository else 0])
 
     def _where(self, c: CardEntry, a: ArtifactTypeView, code: str) -> tuple[str, Path, Path]:
         """Where the command of artifact type `a` runs on card `c`: the home of its worksite, the work folder of the type's repository (the
         tree's root) and its `cwd` in it. Not found: `WORKSITE` with no worksite, `code` when the repository is gone from the board or the
         folder is not there (a server's `SERVER_CWD`, a recipe's `RECIPE_CWD`). Called with the lock released."""
-        ids = [r.id for r in self._boards.repositories(c.board)]
-        place = self._worksite.open(str(c.id), ids)
-        if place is None:
+        home, work = self._work_folder(c, a)
+        if not home:
             raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, rien n'y tourne")
-        if a.repository and a.repository not in ids:
+        if work is None:
             raise not_found(code, f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
-        work = Path(place.works[ids.index(a.repository) if a.repository else 0])
         folder = work / a.cwd if a.cwd else work
         if not folder.is_dir():
             raise not_found(code, f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
-        return place.home, work, folder
-
-    def server(self, key: str, type: str) -> ServerView:
-        """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition
-        (up, failed, lost) is written as it is read; `off` when it was never launched. Reads the disk and the port: never with the lock."""
-        c, a, deposited = self._server_of(key, type, live=False)
-        return self._server_view(a, deposited, self._worksite.server(str(c.id), a.id), self._drift(c, a, deposited))
-
-    def stop_server(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
-        """The server of the artifact `type` told to end (the group, then killed after a grace), the Director's alone: `off`, `manual`.
-        A server that is not running stays as it is."""
-        self._director(caller, "arrêter un serveur")
-        c, a, deposited = self._server_of(key, type, live=False)
-        found = self._worksite.stop(str(c.id), a.id)
-        return self._server_view(a, deposited, next((s for s in found if s.name == a.id), Server(a.id)), self._drift(c, a, deposited))
-
-    def servers(self) -> ServersView:
-        """The servers that live in the instance, the oldest first, each with its card's number and title and its type's label: what
-        the ceiling counts and what a refusal `SERVERS` is read against. Reads the disk and the ports: never with the lock."""
-        return self._named_servers(self._worksite.servers())
-
-    def halt(self) -> ServersView:
-        """Every server of the instance told to end, `stop` (the gateway going down: `debussy stop`, a restart, an update); the servers
-        that were stopped, as they are. What a gateway that fell leaves is the pass's."""
-        live = {(key, s.name) for key, s in self._worksite.servers()}
-        stopped = [(k, s) for k in dict.fromkeys(k for k, _ in live) for s in self._worksite.stop(k, why="stop") if (k, s.name) in live]
-        return self._named_servers(stopped)
-
-    def _named_servers(self, found: builtins.list[tuple[str, Server]]) -> ServersView:
-        """Servers of the Chantier with the card each serves, read under the lock (a card gone, a type no longer declared, is named by
-        what is left: the number, the type's id)."""
-        out = []
-        for key, s in found:
-            with self._lock:
-                c = self._store.card(d.key(key))
-                label = s.name
-                if c is not None and c.board:
-                    with suppress(DomainError):
-                        label = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), s.name).label
-            out.append(
-                LiveServer(
-                    card=int(key),
-                    title=c.title if c else "",
-                    type=s.name,
-                    label=label,
-                    state=s.state,
-                    port=s.port,
-                    started_at=s.started_at,
-                    until=s.until,
-                    why=s.why,
-                )
-            )
-        return ServersView(servers=out)
-
-    def _server_of(self, key: str, type: str, live: bool = True) -> tuple[CardEntry, ArtifactTypeView, Artifact | None]:
-        """The card, its artifact type `type` (of the form `server`), and the last deposit of it (None: none), read under the lock."""
-        with self._lock:
-            c = self._live(key) if live else self._need(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de serveur (son board en déclare les types)")
-            a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
-            if a.form != "server":
-                raise invalid("SERVER", f"« {a.label} » n'est pas un serveur : le board le déclare de la forme {a.form}")
-            held = [x for _, x in sorted(self._held(c.id).items()) if x.deposit.type == a.id]
-        return c, a, held[-1] if held else None
-
-    def _drift(self, c: CardEntry, a: ArtifactTypeView, deposited: Artifact | None) -> DriftView | None:
-        """How far the card's worktree (the repository's work folder, its root, not the `cwd`) is from the commit deposited; None with no
-        deposit, no worksite or no worktree there. Read by the module Git: never with the lock."""
-        if deposited is None or not deposited.deposit.commit:
-            return None
-        ids = [r.id for r in self._boards.repositories(c.board)]
-        place = self._worksite.open(str(c.id), ids)
-        if place is None or (a.repository and a.repository not in ids):
-            return None
-        d = self._worksite.drift(Path(place.works[ids.index(a.repository) if a.repository else 0]), deposited.deposit.commit)
-        if d is None:
-            return None
-        return DriftView(gap=d.gap, ahead=d.ahead, modified=d.modified, deposited=deposited.deposit.commit[:7], head=d.head)
-
-    @staticmethod
-    def _server_view(a: ArtifactTypeView, deposited: Artifact | None, s: Server, drift: DriftView | None = None) -> ServerView:
-        d = deposited.deposit if deposited else None
-        return ServerView(
-            name=s.name,
-            state=s.state,
-            port=s.port,
-            started_at=s.started_at,
-            up_at=s.up_at,
-            until=s.until,
-            why=s.why,
-            code=s.code,
-            tail=list(s.tail),
-            commit=d.commit if d else "",
-            path=d.path if d else "",
-            run=list(a.run),
-            cwd=a.cwd,
-            within=s.within,
-            drift=drift,
-        )
+        return home, work, folder
 
     def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
         """The card put aside by the Director (ADR 0059), and the journal says why: no run starts for it and Card tells its handler
@@ -3939,8 +3840,7 @@ class Cards:
     def _director(caller: Caller, act: str) -> None:
         """Putting a card aside, and taking it back, is the Director's: a session is refused, its own card's included. Declared, never
         proven (ADR 0018): it guards against a mistake."""
-        if caller.kind != "director":
-            raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
+        d.director_only(caller, act)
 
     def _splitter(self, m: CardEntry, caller: Caller) -> None:
         """Cutting a card is the Director's and its own handler's: a session of no card (a steward), another caller, is refused."""

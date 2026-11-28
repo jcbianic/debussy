@@ -209,7 +209,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/servers", response_model=ServersView)  # before `/{id}`
     def card_servers() -> ServersView:
-        return bricks().cards.servers()
+        return bricks().cards.servers.live()
 
     @r.post("", response_model=CardView, status_code=201)
     def create_card(body: NewCard) -> CardView:
@@ -313,15 +313,15 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/{id}/servers/{type}", response_model=ServerView)
     def card_server(id: str, type: str) -> ServerView:
-        return bricks().cards.server(id, type)
+        return bricks().cards.servers.read(id, type)
 
     @r.post("/{id}/servers/{type}", response_model=ServerView)
     def serve_card(id: str, type: str) -> ServerView:
-        return bricks().cards.serve(id, type, DIRECTOR)
+        return bricks().cards.servers.switch(id, type, True, DIRECTOR)
 
     @r.delete("/{id}/servers/{type}", response_model=ServerView)
     def stop_card_server(id: str, type: str) -> ServerView:
-        return bricks().cards.stop_server(id, type, DIRECTOR)
+        return bricks().cards.servers.switch(id, type, False, DIRECTOR)
 
     @r.post("/{id}/relieve", response_model=Told)
     def relieve_card(id: str, body: CardWhy | None = None) -> Told:

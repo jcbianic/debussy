@@ -164,6 +164,13 @@ def key(text: str) -> int:
     return int(text)
 
 
+def director_only(caller: Caller, act: str) -> None:
+    """An act that is the Director's: a session is refused, its own card's included. Declared, never proven (ADR 0018): it guards
+    against a mistake."""
+    if caller.kind != "director":
+        raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
+
+
 ORIGINS = ("board", "agent", "card")  # the places a request is asked from, besides the instance itself (ADR 0101)
 _ORIGIN = re.compile(r"(?P<kind>board|agent|card):(?P<ref>[^\s:]{1,64})")
 

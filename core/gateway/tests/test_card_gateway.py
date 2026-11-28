@@ -1033,10 +1033,10 @@ def test_the_gateway_going_down_stops_every_server(world, tmp_path):
     assert sites.open("1", [r.id for r in world.boards.repositories("served")])
     world.cards.deposit("1", "app", [], Caller("session", "x"), commit="0123abc")
     with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, watch_every=0)):
-        assert world.cards.serve("1", "app").state == "starting"
-        assert [s.card for s in world.cards.servers().servers] == [1]
-    assert world.cards.servers().servers == []  # `debussy stop`, a restart, an update: the lifespan ends, nothing runs on
-    assert world.cards.server("1", "app").why == "stop"
+        assert world.cards.servers.switch("1", "app", True).state == "starting"
+        assert [s.card for s in world.cards.servers.live().servers] == [1]
+    assert world.cards.servers.live().servers == []  # `debussy stop`, a restart, an update: the lifespan ends, nothing runs on
+    assert world.cards.servers.read("1", "app").why == "stop"
 
 
 def test_a_zone_comment_gives_200_and_its_count_and_a_zone_with_a_mark_gives_422(client, world, tmp_path):
