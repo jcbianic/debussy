@@ -11,7 +11,7 @@ writes on the run's card (a line `RUN <cmd>` of the fake's prompt):
 
 The launcher is the first `debussy` on the PATH of the run, `DEBUSSY_TOKEN` its only variable. It refuses to start when the machine is not at
 rest (load of the last minute per core above `REST`), notes the load at the start and at the end, and exits 1 when the bar is broken.
-The arithmetic is tested in `tools/tests`; the timing is run by hand. Neither Hub nor Runner are named here."""
+The arithmetic is tested in `tools/tests`; the timing is run by hand."""
 
 from __future__ import annotations
 
