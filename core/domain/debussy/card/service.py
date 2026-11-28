@@ -102,7 +102,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Learning, OwnerWork, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, link_kind, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
@@ -113,11 +113,10 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Lent, Reply, clipped, in_order, task_outcome
+from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Lent, Reply, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
-    AgentAtWork,
     AgentWork,
     Answer,
     Answered,
@@ -145,7 +144,6 @@ from debussy.card.views import (
     CardDetail,
     CardDiff,
     CardInstruments,
-    CardJob,
     CardLinks,
     CardListing,
     CardRelations,
@@ -162,7 +160,6 @@ from debussy.card.views import (
     CostPhase,
     Decide,
     Decided,
-    DepositCount,
     Deposited,
     DepositedFile,
     DriftView,
@@ -217,16 +214,13 @@ from debussy.cycle import (
     DIRECTOR_ONLY,
     DIRECTOR_WORDS,
     ArtifactTypeView,
-    CardTypeView,
     Cycles,
     DecisionView,
     Facts,
     Gap,
     Sort,
     WaitingView,
-    Works,
 )
-from debussy.cycle import Wait as CycleWait
 from debussy.git import Gh, Issue, Pull, is_pull, locate
 from debussy.git import Tree as GitTree
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
@@ -2437,32 +2431,33 @@ class Cards:
         spoke = self._spoke(cards, facts, rules) if rules.cards.watched else {}
         now = self._clock()
         doing = {
-            c.id: self._activity(
+            c.id: j.activity(
                 c,
-                weighed[d.owner(c.id)],
-                held[d.owner(c.id)],
-                facts[c.id],
-                owned[d.owner(c.id)],
-                reach[d.owner(c.id)].current(),
+                j.ActivityFacts(
+                    journal=weighed[d.owner(c.id)],
+                    held=held[d.owner(c.id)],
+                    facts=facts[c.id],
+                    awaited=awaited[c.id],
+                    asked=asked[c.id],
+                    said=said.get(d.owner(c.id)),
+                    owned=owned[d.owner(c.id)],
+                    handler=reach[d.owner(c.id)].current(),
+                    below=delegated[d.owner(c.id)],
+                    agent=_agent_of(reach[d.owner(c.id)].assignment()),
+                    agent_names=agent_names,
+                    jobs=jobs.get(c.id, ()),
+                    cost=costs[c.id],
+                    missed=missed.get(c.id, ()),
+                    turn=turn.get(c.id, 0),
+                    queued_paused=paused.get(c.id, False),
+                    aside=aside.get(c.id),
+                    spoke=spoke.get(c.id, ""),
+                    kept=kept.get(c.id, ""),
+                    told=told.get(c.id),
+                    stage=self._handed(c, staged.get(c.id), off),
+                ),
                 cycles,
-                rules.cards.type_of(facts[c.id]) if cycles is not None else None,
-                awaited[c.id],
-                asked[c.id],
-                said.get(d.owner(c.id)),
                 now,
-                turn.get(c.id, 0),
-                paused.get(c.id, False),
-                spoke.get(c.id, ""),
-                aside.get(c.id),
-                delegated[d.owner(c.id)],
-                kept.get(c.id, ""),
-                told.get(c.id),
-                jobs.get(c.id, ()),
-                self._handed(c, staged.get(c.id), off),
-                costs[c.id],
-                missed.get(c.id, ()),
-                _agent_of(reach[d.owner(c.id)].assignment()),
-                agent_names,
             )
             for c in cards
         }
@@ -3820,138 +3815,6 @@ class Cards:
         """The stage steward that has the card in hand, or empty: the entry it is in was told to the steward of its state, and that
         post is not switched off."""
         return steward_name(c.board, c.state) if c.state and d.stage_told(key, c) and f"stage:{c.state}" not in off else ""
-
-    @staticmethod
-    def _activity(
-        c: CardEntry,
-        journal: Sequence[Entry],
-        held: Mapping[int, Artifact],
-        facts: Facts,
-        owned: Sequence[Lent],
-        handler: Lent | None,
-        cycles: Cycles | None,
-        type: CardTypeView | None,
-        awaited: Sequence[DecisionView],
-        asked: Sequence[WaitingView],
-        said: Entry | None,
-        now: str,
-        turn: int = 0,
-        paused: bool = False,
-        spoke: str = "",
-        pause: tuple[str, str] | None = None,
-        below: Sequence[Lent] = (),
-        kept: str = "",
-        told: tuple[str, ...] | None = None,
-        jobs: Sequence[Job] = (),
-        stage: str = "",
-        cost: float = 0.0,
-        missed: Sequence[str] = (),
-        agent: str = "",
-        agent_names: Mapping[str, str] = {},
-    ) -> CardActivity:
-        """What the card is doing now (ADR 0023): what is its own (its type's handler, its assignments' sessions and their trees, its
-        journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
-        from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
-        lines that wait, `held` what its deposits hold; `facts` are read from them. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
-        (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `jobs`: its live jobs in the queue, each a wait (running, or in line). `below`: the sessions of the delegations under its assignments, owned by
-        assignments and in no session's tree: they count as work. `cost`: what the card costs, its one figure (`_costs`). `kept`, `told`: the task
-        steward `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
-        stop under way, once told. `stage`: the stage steward that has it in hand (`_handed`), empty when none does. `missed`: the figures the pass judged over their
-        target (`_missed`). `agent_names`: what a person reads of each agent at work (`Assignments.agent_names`, read once for the page)."""
-        played = [*owned, *below]
-        active = sum(s.status in ("starting", "running") for s in played) + sum(s.tree_active for s in played)
-        sub_waiting = sum(s.tree_pending for s in played) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
-        held_links = {n for n, a in held.items() if a.deposit.url}
-        counts = Counter(e.data["type"] for e in journal if e.kind == "artifact" and e.id not in held_links)
-        counts.update(
-            t for t, _ in {(a.deposit.type, address(a.deposit.url)) for a in held.values() if a.deposit.url}
-        )  # a link: an address
-        entered = c.state_at or c.created_at
-        waiting = handler is not None and handler.status not in ("starting", "running") and handler.pending > 0
-        status = "held" if waiting else handler.status if handler is not None else ""  # a message waits for a place
-        waits = [
-            CycleWait("delegation", f"rapport de {s.role} (session {s.name})", s.started_at, going=True)
-            if s.status in ("starting", "running") or s.tree_active
-            else CycleWait("queue", s.held_why or f"message à {s.name}, attend une place", s.held_at or s.pending_since or s.started_at)
-            for s in below
-            if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
-        ]
-        waits += [
-            CycleWait("job", f"{x.id} « {clipped(x.command)} », en cours", x.since, going=True)
-            if x.running
-            else CycleWait("job", f"{x.id} « {clipped(x.command)} », en file n° {x.place}", x.since)
-            for x in jobs
-        ]
-        if handler is not None and handler.pending and handler.status not in ("starting", "running"):
-            waits.append(
-                CycleWait(
-                    "queue", handler.held_why or f"message à {handler.name}, attend une place", handler.held_at or handler.pending_since
-                )
-            )
-        works = Works(
-            handled=type is not None and type.handler is not None,
-            handler_status=status,
-            started_at=handler.started_at if handler is not None else "",
-            ended_at=(handler.ended_at or "") if handler is not None else "",
-            active=active,
-            sub_waiting=sub_waiting,
-            turn=turn,
-            paused=pause[0] if pause else "",
-            waits=tuple(waits),
-            handed=bool(stage),
-        )
-        at = {e.id: e.at for e in journal if e.id is not None}
-        opened = j.unanswered(journal, held, facts.deposits.values()) if cycles is not None and c.archived_at is None else []
-        doing = (cycles if cycles is not None else Cycles.none()).cards.doing(
-            facts,
-            awaited,
-            asked,
-            works,
-            at=at,
-            entered=entered,
-            now=now,
-            spoke=spoke,
-            opened=opened,
-            session=handler.name if handler is not None else f"card-{c.id}",
-        )
-        return CardActivity(
-            word=doing.word,
-            since=doing.since,
-            late=doing.late,
-            stalled=doing.stalled,
-            kept_by=stage if doing.word == "handed" else kept if doing.stalled and d.stop_told(told, doing.since) else "",
-            waits_for=doing.waits_for,
-            waits_on=doing.waits_on,
-            waits_at=doing.waits_at,
-            handler=handler.id if handler is not None else "",
-            handler_name=handler.label if handler is not None else "",
-            handler_agent=agent if handler is not None else "",
-            active=active,
-            at_work=[AgentAtWork(agent=a, agent_name=agent_names.get(a, a), session=i) for a, i in d.agents_at_work(played, agent)],
-            cost_usd=round(cost, 6),
-            deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
-            progress=said.text if said is not None else "",
-            progress_at=said.at if said is not None else "",
-            turn=turn,
-            paused=paused,
-            paused_since=pause[0] if pause else "",
-            paused_reason=pause[1] if pause else "",
-            failure=handler.failure if handler is not None and doing.word == "failed" else "",
-            quota_cut_at=handler.cut_at if handler is not None else "",
-            missed=list(missed),  # type: ignore[arg-type]
-            jobs=[
-                CardJob(
-                    id=x.id,
-                    command=clipped(x.command),
-                    running=x.running,
-                    place=x.place,
-                    requested_at=x.requested,
-                    started_at=x.started,
-                    long_at=shifted(x.requested, tl.LONG_WAIT_S),
-                )
-                for x in in_order(jobs)
-            ],
-        )
 
     def _cycles(self, c: CardEntry) -> Cycles | None:
         """The card's board's cycles, read once; None on no board, or while its definition no longer reads (its words are shown as they are)."""
