@@ -7,7 +7,7 @@ import type { PageCommands } from "~/utils/keys";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { dayOf, hour, lasting, shortTime, usd, type Tongue } from "../../../../app/utils/format.ts";
 import { markdownUnits, parseMarkdown } from "../../../../app/utils/markdown.ts";
-import { journalLineIcon, journalLineText, type JournalLine } from "../../../../app/utils/journal.ts";
+import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.ts";
 
 export type CardView = Schemas["CardView"];
 /** A card's server for an artifact of the form `server`: its state, port, log and what its deposit and its board say (ADR 0097). */
@@ -44,7 +44,7 @@ export type CardChoice = { decision: string; option: string; note: string; ask?:
 /** A decision as the gateway takes it: what the Director chose, and the place of the last line he had read (`seen`, ADR 0102). */
 export type CardDecideBody = CardChoice & { seen: number };
 /** The refusal STALE, as the page shows it: the line that changed the gate (`from`: the place read, `to`: the place read now); the decision was not sent, and `choice`, what the Director wrote with it, is kept for the band to take back. */
-export type CardStale = { line: JournalLine; from: number; to: number; choice: CardChoice };
+export type CardStale = { line: CardDetail["journal"][number]; from: number; to: number; choice: CardChoice };
 
 /** An artifact type the Director asked for, a step of the card, as its board reads it now (required, deposited, missing). */
 export type CardDemand = Schemas["DemandedView"];
