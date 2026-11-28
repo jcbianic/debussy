@@ -6588,6 +6588,8 @@ test("two Directors act on one card: the journal signs each by their login, and 
   const journal = (await (await as(carol, `/cards/${id}`)).json()).journal;
   assert.deepEqual(journal.filter((l) => ["created", "archived", "unarchived"].includes(l.kind)).map((l) => [l.actor, l.actor_name]),
     [["director:jc", "jc"], ["director:carol", "carol"], ["director:jc", "jc"]]);
+  const [name, ...value] = cookie.split("=");
+  await page.context().addCookies([{ name, value: value.join("="), url: BASE }]);   // the page is opened with jc's badge, whichever test ran before
   await page.goto(`${BASE}/cards/${id}`);   // the page, opened with jc's badge, draws each line under its login
   await page.locator("[data-test=journal] li", { hasText: /carol a archivé la carte/ }).waitFor();
   await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
