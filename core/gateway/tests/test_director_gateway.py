@@ -2,6 +2,7 @@
 day the gateway signs with the key and which a reset or a revocation closes; the key opens the door until a login exists."""
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -243,3 +244,69 @@ def test_the_door_says_who_is_asking_and_the_journal_signs_each_director(world, 
         ("director:bob", "bob"),
         ("director:alice", "alice"),
     ]
+
+
+# ---- the seat on the local network (ADR 0102)
+
+
+def test_off_loopback_the_key_opens_no_door(gateway, tmp_path, monkeypatch):
+    monkeypatch.setattr(director, "PAUSE", 0)
+    (tmp_path / "director").mkdir()
+    (tmp_path / "director" / "director.key").write_text("la-cle\n")
+    exposed = Directors(tmp_path / "director", exposed=True)  # no login yet, and the seat is exposed
+    door = gateway(directors=exposed)
+    assert door.get("/director").json() == {"director": False, "asks": "login", "instance": "", "language": "fr"}
+    wrong = door.post("/director", json={"key": "la-cle"})
+    assert wrong.status_code == 401 and not wrong.cookies and door.get("/sessions").status_code == 401
+    session = director.session("la-cle", now=time.time())  # a session of the key, signed as the key signs it
+    assert door.get("/sessions", headers={"cookie": f"{director.cookie('la-cle')}={session}"}).status_code == 401
+    exposed.found("jc", "JC", PASSWORD)
+    assert door.post("/director", json={"login": "jc", "password": PASSWORD}).status_code == 204  # a login opens it
+    assert door.get("/sessions").status_code == 200
+    assert gateway(directors=Directors(exposed.runtime)).post("/director", json={"key": "la-cle"}).status_code == 401  # the key: no more
+
+
+def parallel(door, bodies):
+    """The time `bodies`, posted at once to the door, took, and their statuses."""
+    began = time.monotonic()
+    with door, ThreadPoolExecutor(len(bodies)) as pool:  # entered: one event loop serves them all, as the gateway's does
+        codes = list(pool.map(lambda b: door.post("/director", json=b).status_code, bodies))
+    return time.monotonic() - began, codes
+
+
+def test_wrong_tries_on_one_login_wait_one_after_another(door, directors, monkeypatch):
+    monkeypatch.setattr(director, "PAUSE", 0.15)
+    directors.found("jc", "JC", PASSWORD)
+    took, codes = parallel(door, [{"login": "jc", "password": f"faux-{n}"} for n in range(4)])
+    assert codes == [401] * 4 and took >= 4 * 0.15
+
+
+def test_wrong_tries_on_unknown_logins_share_one_line_and_each_known_login_has_its_own(door, directors, monkeypatch):
+    monkeypatch.setattr(director, "PAUSE", 0.2)
+    directors.found("jc", "JC", PASSWORD)
+    directors.invite("bob")
+    directors.welcome(directors.invite("bob"), PASSWORD)
+    took, _ = parallel(door, [{"login": f"inconnu-{n}", "password": "x"} for n in range(3)])
+    assert took >= 3 * 0.2  # unknown logins: one lock for all, so the names an attacker invents grow nothing
+    took, codes = parallel(door, [{"login": "jc", "password": "x"}, {"login": "bob", "password": "x"}])
+    assert codes == [401, 401] and took < 2 * 0.2  # two known logins wait side by side
+
+
+def test_scrypt_runs_two_at_most(door, directors, monkeypatch):
+    monkeypatch.setattr(director, "PAUSE", 0)
+    logins = [f"jc{n}" for n in range(6)]
+    directors.found(logins[0], "JC", PASSWORD)
+    for login in logins[1:]:
+        directors.welcome(directors.invite(login), PASSWORD)
+    running, most, real = [0], [0], kernel.verifies
+
+    def spy(password, stored):
+        running[0] += 1
+        most[0] = max(most[0], running[0])
+        time.sleep(0.1)  # long enough for the others to ask
+        running[0] -= 1
+        return real(password, stored)
+
+    monkeypatch.setattr(kernel, "verifies", spy)
+    _, codes = parallel(door, [{"login": login, "password": "x"} for login in logins])
+    assert codes == [401] * 6 and most[0] == 2

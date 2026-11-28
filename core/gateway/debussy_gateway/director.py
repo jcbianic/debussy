@@ -24,6 +24,10 @@ for a session of the key's or a gateway with no directors. Each route is handed 
 its own (`test_the_gateway_names_no_director`), and every verb it calls that takes a caller is given this one
 (`test_every_verb_the_gateway_calls_with_a_caller_is_handed_the_door_s`).
 
+Wrong tries are serialized: one login's tries go one after another, each followed by its `PAUSE` held inside its lock (one lock per
+known login, one shared by every unknown one, so invented names grow nothing), and at most `SCRYPTS` password checks run at once (each
+costs 32 MiB): so the pause holds against tries made in parallel, on a network (ADR 0102).
+
 `opens` is the door `app.py` puts before every route: /health and these three answer anyone, the others whoever presents a badge. It
 is a boundary against a machine of the network that holds no secret, and against nothing else: the key is a file of the Directors'
 user, which a session of the seat runs as, and signs a badge for any login (ADR 0018 D3, ADR 0103)."""
@@ -51,6 +55,7 @@ from debussy.kernel.views import View
 OPEN = ("/health", "/director", "/director/welcome")  # what answers without a badge: whether the gateway is up, and where one is given
 AGE = 24 * 3600  # a badge or a session of the key lasts a day: then the Director opens the door again
 PAUSE = 1.0  # after a wrong try, so that passwords are not tried by the thousand
+SCRYPTS = 2  # password checks at once, at most: each takes 32 MiB
 UNAUTHENTICATED = "la passerelle ne répond qu'au Directeur"
 WRONG_KEY = "cette clé n'est pas celle du Directeur"
 WRONG_LOGIN = "login ou mot de passe incorrect"
@@ -86,6 +91,27 @@ class Welcome(BaseModel):
 
     secret: str
     password: str
+
+
+class Tries:
+    """The wrong tries of the door, held back: a lock for each known login and one for all the others, and the bound on password checks."""
+
+    def __init__(self, directors: Directors) -> None:
+        self._directors = directors
+        self._locks: dict[str, asyncio.Lock] = {}
+        self._unknown = asyncio.Lock()
+        self._checks = asyncio.Semaphore(SCRYPTS)
+
+    def lock(self, login: str) -> asyncio.Lock:
+        """The lock whose holder tries `login`: its own if the login is known, else the one every unknown login shares."""
+        if not any(x.login == login for x in self._directors.logins()):
+            return self._unknown
+        return self._locks.setdefault(login, asyncio.Lock())
+
+    async def check[T](self, check: Callable[..., T], *args: str) -> T:
+        """A password check (scrypt), in a thread, with at most `SCRYPTS` of them under way."""
+        async with self._checks:
+            return await asyncio.to_thread(check, *args)
 
 
 def cookie(key: str) -> str:
@@ -153,6 +179,7 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
     """The door's routes. No directors (the tests that speak to the gateway): it is open, and asks for the key. `held`: the instance
     the bricks hold, asked at each `GET /director`."""
     r = APIRouter(tags=["director"])
+    tries = Tries(directors) if directors else None
 
     def cookied(badge: str) -> Response:
         assert directors is not None
@@ -180,14 +207,16 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
                 return cookied(session(directors.key(), time.time()))
             await asyncio.sleep(PAUSE)
             return refused("WRONG_KEY", WRONG_KEY)
-        try:
-            badge = await asyncio.to_thread(directors.opens, body.login, body.password)
-        except DomainError as e:  # a right password, too short to open: it says to reset
-            await asyncio.sleep(PAUSE)
-            return refused(e.code, e.why)
-        if badge is None:
-            await asyncio.sleep(PAUSE)
-            return refused("WRONG_LOGIN", WRONG_LOGIN)
+        assert tries
+        async with tries.lock(body.login):  # a wrong try's pause is held in it: the next try of this login waits it out
+            try:
+                badge = await tries.check(directors.opens, body.login, body.password)
+            except DomainError as e:  # a right password, too short to open: it says to reset
+                await asyncio.sleep(PAUSE)
+                return refused(e.code, e.why)
+            if badge is None:
+                await asyncio.sleep(PAUSE)
+                return refused("WRONG_LOGIN", WRONG_LOGIN)
         return cookied(badge)
 
     @r.post("/director/welcome", status_code=204, response_class=Response, responses={401: {}})
@@ -195,7 +224,8 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         if directors is None:
             raise refusal("NO_DIRECTORS", "cette passerelle n'a pas de login de Directeur")
         try:
-            badge = await asyncio.to_thread(directors.welcome, body.secret, body.password)
+            assert tries
+            badge = await tries.check(directors.welcome, body.secret, body.password)
         except DomainError as e:
             if e.code != "INVITATION":
                 raise
