@@ -167,9 +167,10 @@ GATE = ("decision", "state", "artifact", "demand", "reply")  # the core's kinds 
 
 
 def changes_gate(line: Entry) -> bool:
-    """Whether `line` changes the gate of a decision: one of the core's `GATE` kinds, or any line that names the line it answers (`to`).
-    A progress, a comment, a message, a closing word, a life line and a question answer nothing: a decision taken before them stands."""
-    return line.kind in GATE or bool(answered(line))
+    """Whether `line` changes the gate of a decision: one of the core's `GATE` kinds, or a line of the Director that names the line it
+    answers (`to`: the board's answer to a question, whatever its kind). A progress, a comment, a message, a closing word, a life line,
+    a question and what any other writes in answer to a line answer nothing the Director decides on: a decision taken before them stands."""
+    return line.kind in GATE or (bool(answered(line)) and is_director(line.actor))
 
 
 def gate(lines: Iterable[Entry]) -> int:

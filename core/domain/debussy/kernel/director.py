@@ -76,7 +76,10 @@ class Credentials:
     def set_login(self, login: str, password: str, name: str = "") -> Login:
         """The Director's login: an identifier (`LOGIN`), a name to show (one line, `NAME_MAX` characters at most; the login by default), a
         password of `PASSWORD_MIN` characters at least, kept hashed. It replaces the former one."""
-        login, name = login.strip(), name.strip() or login.strip()
+        login, name = login.strip(), name.strip()
+        if not name and (former := self.login()) is not None and former.login in ("", login):
+            name = former.name  # a file from before the login, or the same login again: the name it was shown by is kept
+        name = name or login
         if LOGIN.fullmatch(login) is None:
             raise invalid(
                 "LOGIN", "identifiant invalide : une lettre minuscule, puis des lettres minuscules, chiffres ou tirets, 32 au plus"

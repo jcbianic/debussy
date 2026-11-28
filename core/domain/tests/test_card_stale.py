@@ -52,6 +52,11 @@ by = "director"
 answers = "question"
 
 [[types.journal]]
+id = "gloss"
+label = "Glose"
+answers = "question"
+
+[[types.journal]]
 id = "phase"
 label = "Phase"
 
@@ -173,11 +178,23 @@ def test_a_line_that_changes_the_gate_after_seen_refuses_the_decision(stale, tmp
     assert code(lambda: go(stale, seen)) == (Kind.REFUSED, "STALE")
 
 
-def test_a_state_passed_after_seen_refuses_the_decision(stale, tmp_path):
+def test_a_state_line_alone_after_seen_refuses_the_decision(stale):
+    go(stale, seen_of(stale.cards, 1))  # the green verdict lets the card enter build; the reading below is taken after it
     seen = seen_of(stale.cards, 1)
-    go(stale, seen_of(stale.cards, 1))
     stale.cards.set_state("1", "build", HANDLER)
-    assert code(lambda: go(stale, seen))[1] == "STALE"
+    assert [x.kind for x in stale.cards.get("1").journal if x.id > seen] == ["state"]  # the state is the only line that passed
+    assert code(lambda: go(stale, seen)) == (Kind.REFUSED, "STALE")
+
+
+def test_an_answer_a_handler_writes_to_a_line_changes_no_gate(stale):
+    q = stale.cards.write("1", Write(kind="question", text="Une page ?"), HANDLER).entry
+    seen = seen_of(stale.cards, 1)
+    stale.cards.write("1", Write(kind="gloss", text="Une.", to=q.id), HANDLER)
+    assert stale.cards.get("1").gate < seen + 1 and go(stale, seen).taken
+
+
+def test_a_decision_read_beyond_the_journal_is_invalid(stale):
+    assert code(lambda: go(stale, seen_of(stale.cards, 1) + 1)) == (Kind.INVALID, "SEEN")
 
 
 def said_progress(w, tmp_path):

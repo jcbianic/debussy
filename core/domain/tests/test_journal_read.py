@@ -233,6 +233,11 @@ def test_one_window_at_a_time_and_a_valid_one(journal):
     assert kind_of(lambda: journal.page("*", after=-1)) == (Kind.INVALID, "PAGE")
 
 
+@pytest.mark.parametrize("actor", ["director:Alice", "director:", "director:a b"])
+def test_an_actor_that_is_no_key_is_invalid_not_a_crash(journal, actor):
+    assert kind_of(lambda: journal.page("*", actor=actor)) == (Kind.INVALID, "ACTOR")
+
+
 def test_a_page_of_some_kinds_holds_those_lines_at_the_scope_and_no_other(ledger, journal):
     put(ledger, "ticket:1", f"{DAY}T10:00:00Z", "a said")
     put(ledger, "ticket:1", f"{DAY}T10:00:01Z", "a flag", kind="flag")

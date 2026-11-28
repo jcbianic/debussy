@@ -115,3 +115,11 @@ def test_an_image_that_will_not_do_is_refused_and_keeps_the_former_one(tmp_path,
         c.set_avatar(data, content_type)
     assert e.value.kind == Kind.INVALID and e.value.code == "AVATAR"
     assert c.avatar() == (PNG, "image/png")
+
+
+def test_a_login_set_without_a_name_keeps_the_name_the_former_file_gave(tmp_path):
+    made = Credentials(tmp_path).set_login("jc", "un mot de passe")
+    (tmp_path / "director.login").write_text(json.dumps({"name": "Jean-Claude", "password": made.hashed}))  # the former shape
+    assert Credentials(tmp_path).set_login("jc", "un mot de passe").name == "Jean-Claude"
+    assert Credentials(tmp_path).set_login("jc", "un autre mot de passe").name == "Jean-Claude"  # kept again
+    assert Credentials(tmp_path).set_login("jc", "un autre mot de passe", "JC").name == "JC"  # given: it wins

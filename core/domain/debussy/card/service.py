@@ -1500,6 +1500,8 @@ class Cards:
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
             journal, held = self._journal(c.id)
+            if req.seen > max((e.id or 0 for e in journal), default=0):
+                raise invalid("SEEN", f"carte {c.id} : la ligne {req.seen} n'existe pas encore dans son journal : lis la carte avant de décider")
             if j.gate(journal) > req.seen:
                 raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)))
             facts = self._facts(c, journal, held)
@@ -3695,7 +3697,7 @@ class Cards:
         """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one. Its Director is
         born with it (`d.born_director`)."""
         c = replace(
-            c, director=d.born_director(caller, self._home_director(caller), None)
+            c, director=d.born_director(caller, self._home_director(caller), None, c.routine)
         )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
             c, cycles = self._born(c, type, caller, ask, provisional=provisional, files=files)

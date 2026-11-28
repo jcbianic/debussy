@@ -7,6 +7,7 @@ import pytest
 from debussy.board import SetCapacity, SetPause
 from debussy.card import NewCard
 from debussy.card.store import CardStore
+from debussy.kernel.caller import director
 from debussy.kernel.errors import DomainError, Kind, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
@@ -199,6 +200,11 @@ def test_the_director_runs_a_routine_now_whatever_holds_it_back_and_is_the_autho
     journal = hyg.cards.get(str(card.id)).journal[0]
     assert (journal.actor, journal.text) == ("director", "née de la routine architecture")
     assert state(hyg).card == card.id  # the interval counts from it
+
+
+def test_the_card_of_a_routine_a_named_director_runs_is_born_shared(hyg):
+    card = hyg.cards.run_routine("hyg", "architecture", director("alice"))
+    assert (hyg.cards.get(str(card.id)).card.director, card.routine) == ("", "architecture")
 
 
 def test_running_a_routine_that_is_not_declared_is_refused(hyg):
