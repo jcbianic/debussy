@@ -171,7 +171,12 @@
     "skip": "Aller au contenu",
     "observabilityTab": "Observabilité · {tab}",
     "library": {
-      "views": "Vues de la Bibliothèque"
+      "views": "Vues de la Bibliothèque",
+      "find": "Trouver dans la Bibliothèque",
+      "source": "Source",
+      "allSources": "Toutes les sources",
+      "sourceOption": "{source} ({n})",
+      "filterBy": "Filtrer par {source}"
     },
     "observability": {
       "title": "Observabilité",
