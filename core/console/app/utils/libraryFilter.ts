@@ -74,3 +74,6 @@ export const libraryFits = (filter: LibraryFilter, source: string, ...fields: re
 /** The other views of the bar that hold something under the filter (`counts`, by tab label), each with its figure: where an empty view says to look. */
 export const libraryElsewhere = (counts: Readonly<Record<string, number | null>>, tabs: readonly { to: string; label: string }[], current: string): { to: string; label: string; n: number }[] =>
   tabs.filter((t) => t.to.split("?")[0] !== current && (counts[t.label] ?? 0) > 0).map((t) => ({ to: t.to, label: t.label, n: counts[t.label]! }));
+
+/** How many items answer in all the views: the sum of the figures of the tabs. */
+export const libraryFound = (counts: Readonly<Record<string, number | null>>): number => Object.values(counts).reduce<number>((sum, n) => sum + (n ?? 0), 0);
