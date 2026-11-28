@@ -33,10 +33,11 @@ import re
 import secrets
 import time
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Literal
 
 from debussy.kernel.errors import invalid, not_found, refused
 
@@ -63,8 +64,8 @@ class Login:
 class Directors:
     runtime: Path
     clock: Callable[[], float] = time.time
-    _seen: tuple | None = field(default=None, init=False, repr=False, compare=False)
-    _kept: dict = field(default_factory=dict, init=False, repr=False, compare=False)
+    _seen: tuple[int, int, int] | None = field(default=None, init=False, repr=False, compare=False)
+    _kept: dict[str, Any] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     # -- the key
 
@@ -78,7 +79,7 @@ class Directors:
         self._write(path, key + "\n")
         return key
 
-    def asks(self) -> str:
+    def asks(self) -> Literal["key", "login"]:
         return "login" if self._read()["logins"] else "key"
 
     # -- the logins
@@ -131,8 +132,8 @@ class Directors:
             raise refused("PASSWORD_SHORT", f"ce mot de passe fait moins de {PASSWORD_MIN} caractères : `debussy director invite {login}`")
         return self._badge(login, account["generation"])
 
-    def reads(self, badge: str) -> str | None:
-        login, _, rest = badge.partition(".")
+    def reads(self, badge: str | None) -> str | None:
+        login, _, rest = (badge or "").partition(".")
         generation, _, rest = rest.partition(".")
         end, _, signature = rest.partition(".")
         if not (generation.isdigit() and end.isdigit() and int(end) > self.clock()):
@@ -141,7 +142,7 @@ class Directors:
             return None
         account = self._read()["logins"].get(login)
         if account and account["state"] == "active" and account["generation"] == int(generation):
-            return login
+            return str(login)
         return None
 
     def revoke(self, login: str) -> None:
@@ -206,7 +207,7 @@ class Directors:
         end = str(int(self.clock()) + AGE)
         return f"{login}.{generation}.{end}.{_signed(self.key(), login, str(generation), end)}"
 
-    def _read(self) -> dict:
+    def _read(self) -> dict[str, Any]:
         """The accounts, read again only when the file's `stat` changed (one `stat` per request, and a revocation made by the CLI is
         seen by the next one). The former `director.login` is taken over here, once."""
         path = self.runtime / FILE
@@ -224,13 +225,13 @@ class Directors:
                 kept = json.loads(path.read_text())
                 if not isinstance(kept["logins"], dict):
                     raise TypeError
-            except (OSError, ValueError, KeyError, TypeError):
+            except OSError, ValueError, KeyError, TypeError:
                 kept = {"logins": {}}
             self._kept, self._seen = kept, seen
         return self._kept
 
     @contextmanager
-    def _edit(self):
+    def _edit(self) -> Iterator[dict[str, Any]]:
         """A read-modify-write of the accounts, under a lock: the CLI and the gateway both write them."""
         self.runtime.mkdir(parents=True, exist_ok=True)
         with open(self.runtime / "directors.lock", "a") as lock:
@@ -239,21 +240,21 @@ class Directors:
             try:
                 kept = json.loads(path.read_text())
                 kept["logins"]
-            except (OSError, ValueError, KeyError, TypeError):
+            except OSError, ValueError, KeyError, TypeError:
                 kept = {"logins": {}}
                 self._take_over(kept)
             yield kept
             self._write(path, json.dumps(kept, indent=1) + "\n")
             self._seen = None
 
-    def _take_over(self, kept: dict) -> None:
+    def _take_over(self, kept: dict[str, Any]) -> None:
         """The former `director.login` becomes the first login (its name if it is a login, else its reduced form, the name kept to show),
         its password's hash and its image kept; the file is renamed `director.login.old`, not deleted."""
         former = self.runtime / "director.login"
         try:
             old = json.loads(former.read_text())
             name, password = str(old["name"]), str(old["password"])
-        except (OSError, ValueError, KeyError, TypeError):
+        except OSError, ValueError, KeyError, TypeError:
             return
         login = name if LOGIN.fullmatch(name) else _reduced(name)
         kept["logins"][login] = {"name": name, "password": password, "generation": 1, "state": "active"}

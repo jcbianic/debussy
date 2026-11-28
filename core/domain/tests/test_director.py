@@ -155,7 +155,9 @@ def test_a_password_under_twelve_characters_will_not_do(d):
 
 def test_a_right_password_under_twelve_no_longer_opens(tmp_path, clock):
     hashed = module.hashed("court")
-    (tmp_path / "directors.json").write_text(json.dumps({"logins": {"jc": {"name": "JC", "password": hashed, "generation": 1, "state": "active"}}}))
+    (tmp_path / "directors.json").write_text(
+        json.dumps({"logins": {"jc": {"name": "JC", "password": hashed, "generation": 1, "state": "active"}}})
+    )
     d = Directors(tmp_path, clock)
     err = refusal(Kind.REFUSED, "PASSWORD_SHORT", d.opens, "jc", "court")
     assert "invite jc" in err.why  # it says to reset
@@ -180,9 +182,14 @@ def test_a_name_is_one_line_of_sixty_characters(d):
 def test_an_unknown_login_costs_one_scrypt_as_a_known_one(d, monkeypatch):
     d.found("jc", "JC", PASSWORD)
     d.invite("bob")  # invited: no password yet
-    calls = []
+    calls: list[tuple[object, ...]] = []
     real = module._scrypt
-    monkeypatch.setattr(module, "_scrypt", lambda *a: calls.append(a) or real(*a))
+
+    def spy(*a):
+        calls.append(a)
+        return real(*a)
+
+    monkeypatch.setattr(module, "_scrypt", spy)
     assert d.opens("jc", "mauvais mot de passe") is None
     assert d.opens("inconnu", "mauvais mot de passe") is None
     assert d.opens("bob", "mauvais mot de passe") is None

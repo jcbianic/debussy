@@ -9,7 +9,6 @@ from debussy.kernel.settings import Settings
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
-
 PASSWORD = "un mot de passe assez long"
 
 

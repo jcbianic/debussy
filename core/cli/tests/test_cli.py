@@ -1096,7 +1096,9 @@ def test_start_asks_the_login_on_a_terminal_then_starts(monkeypatch, tmp_path, v
     monkeypatch.setattr(wiring, "interactive", lambda: True)
     other = tmp_path / "other"
     fake = FakeStack()
-    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(other)}, input="jc\nJc\ncourt\ncourt\njc\nJc\nun bon mot de passe\nun bon mot de passe\n")
+    r = verb(
+        fake, "start", env={"DEBUSSY_RUNTIME": str(other)}, input="jc\nJc\ncourt\ncourt\njc\nJc\nun bon mot de passe\nun bon mot de passe\n"
+    )
     assert r.exit_code == 0, r.output
     assert "too short" in r.output or "trop court" in r.output  # the first password is refused, the second kept
     assert "the login jc is set" in r.output and "logins    jc" in r.output
