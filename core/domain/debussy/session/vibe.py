@@ -37,6 +37,7 @@ import shutil
 import signal
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +45,8 @@ from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
 from debussy.session._supervise import alive as process_alive
-from debussy.session.runner import Events, Launch, LaunchError, Ref
+from debussy.session.places import PlaceKey, keyed
+from debussy.session.runner import Events, Launch, LaunchError, Ref, at
 from debussy.session.stream import Step, Summary
 from debussy.session.trace import RunTrace
 from debussy.session.vibe_stream import parse_vibe
@@ -76,7 +78,8 @@ class VibeLocal:
     """`vibe -p` runs on this machine. `logs`: where the run's files go; `vibe`: the executable; `vibe_dir`: Vibe's own folder, the
     instance's (its key in `.env`, its profiles, its session logs): the runs get it as VIBE_HOME; `work`: the environment a run gets."""
 
-    def __init__(self, logs: Path | str, *, work: Work, vibe: str = "vibe", vibe_dir: Path | str):
+    def __init__(self, logs: Path | str, *, work: Work, vibe: str = "vibe", vibe_dir: Path | str, roots: Mapping[str, Path] | None = None):
+        self._roots = {k: os.path.abspath(v) for k, v in (roots or {}).items()}
         self._logs = Path(logs)
         self._work = work
         self._vibe = vibe
@@ -121,12 +124,12 @@ class VibeLocal:
         try:
             args = self.translate(launch, resume=resume, native=native)
             self._home.mkdir(parents=True, exist_ok=True)
-            (self._logs / f"{launch.run}.prompt").write_text(launch.prompt)
+            (self._logs / f"{launch.run}.prompt").write_text(launch.text(lambda k: at(k, self._roots)))
         except OSError as e:
             raise LaunchError(str(e)) from e
         cfg: dict[str, Any] = {
             "exe": exe,
-            "cwd": launch.cwd,
+            "cwd": at(launch.cwd, self._roots),
             "prompt": str(self._logs / f"{launch.run}.prompt"),
             "out": str(self._logs / f"{launch.run}.jsonl"),
             "err": str(self._logs / f"{launch.run}.err"),
@@ -201,9 +204,8 @@ class VibeLocal:
     def _profile(self, kit: Kit) -> str:
         """The profile of the kit's instructions and skills, written once for what it holds; its name, or "" when the kit has neither."""
         instructions = kit.prompt()
-        if kit.isolated and kit.context_file:  # Vibe reads no CLAUDE.md: the repository's context goes in as instructions
-            context = Path(kit.context_file).read_text()
-            instructions = f"{instructions}\n\n{context}" if instructions else context
+        if kit.isolated and kit.context:  # Vibe reads no CLAUDE.md: the repository's context goes in as instructions
+            instructions = f"{instructions}\n\n{kit.context}" if instructions else kit.context
         if len(instructions) > INSTRUCTIONS_MAX:
             raise LaunchError(f"instructions trop longues pour Vibe : {len(instructions)} > {INSTRUCTIONS_MAX}")
         names = list(kit.folders) if kit.isolated else list(kit.skills) if kit.skills is not None else None
@@ -213,7 +215,7 @@ class VibeLocal:
         if instructions:
             profile["instructions"] = instructions
         if kit.isolated and kit.folders:
-            profile["skill_paths"] = [str(self._skills({n: Path(f) for n, f in kit.folders.items()}))]
+            profile["skill_paths"] = [str(self._skills({n: Path(at(f, self._roots)) for n, f in kit.folders.items()}))]
         if names is not None or kit.isolated:
             profile["enabled_skills"] = names or [NO_SKILL]
         text = _toml(profile)
@@ -250,10 +252,10 @@ class VibeLocal:
         except OSError, ValueError:
             return None
 
-    def _transcript(self, native: str) -> str | None:
+    def _transcript(self, native: str) -> PlaceKey | None:
         """The folder of the session's journal in Vibe's own logs, once the run has ended."""
         folder = self._home / "logs" / "session" / "unified" / native
-        return str(folder) if native and folder.is_dir() else None
+        return keyed(str(folder), self._roots) if native and folder.is_dir() else None
 
 
 def _vibe_tools(names: Any) -> list[str]:

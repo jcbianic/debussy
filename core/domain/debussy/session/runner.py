@@ -16,9 +16,13 @@ What crosses the seam is a `Launch`, whose `kit` is in the words of no harness: 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from debussy.kernel.errors import DomainError, invalid
+from debussy.session.model import SEPARATOR, with_files
+from debussy.session.places import PlaceKey, Roots, located, well_formed
 from debussy.session.stream import Step, Summary
 from debussy.session.trace import RunTrace
 from debussy.session.views import Kit
@@ -27,17 +31,35 @@ from debussy.session.views import Kit
 @dataclass(frozen=True)
 class Launch:
     """One run. `session`: the ledger's session uuid (the id a new Claude session is given); `run`: the run's id, which names
-    its files. `prompt`: what the run is told (the batch of pending messages)."""
+    its files. `told`: what the run is told, the batch of pending messages: each one's text and its files as keys of place (never
+    paths: the adapter reads them at their path, `text(locate)`)."""
 
     session: str
     run: str
-    prompt: str
-    cwd: str
+    told: tuple[tuple[str, tuple[PlaceKey, ...]], ...]
+    cwd: PlaceKey  # a key of place (`runtime:work/224`, `local:srv/x`, `""`), never a path: the adapter resolves it with its roots
     model: str
     effort: str = ""
     harness: str = "claude"  # the harness the session runs on, fixed at its birth: which adapter takes the run (`Harnesses`)
     kit: Kit | None = None  # what the session is given to run on, in no harness's words (ADR 0090): the adapter translates it
     args: tuple[str, ...] = ()  # of a row before the kit: what its starter added to each run's command line, passed as it gave it
+
+    def text(self, locate: Callable[[str], str]) -> str:
+        """What the run is told, each file listed at the path `locate` gives its key."""
+        return SEPARATOR.join(with_files(body, [locate(k) for k in keys]) for body, keys in self.told)
+
+    @property
+    def prompt(self) -> str:
+        """The text with the keys as they are written (what a test reads; an adapter calls `text`)."""
+        return self.text(lambda k: k)
+
+    def __post_init__(self) -> None:
+        keys = [("cwd", self.cwd)]
+        keys += [("fichier joint", k) for _, files in self.told for k in files]
+        keys += [(f"skill {n}", k) for n, k in (self.kit.folders if self.kit else {}).items()]
+        for what, k in keys:
+            if not well_formed(k):
+                raise invalid("PLACE", f"{what} {k!r} : une clé de lieu (`racine:relatif`) est attendue, jamais un chemin absolu")
 
 
 @dataclass(frozen=True)
@@ -48,7 +70,7 @@ class Ref:
     run: str
     pid: int | None = None
     session: str = ""
-    transcript: str | None = None
+    transcript: PlaceKey | None = None  # a key of place: the adapter that finds it keys it, the one that reads it locates it
     harness: str = "claude"
     native: str = ""  # the id the harness gave the session, when the ledger knows it: where a harness that chooses its own id keeps it
 
@@ -59,7 +81,7 @@ class Events:
     exit_code: int | None = None  # None: the run has not ended, or left no exit code
     summary: Summary = field(default_factory=Summary)
     steps: tuple[Step, ...] = ()
-    transcript: str | None = None
+    transcript: PlaceKey | None = None
     trace: RunTrace = field(default_factory=RunTrace)
     native: str = ""  # the id the harness gave the session, as soon as the run says it ("": not yet, or a harness that takes ours)
 
@@ -70,6 +92,14 @@ class LaunchError(Exception):
     def __init__(self, why: str):
         super().__init__(why)
         self.why = why
+
+
+def at(key: str, roots: Roots) -> str:
+    """Where an adapter runs a launch: its `cwd` key as a path on this machine; a key it cannot read is a launch that starts nothing."""
+    try:
+        return located(key, roots)
+    except DomainError as e:
+        raise LaunchError(e.why) from e
 
 
 class AgentRunner(Protocol):

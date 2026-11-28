@@ -1,11 +1,14 @@
 """`Sessions` through its interface, on a FakeAgent and an in-memory ledger: its verbs and the pass."""
 
+from dataclasses import replace
+
 import pytest
 from pydantic import ValidationError
 
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import Start, Tell
+from debussy.schema import open_ledger
+from debussy.session import FakeAgent, Sessions, Start, Tell
 from debussy.session.model import LAUNCH_S
 
 START = Start(cwd="/w", model="sonnet")
@@ -33,9 +36,69 @@ def test_tell_starts_a_new_session(world):
     t = tell(world, "alpha", "bonjour", START)
     assert (t.outcome, t.n, t.name) == ("started", 1, "alpha")
     launch, resumes = world.agent.launches[0]
-    assert resumes is None and launch.prompt == "bonjour" and launch.cwd == "/w"
+    assert resumes is None and launch.prompt == "bonjour" and launch.cwd == "local:w"
     d = world.sessions.get("alpha")
     assert d.session.status == "starting" and d.messages[0].state == "delivered" and d.messages[0].sender == "director"
+
+
+def test_a_session_started_in_the_runtime_is_launched_with_a_key_and_shown_at_its_path(world):
+    runtime = world.folder.parent / "runtime"
+    tell(world, "alpha", "x", Start(cwd=str(runtime / "work/224"), model="sonnet"))
+    assert world.agent.launches[-1][0].cwd == "runtime:work/224"
+    assert world.sessions.get("alpha").session.cwd == str(runtime / "work/224")
+
+
+def test_a_folder_under_no_root_is_launched_as_a_local_key(world):
+    tell(world, "alpha", "x", Start(cwd="/srv/clone", model="sonnet"))
+    assert world.agent.launches[-1][0].cwd == "local:srv/clone"
+    assert world.sessions.get("alpha").session.cwd == "/srv/clone"
+
+
+def test_the_longest_root_wins(tmp_path):
+    agent = FakeAgent()
+    sessions = Sessions(open_ledger(":memory:"), agent, media=tmp_path, roots={"instance": tmp_path, "runtime": tmp_path / "runtime"})
+    sessions.tell(Tell(name="a", text="x", start=Start(cwd=str(tmp_path / "runtime/work"))), DIRECTOR)
+    sessions.tell(Tell(name="b", text="x", start=Start(cwd=str(tmp_path / "docs"))), DIRECTOR)
+    assert [x[0].cwd for x in agent.launches] == ["runtime:work", "instance:docs"]
+
+
+def test_a_session_kept_with_an_absolute_cwd_is_keyed_at_its_next_launch(world):
+    first = tell(world, "alpha", "x", START)
+    world.store.save_session(replace(world.store.session(first.session), cwd="/w"))
+    settle(world, first)
+    tell(world, "alpha", "y")
+    assert world.agent.launches[-1][0].cwd == "local:w"
+
+
+def test_a_session_kept_with_an_absolute_cwd_gets_its_key_in_the_ledger_at_its_next_launch(world):
+    first = tell(world, "alpha", "x", START)
+    world.store.save_session(replace(world.store.session(first.session), cwd="/w"))
+    settle(world, first)
+    assert world.store.session(first.session).cwd == "/w"
+    tell(world, "alpha", "y")
+    assert world.store.session(first.session).cwd == "local:w"
+    assert world.sessions.get("alpha").session.cwd == "/w"  # the views still show the path
+
+
+def test_a_view_shows_the_key_of_a_root_this_process_has_not_instead_of_failing(world):
+    first = tell(world, "alpha", "x", START)
+    tell(world, "beta", "x", START)
+    world.store.save_session(replace(world.store.session(first.session), cwd="elsewhere:srv/x"))
+    page = world.sessions.list()
+    assert sorted(s.cwd for s in page.sessions) == ["/w", "elsewhere:srv/x"]
+    assert world.sessions.get("alpha").session.cwd == "elsewhere:srv/x"
+
+
+def test_a_relative_cwd_with_a_colon_is_a_path_when_it_says_so_and_a_key_of_an_unknown_root_is_refused_at_the_tell(world):
+    assert kind_of(lambda: tell(world, "alpha", "x", Start(cwd="a:b", model="sonnet"))) == (Kind.INVALID, "PLACE")
+    assert not world.agent.launches
+    tell(world, "beta", "x", Start(cwd="./a:b", model="sonnet"))
+    assert world.agent.launches[-1][0].cwd.startswith("local:") and world.agent.launches[-1][0].cwd.endswith("/a:b")
+
+
+def test_a_key_that_climbs_out_of_its_root_is_refused(world):
+    assert kind_of(lambda: tell(world, "alpha", "x", Start(cwd="runtime:../etc", model="sonnet"))) == (Kind.INVALID, "PLACE")
+    assert not world.agent.launches
 
 
 def test_a_typo_never_starts_a_session(world):
@@ -635,7 +698,7 @@ def test_get_reads_no_stream_trace_does(world):
 
 def test_trace_and_get_tell_the_runner_the_transcript_its_end_found(world):
     t = tell(world, "alpha", "x", START)
-    world.agent.transcript(t.run, "/cd/projects/p/alpha.jsonl")
+    world.agent.transcript(t.run, "local:cd/projects/p/alpha.jsonl")
     world.agent.finish(t.run)
     world.sessions.sweep()
     told: list[str | None] = []
@@ -648,7 +711,15 @@ def test_trace_and_get_tell_the_runner_the_transcript_its_end_found(world):
     world.agent.observe = watching
     world.sessions.trace("alpha")
     world.sessions.get("alpha", steps=5)
-    assert told == ["/cd/projects/p/alpha.jsonl"] * 2  # what the ledger keeps: the runner does not look for it again
+    assert told == ["local:cd/projects/p/alpha.jsonl"] * 2  # what the ledger keeps: the runner does not look for it again
+
+
+def test_a_transcript_is_kept_as_the_key_the_runner_gave(world):
+    t = tell(world, "alpha", "x", START)
+    world.agent.transcript(t.run, "runtime:claude/p/alpha.jsonl")
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    assert world.ledger.db.execute("SELECT transcript FROM runs WHERE id = ?", (t.run,)).fetchone()[0] == "runtime:claude/p/alpha.jsonl"
 
 
 def test_trace_is_read_with_the_lock_released(world):
@@ -773,6 +844,17 @@ def test_list_searches_and_total_counts_the_matches(world):
     tell(world, "beta", "x", START)
     found = world.sessions.list(query="garden")
     assert [s.name for s in found.sessions] == ["alpha"] and found.total == 1
+
+
+def test_list_finds_a_session_by_the_path_the_views_show(world):
+    runtime = world.folder.parent / "runtime"
+    tell(world, "alpha", "x", Start(cwd=str(runtime / "work/garden"), model="sonnet"))
+    tell(world, "beta", "x", Start(cwd="/srv/clone", model="sonnet"))
+    tell(world, "gamma", "x", START)
+    assert [s.name for s in world.sessions.list(query=str(runtime / "work/gar")).sessions] == ["alpha"]
+    assert [s.name for s in world.sessions.list(query="/srv/cl").sessions] == ["beta"]
+    assert world.sessions.list(query="/srv/cl").total == 1
+    assert [s.name for s in world.sessions.list(query="runtime:work").sessions] == ["alpha"]  # the key stays searchable
 
 
 def test_list_status_is_a_status_or_a_group(world):

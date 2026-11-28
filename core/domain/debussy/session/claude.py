@@ -32,6 +32,7 @@ import shutil
 import signal
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,8 @@ from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
 from debussy.session._supervise import alive as process_alive
-from debussy.session.runner import Events, Launch, LaunchError, Ref
+from debussy.session.places import PlaceKey, keyed
+from debussy.session.runner import Events, Launch, LaunchError, Ref, at
 from debussy.session.stream import Step, Summary, parse_stream
 from debussy.session.trace import RunTrace
 from debussy.session.views import Kit, McpServer
@@ -67,7 +69,9 @@ class ClaudeLocal:
         plugins: Path | str | None = None,
         mcp: Path | str | None = None,
         env_local: Path | str | None = None,
+        roots: Mapping[str, Path] | None = None,
     ):
+        self._roots = {k: os.path.abspath(v) for k, v in (roots or {}).items()}
         self._logs = Path(logs)
         self._plugins = Path(plugins) if plugins is not None else self._logs.parent / "skills" / "plugins"
         self._mcp = Path(mcp) if mcp is not None else self._logs.parent / "mcp"
@@ -116,7 +120,7 @@ class ClaudeLocal:
         except OSError as e:
             raise LaunchError(str(e)) from e
         prompt = self._logs / f"{launch.run}.prompt"
-        prompt.write_text(launch.prompt)
+        prompt.write_text(launch.text(lambda k: at(k, self._roots)))
         args = [
             "-p",
             "--output-format",
@@ -132,7 +136,7 @@ class ClaudeLocal:
         ]
         cfg: dict[str, Any] = {
             "exe": self._claude,
-            "cwd": launch.cwd,
+            "cwd": at(launch.cwd, self._roots),
             "prompt": str(prompt),
             "out": str(self._logs / f"{launch.run}.jsonl"),
             "err": str(self._logs / f"{launch.run}.err"),
@@ -216,9 +220,9 @@ class ClaudeLocal:
             if hooks := self._hooks():
                 args += ["--settings", json.dumps({"hooks": hooks})]
             if kit.folders:
-                args += ["--plugin-dir", str(self._assemble({n: Path(f) for n, f in kit.folders.items()}))]
-            if kit.context_file:
-                args += ["--append-system-prompt-file", kit.context_file]
+                args += ["--plugin-dir", str(self._assemble({n: Path(at(f, self._roots)) for n, f in kit.folders.items()}))]
+            if kit.context:
+                args += ["--append-system-prompt-file", str(self._context(kit.context))]
         return args
 
     def _servers(self, servers: dict[str, McpServer]) -> Path:
@@ -241,6 +245,16 @@ class ClaudeLocal:
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(text)
+            tmp.replace(target)
+        return target
+
+    def _context(self, text: str) -> Path:
+        """The file of the repository's context, in the adapter's own folder, named by what it says (written once)."""
+        target = self._logs / "context" / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.md"
+        if not target.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_suffix(f".{os.getpid()}.tmp")
+            tmp.write_text(text)
             tmp.replace(target)
         return target
 
@@ -279,9 +293,9 @@ class ClaudeLocal:
         except OSError, ValueError:
             return None
 
-    def _transcript(self, session: str) -> str | None:
+    def _transcript(self, session: str) -> PlaceKey | None:
         hits = list((self._claude_dir / "projects").glob(f"*/{session}.jsonl"))
-        return str(max(hits, key=lambda p: p.stat().st_mtime)) if hits else None
+        return keyed(str(max(hits, key=lambda p: p.stat().st_mtime)), self._roots) if hits else None
 
 
 def _hidden(rel: Path) -> bool:

@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import builtins
 import json
+import os
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -78,6 +79,7 @@ from debussy.session.model import (
     checked_budget,
     checked_cap,
 )
+from debussy.session.places import LOCAL, PlaceKey, is_key, keyed, located
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
@@ -163,6 +165,7 @@ class Sessions:
         runner: AgentRunner,
         *,
         media: Path,
+        roots: Mapping[str, Path] | None = None,
         model: str = "sonnet",
         cap: int = 4,
         cap_from_env: bool = False,
@@ -174,6 +177,9 @@ class Sessions:
         new_id: Callable[[], str] = new_id,
     ):
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
+        self._roots = {
+            k: os.path.abspath(v) for k, v in (roots or {}).items()
+        }  # where each root of a place key is on this machine (`places`)
         self._terms = terms
         self._say = labels
         self._model, self._cap, self._cap_from_env, self._paused, self._pace, self._clock, self._new_id = (
@@ -208,7 +214,7 @@ class Sessions:
             self._refresh(s.id)
             self._act("stop", caller, s.id, live[0].id if live else "", detail=reason, at=at)
         for r in live:  # written first: a pass in another process now reads the run as ended, not as lost
-            self._runner.kill(_ref(r, s))
+            self._runner.kill(self._ref(r, s))
         return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "")
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Archived:
@@ -243,10 +249,12 @@ class Sessions:
             pending = self._store.pending(s.id)
             self._store.save_session(d.archive(s, at, reason))
             self._act("archive", caller, s.id, detail=reason, at=at)
-            waited = [d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names]) for m in pending]
-            text = d.SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
+            text = d.SEPARATOR.join(x for x in (req.text.strip(), *(m.body for m in pending)) if x)
+            waited = [
+                self._media.path(s.id, f) for m in pending for f in m.names
+            ]  # kept for the new message as `_succeed` keeps them: no bound
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
-            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, pace, terms)
+            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, pace, terms, waited)
             if told.session != s.id:
                 self._carry_title(s, self._need(told.session), at)
         if launching is not None and not self._launch(launching):
@@ -270,7 +278,7 @@ class Sessions:
             self._act("annotate", caller, s.id, detail=title, at=at)
         with self._lock:
             [x] = self._store.listed(id=s.id)
-        return self._labelled([SessionView.of(x)])[0]
+        return self._labelled([self._view(x)])[0]
 
     def sweep(self, rank: Rank | None = None) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages), each in its own
@@ -353,9 +361,9 @@ class Sessions:
         seen: list[StepView] = []
         if steps and runs:
             last = runs[-1]
-            seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last, x.entry), steps).steps]
+            seen = [StepView.model_validate(x) for x in self._runner.observe(self._ref(last, x.entry), steps).steps]
         return Detail(
-            session=self._labelled([SessionView.of(x)])[0],
+            session=self._labelled([self._view(x)])[0],
             runs=[
                 RunView.model_validate(r).model_copy(
                     update={
@@ -449,7 +457,7 @@ class Sessions:
         with self._lock:
             s = self._need(key)
             kept = [r for r in self._store.runs(s.id) if runs is None or r.id in runs]
-        return tr.digest(s.id, [(r, self._runner.observe(_ref(r, s)).trace) for r in kept], s.cwd)
+        return tr.digest(s.id, [(r, self._runner.observe(self._ref(r, s)).trace) for r in kept], located(s.cwd, self._roots))
 
     def skill_calls(self, role: str = "") -> builtins.list[SkillCalls]:
         """The skills the runs of the sessions of `role` (all of them when empty) called, archived ones too, each with its calls and the
@@ -458,7 +466,7 @@ class Sessions:
         its whole history, none is repeated after."""
         with self._lock:
             ended, live = self._store.runs_to_read(role)
-            refs = {r.id: _ref(r, self._need(r.session)) for r in [*ended, *live]}
+            refs = {r.id: self._ref(r, self._need(r.session)) for r in [*ended, *live]}
         read = {r.id: self._called(refs[r.id]) for r in [*ended, *live]}
         for i in range(0, len(ended), 100):
             with self._lock, self._store.transaction():
@@ -533,11 +541,12 @@ class Sessions:
                 "archived": archived,
                 "query": query,
                 "roots": roots,
+                "places": self._roots,  # a search finds a session by the path the views show, not only by its key
             }
             found = self._store.listed(**narrowed, sort=sort, asc=asc, limit=limit, offset=offset)
             at = self._clock()
             listing = Listing(
-                sessions=[SessionView.of(x) for x in found],
+                sessions=[self._view(x) for x in found],
                 capacity=capacity,
                 total=self._store.counted(**narrowed),
                 summary=Summary(
@@ -559,9 +568,7 @@ class Sessions:
         with self._lock:
             narrowed = self._owner(owner) if owner else None
             several = tuple(self._owner(o) for o in owners if o)
-            found = [
-                SessionView.of(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, archived=archived, limit=limit)
-            ]
+            found = [self._view(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, archived=archived, limit=limit)]
         return self._labelled(found)
 
     def states(self, ids: Iterable[str]) -> dict[str, SessionState]:
@@ -734,8 +741,11 @@ class Sessions:
         """The one place a line of the trail is written (inside a transaction): every act of this module goes through it."""
         self._store.log(Event(at or self._clock(), caller, verb, session, run, outcome, detail))
 
-    def _tell(self, req: Tell, caller: Caller, paused: bool, pace: str, terms: LaunchTerms | None) -> tuple[Told, _Launching | None]:
-        """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, and `pace`: what the quota's pace holds back, read before the lock."""
+    def _tell(
+        self, req: Tell, caller: Caller, paused: bool, pace: str, terms: LaunchTerms | None, carried: Sequence[Path] = ()
+    ) -> tuple[Told, _Launching | None]:
+        """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, and `pace`: what the quota's pace holds back, read before the lock.
+        `carried`: files already kept (a relief's), copied to the message as they are, outside the bound a person's tell has."""
         at = self._clock()
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
@@ -760,7 +770,7 @@ class Sessions:
                 started_at=at,
                 owner=self._owner(start.owner, caller),
                 requester=caller,
-                cwd=start.cwd,
+                cwd=self._keyed(start.cwd, known=True),
                 model=start.model or self._model,
                 effort=start.effort,
                 harness=harness,
@@ -768,7 +778,7 @@ class Sessions:
                 title=title,
                 thread=start.thread,
                 args=json.dumps(start.args) if start.args else "",
-                kit=start.kit.model_dump_json() if start.kit is not None else "",
+                kit=self._keyed_kit(start.kit).model_dump_json() if start.kit is not None else "",
             )
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
@@ -782,7 +792,7 @@ class Sessions:
         elif due and terms is not None and not isinstance(verdict, gates.Held):
             s = self._succeed(s, terms, caller, at)
             created = True
-        kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
+        kept = [self._media.write(s.id, f.name, f.data) for f in req.files] + [self._media.keep(s.id, p) for p in carried]
         self._store.add_message(Message(s.id, at, body, by=caller, files="\n".join(kept), lead=len(instructions)))
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)
@@ -867,8 +877,13 @@ class Sessions:
         first = d.SEPARATOR.join(x for x in (brief, d.succession_note(s, runs[-1] if runs else None)) if x)
         self._store.add_message(Message(n.id, at, first, by=caller, lead=len(brief)))
         for m in pending:
-            body = d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names])
-            self._store.add_message(Message(n.id, m.at, body, by=m.by))
+            here = [
+                f for f in m.names if self._media.path(s.id, f).is_file()
+            ]  # a file gone must not stop the pass: it is skipped, and said
+            gone = [f for f in m.names if f not in here]
+            kept = [self._media.keep(n.id, self._media.path(s.id, f)) for f in here]  # the files come along as files, not as paths
+            body = d.SEPARATOR.join([m.body, f"Fichier perdu, non transmis : {', '.join(gone)}"]) if gone else m.body
+            self._store.add_message(Message(n.id, m.at, body, by=m.by, files="\n".join(kept)))
         self._store.deliver([m.id for m in pending if m.id is not None], "", at)
         return n
 
@@ -896,6 +911,7 @@ class Sessions:
         at = self._clock()
         expects = json.dumps(list(terms.expects)) if terms is not None and terms.expects else ""
         kit = terms.kit if terms is not None and terms.kit is not None else Kit.model_validate_json(s.kit) if s.kit else None
+        kit = self._keyed_kit(kit) if kit is not None else None  # a kit's skills cross the seam as keys, kept or not
         run = Run(
             id=self._new_id(),
             session=s.id,
@@ -907,6 +923,9 @@ class Sessions:
             debussy=_launcher(),
             servers="" if kit is None or kit.mcp is None else json.dumps(list(kit.mcp)),
         )
+        cwd = self._keyed(s.cwd)
+        if cwd != s.cwd:  # a row of before the keys: its key is written at its first launch, so that it stays no longer mixed
+            self._store.save_session(replace(s, cwd=cwd))
         launched = any(r.pid is not None for r in runs)  # a run that failed to launch never reached its harness: this is a birth
         resume = d.resumes(s.harness, s.native, launched)
         given = kit.prompt() if kit is not None else "" if not s.launch_args else None  # None: launched by `args`, not kept
@@ -918,14 +937,14 @@ class Sessions:
         self._refresh(s.id)
         if launched and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
             self._act("launch", caller, s.id, run.id, detail=f"pas d'id natif du harnais {s.harness} : session neuve de ce harnais", at=at)
-        prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
+        told = tuple((m.body, tuple(self._file_key(s.id, n) for n in m.names)) for m in pending)
         return _Launching(
             run,
             Launch(
                 session=s.id,
                 run=run.id,
-                prompt=prompt,
-                cwd=s.cwd,
+                told=told,
+                cwd=cwd,
                 model=s.model,
                 effort=s.effort,
                 harness=s.harness,
@@ -962,7 +981,7 @@ class Sessions:
         if d.launching(r, self._clock()):
             return 0
         with self._lock:
-            ref = _ref(r, self._need(r.session))
+            ref = self._ref(r, self._need(r.session))
         ev = self._runner.observe(ref)
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():
@@ -1032,7 +1051,7 @@ class Sessions:
             if not cut:  # a run the quota cut tells its owner nothing: the session is held and the pass resumes it (ADR 0094, D4)
                 self._tell_owner(ended)
         if lacking and ev.alive:  # written first, as `stop` does: a pass in another process now reads the run as ended
-            self._runner.kill(_ref(ended, s))
+            self._runner.kill(self._ref(ended, s))
         return 1
 
     def _tell_owner(self, ended: Run) -> None:
@@ -1111,17 +1130,46 @@ class Sessions:
             pace=pace,
         )
 
+    def _keyed(self, cwd: str, known: bool = False) -> PlaceKey:
+        """A folder as its key: a relative path is made absolute here, in this process. Told as a key (`racine:relatif`), it is kept as
+        it is; with `known`, as a tell asks, the root of that key must be one of this machine's (invalid `PLACE` otherwise: a path that
+        holds a colon is written `./a:b`), a row already kept is read leniently, its launch says what it cannot reach."""
+        if cwd and is_key(cwd):
+            if known and cwd.split(":", 1)[0] not in (LOCAL, *self._roots):
+                raise invalid(
+                    "PLACE",
+                    f"lieu {cwd!r} : pas de racine {cwd.split(':', 1)[0]!r} (un chemin relatif qui contient « : » s'écrit « ./{cwd} »)",
+                )
+            return keyed(cwd, self._roots)
+        return keyed(os.path.abspath(cwd) if cwd else cwd, self._roots)
+
+    def _ref(self, r: Run, s: SessionEntry) -> Ref:
+        """A run of the ledger as its runner knows it: with the transcript its end found, as the key it was kept under and not to be
+        looked for again, and the harness of its session and the id that harness gave it."""
+        return Ref(r.id, r.pid, r.session, PlaceKey(r.transcript) if r.transcript else None, s.harness, s.native)
+
+    def _keyed_kit(self, kit: Kit) -> Kit:
+        """The kit with the folder of each skill as a key (one already a key is left as it is)."""
+        return kit.model_copy(update={"folders": {n: self._keyed(f) for n, f in kit.folders.items()}}) if kit.folders else kit
+
+    def _file_key(self, session: str, name: str) -> PlaceKey:
+        """A file a message carries, as the key of its place: the harness reads it at the path its machine resolves."""
+        return keyed(os.path.abspath(self._media.path(session, name)), self._roots)
+
+    def _view(self, x: d.Listed) -> SessionView:
+        """The session as a view: its folder as the path it is on this machine, the ledger keeping its key; the key as it is when this
+        process has not its root (a list is never refused for one row)."""
+        try:
+            where = located(x.entry.cwd, self._roots)
+        except DomainError:
+            where = x.entry.cwd
+        return SessionView.of(x).model_copy(update={"cwd": where})
+
     def _refresh(self, session: str) -> None:
         """The session's roll-up, from its runs (inside a transaction)."""
         s = self._need(session)
         status, ended, cost = d.rollup(self._store.runs(session))
         self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))
-
-
-def _ref(r: Run, s: SessionEntry) -> Ref:
-    """A run of the ledger as its runner knows it: with the transcript its end found, not to be looked for again, and the harness of
-    its session and the id that harness gave it."""
-    return Ref(r.id, r.pid, r.session, r.transcript, s.harness, s.native)
 
 
 def _before(stamp: str, days: int) -> str:

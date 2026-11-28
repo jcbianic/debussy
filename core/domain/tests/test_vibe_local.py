@@ -17,6 +17,7 @@ import pytest
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Kit
+from debussy.session.places import PlaceKey
 from debussy.session.runner import Launch, LaunchError, Ref
 from debussy.session.vibe import VibeLocal
 
@@ -34,7 +35,16 @@ def runner(tmp_path, *, key=True, vibe="vibe") -> VibeLocal:
 
 
 def launch(tmp_path, kit=None, **kw) -> Launch:
-    return Launch(session="s-1", run="r-1", prompt="go", cwd=str(tmp_path), model="sonnet", harness="vibe", kit=kit, **kw)
+    return Launch(
+        session="s-1",
+        run="r-1",
+        told=(("go", ()),),
+        cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")),
+        model="sonnet",
+        harness="vibe",
+        kit=kit,
+        **kw,
+    )
 
 
 def words(tmp_path, kit=None, resume=False, **kw) -> list[str]:
@@ -134,9 +144,7 @@ def test_the_profile_is_kept_by_what_it_holds(tmp_path):
 
 
 def test_the_context_file_of_the_repository_is_added_to_the_instructions_since_vibe_reads_no_claude_md(tmp_path):
-    ctx = tmp_path / "ctx.md"
-    ctx.write_text("# Le dépôt\nRègles.")
-    p = profile(tmp_path, words(tmp_path, Kit(agent="a", instructions="Tu es A.", isolated=True, context_file=str(ctx))))
+    p = profile(tmp_path, words(tmp_path, Kit(agent="a", instructions="Tu es A.", isolated=True, context="# Le dépôt\nRègles.")))
     assert p["instructions"] == "Tu es A.\n\n# Le dépôt\nRègles."
 
 
@@ -161,7 +169,7 @@ def test_an_isolated_agent_is_given_its_skills_alone_and_the_repository_is_not_t
     tdd.mkdir(parents=True)
     (tdd / "SKILL.md").write_text("---\nname: tdd\n---\nRed, green.")
     (tdd / ".git").mkdir()
-    args = words(tmp_path, Kit(agent="a", isolated=True, folders={"tdd": str(tdd)}))
+    args = words(tmp_path, Kit(agent="a", isolated=True, folders={"tdd": PlaceKey("local:" + str(tdd).lstrip("/"))}))
     p = profile(tmp_path, args)
     (sets,) = p["skill_paths"]
     assert p["enabled_skills"] == ["tdd"] and (Path(sets) / "tdd" / "SKILL.md").read_text().endswith("Red, green.")
@@ -270,7 +278,9 @@ def test_a_run_is_launched_observed_and_resumed_on_a_stand_in_vibe(tmp_path, mon
     assert seen["prompt"] == "go" and seen["home"] == str(tmp_path / "vibe-home") and seen["key"] is False
     assert seen["debussy"] == str(tmp_path / "data" / "bin" / "debussy")  # `command -v debussy` in the agent's bash: the runtime's launcher
     assert "--resume" not in seen["argv"]
-    again = Launch(session="s-1", run="r-2", prompt="encore", cwd=str(tmp_path), model="sonnet", harness="vibe")
+    again = Launch(
+        session="s-1", run="r-2", told=(("encore", ()),), cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")), model="sonnet", harness="vibe"
+    )
     second = r.send(NATIVE, again)
     ev2 = _wait(r, Ref("r-2", second.pid, "s-1", None, "vibe", NATIVE))
     assert json.loads((tmp_path / "logs" / "r-2.out" / "seen.json").read_text())["argv"].count("--resume") == 1

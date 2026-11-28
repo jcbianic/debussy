@@ -11,6 +11,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Kit, McpServer
 from debussy.session.claude import ClaudeLocal
+from debussy.session.places import PlaceKey
 from debussy.session.runner import Launch
 from debussy.session.vibe import VibeLocal
 
@@ -118,7 +119,9 @@ def test_a_secret_value_reaches_neither_the_ledger_nor_the_run_environment(tmp_p
     stub.write_text(f"#!{sys.executable}\nimport json, os, sys\nopen({str(seen)!r}, 'w').write(json.dumps([sys.argv, dict(os.environ)]))\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     runner = claude(tmp_path, claude=str(stub))
-    runner.launch(Launch(session="s-1", run="r-1", prompt="go", cwd=str(tmp_path), model="sonnet", kit=kit))
+    runner.launch(
+        Launch(session="s-1", run="r-1", told=(("go", ()),), cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")), model="sonnet", kit=kit)
+    )
     for _ in range(100):
         if seen.is_file() and seen.read_text():
             break
@@ -136,7 +139,13 @@ def test_vibe_ignores_mcp(tmp_path):
 
     def words(mcp):
         launch = Launch(
-            session="s-1", run="r-1", prompt="go", cwd=str(tmp_path), model="sonnet", harness="vibe", kit=Kit(agent="lead", mcp=mcp)
+            session="s-1",
+            run="r-1",
+            told=(("go", ()),),
+            cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")),
+            model="sonnet",
+            harness="vibe",
+            kit=Kit(agent="lead", mcp=mcp),
         )
         return vibe.translate(launch)
 

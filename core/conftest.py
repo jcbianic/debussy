@@ -389,6 +389,7 @@ class World:
             terms=lambda owner, role: self.terms_of(owner, role),
             labels=lambda owners: self.assignments.labels(owners),
             media=self.folder.parent / "runtime" / "media" / "sessions",
+            roots={"runtime": self.folder.parent / "runtime"},
             cap=cap,
             paused=lambda: self.paused,
             pace=lambda: (

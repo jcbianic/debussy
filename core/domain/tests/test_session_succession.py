@@ -97,7 +97,7 @@ def test_the_pass_without_a_renewal_resumes_the_full_session(world):
     assert world.sessions.held(OWNER, ROLE).id == first.session and world.agent.launches[-1][0].prompt == "deux"
 
 
-def test_a_file_that_waited_is_read_where_its_predecessor_kept_it(world):
+def test_a_file_that_waited_is_read_where_its_successor_keeps_it(world):
     from debussy.session import Attachment
 
     first = tell(world, "un")
@@ -106,9 +106,10 @@ def test_a_file_that_waited_is_read_where_its_predecessor_kept_it(world):
     world.agent.finish(first.run)
     world.terms_of = lambda owner, role: LaunchTerms(at=0.5)
     world.sessions.sweep()
-    [view] = world.sessions.get(first.session).messages[-1].files
-    path = world.sessions.attachment(first.session, view.name)
-    assert path.read_bytes() == b"\x89PNG" and str(path) in world.agent.launches[-1][0].prompt
+    launch = world.agent.launches[-1][0]
+    [view] = world.sessions.get(launch.session).messages[-1].files
+    path = world.sessions.attachment(launch.session, view.name)
+    assert path.read_bytes() == b"\x89PNG" and str(path) in launch.text(lambda k: str(world.folder.parent / "runtime" / k.split(":", 1)[1]))
 
 
 def test_the_trail_says_which_session_took_over(world):
@@ -146,3 +147,76 @@ def test_a_session_hands_what_waits_for_it_to_another_and_is_archived(world):
     assert old.session.archived and old.session.archived_reason == "relevée" and [m.state for m in old.messages][-1] == "delivered"
     assert world.agent.launches[-1][0].prompt == "Tu mènes.\n\n---\n\nTa passation.\n\n---\n\ndeux"
     assert world.sessions.get(told.session).session.owner == "ticket:13"
+
+
+def test_a_relief_hands_over_more_than_five_waiting_files(world):
+    from debussy.session import Attachment
+
+    first = tell(world, "un")
+    filled(world, first, 150_000)
+    png = Attachment(name="a.png", data=b"\x89PNG")
+    tell(world, "deux", LaunchTerms(at=0.7, hold=True), files=[png] * 3)
+    tell(world, "trois", LaunchTerms(at=0.7, hold=True), files=[png] * 3)
+    other = Tell(name="lead-12.b", text="Ta passation.", start=Start(owner=OWNER, role=ROLE, instructions="Tu mènes."))
+    told = world.sessions.hand_over(first.session, other, "relevée")
+    assert told.outcome == "started"
+    view = world.sessions.get(told.session).messages[-1]
+    assert len(view.files) == 6
+
+
+def test_a_relief_whose_waiting_file_is_gone_is_refused_by_a_domain_error_and_changes_nothing(world):
+    import pytest
+
+    from debussy.kernel.errors import DomainError
+    from debussy.session import Attachment
+
+    first = tell(world, "un")
+    filled(world, first, 150_000)
+    tell(world, "deux", LaunchTerms(at=0.7, hold=True), files=[Attachment(name="a.png", data=b"\x89PNG")])
+    [view] = world.sessions.get(first.session).messages[-1].files
+    world.sessions.attachment(first.session, view.name).unlink()
+    other = Tell(name="lead-12.b", text="Ta passation.", start=Start(owner=OWNER, role=ROLE, instructions="Tu mènes."))
+    with pytest.raises(DomainError):
+        world.sessions.hand_over(first.session, other, "relevée")
+    assert not world.sessions.get(first.session).session.archived
+
+
+def test_a_launch_carries_its_files_as_keys(world):
+    from debussy.session import Attachment
+
+    t = tell(world, "regarde", files=[Attachment(name="a.png", data=b"\x89PNG")])
+    [(text, keys)] = world.agent.launches[-1][0].told
+    [view] = world.sessions.get(t.session).messages[-1].files
+    assert text.endswith("regarde") and keys == (f"runtime:media/sessions/{t.session}/{view.name}",)
+
+
+def test_a_relief_carries_the_files_that_waited_as_files_not_as_paths(world):
+    from debussy.session import Attachment
+
+    first = tell(world, "un")
+    tell(world, "regarde", files=[Attachment(name="a.png", data=b"\x89PNG")])
+    world.agent.usage(first.run, used=180_000, window=200_000)
+    world.agent.finish(first.run)
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.5)
+    world.sessions.sweep()
+    launch = world.agent.launches[-1][0]
+    new = world.sessions.get(launch.session).messages[-1]
+    assert [world.sessions.attachment(launch.session, f.name).read_bytes() for f in new.files] == [b"\x89PNG"]
+    assert "/" not in new.text.replace("---", "")
+
+
+def test_a_relief_by_the_pass_skips_a_waiting_file_that_is_gone_and_says_so(world):
+    from debussy.session import Attachment
+
+    first = tell(world, "un")
+    tell(world, "regarde", files=[Attachment(name="a.png", data=b"\x89PNG")])
+    [view] = world.sessions.get(first.session).messages[-1].files
+    world.sessions.attachment(first.session, view.name).unlink()
+    world.agent.usage(first.run, used=180_000, window=200_000)
+    world.agent.finish(first.run)
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.5)
+    world.sessions.sweep()  # the pass goes through: a lost file does not stop the engine
+    launch = world.agent.launches[-1][0]
+    new = world.sessions.get(launch.session).messages[-1]
+    assert launch.session != first.session and new.files == []
+    assert "regarde" in new.text and view.name in new.text

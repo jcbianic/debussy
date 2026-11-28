@@ -44,7 +44,7 @@ to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py
 into its command line), vibe.py (`VibeLocal`: Mistral Vibe, the Kit in its flags and its profile; its stream is read by vibe_stream.py, pure) and
 harnesses.py (`Harnesses`, the router: a run goes to the adapter of its session's harness) with _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
 says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
-(`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure).
+(`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure), places.py (the keys of a place: a run's folder crosses the seam as `runtime:work/224`, never an absolute path, pure).
 Refusals are `kernel.errors.DomainError`s.
 
 DEBUSSY_CLAUDE            the `claude` executable (default: claude)
@@ -140,6 +140,7 @@ def wire(
     """The brick on the ledger and on Claude Code on this machine, as the environment says."""
     env = settings.env
     work = Work.of(settings)
+    roots = {"runtime": settings.runtime, **({"instance": settings.instance.folder} if settings.instance else {})}
     claude = ClaudeLocal(
         settings.logs,
         work=work,
@@ -149,12 +150,14 @@ def wire(
         plugins=settings.runtime / "skills" / "plugins",
         mcp=settings.runtime / "mcp",
         env_local=settings.instance.folder / ".env.local" if settings.instance else None,
+        roots=roots,
     )
-    vibe = VibeLocal(settings.logs, work=work, vibe=env.get("DEBUSSY_VIBE", "vibe"), vibe_dir=settings.vibe_dir)
+    vibe = VibeLocal(settings.logs, work=work, vibe=env.get("DEBUSSY_VIBE", "vibe"), vibe_dir=settings.vibe_dir, roots=roots)
     return Sessions(
         ledger,
         Harnesses({"claude": claude, "vibe": vibe}),
         media=settings.runtime / "media" / "sessions",
+        roots=roots,
         model=env.get("DEBUSSY_MODEL", "sonnet"),
         cap=env_cap(env.get("DEBUSSY_CAP", "4")),
         cap_from_env="DEBUSSY_CAP" in env,

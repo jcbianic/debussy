@@ -1707,7 +1707,7 @@ class Assignments:
         return (
             replace(role, skills=None)
             .kit(self._denied, reads, persona)
-            .model_copy(update={"isolated": True, "folders": isolation.folders, "context_file": isolation.context, "mcp": servers})
+            .model_copy(update={"isolated": True, "folders": isolation.folders, "context": isolation.context, "mcp": servers})
         )
 
     def _servers(self, role: Agent) -> dict[str, McpServer] | None:
