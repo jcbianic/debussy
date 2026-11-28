@@ -2270,7 +2270,6 @@ class Cards:
         named = only is not None  # the caller's own list is never cut: the agent's filter fills `only` below, which does not make it a list
         only = self._only(board, only, agent)
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
-        capacity, halted = self._boards.capacity(board), self._boards.paused(board)
         ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
         totals: dict[str, int] = {}
         with self._lock:
@@ -2283,7 +2282,8 @@ class Cards:
             total = self._store.counted(board=board, query=query, ids=only)
             open_cards = self._store.open_count(board, ended)
         drawn = self._splits_to_draw(board, cycles, found, ended if not live else [], query, only)
-        read = self._read_activity(board, cycles, [*found, *drawn.beyond], whole=True)  # once: the line counted whole, a split drawn or not
+        everyone = None if query or only is not None else [c for c in found if c.state not in ended]  # the board's line, when none is cut
+        read = self._read_activity(board, cycles, [*found, *drawn.beyond], whole=True, population=everyone)  # once, a split drawn or not
         placed, facts, turns, lines = self._placed(board, cycles, found, read, receipts), read.facts, read.turns, read.lines
         assert turns is not None  # asked whole
         splits, together, mothers = self._drawn_splits(cycles, drawn, read, facts)
@@ -2322,7 +2322,7 @@ class Cards:
             for col in cycles.columns
         ]
         strays = [placed[c.id] for c in found if not cycles.cards.on_path(facts[c.id])]
-        shown = TurnsView(capacity=capacity, active=list(turns.active), queue=list(turns.queue), paused=halted)
+        shown = TurnsView(capacity=turns.capacity, active=list(turns.active), queue=list(turns.queue), paused=turns.paused)
         in_line = {
             s: StateLineView(capacity=x.capacity, placed=list(x.placed), queue=list(x.queue), paused=x.paused) for s, x in lines.items()
         }
@@ -2390,13 +2390,22 @@ class Cards:
             splits.append(split.model_copy(update={"columns": [col.id for col in cycles.columns if col.id in here]}))
         return splits, together, standing
 
-    def _read_activity(self, board: str, cycles: Cycles | None, cards: Sequence[CardEntry], *, whole: bool = False) -> _ActivityRead:
+    def _read_activity(
+        self,
+        board: str,
+        cycles: Cycles | None,
+        cards: Sequence[CardEntry],
+        *,
+        whole: bool = False,
+        population: Sequence[CardEntry] | None = None,
+    ) -> _ActivityRead:
         """What each of `cards` is doing, the one reading of activity (card 234): the ledger, the line and Agent are read here and nowhere
         else, for the cards of one `board` (`cycles`: its cycles, None for a card on no board, which has no line, no watch and no missed
         figure). The line is counted on the board's population, the cards neither archived nor at an end and those of `cards` not
         archived, so that a card says the same rank whatever `cards` holds; an archived card holds no place and waits for none. The
         rest of the line (the population but `cards`) has its work read only when it counts: for the board's header (`whole`), or when a
-        card waits a place that a capacity or a pause may refuse. A card that works reads no line."""
+        card waits a place that a capacity or a pause may refuse. A card that works reads no line. `population`: the cards neither archived
+        nor at an end, when the caller holds all of them already (a board read whole): they are not read twice."""
         cards = [*{c.id: c for c in cards}.values()]
         rules = cycles if cycles is not None else Cycles.none()
         owners = [d.owner(c.id) for c in cards]
@@ -2413,7 +2422,8 @@ class Cards:
             off = self._store.off(board) if cycles is not None else {}
             line = {c.id: c for c in cards if c.archived_at is None}
             if cycles is not None:
-                line |= {c.id: c for c in self._store.listed(board=board, outside=ends) if c.id not in line}
+                everyone = population if population is not None else self._store.listed(board=board, outside=ends)
+                line |= {c.id: c for c in everyone if c.id not in line}
             aside = self._store.paused([*line, *(c.id for c in cards)])
         facts = {c.id: self._facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], kids.get(c.id, ()), rules) for c in cards}
         awaited = {c.id: rules.cards.awaited(facts[c.id]) if cycles is not None and c.archived_at is None else [] for c in cards}
@@ -2475,17 +2485,20 @@ class Cards:
         the population is read, once, only when `whole` or when a card waits a place and the board limits or halts them."""
         if cycles is None:
             return None, {}, {}, {}
-        capacity, halted = self._boards.capacity(board), self._boards.paused(board)
         live = {c.id for c in cards if c.archived_at is None}
 
-        def counted(group: Sequence[CardEntry], reached: Mapping[str, Any]) -> d.Turns:
+        def counted(group: Sequence[CardEntry], reached: Mapping[str, Any], capacity: int = 0, halted: bool = False) -> d.Turns:
             return self._pass.turns(capacity, halted, cycles, group, reached, aside, {o: x.below() for o, x in reached.items()})
 
-        turns = counted([c for c in population if c.id in live], reach)
-        rest = [c for c in population if c.id not in live]
-        if rest and (whole or (turns.waiting and (capacity or halted))):
-            reach = {**reach, **self._agents.reach([d.owner(c.id) for c in rest], MAX_DELEGATION_DEPTH)}
-            turns = counted(population, reach)
+        turns = counted([c for c in population if c.id in live], reach)  # who waits does not depend on the capacity
+        if whole or turns.waiting:  # a card that works reads neither the capacity nor the rest of the line
+            capacity, halted = self._boards.capacity(board), self._boards.paused(board)
+            group = [c for c in population if c.id in live]
+            rest = [c for c in population if c.id not in live]
+            if rest and (whole or capacity or halted):
+                reach = {**reach, **self._agents.reach([d.owner(c.id) for c in rest], MAX_DELEGATION_DEPTH)}
+                group = list(population)
+            turns = counted(group, reach, capacity, halted)
         capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
         resumed = self._pass.resumptions([c for c in population if c.state in capacities or c.state in pauses])
         lines = self._pass.lines(capacities, pauses, population, aside, resumed)
