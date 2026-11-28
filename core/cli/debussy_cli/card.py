@@ -71,7 +71,7 @@
         --interactive: the deposit suspends the verdict until it is answered (exit 2 for a type its board does not declare interactive)
     debussy card links --id N [--json]
         what GitHub says now of the links deposited on the card (open, merged, closed; none when it cannot say): read on demand
-    debussy card decide --id N --decision D --option O [--note TEXT] [--ask TYPE[:optional] … [--for S]] [--json]
+    debussy card decide --id N --seen S --decision D --option O [--note TEXT] [--ask TYPE[:optional] … [--for S]] [--json]
         a decision its board declares taken on the card; told to its handler. --ask: a demand written with it (see `card demand`),
         both or neither
     debussy card demand --id N --ask TYPE[:optional] … [--for S] [--json]
@@ -378,6 +378,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"{c.id}  « {c.title} »",
             f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
             f"director {c.director or '- (shared)'}",
+            f"seen {d.seen}",
             *activity_lines(d.activity),
         ]
         if c.issue:
@@ -989,13 +990,14 @@ def decide(
     decision: Annotated[str, typer.Option("--decision", help="The decision, which the card's board declares.")] = "",
     option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
     note: Annotated[str, typer.Option("--note", help="A note, for the handler (some options ask for one).")] = "",
+    seen: Annotated[int, typer.Option("--seen", help="The `seen` of `card show` when you read the card: refused (3) if a line changed its gate since.")] = 0,
     ask: AskTypes = None,
     to: AskFor = "",
     as_json: Json = False,
 ) -> None:
     """Take a decision on a card, the Director's alone (a session asks for one), with a demand for its next step if asked; it is told
     to its handler."""
-    req = Decide.model_validate({"decision": decision, "option": option, "note": note, "ask": asked(ask, to)})
+    req = Decide.model_validate({"decision": decision, "option": option, "note": note, "seen": seen, "ask": asked(ask, to)})
     debussy = wiring.debussy()
 
     def text(x: Decided) -> str:
