@@ -3,6 +3,7 @@
 // coloured by its step, always with its label). A deposit links to its file, which the page names (`fileTo`); the files a text was written with are linked
 // below it, each at the address the page gives (`attachmentTo`), an image drawn as one.
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
+import { isDirectorKey } from "../../utils/role.ts";
 
 defineProps<{ line: JournalLine; fileTo?: (line: JournalLine) => string; attachmentTo?: (line: JournalLine, file: JournalAttachment) => string }>();
 const { t } = useI18n();
@@ -10,7 +11,7 @@ const tongue = useTongue();
 </script>
 
 <template>
-  <li class="journal-line" :data-kind="line.kind" :data-director="line.actor === 'director' || undefined" :data-role="line.role" :data-green="line.tone === 'green' || undefined">
+  <li class="journal-line" :data-kind="line.kind" :data-director="isDirectorKey(line.actor) || undefined" :data-role="line.role" :data-green="line.tone === 'green' || undefined">
     <span class="journal-line__icon"><UIcon :name="journalLineIcon(line)" /></span>
     <div class="journal-line__what">
       <!-- one line: Vue drops a blank that holds a line break between two elements -->

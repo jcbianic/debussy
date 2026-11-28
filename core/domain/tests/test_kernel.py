@@ -33,9 +33,7 @@ def test_a_named_director_has_a_key_and_is_shown_by_its_login():
 
 def test_the_director_is_recognised_by_its_predicate_whoever_it_is():
     assert all(is_director(x) for x in (DIRECTOR, director("alice"), "director", "director:alice"))
-    assert not any(
-        is_director(x) for x in (Caller("session", "abc"), engine("sweep"), Caller("external"), "external", "directors", "engine:sweep")
-    )
+    assert not any(is_director(x) for x in (Caller("session", "abc"), engine("sweep"), "external", "directors", "engine:sweep"))
 
 
 @pytest.mark.parametrize("login", ["Alice", "a b", "", "1a", "a" * 33])

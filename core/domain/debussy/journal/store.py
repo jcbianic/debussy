@@ -17,7 +17,7 @@ from dataclasses import replace
 from typing import Any
 
 from debussy.journal.model import Entry, owner_of
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.sqlite import Ledger
 
 # The module's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`, never edited once shipped. A
@@ -176,7 +176,7 @@ def _by(actor: Caller | None) -> tuple[str, list[str]]:
     """The term that keeps an actor's lines: a Director with no login is every Director, signed or not; the others by kind and ref."""
     if actor is None:
         return "", []
-    if actor.kind == "director" and not actor.ref:
+    if is_director(actor) and not actor.ref:
         return " AND actor_kind = ?", ["director"]
     return " AND actor_kind = ? AND actor_ref = ?", [actor.kind, actor.ref]
 

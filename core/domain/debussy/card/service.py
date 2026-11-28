@@ -224,7 +224,7 @@ from debussy.cycle import (
 from debussy.git import Gh, Issue, Pull, is_pull, locate
 from debussy.git import Tree as GitTree
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
-from debussy.kernel.caller import DIRECTOR, Caller, shown
+from debussy.kernel.caller import DIRECTOR, Caller, is_director, shown
 from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
@@ -424,7 +424,7 @@ class Cards:
         (`Boards.own`), at the type it is born in, asked by the Director, its brief `Assignments.learning_brief` (data only), its handler
         started, the agent kept on it (`learns`) and the card asked from it (`agent:<id>`, as `request` does: ADR 0101). The Director's act alone; refused without a board `self` (NO_SELF_BOARD) and while a
         card of that agent's learning is open (LEARNING); the refusals of `learning_brief` pass as they are (UNKNOWN, NOTHING)."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
         board = self._self_board("un apprentissage")
         brief = self._agents.learning_brief(agent, req)
@@ -600,7 +600,7 @@ class Cards:
         title = checked_title(title, required=True)
         with self._lock, self._store.transaction():
             c = self._live(key)
-            if caller != DIRECTOR and j.directors_title(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id))):
+            if not is_director(caller) and j.directors_title(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id))):
                 raise refused("DIRECTOR_TITLE", "le Directeur a donné ce titre : lui seul le change")
             if c.title == title:
                 return self._view(c)
@@ -1219,7 +1219,7 @@ class Cards:
                 raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
             if not r.text.strip() and not r.mark:
                 raise invalid("COMMENT", "un retour porte un texte, une appréciation, ou les deux")
-            if r.mark and caller.kind != "director":
+            if r.mark and not is_director(caller):
                 raise refused("NOT_YOURS", "seul le Directeur donne une appréciation sur une clé et sa config")
             if r.mark and r.line:
                 raise invalid("COMMENT", "on n'apprécie pas une ligne : une appréciation porte sur une capture")
@@ -1468,7 +1468,7 @@ class Cards:
         handler. A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes it, and a
         refused message leaves the decision taken."""
         self._own(key, caller)
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "une décision est prise par le Directeur seul : une session la demande")
         with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
@@ -1504,7 +1504,7 @@ class Cards:
     def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:
         """A demand written to the card's journal, in the caller's transaction: the Director's only, on a card of a board, judged by the
         board's rules on the card's facts (the step, the types)."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "une demande d'artefacts se pose par le Directeur seul")
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de demande (son board en déclare les types d'artefact)")
@@ -1578,7 +1578,7 @@ class Cards:
             sent = None
             if any((x := held.get(a.artifact)) and x.deposit.nodes for a in batch):  # a box of a dag: the whole box, one, the Director's
                 sent = boxes.sendable(
-                    held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], caller.kind == "director"
+                    held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], is_director(caller)
                 )
                 batch = [a.model_copy(update={"artifact": sent.place}) for a in batch]  # written on the version now current
             chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
@@ -2616,7 +2616,7 @@ class Cards:
         return by_card
 
     def _card_of(self, owner: str) -> int:
-        if ":" in owner or owner in ("director", "external"):
+        if ":" in owner or is_director(owner) or owner == "external":
             return 0
         try:
             return self._home(owner, named=False)[0].card
@@ -3176,7 +3176,7 @@ class Cards:
                 a = self._agents.get(owner, named=False).assignment
                 talk = talk or a.read_only
                 owner = a.owner
-            elif ":" in owner or owner in ("director", "external"):
+            elif ":" in owner or is_director(owner) or owner == "external":
                 break
             else:
                 owner = self._sessions.get(owner).session.owner
@@ -3883,12 +3883,12 @@ class Cards:
     def _director(caller: Caller, act: str) -> None:
         """Putting a card aside, and taking it back, is the Director's: a session is refused, its own card's included. Declared, never
         proven (ADR 0018): it guards against a mistake."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
 
     def _splitter(self, m: CardEntry, caller: Caller) -> None:
         """Cutting a card is the Director's and its own handler's: a session of no card (a steward), another caller, is refused."""
-        if caller.kind == "director" or (caller.kind == "session" and self.home(caller.ref).card == m.id):
+        if is_director(caller) or (caller.kind == "session" and self.home(caller.ref).card == m.id):
             return
         raise refused("NOT_YOURS", f"carte {m.id} : seuls le Directeur et le handler de la carte la découpent")
 

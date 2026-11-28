@@ -1065,6 +1065,53 @@ def test_the_clock_guard_bites():
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# THE DIRECTOR IS RECOGNISED BY ITS PREDICATE (ADR 0102, card 222). A Director is anonymous (`DIRECTOR`) or named (`director("alice")`,
+# key `director:alice`): an equality with `DIRECTOR` or `"director"` goes on being true for the first and silently false for the
+# second. `is_director` is the one way to ask. The guard reads the AST of the domain, the CLI and the gateway and refuses a comparison
+# against `DIRECTOR`, the word `"director"`, or a tuple, list or set that holds either, outside kernel/caller.py.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+def _names_the_director(node: ast.AST) -> bool:
+    if isinstance(node, ast.Name):
+        return node.id == "DIRECTOR"
+    if isinstance(node, ast.Constant):
+        return node.value == "director"
+    if isinstance(node, ast.Tuple | ast.List | ast.Set):
+        return any(_names_the_director(x) for x in node.elts)
+    return False
+
+
+def director_compared_in(source: str) -> list[int]:
+    """The lines of a Python `source` that compare something with the Director: `x == DIRECTOR`, `x.kind != "director"`, `x in ("director", …)`."""
+    return sorted(
+        n.lineno for n in walked(source) if isinstance(n, ast.Compare) and any(_names_the_director(x) for x in (n.left, *n.comparators))
+    )
+
+
+def test_the_director_is_compared_only_through_its_predicate():
+    found = {
+        str(p.relative_to(CORE)): lines
+        for root in (DOMAIN, CLI, GATEWAY)
+        for p in root.rglob("*.py")
+        if "tests" not in p.relative_to(root).parts
+        and p.name != "caller.py"
+        and (lines := director_compared_in(p.read_text(encoding="utf-8")))
+    }
+    assert not found, "the Director is compared, not asked (use `is_director`, ADR 0102): " + str(found)
+
+
+def test_the_director_guard_bites():
+    source = (
+        "a = who == DIRECTOR\n"
+        "b = caller.kind != 'director'\n"
+        "c = owner in ('director', 'external')\n"
+        "d = x.kind == 'session'\n"
+        "e = is_director(who)\n"
+        "f = k in {'engine', 'director'}\n"
+    )
+    assert director_compared_in(source) == [1, 2, 3, 6]
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 # THE CORE READS NO NAME IT MADE (card 58). An id is issued and opaque; a name is composed (`steward-<board>.2`, `stage-<id>-<state>`)
 # for an address and is never read back: what a name was made of is recorded where it is born (an assignment's `thread`, a post
 # board's `for`). The guard reads the domain's AST and refuses a split or a prefix test called on a `.name`, and a `.name` compared

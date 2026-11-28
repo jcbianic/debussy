@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
-import { roleHues } from "../../../../app/utils/role.ts";
+import { isDirectorKey, roleHues } from "../../../../app/utils/role.ts";
 import { cardHues } from "./cardRelations.ts";
 import { cardTree } from "./cardTree.ts";
 
@@ -26,7 +26,7 @@ test("an exchange of a delegation with its owner is a link, with the reading's c
   assert.deepEqual(t.links[0]!.steps.map((s) => s.run), [null, null], "messages only: the reading holds no result");
   const said = new Map(t.messages.map((m) => [m.id, m]));
   assert.deepEqual(t.links[0]!.steps.map((s) => said.get(s.message!)!.body), ["m1", "m4"]);
-  assert.equal(t.messages.find((m) => m.sender === "director")!.link, null);
+  assert.equal(t.messages.find((m) => isDirectorKey(m.sender))!.link, null);
   assert.deepEqual(t.messages.filter((m) => m.link === 0).map((m) => m.body), ["m1", "m4"]);
 });
 

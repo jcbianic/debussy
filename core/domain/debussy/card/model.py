@@ -33,7 +33,7 @@ from debussy.board import Posting, post_of, steward_name
 from debussy.cycle import Gap, PostView
 from debussy.git import Issue
 from debussy.journal import Entry, FileRef
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.clock import seconds, shifted
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
@@ -603,7 +603,7 @@ def awaits_director(session: Heard | None) -> bool:
     """Whether a steward's current session waits for the Director: its last run ended on something said, no message is left for it, and
     the last it was given came from him (it is not the engine's notice, which nobody answers). The fact behind the pastille of a
     stage's mark: no card asks, nothing is counted."""
-    return session is not None and session.awaits and session.heard == "director"
+    return session is not None and session.awaits and is_director(session.heard)
 
 
 def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
@@ -736,7 +736,7 @@ def interventions(journal: Sequence[Entry]) -> int:
     """How many times the Director stepped in on a card's work: the lines of its journal he wrote (a move, a decision, an answer, a
     comment, a deposit, a line of its type), but those of its life (its creation and the state it is born at, its archiving)."""
     birth = next((e.id for e in journal if e.kind == "state"), None)
-    return sum(1 for e in journal if e.actor == DIRECTOR and e.kind not in LIFE and e.id != birth)
+    return sum(1 for e in journal if is_director(e.actor) and e.kind not in LIFE and e.id != birth)
 
 
 type Part = Literal["handler", "delegation", "direct", "sub-cards"]

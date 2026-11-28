@@ -45,7 +45,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from debussy import git
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import model as lockfile
 from debussy.library.model import Line, Source, is_folder, parse_source, slug
@@ -149,7 +149,7 @@ class Declared:
     # ------------------------------------------------------------------------------------------------------------------ the lockfile
 
     def director(self, caller: Caller) -> None:
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR", self._only)
 
     def writable(self) -> Path:
