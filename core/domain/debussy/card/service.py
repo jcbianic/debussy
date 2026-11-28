@@ -26,18 +26,20 @@ its verbs:
   deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
                                 board declares: a file is kept in the media, a link's address stays in its journal line
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
-  decide(key, req, caller)      a decision its board declares taken on the card, written in the journal and told to its handler
   comment(key, req, caller)     a comment on a capture deposited on the card, written in the journal and told to its handler
   review(key, req, caller)      comments on lines of the card's branch diff, a line of the journal each, all or none, told to its
                                 handler in one message; it moves nothing
   answer(key, req, caller)      an answer, or a batch of them, to questions of a questionnaire deposited on the card, a line each in the
                                 journal, told to its handler in one message; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
-  write(key, req, caller)       a line of a kind its type declares written to its journal, told to its handler; a line of a kind
-                                that answers another names the line it answers (`to`)
+  write(key, lines, caller)     a line written to its journal, a type per kind (`lines.py`), every kind through one pipeline: who
+                                may write it, the caller's own card, one transaction, one message. `Write`: a line of a kind its type
+                                declares, told to its handler, or to whom asked when it answers a line (`to`). `Decide`: a decision
+                                its board declares, the Director's alone, told to its handler. `Ask`: what the Director asks for a
+                                step ahead, told to its handler. `Progress`: where the card is, the core's kind `progress`, the last
+                                one shown with its activity. `Branch`: the head and the base its diff is read on in a repository
   tell(key, text, caller)       a message to its handler, started on it if it has none (and its type gives one)
   relaunch(key, caller)         its handler asked, in the brick's words, where the card is; started if it has none
-  progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
                                 and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
   counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
@@ -97,7 +99,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, cast
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Learning, OwnerWork, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, link_kind, versions
@@ -106,6 +108,7 @@ from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
 from debussy.card import change as ch
 from debussy.card import journal as j
+from debussy.card import lines as ln
 from debussy.card import measure as ms
 from debussy.card import model as d
 from debussy.card import relations as rel
@@ -178,6 +181,7 @@ from debussy.card.views import (
     NewRequest,
     PlacedCard,
     Produced,
+    Progress,
     Pruned,
     QualityTrend,
     RecapView,
@@ -208,6 +212,7 @@ from debussy.card.views import (
     WorkCard,
     WorkSession,
     Write,
+    Writes,
     Written,
 )
 from debussy.cycle import (
@@ -235,7 +240,6 @@ from debussy.kernel.text import checked_text, checked_title, clipped_title, open
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeNode, check_files, with_files
 from debussy.worksite import Changes, Worksites
 
-TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
 
@@ -250,6 +254,27 @@ class _Made:
     text: str = ""
     data: dict[str, str] | None = None
     then: Callable[[CardEntry], object] | None = None
+
+
+@dataclass(frozen=True)
+class _Pen:
+    """What `Cards.write` hands a kind's rule in its transaction: `put`, the one write to the card's journal (the entry comes back
+    placed, so a rule that writes two reads the first), and `keep`, the files a line carries kept by the card (their names, ADR 0080)."""
+
+    put: Callable[[Entry], Entry]
+    keep: Callable[[Sequence[Attachment]], builtins.list[str]]
+
+
+@dataclass(frozen=True)
+class _Penned:
+    """What a kind's rule hands back once its lines are in the journal: `view`, the answer `Cards.write` gives, built with the lock
+    released from what the telling came to (`told`, `why`); `said`, what is told (empty: no one) and `route`, to whom (none: the card's
+    handler); `then`, what follows first with the lock released."""
+
+    view: Callable[[str, str], object]
+    said: str = ""
+    route: d.Route | None = None
+    then: Callable[[], object] | None = None
 
 
 @dataclass(frozen=True)
@@ -359,6 +384,13 @@ class Cards:
             media=media,
             worksite=self._worksite,
         )
+        self._kinds: dict[type, tuple[Callable[[str, Any], object] | None, Callable[[CardEntry, Any, Caller, _Pen, Any], _Penned]]] = {
+            Write: (lambda key, line: self._asker(key, line.to), self._written),  # read first: whom the line it answers asked
+            Decide: (None, self._decided),
+            Ask: (None, self._demanded),
+            Progress: (None, self._progressed),
+            Branch: (None, self._branched),
+        }  # each kind of line `write` takes: what it reads first with the lock released, and its rule in the transaction
         self.servers = Servers(  # the servers of the cards, an interface of its own (ADR 0097): the gateway's alone
             self._lock,
             self._worksite,
@@ -799,8 +831,8 @@ class Cards:
         one when a delegation ends): the Director stops it first."""
         self._director(caller, "relever le handler d'une carte")
         reason = why.strip()
-        if len(reason) > TEXT_MAX:
-            raise invalid("TEXT", f"une raison de relève : {TEXT_MAX} caractères au plus")
+        if len(reason) > d.LINE_MAX:
+            raise invalid("TEXT", f"une raison de relève : {d.LINE_MAX} caractères au plus")
         with self._lock:
             c = self._live(key)
             aside = c.id in self._store.paused([c.id])
@@ -1207,32 +1239,6 @@ class Cards:
         told, why = self._pass.tell_handler(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
-    def branch(self, key: str, req: Branch, caller: Caller = DIRECTOR) -> Branched:
-        """The card declares the head and the base its diff is read on in one repository (ADR 0102): a line `branch` of its journal, the
-        last of a repository winning whole (no base: the default one). Names are exact branch names, checked as names only; a head that is
-        not pushed yet is no refusal. The answer says how the repository is read now, git asked with the lock released."""
-        self._own(key, caller)
-        head = d.checked_ref(req.head)
-        base = d.checked_ref(req.base) if req.base.strip() else ""
-        if base == head:
-            raise invalid("BRANCH", "la base et la tête sont la même branche : il n'y aurait rien à comparer")
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sans board, elle n'a pas de dépôt")
-            repositories = self._boards.repositories(c.board)
-            ids = [r.id for r in repositories]
-            repo = req.repository.strip() or next((r.id for r in repositories if r.default), "")
-            if repo not in ids:
-                raise invalid(
-                    "REPOSITORY", f"carte {c.id} : pas de dépôt {repo!r} sur son board ; ses dépôts : {', '.join(ids) or 'aucun'}"
-                )
-            e = self._journals.write(j.branch_declared(c.id, self._clock(), caller, repo, head, base, c.state))
-            journal, held = self._journal(c.id)
-        wants, changes = self._branch(c, journal, held, only=repo)
-        line = j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
-        return Branched(line=line, source=bs.said(wants[0], changes.reads[0]))
-
     def _branch(
         self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], only: str | None = None
     ) -> tuple[list[bs.Want], Changes]:
@@ -1291,83 +1297,116 @@ class Cards:
             links.append(LinkState(id=n, kind=kind, state=p.state if p else "", title=p.title if p else ""))
         return CardLinks(links=links)
 
-    def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
-        """A decision the Director takes on the card, if its board's rules allow it, written in the journal; then told to its
-        handler. A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes it, and a
-        refused message leaves the decision taken."""
+    def write[R](self, key: str, lines: Writes[R], caller: Caller = DIRECTOR) -> R:
+        """A line written to the card's journal, each kind a type of its own (`lines.py`: `Write`, `Decide`, `Ask`, `Progress`,
+        `Branch`) and every kind the same way: who may write it (`lines.permitted`: the Director's kinds refused first), the caller's
+        own card (`_own`), the line as it is kept (`lines.checked`), what its kind reads first, the lock released (`_kinds`); in ONE
+        transaction the card read, not archived, the kind's own rule (`_written`, `_decided`, `_demanded`, `_progressed`,
+        `_branched`: it refuses, or writes through the pen, which keeps its files too) all or none; then, the lock released, what
+        follows, ONE message to whom the line is for (its handler, or whom it answers; a kind that says nothing tells no one), and the
+        kind's own answer, with what the telling came to."""
+        ln.permitted(lines, caller)
         self._own(key, caller)
-        if caller.kind != "director":
-            raise refused("DIRECTOR_ONLY", "une décision est prise par le Directeur seul : une session la demande")
+        line = ln.checked(lines)
+        first, rule = self._kinds[type(line)]
+        read = first(key, line) if first is not None else None
         with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
-            facts = self._facts(c, *self._journal(c.id))
-            ok = self._cycle_for(c.board).cards.allow(facts, req.decision, req.option, req.note)
-            note = req.note.strip()
-            choice = Choice(ok.decision, ok.option, note, ok.green)
-            names = keep(c.id, req.files)
-            e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, names))
-            asked = self._ask(c, req.ask, caller) if req.ask is not None else None
-        self._worksite.stop(str(c.id), why="verdict")  # any decision ends the card's servers: starting one again costs nothing
+            penned = rule(c, line, caller, _Pen(self._journals.write, partial(keep, c.id)), read)
+        if penned.then is not None:
+            penned.then()
+        told, why = self._pass.tell_asker(c, penned.route or d.Route(), penned.said, caller) if penned.said else ("", "")
+        return cast(R, penned.view(told, why))
+
+    def _written(self, c: CardEntry, line: Write, caller: Caller, pen: _Pen, route: d.Route) -> _Penned:
+        """A line of a kind the card's type declares and lets this caller write (its board's rules, `allow_write`); the core's own
+        kinds have their types. Told to its handler, unless it wrote it itself, or it answers a line: then told to whom asked
+        (`route`, read first: `_asker`), the line keeping its decision (`for`)."""
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
+        cycles = self._cycle_for(c.board)
+        before = self._facts(c, *self._journal(c.id))
+        k = cycles.cards.allow_write(before, line.kind, caller.kind, line.to)
+        names = pen.keep(line.files)
+        kept = {"for": route.key} if route.key else {}
+        e = pen.put(j.written(c.id, self._clock(), caller, k.id, line.text, line.to, c.state, kept, names))
+        after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
+        body = d.line_told(k.label, line.to, line.text) + (f"\n{after}" if after else "")
+        return _Penned(
+            lambda told, why: Written(entry=self._line(c, e, caller, {c.board: cycles}), told=told, why=why),
+            self._with_paths(c, body, names),
+            route,
+        )
+
+    def _decided(self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """A decision the Director takes on the card, if its board's rules allow it, and the demand asked with it, written after it.
+        A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes its handler, and a
+        refused message leaves the decision taken. Any decision ends the card's servers: starting one again costs nothing."""
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
+        ok = self._cycle_for(c.board).cards.allow(self._facts(c, *self._journal(c.id)), line.decision, line.option, line.note)
+        note = line.note.strip()
+        names = pen.keep(line.files)
+        choice = Choice(ok.decision, ok.option, note, ok.green)
+        e = pen.put(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, names))
+        asked = self._ask(c, line.ask, caller, pen.put) if line.ask is not None else None
         taken = j.taken(e, self._names([caller]))
-        text = f"Décision, {taken.text}" + (" (verte)" if ok.green else "") + "."
-        text += f"\nNote : {note}" if note else ""
-        text += f"\nDemande, {asked.text}." if asked else ""
-        told, why = self._pass.tell_handler(c, self._with_paths(c, text, names), caller)
-        return Decided(taken=taken, told=told, why=why)
+        return _Penned(
+            lambda told, why: Decided(taken=taken, told=told, why=why),
+            self._with_paths(c, ln.decision_told(taken.text, ok.green, note, asked.text if asked else ""), names),
+            then=lambda: self._worksite.stop(str(c.id), why="verdict"),
+        )
 
-    def demand(self, key: str, req: Ask, caller: Caller = DIRECTOR) -> Written:
+    def _demanded(self, c: CardEntry, line: Ask, caller: Caller, pen: _Pen, _: None) -> _Penned:
         """What the Director asks for a step ahead of the card (the next one by default): artifacts of its type, each required or
-        optional, written in the journal as a line of the core's kind `demand` (the Director alone, and refused by its board when the step
-        or a type is not one it serves). The board then keeps the card out of the step until the required ones are deposited after the
-        demand. Told to its handler."""
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            e = self._ask(c, req, caller)
-            words = self._words([c])
-        told, why = self._pass.tell_handler(c, f"Demande, {e.text}.", caller)
-        return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
+        optional, a line of the core's kind `demand` (refused by its board when the step or a type is not one it serves). The board
+        then keeps the card out of the step until the required ones are deposited after the demand. Told to its handler."""
+        e = self._ask(c, line, caller, pen.put)
+        return _Penned(lambda told, why: Written(entry=self._line(c, e, caller), told=told, why=why), ln.demand_told(e.text))
 
-    def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:
-        """A demand written to the card's journal, in the caller's transaction: the Director's only, on a card of a board, judged by the
-        board's rules on the card's facts (the step, the types)."""
-        if caller.kind != "director":
-            raise refused("DIRECTOR_ONLY", "une demande d'artefacts se pose par le Directeur seul")
+    def _ask(self, c: CardEntry, req: Ask, caller: Caller, put: Callable[[Entry], Entry]) -> Entry:
+        """A demand written to the card's journal (`put`), in the caller's transaction: the Director's only, on a card of a board,
+        judged by the board's rules on the card's facts (the step, the types)."""
+        ln.permitted(req, caller)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de demande (son board en déclare les types d'artefact)")
         cycle = self._cycle_for(c.board).cards
         facts = self._facts(c, *self._journal(c.id))
         step = cycle.demand(facts, req.to.strip(), req.required, req.optional)
         labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
-        words = [f"« {labels[a]} » (obligatoire)" for a in step.required] + [f"« {labels[a]} » (facultatif)" for a in step.optional]
-        text = "\n".join([f"pour « {step.label} » : {', '.join(words)}", *step.briefs])
-        return self._journals.write(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
+        text = ln.demand_text(step.label, step.required, step.optional, labels, step.briefs)
+        return put(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
 
-    def write(self, key: str, req: Write, caller: Caller = DIRECTOR) -> Written:
-        """A line written to the card's journal, of a kind its type declares and lets this caller write (its board's rules,
-        `allow_write`); the core's own kinds are its verbs'. Told to its handler, unless it wrote it itself (as a decision), or it
-        answers a line: then told to whom asked (`_asker`), the line keeping its decision (`for`)."""
-        self._own(key, caller)
-        text = req.text.strip()
-        if not text or len(text) > TEXT_MAX:
-            raise invalid("TEXT", f"une ligne de journal : un texte de 1 à {TEXT_MAX} caractères")
-        route = self._asker(key, req.to)
-        with self._lock, self._store.transaction(), self._keeping() as keep:
-            c = self._live(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
-            cycles = self._cycle_for(c.board)
-            before = self._facts(c, *self._journal(c.id))
-            k = cycles.cards.allow_write(before, req.kind, caller.kind, req.to)
-            names = keep(c.id, req.files)
-            kept = {"for": route.key} if route.key else {}
-            e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, kept, names))
-            after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
-        body = d.line_told(k.label, req.to, text) + (f"\n{after}" if after else "")
-        told, why = self._pass.tell_asker(c, route, self._with_paths(c, body, names), caller)
-        words = self._words([c], {c.board: cycles})
-        return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
+    def _progressed(self, c: CardEntry, line: Progress, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """Where the card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with
+        its activity. Told to no one."""
+        e = pen.put(Entry(d.owner(c.id), self._clock(), caller, "progress", line.text, state=c.state))
+        return _Penned(lambda told, why: self._line(c, e, caller))
+
+    def _branched(self, c: CardEntry, line: Branch, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """The card declares the head and the base its diff is read on in one repository (ADR 0102): a line `branch` of its journal,
+        the last of a repository winning whole (no base: the default one). Names are exact branch names, checked as names only; a
+        head that is not pushed yet is no refusal. Told to no one; the answer says how the repository is read now, git asked with
+        the lock released."""
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sans board, elle n'a pas de dépôt")
+        repositories = self._boards.repositories(c.board)
+        ids = [r.id for r in repositories]
+        repo = line.repository or next((r.id for r in repositories if r.default), "")
+        if repo not in ids:
+            raise invalid("REPOSITORY", f"carte {c.id} : pas de dépôt {repo!r} sur son board ; ses dépôts : {', '.join(ids) or 'aucun'}")
+        e = pen.put(j.branch_declared(c.id, self._clock(), caller, repo, line.head, line.base, c.state))
+        journal, held = self._journal(c.id)
+
+        def read(told: str, why: str) -> Branched:
+            wants, changes = self._branch(c, journal, held, only=repo)
+            return Branched(line=self._line(c, e, caller), source=bs.said(wants[0], changes.reads[0]))
+
+        return _Penned(read)
+
+    def _line(self, c: CardEntry, e: Entry, caller: Caller, known: Mapping[str, Cycles] | None = None) -> JournalLine:
+        """A line just written to the card's journal, as a person reads it (`journal.read`), in its board's words (`known`: read already)."""
+        return j.read([e], {c.id: c}, self._names([caller]), self._words([c], known))[0]
 
     def _asker(self, key: str, line: int) -> d.Route:
         """To whom the answer to the line `line` of the card's journal goes (`model.answer_route`); the handler for no line. Read before
@@ -1592,16 +1631,6 @@ class Cards:
             c = self._need(key)
         o = self._pass.handler(c.id)
         return self._tell(key, d.relaunched(c) if o is not None and o.current is not None else "", caller)
-
-    def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> JournalLine:
-        """Where the card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with its
-        activity. Refused on an archived card."""
-        self._own(key, caller)
-        said = d.checked_progress(text)
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            e = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "progress", said, state=c.state))
-        return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
 
     def measure(
         self,
@@ -2733,15 +2762,15 @@ class Cards:
     def relieve_steward(self, board: str, post: str, why: str, name: str = "", caller: Caller = DIRECTOR) -> Told:
         """A steward relieved by the Director (card 80, ADR 0042, D5): `post` (`watch`, `stage:<state>`), the task steward `name` (the first
         by default; a stage steward has one), passes the hand to a new one as the board's file gives it now, told the data of the cards it
-        kept (`d.relief_text`) and why in the board's journal. The Director's alone, a reason required (`why`, TEXT_MAX at most). Refused
+        kept (`d.relief_text`) and why in the board's journal. The Director's alone, a reason required (`why`, d.LINE_MAX at most). Refused
         while its post is switched off (`OFF`: switch it on first) or while it, or a session below it, works (`WORKING`); not found when
         the post is unknown or no steward of it is born."""
         self._director(caller, "relever un steward")
         board, reason = checked_id(board), why.strip()
         if not reason:
             raise invalid("WHY", "une relève se motive : dis pourquoi")
-        if len(reason) > TEXT_MAX:
-            raise invalid("TEXT", f"une raison de relève : {TEXT_MAX} caractères au plus")
+        if len(reason) > d.LINE_MAX:
+            raise invalid("TEXT", f"une raison de relève : {d.LINE_MAX} caractères au plus")
         found = next((m for m in self.stewards(board).stewards if m.id == post), None)
         if found is None:
             raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
@@ -3519,7 +3548,7 @@ class Cards:
         if c.state:
             self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
         if ask is not None:
-            self._ask(c, ask, caller)
+            self._ask(c, ask, caller, self._journals.write)
         return c, cycles
 
     @staticmethod

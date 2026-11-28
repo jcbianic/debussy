@@ -6,7 +6,7 @@ import pytest
 
 from conftest import World
 from debussy.agent import AssignmentTell
-from debussy.card import Change, Decide, NewCard, Split, SubCard, Write
+from debussy.card import Change, Decide, NewCard, Progress, Split, SubCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
 WATCHED = """
@@ -146,7 +146,7 @@ def test_a_card_waiting_for_a_job_is_not_told_while_the_job_lasts_but_once_it_en
 
 def test_a_card_that_said_why_is_not_told(watched):
     (c,) = stall(watched)
-    watched.cards.progress(c, "J'attends la CI.", HANDLER)
+    watched.cards.write(c, Progress(text="J'attends la CI."), HANDLER)
     watched.cards.sweep()
     assert stewards(watched) == {}
 
@@ -224,7 +224,7 @@ def test_a_stalled_card_says_who_keeps_it_once_told(watched):
 def test_a_card_that_goes_on_loses_its_keeper_though_the_watch_still_keeps_it(watched):
     (c,) = stall(watched)
     watched.cards.sweep()
-    watched.cards.progress(c, "Je reprends.", HANDLER)
+    watched.cards.write(c, Progress(text="Je reprends."), HANDLER)
     assert not watched.cards.get(c).activity.stalled
     assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""
 
@@ -447,7 +447,7 @@ def test_a_card_that_goes_on_but_is_not_finished_keeps_its_keeper(asking):
     (c,) = stall(asking)
     asking.cards.sweep()
     rest(asking)
-    asking.cards.progress(c, "Je reprends.", HANDLER)
+    asking.cards.write(c, Progress(text="Je reprends."), HANDLER)
     asking.cards.sweep()
     (k,) = keepers(asking).keepers
     assert k.name == "task-veille-1" and [x.id for x in k.cards] == [int(c)]
@@ -591,7 +591,7 @@ def test_the_message_names_who_a_card_waits_for_and_what_it_owes(tmp_path):
     w.cards.deposit(c, "demo", [demo], HANDLER)
     w.agent.finish(w.sessions.get("card-1").runs[-1].id)
     w.sessions.sweep()
-    w.cards.decide(c, Decide(decision="validation", option="ok"))  # it wakes the handler: which rests again
+    w.cards.write(c, Decide(decision="validation", option="ok"))  # it wakes the handler: which rests again
     w.agent.finish(w.sessions.get("card-1").runs[-1].id)
     w.sessions.sweep()
     tick(w, 1)

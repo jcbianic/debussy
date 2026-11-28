@@ -143,6 +143,7 @@ from debussy.card import (
     Deposited,
     NewCard,
     NewRequest,
+    Progress,
     QualityTrend,
     ReviewComment,
     Reviewed,
@@ -1011,7 +1012,7 @@ def decide(
         told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
         return f"decided {x.taken.text}" + (" (green)" if x.taken.green else "") + (f"  {told}" if told else "")
 
-    output(debussy.cards.decide(_needed(id), req, caller_of(debussy)), as_json, text)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, text)
 
 
 @app.command()
@@ -1027,7 +1028,7 @@ def demand(id: Id = "", ask: AskTypes = None, to: AskFor = "", as_json: Json = F
         told = f"told to the handler ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
         return f"demanded {w.entry.id} {w.entry.text}" + (f"  {told}" if told else "")
 
-    output(debussy.cards.demand(_needed(id), req, caller_of(debussy)), as_json, shown)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, shown)
 
 
 @app.command()
@@ -1274,7 +1275,7 @@ def progress(
 ) -> None:
     """Say where the card is, in a line of its journal; the last one is shown with its activity, on its board too."""
     debussy = wiring.debussy()
-    said = debussy.cards.progress(_needed(id), " ".join(text or []), caller_of(debussy))
+    said = debussy.cards.write(_needed(id), Progress(text=" ".join(text or [])), caller_of(debussy))
     output(said, as_json, lambda e: f"progress {id}: {e.text}")
 
 
@@ -1289,7 +1290,7 @@ def branch(
 ) -> None:
     """Declare the head and the base the card's diff is read on in a repository (the last declaration of a repository wins); says how it reads now."""
     debussy = wiring.debussy()
-    said = debussy.cards.branch(_needed(id), Branch(head=head, base=base, repository=repository), caller_of(debussy))
+    said = debussy.cards.write(_needed(id), Branch(head=head, base=base, repository=repository), caller_of(debussy))
     s = said.source
 
     def show(b: Any) -> str:

@@ -143,6 +143,7 @@ class Choice:
 # ---------------------------------------------------------------------------------------------------------------- the rules
 
 TEXT_MAX = 300  # a comment's text
+LINE_MAX = 4000  # a line written to a journal, or the reason one keeps: a few paragraphs at most
 ANCHOR_MAX = 2000  # the text of the line a comment is made on, kept to find it again
 DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
 # A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.

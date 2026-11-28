@@ -161,7 +161,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     world.agent.finish(run, cost=0.4)
     world.agent.finish(sub.run, cost=0.1, rc=1, error=True)
     world.sessions.sweep()
-    world.cards.decide(c, Decide(decision="framing", option="go"))
+    world.cards.write(c, Decide(decision="framing", option="go"))
     world.cards.set(c, Change.to_state("build"), HANDLER)
     t = world.cards.timeline(c)
     assert (t.card, t.live, t.cost_usd) == (1, True, 0.5)

@@ -5,7 +5,7 @@ import pytest
 
 from conftest import World
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import Change, NewCard
+from debussy.card import Change, NewCard, Progress
 from debussy.kernel.caller import Caller
 
 BOARD = """
@@ -88,7 +88,7 @@ def test_a_line_from_anyone_resets_the_silence_and_a_new_silence_is_told_again(s
     c = new(silent)
     tick(silent, 11)
     silent.cards.sweep()
-    silent.cards.progress(c, "Je travaille.", HANDLER)
+    silent.cards.write(c, Progress(text="Je travaille."), HANDLER)
     tick(silent, 5)
     silent.cards.sweep()
     assert len(told(silent)) == 1  # the line explained the silence

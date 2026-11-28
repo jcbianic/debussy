@@ -180,7 +180,7 @@ def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resume
     f.write_text("le cadrage")
     aside.cards.deposit(str(c), "framing", [f])
     aside.cards.write(str(c), Write(kind="note", text="une note"))
-    decided = aside.cards.decide(str(c), Decide(decision="framing", option="go", note="allons-y"))
+    decided = aside.cards.write(str(c), Decide(decision="framing", option="go", note="allons-y"))
     assert (decided.told, decided.taken.decision) == ("", "framing") and "en pause" in decided.why
     assert aside.cards.tell(str(c), "vas-y").outcome == "held"
     assert [e.kind for e in aside.cards.get(str(c)).journal[-3:]] == ["artifact", "note", "decision"]  # written, not lost

@@ -116,7 +116,7 @@ def deposit_set(w, type, tmp_path, *names):
 
 
 def decide(w, decision, option, note=""):
-    return w.cards.decide("1", Decide(decision=decision, option=option, note=note), DIRECTOR)
+    return w.cards.write("1", Decide(decision=decision, option=option, note=note), DIRECTOR)
 
 
 def shelves(w):
@@ -192,7 +192,7 @@ def test_a_piece_to_answer_comes_back_when_the_director_demands_it_after_the_go(
     deposit(auto, "framing", tmp_path, "cadrage.md")
     decide(auto, "framing", "go")
     assert answers() == []
-    auto.cards.demand("1", Ask(optional=["questions"]))
+    auto.cards.write("1", Ask(optional=["questions"]))
     assert answers() == ["questions"]
 
 
@@ -693,7 +693,7 @@ def test_a_new_commit_opens_a_new_version_that_asks_nothing_of_the_last(shots, t
 
 def test_a_decision_on_the_type_closes_the_version_even_at_the_same_commit(shots, tmp_path):
     put(shots, tmp_path, shot("a.png"), commit="aaaaaaa")
-    shots.cards.decide("1", Decide(decision="screens", option="ok"), DIRECTOR)
+    shots.cards.write("1", Decide(decision="screens", option="ok"), DIRECTOR)
     put(shots, tmp_path, shot("a.png"), commit="aaaaaaa")
     v1, v2 = versions(shots)
     assert v1.decision is not None and v2.decision is None

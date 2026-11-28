@@ -338,11 +338,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/decisions", response_model=Decided)
     def decide_card(id: str, body: Decide) -> Decided:
-        return bricks().cards.decide(id, body, DIRECTOR)
+        return bricks().cards.write(id, body, DIRECTOR)
 
     @r.post("/{id}/demand", response_model=Written)
     def demand_card(id: str, body: Ask) -> Written:
-        return bricks().cards.demand(id, body, DIRECTOR)
+        return bricks().cards.write(id, body, DIRECTOR)
 
     @r.post("/{id}/answers", response_model=Answered)
     def answer_card(id: str, body: Answer | list[Answer] | Answers) -> Answered:

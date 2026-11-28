@@ -205,7 +205,7 @@ def gone(pid: int) -> bool:
 
 def test_a_decision_on_the_card_stops_its_servers(card, tmp_path):
     pid = up(card, tmp_path)
-    card.cards.decide("1", Decide(decision="look", option="ok"))
+    card.cards.write("1", Decide(decision="look", option="ok"))
     s = card.cards.servers.read("1", "app")
     assert (s.state, s.why) == ("off", "verdict") and gone(pid)
 

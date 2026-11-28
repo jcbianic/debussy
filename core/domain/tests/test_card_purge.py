@@ -5,7 +5,7 @@ stay whole. Through `Cards`, on an in-memory ledger."""
 import pytest
 
 from debussy.artifact import Artifacts
-from debussy.card import Change, NewCard
+from debussy.card import Change, NewCard, Progress
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 from debussy.session import Start, Tell
@@ -39,7 +39,7 @@ def two(world, tmp_path):
         ids.setdefault(board, []).append(c)
         (tmp_path / f"a{c}.md").write_text("x")
         world.cards.deposit(str(c), "framing", [tmp_path / f"a{c}.md"], HANDLER)
-        world.cards.progress(str(c), "en cours", Caller("director"))
+        world.cards.write(str(c), Progress(text="en cours"), Caller("director"))
     return world, ids
 
 

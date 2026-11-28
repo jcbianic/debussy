@@ -37,7 +37,13 @@ from debussy.kernel.views import View
 from debussy.session import Attachment, SessionView
 
 
-class Ask(BaseModel):
+class Writes[R]:
+    """A line `Cards.write` writes to a card's journal, and what writing it answers with (`R`). Each kind of line is a request of
+    its own (`Write`, `Decide`, `Ask`, `Progress`, `Branch`) and says so by deriving from this. It carries nothing: a mark the types
+    read (`write(key, Decide(…))` answers a `Decided`), and the list the ownership rule's test walks."""
+
+
+class Ask(BaseModel, Writes["Written"]):
     """What the Director asks for a step of a card, artifacts each required (the board keeps the card out of the step until they are
     deposited after the demand) or optional (asked and shown, never in the way): the step it aims at (`to`, a state ahead of the card
     on its type's path; default: the next one), and the types of artifact its card type declares."""
@@ -331,7 +337,7 @@ class JournalLine(View):
     to: int = 0
 
 
-class Write(BaseModel):
+class Write(BaseModel, Writes["Written"]):
     """A line written to a card's journal: a kind its type declares, and its text; `to`, the place in the journal of the line it
     answers, when its kind answers another, and for no other kind."""
 
@@ -347,6 +353,12 @@ class Written(View):
     entry: JournalLine
     told: str = ""
     why: str = ""
+
+
+class Progress(BaseModel, Writes["JournalLine"]):
+    """Where a card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), told to no one."""
+
+    text: str
 
 
 class Comment(BaseModel):
@@ -395,7 +407,7 @@ class ReviewComment(BaseModel):
     end_line: int | None = Field(default=None, ge=1)
 
 
-class Branch(BaseModel):
+class Branch(BaseModel, Writes["Branched"]):
     """What a card declares of one repository's diff (ADR 0102): the `head` it is read on, the `base` it is compared with (empty: the
     repository's default branch, not declared), and the repository's id (empty: the default one). A name is a branch's exact name."""
 
@@ -413,7 +425,7 @@ class Reviewed(View):
     why: str = ""
 
 
-class Decide(BaseModel):
+class Decide(BaseModel, Writes["Decided"]):
     """A decision taken on a card: a decision its board declares, one of its options, and a note (that option may ask for one)."""
 
     decision: str = Field(min_length=1)

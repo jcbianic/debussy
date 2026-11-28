@@ -60,8 +60,8 @@ def test_no_message_the_handler_gets_of_the_director_carries_the_relay(world, tm
     mails = lambda: [m.body for m in world.sessions.get("card-1").messages]  # noqa: E731
     before = len(mails())
 
-    world.cards.decide("1", Decide(decision="framing", option="revise", note="Encore."), DIRECTOR)
-    world.cards.demand("1", Ask(required=["framing"]), DIRECTOR)
+    world.cards.write("1", Decide(decision="framing", option="revise", note="Encore."), DIRECTOR)
+    world.cards.write("1", Ask(required=["framing"]), DIRECTOR)
     world.cards.write("1", Write(kind="line", text="Une ligne."), DIRECTOR)
     world.cards.answer("1", Answer(artifact=plan.id, question="q1", option="x"), DIRECTOR)
     world.cards.comment("1", Comment(artifact=framing.id, line=2, text="Pourquoi ?"), DIRECTOR)

@@ -8,7 +8,7 @@ another brick, an extension):
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
-    cards.demand("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
+    cards.write("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
                                                                        # decision may carry it (`Decide.ask`), a new card too (`NewCard.ask`): the board judges the entry
     cards.learn("lead", Learning(among="all"), caller)               # an agent made to learn: a card of the instance's own board, `learning_brief` its brief,
                                                                        # the agent kept (`learns`, ADR 0042, D8); one open at a time, refused without a board `self`
@@ -33,7 +33,7 @@ another brick, an extension):
     cards.servers.switch("12", "app", True); cards.servers.read("12", "app")    # a card's server launched (False: stopped), the Director's; read (ADR 0097)
     cards.servers.live(); cards.servers.halt()     # the servers that live in the instance, each with its card; all of them told to end (the gateway going down)
     cards.deposit("12", "demo", [Path("demo.gif")], caller)    # an artifact of a type its board declares, kept in the media: its files, or a link's `url`, a server's `commit`
-    cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its handler
+    cards.write("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its handler
     cards.deposit("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
     cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
     cards.review("12", [ReviewComment(path="a.py", line=3, text="Pourquoi ?")], caller)   # comments on lines of the diff, told in one message
@@ -51,7 +51,7 @@ another brick, an extension):
     cards.stewards("self")                         # what watches a board: each steward, its cost, its keepers and the cards each keeps, the try n of N (ADR 0046, D6; card 80)
     cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
     cards.run_routine("self", "hygiene", caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
-    cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
+    cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`
     cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
     cards.recap("12", "Ce qui a été fait…", caller)    # a finished card's recap: those words, then the figures Debussy computes, kept in the runtime
     cards.recap_of("12")                           # the last recap written, or None
@@ -66,7 +66,7 @@ another brick, an extension):
     DEBUSSY_GH                          the `gh` executable that reads a board's issues and a link's pull request on GitHub, through the
                                         module Git, logged in on this machine (default: gh)
 
-Behind it, the brick's own files: model.py (the words and the rules, pure), change.py (what `Cards.set` is asked: a field of a card's record and its value, pure), journal.py (the journal read: its kinds of line, written
+Behind it, the brick's own files: model.py (the words and the rules, pure), change.py (what `Cards.set` is asked: a field of a card's record and its value, pure), lines.py (what `Cards.write` is asked: a line of a card's journal, a type per kind, who may write it and the words it is written and told in, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
 card keeps of itself, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
 the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s.
@@ -156,6 +156,7 @@ from debussy.card.views import (
     FoundCards,
     NewCard,
     NewRequest,
+    Progress,
     Pruned,
     QualityTrend,
     RecapView,
@@ -292,6 +293,7 @@ __all__ = [
     "Job",
     "NewCard",
     "NewRequest",
+    "Progress",
     "Pruned",
     "QualityTrend",
     "RecapView",

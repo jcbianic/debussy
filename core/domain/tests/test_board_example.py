@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from debussy.board import grammar
-from debussy.card import Change, Decide, NewCard, Write
+from debussy.card import Change, Decide, NewCard, Progress, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -34,7 +34,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
         return world.cards.set(c, Change.to_state(to), HANDLER).state
 
     def decide(decision, option, note=""):
-        world.cards.decide(c, Decide(decision=decision, option=option, note=note), DIRECTOR)
+        world.cards.write(c, Decide(decision=decision, option=option, note=note), DIRECTOR)
 
     deposit("framing")
     assert [x.id for x in world.cards.get(c).awaited] == ["framing"]
@@ -97,7 +97,7 @@ def test_the_handler_of_the_example_board_asks_the_director_by_a_question_in_the
     """A card of the `self` board that asks waits for the Director (`debussy card awaiting`) until he answers: a `progress` alone says nothing."""
     world.define("self", EXAMPLE.read_text())
     c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
-    world.cards.progress(c, "J'attends le feu vert.", HANDLER)
+    world.cards.write(c, Progress(text="J'attends le feu vert."), HANDLER)
     assert world.cards.get(c).activity.word not in ("asks", "awaits")
     asked = world.cards.write(c, Write(kind="question", text="Conflit de fond : lequel garder ?"), HANDLER).entry
     assert world.cards.get(c).activity.word == "asks"
@@ -117,7 +117,7 @@ def test_the_example_board_keeps_a_card_out_of_a_step_until_what_the_director_de
         world.cards.deposit(c, type, [f], HANDLER)
 
     deposit("framing")
-    world.cards.decide(c, Decide(decision="framing", option="go"), DIRECTOR)
+    world.cards.write(c, Decide(decision="framing", option="go"), DIRECTOR)
     world.cards.set(c, Change.to_state("build"), HANDLER)
     deposit("demo")
     with pytest.raises(DomainError) as e:
@@ -147,7 +147,7 @@ class Sized:
         return self.world.cards.set(card or self.c, Change.to_state(to), DIRECTOR).state
 
     def decide(self, decision, option):
-        self.world.cards.decide(self.c, Decide(decision=decision, option=option), DIRECTOR)
+        self.world.cards.write(self.c, Decide(decision=decision, option=option), DIRECTOR)
 
     def awaited(self):
         return [x.id for x in self.world.cards.get(self.c).awaited]

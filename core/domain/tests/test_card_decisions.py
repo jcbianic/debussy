@@ -103,7 +103,7 @@ def deposit(w, c, type, tmp_path, name="f.txt", caller=None, body="x"):
 
 
 def decide(w, c, decision, option, note="", caller=DIRECTOR):
-    return w.cards.decide(c, Decide(decision=decision, option=option, note=note), caller)
+    return w.cards.write(c, Decide(decision=decision, option=option, note=note), caller)
 
 
 # ---- the handler
@@ -557,7 +557,7 @@ def test_a_decision_with_a_note_and_a_file_reaches_the_handler_with_nothing_adde
 
     c = new(auto)
     deposit(auto, c, "framing", tmp_path)
-    auto.cards.decide(c, Decide(decision="framing", option="revise", note="Trop large.", files=[Attachment(name="p.png", data=b"x")]))
+    auto.cards.write(c, Decide(decision="framing", option="revise", note="Trop large.", files=[Attachment(name="p.png", data=b"x")]))
     body = last(auto)
     head, _, tail = body.partition("\n")
     assert head == "Décision, Verdict de cadrage : Réviser le cadrage."
@@ -577,7 +577,7 @@ def test_a_decision_with_a_demand_carries_its_line_without_an_order(asking, tmp_
 
     c = new(asking)
     deposit(asking, c, "framing", tmp_path)
-    asking.cards.decide(c, Decide(decision="framing", option="revise", note="Encore.", ask=Ask(required=["demo"])))
+    asking.cards.write(c, Decide(decision="framing", option="revise", note="Encore.", ask=Ask(required=["demo"])))
     body = last(asking)
     assert body.startswith("Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Encore.\nDemande, pour « ")
     assert body.endswith("« La démo » (obligatoire).")
@@ -588,7 +588,7 @@ def test_a_demand_alone_reaches_the_handler_as_its_line(asking):
     from debussy.card import Ask
 
     c = new(asking)
-    asking.cards.demand(c, Ask(required=["demo"], optional=["framing"]))
+    asking.cards.write(c, Ask(required=["demo"], optional=["framing"]))
     body = last(asking)
     assert body.startswith("Demande, pour « ") and "« La démo » (obligatoire), « Le cadrage » (facultatif)" in body
     assert "Relis-la" not in body and "ta carte" not in body

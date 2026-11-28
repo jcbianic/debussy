@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from conftest import card_branch, touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetPause
-from debussy.card import Change, Decide, NewCard, ReviewComment, Split, SubCard
+from debussy.card import Change, Decide, NewCard, Progress, ReviewComment, Split, SubCard
 from debussy.card.model import waits_for_the_director
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -151,7 +151,7 @@ def test_a_card_awaits_the_director_for_a_decision_once_what_it_is_taken_on_is_d
     again = deposit(act, c, tmp_path)
     a = placed(act, c).activity
     assert (a.word, a.since, [x.count for x in a.deposited]) == ("awaits", again.at, [2])  # awaited since the last deposit
-    act.cards.decide(c, _go())
+    act.cards.write(c, _go())
     assert act.cards.get(c).activity.word == "running"
 
 
@@ -177,7 +177,7 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(act, 
     tick(act, 1)
     assert act.cards.get(c).activity.late and placed(act, c, "late").activity.late
     assert not act.cards.get(never).activity.late  # its board sets no threshold
-    act.cards.decide(c, _go())
+    act.cards.write(c, _go())
     assert not act.cards.get(c).activity.late  # it no longer awaits
 
 
@@ -409,8 +409,8 @@ def test_a_delegation_born_while_the_capacity_is_full_is_queued_then_at_work_for
 
 def test_progress_is_a_line_of_the_journal_and_the_last_one_is_shown(act):
     c = new(act)
-    act.cards.progress(c, "Je lis la carte.", HANDLER)
-    e = act.cards.progress(c, "  Plan validé, deux sous-sessions construisent  ", HANDLER)
+    act.cards.write(c, Progress(text="Je lis la carte."), HANDLER)
+    e = act.cards.write(c, Progress(text="  Plan validé, deux sous-sessions construisent  "), HANDLER)
     assert (e.kind, e.text, e.actor) == ("progress", "Plan validé, deux sous-sessions construisent", "id-0001")
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.progress, a.progress_at) == (e.text, e.at)
@@ -421,13 +421,13 @@ def test_progress_is_a_line_of_the_journal_and_the_last_one_is_shown(act):
 @pytest.mark.parametrize("text", [" ", "deux\nlignes", "x" * 121])
 def test_progress_is_a_few_words_on_one_line(act, text):
     c = new(act)
-    assert kind_of(lambda: act.cards.progress(c, text)) == (Kind.INVALID, "PROGRESS")
+    assert kind_of(lambda: act.cards.write(c, Progress(text=text))) == (Kind.INVALID, "PROGRESS")
 
 
 def test_an_archived_card_takes_no_more_progress(act):
     c = new(act)
     act.cards.set(c, Change.archived())
-    assert kind_of(lambda: act.cards.progress(c, "encore")) == (Kind.REFUSED, "ARCHIVED")
+    assert kind_of(lambda: act.cards.write(c, Progress(text="encore"))) == (Kind.REFUSED, "ARCHIVED")
 
 
 def test_the_handler_is_told_where_to_read_its_card_not_how_to_say_where_it_is(act):
@@ -480,7 +480,7 @@ def test_a_card_that_no_longer_awaits_the_director_leaves_the_list(act, tmp_path
     c = new(act)
     deposit(act, c, tmp_path)
     assert [a.card.id for a in act.cards.awaiting().cards] == [int(c)]
-    act.cards.decide(c, _go())
+    act.cards.write(c, _go())
     assert act.cards.awaiting().cards == []
 
 

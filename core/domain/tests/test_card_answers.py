@@ -177,7 +177,7 @@ def test_a_waiting_line_counts_next_to_the_decisions_since_the_earliest_of_them(
     first = deposit(ask, c, tmp_path)
     assert q.at < first.at
     assert (ask.cards.get(c).activity.word, ask.cards.get(c).activity.since) == ("asks", q.at)
-    ask.cards.decide(c, Decide(decision="framing", option="go"))  # the decision is taken: the question still waits
+    ask.cards.write(c, Decide(decision="framing", option="go"))  # the decision is taken: the question still waits
     a = placed(ask, c).activity
     assert (a.word, a.since) == ("asks", q.at)
     put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)

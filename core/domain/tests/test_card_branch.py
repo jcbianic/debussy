@@ -81,9 +81,9 @@ def paths(w, c):
 def test_a_declared_pair_is_the_diff_of_the_head_against_its_base_alone(act):
     c = new(act)
     stacked(act.folder.parent)
-    act.cards.branch(c, Branch(head="fix/x"))
+    act.cards.write(c, Branch(head="fix/x"))
     assert paths(act, c) == ["a.py", "b.py"]  # against origin/HEAD: A and B
-    act.cards.branch(c, Branch(head="fix/x", base="epic"))
+    act.cards.write(c, Branch(head="fix/x", base="epic"))
     assert paths(act, c) == ["b.py"]
 
 
@@ -98,8 +98,8 @@ def test_two_repositories_each_compare_their_own_pair_their_files_prefixed(world
     commit(Path(api), "release/1", {"r.py": "R\n"})
     git(api, "update-ref", "refs/remotes/origin/release/1", "release/1")
     commit(Path(api), "feat/b", {"src/b.py": "B\n"}, "release/1")
-    world.cards.branch(c, Branch(head="fix/a", repository="app"))
-    world.cards.branch(c, Branch(head="feat/b", base="release/1", repository="api"))
+    world.cards.write(c, Branch(head="fix/a", repository="app"))
+    world.cards.write(c, Branch(head="feat/b", base="release/1", repository="api"))
     d = world.cards.diff(c)
     assert [(f.path, f.repository) for f in d.files] == [("a.py", "app"), ("api/src/b.py", "api")]
     assert [(s.repository, s.head, s.base, s.source) for s in d.sources] == [
@@ -111,8 +111,8 @@ def test_two_repositories_each_compare_their_own_pair_their_files_prefixed(world
 def test_the_last_declaration_of_a_repository_wins_whole(act):
     c = new(act)
     stacked(act.folder.parent)
-    act.cards.branch(c, Branch(head="fix/x", base="epic"))
-    act.cards.branch(c, Branch(head="fix/x"))  # no base: not declared, not kept
+    act.cards.write(c, Branch(head="fix/x", base="epic"))
+    act.cards.write(c, Branch(head="fix/x"))  # no base: not declared, not kept
     [s] = act.cards.diff(c).sources
     assert (s.base, s.source) == ("origin/HEAD", "declared") and paths(act, c) == ["a.py", "b.py"]
 
@@ -120,7 +120,7 @@ def test_the_last_declaration_of_a_repository_wins_whole(act):
 def test_a_declared_head_alone_is_compared_with_the_default_base(act):
     c = new(act)
     stacked(act.folder.parent)
-    b = act.cards.branch(c, Branch(head="fix/x"))
+    b = act.cards.write(c, Branch(head="fix/x"))
     assert (b.source.source, b.source.base, b.source.head) == ("declared", "origin/HEAD", "fix/x")
 
 
@@ -129,20 +129,20 @@ def test_a_declared_name_is_found_exactly_never_by_prefix(act):
     repo = act.folder.parent
     based(repo)
     commit(repo, "fix/1-x", {"b.py": "B\n"}, "main")
-    s = act.cards.branch(c, Branch(head="fix/1")).source
+    s = act.cards.write(c, Branch(head="fix/1")).source
     assert (s.missing, s.missing_from) == ("head", "declared")
     assert s.looked == ["refs/heads/fix/1", "refs/remotes/origin/fix/1"]
     git(repo, "update-ref", "refs/remotes/origin/fix/1", "fix/1-x")  # only on the remote: found there
-    s = act.cards.branch(c, Branch(head="fix/1")).source
+    s = act.cards.write(c, Branch(head="fix/1")).source
     assert (s.missing, s.head, s.files) == ("", "origin/fix/1", 1)
 
 
 def test_a_declared_head_not_pushed_yet_is_missing_neutral_and_its_base_still_looked_for(act):
     c = new(act)
     based(act.folder.parent)
-    s = act.cards.branch(c, Branch(head="fix/later", base="nope")).source
+    s = act.cards.write(c, Branch(head="fix/later", base="nope")).source
     assert (s.missing, s.missing_from) == ("base", "declared")  # the wrong base shows before the push
-    s = act.cards.branch(c, Branch(head="fix/later")).source  # no refusal for a head not there yet
+    s = act.cards.write(c, Branch(head="fix/later")).source  # no refusal for a head not there yet
     assert (s.missing, s.missing_from, s.source) == ("head", "declared", "declared")
 
 
@@ -157,25 +157,25 @@ def test_a_declaration_names_a_repository_of_its_board_and_a_ref_name(world):
         world.remote(r)
     world.define("act", APP_API)
     c = new(world)
-    e = refusal(lambda: world.cards.branch(c, Branch(head="x", repository="nope")))
+    e = refusal(lambda: world.cards.write(c, Branch(head="x", repository="nope")))
     assert (e.kind, e.code) == (Kind.INVALID, "REPOSITORY") and "app" in e.why and "api" in e.why
     for bad in ("", "a b", "-x", "a..b", "x/", "a\nb", "x" * 201):
-        e = refusal(lambda bad=bad: world.cards.branch(c, Branch(head=bad)))
+        e = refusal(lambda bad=bad: world.cards.write(c, Branch(head=bad)))
         assert (e.kind, e.code) == (Kind.INVALID, "BRANCH")
-    assert refusal(lambda: world.cards.branch(c, Branch(head="a", base="a"))).code == "BRANCH"
+    assert refusal(lambda: world.cards.write(c, Branch(head="a", base="a"))).code == "BRANCH"
     world.cards.set(c, Change.archived())
-    assert refusal(lambda: world.cards.branch(c, Branch(head="a"))).kind is Kind.REFUSED
+    assert refusal(lambda: world.cards.write(c, Branch(head="a"))).kind is Kind.REFUSED
 
 
 def test_a_card_without_a_board_cannot_declare(world):
     c = str(world.cards.create(NewCard(title="Libre")).id)
-    assert refusal(lambda: world.cards.branch(c, Branch(head="a"))).code == "NO_BOARD"
+    assert refusal(lambda: world.cards.write(c, Branch(head="a"))).code == "NO_BOARD"
 
 
 def test_a_declaration_answers_how_its_repository_reads_now(act):
     c = new(act)
     stacked(act.folder.parent)
-    b = act.cards.branch(c, Branch(head="fix/x", base="epic"))
+    b = act.cards.write(c, Branch(head="fix/x", base="epic"))
     assert (b.line.kind, b.source.files, b.source.source) == ("branch", 1, "declared")
     assert "epic" in b.line.text and "fix/x" in b.line.text
 
@@ -183,7 +183,7 @@ def test_a_declaration_answers_how_its_repository_reads_now(act):
 def test_a_review_comment_is_checked_against_the_declared_diff(act):
     c = new(act)
     stacked(act.folder.parent)
-    act.cards.branch(c, Branch(head="fix/x", base="epic"))
+    act.cards.write(c, Branch(head="fix/x", base="epic"))
     assert act.cards.review(c, ReviewComment(path="b.py", line=1, text="Vu")).count == 1
     e = refusal(lambda: act.cards.review(c, ReviewComment(path="a.py", line=1, text="Vu")))
     assert (e.kind, e.code) == (Kind.INVALID, "DIFF_FILE")
@@ -237,7 +237,7 @@ def test_a_declaration_wins_over_the_pull_request_field_by_field(world):
     stacked(world.folder.parent)
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "nope", "epic")
-    world.cards.branch(c, Branch(head="fix/x"))  # the head declared, the base left to the pull request
+    world.cards.write(c, Branch(head="fix/x"))  # the head declared, the base left to the pull request
     [s] = world.cards.diff(c).sources
     assert (s.head, s.base, s.source) == ("fix/x", "epic", "declared") and paths(world, c) == ["b.py"]
 
@@ -247,7 +247,7 @@ def test_github_is_not_asked_when_the_declaration_gives_both(world):
     stacked(world.folder.parent)
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "x", "y")
-    world.cards.branch(c, Branch(head="fix/x", base="epic"))
+    world.cards.write(c, Branch(head="fix/x", base="epic"))
     world.pulls_read.clear()
     assert paths(world, c) == ["b.py"] and world.pulls_read == []
 
@@ -286,10 +286,10 @@ def test_a_declared_base_found_only_on_the_remote_is_stale_and_the_default_never
     stacked(repo)
     git(repo, "update-ref", "refs/remotes/origin/up", "epic")
     git(repo, "branch", "-D", "epic")
-    world.cards.branch(c, Branch(head="fix/x", base="up"))
+    world.cards.write(c, Branch(head="fix/x", base="up"))
     [s] = world.cards.diff(c).sources
     assert (s.stale, s.base) == (True, "origin/up")
-    world.cards.branch(c, Branch(head="fix/x"))
+    world.cards.write(c, Branch(head="fix/x"))
     assert world.cards.diff(c).sources[0].stale is False  # origin/HEAD is on the remote too: no alarm
 
 

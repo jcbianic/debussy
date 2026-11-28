@@ -238,7 +238,7 @@ def test_answered_and_the_handler_stopped_without_the_framing_the_card_is_idle_a
     assert listed(card) == [1]
     assert waits(card)[:2] == ("awaits", "director")
     assert [m.refused != "" for m in card.cards.get("1").moves if m.state == "build"] == [True]
-    card.cards.decide("1", Decide(decision="framing", option="go"), DIRECTOR)
+    card.cards.write("1", Decide(decision="framing", option="go"), DIRECTOR)
     assert [m.refused for m in card.cards.get("1").moves if m.state == "build"] == [""]  # the Go opens `build`
 
 
@@ -252,7 +252,7 @@ def test_the_same_with_a_prototype_and_its_answer(card, tmp_path):
     put(card, "framing", tmp_path, "cadrage-v2.md")
     assert listed(card) == [1]
     assert [m.refused != "" for m in card.cards.get("1").moves if m.state == "build"] == [True]
-    card.cards.decide("1", Decide(decision="framing", option="go"), DIRECTOR)
+    card.cards.write("1", Decide(decision="framing", option="go"), DIRECTOR)
     assert [m.refused for m in card.cards.get("1").moves if m.state == "build"] == [""]  # the Go opens `build`
 
 
@@ -322,6 +322,6 @@ def test_while_the_verdict_is_suspended_the_director_may_take_it_ahead_once_its_
 def test_a_verdict_taken_ahead_opens_the_state_it_guards(card, tmp_path):
     put(card, "framing", tmp_path, "cadrage.md")
     put(card, "questions", tmp_path, "q.toml", QUESTIONS)
-    card.cards.decide("1", Decide(decision="framing", option="go"), DIRECTOR)
+    card.cards.write("1", Decide(decision="framing", option="go"), DIRECTOR)
     assert ahead(card) == []  # taken: not asked any more
     assert {m.state: m.refused for m in card.cards.get("1").moves}.get("build") == ""  # the green verdict, fresh, admits it

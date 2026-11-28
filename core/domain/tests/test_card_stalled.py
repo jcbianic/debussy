@@ -4,7 +4,7 @@ its board's `[watch] stalled`. Never kept, no state's name. Through the interfac
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import Change, NewCard, Write
+from debussy.card import Change, NewCard, Progress, Write
 from debussy.cycle import Facts
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.queue import SetQueueCeilings
@@ -93,13 +93,13 @@ def test_a_progress_line_written_after_the_stop_explains_it(watched):
     c = new(watched)
     end_run(watched)
     tick(watched, 1)
-    watched.cards.progress(c, "J'attends la CI.", HANDLER)
+    watched.cards.write(c, Progress(text="J'attends la CI."), HANDLER)
     assert not stalled(watched, c)
 
 
 def test_a_progress_line_written_before_the_stop_explains_nothing(watched):
     c = new(watched)
-    watched.cards.progress(c, "Je commence.", HANDLER)
+    watched.cards.write(c, Progress(text="Je commence."), HANDLER)
     end_run(watched)
     tick(watched, 1)
     assert stalled(watched, c)

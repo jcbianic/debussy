@@ -7,7 +7,7 @@ import pytest
 
 from conftest import touching
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import Change, Decide, NewCard
+from debussy.card import Change, Decide, NewCard, Progress
 from debussy.card import relations as rel
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -138,7 +138,7 @@ def test_the_director_is_above_and_a_line_of_the_journal_the_handler_signed_goes
     world.cards.tell(str(card), "Où en es-tu ?")
     at(world, "10:02:00")
     me = world.sessions.get(f"card-{card}").session.id
-    world.cards.progress(str(card), "Plan validé", Caller("session", me))
+    world.cards.write(str(card), Progress(text="Plan validé"), Caller("session", me))
     got = world.cards.relations(str(card))
     [_, asked, wrote] = got.messages
     assert (asked.kind, asked.sender, asked.to_name, asked.text) == (
@@ -159,7 +159,7 @@ def test_the_director_is_above_and_a_line_of_the_journal_the_handler_signed_goes
 
 
 def test_a_line_the_director_or_the_engine_wrote_is_no_message(world, card):
-    world.cards.progress(str(card), "Une ligne du moteur", Caller("engine", "sweep"))
+    world.cards.write(str(card), Progress(text="Une ligne du moteur"), Caller("engine", "sweep"))
     assert [m for m in world.cards.relations(str(card)).messages if m.kind == "journal"] == []
 
 
@@ -431,11 +431,11 @@ def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_a
     deposit(world, card, "spec", tmp_path, "a.md", me)
     deposit(world, card, "code", tmp_path, "b.md", me)
     at(world, "10:02:00")
-    world.cards.decide(str(card), Decide(decision="framing", option="revise", note="Reprends."), Caller("director", ""))
+    world.cards.write(str(card), Decide(decision="framing", option="revise", note="Reprends."), Caller("director", ""))
     at(world, "10:03:00")
     helper = delegate(world, card, "aide", "developer")
     deposit(world, card, "spec", tmp_path, "c.md", helper.session)
-    world.cards.progress(str(card), "Dit par le délégué", Caller("session", helper.session))
+    world.cards.write(str(card), Progress(text="Dit par le délégué"), Caller("session", helper.session))
     got = world.cards.relations(str(card))
     [handler, aide] = [p for p in got.parties if p.kind == "assignment"]
     assert [(a.type, a.label, a.version, len(a.deposits)) for a in handler.artifacts] == [("spec", "Spec", 1, 1), ("code", "Code", 1, 1)]
@@ -804,7 +804,7 @@ def test_a_sub_session_is_no_party_and_what_it_said_counts_for_no_party(world, c
     aide = sub(world, me, "aide", "developer", text="Aide.")
     at(world, "10:02:00")
     say(world, f"card-{card}", "Voici.", aide.session)
-    world.cards.progress(str(card), "Fait", Caller("session", aide.session))
+    world.cards.write(str(card), Progress(text="Fait"), Caller("session", aide.session))
     got = world.cards.relations(str(card))
     assert [p.kind for p in got.parties] == ["director", "assignment"]
     assert all(m.sender != aide.session and not m.sender.startswith("session:") for m in got.messages)

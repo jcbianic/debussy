@@ -103,7 +103,7 @@ def test_a_demand_that_is_wrong_leaves_no_card(world_):
 
 def test_the_director_alone_demands(world_):
     c = new(world_)
-    assert code(lambda: world_.cards.demand(c, Ask(required=["demo"]), HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert code(lambda: world_.cards.write(c, Ask(required=["demo"]), HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert code(lambda: world_.cards.create(NewCard(title="x", board="dem", ask=Ask(required=["demo"])), HANDLER)) == (
         Kind.REFUSED,
         "DIRECTOR_ONLY",
@@ -113,7 +113,7 @@ def test_the_director_alone_demands(world_):
 
 def test_a_demand_is_written_and_told_to_the_handler(world_):
     c = new(world_)
-    w = world_.cards.demand(c, Ask(to="review", required=["shots"], optional=["proto"]))
+    w = world_.cards.write(c, Ask(to="review", required=["shots"], optional=["proto"]))
     assert w.entry.kind == "demand" and w.entry.state == "framing" and w.told in ("resumed", "queued", "started")
     last = world_.sessions.get("card-1").messages[-1].body
     assert "pour « review » : « Les captures » (obligatoire), « Le prototype » (facultatif)" in last
@@ -121,9 +121,9 @@ def test_a_demand_is_written_and_told_to_the_handler(world_):
 
 def test_the_last_demand_of_a_step_replaces_the_one_before_and_those_of_other_steps_stay(world_):
     c = new(world_)
-    world_.cards.demand(c, Ask(to="build", required=["framing"]))
-    world_.cards.demand(c, Ask(to="review", required=["shots"]))
-    world_.cards.demand(c, Ask(to="build", optional=["proto"]))
+    world_.cards.write(c, Ask(to="build", required=["framing"]))
+    world_.cards.write(c, Ask(to="review", required=["shots"]))
+    world_.cards.write(c, Ask(to="build", optional=["proto"]))
     got = [(x.state, x.type, x.required) for x in world_.cards.get(c).demands]
     assert got == [("build", "proto", False), ("review", "shots", True)]
     assert kinds(world_, c).count("demand") == 3  # the journal keeps what was asked, it never rewrites
@@ -141,36 +141,36 @@ def test_the_last_demand_of_a_step_replaces_the_one_before_and_those_of_other_st
 )
 def test_a_demand_is_refused_when_the_board_cannot_serve_it(world_, ask, expected):
     c = new(world_)
-    assert code(lambda: world_.cards.demand(c, ask)) == expected
+    assert code(lambda: world_.cards.write(c, ask)) == expected
     assert kinds(world_, c) == ["created", "state"]
 
 
 def test_a_demand_for_a_step_that_never_applies_it_is_refused(world_):
     c = new(world_)
-    assert code(lambda: world_.cards.demand(c, Ask(to="delivered", required=["demo"]))) == (Kind.INVALID, "DEMAND")
+    assert code(lambda: world_.cards.write(c, Ask(to="delivered", required=["demo"]))) == (Kind.INVALID, "DEMAND")
 
 
 def test_the_right_is_checked_before_the_board(world_):
     loose = new(world_, board="")
-    assert code(lambda: world_.cards.demand(loose, Ask(required=["demo"]), HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert code(lambda: world_.cards.write(loose, Ask(required=["demo"]), HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
 
 
 def test_a_card_on_no_board_or_archived_is_not_asked_anything(world_):
     loose = new(world_, board="")
-    assert code(lambda: world_.cards.demand(loose, Ask(required=["demo"]))) == (Kind.INVALID, "NO_BOARD")
+    assert code(lambda: world_.cards.write(loose, Ask(required=["demo"]))) == (Kind.INVALID, "NO_BOARD")
     c = new(world_)
     world_.cards.set(c, Change.archived())
-    assert code(lambda: world_.cards.demand(c, Ask(required=["demo"]))) == (Kind.REFUSED, "ARCHIVED")
+    assert code(lambda: world_.cards.write(c, Ask(required=["demo"]))) == (Kind.REFUSED, "ARCHIVED")
 
 
 def test_a_step_is_entered_once_what_was_demanded_for_it_is_deposited_after_the_demand_and_an_optional_never_stops_it(world_, tmp_path):
     c = new(world_)
     deposit(world_, c, "framing", tmp_path)
-    world_.cards.decide(c, Decide(decision="framing", option="go"))
+    world_.cards.write(c, Decide(decision="framing", option="go"))
     world_.cards.set(c, Change.to_state("build"))
     deposit(world_, c, "shots", tmp_path)  # before the demand: it does not answer it
     deposit(world_, c, "demo", tmp_path)
-    world_.cards.demand(c, Ask(required=["shots"], optional=["proto"]))
+    world_.cards.write(c, Ask(required=["shots"], optional=["proto"]))
     with pytest.raises(DomainError) as e:
         world_.cards.set(c, Change.to_state("review"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
@@ -187,12 +187,12 @@ def test_a_decision_and_a_demand_are_one_gesture_and_neither_is_written_when_one
     deposit(world_, c, "framing", tmp_path)
     before = kinds(world_, c)
     bad = Decide(decision="framing", option="go", ask=Ask(required=["plan"]))
-    assert code(lambda: world_.cards.decide(c, bad)) == (Kind.INVALID, "ARTIFACT")
+    assert code(lambda: world_.cards.write(c, bad)) == (Kind.INVALID, "ARTIFACT")
     assert kinds(world_, c) == before and world_.cards.get(c).decisions == []  # an invalid demand: no decision either
     refused = Decide(decision="framing", option="revise", ask=Ask(required=["shots"]))
-    assert code(lambda: world_.cards.decide(c, refused)) == (Kind.INVALID, "NOTE")
+    assert code(lambda: world_.cards.write(c, refused)) == (Kind.INVALID, "NOTE")
     assert kinds(world_, c) == before  # a decision refused by its board: no demand
-    ok = world_.cards.decide(c, Decide(decision="framing", option="go", ask=Ask(required=["shots"], to="review")))
+    ok = world_.cards.write(c, Decide(decision="framing", option="go", ask=Ask(required=["shots"], to="review")))
     assert ok.taken.green and kinds(world_, c)[-2:] == ["decision", "demand"]
     assert "pour « review »" in world_.sessions.get("card-1").messages[-1].body
 
@@ -201,7 +201,7 @@ def test_a_session_may_not_ask_through_a_decision_either(world_, tmp_path):
     c = new(world_)
     deposit(world_, c, "framing", tmp_path)
     d = Decide(decision="framing", option="go", ask=Ask(required=["shots"]))
-    assert code(lambda: world_.cards.decide(c, d, HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert code(lambda: world_.cards.write(c, d, HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert "decision" not in kinds(world_, c)
 
 

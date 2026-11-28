@@ -118,7 +118,7 @@ def test_each_line_says_its_card_the_state_it_was_at_and_who_wrote_it(ship, tmp_
     f = tmp_path / "demo.gif"
     f.write_text("gif")
     ship.cards.deposit(c, "demo", [f], BOB)
-    ship.cards.decide(c, Decide(decision="validation", option="fix", note="Le bouton manque."), DIRECTOR)
+    ship.cards.write(c, Decide(decision="validation", option="fix", note="Le bouton manque."), DIRECTOR)
     d = ship.cards.get(c)
     assert [(x.kind, x.state, x.state_label) for x in d.journal] == [
         ("created", "", ""),
@@ -537,7 +537,7 @@ def test_the_digests_decision_waits_are_the_timelines_framing_included(asked, tm
     c = new(asked, "A", "ask")
     frame(asked, c, tmp_path, "10:10")
     at(asked, "10:40")
-    asked.cards.decide(c, Decide(decision="framing", option="go"))
+    asked.cards.write(c, Decide(decision="framing", option="go"))
     at(asked, "11:00")
     said = waits(asked.journal.digest(f"card:{c}", days=1), f"card:{c}")
     rows = [r for p in asked.cards.timeline(c).phases for r in p.rows if r.kind == "wait"]

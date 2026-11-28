@@ -6,7 +6,7 @@ interface, on an in-memory ledger."""
 import pytest
 
 from conftest import World
-from debussy.card import Change, NewCard
+from debussy.card import Change, NewCard, Progress
 from debussy.card import journal as j
 from debussy.kernel.caller import Caller
 
@@ -101,7 +101,7 @@ def test_a_stop_told_and_still_the_cards_is_ongoing(world):
 def test_a_stop_that_is_no_more_the_cards_is_lifted(world):
     (c,) = stall(world)
     world.cards.sweep()
-    world.cards.progress(c, "Je reprends.", HANDLER)
+    world.cards.write(c, Progress(text="Je reprends."), HANDLER)
     (h,) = post(world, "watch").handled
     assert h.outcome == "lifted"
 

@@ -18,13 +18,12 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from debussy.board import checked_state
-from debussy.card.model import director_only
+from debussy.card.model import LINE_MAX, director_only
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 
 Field = Literal["state", "type", "title", "archived", "aside"]
-REASON_MAX = 4000  # why a card is put aside: a line written to a journal, a few paragraphs at most
 
 
 @dataclass(frozen=True)
@@ -73,6 +72,6 @@ def checked(change: Change) -> Change:
     if change.field == "archived":
         return replace(change, reason=change.reason.strip())
     why = change.reason.strip() if change.on else ""
-    if len(why) > REASON_MAX:
-        raise invalid("TEXT", f"une raison de pause : {REASON_MAX} caractères au plus")
+    if len(why) > LINE_MAX:
+        raise invalid("TEXT", f"une raison de pause : {LINE_MAX} caractères au plus")
     return replace(change, reason=why)

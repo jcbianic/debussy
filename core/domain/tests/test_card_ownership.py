@@ -1,13 +1,13 @@
 """A card's own (ADR 0047): a session whose home is a card writes on that card alone; the Director, the engine and a session of no card
 write on any. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
 
-from typing import get_args, get_type_hints
+from typing import get_args, get_origin, get_type_hints
 
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
-from debussy.card import Answer, Branch, Change, Comment, Decide, NewCard, ReviewComment, Write
+from debussy.card import Answer, Ask, Branch, Cards, Change, Comment, Decide, NewCard, Progress, ReviewComment, Write
 from debussy.card.model import own_card
 from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError, Kind
@@ -125,18 +125,31 @@ CHANGES = {
     "back at work": Change.aside(on=False),
 }
 
-DIRECTORS = {"set aside", "set back at work"}  # the Director's alone: refused to every session before its card is asked, its own's included
+# A line of each kind `Cards.write` takes: `test_every_kind_of_line_is_among_the_writes` wants them all.
+LINES = {
+    "decide": Decide(decision="framing", option="go"),
+    "demand": Ask(required=["demo"]),
+    "write": Write(kind="question", text="Et ?"),
+    "progress": Progress(text="En route"),
+    "branch": Branch(head="fix/x"),
+}
+
+# The Director's alone: refused to every session before its card is asked, its own's included
+DIRECTORS = {"set aside", "set back at work", "decide", "demand"}
 
 
 def changing(change):
     return lambda w, k, c: w.cards.set(k, change, c)
 
 
+def writing(line):
+    return lambda w, k, c: w.cards.write(k, line, c)
+
+
 WRITES = {
     **{f"set {name}": changing(change) for name, change in CHANGES.items()},
     "deposit": lambda w, k, c: w.cards.deposit(k, "framing", [w.file], c),
-    "decide": lambda w, k, c: w.cards.decide(k, Decide(decision="framing", option="go"), c),
-    "write": lambda w, k, c: w.cards.write(k, Write(kind="question", text="Et ?"), c),
+    **{name: writing(line) for name, line in LINES.items()},
     "answer": lambda w, k, c: w.cards.answer(k, Answer(artifact=1, question="q", option="a"), c),
     "comment": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, text="Vu"), c),
     "comment line": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, line=1, text="Vu"), c),
@@ -144,9 +157,7 @@ WRITES = {
     "comment batch": lambda w, k, c: w.cards.comment(k, [Comment(artifact=1, text="Vu"), Comment(artifact=1, mark="conform")], c),
     "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
     "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
-    "progress": lambda w, k, c: w.cards.progress(k, "En route", c),
     "measure": lambda w, k, c: w.cards.measure(k, w.file.parent, c),
-    "branch": lambda w, k, c: w.cards.branch(k, Branch(head="fix/x"), c),
     "recipe": lambda w, k, c: w.cards.recipe(k, "framing", c),
     "produce": lambda w, k, c: w.cards.produce(k, "framing", 1, c),
 }
@@ -175,6 +186,11 @@ def test_a_session_of_no_card_is_not_held_to_one():
 
 def test_every_field_a_change_names_is_among_the_writes():
     assert {c.field for c in CHANGES.values()} == set(get_args(get_type_hints(Change)["field"]))  # a new change is guarded as it is born
+
+
+def test_every_kind_of_line_is_among_the_writes():
+    kinds = get_origin(get_type_hints(Cards.write)["lines"]).__subclasses__()  # each type that says it is a line (`Writes`)
+    assert {type(line) for line in LINES.values()} == set(kinds)  # a new kind is guarded as it is born
 
 
 @pytest.mark.parametrize("verb", WRITES)

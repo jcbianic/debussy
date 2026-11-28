@@ -188,7 +188,7 @@ def test_a_card_that_is_answered_or_given_its_verdict_leaves_the_line(world, tmp
     assert [w.reason for w in world.cards.waiting("wait").cards] == ["asks"]  # it asks: never said to await
     answer(world, c, q)
     assert [w.reason for w in world.cards.waiting("wait").cards] == ["awaits"]
-    world.cards.decide(str(c), Decide(decision="framing", option="go"))
+    world.cards.write(str(c), Decide(decision="framing", option="go"))
     assert world.cards.waiting("wait").cards == []
 
 
