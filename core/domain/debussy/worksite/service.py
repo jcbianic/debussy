@@ -178,9 +178,9 @@ class Worksites:
         home = (self._root / key).resolve()
         folder = (home / at).resolve() if at and not Path(at).is_absolute() else None
         if folder is None or not folder.is_relative_to(home):
-            raise not_found("SERVER_CWD", f"le serveur se lance dans un dossier de sa carte, pas dans {at!r}")
+            raise not_found("SERVER_CWD", f"le serveur se lance dans un dossier de sa clé, pas dans {at!r}")
         if not folder.is_dir():
-            raise not_found("SERVER_CWD", f"le dossier {at} n'existe pas : le worktree de la carte est-il là ?")
+            raise not_found("SERVER_CWD", f"le dossier {at} n'existe pas : le dossier de travail est-il là ?")
         return folder
 
     def server(self, key: str, name: str) -> Server:

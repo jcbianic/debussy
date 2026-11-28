@@ -762,6 +762,8 @@ class Cards:
         """Where a server of type `a` runs, relative to the card's folder: its repository's work folder (`work` for one with no id) and its
         `cwd`. Not found `SERVER_CWD` when the board no longer declares the repository; the Chantier checks that the folder is there."""
         ids = [r.id for r in self._boards.repositories(c.board)]
+        if self._worksite.open(str(c.id), ids) is None:
+            raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, rien n'y tourne")
         if a.repository and a.repository not in ids:
             raise not_found("SERVER_CWD", f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
         work = (a.repository or ids[0] if ids else a.repository) or "work"
