@@ -87,7 +87,7 @@ from debussy.git import FilePatch, locate
 from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
 from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
 from debussy.kernel import clock
-from debussy.kernel.caller import DIRECTOR, Caller, key, shown
+from debussy.kernel.caller import Caller, is_director, key, shown
 
 OFF_BOARD = (
     "off-board",
@@ -138,7 +138,7 @@ def provisional(line: Entry | None) -> bool:
 def directors_title(line: Entry | None) -> bool:
     """Whether the title is one the Director gave (at its creation, with the pencil, or with `annotate`): the line is the Director's
     and is not provisional. Only the Director changes it."""
-    return line is not None and line.actor == DIRECTOR and not provisional(line)
+    return line is not None and is_director(line.actor) and not provisional(line)
 
 
 @dataclass(frozen=True)
@@ -1016,7 +1016,7 @@ def waited(lines: Iterable[Entry], words: Words) -> int:
     for e in lines:
         if e.kind == "artifact":
             last[e.data["type"]] = e.at
-        elif e.kind == "decision" and e.actor.kind == "director":
+        elif e.kind == "decision" and is_director(e.actor):
             ats = [last[t] for t in words.decisions.get(chosen(e).decision, ()) if t in last]
             total += _seconds(max(ats), e.at) if ats else 0
     return total

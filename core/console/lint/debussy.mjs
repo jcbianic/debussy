@@ -11,6 +11,7 @@
 //   - no text written in a template: it is a message of the catalogues (ADR 0082), everywhere;
 //   - a layer's messages are its own: a key of another layer's is refused as its composable is (layer-calls);
 //   - only utils/format.ts reads a time zone (`debussy/time-zone`): the rest formats through `useFormat()`;
+//   - a Director is recognised by `isDirectorKey`, never by an equality on an actor, a sender or a requester (`debussy/director-predicate`, ADR 0102);
 //   - text is written in one field, `<BaseComposer>` (`debussy/one-composer`): no `<textarea>` nor `<UTextarea>` elsewhere, but a file edited as such, marked `data-editor`;
 //   - the keyboard is one keymap, bound by the layout (ADR 0031): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
 // The bricks are read from layers/: a new layer is covered without touching this file.
@@ -206,6 +207,33 @@ const timeZone = {
   },
 };
 
+/** The one file that tells a Director's key from another (ADR 0102): the rest asks `isDirectorKey`. */
+export const DIRECTOR_HOME = "app/utils/role.ts";
+
+// A Director is anonymous (`director`) or named (`director:alice`): the key of who acted, sent or asked (`actor`, `sender`, `requester`)
+// is never compared with `"director"`, which stays true for the first and false for the second. What it does not see: a key held in a
+// variable of another name, which the review holds.
+const WHO = new Set(["actor", "sender", "requester"]);
+const directorPredicate = {
+  meta: { type: "problem", docs: { description: "a Director is recognised by isDirectorKey, not by an equality" }, schema: [],
+    messages: { equal: "a Director may be named (`director:alice`): ask `isDirectorKey(key)` (app/utils/role.ts), never compare `{{who}}` with \"director\" (ADR 0102)" } },
+  create(context) {
+    const who = (n) => (n.type === "MemberExpression" && !n.computed && n.property.type === "Identifier" ? n.property.name : n.type === "Identifier" ? n.name : "");
+    const director = (n) => n.type === "Literal" && n.value === "director";
+    const script = {
+      BinaryExpression(node) {
+        if (!["===", "!==", "==", "!="].includes(node.operator)) return;
+        for (const [a, b] of [[node.left, node.right], [node.right, node.left]]) {
+          if (director(b) && WHO.has(who(a))) { context.report({ node, messageId: "equal", data: { who: who(a) } }); return; }
+        }
+      },
+    };
+    const services = context.sourceCode.parserServices;
+    if (!services?.defineTemplateBodyVisitor) return script;
+    return services.defineTemplateBodyVisitor(script, script);
+  },
+};
+
 /** The one file that draws a text area: the common field. */
 export const COMPOSER_HOME = "app/components/base/Composer.vue";
 
@@ -226,4 +254,4 @@ const oneComposer = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone } };
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate } };

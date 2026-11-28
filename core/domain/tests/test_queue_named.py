@@ -5,7 +5,7 @@ import json
 
 from debussy.agent import AssignmentTell, Birth
 from debussy.build import queue_named
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, director, key
 from debussy.queue import Named, Queue
 from debussy.session import Start, Tell
 
@@ -76,3 +76,8 @@ def test_a_session_played_by_an_agent_is_named_by_the_agent_first(world):
     named = queue_named(world.sessions, world.assignments, world.cards)(session.id)
     assert named.where[0] == ("agent:lead", "Ravel")
     assert json.loads(json.dumps(named.where)) == [list(w) for w in named.where]
+
+
+def test_the_job_of_a_named_director_is_the_directors_as_well(world):
+    named = queue_named(world.sessions, world.assignments, world.cards)
+    assert named(key(director("alice"))) == Named("Directeur")

@@ -4,6 +4,7 @@
 // Tested by `pnpm test`.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk } from "../../../../app/utils/i18n.ts";
+import { isDirectorKey } from "../../../../app/utils/role.ts";
 import { agentVoice, directorVoice, ENGINE_VOICE, type DirectorSpeaker, type Persona, type Voice } from "../../../../app/utils/persona.ts";
 import { isRunning, statusTone, type Detail, type InForceView, type MessageView, type RunStatus, type RunView, type ToolView, type Trace, type TraceStep } from "./sessions.ts";
 
@@ -25,11 +26,11 @@ export interface Chat {
 export interface Speaker { voice: Voice; side: "left" | "right"; bubble: "out" | "other" }
 
 /** The senders that are a session (its key is its id: neither `director`, nor an engine's `engine:…`, nor any other `<kind>:<ref>`). */
-export const isSessionSender = (sender: string) => sender !== "director" && sender !== "external" && !sender.includes(":");
+export const isSessionSender = (sender: string) => !isDirectorKey(sender) && sender !== "external" && !sender.includes(":");
 
 /** Who says a message, from its sender's key: the Director, the engine, a session (its owner's persona, or its name while it has none). */
 export function senderSpeaker(m: Pick<MessageView, "sender" | "sender_name">, who?: Who): Speaker {
-  if (m.sender === "director") return { voice: directorVoice(who?.director), side: "right", bubble: "out" };
+  if (isDirectorKey(m.sender)) return { voice: directorVoice(who?.director), side: "right", bubble: "out" };
   if (m.sender.startsWith("engine:")) return { voice: ENGINE_VOICE, side: "left", bubble: "other" };
   const persona = who?.agents[m.sender] ?? null;
   return { voice: persona ? agentVoice(persona) : { name: m.sender_name, face: null }, side: "left", bubble: "other" };

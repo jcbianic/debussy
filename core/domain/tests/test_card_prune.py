@@ -7,7 +7,7 @@ import pytest
 from debussy.card import NewCard
 from debussy.card.prune import droppable
 from debussy.journal import Entry, Journal
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind
 
 BOARD = """
@@ -163,3 +163,12 @@ def test_a_deposit_with_no_file_is_never_dropped_whatever_the_form_its_type_has_
     got = world.cards.prune(done)
     assert sorted(got.dropped) == sorted([world.ids["a.md"], world.ids["b.md"]])  # the two links are not among them
     assert files(world, done) == ["c.md", "d.md"]  # and nothing failed after the line was written
+
+
+def test_a_deposit_a_named_director_commented_is_kept_too(world, done):
+    with world.ledger.lock, world.ledger.transaction():
+        Journal(world.ledger).write(
+            Entry("card:1", "2026-11-08T11:00:00Z", director("alice"), "comment", "À revoir.", data={"artifact": str(world.ids["a.md"])})
+        )
+    got = world.cards.prune(done)
+    assert got.kept == [world.ids["a.md"]] and world.ids["a.md"] not in got.dropped

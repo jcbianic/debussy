@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ROLE_HUES, roleHue, roleHues } from "./role.ts";
+import { ROLE_HUES, isDirectorKey, roleHue, roleHues } from "./role.ts";
 
 /** Two roles that the hash drops in one slot, and a third in another: found, not written down, so the test follows the hash. */
 const words = ["architect", "ux-designer", "product-owner", "developer", "card-handler", "reviewer", "tester", "writer", "planner", "analyst"];
@@ -47,4 +47,9 @@ test("each of 7 roles has a colour of its own, and past 7 slots are shared", () 
 
 test("a role told twice is one role", () => {
   assert.equal(roleHues(["architect", "architect", "developer"]).size, 2);
+});
+
+test("a Director is anonymous or named, whatever it is signed with; nothing else is one", () => {
+  for (const key of ["director", "director:alice"]) assert.ok(isDirectorKey(key), key);
+  for (const key of ["", "directors", "engine:sweep", "external", "a1b2c3"]) assert.ok(!isDirectorKey(key), key);
 });

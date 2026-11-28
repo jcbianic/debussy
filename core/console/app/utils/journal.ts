@@ -3,6 +3,7 @@
 // that show a journal (a card's, a board's, the instance's) share it; the links are theirs. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import { dayLabel, dayOf, type Tongue } from "./format.ts";
+import { isDirectorKey } from "./role.ts";
 
 /** A line of a journal, as a person reads it: its owner (a card, a board), the state it was at, who wrote it, its data. */
 export type JournalLine = Schemas["Line"];
@@ -123,7 +124,7 @@ export function journalEpisodes(lines: readonly JournalLine[], zone: string): Jo
   const all: JournalEpisode[] = [];
   const open = new Map<string, JournalEpisode>();   // the last episode of each owner and side
   for (const l of lines) {
-    const side = l.actor === "director" ? "director" : "others";
+    const side = isDirectorKey(l.actor) ? "director" : "others";
     const day = dayOf(l.at, zone);
     const key = `${l.owner}|${side}`;
     const last = open.get(key);

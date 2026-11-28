@@ -5,7 +5,7 @@ in-memory ledger."""
 import pytest
 
 from debussy.card import NewCard
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, director
 
 DUO = """
 [board]
@@ -80,3 +80,10 @@ def test_a_rename_by_the_director_is_no_intervention_on_the_work_of_its_post(duo
     _, fixes = duo.cards.works("satie")
     assert [o.interventions for o in fixes.owners] == [1]
     assert duo.cards.get(card).card.title == "Un autre titre"
+
+
+def test_a_named_director_stepping_in_is_an_intervention_as_well(duo):
+    card = new(duo, "feature")
+    duo.cards.set_state(card, "done", director("alice"))
+    feature, _ = duo.cards.works("satie")
+    assert [(o.owner, o.interventions) for o in feature.owners] == [(f"card:{card}", 1)]
