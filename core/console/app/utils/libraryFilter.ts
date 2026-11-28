@@ -51,3 +51,6 @@ export function librarySourceOptions(tallies: Readonly<Record<string, Tally | nu
 
 /** Whether something offered by `source` shows under the filter: the rule each layer's `xMatch` builds on, so that a view and its tally agree. */
 export const libraryFrom = (source: string, filter: LibraryFilter): boolean => !filter.source || source === filter.source;
+
+/** The address of a view with the filter carried to it, so that a tab's click keeps the source. */
+export const libraryLink = (to: string, { source }: LibraryFilter): string => (source ? `${to}?source=${encodeURIComponent(source)}` : to);
