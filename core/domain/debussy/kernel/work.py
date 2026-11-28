@@ -181,7 +181,7 @@ def main():
     except BrokenPipeError:
         return 1
     except (OSError, ValueError) as e:
-        say("the stream from the gateway broke before the command's code (" + str(e) + "); after `debussy instance restart` it is expected: run the command again")
+        say("the stream from the gateway broke before the command's code (" + str(e) + "); a restart of the instance does this: run the command again")
         return 1
     say("the stream from the gateway ended before the command's code")
     return 1

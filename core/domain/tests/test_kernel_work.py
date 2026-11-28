@@ -176,4 +176,4 @@ def test_the_launcher_folder_is_the_users_alone_and_a_looser_one_is_refused(tmp_
 def test_the_launcher_says_a_restart_of_the_gateway_is_to_be_run_again():
     from debussy.kernel.work import LAUNCHER_SOURCE
 
-    assert "debussy instance restart" in LAUNCHER_SOURCE and "run the command again" in LAUNCHER_SOURCE
+    assert "a restart of the instance does this" in LAUNCHER_SOURCE and "run the command again" in LAUNCHER_SOURCE
