@@ -160,7 +160,7 @@ def test_a_relief_hands_over_more_than_five_waiting_files(world):
     other = Tell(name="lead-12.b", text="Ta passation.", start=Start(owner=OWNER, role=ROLE, instructions="Tu mènes."))
     told = world.sessions.hand_over(first.session, other, "relevée")
     assert told.outcome == "started"
-    [view] = [m for m in world.sessions.get(told.session).messages][-1:]
+    view = world.sessions.get(told.session).messages[-1]
     assert len(view.files) == 6
 
 

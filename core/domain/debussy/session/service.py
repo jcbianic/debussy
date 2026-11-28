@@ -79,7 +79,7 @@ from debussy.session.model import (
     checked_budget,
     checked_cap,
 )
-from debussy.session.places import PlaceKey, keyed, located
+from debussy.session.places import LOCAL, PlaceKey, is_key, keyed, located
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
@@ -250,7 +250,9 @@ class Sessions:
             self._store.save_session(d.archive(s, at, reason))
             self._act("archive", caller, s.id, detail=reason, at=at)
             text = d.SEPARATOR.join(x for x in (req.text.strip(), *(m.body for m in pending)) if x)
-            waited = [self._media.path(s.id, f) for m in pending for f in m.names]  # kept for the new message as `_succeed` keeps them: no bound
+            waited = [
+                self._media.path(s.id, f) for m in pending for f in m.names
+            ]  # kept for the new message as `_succeed` keeps them: no bound
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
             told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, pace, terms, waited)
             if told.session != s.id:
@@ -539,6 +541,7 @@ class Sessions:
                 "archived": archived,
                 "query": query,
                 "roots": roots,
+                "places": self._roots,  # a search finds a session by the path the views show, not only by its key
             }
             found = self._store.listed(**narrowed, sort=sort, asc=asc, limit=limit, offset=offset)
             at = self._clock()
@@ -767,7 +770,7 @@ class Sessions:
                 started_at=at,
                 owner=self._owner(start.owner, caller),
                 requester=caller,
-                cwd=self._keyed(start.cwd),
+                cwd=self._keyed(start.cwd, known=True),
                 model=start.model or self._model,
                 effort=start.effort,
                 harness=harness,
@@ -915,6 +918,9 @@ class Sessions:
             debussy=_launcher(),
             servers="" if kit is None or kit.mcp is None else json.dumps(list(kit.mcp)),
         )
+        cwd = self._keyed(s.cwd)
+        if cwd != s.cwd:  # a row of before the keys: its key is written at its first launch, so that it stays no longer mixed
+            self._store.save_session(replace(s, cwd=cwd))
         launched = any(r.pid is not None for r in runs)  # a run that failed to launch never reached its harness: this is a birth
         resume = d.resumes(s.harness, s.native, launched)
         given = kit.prompt() if kit is not None else "" if not s.launch_args else None  # None: launched by `args`, not kept
@@ -933,7 +939,7 @@ class Sessions:
                 session=s.id,
                 run=run.id,
                 told=told,
-                cwd=self._keyed(s.cwd),  # a row kept with an absolute path is keyed here, at its next launch
+                cwd=cwd,
                 model=s.model,
                 effort=s.effort,
                 harness=s.harness,
@@ -1119,9 +1125,18 @@ class Sessions:
             pace=pace,
         )
 
-    def _keyed(self, cwd: str) -> PlaceKey:
-        """A folder as its key: a relative one is made absolute here, in this process."""
-        return keyed(os.path.abspath(cwd) if cwd and ":" not in cwd else cwd, self._roots)
+    def _keyed(self, cwd: str, known: bool = False) -> PlaceKey:
+        """A folder as its key: a relative path is made absolute here, in this process. Told as a key (`racine:relatif`), it is kept as
+        it is; with `known`, as a tell asks, the root of that key must be one of this machine's (invalid `PLACE` otherwise: a path that
+        holds a colon is written `./a:b`), a row already kept is read leniently, its launch says what it cannot reach."""
+        if cwd and is_key(cwd):
+            if known and cwd.split(":", 1)[0] not in (LOCAL, *self._roots):
+                raise invalid(
+                    "PLACE",
+                    f"lieu {cwd!r} : pas de racine {cwd.split(':', 1)[0]!r} (un chemin relatif qui contient « : » s'écrit « ./{cwd} »)",
+                )
+            return keyed(cwd, self._roots)
+        return keyed(os.path.abspath(cwd) if cwd else cwd, self._roots)
 
     def _ref(self, r: Run, s: SessionEntry) -> Ref:
         """A run of the ledger as its runner knows it: with the transcript its end found, as the key it was kept under and not to be
@@ -1137,8 +1152,13 @@ class Sessions:
         return keyed(os.path.abspath(self._media.path(session, name)), self._roots)
 
     def _view(self, x: d.Listed) -> SessionView:
-        """The session as a view: its folder as the path it is on this machine, the ledger keeping its key."""
-        return SessionView.of(x).model_copy(update={"cwd": located(x.entry.cwd, self._roots)})
+        """The session as a view: its folder as the path it is on this machine, the ledger keeping its key; the key as it is when this
+        process has not its root (a list is never refused for one row)."""
+        try:
+            where = located(x.entry.cwd, self._roots)
+        except DomainError:
+            where = x.entry.cwd
+        return SessionView.of(x).model_copy(update={"cwd": where})
 
     def _refresh(self, session: str) -> None:
         """The session's roll-up, from its runs (inside a transaction)."""

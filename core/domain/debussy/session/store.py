@@ -327,6 +327,17 @@ SORTS = {
 _SEARCHED = ("s.name", "s.id", "s.cwd", "s.role", "s.thread", "s.owner_kind", "o.name")
 
 
+def _shown(places: Mapping[str, str]) -> tuple[str, list[Any]]:
+    """The SQL of a session's folder as the views show it (its key resolved with `places`, `{root: folder}`), and its parameters: what
+    a search reads, besides the key, so that the path the console draws finds the session (`places.located`, in SQL)."""
+    sql, args = "'/' || substr(s.cwd, 7)", []
+    whens = [f"WHEN substr(s.cwd, 1, 6) = 'local:' THEN {sql}"]
+    for name, folder in places.items():
+        whens.append(f"WHEN substr(s.cwd, 1, {len(name) + 1}) = ? THEN rtrim(? || '/' || substr(s.cwd, {len(name) + 2}), '/')")
+        args += [f"{name}:", folder]
+    return "CASE " + " ".join(whens) + " ELSE s.cwd END", args
+
+
 def _where(
     id: str,
     status: str,
@@ -338,6 +349,7 @@ def _where(
     query: str,
     roots: bool = False,
     owners: tuple[Owner, ...] = (),
+    places: Mapping[str, str] | None = None,
 ) -> tuple[str, list[Any]]:
     terms: list[str] = []
     args: list[Any] = []
@@ -360,8 +372,11 @@ def _where(
         terms.append("s.archived_at IS NOT NULL" if archived else "s.archived_at IS NULL")
     if text := query.strip().lower():
         like = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        terms.append("(" + " OR ".join(f"LOWER(COALESCE({c}, '')) LIKE ? ESCAPE '\\'" for c in _SEARCHED) + ")")
-        args += [like] * len(_SEARCHED)
+        shown, shown_args = _shown(places or {})
+        columns = [(c, []) for c in _SEARCHED] + [(shown, shown_args)]
+        terms.append("(" + " OR ".join(f"LOWER(COALESCE({c}, '')) LIKE ? ESCAPE '\\'" for c, _ in columns) + ")")
+        for _, bound in columns:
+            args += [*bound, like]
     return (" WHERE " + " AND ".join(terms) if terms else ""), args
 
 
@@ -496,6 +511,7 @@ class SessionStore:
         archived: bool | None = None,
         query: str = "",
         roots: bool = False,
+        places: Mapping[str, str] | None = None,
         sort: str = "started",
         asc: bool = False,
         limit: int = 0,
@@ -506,7 +522,7 @@ class SessionStore:
         is a text searched in the name, id, folder, role, thread and owner (case ignored); `roots` keeps the roots of their trees (no
         session owns them). `sort` is a key of `SORTS`, descending unless `asc`, the newest first among equals. `limit` caps the count
         (0: all) after `offset` skipped some. Each says what its tree does and costs (`trees`)."""
-        where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots, owners)
+        where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots, owners, places)
         sql = _LISTED + where + f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}, s.started_at DESC, s.rowid DESC"
         if limit:
             sql += " LIMIT ?"
@@ -611,9 +627,10 @@ class SessionStore:
         archived: bool | None = None,
         query: str = "",
         roots: bool = False,
+        places: Mapping[str, str] | None = None,
     ) -> int:
         """How many sessions `listed` would find with the same arguments, whatever its limit and offset."""
-        where, args = _where("", status, statuses, owner, role, thread, archived, query, roots, owners)
+        where, args = _where("", status, statuses, owner, role, thread, archived, query, roots, owners, places)
         return int(self._db.execute("SELECT COUNT(*)" + _FROM + where, args).fetchone()[0])
 
     def by_status(self) -> dict[str, int]:

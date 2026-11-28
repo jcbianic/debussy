@@ -70,6 +70,32 @@ def test_a_session_kept_with_an_absolute_cwd_is_keyed_at_its_next_launch(world):
     assert world.agent.launches[-1][0].cwd == "local:w"
 
 
+def test_a_session_kept_with_an_absolute_cwd_gets_its_key_in_the_ledger_at_its_next_launch(world):
+    first = tell(world, "alpha", "x", START)
+    world.store.save_session(replace(world.store.session(first.session), cwd="/w"))
+    settle(world, first)
+    assert world.store.session(first.session).cwd == "/w"
+    tell(world, "alpha", "y")
+    assert world.store.session(first.session).cwd == "local:w"
+    assert world.sessions.get("alpha").session.cwd == "/w"  # the views still show the path
+
+
+def test_a_view_shows_the_key_of_a_root_this_process_has_not_instead_of_failing(world):
+    first = tell(world, "alpha", "x", START)
+    tell(world, "beta", "x", START)
+    world.store.save_session(replace(world.store.session(first.session), cwd="elsewhere:srv/x"))
+    page = world.sessions.list()
+    assert sorted(s.cwd for s in page.sessions) == ["/w", "elsewhere:srv/x"]
+    assert world.sessions.get("alpha").session.cwd == "elsewhere:srv/x"
+
+
+def test_a_relative_cwd_with_a_colon_is_a_path_when_it_says_so_and_a_key_of_an_unknown_root_is_refused_at_the_tell(world):
+    assert kind_of(lambda: tell(world, "alpha", "x", Start(cwd="a:b", model="sonnet"))) == (Kind.INVALID, "PLACE")
+    assert not world.agent.launches
+    tell(world, "beta", "x", Start(cwd="./a:b", model="sonnet"))
+    assert world.agent.launches[-1][0].cwd.startswith("local:") and world.agent.launches[-1][0].cwd.endswith("/a:b")
+
+
 def test_a_key_that_climbs_out_of_its_root_is_refused(world):
     assert kind_of(lambda: tell(world, "alpha", "x", Start(cwd="runtime:../etc", model="sonnet"))) == (Kind.INVALID, "PLACE")
     assert not world.agent.launches
@@ -818,6 +844,17 @@ def test_list_searches_and_total_counts_the_matches(world):
     tell(world, "beta", "x", START)
     found = world.sessions.list(query="garden")
     assert [s.name for s in found.sessions] == ["alpha"] and found.total == 1
+
+
+def test_list_finds_a_session_by_the_path_the_views_show(world):
+    runtime = world.folder.parent / "runtime"
+    tell(world, "alpha", "x", Start(cwd=str(runtime / "work/garden"), model="sonnet"))
+    tell(world, "beta", "x", Start(cwd="/srv/clone", model="sonnet"))
+    tell(world, "gamma", "x", START)
+    assert [s.name for s in world.sessions.list(query=str(runtime / "work/gar")).sessions] == ["alpha"]
+    assert [s.name for s in world.sessions.list(query="/srv/cl").sessions] == ["beta"]
+    assert world.sessions.list(query="/srv/cl").total == 1
+    assert [s.name for s in world.sessions.list(query="runtime:work").sessions] == ["alpha"]  # the key stays searchable
 
 
 def test_list_status_is_a_status_or_a_group(world):
