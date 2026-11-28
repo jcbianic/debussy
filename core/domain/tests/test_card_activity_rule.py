@@ -7,7 +7,7 @@ from debussy.board import grammar
 from debussy.card import journal as j
 from debussy.card import timeline as tl
 from debussy.card.model import CardEntry, Job
-from debussy.cycle import Cycles, Watch
+from debussy.cycle import Cycles, Post, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import shifted
@@ -49,7 +49,7 @@ id = "all"
 states = ["todo", "doing", "done"]
 """
 CYCLES = Cycles.of(grammar.parse(BOARD).cards)
-WATCHED = Cycles.of(grammar.parse(BOARD).cards, watch=Watch("gardien", 1, 5))  # stalled after a minute
+WATCHED = Cycles.of(grammar.parse(BOARD).cards, watch=Watch(Post("task", "gardien"), 1, 5))  # stalled after a minute
 
 
 @dataclass(frozen=True)
