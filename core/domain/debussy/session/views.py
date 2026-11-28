@@ -341,6 +341,9 @@ class SessionState:
     said: str = ""  # the last sentence of its last run, one line of 200 characters at most
     awaits: bool = False  # it spoke last (`model.awaits`, as `SessionView.awaits`)
     heard: str = ""  # who sent the last message delivered to it (`director`, a session's id, `engine`…): whom it speaks to when it awaits
+    held: str = ""  # the gate that holds its messages now (`gates.Held.code`: CAPACITY, BUDGET, PACE), empty when none does
+    held_why: str = ""  # its reason, in words
+    held_at: str = ""  # the stamp the gate gave its verdict, when it has one (empty for the capacity and the budget)
 
     @property
     def live(self) -> bool:
@@ -369,6 +372,9 @@ class SessionState:
             said=x.said,
             awaits=d.awaits(x.status, x.pending, x.said != ""),
             heard=x.heard,
+            held=x.held,
+            held_why=x.held_why,
+            held_at=x.held_at,
         )
 
 

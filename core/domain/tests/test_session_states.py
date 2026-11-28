@@ -2,7 +2,7 @@
 whatever their number, and the same as `find` says of them."""
 
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.session import LaunchTerms, SessionState, Start, Tell
+from debussy.session import LaunchTerms, SessionState, SetCeilings, Start, Tell
 
 
 def queries(world, act) -> list[str]:
@@ -116,3 +116,70 @@ def test_a_message_that_waits_is_not_yet_heard(world):
         world.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     world.sessions.tell(Tell(name="s", text="en attente"), other)
     assert world.sessions.states([told.session])[told.session].heard == "director"
+
+
+# ---- why a session waits (card 227, T7a-1): the last verdict of the gates, kept on its row
+
+
+def waiting_behind_a_full_house(world):
+    """A world of one place: `first` runs in it, `second` waits for it. The two sessions are read by `states`."""
+    full = type(world)(cap=1)
+    first = full.sessions.tell(Tell(name="first", text="x", start=Start(cwd="/w")), DIRECTOR)
+    second = full.sessions.tell(Tell(name="second", text="x", start=Start(cwd="/w")), DIRECTOR)
+    assert (first.outcome, second.outcome) == ("started", "held")
+    return full, first, second
+
+
+def test_a_session_held_by_the_capacity_says_which_gate_holds_it_and_why(world):
+    full, first, second = waiting_behind_a_full_house(world)
+    try:
+        got = full.sessions.states([first.session, second.session])
+        assert got[first.session].held == ""
+        waits = got[second.session]
+        assert (waits.held, waits.held_why) == ("CAPACITY", "1 sessions en cours sur 1 : en attente d'une place")
+        assert waits.held_at == ""  # the capacity has no stamp of its own
+    finally:
+        full.close()
+
+
+def test_the_reason_is_gone_once_the_session_launches(world):
+    full, first, second = waiting_behind_a_full_house(world)
+    try:
+        full.agent.finish(first.run)
+        full.sessions.sweep()  # the place is free: `second` runs
+        launched = full.sessions.states([second.session])[second.session]
+        assert (launched.live, launched.held, launched.held_why) == (True, "", "")
+    finally:
+        full.close()
+
+
+def test_the_reason_changes_with_the_gate_that_holds(world):
+    full, first, second = waiting_behind_a_full_house(world)
+    try:
+        full.sessions.set_ceilings(SetCeilings(budget_usd=0.01), DIRECTOR)
+        full.agent.finish(first.run, cost=1.0)
+        full.sessions.sweep()  # the place is free, the budget is not
+        waits = full.sessions.states([second.session])[second.session]
+        assert (waits.status, waits.held) == ("held", "BUDGET")
+        assert "budget atteint" in waits.held_why
+    finally:
+        full.close()
+
+
+def test_a_pass_that_changes_nothing_writes_nothing(world):
+    full, first, second = waiting_behind_a_full_house(world)
+    try:
+        full.sessions.sweep()  # the verdict is the one `tell` kept: nothing to write
+
+        def writes() -> list[str]:
+            sent: list[str] = []
+            full.ledger.db.set_trace_callback(sent.append)
+            try:
+                full.sessions.sweep()
+            finally:
+                full.ledger.db.set_trace_callback(None)
+            return [s for s in sent if s.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE", "REPLACE"))]
+
+        assert writes() == []
+    finally:
+        full.close()

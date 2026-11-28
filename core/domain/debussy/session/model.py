@@ -352,6 +352,9 @@ class SessionEntry:
     cost_base_usd: float = (
         0.0  # the last cumulative cost Claude Code reported at the end of one of its runs (`run_cost`): what the next one subtracts
     )
+    hold_code: str = ""  # the gate that last held a message of it (`gates.Held`), empty once it launched: why it waits, kept so that a read does not weigh the gates again
+    hold_why: str = ""
+    hold_at: str = ""
 
     @property
     def archived(self) -> bool:
@@ -386,6 +389,9 @@ class Working(NamedTuple):
     cut_at: str
     said: str  # the last sentence of its last run, on one line (`kernel.text.clipped_title`); empty when that run failed for want of a tool
     heard: str = ""  # who sent the last message delivered to it, as `kernel.caller.key` says (empty: none was)
+    held: str = ""  # the code of the gate that holds it, from its row (`SessionEntry.hold_code`)
+    held_why: str = ""
+    held_at: str = ""
 
 
 @dataclass(frozen=True)
