@@ -256,3 +256,12 @@ test("the unfolded rail is a column of the page: no box, a rule on its left from
   assert.match(head, /height:\s*var\(--sk-head-h\)/);
   assert.match(head, /background:\s*var\(--sk-docked\)/);
 });
+
+test("keep-tools reaches the header: its tools stay where the compact header keeps its first level", async () => {
+  install();
+  const withTools = { ...slots, tools: () => h("span", "Tools") };
+  const kept = await mount(Page, { keepTools: true }, withTools);
+  assert.equal(kept.find("header.page-head")!.getAttribute("data-tools"), "kept");
+  const plain = await mount(Page, {}, withTools);
+  assert.equal(plain.find("header.page-head")!.getAttribute("data-tools"), "");
+});

@@ -803,7 +803,6 @@
       "kind": "Boards",
       "count": "{n} board | {n} boards",
       "parent": "Library",
-      "back": "Back to the Library",
       "reading": "Reading the boards…",
       "pulled": "Pulled",
       "offered": "To pull",

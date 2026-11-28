@@ -90,3 +90,8 @@ test("the fade follows the tabs: one more tab than the row holds makes one", asy
     } finally { again(); }
   } finally { undo(); }
 });
+
+test("a tab apart (Sources, Updates) is marked, for the rule before it; the others are not", async () => {
+  const { findAll } = await mount(Tabs, { tabs: [{ to: "/a", label: "Skills" }, { to: "/b", label: "Sources", apart: true }], label: "Bibliothèque" });
+  assert.deepEqual(findAll("a").map((a) => a.hasAttribute("data-apart")), [false, true]);
+});

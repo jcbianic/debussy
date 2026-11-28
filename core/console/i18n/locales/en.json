@@ -170,6 +170,9 @@
     },
     "skip": "Skip to content",
     "observabilityTab": "Observability · {tab}",
+    "library": {
+      "views": "Views of the Library"
+    },
     "observability": {
       "title": "Observability",
       "empty": "Nothing to observe yet.",

@@ -170,6 +170,9 @@
     },
     "skip": "Aller au contenu",
     "observabilityTab": "Observabilité · {tab}",
+    "library": {
+      "views": "Vues de la Bibliothèque"
+    },
     "observability": {
       "title": "Observabilité",
       "empty": "Rien à observer pour l'instant.",

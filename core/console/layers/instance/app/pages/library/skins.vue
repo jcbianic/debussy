@@ -7,10 +7,11 @@ import type { PaletteOffer } from "../../utils/palettes";
 import type { StyleOffer } from "../../utils/styles";
 
 definePageMeta({
-  crumbs: [{ label: tk("instance.skins.parent"), to: "/library" }, { label: tk("instance.skins.kind") }],
+  crumbs: [{ label: tk("instance.skins.parent"), to: "/library/skills" }, { label: tk("instance.skins.kind") }],
   library: { label: tk("instance.skins.kind"), order: 110, kinds: { palette: tk("instance.palettes.count"), style: tk("instance.styles.count") } },
 });
 const { t } = useI18n();
+const bar = useLibraryBar();
 
 /** One kind of the shelf: its offers, the one on its screen of trust, and the acts that open it and pull it. */
 function shelf<O extends { word: string; source: string; version: string }>(lib: ReturnType<typeof useInstanceCopied<O>>) {
@@ -28,11 +29,9 @@ useHead({ title: () => t("instance.skins.kind") });
 </script>
 
 <template>
-  <AppPage>
-    <template #title>{{ t("instance.skins.kind") }}</template>
-    <template #actions>
-      <UButton to="/library" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('instance.skins.back')" data-test="library-back" />
-    </template>
+  <AppPage keep-tools>
+    <template #title>{{ t("instance.skins.parent") }}</template>
+    <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <div class="library-skins">
       <section class="library-skins__kind" aria-labelledby="skins-palettes" data-test="skins-palettes">
         <h2 id="skins-palettes">{{ t("instance.palettes.kind") }}</h2>

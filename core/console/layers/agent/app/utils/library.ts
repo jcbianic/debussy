@@ -1,8 +1,8 @@
-// The page Library in the console, without Vue or Nuxt (ADR 0077, ADR 0088): its tabs and how the address holds them, how a source is said
-// (what it offers, by kind), what the Director typed to plug one, and where the old addresses of the page Skills lead.
+// The page Library in the console, without Vue or Nuxt (ADR 0077, ADR 0088): how a source is said (what it offers, by kind), what the Director typed to
+// plug one, and where the old addresses of the Library and of the page Skills lead; its views are pages (card 214).
 import type { Tongue } from "../../../../app/utils/format.ts";
-import type { KindCounts, LibraryKindLink } from "../../../../app/utils/libraryKinds.ts";
-import { skillUpdates, type LibrarySkill, type SkillSource } from "./agentSkills.ts";
+import type { KindCounts } from "../../../../app/utils/libraryKinds.ts";
+import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import type { Schemas } from "../../../../app/utils/gateway.gen.ts";
 
@@ -23,53 +23,23 @@ export function sourceLine(s: Pick<SkillSource, "source" | "commit" | "offers" |
   return [`${s.source} · @${s.commit}`, ...offers].join(" · ");
 }
 
-export type LibraryTab = "catalogue" | "sources" | "updates";
-const TABS: readonly LibraryTab[] = ["catalogue", "sources", "updates"];
-/** The tab of the page its address shows (the catalogue by default), and the address of a tab. */
-export const libraryTab = (query: Record<string, unknown>): LibraryTab => TABS.find((t) => t === query.tab) ?? "catalogue";
-export const libraryTabQuery = (tab: LibraryTab): Record<string, string> => (tab === "catalogue" ? {} : { tab });
 /** The avatars pulled whose source holds another image: their choice, replace or keep, is the tab Updates'. */
 export const avatarUpdates = (avatars: readonly AvatarView[]): AvatarView[] => avatars.filter((a) => a.state === "pulled" && !!a.update);
 
 /** The personas pulled whose source holds another file: their choice, replace or keep, is the tab Updates' too. */
 export const personaUpdates = (personas: readonly PersonaView[]): PersonaView[] => personas.filter((p) => p.state === "pulled" && !!p.update);
 
-/** The tabs with their counts (the updates: the skills, the avatars and the personas moved in their source). */
-export const libraryTabs = (catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], avatars: readonly AvatarView[], personas: readonly PersonaView[], { t }: Tongue) => [
-  { id: "catalogue" as const, label: t("agent.libraryPage.tabCatalogue", { n: catalogue.length }) },
-  { id: "sources" as const, label: t("agent.libraryPage.tabSources", { n: sources.length }) },
-  { id: "updates" as const, label: t("agent.libraryPage.tabUpdates", { n: skillUpdates(catalogue).length + avatarUpdates(avatars).length + personaUpdates(personas).length }) },
-];
-
-/** Where an old address of the page Skills leads: `/skills` and `/skills/<name>` to `/library` and `/library/skills/<name>`, the query and the
- * hash kept, but for the tab « libraries », which is « sources » now. */
+/** Where an old address of the Library leads: `/library` and `/skills` to the view `/library/skills`, `?kind=x` to `/library/x`, `?tab=sources|updates` to
+ * `/library/sources|updates` (the old word `libraries` of `/skills` is `sources` too), and `/skills/<name>` to `/library/skills/<name>`; the rest of the query
+ * and the hash are kept. */
 export function libraryRedirect<Q extends Record<string, unknown>>(params: { name?: unknown }, query: Q, hash: string): { path: string; query: Q; hash: string } {
   const name = params.name ? String(params.name) : "";
-  return {
-    path: name ? `/library/skills/${encodeURIComponent(name)}` : "/library",
-    query: query.tab === "libraries" ? ({ ...query, tab: "sources" } as Q) : query,
-    hash,
-  };
+  if (name) return { path: `/library/skills/${encodeURIComponent(name)}`, query, hash };
+  const { tab, kind, ...rest } = query;
+  const view = tab === "sources" || tab === "libraries" ? "sources" : tab === "updates" ? "updates" : (["avatars", "agents", "personas"] as unknown[]).includes(kind) ? String(kind) : "skills";
+  return { path: `/library/${view}`, query: rest as unknown as Q, hash };
 }
 
-export type LibraryKind = "skills" | "avatars" | "agents" | "personas";
-const KINDS: readonly LibraryKind[] = ["skills", "avatars", "agents", "personas"];
-/** The kind of the catalogue its address shows (the skills by default), and the address of a kind. */
-export const libraryKind = (query: Record<string, unknown>): LibraryKind => KINDS.find((k) => k === query.kind) ?? "skills";
-export const libraryKindQuery = (kind: LibraryKind): Record<string, string> => (kind === "skills" ? {} : { kind });
-/** The options of the selector, each with its count: the three kinds of this page, then each kind another page declares (its id the page's
- * address, which choosing it leads to), counted from what the sources offer of the kinds it declares. */
-export const libraryKinds = (catalogue: readonly LibrarySkill[], avatars: readonly AvatarView[], templates: readonly TemplateView[], personas: readonly PersonaView[],
-  links: readonly LibraryKindLink[], sources: readonly Pick<SkillSource, "offers">[], { t }: Tongue): { id: string; label: string }[] => [
-  { id: "skills" satisfies LibraryKind, label: t("agent.libraryPage.kindSkills", { n: catalogue.length }) },
-  { id: "avatars" satisfies LibraryKind, label: t("agent.libraryPage.kindAvatars", { n: avatars.length }) },
-  { id: "agents" satisfies LibraryKind, label: t("agent.libraryPage.kindAgents", { n: agentsOffered(templates).length }) },
-  { id: "personas" satisfies LibraryKind, label: t("agent.libraryPage.kindPersonas", { n: personas.length }) },
-  ...links.map(({ to, label, kinds }) => ({
-    id: to,
-    label: t("agent.libraryPage.kindOther", { label, n: sources.reduce((n, s) => n + Object.keys(kinds).reduce((m, k) => m + (s.offers[k] ?? 0), 0), 0) }),
-  })),
-];
 /** Where an avatar's image is served: the instance's once pulled, its source's while offered (the gateway reads it in the source's copy). */
 export const avatarImage = (a: Pick<AvatarView, "name" | "state">): string =>
   `/api/avatars/${encodeURIComponent(a.name)}${a.state === "pulled" ? "" : "/upstream"}`;

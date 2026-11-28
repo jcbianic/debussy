@@ -1,0 +1,20 @@
+<script setup lang="ts">
+// Orchestrator: the view Updates of the Library (ADR 0077, ADR 0088; card 214): what was pulled and moved in its source: the skills applied one by one or all
+// at once; the avatars shown beside the instance's and the personas, replaced or kept. Read when shown, never polled: useLibrary alone reads and acts.
+definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewUpdates") }], library: { label: tk("agent.libraryPage.viewUpdates"), order: 210, apart: true } });
+const { t } = useI18n();
+const bar = useLibraryBar();
+const skills = useLibrary();
+useHead({ title: () => t("agent.libraryPage.viewUpdates") });
+</script>
+
+<template>
+  <AppPage keep-tools>
+    <template #title>{{ t("agent.libraryPage.title") }}</template>
+    <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
+    <BaseNotice v-if="skills.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
+    <AgentLibraryUpdates v-if="skills.catalogue.value && skills.avatars.value && skills.personas.value" :skills="skillUpdates(skills.catalogue.value)" :avatars="avatarUpdates(skills.avatars.value)" :personas="personaUpdates(skills.personas.value)" :agents="skills.agents.value" :busy="skills.busy.value"
+                          @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" @replace-persona="skills.replacePersona" @keep-persona="skills.keepPersona" />
+    <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
+  </AppPage>
+</template>
