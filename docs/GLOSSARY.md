@@ -138,7 +138,7 @@ _Avoid_: Owner, assignee, requester
 
 **Stale**:
 Said of a Director's act on a card that changed since they read it (a peer acted, a new deposit came): it is refused, nothing is
-written, and they read again. French: *périmé*.
+written, and they read again. A decision carries `seen`, the last place of the card's journal they read (ADR 0102). French: *périmé*.
 _Avoid_: Conflict, outdated, late
 
 ### Sessions
