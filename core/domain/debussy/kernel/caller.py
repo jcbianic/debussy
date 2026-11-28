@@ -14,6 +14,7 @@ link follows and a filter matches) and `shown` (what a person reads)."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, Protocol
@@ -28,6 +29,20 @@ class Caller:
 
 
 DIRECTOR = Caller("director")
+LOGIN = re.compile(r"[a-z][a-z0-9-]{0,31}")
+
+
+def director(login: str) -> Caller:
+    """A named Director: the human who signs as `login` (`director:<login>` is its key). `DIRECTOR` stays the anonymous one."""
+    if LOGIN.fullmatch(login) is None:
+        raise ValueError(f"a login is a lowercase letter then letters, digits or dashes, 32 at most, not {login!r}")
+    return Caller("director", login)
+
+
+def is_director(p: Party | str) -> bool:
+    """Whether a party, or its key, is a Director, anonymous or named: the one way to recognise one, never an equality."""
+    k = p if isinstance(p, str) else p.kind
+    return k == "director" or (isinstance(p, str) and k.startswith("director:"))
 
 
 def engine(entry: str) -> Caller:
@@ -53,4 +68,6 @@ def key(p: Party) -> str:
 
 def shown(p: Party, names: Mapping[str, str]) -> str:
     """A party for a person: a session by its name (`names` maps ids to names; its id when the name is not known), else its key."""
-    return names.get(p.ref, p.ref) if p.kind == "session" else key(p)
+    if p.kind == "session":
+        return names.get(p.ref, p.ref)
+    return p.ref if p.kind == "director" and p.ref else key(p)

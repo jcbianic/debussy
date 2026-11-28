@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, director
 
 OWNER = re.compile(r"[a-z][a-z0-9_-]*:\S+")  # an owner: `<kind>:<ref>`
 
@@ -42,10 +42,12 @@ def owner_of(owner: str) -> tuple[str, str]:
 
 
 def actor_of(text: str) -> Caller:
-    """An actor from its key (`kernel.caller.key`): `director`, `engine` or `engine:<entry>`, else a session's id."""
+    """An actor from its key (`kernel.caller.key`): `director`, `director:<login>`, `engine` or `engine:<entry>`, else a session's id."""
     k = text.strip()
     if k == "director":
         return DIRECTOR
+    if k.startswith("director:"):
+        return director(k.removeprefix("director:"))
     if k == "engine" or k.startswith("engine:"):
         return Caller("engine", k.removeprefix("engine").removeprefix(":"))
     return Caller("session", k)

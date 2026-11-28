@@ -97,7 +97,7 @@ class JournalStore:
         owners = list(owners)
         found: dict[str, list[Entry]] = {o: [] for o in owners}
         (owned, args), (kind, more) = _owned(owners), _kinds(kinds)
-        by, who = (" AND actor_kind = ? AND actor_ref = ?", [actor.kind, actor.ref]) if actor is not None else ("", [])
+        by, who = _by(actor)
         for r in self._db.execute(f"SELECT * FROM journal WHERE {owned}{kind}{by} ORDER BY id", [*args, *more, *who]):
             e = _entry(r)
             found[e.owner].append(e)
@@ -154,8 +154,9 @@ class JournalStore:
             terms.append("state=?")
             args.append(state)
         if actor is not None:
-            terms.append("actor_kind=? AND actor_ref=?")
-            args += [actor.kind, actor.ref]
+            term, more = _by(actor)
+            terms.append(term.removeprefix(" AND "))
+            args += more
         for term, value in (("id<?", before), ("id>?", after), ("at>=?", since), ("at<?", until)):
             if value:
                 terms.append(term)
@@ -169,6 +170,15 @@ class JournalStore:
         ).fetchall()
         kept = rows[:limit] if after else list(reversed(rows[:limit]))
         return [_entry(r) for r in kept], len(rows) > limit
+
+
+def _by(actor: Caller | None) -> tuple[str, list[str]]:
+    """The term that keeps an actor's lines: a Director with no login is every Director, signed or not; the others by kind and ref."""
+    if actor is None:
+        return "", []
+    if actor.kind == "director" and not actor.ref:
+        return " AND actor_kind = ?", ["director"]
+    return " AND actor_kind = ? AND actor_ref = ?", [actor.kind, actor.ref]
 
 
 def _entry(r: sqlite3.Row) -> Entry:
