@@ -99,3 +99,20 @@ clone.
 
 *Instance context* / contexte de l'instance, *launcher* / lanceur (glossaire) ; *work folder* / dossier de travail (d'une carte) arrive
 avec D4. On évite *shim*, *wrapper*, *sandbox* (rien n'est fermé), *workspace*.
+
+## Amendement du 2026-11-28 (carte 221, T1 : le CLI d'une session passe par `POST /cli`)
+
+Le Directeur a décidé que le CLI d'un agent n'ouvre plus jamais le ledger. Cet amendement change D1 et D2 ; le reste tient.
+
+- **Le travail ne porte qu'une URL et un jeton de run.** Il perd tout `DEBUSSY_*` sauf `DEBUSSY_TOKEN` (le *run token* du glossaire) et
+  `DEBUSSY_JOB_ID`, qui reste déclaré, jamais prouvé, jusqu'à T5. Le lanceur ne dit ni le runtime ni l'instance : seulement l'URL de la
+  passerelle (`http://127.0.0.1:<port>`). `DEBUSSY_SESSION_ID` et `DEBUSSY_RUN_ID` ne viennent plus du travail : la passerelle les tire du jeton.
+- **Le lanceur devient un client de la passerelle.** Un script Python de la bibliothèque standard envoie chaque commande à `POST /cli` avec
+  `Authorization: Bearer <run token>` ; la passerelle lance le vrai CLI en sous-processus, avec la session que le jeton prouve, et
+  rend le flux et le code de sortie tels quels. Aucun verbe ne change pour l'agent. Le terminal du Directeur reste direct.
+- **`IN_THE_WORK` remplace `NOT_ITS_DEBUSSY`** (ADR 0064, carte 77) : avec `DEBUSSY_TOKEN`, une instance trouvée en remontant depuis le dossier
+  courant est refusée (`IN_THE_WORK`, sortie 1) ; seul un `DEBUSSY_RUNTIME` nommé passe (`debussy test`, l'e2e). Le runtime propre d'un
+  checkout reste permis. `runtime.own` et son appel dans `relay.py` disparaissent.
+- **Limite inchangée** : même utilisateur du système, un agent hostile peut encore chercher le fichier du ledger ; l'ADR 0018 ne change pas.
+  La séparation physique vient avec T4.
+- **Les mots** : *run token* / jeton de run, *Hub* / siège et *Runner* / atelier entrent au glossaire. Le code de T1 n'emploie ni Hub ni Runner.
