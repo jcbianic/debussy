@@ -120,3 +120,11 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   @starting-style { .page[data-move] > .page__rail { opacity: 0; } }
 }
 @media (prefers-reduced-motion: reduce) { @starting-style { .page[data-move] > .page__main { translate: none; } } }
+/* A header that keeps its tools (the Library's bar), on a phone: its first level shares a line (the actions beside the title when they fit), its meta is
+   left for the wider screens, and its gaps are tight: title, tabs and band under 200 px. */
+@media (max-width: 640px) {
+  .page-head[data-tools="kept"] { padding-block: 8px; row-gap: 6px; }
+  .page-head[data-tools="kept"] .page-head__main { flex-basis: 0; }
+  .page-head[data-tools="kept"] .page-head__main > .meta { display: none; }
+  .page-head[data-tools="kept"] .page-head__tools { padding-top: 6px; }
+}
