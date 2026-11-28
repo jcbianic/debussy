@@ -211,5 +211,7 @@ class FakeAgent:
         self._pid += 1
         self.launches.append((launch, resumes))
         served = {m: v for (s, m), v in self._served.items() if s == launch.session}
-        self._runs[launch.run] = _Script(session=launch.session, token=launch.token, base_total=self._total.get(launch.session, 0.0), base_served=served)
+        self._runs[launch.run] = _Script(
+            session=launch.session, token=launch.token, base_total=self._total.get(launch.session, 0.0), base_served=served
+        )
         return Ref(launch.run, self._pid, launch.session)

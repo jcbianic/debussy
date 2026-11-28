@@ -9,7 +9,9 @@ from debussy.session import SCHEMA_V22, Start, Tell
 
 
 def tell(world, name):
-    return world.sessions.tell(Tell(owner=f"ticket:{name}", role="lead", name=name, text="go", start=Start(cwd="/w", instructions="x")), DIRECTOR)
+    return world.sessions.tell(
+        Tell(owner=f"ticket:{name}", role="lead", name=name, text="go", start=Start(cwd="/w", instructions="x")), DIRECTOR
+    )
 
 
 def test_a_run_is_given_a_token_and_the_ledger_keeps_only_its_hash(world):
