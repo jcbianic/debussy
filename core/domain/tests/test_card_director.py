@@ -45,11 +45,11 @@ def act(world):
 
 
 def born(w, by: Caller) -> int:
-    return w.cards.create(NewCard(title="Une carte", board="act"), by).id
+    return int(w.cards.create(NewCard(title="Une carte", board="act"), by).id)
 
 
 def director_of(w, id: int) -> str:
-    return w.cards.get(str(id)).card.director
+    return str(w.cards.get(str(id)).card.director)
 
 
 def session_of(w, card: int) -> Caller:
