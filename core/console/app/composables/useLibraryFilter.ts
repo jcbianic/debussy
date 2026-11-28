@@ -20,7 +20,7 @@ export function useLibraryFilter(known: () => readonly string[] | null | undefin
     clearTimeout(timer);
     timer = setTimeout(() => { timer = undefined; void write({ q: term.value.trim() }); }, WAIT);
   };
-  watch(() => filter.value.q, (q) => { if (timer === undefined && q !== term.value.trim()) term.value = q; }   // our own write coming back leaves the field as typed (a trailing space stays));
+  watch(() => filter.value.q, (q) => { if (timer === undefined && q !== term.value.trim()) term.value = q; });   // our own write coming back leaves the field as typed (a trailing space stays)
   watch([filter, known], ([{ source }, sources]) => { if (source && sources && !sources.includes(source)) void setSource(""); }, { immediate: true });
   onScopeDispose(() => clearTimeout(timer));
   return { filter, setSource, term, setTerm };
