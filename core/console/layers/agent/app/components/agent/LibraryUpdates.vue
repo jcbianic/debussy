@@ -6,7 +6,8 @@ import type { LibrarySkill } from "../../utils/agentSkills";
 import type { AgentListing, PersonaView } from "../../utils/assignments";
 import type { AvatarView } from "../../utils/library";
 
-const props = defineProps<{ skills: LibrarySkill[]; avatars: AvatarView[]; personas?: PersonaView[]; agents?: AgentListing | null; busy?: boolean }>();
+// `filtered`: the views are filtered by a source: what is applied at once is what is shown, named (an empty list means all of them, to the server).
+const props = defineProps<{ skills: LibrarySkill[]; avatars: AvatarView[]; personas?: PersonaView[]; agents?: AgentListing | null; filtered?: boolean; busy?: boolean }>();
 defineEmits<{ upgrade: [names: string[]]; replace: [name: string]; keep: [name: string]; replacePersona: [word: string]; keepPersona: [word: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -17,7 +18,7 @@ const tongue = useTongue();
     <section v-if="skills.length" class="skills-section" data-test="library-updates-skills">
       <div class="skills-toolbar">
         <span class="agent-title">{{ t("agent.libraryPage.updatesNote") }}</span>
-        <UButton icon="i-lucide-arrow-up-circle" :label="t('agent.libraryPage.upgradeAll', { n: skills.length })" :disabled="busy" data-test="skills-upgrade-all" @click="$emit('upgrade', [])" />
+        <UButton icon="i-lucide-arrow-up-circle" :label="filtered ? t('agent.libraryPage.upgradeThese', { n: skills.length }) : t('agent.libraryPage.upgradeAll', { n: skills.length })" :disabled="busy" data-test="skills-upgrade-all" @click="$emit('upgrade', filtered ? skills.map((s) => s.name) : [])" />
       </div>
       <ul class="skills-list" role="list">
         <li v-for="s in skills" :key="s.name" class="skills-row" data-test="skills-pending">

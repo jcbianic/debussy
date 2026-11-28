@@ -382,6 +382,7 @@
       "sourcesNote": "Brancher une source ne donne rien aux agents : on en tire les skills voulus, inscrits à leur version dans library.toml (à committer), puis on les installe sur un agent. « Vérifier » relit les sources et dit leurs mises à jour.",
       "updatesNote": "Rien ne s'applique seul : une mission en cours garde sa version, les suivantes ont la nouvelle.",
       "upgradeAll": "Mettre à jour le skill | Mettre à jour les {n} skills",
+      "upgradeThese": "Mettre à jour ce skill | Mettre à jour ces {n} skills",
       "updatesAvatars": "Avatars changés dans leur source : comparez les deux images, puis remplacez la vôtre ou gardez-la.",
       "seeChange": "Voir le changement",
       "upToDate": "Tout est à jour. « Vérifier » relit les sources.",
