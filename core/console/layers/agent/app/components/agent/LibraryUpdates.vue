@@ -6,7 +6,7 @@ import type { LibrarySkill } from "../../utils/agentSkills";
 import type { AgentListing, PersonaView } from "../../utils/assignments";
 import type { AvatarView } from "../../utils/library";
 
-// `filtered`: the views are filtered by a source: what is applied at once is what is shown, named (an empty list means all of them, to the server).
+// `filtered`: the views are filtered by a source or a term: what is applied at once is what is shown, named (an empty list means all of them, to the server).
 const props = defineProps<{ skills: LibrarySkill[]; avatars: AvatarView[]; personas?: PersonaView[]; agents?: AgentListing | null; filtered?: boolean; busy?: boolean }>();
 defineEmits<{ upgrade: [names: string[]]; replace: [name: string]; keep: [name: string]; replacePersona: [word: string]; keepPersona: [word: string] }>();
 const { t } = useI18n();
