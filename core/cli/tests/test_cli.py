@@ -8,6 +8,7 @@ import typer
 
 from debussy.instance import Reloaded
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import debussy_version, released
 from debussy.kernel.settings import Settings
@@ -352,6 +353,57 @@ def test_a_port_the_environment_gives_that_is_no_port_is_exit_2_and_nothing_star
 def test_an_empty_port_is_the_default_one(verb, FakeStack):
     r = verb(FakeStack(), "start", "--no-console", env={"DEBUSSY_GATEWAY_PORT": "", "DEBUSSY_CONSOLE_PORT": ""})
     assert r.exit_code == 0 and "ports: gateway :3151" in r.output
+
+
+PRIVATE = "192.168.1.20"
+
+
+def nothing_started(fake, tmp_path):
+    """No service, no step, and not even the ledger: the refusal came before anything was launched."""
+    return fake.calls == [] and not (tmp_path / "runtime" / "debussy.sqlite").exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "why"),
+    [
+        (("--listen", "0.0.0.0"), "every interface"),
+        (("--listen", "seat.local"), "not an IP address"),
+        (("--listen", "8.8.8.8"), "not a private address"),
+        (("--listen", PRIVATE, "--dev"), "--dev is refused off loopback"),
+    ],
+)
+def test_start_refuses_a_listen_address_it_must_not_serve_on_and_says_why(tmp_path, start_cmd, FakeStack, args, why):
+    fake = FakeStack()
+    r = start_cmd(fake, *args)
+    assert r.exit_code == 1 and "START: " in r.output and why in r.output and nothing_started(fake, tmp_path), r.output
+
+
+def test_start_refuses_to_listen_off_loopback_without_an_active_login(tmp_path, start_cmd, FakeStack):
+    Directors(tmp_path / "runtime").found("directeur", "Directeur", "un mot de passe")
+    Directors(tmp_path / "runtime").revoke("directeur")  # a login exists, none is active
+    fake = FakeStack()
+    r = start_cmd(fake, "--listen", PRIVATE)
+    assert r.exit_code == 1 and "no Director has an active login" in r.output and "debussy director invite" in r.output
+    assert nothing_started(fake, tmp_path), r.output
+
+
+def test_a_listen_address_the_environment_or_the_file_gives_is_judged_as_the_option_is(tmp_path, verb, FakeStack):
+    fake = FakeStack()
+    r = verb(fake, "start", env={"DEBUSSY_LISTEN_ADDRESS": "0.0.0.0"})
+    assert r.exit_code == 1 and "(from environment)" in r.output and nothing_started(fake, tmp_path)
+
+
+def test_start_serves_the_console_on_a_private_address_and_says_so(start_cmd, FakeStack):
+    r = start_cmd(FakeStack(), "--listen", PRIVATE)
+    assert r.exit_code == 0, r.output
+    assert f"open      http://{PRIVATE}:3150/login" in r.output and f"listen {PRIVATE} (option)" in r.output
+
+
+def test_a_restart_that_reads_an_address_it_must_not_serve_on_keeps_the_former_one(tmp_path, start_cmd, FakeStack):
+    fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path, '[listen]\naddress = "0.0.0.0"\n')), lambda until: None])
+    r = start_cmd(fake)
+    assert r.exit_code == 0, r.output
+    assert "RESTART: " in r.output and "every interface" in r.output and "http://0.0.0.0" not in r.output
 
 
 def test_start_failure_is_exit_1_and_nothing_waits(start_cmd, FakeStack):

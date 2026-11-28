@@ -231,6 +231,91 @@ def test_dev_runs_nuxt_dev_on_the_console_port(tmp_path):
     assert co.argv[:4] == ("pnpm", "exec", "nuxt", "dev") and "3150" in co.argv
 
 
+# ---- the address the console listens on (ADR 0102)
+
+
+PRIVATE = "192.168.1.20"
+
+
+def test_the_console_listens_on_loopback_unless_an_option_the_environment_or_the_file_says_otherwise(tmp_path):
+    none = settings(tmp_path, **an_instance(tmp_path))
+    assert (none.listen, none.listen_from, none.console_url) == ("127.0.0.1", "default", "http://127.0.0.1:3150")
+    file = settings(tmp_path, **an_instance(tmp_path, f'[listen]\naddress = "{PRIVATE}"\n'))
+    assert (file.listen, file.listen_from, file.console_url) == (PRIVATE, "debussy.toml", f"http://{PRIVATE}:3150")
+    env = settings(tmp_path, DEBUSSY_LISTEN_ADDRESS="10.0.0.5", **an_instance(tmp_path, f'[listen]\naddress = "{PRIVATE}"\n'))
+    assert (env.listen, env.listen_from) == ("10.0.0.5", "environment")
+    assert settings(tmp_path, DEBUSSY_LISTEN_ADDRESS="").listen_from == "default"  # empty: not given
+    assert stack.option_listen(" 10.0.0.6 ") == "10.0.0.6"
+    with pytest.raises(DomainError) as e:
+        stack.option_listen(" ")
+    assert e.value.code == "LISTEN" and "--listen" in e.value.why
+
+
+def test_an_address_of_ipv6_is_bracketed_in_the_url():
+    assert replace(stack.Site(None, Path("/r")), listen="fd00::5").console_url == "http://[fd00::5]:3150"
+
+
+def test_the_console_listens_on_the_address_and_the_gateway_on_loopback(tmp_path):
+    s = replace(settings(tmp_path), listen=PRIVATE)
+    gw, co = stack.commands(s)
+    assert co.env["HOST"] == PRIVATE and co.url == f"http://{PRIVATE}:3150"
+    assert gw.url == "http://127.0.0.1:3151/health" and "HOST" not in gw.env  # the gateway's listen is loopback in its own main
+    assert co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:3151"  # the console reaches it there, and builds for it
+    assert co.env["DEBUSSY_CONSOLE_HOSTS"] == f"{PRIVATE}:3150"  # `Host`: the address and the port listened on, nothing else
+
+
+def test_on_loopback_the_console_answers_to_its_loopback_names_and_the_gateway_is_not_exposed(tmp_path):
+    gw, co = stack.commands(settings(tmp_path))
+    assert co.env["HOST"] == "127.0.0.1"
+    assert co.env["DEBUSSY_CONSOLE_HOSTS"].split(",") == ["127.0.0.1:3150", "localhost:3150", "[::1]:3150"]
+    assert "DEBUSSY_LISTEN_EXPOSED" not in gw.env
+
+
+def test_off_loopback_the_gateway_is_told_the_seat_is_exposed_so_the_key_opens_no_door(tmp_path):
+    gw, _ = stack.commands(replace(settings(tmp_path), listen=PRIVATE))
+    assert gw.env["DEBUSSY_LISTEN_EXPOSED"] == "1"
+
+
+def refused(tmp_path, listen, *, dev=False, logins=None, **env):
+    return stack.listen_refusal(replace(settings(tmp_path, **env), listen=listen, listen_from="option"), dev=dev, logins=logins)
+
+
+@pytest.mark.parametrize("listen", ["127.0.0.1", "::1", PRIVATE, "10.1.2.3", "172.16.0.9", "fd00::5"])
+def test_loopback_and_private_addresses_may_be_listened_on(tmp_path, listen):
+    assert refused(tmp_path, listen, logins=1) is None
+
+
+@pytest.mark.parametrize("listen", ["0.0.0.0", "::"])
+def test_refuse_an_unspecified_address(tmp_path, listen):
+    why = refused(tmp_path, listen, logins=1)
+    assert why and listen in why and "every interface" in why and "from option" in why
+
+
+@pytest.mark.parametrize("listen", ["8.8.8.8", "1.1.1.1", "2606:4700::1"])
+def test_refuse_an_address_that_is_not_private(tmp_path, listen):
+    why = refused(tmp_path, listen, logins=1)
+    assert why and listen in why and "private" in why
+
+
+@pytest.mark.parametrize("listen", ["localhost", "seat.local", "192.168.1"])
+def test_refuse_a_name_rather_than_an_ip_address(tmp_path, listen):
+    why = refused(tmp_path, listen, logins=1)
+    assert why and listen in why and "IP address" in why
+
+
+def test_refuse_dev_off_loopback_and_allow_it_on_loopback(tmp_path):
+    why = refused(tmp_path, PRIVATE, dev=True, logins=1)
+    assert why and "--dev" in why and "loopback" in why
+    assert refused(tmp_path, "127.0.0.1", dev=True, logins=0) is None
+
+
+def test_refuse_to_listen_off_loopback_without_an_active_login(tmp_path):
+    why = refused(tmp_path, PRIVATE, logins=0)
+    assert why and "login" in why and "debussy director invite" in why
+    assert refused(tmp_path, PRIVATE, logins=None) is None  # not counted yet: the address alone is judged
+    assert refused(tmp_path, "127.0.0.1", logins=0) is None  # on loopback the key may open the door
+
+
 def test_no_console_is_the_gateway_alone(tmp_path):
     assert [c.name for c in stack.commands(settings(tmp_path), console=False)] == ["gateway"]
 
