@@ -39,7 +39,7 @@ class Copies:
 
     def of(self, name: str) -> Path | None:
         name = name.lower()  # GitHub names are case-insensitive: one folder for any spelling
-        if not _NAME.fullmatch(name) or ".." in name.split("/"):
+        if not _NAME.fullmatch(name) or {".", ".."} & set(name.split("/")):
             return None
         owner, repo = name.split("/")
         folder = self._root / owner / repo

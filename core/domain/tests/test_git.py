@@ -733,7 +733,7 @@ def test_a_default_head_pushed_only_is_found_on_origin_by_prefix(tmp_path):
     g("commit", "-q", "-m", "work")
     g("push", "-q", "origin", "card-7-work")
     g("checkout", "-q", "main")
-    g("branch", "-q", "-D", "card-7-work")  # a copy keeps no local branch: only what was pushed
+    g("branch", "-q", "-D", "card-7-work")  # as a copy: only what was pushed
     found = branch_changes(clone, CARD)
     assert found.head.name == "origin/card-7-work" and found.head.remote and [f.path for f in found.files] == ["a.py"]
     assert found.commit == g("rev-parse", "--short", "origin/card-7-work")
@@ -784,6 +784,23 @@ def test_a_whole_copy_holds_every_branch_and_no_working_tree(tmp_path):
     shallow = tmp_path / "shallow"
     clone(f"file://{origin}", shallow)
     assert (shallow / "a.txt").exists()  # the library's copy is as it was
+
+
+def test_a_copy_keeps_no_local_branch_so_a_moved_base_is_read_as_it_is_on_origin(tmp_path):
+    origin, g = a_remote(tmp_path)
+    copy = tmp_path / "copy"
+    clone(f"file://{origin}", copy, whole=True)
+    g("checkout", "-q", "-b", "work", "main")
+    (origin / "w.txt").write_text("w\n")
+    g("add", "."), g("commit", "-qm", "work")
+    g("checkout", "-q", "main")
+    (origin / "m.txt").write_text("m\n")
+    g("add", "."), g("commit", "-qm", "main moves")
+    assert refresh(copy) is True
+    locals_ = subprocess.run(["git", "-C", str(copy), "for-each-ref", "refs/heads"], capture_output=True, text=True, check=True).stdout
+    assert locals_.strip() == ""
+    found = branch_changes(copy, Ref("work"), Ref("main"))
+    assert found.base.name == "origin/main" and [f.path for f in found.files] == ["w.txt"]
 
 
 def test_a_whole_copy_that_fails_leaves_no_folder_and_no_temporary(tmp_path):

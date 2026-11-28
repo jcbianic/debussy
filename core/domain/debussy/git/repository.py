@@ -66,6 +66,10 @@ def clone(url: str, folder: Path, *, whole: bool = False) -> None:
     if not r.ok:
         shutil.rmtree(building, ignore_errors=True)
         raise not_found("UPSTREAM", f"{url}: {r.said or 'git clone a échoué'}")
+    # `clone` makes a local branch of the default one that no fetch moves: a copy keeps none, only `origin/*`, which `refresh` moves
+    git("update-ref", "--no-deref", "HEAD", "HEAD", folder=building)  # detached first: a checked-out branch cannot be deleted
+    for ref in git("for-each-ref", "--format=%(refname)", "refs/heads", folder=building).out.split():
+        git("update-ref", "-d", ref, folder=building)
     git("fetch", "origin", folder=building)  # so that the copy says when it was read: its FETCH_HEAD exists from its first minute
     building.replace(folder)
 

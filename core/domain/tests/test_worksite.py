@@ -233,11 +233,17 @@ def test_a_name_in_capitals_is_read_in_the_folder_of_its_lower_case(tmp_path):
     assert [p.name for p in (tmp_path / "copies").iterdir() if not p.name.startswith(".")] == ["acme"]
 
 
-@pytest.mark.parametrize("name", ["app", "../x/y", "acme/app/extra", "Acme/App x", "acme/", "/app", "a b/c"])
+@pytest.mark.parametrize("name", ["app", "../x/y", "acme/.", "./app", "acme/app/extra", "Acme/App x", "acme/", "/app", "a b/c"])
 def test_a_name_that_is_no_owner_slash_name_makes_no_folder(tmp_path, name):
     sites = at_an_atelier(tmp_path, {})
     found = sites.changes("at-12", [("", name, tmp_path / "none", Ref("work-7", prefix=True), Ref())])
     assert found.reads[0].answered is False and not (tmp_path / "copies").exists() and not (tmp_path / "x").exists()
+
+
+def test_a_repository_with_no_name_at_an_atelier_shows_no_clone_of_the_seat(tmp_path):
+    sites = at_an_atelier(tmp_path, {})
+    found = sites.changes("at-12", [("", "", tmp_path / "seat-clone", Ref("work-7", prefix=True), Ref())])
+    assert found.copied == ("(owner/name)",) and found.reads[0].answered is False
 
 
 def test_no_fetch_ever_runs_in_an_agent_s_clone(tmp_path):

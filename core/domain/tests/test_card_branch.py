@@ -347,7 +347,11 @@ def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_an
     assert (s.missing, s.copied, s.stale, s.head) == ("", True, False, f"origin/card-{c}")
     assert time.time() - fetch_head.stat().st_mtime < 60
     world.cards.branch(c, Branch(head=f"card-{c}", base="main"))
-    assert world.cards.diff(c).sources[0].stale is False  # a declared base found on origin only: the copy is not the one that is late
+    commit(remote, "main", {"m.py": "M\n"})  # the base moves on the remote after the copy was made: the card's diff holds none of it
+    os.utime(fetch_head, (time.time() - 120,) * 2)
+    d = world.cards.diff(c)
+    assert [f.path for f in d.files] == ["b.py"] and d.sources[0].base == "origin/main"
+    assert d.sources[0].stale is False  # a declared base found on origin only: the copy is not the one that is late
 
 
 def test_a_card_at_the_seat_is_not_read_on_a_copy(world, tmp_path):

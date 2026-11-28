@@ -78,7 +78,10 @@ jamais à la branche de sa mère (ADR 0069 ne bouge pas : la mère n'a rien de s
   la branche n'existe que sur `origin` se trouve donc, au siège comme ailleurs.
 - **D6, amendé le 2026-11-28 (carte 226, T6a)** : le core ne fetch toujours jamais dans le clone d'un agent. Il fetch dans sa
   **copie** (`<runtime>/copies/<owner>/<name>`, voir le glossaire), au plus une fois par minute, sans tenir le verrou de la brique.
-  `stale` vaut faux sur une copie, et `fetched_at` s'y montre toujours.
+  `stale` vaut faux sur une copie, et `fetched_at` s'y montre toujours. Une copie ne garde **aucune branche locale** (le clone
+  crée celle de la branche par défaut, que nul fetch ne bouge : elle est supprimée, HEAD détaché) : un nom de base se lit donc sur
+  `origin/*`, jamais sur une branche figée. Le verbe `refresh` du module Git (`fetch --prune origin`, sans erreur levée) porte le
+  fetch ; le pin INTERFACE de `git` passe de 29 à 30 par cette décision.
 
 ## Ce qui reste ouvert
 
