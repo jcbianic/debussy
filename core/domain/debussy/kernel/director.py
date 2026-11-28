@@ -78,7 +78,9 @@ class Credentials:
         password of `PASSWORD_MIN` characters at least, kept hashed. It replaces the former one."""
         login, name = login.strip(), name.strip() or login.strip()
         if LOGIN.fullmatch(login) is None:
-            raise invalid("LOGIN", "identifiant invalide : une lettre minuscule, puis des lettres minuscules, chiffres ou tirets, 32 au plus")
+            raise invalid(
+                "LOGIN", "identifiant invalide : une lettre minuscule, puis des lettres minuscules, chiffres ou tirets, 32 au plus"
+            )
         if len(name) > NAME_MAX or "\n" in name or "\r" in name:
             raise invalid("LOGIN", f"nom invalide : une ligne, {NAME_MAX} caractères au plus")
         if len(password) < PASSWORD_MIN:
