@@ -1112,16 +1112,22 @@ def test_the_director_guard_bites():
 # route is handed it (`director.Directed`): the gateway names no Director of its own, and every verb it calls that takes a caller is
 # given that one, never the domain's default (`caller: Caller = DIRECTOR`, silent: the journal would sign every Director alike).
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ANONYMOUS_DOOR = "_called"  # the one function that may build the anonymous Director: the door, for a key's session (director.py)
+
+
 def director_named_in(source: str) -> list[int]:
-    """The lines of a Python `source` that name a Director of their own: `DIRECTOR`, `Caller("director", …)`."""
-    return sorted(
-        n.lineno
-        for n in walked(source)
-        if (isinstance(n, ast.Name) and n.id == "DIRECTOR")
-        or (
-            isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "Caller" and n.args and _names_the_director(n.args[0])
-        )
-    )
+    """The lines of a Python `source` that name a Director of their own: `DIRECTOR`, `Caller("director", …)`, and `Caller()` with no
+    argument, which is `DIRECTOR` under another name; the door's `_called` alone builds the anonymous one."""
+    skipped = {id(n) for f in walked(source) if isinstance(f, ast.FunctionDef) and f.name == ANONYMOUS_DOOR for n in ast.walk(f)}
+
+    def named(n: ast.AST) -> bool:
+        if isinstance(n, ast.Name):
+            return n.id == "DIRECTOR"
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "Caller":
+            return not (n.args or n.keywords) and id(n) not in skipped or bool(n.args) and _names_the_director(n.args[0])
+        return False
+
+    return sorted(n.lineno for n in walked(source) if named(n))
 
 
 def test_the_gateway_names_no_director():
@@ -1130,8 +1136,11 @@ def test_the_gateway_names_no_director():
 
 
 def test_the_director_naming_guard_bites():
-    source = "a = bricks().cards.pause(id, DIRECTOR)\nb = Caller('director', 'x')\nc = Caller('session', 'x')\nd = director('x')\n"
-    assert director_named_in(source) == [1, 2]
+    source = (
+        "a = bricks().cards.pause(id, DIRECTOR)\nb = Caller('director', 'x')\nc = Caller('session', 'x')\nd = director('x')\ne = Caller()\n"
+    )
+    assert director_named_in(source) == [1, 2, 5]
+    assert director_named_in("def _called(r):\n    return Caller()\n") == []  # the door's own, the anonymous one
 
 
 def _type_of_member(owner: type, name: str) -> type | None:

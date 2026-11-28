@@ -137,7 +137,9 @@ def _called(request: Request, directors: Directors | None) -> Caller:
 def caller(request: Request) -> Caller:
     """The Director the door let in, for a route to act as (`Directed`)."""
     called: Caller | None = getattr(request.state, "caller", None)
-    return called if called is not None else Caller()
+    if called is None:  # the door always runs first: a route reached without it has no one to act as
+        raise RuntimeError("the door did not say who asks")
+    return called
 
 
 Directed = Annotated[Caller, Depends(caller)]
