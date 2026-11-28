@@ -2579,7 +2579,8 @@ test("a board's journal opens on the glance: a verdict given meanwhile moves the
   await page.locator("[data-test=journal-episode][data-wait=open]", { hasText: "Une carte au coup d'œil" }).first().waitFor();
   assert.match(await page.locator("[data-test=journal-wait]").first().innerText(), /vous attend depuis/);
   // the Director's verdict, given while the tab is open
-  const verdict = await gateway(`/cards/${id}/decisions`, { method: "POST", headers: json, body: JSON.stringify({ decision: "validation", option: "ok" }) });
+  const seen = (await (await gateway(`/cards/${id}`)).json()).seen;   // a decision is taken on a reading (ADR 0102)
+  const verdict = await gateway(`/cards/${id}/decisions`, { method: "POST", headers: json, body: JSON.stringify({ decision: "validation", option: "ok", seen }) });
   assert.ok(verdict.ok, `decide: ${verdict.status}`);
   await page.waitForFunction(([n]) => Number(document.querySelector("[data-test=journal-today-verdicts] b")?.textContent) === n, [verdicts + 1], { timeout: 8000 });
   assert.equal(await box("verdicts").locator(`a[data-tone=ok]`, { hasText: `n° ${id}` }).count(), 1);
@@ -2604,7 +2605,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
   for (const a of awaiting()) {   // a clean list: the verdicts are decided, the answers owed (a card asks) are left behind by archiving the card
-    if (a.word === "awaits") debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");
+    if (a.word === "awaits") debussy("card", "decide", "--id", String(a.card.id), "--seen", String(JSON.parse(debussy("card", "show", "--id", String(a.card.id), "--json").stdout).seen), "--decision", "validation", "--option", "ok");
     else debussy("card", "archive", "--id", String(a.card.id));
   }
   const open = async (title) => {
@@ -2636,7 +2637,7 @@ test("on a board, « Trancher » and the header's pill open the card's page, whe
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
   for (const a of awaiting()) {   // a clean list, as above
-    if (a.word === "awaits") debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");
+    if (a.word === "awaits") debussy("card", "decide", "--id", String(a.card.id), "--seen", String(JSON.parse(debussy("card", "show", "--id", String(a.card.id), "--json").stdout).seen), "--decision", "validation", "--option", "ok");
     else debussy("card", "archive", "--id", String(a.card.id));
   }
   const open = async (title) => {
