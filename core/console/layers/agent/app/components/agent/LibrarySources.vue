@@ -7,7 +7,7 @@ import type { KindCounts } from "../../../../../app/utils/libraryKinds";
 
 // `units`: how the kinds other pages declare are counted (« 2 palettes »), which the page reads from the router.
 const props = defineProps<{ sources: SkillSource[]; units?: KindCounts; reading?: boolean; busy?: boolean }>();
-defineEmits<{ unplug: [source: string] }>();
+defineEmits<{ unplug: [source: string]; source: [source: string] }>();
 const { t } = useI18n();
 const figures = (s: SkillSource) => [
   { key: "available", label: t("agent.libraryPage.available"), value: s.available ?? "—" },
@@ -24,7 +24,7 @@ const tongue = useTongue();
     <ul v-if="sources.length" class="skills-list" role="list">
       <li v-for="s in sources" :key="s.source" class="skills-row" data-test="library-source">
         <div class="skills-row__main">
-          <span class="mono">{{ s.source }}</span>
+          <BaseLibraryBy class="mono" :source="s.source" @source="$emit('source', $event)" />
           <span :class="s.problem ? 'agent-error' : 'agent-title'">{{ sourceLine(s, tongue, units) }}</span>
         </div>
         <dl class="skills-row__figures">

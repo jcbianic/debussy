@@ -6,7 +6,7 @@
 import type { PersonaView } from "../../utils/assignments";
 
 defineProps<{ personas: PersonaView[]; busy?: boolean }>();
-defineEmits<{ pull: [word: string] }>();
+defineEmits<{ pull: [word: string]; source: [source: string] }>();
 const { t } = useI18n();
 </script>
 
@@ -19,7 +19,7 @@ const { t } = useI18n();
         <span class="skills-row__meta">
           <BasePill :tone="p.state === 'offered' ? 'neutral' : 'ok'">{{ p.state === "offered" ? t("agent.libraryPersonas.offered") : p.state === "pulled" ? t("agent.libraryPersonas.pulled") : t("agent.libraryPersonas.own") }}</BasePill>
           <BasePill v-if="p.update" tone="warn" outline data-test="library-persona-update">{{ t("agent.libraryPersonas.moved") }}</BasePill>
-          <span v-if="p.source">{{ p.source }}</span>
+          <BaseLibraryBy v-if="p.source" :source="p.source" @source="$emit('source', $event)" />
         </span>
         <details v-if="p.personality" class="library-persona__text" data-test="library-persona-personality">
           <summary>{{ t("agent.libraryPersonas.personality") }}</summary>

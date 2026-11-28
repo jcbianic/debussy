@@ -5,7 +5,7 @@
 import type { TemplateView } from "../../utils/library";
 
 const props = defineProps<{ templates: TemplateView[]; busy?: boolean }>();
-defineEmits<{ open: [word: string, source: string] }>();
+defineEmits<{ open: [word: string, source: string]; source: [source: string] }>();
 const { t } = useI18n();
 const shown = computed(() => agentsOffered(props.templates));
 </script>
@@ -20,7 +20,7 @@ const shown = computed(() => agentsOffered(props.templates));
           <span class="skills-row__meta">
             <BasePill :tone="a.state === 'pulled' ? 'ok' : 'neutral'">{{ a.state === "pulled" ? t("agent.libraryAgents.pulled") : t("agent.libraryAgents.offered") }}</BasePill>
             <BasePill v-if="a.update" tone="warn" outline data-test="library-agent-update">{{ t("agent.libraryAgents.moved") }}</BasePill>
-            <span>{{ a.source }}</span>
+            <BaseLibraryBy v-if="a.source" :source="a.source" @source="$emit('source', $event)" />
           </span>
         </div>
         <UButton v-if="a.state === 'to_pull'" size="xs" icon="i-lucide-shield-check" :label="t('agent.libraryAgents.open')" :disabled="busy" data-test="library-agent-open" @click="$emit('open', a.id, a.source)" />

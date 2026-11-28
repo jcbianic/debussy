@@ -5,7 +5,7 @@
 import type { StyleOffer } from "../../utils/styles";
 
 const props = defineProps<{ offers: StyleOffer[]; busy?: boolean }>();
-defineEmits<{ open: [word: string, source: string] }>();
+defineEmits<{ open: [word: string, source: string]; source: [source: string] }>();
 const { t } = useI18n();
 const shown = computed(() => stylesOrdered(props.offers));
 </script>
@@ -20,7 +20,7 @@ const shown = computed(() => stylesOrdered(props.offers));
             <BasePill :tone="s.state === 'pulled' ? 'ok' : 'neutral'">{{ s.state === "pulled" ? t("instance.styles.pulled") : t("instance.styles.offered") }}</BasePill>
             <BasePill v-if="s.update" tone="warn" outline data-test="library-style-update">{{ t("instance.styles.moved") }}</BasePill>
             <span v-if="s.base">{{ t("instance.styles.on", { base: s.base }) }}</span>
-            <span>{{ s.source }}</span>
+            <BaseLibraryBy v-if="s.source" :source="s.source" @source="$emit('source', $event)" />
           </span>
           <span v-if="s.problem" class="skills-row__meta" data-test="library-style-problem">{{ s.problem }}</span>
         </div>
