@@ -279,6 +279,16 @@ def _an_unloaded_machine():
 
 
 @pytest.fixture(autouse=True, scope="session")
+def _no_session_declared():
+    """The suite is declared by no session: the one that runs it (an agent's `debussy test`) carries its own DEBUSSY_SESSION_ID, and a
+    session the ledger of a test does not know is refused (`caller_of`, card 221), where it used to be taken for the Director."""
+    with pytest.MonkeyPatch.context() as patch:
+        for name in ("DEBUSSY_SESSION_ID", "DEBUSSY_RUN_ID"):
+            patch.delenv(name, raising=False)
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
 def _a_queue_read_often():
     """A queue's `wait` reads its job again every 20 ms, not every half second: a job of the suite ends in a few milliseconds, and each
     `wait` on one (`debussy run`, the real executor's tests) slept out the rest of the half second."""

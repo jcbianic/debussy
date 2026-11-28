@@ -23,9 +23,11 @@ def test_what_follows_the_dashes_is_the_command_even_when_it_is_a_verb_of_run(wo
 
 
 def test_the_command_keeps_its_options_and_the_job_is_the_callers(world, cli):
-    cli("run", "--", "pnpm", "e2e", "--grep", "a b", env={"DEBUSSY_SESSION_ID": "nobody"})
+    cli("run", "--", "pnpm", "e2e", "--grep", "a b")
     job = world.queue.list()[0]
-    assert (job.command, job.owner) == ("pnpm e2e --grep 'a b'", "director")  # an unknown session is the Director
+    assert (job.command, job.owner) == ("pnpm e2e --grep 'a b'", "director")  # none declared: the Director
+    refused = cli("run", "--", "make", env={"DEBUSSY_SESSION_ID": "nobody"})  # an unknown session is refused, never the Director
+    assert refused.exit_code == 1 and "UNKNOWN_SESSION" in refused.output and len(world.queue.list()) == 1
 
 
 def test_detach_prints_the_id_and_leaves_the_job_in_line(world, cli):
