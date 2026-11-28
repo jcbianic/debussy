@@ -42,7 +42,7 @@ def test_claude_local_runs_a_stub_claude_to_its_exit_code(tmp_path):
     stub.write_text(f"#!{sys.executable}\nimport json,sys\nprint(sys.stdin.read() and json.dumps({STREAM[2]!r}))\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude=str(stub), claude_dir=tmp_path / "cd")
-    ref = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd="local:" + str(tmp_path).lstrip("/"), model="sonnet"))
+    ref = runner.launch(Launch(session="s-1", run="r-1", told=(("hi", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="sonnet"))
     for _ in range(100):
         ev = runner.observe(Ref(ref.run, ref.pid, "s-1"))
         if ev.exit_code is not None and not ev.alive:  # the supervisor writes the code, then exits
@@ -116,27 +116,31 @@ def _wait(runner, ref):
 def test_the_effort_reaches_claude_only_when_given(tmp_path):
     runner = _stub(tmp_path, "import sys,json\nprint(json.dumps({'type':'result','result':' '.join(sys.argv[1:])}))")
     with_effort = runner.launch(
-        Launch(session="s-1", run="r-1", prompt="hi", cwd="local:" + str(tmp_path).lstrip("/"), model="opus", effort="max")
+        Launch(session="s-1", run="r-1", told=(("hi", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="opus", effort="max")
     )
     assert "--effort max" in _wait(runner, Ref("r-1", with_effort.pid, "s-1")).summary.result
-    without = runner.launch(Launch(session="s-2", run="r-2", prompt="hi", cwd="local:" + str(tmp_path).lstrip("/"), model="opus"))
+    without = runner.launch(Launch(session="s-2", run="r-2", told=(("hi", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="opus"))
     assert "--effort" not in _wait(runner, Ref("r-2", without.pid, "s-2")).summary.result
 
 
 def test_the_launch_arguments_reach_claude_as_they_are(tmp_path):
     runner = _stub(tmp_path, "import sys,json\nprint(json.dumps({'type':'result','result':json.dumps(sys.argv[1:])}))")
     args = ("--agents", '{"lead": {"prompt": ""}}', "--agent", "lead")
-    ref = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd="local:" + str(tmp_path).lstrip("/"), model="opus", args=args))
+    ref = runner.launch(
+        Launch(session="s-1", run="r-1", told=(("hi", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="opus", args=args)
+    )
     argv = json.loads(_wait(runner, Ref("r-1", ref.pid, "s-1")).summary.result)
     assert argv[argv.index("--agents") : argv.index("--agents") + 4] == list(args)
 
 
 def test_the_prompt_and_the_session_flags_reach_claude(tmp_path):
     runner = _stub(tmp_path, "import sys,json\nprint(json.dumps({'type':'result','result':sys.stdin.read()+'|'+' '.join(sys.argv[1:])}))")
-    new = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd="local:" + str(tmp_path).lstrip("/"), model="opus"))
+    new = runner.launch(Launch(session="s-1", run="r-1", told=(("hi", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="opus"))
     res = _wait(runner, Ref("r-1", new.pid, "s-1")).summary.result
     assert res.startswith("hi|") and "--session-id s-1" in res and "--model opus" in res and "--permission-mode bypassPermissions" in res
-    again = runner.send("s-1", Launch(session="s-1", run="r-2", prompt="encore", cwd="local:" + str(tmp_path).lstrip("/"), model="opus"))
+    again = runner.send(
+        "s-1", Launch(session="s-1", run="r-2", told=(("encore", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="opus")
+    )
     assert "--resume s-1" in _wait(runner, again).summary.result
 
 
@@ -146,7 +150,7 @@ def test_a_run_carries_no_context_of_the_instance_and_finds_its_launcher_first(t
         monkeypatch.setenv(k, "/the/instance")
     monkeypatch.setenv("DEBUSSY_CLAUDE", "kept")
     runner = _stub(tmp_path, "import os,json\nprint(json.dumps({'type':'result','result':json.dumps(dict(os.environ))}))")
-    ref = runner.launch(Launch(session="s-1", run="r-1", prompt="hi", cwd="local:" + str(tmp_path).lstrip("/"), model="opus"))
+    ref = runner.launch(Launch(session="s-1", run="r-1", told=(("hi", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="opus"))
     env = json.loads(_wait(runner, Ref("r-1", ref.pid, "s-1")).summary.result)
     assert not set(CONTEXT) & env.keys()
     assert (env["DEBUSSY_SESSION_ID"], env["DEBUSSY_RUN_ID"], env["DEBUSSY_CLAUDE"]) == ("s-1", "r-1", "kept")
@@ -156,13 +160,13 @@ def test_a_run_carries_no_context_of_the_instance_and_finds_its_launcher_first(t
 
 def test_a_failing_claude_has_its_exit_code(tmp_path):
     runner = _stub(tmp_path, "import sys\nsys.exit(3)")
-    ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
+    ref = runner.launch(Launch(session="s", run="r", told=(("x", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
     assert _wait(runner, ref).exit_code == 3
 
 
 def test_a_missing_claude_is_exit_127(tmp_path):
     runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude="/nonexistent/claude", claude_dir=tmp_path / "cd")
-    ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
+    ref = runner.launch(Launch(session="s", run="r", told=(("x", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
     assert _wait(runner, ref).exit_code == 127
 
 
@@ -171,14 +175,14 @@ def test_steps_are_the_last_n(tmp_path):
         tmp_path,
         "import json\nfor i in range(5): print(json.dumps({'type':'assistant','message':{'content':[{'type':'text','text':str(i)}]}}))",
     )
-    ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
+    ref = runner.launch(Launch(session="s", run="r", told=(("x", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
     ev = _wait(runner, ref)
     assert [s.text for s in runner.observe(ref, steps=2).steps] == ["3", "4"] and ev.steps == ()
 
 
 def test_kill_stops_the_process_group(tmp_path):
     runner = _stub(tmp_path, "import time\ntime.sleep(60)")
-    ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
+    ref = runner.launch(Launch(session="s", run="r", told=(("x", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
     assert runner.observe(ref).alive
     runner.kill(ref)
     for _ in range(50):
@@ -202,7 +206,7 @@ def test_launch_error_when_the_supervisor_cannot_start(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", boom)
     with pytest.raises(LaunchError, match="no fork"):
         ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd").launch(
-            Launch(session="s", run="r", prompt="x", cwd="local:", model="m")
+            Launch(session="s", run="r", told=(("x", ()),), cwd="local:", model="m")
         )
 
 
@@ -213,7 +217,7 @@ def test_launch_error_when_the_launcher_cannot_be_written(tmp_path):
     (tmp_path / "data" / "bin").write_text("a file where the launcher's folder goes")
     with pytest.raises(LaunchError):
         ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd").launch(
-            Launch(session="s", run="r", prompt="x", cwd="local:", model="m")
+            Launch(session="s", run="r", told=(("x", ()),), cwd="local:", model="m")
         )
 
 
@@ -245,7 +249,7 @@ def test_the_supervisor_of_a_missing_claude_writes_127_and_why(tmp_path):
 
 def test_a_run_started_by_an_earlier_process_is_read_by_its_pid(tmp_path):
     before = _stub(tmp_path, "import time\ntime.sleep(60)")
-    ref = before.launch(Launch(session="s", run="r", prompt="x", cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
+    ref = before.launch(Launch(session="s", run="r", told=(("x", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
     after = ClaudeLocal(
         tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd"
     )  # the gateway restarted: it knows the run by its pid only
@@ -347,7 +351,7 @@ def test_a_tool_output_is_cut(tmp_path):
 
 def test_a_run_gets_the_instance_s_claude_folder_and_leaves_it_with_nothing_of_the_user_s(tmp_path):
     runner = _stub(tmp_path, "import os,json\nprint(json.dumps({'type':'result','result':os.environ['CLAUDE_CONFIG_DIR'],'num_turns':1}))")
-    ref = runner.launch(Launch(session="s", run="r", prompt="x", cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
+    ref = runner.launch(Launch(session="s", run="r", told=(("x", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="m"))
     ev = _wait(runner, ref)
     assert ev.summary.result == str(tmp_path / "cd")
     assert (tmp_path / "cd").is_dir() and list((tmp_path / "cd").iterdir()) == []  # no CLAUDE.md, no commands, no skills

@@ -13,6 +13,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import FakeAgent, RateWindowView
 from debussy.session.claude import ClaudeLocal
+from debussy.session.places import PlaceKey
 from debussy.session.runner import AgentRunner, Events, Launch, Ref
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
@@ -121,7 +122,7 @@ def adapter(request, tmp_path, monkeypatch):
 
 
 def launch(run: str, session: str = "s-1") -> Launch:
-    return Launch(session=session, run=run, prompt="bonjour", cwd="", model="sonnet")
+    return Launch(session=session, run=run, told=(("bonjour", ()),), cwd="", model="sonnet")
 
 
 def test_a_ready_harness_says_nothing(adapter):
@@ -221,7 +222,7 @@ def test_the_real_adapter_launches_in_the_folder_a_key_of_place_resolves_to(tmp_
         claude_dir=tmp_path / "cd",
         roots={"runtime": runtime},
     )
-    ref = runner.launch(Launch(session="s-1", run="r-1", prompt="go", cwd="runtime:work/224", model="sonnet"))
+    ref = runner.launch(Launch(session="s-1", run="r-1", told=(("go", ()),), cwd="runtime:work/224", model="sonnet"))
     for _ in range(500):
         ev = runner.observe(ref, steps=5)
         if not ev.alive and ev.exit_code is not None:
@@ -234,5 +235,30 @@ def test_a_launch_with_an_absolute_cwd_is_refused():
     from debussy.kernel.errors import DomainError
 
     with pytest.raises(DomainError) as e:
-        Launch(session="s", run="r", prompt="x", cwd="/etc", model="m")
+        Launch(session="s", run="r", told=(("x", ()),), cwd="/etc", model="m")
     assert e.value.code == "PLACE"
+
+
+def test_a_launch_carries_its_files_as_keys_and_the_harness_reads_them_at_their_path(tmp_path):
+    stub = tmp_path / "claude"
+    stub.write_text(
+        f"#!{sys.executable}\nimport json, sys\nprint(json.dumps({{'type': 'result', 'result': sys.stdin.read(), 'num_turns': 1}}), flush=True)\n"
+    )
+    stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
+    runtime = tmp_path / "data"
+    runner = ClaudeLocal(
+        tmp_path / "logs",
+        work=Work.of(Settings(home=None, runtime=runtime)),
+        claude=str(stub),
+        claude_dir=tmp_path / "cd",
+        roots={"runtime": runtime},
+    )
+    launch = Launch(session="s-1", run="r-1", told=(("regarde", (PlaceKey("runtime:media/sessions/s-1/a.png"),)),), cwd="", model="sonnet")
+    assert "/" not in launch.told[0][1][0].split(":", 1)[0] and launch.prompt.count("runtime:media/sessions/s-1/a.png") == 1
+    ref = runner.launch(launch)
+    for _ in range(500):
+        ev = runner.observe(ref, steps=5)
+        if not ev.alive and ev.exit_code is not None:
+            break
+        time.sleep(0.02)
+    assert str(runtime / "media/sessions/s-1/a.png") in ev.summary.result and "runtime:media" not in ev.summary.result

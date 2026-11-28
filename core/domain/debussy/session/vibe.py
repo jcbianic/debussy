@@ -123,7 +123,7 @@ class VibeLocal:
         try:
             args = self.translate(launch, resume=resume, native=native)
             self._home.mkdir(parents=True, exist_ok=True)
-            (self._logs / f"{launch.run}.prompt").write_text(launch.prompt)
+            (self._logs / f"{launch.run}.prompt").write_text(launch.text(lambda k: at(k, self._roots)))
         except OSError as e:
             raise LaunchError(str(e)) from e
         cfg: dict[str, Any] = {

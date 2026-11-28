@@ -79,11 +79,12 @@ from debussy.session.model import (
     checked_budget,
     checked_cap,
 )
-from debussy.session.places import keyed, located
+from debussy.session.places import PlaceKey, keyed, located
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
 from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
     Archived,
+    Attachment,
     Capacity,
     Ceilings,
     CostByModel,
@@ -249,10 +250,10 @@ class Sessions:
             pending = self._store.pending(s.id)
             self._store.save_session(d.archive(s, at, reason))
             self._act("archive", caller, s.id, detail=reason, at=at)
-            waited = [d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names]) for m in pending]
-            text = d.SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
+            text = d.SEPARATOR.join(x for x in (req.text.strip(), *(m.body for m in pending)) if x)
+            waited = [Attachment(name=f, data=self._media.path(s.id, f).read_bytes()) for m in pending for f in m.names]
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
-            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, pace, terms)
+            told, launching = self._tell(req.model_copy(update={"text": text, "files": [*req.files, *waited]}), caller, paused, pace, terms)
             if told.session != s.id:
                 self._carry_title(s, self._need(told.session), at)
         if launching is not None and not self._launch(launching):
@@ -871,8 +872,8 @@ class Sessions:
         first = d.SEPARATOR.join(x for x in (brief, d.succession_note(s, runs[-1] if runs else None)) if x)
         self._store.add_message(Message(n.id, at, first, by=caller, lead=len(brief)))
         for m in pending:
-            body = d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names])
-            self._store.add_message(Message(n.id, m.at, body, by=m.by))
+            kept = [self._media.keep(n.id, self._media.path(s.id, f)) for f in m.names]  # the files come along as files, not as paths
+            self._store.add_message(Message(n.id, m.at, m.body, by=m.by, files="\n".join(kept)))
         self._store.deliver([m.id for m in pending if m.id is not None], "", at)
         return n
 
@@ -922,13 +923,13 @@ class Sessions:
         self._refresh(s.id)
         if launched and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
             self._act("launch", caller, s.id, run.id, detail=f"pas d'id natif du harnais {s.harness} : session neuve de ce harnais", at=at)
-        prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
+        told = tuple((m.body, tuple(self._file_key(s.id, n) for n in m.names)) for m in pending)
         return _Launching(
             run,
             Launch(
                 session=s.id,
                 run=run.id,
-                prompt=prompt,
+                told=told,
                 cwd=self._keyed(s.cwd),  # a row kept with an absolute path is keyed here, at its next launch
                 model=s.model,
                 effort=s.effort,
@@ -1118,6 +1119,10 @@ class Sessions:
     def _keyed(self, cwd: str) -> str:
         """A folder as its key: a relative one is made absolute here, in this process."""
         return keyed(os.path.abspath(cwd) if cwd and ":" not in cwd else cwd, self._roots)
+
+    def _file_key(self, session: str, name: str) -> PlaceKey:
+        """A file a message carries, as the key of its place: the harness reads it at the path its machine resolves."""
+        return keyed(os.path.abspath(self._media.path(session, name)), self._roots)
 
     def _view(self, x: d.Listed) -> SessionView:
         """The session as a view: its folder as the path it is on this machine, the ledger keeping its key."""

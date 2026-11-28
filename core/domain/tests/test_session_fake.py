@@ -5,7 +5,7 @@ from debussy.session.runner import Launch, LaunchError, Ref
 
 
 def launch(run="r1"):
-    return Launch(session="s1", run=run, prompt="p", cwd="local:w", model="m")
+    return Launch(session="s1", run=run, told=(("p", ()),), cwd="local:w", model="m")
 
 
 def test_launch_and_send_register_runs_and_what_they_resume():

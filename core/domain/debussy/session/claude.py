@@ -119,7 +119,7 @@ class ClaudeLocal:
         except OSError as e:
             raise LaunchError(str(e)) from e
         prompt = self._logs / f"{launch.run}.prompt"
-        prompt.write_text(launch.prompt)
+        prompt.write_text(launch.text(lambda k: at(k, self._roots)))
         args = [
             "-p",
             "--output-format",

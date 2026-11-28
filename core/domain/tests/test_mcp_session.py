@@ -118,7 +118,7 @@ def test_a_secret_value_reaches_neither_the_ledger_nor_the_run_environment(tmp_p
     stub.write_text(f"#!{sys.executable}\nimport json, os, sys\nopen({str(seen)!r}, 'w').write(json.dumps([sys.argv, dict(os.environ)]))\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     runner = claude(tmp_path, claude=str(stub))
-    runner.launch(Launch(session="s-1", run="r-1", prompt="go", cwd="local:" + str(tmp_path).lstrip("/"), model="sonnet", kit=kit))
+    runner.launch(Launch(session="s-1", run="r-1", told=(("go", ()),), cwd="local:" + str(tmp_path).lstrip("/"), model="sonnet", kit=kit))
     for _ in range(100):
         if seen.is_file() and seen.read_text():
             break
@@ -138,7 +138,7 @@ def test_vibe_ignores_mcp(tmp_path):
         launch = Launch(
             session="s-1",
             run="r-1",
-            prompt="go",
+            told=(("go", ()),),
             cwd="local:" + str(tmp_path).lstrip("/"),
             model="sonnet",
             harness="vibe",

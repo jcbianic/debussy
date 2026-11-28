@@ -23,10 +23,12 @@ def refused(fn):
 
 def test_a_run_reads_where_the_files_are_kept(world):
     tell(world)
-    prompt = world.agent.launches[0][0].prompt
+    launch = world.agent.launches[0][0]
     [view] = world.sessions.get("alpha").messages[0].files
     path = world.sessions.attachment("alpha", view.name)
     assert path.read_bytes() == PNG.data
+    assert launch.told == (("regarde", (f"runtime:media/sessions/{launch.session}/{view.name}",)),)  # the keys, never the path
+    prompt = launch.text(lambda k: str(path))
     assert prompt == f"regarde\n\nFichiers joints (à lire à leur chemin) :\n- {path} (image/png)"
 
 
