@@ -216,6 +216,11 @@ def git(repo, *args):
     subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
 
 
+def seen_of(cards, card) -> int:
+    """The last place of the card's journal, what a Director who has just read the card has seen (`Decide.seen`, ADR 0102)."""
+    return int(cards.get(str(card)).seen)
+
+
 def card_branch(world, card):
     """Gives card `card` a branch in its board's clone (the world's folder, a repository): `a.py` kept, `two` replaced by `deux` (line 2
     of each side), and `b.py` added with `x` and `y`. Returns the repository."""

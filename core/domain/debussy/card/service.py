@@ -238,6 +238,14 @@ RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
 
 
+class _Passed(Exception):
+    """A line that changed the gate of a decision since it was read (`Cards.decide` turns it into STALE once the lock is released)."""
+
+    def __init__(self, line: Entry) -> None:
+        super().__init__()
+        self.line = line
+
+
 @dataclass(frozen=True)
 class _Reach:
     """What works for a card: what each cost (`spends`), the sessions that hold the work (a tree each), and the owners they have (the
@@ -1475,20 +1483,31 @@ class Cards:
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision the Director takes on the card, if its board's rules allow it, written in the journal; then told to its
         handler. A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes it, and a
-        refused message leaves the decision taken."""
+        refused message leaves the decision taken. It is taken on a reading (`req.seen`): a line that changed its gate since (`journal.GATE`)
+        refuses it, STALE, before the board is asked (ADR 0102)."""
         self._own(key, caller)
         if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "une décision est prise par le Directeur seul : une session la demande")
+        try:
+            return self._decided(key, req, caller)
+        except _Passed as late:  # raised with the lock released: the names of the sessions are read apart
+            raise self._stale(late.line, req.seen) from None
+
+    def _decided(self, key: str, req: Decide, caller: Caller) -> Decided:
+        """`decide`'s transaction and the telling that follows it."""
         with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
-            facts = self._facts(c, *self._journal(c.id))
+            journal, held = self._journal(c.id)
+            if j.gate(journal) > req.seen:
+                raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)))
+            facts = self._facts(c, journal, held)
             ok = self._cycle_for(c.board).cards.allow(facts, req.decision, req.option, req.note)
             note = req.note.strip()
             choice = Choice(ok.decision, ok.option, note, ok.green)
             names = keep(c.id, req.files)
-            e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, names))
+            e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, req.seen, names))
             asked = self._ask(c, req.ask, caller) if req.ask is not None else None
         self._worksite.stop(str(c.id), why="verdict")  # any decision ends the card's servers: starting one again costs nothing
         taken = j.taken(e, self._names([caller]))
@@ -1497,6 +1516,12 @@ class Cards:
         text += f"\nDemande, {asked.text}." if asked else ""
         told, why = self._pass.tell_handler(c, self._with_paths(c, text, names), caller)
         return Decided(taken=taken, told=told, why=why)
+
+    def _stale(self, line: Entry, seen: int) -> DomainError:
+        """The refusal of a decision taken on a reading that `line` outdates: who wrote it, what, and the places (the CLI prints it)."""
+        who = shown(line.actor, self._names([line.actor]))
+        what = f"a décidé « {line.text} »" if line.kind == "decision" else f"a écrit « {line.text} » ({line.kind})"
+        return refused("STALE", f"{who} {what} (ligne {line.id}) depuis votre lecture (ligne {seen}) : relisez la carte")
 
     def demand(self, key: str, req: Ask, caller: Caller = DIRECTOR) -> Written:
         """What the Director asks for a step ahead of the card (the next one by default): artifacts of its type, each required or
@@ -1894,6 +1919,8 @@ class Cards:
             measure=j.measure_rows(j.measurement(m) if (m := _last_measured(journal)) else None),
             split=self._split_view(split[0], split[1], read.activity, cycles) if split and cycles else None,
             targets=self._gaps(c, cycles, doing.cost_usd, now),
+            seen=max((e.id for e in journal if e.id is not None), default=0),
+            gate=j.gate(journal),
         )
 
     def _gaps(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> builtins.list[GapView]:

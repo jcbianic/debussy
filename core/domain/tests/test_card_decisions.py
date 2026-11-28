@@ -102,8 +102,9 @@ def deposit(w, c, type, tmp_path, name="f.txt", caller=None, body="x"):
     return w.cards.deposit(c, type, f, caller or (HANDLER if c == "1" else FREE))
 
 
-def decide(w, c, decision, option, note="", caller=DIRECTOR):
-    return w.cards.decide(c, Decide(decision=decision, option=option, note=note), caller)
+def decide(w, c, decision, option, note="", caller=DIRECTOR, seen=None):
+    """A decision taken on a fresh reading of the card, unless `seen` says what was read."""
+    return w.cards.decide(c, Decide(decision=decision, option=option, note=note, seen=seen_of(w.cards, c) if seen is None else seen), caller)
 
 
 # ---- the handler
