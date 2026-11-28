@@ -2,7 +2,6 @@
 clones it is told, what git says of a tree, a pull request's state, and the folder gone with its owner."""
 
 import os
-import subprocess
 import time
 from pathlib import Path
 

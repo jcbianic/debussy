@@ -71,7 +71,7 @@ class Copies:
                 shutil.rmtree(folder.with_name(f".{folder.name}.tmp"), ignore_errors=True)  # an orphan: its lock is ours
                 git.clone(self._url_of(name), folder, whole=True)
                 fetched.touch()
-            except (DomainError, OSError):
+            except DomainError, OSError:
                 failed.touch()
                 with suppress(OSError):
                     shutil.rmtree(folder, ignore_errors=True)

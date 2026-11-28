@@ -351,7 +351,7 @@ def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_an
 
 
 def test_a_card_at_the_seat_is_not_read_on_a_copy(world, tmp_path):
-    c, remote = at_an_atelier(world, tmp_path)
+    c, _ = at_an_atelier(world, tmp_path)
     world.atelier.clear()
     stacked(world.folder.parent)
     commit(world.folder.parent, f"card-{c}", {"c.py": "C\n"}, "main")
