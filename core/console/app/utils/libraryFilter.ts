@@ -13,9 +13,9 @@ export function tallyBy<T>(items: readonly T[], sourceOf: (item: T) => string): 
   return out;
 }
 
-/** The number a tab wears for a tally; `null` while the view's list is not read yet (the badge says "–"). */
-export const tallyTotal = (tally: Tally | null | undefined): number | null =>
-  tally ? Object.values(tally).reduce((sum, n) => sum + n, 0) : null;
+/** The number a tab wears for a tally: all of it, or what one `source` holds; `null` while the view's list is not read yet (the badge says "–"). */
+export const tallyTotal = (tally: Tally | null | undefined, source = ""): number | null =>
+  !tally ? null : source ? (tally[source] ?? 0) : Object.values(tally).reduce((sum, n) => sum + n, 0);
 
 /** Two tallies as one (a view made of two lists: palettes and styles). */
 export function tallyAdd(a: Tally, b: Tally): Tally {
@@ -24,7 +24,27 @@ export function tallyAdd(a: Tally, b: Tally): Tally {
   return out;
 }
 
-/** The counts `BaseTabs` wears: the total of each view's tally, by the view's label in the reader's language (a tally is given by the message key of its label). */
-export function tabCounts(tallies: Readonly<Record<string, Tally | null | undefined>>, tongue: Tongue): Record<string, number | null> {
-  return countsByLabel(Object.fromEntries(Object.entries(tallies).map(([key, tally]) => [key, tallyTotal(tally)])), tongue);
+/** The counts `BaseTabs` wears: the total of each view's tally (of the `source` chosen, if one is), by the view's label in the reader's language (a tally is given by the message key of its label). */
+export function tabCounts(tallies: Readonly<Record<string, Tally | null | undefined>>, tongue: Tongue, source = ""): Record<string, number | null> {
+  return countsByLabel(Object.fromEntries(Object.entries(tallies).map(([key, tally]) => [key, tallyTotal(tally, source)])), tongue);
+}
+
+/** What the Library is filtered by, read from the address (`?source=`): the source chosen, "" for all of them. */
+export interface LibraryFilter { source: string }
+
+export function libraryFilterOf(query: Readonly<Record<string, unknown>>): LibraryFilter {
+  const source = [query.source].flat()[0];
+  return { source: typeof source === "string" ? source : "" };
+}
+
+/** The address with the filter written in it: the rest of the query kept, and no `source` when none is chosen. */
+export function libraryFilterQuery<Q extends Readonly<Record<string, unknown>>>(query: Q, { source }: LibraryFilter): Record<string, unknown> {
+  const { source: _old, ...rest } = query;
+  return source ? { ...rest, source } : rest;
+}
+
+/** The options of the selector: each source with what the shelves hold from it (the views `apart` and those not read yet left out). `tallies` by view label. */
+export function librarySourceOptions(tallies: Readonly<Record<string, Tally | null | undefined>>, apart: readonly string[], sources: readonly string[]): { source: string; n: number }[] {
+  const shelves = Object.entries(tallies).filter(([label]) => !apart.includes(label)).map(([, tally]) => tally);
+  return sources.map((source) => ({ source, n: shelves.reduce((sum, tally) => sum + (tally?.[source] ?? 0), 0) }));
 }
