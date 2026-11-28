@@ -1501,7 +1501,9 @@ class Cards:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
             journal, held = self._journal(c.id)
             if req.seen > max((e.id or 0 for e in journal), default=0):
-                raise invalid("SEEN", f"carte {c.id} : la ligne {req.seen} n'existe pas encore dans son journal : lis la carte avant de décider")
+                raise invalid(
+                    "SEEN", f"carte {c.id} : la ligne {req.seen} n'existe pas encore dans son journal : lis la carte avant de décider"
+                )
             if j.gate(journal) > req.seen:
                 raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)))
             facts = self._facts(c, journal, held)
