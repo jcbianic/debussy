@@ -1394,6 +1394,30 @@ def test_a_capacity_out_of_its_rules_or_on_no_board_is_refused(world):
     assert world.boards.capacity("b") == 0
 
 
+THREE = TWO.replace('[[states]]\nid = "done"', '[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"')
+
+
+def test_a_states_capacity_counts_for_nothing_once_the_file_no_longer_declares_its_state(world):
+    world.define("b", THREE)
+    world.boards.set_capacity("b", SetCapacity(value=1, state="todo"))
+    world.boards.set_capacity("b", SetCapacity(value=2, state="doing"))
+    assert world.boards.state_capacity("b") == {"todo": 1, "doing": 2}
+    view = world.boards.edit("b", TWO)  # `doing` is gone: its row stays in the ledger and counts for nothing
+    assert view.state_capacity == {"todo": 1}
+    assert world.boards.state_capacity("b") == {"todo": 1}
+    assert world.boards.get("b").board.state_capacity == {"todo": 1}
+    assert next(x for x in world.boards.list().boards if x.id == "b").state_capacity == {"todo": 1}
+    assert world.boards.edit("b", THREE).state_capacity == {"todo": 1, "doing": 2}  # the state comes back with its capacity
+
+
+def test_an_unreadable_board_keeps_its_states_capacities(world):
+    world.define("b", TWO)
+    world.boards.set_capacity("b", SetCapacity(value=1, state="todo"))
+    world.outdate("b", OLD)  # its states are unknown: what the ledger keeps still holds, a broken file lifts no limit
+    assert world.boards.state_capacity("b") == {"todo": 1}
+    assert world.boards.get("b").board.state_capacity == {"todo": 1}
+
+
 # ---- pause: the board holds back what is new (ADR 0048), a flag of the machine kept beside its capacity
 
 

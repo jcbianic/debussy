@@ -147,3 +147,10 @@ def test_a_card_resumed_at_a_full_state_queues_behind_the_one_that_took_its_plac
     land.cards.resume(str(a))
     land.cards.sweep()
     assert [word(land, x)[1] for x in (a, b, c)] == [2, 0, 1]  # b keeps the place it took; a, resumed after c entered, is behind c
+
+
+def test_a_capacity_on_a_state_the_board_no_longer_declares_draws_no_line(land):
+    line(land, 2, "build")
+    assert "build" in land.cards.on_board("land").state_lines
+    land.boards.edit("land", LANDING.replace('[[states]]\nid = "build"\n\n', ""))
+    assert "build" not in land.cards.on_board("land").state_lines
