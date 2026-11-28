@@ -4,7 +4,7 @@ reads a file, uses a skill, edits a file, writes one and runs a command that fai
 then the result with the context window. `claude auth …` plays Claude Code's account (the page Compte); every run reports the quota (`rate_limit_event`), the probe's too.
 A prompt with a line `DELEGATE name=<n> title=<t> role=<r> brief=<text>` also delegates, as an agent would: it runs `debussy session tell
 --create --name <n> --title <t> --role <r> "<text>"`, the `debussy` first on its PATH, the instance's launcher, since its environment has no
-context of the instance (ADR 0075); the gateway knows its run by its token (DEBUSSY_TOKEN, the only one of its variables the launcher sends), so the new session's owner is the one it runs in. Session refuses it (FREE_SESSION) to a run that serves a brick above (a card's handler): only the Director's sessions use it. A line `PROGRESS card=<n> text=<t>` writes progress on the card: `debussy card progress --id <n> <t>`, the actor of the line being its run, by its token. A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates: `debussy agent delegate --to … --name … --brief …`. A line `ASSIGN_OR_ASK to=<agent> name=<n> ask=<text>` delegates, and when it is refused (exit 3) writes `ask` to the card's journal as a question. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
+context of the instance (ADR 0075); the gateway knows its run by its token (DEBUSSY_TOKEN, the only one of its variables the launcher sends), so the new session's owner is the one it runs in. Session refuses it (FREE_SESSION) to a run that serves a brick above (a card's handler): only the Director's sessions use it. A line `PROGRESS card=<n> text=<t>` writes progress on the card: `debussy card progress --id <n> <t>`, the actor of the line being its run, by its token. A line `RUN <cmd>` runs a command of the work (a shell line, its output kept in `run.out` beside the fake) and waits for it: the latency bench of `/cli` (tools/bench_cli.py). A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates: `debussy agent delegate --to … --name … --brief …`. A line `ASSIGN_OR_ASK to=<agent> name=<n> ask=<text>` delegates, and when it is refused (exit 3) writes `ask` to the card's journal as a question. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
 import json
 import os
 import re
@@ -65,6 +65,9 @@ for m in re.finditer(r"^DELEGATE name=(\S+) title=(.+?) role=(\S+) brief=(.*)$",
 for m in re.finditer(r"^PROGRESS card=(\d+) text=(.*)$", prompt, re.M):
     card, text = m.groups()
     subprocess.run(["debussy", "card", "progress", "--id", card, text], check=False, capture_output=True, text=True)
+for m in re.finditer(r"^RUN (.+)$", prompt, re.M):  # a command of the work, run to its end, its output kept for whoever reads it
+    done = subprocess.run(m.group(1), shell=True, check=False, capture_output=True, text=True)
+    Path("run.out").write_text(done.stdout + done.stderr)
 for m in re.finditer(r"^ASSIGN to=(\S+) name=(\S+) brief=(.*)$", prompt, re.M):
     to, name, brief = m.groups()
     subprocess.run(["debussy", "agent", "delegate", "--to", to, "--name", name, "--brief", brief], check=False, capture_output=True, text=True)

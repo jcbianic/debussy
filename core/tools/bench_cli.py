@@ -101,14 +101,18 @@ def verbs(card: str) -> dict[str, list[str]]:
     }
 
 
-def who_asks(launcher: str, env: Mapping[str, str]) -> dict[str, str]:
-    """The session and run the token proves, told by the gateway (`whoami`'s ids come from its answer, never from the environment)."""
-    out = subprocess.run([launcher, "whoami", "--json"], env=dict(env), capture_output=True, text=True, stdin=subprocess.DEVNULL)
+def asked(launcher: str, argv: Sequence[str], env: Mapping[str, str]) -> str:
+    out = subprocess.run([launcher, *argv], env=dict(env), capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if out.returncode != 0:
-        raise SystemExit(f"the launcher does not answer ({out.returncode}): {out.stderr.strip()}")
-    data = json.loads(out.stdout)
-    data = data.get("session", data)
-    return {"DEBUSSY_SESSION_ID": data["id"], "DEBUSSY_RUN_ID": data.get("run") or data.get("run_id") or ""}
+        raise SystemExit(f"the launcher does not answer {' '.join(argv)} ({out.returncode}): {out.stderr.strip()}")
+    return out.stdout
+
+
+def who_asks(launcher: str, env: Mapping[str, str]) -> dict[str, str]:
+    """The session and the live run the token proves, told by the gateway (`whoami`, then the session's last run)."""
+    session = asked(launcher, ["whoami"], env).split()[1]
+    runs = json.loads(asked(launcher, ["session", "show", "--id", session, "--json"], env))["runs"]
+    return {"DEBUSSY_SESSION_ID": session, "DEBUSSY_RUN_ID": runs[-1]["id"]}
 
 
 def measure(args: argparse.Namespace) -> dict[str, object]:
@@ -138,7 +142,10 @@ def measure(args: argparse.Namespace) -> dict[str, object]:
 
 def report(done: Mapping[str, object]) -> str:
     rows: Mapping[str, Mapping[str, object]] = done["rows"]  # type: ignore[assignment]
-    lines = ["| verb | direct median | direct p95 | /cli median | /cli p95 | overhead median | overhead p95 | bar |", "|---|---|---|---|---|---|---|---|"]
+    lines = [
+        "| verb | direct median | direct p95 | /cli median | /cli p95 | overhead median | overhead p95 | bar |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
     broken: list[str] = []
     for name, row in rows.items():
         d, v, o = row["direct"], row["via"], row["overhead"]
