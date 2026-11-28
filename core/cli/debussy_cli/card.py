@@ -990,7 +990,9 @@ def decide(
     decision: Annotated[str, typer.Option("--decision", help="The decision, which the card's board declares.")] = "",
     option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
     note: Annotated[str, typer.Option("--note", help="A note, for the handler (some options ask for one).")] = "",
-    seen: Annotated[int, typer.Option("--seen", help="The `seen` of `card show` when you read the card: refused (3) if a line changed its gate since.")] = 0,
+    seen: Annotated[
+        int, typer.Option("--seen", help="The `seen` of `card show` when you read the card: refused (3) if a line changed its gate since.")
+    ] = 0,
     ask: AskTypes = None,
     to: AskFor = "",
     as_json: Json = False,

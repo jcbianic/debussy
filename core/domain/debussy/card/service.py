@@ -1507,7 +1507,9 @@ class Cards:
             note = req.note.strip()
             choice = Choice(ok.decision, ok.option, note, ok.green)
             names = keep(c.id, req.files)
-            e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, req.seen, names))
+            e = self._journals.write(
+                j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, req.seen, names)
+            )
             asked = self._ask(c, req.ask, caller) if req.ask is not None else None
         self._worksite.stop(str(c.id), why="verdict")  # any decision ends the card's servers: starting one again costs nothing
         taken = j.taken(e, self._names([caller]))

@@ -290,8 +290,14 @@ def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_p
     q = tmp_path / "q.toml"
     q.write_text(QUESTIONS)
     deposit, questions = world.cards.deposit("1", "demo", f), world.cards.deposit("1", "questions", q)
-    decided = client.post("/cards/1/decisions", json={"decision": "validation", "option": "ok"}).json()
+    d = client.get("/cards/1").json()
+    assert d["seen"] == d["journal"][-1]["id"] and 0 < d["gate"] <= d["seen"]  # what the page reads, to decide on it
+    body = {"decision": "validation", "option": "ok"}
+    assert client.post("/cards/1/decisions", json=body).status_code == 422  # no seen: a decision is taken on a reading
+    decided = client.post("/cards/1/decisions", json={**body, "seen": d["seen"]}).json()
     assert decided["taken"]["actor"] == "director" and decided["taken"]["green"] is True
+    late = client.post("/cards/1/decisions", json={**body, "seen": d["seen"]})  # the same reading again: a line passed since
+    assert late.status_code == 409 and late.json()["code"] == "STALE"
     answered = client.post("/cards/1/answers", json={"artifact": questions.id, "question": "tri", "option": "c"})
     assert answered.status_code == 200 and answered.json()["text"] == "Quel tri ? : Création"
     assert deposit.id != questions.id
@@ -646,7 +652,7 @@ def test_a_demand_is_asked_as_the_director_at_creation_alone_or_with_a_decision(
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
     world.cards.deposit("1", "demo", f)
-    body = {"decision": "validation", "option": "ok", "ask": {"optional": ["pr"]}}
+    body = {"decision": "validation", "option": "ok", "ask": {"optional": ["pr"]}, "seen": client.get("/cards/1").json()["seen"]}
     assert client.post("/cards/1/decisions", json=body).json()["taken"]["green"] is True
     assert [(x["type"], x["required"]) for x in client.get("/cards/1").json()["demands"]] == [("pr", False)]
 

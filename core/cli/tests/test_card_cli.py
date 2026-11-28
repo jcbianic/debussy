@@ -230,7 +230,9 @@ def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
     # a line per stage (cut by the decisions of its type), then the decisions that stand in it
     assert "course review*: review* 1x" in shown and "course delivered [result]: delivered 0x" in shown
     assert "  decision validation « Validation » before delivered: awaited" in shown
-    assert cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok", env=handler).exit_code == 3
+    assert (
+        cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok", env=handler).exit_code == 3
+    )
     read = seen_in(cli)
     assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok").exit_code == 2  # --seen is required
     r = cli("card", "decide", "--id", "1", "--seen", read, "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
@@ -238,7 +240,9 @@ def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "decision Validation : Corriger: Trop lent." in shown
     assert "  decision validation « Validation » before delivered: taken fix" in shown  # not green, so not opened
-    late = cli("card", "decide", "--id", "1", "--seen", read, "--decision", "validation", "--option", "ok")  # read before the decision above
+    late = cli(
+        "card", "decide", "--id", "1", "--seen", read, "--decision", "validation", "--option", "ok"
+    )  # read before the decision above
     assert late.exit_code == 3 and "STALE" in late.output and f"depuis votre lecture (ligne {read})" in late.output
     r = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok")
     assert r.output.strip().startswith("decided Validation : Validé (green)")
@@ -327,7 +331,9 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     assert cli("card", "artifact", "--id", "1", "--type", "demo", "--url", "https://x.org").exit_code == 2  # a file's type
     assert cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(tmp_path / "x")).exit_code == 1
     assert cli("card", "decide", "--id", "1", "--decision", "validation").exit_code == 2  # no --option
-    assert cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok").exit_code == 3  # no demo
+    assert (
+        cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok").exit_code == 3
+    )  # no demo
     assert cli("card", "tell", "--id", "1").exit_code == 2  # nothing to say
     assert cli("card", "tell", "--id", "1", "--prompt-file", str(tmp_path / "x")).exit_code == 1
     f = tmp_path / "demo.gif"
@@ -1648,4 +1654,3 @@ def test_a_steward_s_post_is_named_by_its_state_s_label_as_the_console_does():
     assert party_post(steward_party(post_name="")) == "steward · landing"  # the board no longer names it
     assert party_post(steward_party(post="watch", post_name="")) == "steward · task"
     assert party_post(steward_party(kind="assignment")) == ""
-

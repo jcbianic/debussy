@@ -233,7 +233,14 @@ def attached(files: Sequence[str]) -> dict[str, str]:
 def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str, seen: int, files: Sequence[str] = ()) -> Entry:
     """The line of a decision taken on a card: `text`, the decision and its option in words, as the board names them now, and the place
     of the last line the Director had read (`seen`)."""
-    data = {"decision": c.decision, "option": c.option, "note": c.note, "green": "1" if c.green else "", "seen": str(seen), **attached(files)}
+    data = {
+        "decision": c.decision,
+        "option": c.option,
+        "note": c.note,
+        "green": "1" if c.green else "",
+        "seen": str(seen),
+        **attached(files),
+    }
     return Entry(owner(card), at, actor, "decision", text, data=data, state=state)
 
 

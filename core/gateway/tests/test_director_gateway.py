@@ -115,11 +115,18 @@ def test_a_decision_taken_behind_the_login_s_door_is_signed_with_it_and_one_behi
     assert door.post("/director", json={"key": "la-cle"}).status_code == 204
     kept = door.cookies.get(director.cookie("la-cle"))
     assert kept.split(".")[1] == ""  # the key's session names no one
-    door.post("/cards/1/decisions", json={"decision": "validation", "option": "fix", "note": "à revoir"})
+
+    def seen() -> int:
+        return int(door.get("/cards/1").json()["seen"])
+
+    door.post("/cards/1/decisions", json={"decision": "validation", "option": "fix", "note": "à revoir", "seen": seen()})
     credentials.set_login("alice", "un mot de passe", "Alice D.")
     assert door.post("/director", json={"login": "alice", "password": "un mot de passe"}).status_code == 204
     assert door.cookies.get(director.cookie("la-cle")).split(".")[1] == "alice"
-    assert door.post("/cards/1/decisions", json={"decision": "validation", "option": "ok"}).json()["taken"]["actor"] == "director:alice"
+    assert (
+        door.post("/cards/1/decisions", json={"decision": "validation", "option": "ok", "seen": seen()}).json()["taken"]["actor"]
+        == "director:alice"
+    )
     lines = door.get("/cards/1").json()["journal"]
     assert [(x["actor"], x["actor_name"]) for x in lines if x["kind"] == "decision"] == [
         ("director", "director"),
