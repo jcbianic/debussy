@@ -159,7 +159,7 @@ def report(done: Mapping[str, object]) -> str:
     fmt = lambda load: "/".join(f"{x:.2f}" for x in load)  # noqa: E731
     return (
         f"{head} (median overhead <= {BAR_MEDIAN * 1000:.0f} ms, p95 <= {BAR_P95 * 1000:.0f} ms)\n\n"
-        f"{done['calls']} cold calls per verb and per way; load 1/5/15 min at the start {fmt(done['start'])}, at the end {fmt(done['end'])} "  # type: ignore[arg-type]
+        f"{done['calls']} cold calls per verb and per way; load 1/5/15 min at the start {fmt(done['start'])}, at the end {fmt(done['end'])} "
         f"({done['cpus']} cores)\n\n" + "\n".join(lines) + "\n"
     )
 
