@@ -9,8 +9,9 @@ the real `debussy` for it, as the session the token proves.
 
 The command runs where the client was, with its environment, but for who asks: `DEBUSSY_SESSION_ID` and `DEBUSSY_RUN_ID` are the token's
 (`Work.relayed`), never what the client declares. The ledger's lock is not held while it runs. A client that goes (the connection
-drops) takes its command's process group with it: SIGTERM, then SIGKILL after `GRACE` seconds. The client's environment crosses here
-only for this slice: it goes when the work carries nothing but its token."""
+drops) takes its command's process group with it: SIGTERM, then SIGKILL after `GRACE` seconds. The work's environment crosses here (the
+launcher sends its own, which holds no `DEBUSSY_*` but its token and its job): the gateway hands on the instance's context, its port among it,
+so that the runs the command starts reach the gateway again."""
 
 from __future__ import annotations
 

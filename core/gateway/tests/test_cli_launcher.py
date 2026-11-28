@@ -144,9 +144,9 @@ def test_the_launcher_of_an_ended_run_exits_3(gate, tmp_path):
 
 
 def test_without_a_token_the_launcher_exits_3(gate, tmp_path):
-    world, launcher = gate
+    _, launcher = gate
     marker = tmp_path / "marker"
-    code, out, err = launcher.run("marker", str(marker), token=None)
+    code, _, err = launcher.run("marker", str(marker), token=None)
     assert code == 3 and "DEBUSSY_TOKEN" in err and not marker.exists()
 
 
