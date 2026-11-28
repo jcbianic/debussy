@@ -2,6 +2,7 @@
 // plug one, and where the old addresses of the Library and of the page Skills lead; its views are pages (card 214).
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { KindCounts } from "../../../../app/utils/libraryKinds.ts";
+import { tallyBy, type Tally } from "../../../../app/utils/libraryFilter.ts";
 import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import type { Schemas } from "../../../../app/utils/gateway.gen.ts";
@@ -66,3 +67,18 @@ export const personaFace = (p: Pick<PersonaView, "face" | "state">): string => {
 /** The personas `source` offers and the instance does not have: what the box « Brancher une source » proposes. */
 export const personasOffered = (personas: readonly PersonaView[], source: string): PersonaView[] =>
   personas.filter((p) => p.state === "offered" && p.source === source);
+
+/** What the Library names the reads of its views by: one key each, shared by the layout that reads them and the pages that draw them. */
+export const LIBRARY_KEYS = {
+  catalogue: "skills-catalogue", sources: "skills-sources", agents: "skills-agents", avatars: "library-avatars", personas: "library-personas", templates: "library-templates",
+} as const;
+
+/** What the view Avatars holds, by source. */
+export const avatarsTally = (avatars: readonly AvatarView[]): Tally => tallyBy(avatars, (a) => a.source);
+/** What the view Agents holds, by source: the templates the sources offer. */
+export const templatesTally = (templates: readonly TemplateView[]): Tally => tallyBy(agentsOffered(templates), (t) => t.source);
+/** What the view Personas holds, by source. */
+export const personasTally = (personas: readonly PersonaView[]): Tally => tallyBy(personas, (p) => p.source);
+/** What the view Updates holds, by source: the skills, the avatars and the personas whose source moved. */
+export const updatesTally = (skills: readonly { source: string }[], avatars: readonly { source: string }[], personas: readonly { source: string }[]): Tally =>
+  tallyBy([...skills, ...avatars, ...personas], (i) => i.source);

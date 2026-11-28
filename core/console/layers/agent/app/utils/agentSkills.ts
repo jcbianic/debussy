@@ -4,6 +4,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 import type { AgentListing } from "./assignments.ts";
 import { dayOf, type Tongue } from "../../../../app/utils/format.ts";
+import { tallyBy, type Tally } from "../../../../app/utils/libraryFilter.ts";
 
 export type SkillUsage = Schemas["SkillUsage"];
 export type LibrarySkill = Schemas["LibrarySkill"];
@@ -229,3 +230,9 @@ export const candidatesMatching = (candidates: SkillCandidate[], text: string): 
 
 /** A skill to write, as the Director typed it. */
 export const toNewSkill = (name: string, description: string) => ({ name: name.trim(), description: description.trim() });
+
+/** What the view Skills holds, by source. */
+export const skillsTally = (catalogue: readonly LibrarySkill[]): Tally => tallyBy(catalogue, (s) => s.source);
+
+/** What the view Sources holds: each source plugged counts for one. */
+export const sourcesTally = (sources: readonly SkillSource[]): Tally => tallyBy(sources, (s) => s.source);

@@ -1,6 +1,6 @@
 // Stand-ins for the Nuxt auto-imports a composable uses, and the fake gateway behind `$fetch`: what a composable's test (test/composable.ts)
 // runs against. Not Nuxt: only what the composables ask of it, kept as near its contract as a test needs. `reset()` between tests.
-import { reactive, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
+import { computed, reactive, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
 
 /** What @nuxtjs/i18n auto-imports: the real one, which mountComposable (test/composable.ts) has installed (test/i18n.ts). */
 export { useI18n } from "vue-i18n";
@@ -109,6 +109,12 @@ export function useAsyncData<T, D = undefined>(
   const first = o.immediate === false ? Promise.resolve() : refresh();
   watch([...(o.watch ?? []), () => toValue(key)], () => { void refresh(); });
   return { data, error, status, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
+}
+
+/** Nuxt's `useNuxtData`: the data a key holds, read by whoever reads it (a read started elsewhere, by the layout). */
+export function useNuxtData<T>(key: string) {
+  if (!nuxt.data.has(key)) nuxt.data.set(key, { data: shallowRef(undefined), error: shallowRef(undefined) });
+  return { data: computed(() => nuxt.data.get(key)!.data.value as T | undefined) };
 }
 
 /** Nuxt's `useCookie`: a value kept for the test, under the cookie's name. */
