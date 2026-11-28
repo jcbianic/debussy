@@ -144,6 +144,15 @@ def test_a_revoked_login_is_never_given_again(d):
     refusal(Kind.REFUSED, "INVITATION", d.welcome, secret, PASSWORD)  # its invitation fell with it
 
 
+def test_an_unreadable_file_is_refused_not_rewritten(d, tmp_path):
+    d.found("jc", "JC", PASSWORD)
+    d.revoke("jc")
+    path = tmp_path / "state" / module.FILE
+    path.write_text("{ not json")
+    refusal(Kind.REFUSED, "DIRECTORS_UNREADABLE", d.invite, "jc")
+    assert path.read_text() == "{ not json"  # the memory of the revoked is not erased
+
+
 def test_a_password_under_twelve_characters_will_not_do(d):
     short = "x" * (module.PASSWORD_MIN - 1)
     assert module.PASSWORD_MIN == 12

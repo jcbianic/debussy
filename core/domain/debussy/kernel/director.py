@@ -239,10 +239,15 @@ class Directors:
             path = self.runtime / FILE
             try:
                 kept = json.loads(path.read_text())
-                kept["logins"]
-            except OSError, ValueError, KeyError, TypeError:
+                if not isinstance(kept["logins"], dict):
+                    raise TypeError
+            except FileNotFoundError:
                 kept = {"logins": {}}
                 self._take_over(kept)
+            except OSError, ValueError, KeyError, TypeError:
+                raise refused(
+                    "DIRECTORS_UNREADABLE", f"{FILE} ne se lit plus : rétablis-le ou déplace-le, il garde la mémoire des logins révoqués"
+                ) from None
             yield kept
             self._write(path, json.dumps(kept, indent=1) + "\n")
             self._seen = None
