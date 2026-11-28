@@ -7,7 +7,7 @@ import type { CardDiffBy, CardDiffContents } from "../../utils/cardDiffContents"
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
 import type { CardDagFreshness } from "../../utils/dag";
-import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardChange, CardChoice, CardStale, CardDiffSource, CardDetail, CardFeedbackItem, CardForYouEntry, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
+import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardChange, CardChoice, CardRefusal, CardDiffSource, CardDetail, CardFeedbackItem, CardForYouEntry, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
 import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 import type { Voice } from "~/utils/persona";
 
@@ -18,7 +18,7 @@ const props = defineProps<{
   telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
-  deciding?: boolean; decideFailure?: string; stale?: CardStale | null; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; feedbackCount?: number; feedbackItems?: readonly CardFeedbackItem[]; feedbackTo?: string; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
+  deciding?: boolean; decideFailure?: string; stale?: CardRefusal | null; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; feedbackCount?: number; feedbackItems?: readonly CardFeedbackItem[]; feedbackTo?: string; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
   changes?: readonly CardChange[] | null; changesReading?: { contents: CardDiffContents; by: CardDiffBy; filter: string; focus?: CardDiffFocus | null }; changesSources?: readonly CardDiffSource[] | null; changesFile?: CardChange | null; changesBusy?: boolean; changesFailure?: string;
   review?: readonly CardReviewComment[]; reviewing?: boolean; reviewFailure?: string;

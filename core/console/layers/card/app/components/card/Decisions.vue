@@ -7,12 +7,12 @@
 // when and by whom it was deposited, since when it waits, « Ouvrir » when the reading shows another one) and, at its right, « Conséquences », a button that says for each option what its data
 // says (a green option names the stage it opens, `opens`, read in the course), folded unless the viewer opened it (the page holds it, in a session cookie).
 // What the Director asks for a coming step (BaseAsk) stays offered on its folded line. The card computes what it awaits; this draws it and says what was chosen.
-import type { CardAwaited, CardChoice, CardGroup, CardStale } from "../../utils/cards";
+import type { CardAwaited, CardChoice, CardGroup, CardRefusal } from "../../utils/cards";
 
 const uid = useId();
 
 const props = withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; stale?: CardStale | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>> }>(),
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>> }>(),
   { stale: null, groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
 );
 const { t } = useI18n();

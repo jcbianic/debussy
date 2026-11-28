@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Stale from "./Stale.vue";
-import type { CardStale } from "../../utils/cards";
+import type { CardRefusal } from "../../utils/cards";
 
 const STALE = {
   line: { id: 41, at: "2026-11-28T10:42:00Z", actor: "director:alice", actor_name: "alice", kind: "decision", text: "Verdict : Vert", card: 1, card_title: "T", state: "", state_label: "", artifact: "", label: "", decision: "validation", option: "ok", green: true, note: "", to: 0, files: [], tone: "green", role: "judges", weight: "major", owner: "card:1" },
   from: 39,
   to: 42,
-} as unknown as CardStale;
+} as unknown as CardRefusal;
 
 test("it says who passed what, and when in the reader's zone, since his reading; nothing was sent, his note is kept, and the places it moved from and to", async () => {
   const { find } = await mount(Stale, { stale: STALE });
