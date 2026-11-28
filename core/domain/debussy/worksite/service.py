@@ -8,7 +8,7 @@ of no ledger held: it has none.
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
     pull(url, fresh)              the state of the pull request at `url`, as the module Git keeps it, anew if `fresh`; None when it cannot be said
     clear(key)                    the owner's folder gone, with all it holds
-    serve(key, name, run, cwd)    a server launched, in a process group of its own, at the port the OS gave; the one that lives is given back, never two,
+    serve(key, name, run, at)     a server launched, in a process group of its own, at the port the OS gave; the one that lives is given back, never two,
                                   and at most `cap` live under the root (`SERVERS`)
     server(key, name)             its record read and judged now, a transition written as it is read (`Server`)
     stop(key, name, why)          the group of a server (of every server of the key, with no name) told to end, killed after the grace; off with `why`
@@ -133,14 +133,15 @@ class Worksites:
             self.stop(key, why="stop")  # what runs ends before its folder goes
             shutil.rmtree(self._root / key, ignore_errors=True)
 
-    def serve(self, key: str, name: str, run: Sequence[str], cwd: str, cap: int = m.CAP, within: float | None = None) -> Server:
-        """The server `name` of the owner `key` launched: `run` (`{port}` replaced) in `cwd`, in a group of its own, its port asked of the
+    def serve(self, key: str, name: str, run: Sequence[str], at: str, cap: int = m.CAP, within: float | None = None) -> Server:
+        """The server `name` of the owner `key` launched: `run` (`{port}` replaced) in `at`, a folder of the key's own (`work`, `api/web`; relative to `<root>/<key>`), in a group of its own, its port asked of the
         OS, its environment `env`'s plus `PORT` and `HOST=127.0.0.1`, its output in the log. One that is `starting` or `up` is given back
-        as it is, never a second; one that is `off` or `failed` is launched anew, its log cut. `not_found` when there is no root or `cwd`;
+        as it is, never a second; one that is `off` or `failed` is launched anew, its log cut. `not_found` (`SERVER_CWD`) when there is no root, or `at` is absolute, leaves the key's folder or is not a folder;
         refused `SERVERS`, naming those that live, when `cap` servers already live under the root (counted under the lock: two launches
         never both take the last place). `within`: the seconds it has to answer, kept in its record (None: the default of the worksite)."""
         if self._root is None:
             raise not_found("WORKSITE", "pas de dossier de travail : aucun serveur à lancer")
+        cwd = self._folder(key, at)
         with self._locked():
             files = self._files(key, name)
             if (found := self._judged(files)) and found.state in ("starting", "up"):
@@ -166,10 +167,21 @@ class Worksites:
                         start_new_session=True,
                     )
             except OSError as e:
-                raise not_found("SERVER_CWD", f"le serveur ne se lance pas dans {cwd} : {e.strerror}") from None
+                raise not_found("SERVER_CWD", f"le serveur ne se lance pas dans {at} : {e.strerror}") from None
             record = Record("starting", port, leader.pid, _lstart(leader.pid), time.time(), within=within or 0.0)
             _write(files.record, record)
             return self._shown(name, files, record)
+
+    def _folder(self, key: str, at: str) -> Path:
+        """`at` resolved under the folder of `key`: not found (`SERVER_CWD`) when it is absolute, goes out by `..`, or is no folder."""
+        assert self._root is not None
+        home = (self._root / key).resolve()
+        folder = (home / at).resolve() if at and not Path(at).is_absolute() else None
+        if folder is None or not folder.is_relative_to(home):
+            raise not_found("SERVER_CWD", f"le serveur se lance dans un dossier de sa carte, pas dans {at!r}")
+        if not folder.is_dir():
+            raise not_found("SERVER_CWD", f"le dossier {at} n'existe pas : le worktree de la carte est-il là ?")
+        return folder
 
     def server(self, key: str, name: str) -> Server:
         """The server `name` of `key` as it is now: its record read, judged on its process, its port and its code (the transition written

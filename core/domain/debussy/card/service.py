@@ -754,10 +754,18 @@ class Cards:
                 "NOT_DEPOSITED",
                 f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur",
             )
-        _, _, folder = self._where(c, a, "SERVER_CWD")
         return self._server_view(
-            a, deposited, self._worksite.serve(str(c.id), a.id, a.run, str(folder), within=a.ready or None), self._drift(c, a, deposited)
+            a, deposited, self._worksite.serve(str(c.id), a.id, a.run, self._at(c, a), within=a.ready or None), self._drift(c, a, deposited)
         )
+
+    def _at(self, c: CardEntry, a: ArtifactTypeView) -> str:
+        """Where a server of type `a` runs, relative to the card's folder: its repository's work folder (`work` for one with no id) and its
+        `cwd`. Not found `SERVER_CWD` when the board no longer declares the repository; the Chantier checks that the folder is there."""
+        ids = [r.id for r in self._boards.repositories(c.board)]
+        if a.repository and a.repository not in ids:
+            raise not_found("SERVER_CWD", f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
+        work = (a.repository or ids[0] if ids else a.repository) or "work"
+        return f"{work}/{a.cwd}" if a.cwd else work
 
     def _where(self, c: CardEntry, a: ArtifactTypeView, code: str) -> tuple[str, Path, Path]:
         """Where the command of artifact type `a` runs on card `c`: the home of its worksite, the work folder of the type's repository (the

@@ -113,7 +113,7 @@ def pid_of(tmp_path: Path, key: str, name: str) -> int:
 def where(tmp_path, key="12") -> str:
     folder = tmp_path / "sites" / key / "work"
     folder.mkdir(parents=True, exist_ok=True)
-    return str(folder)
+    return "work"  # where a server runs is a folder of its key, never a path
 
 
 def test_a_server_goes_from_starting_to_up_when_its_port_answers_and_stop_kills_its_group(sites, tmp_path):
@@ -196,9 +196,28 @@ def test_stop_without_a_name_stops_every_server_of_the_key_and_no_other(sites, t
 def test_an_unknown_server_is_off_and_a_missing_folder_is_not_found(sites, tmp_path):
     assert sites.server("12", "app") == Server("app")
     with pytest.raises(DomainError) as e:
-        sites.serve("12", "app", ("true",), str(tmp_path / "nowhere"))
+        sites.serve("12", "app", ("true",), "nowhere")
     assert e.value.kind == Kind.NOT_FOUND
     assert Worksites(None).server("12", "app") == Server("app") and Worksites(None).stop("12") == []
+
+
+@pytest.mark.parametrize("at", ["../13/work", "/etc", str(Path("/tmp")), "work/../../13/work", ".."])
+def test_a_server_runs_in_a_folder_of_its_key_never_out_of_it(sites, tmp_path, at):
+    where(tmp_path, "12")
+    where(tmp_path, "13")
+    with pytest.raises(DomainError) as e:
+        sites.serve("12", "app", ("true",), at)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "SERVER_CWD")
+    assert sites.server("12", "app") == Server("app")
+
+
+def test_a_server_runs_in_a_folder_below_the_one_of_its_key(sites, tmp_path):
+    where(tmp_path)
+    (tmp_path / "sites" / "12" / "work" / "web").mkdir()
+    s = sites.serve("12", "app", (sys.executable, "-c", "import os; print(os.getcwd())"), "work/web")
+    assert s.state in ("starting", "failed", "up")
+    done = wait_until(sites, "12", "app", ("failed", "off"))
+    assert done.tail[-1].endswith("/12/work/web")
 
 
 # --- the drift of the folder from the commit deposited (ADR 0097)
