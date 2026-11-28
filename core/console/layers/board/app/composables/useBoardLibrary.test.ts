@@ -65,3 +65,15 @@ test("a pull sends the repository named in each slot of the screen, trimmed", as
   assert.deepEqual((gateway.to("POST /api/library/boards/tailles/pull")[0]!.body as { repositories: unknown }).repositories, { produit: "acme/app" });
   await unmount();
 });
+
+test("a term narrows the tally of the boards, and reads nothing", async () => {
+  gateway.on("GET /api/library/boards", () => offers);
+  const term = shallowRef("");
+  const { result, unmount } = await mountComposable(() => useBoardLibraryTally(() => true, () => term.value));
+  await settle();
+  term.value = "REVUE";
+  await settle();
+  assert.deepEqual(result.tallies[tk("board.library.kind")]!.value, { "acme/crew": 1 });
+  assert.equal(gateway.to("GET /api/library/boards").length, 1);
+  await unmount();
+});

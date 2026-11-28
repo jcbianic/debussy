@@ -3,11 +3,11 @@
 // slots named. A refusal stays in `failure`.
 import { BOARD_LIBRARY_KEY, boardsTally, pullVersions, type BoardOffer, type BoardPreview } from "../utils/boardLibrary";
 
-/** What the layout reads for the view Boards: the offers, once on each arrival (`onLibrary`); the tally the tab wears, by the message key of its label. */
-export function useBoardLibraryTally(onLibrary: () => boolean) {
+/** What the layout reads for the view Boards: the offers, once on each arrival (`onLibrary`); the tally the tab wears, of what answers the `term`, by the message key of its label. */
+export function useBoardLibraryTally(onLibrary: () => boolean, term: () => string = () => "") {
   const gateway = useGateway();
   const offers = useLibraryRead<BoardOffer[]>(BOARD_LIBRARY_KEY, () => gateway<BoardOffer[]>("/api/library/boards"), onLibrary);
-  const tallies = { [tk("board.library.kind")]: computed(() => (offers.data.value ? boardsTally(offers.data.value) : null)) };
+  const tallies = { [tk("board.library.kind")]: computed(() => (offers.data.value ? boardsTally(offers.data.value, term()) : null)) };
   return { tallies, refresh: () => offers.refresh() };
 }
 
