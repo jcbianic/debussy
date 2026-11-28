@@ -1143,7 +1143,7 @@ def _type_of_member(owner: type, name: str) -> type | None:
         import inspect
         import textwrap
 
-        for n in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(owner.__init__)))):
+        for n in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(vars(owner)["__init__"])))):
             if isinstance(n, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == name for t in n.targets):
                 called = [c.func.id for c in ast.walk(n.value) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)]
                 got = next((g for c in called if isinstance(g := vars(sys.modules[owner.__module__]).get(c), type)), None)

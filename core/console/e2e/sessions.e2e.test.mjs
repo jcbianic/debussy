@@ -1345,7 +1345,7 @@ test("the rail offers no move: the state is changed by the CLI, as a handler doe
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=journal] li").length === 3);   // its journal, read again once the card is
-  await page.locator("[data-test=journal] li", { hasText: /director a passé la carte à En attente/ }).waitFor();   // in its episode, in the order they came
+  await page.locator("[data-test=journal] li", { hasText: /jc a passé la carte à En attente/ }).waitFor();   // in its episode, in the order they came
 });
 
 test("the sessions a card owns are in its rail", EACH, async () => {
@@ -1383,7 +1383,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await hydrated();   // a choice made before the page is hydrated is lost
   await page.selectOption("[data-test=board-journal-state]", "on-hold");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length === 1);
-  await journal.locator("li", { hasText: /director a passé la carte à En attente/ }).waitFor();
+  await journal.locator("li", { hasText: /jc a passé la carte à En attente/ }).waitFor();
   await page.selectOption("[data-test=board-journal-state]", "");
   // « Incidents » keeps the lines of that kind only (`kind=incident` on the read); a session writes one (the Director cannot: ADR 0065 D6), the page finds it
   // on its next tick; the filter shows it alone, the state's filter beside it combines, and « Tout » gives all the lines back.
@@ -1442,7 +1442,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.goto(`${BASE}/cards/2`);   // its own address; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
-  await page.locator("[data-test=journal] li", { hasText: /director a archivé la carte/ }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: /jc a archivé la carte/ }).waitFor();
   assert.equal(await page.locator("[data-test=archive]").count(), 0);
 });
 
@@ -1459,7 +1459,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.click("[data-test=card-unarchive]");
   await page.locator("[data-test=archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
-  await page.locator("[data-test=journal] li", { hasText: /director a désarchivé la carte/ }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
   await page.goto(`${BASE}/boards/${SELF}`);
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
 });
@@ -1901,7 +1901,7 @@ test("a message told to a board's steward is a line in the journal of its board,
     await page.goto(`${BASE}/boards/${fluxId}`);
     await openFold("Journal");
     const journal = page.locator("[data-test=page-rail] [data-test=journal]");
-    await journal.locator("li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();   // among the cards' lines, at its hour
+    await journal.locator("li", { hasText: "jc a dit au Steward : Et la revue ?" }).waitFor();   // among the cards' lines, at its hour
     assert.ok(await journal.locator("li[data-role=says] .journal-line__icon").count() > 0);
     // a line written while the page is open comes in within 2 s, by a read `after`, the page not read again
     const before = reads.length;
@@ -1916,7 +1916,7 @@ test("a message told to a board's steward is a line in the journal of its board,
   const all = await gateway("/journal?scope=*");
   assert.equal(all.status, 200, await all.clone().text());
   await page.goto(`${BASE}/instance`);
-  await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();
+  await page.locator("[data-test=instance-journal] li", { hasText: "jc a dit au Steward : Et la revue ?" }).waitFor();
 });
 
 test("a journal sticks under the header's real bottom, in a short window: a day's header while it scrolls, and the day a click on the rhythm brings, whole", EACH, async () => {
@@ -2345,7 +2345,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-timeline-summary]").waitFor();
   assert.deepEqual(await page.locator("[data-test=card-phase] .timeline__head b").allInnerTexts(), ["En revue", "Livrée"]);
   await page.locator("[data-test=card-row][data-kind=wait]", { hasText: "Attente du Directeur : Validation" }).first().waitFor();   // the Director was waited for
-  await page.locator("[data-test=card-row]", { hasText: "director a décidé : Validation : Corriger" }).waitFor();
+  await page.locator("[data-test=card-row]", { hasText: "jc a décidé : Validation : Corriger" }).waitFor();
   assert.match(await page.locator("[data-test=card-friction]").innerText(), /1 décision pas verte/);   // « Corriger » is not green
   assert.equal(await page.locator("[data-test=card-timeline-wait_s] b").count(), 1);   // the three parts, each with its length
 
@@ -2360,7 +2360,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-recap]").waitFor();
   await page.click("[data-test=card-send]");
   await page.locator("[data-test=card-done]").waitFor();   // every question has an answer: read only
-  await page.locator("[data-test=card-answered-tri]", { hasText: "director a répondu : Activité" }).waitFor();
+  await page.locator("[data-test=card-answered-tri]", { hasText: "jc a répondu : Activité" }).waitFor();
   assert.equal(await page.locator("[data-test=card-send]").count(), 0);
   assert.equal(await page.locator("[data-test=card-tab-questions] .card-line__tag[data-state=awaits]").count(), 0);
   await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
@@ -6569,6 +6569,28 @@ test("the Relèves of a stage steward: seven reliefs fold to four, the relay say
       return b.textContent; });
     for (const id of ids) { const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen); assert.ok(!at, `/cards/${n} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 300), at.index + 100).replace(/\s+/g, " ")} »`); }
   }
+});
+
+test("two Directors act on one card: the journal signs each by their login, and /director says who asks", EACH, async () => {
+  const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('carol', 'Carol'))"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(invited.status, 0, invited.stderr);
+  const welcome = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret: invited.stdout.trim(), password: "le mot de passe de carol" }) });
+  assert.equal(welcome.status, 204);
+  const carol = welcome.headers.getSetCookie()[0].split(";")[0];   // her badge, as her browser would keep it
+  const as = (badge, path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...json, ...init.headers, cookie: badge } });
+  const who = async (badge) => (await (await as(badge, "/director")).json()).login;
+  assert.deepEqual([await who(cookie), await who(carol)], ["jc", "carol"]);
+  const made = await as(cookie, "/cards", { method: "POST", body: JSON.stringify({ title: "Une carte à deux Directeurs" }) });
+  assert.equal(made.status, 201);
+  const { id } = await made.json();
+  assert.equal((await as(carol, `/cards/${id}/archive`, { method: "POST", body: JSON.stringify({ reason: "en double" }) })).status, 200);
+  assert.equal((await as(cookie, `/cards/${id}/unarchive`, { method: "POST" })).status, 200);
+  const journal = (await (await as(carol, `/cards/${id}`)).json()).journal;
+  assert.deepEqual(journal.filter((l) => ["created", "archived", "unarchived"].includes(l.kind)).map((l) => [l.actor, l.actor_name]),
+    [["director:jc", "jc"], ["director:carol", "carol"], ["director:jc", "jc"]]);
+  await page.goto(`${BASE}/cards/${id}`);   // the page, opened with jc's badge, draws each line under its login
+  await page.locator("[data-test=journal] li", { hasText: /carol a archivé la carte/ }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
 });
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
