@@ -390,22 +390,14 @@ test("pressing an option leaves the focus in the field, so the line does not mov
   }
 });
 
-test("a decision refused STALE comes back to the field: the note written and its files are kept, and so is what was asked", async () => {
-  const { find, emitted, set } = await mount(Decisions, { ...BASE, types, steps });
-  await type(note(find), "Trop lent.");
-  (find("[data-test=ask-toggle]") as HTMLButtonElement).click();
-  await nextTick();
-  (find("[data-test=ask-shots]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
-  await nextTick();
-  option(find, "fix").click();
-  await nextTick();
-  assert.equal(emitted.decide?.length, 1);
-  assert.equal(note(find).value, "", "sent: the field is empty while it goes");
-  await set({ stale: { line: { id: 41 }, from: 39, to: 42 } });
-  await nextTick();
+test("a decision refused STALE comes back to the field, even once the band was drawn again: the note written, its files and what was asked are taken from the refusal", async () => {
+  const choice = { decision: "validation", option: "fix", note: "Trop lent.", files: [new File(["x"], "p.png", { type: "image/png" })], ask: { to: "", required: ["shots"], optional: [] } };
+  const stale = { line: { id: 41 }, from: 39, to: 42, choice };
+  const { find, emitted } = await mount(Decisions, { ...BASE, types, steps, stale });
   assert.equal(note(find).value, "Trop lent.");
   assert.notEqual(find("[data-test=ask-summary]")!.textContent, "rien");
   option(find, "fix").click();   // and he decides again, on his note
   await nextTick();
-  assert.deepEqual(emitted.decide?.at(-1), emitted.decide![0]);
+  const sent = emitted.decide!.at(-1)![0] as typeof choice;
+  assert.deepEqual([sent.decision, sent.option, sent.note, sent.files.map((f) => f.name), sent.ask.required, sent.ask.optional], ["validation", "fix", "Trop lent.", ["p.png"], ["shots"], []]);
 });

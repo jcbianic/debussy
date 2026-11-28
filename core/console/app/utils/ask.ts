@@ -15,3 +15,8 @@ export function askBody(form: AskForm): AskBody | null {
   const optional = of("optional");
   return required.length || optional.length ? { to: form.to, required, optional } : null;
 }
+
+/** The form a demand was made from (the inverse of `askBody`), to give back to the Director what he had picked. */
+export function askForm(body: AskBody): AskForm {
+  return { to: body.to ?? "", picks: { ...Object.fromEntries((body.optional ?? []).map((t) => [t, "optional" as const])), ...Object.fromEntries((body.required ?? []).map((t) => [t, "required" as const])) } };
+}

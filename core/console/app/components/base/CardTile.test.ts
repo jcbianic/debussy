@@ -17,7 +17,7 @@ const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], b
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
 const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard> = {}): PlacedCard => ({
   card: { id: 12, title: "Le tableau des sessions", brief_files: [], learns: "", learns_name: "", asked_from: "", asked_from_name: "", state: "framing", state_at: "2026-11-09T11:48:00Z", board: "self", board_name: "Soi", brief: "", requester: "director",
-    requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "", routine: "", parent: 0 },
+    director: "", requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity },
   awaited: [],
   waiting: [],

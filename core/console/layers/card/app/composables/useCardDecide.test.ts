@@ -36,6 +36,7 @@ test("a STALE refusal reads the card again, shows the line that passed, moves se
   assert.equal(reads, 1);
   assert.equal(result.stale.value?.line.id, 8, "the line at the gate, not the last one");
   assert.deepEqual([result.stale.value?.from, result.stale.value?.to], [5, 9]);
+  assert.deepEqual(result.stale.value?.choice, CHOICE, "what he wrote is kept with the line");
   assert.equal(result.deciding.failure.value, "", "the line says it, not a failure text");
   assert.equal(gateway.to("POST /api/cards/1/decisions").length, 1, "nothing sent again");
   gateway.on("POST /api/cards/1/decisions", {});

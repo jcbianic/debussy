@@ -31,19 +31,17 @@ const rows = computed(() => props.decisions.map((x) => ({ x, quiet: x.options.fi
 function send(decision: string, option: string) {
   const asked = askBody(ask.value);
   emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim(), ...((files.value[decision] ?? []).length ? { files: files.value[decision] } : {}), ...(asked ? { ask: asked } : {}) });
-  sent = { decision, note: notes.value[decision] ?? "", files: files.value[decision] ?? [], ask: ask.value };
   forget(decision);
   ask.value = emptyAsk();
 }
-/** What went up last, so that a decision refused STALE (the page says so with `stale`) comes back to the field as it was written. */
-let sent: { decision: string; note: string; files: File[]; ask: ReturnType<typeof emptyAsk> } | null = null;
+/** A decision refused STALE (the page says so with `stale`, which keeps what was written) comes back to the field as it was written, even when the band was drawn again since. */
 watch(() => props.stale, (s) => {
-  if (!s || !sent) return;
-  if (!(notes.value[sent.decision] ?? "")) notes.value = { ...notes.value, [sent.decision]: sent.note };
-  if (!(files.value[sent.decision] ?? []).length) files.value = { ...files.value, [sent.decision]: sent.files };
-  ask.value = sent.ask;
-  sent = null;
-});
+  if (!s) return;
+  const { decision, note, files: kept, ask: asked } = s.choice;
+  notes.value = { ...notes.value, [decision]: note };
+  files.value = { ...files.value, [decision]: kept ?? [] };
+  ask.value = asked ? askForm(asked) : emptyAsk();
+}, { immediate: true });
 function forget(decision: string) {
   notes.value = { ...notes.value, [decision]: "" };
   files.value = { ...files.value, [decision]: [] };

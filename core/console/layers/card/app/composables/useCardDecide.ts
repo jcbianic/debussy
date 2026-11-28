@@ -23,7 +23,7 @@ export function useCardDecide(id: () => string, data: () => CardDetail | null | 
         const d = data();
         const line = d?.journal.find((l) => l.id === d.gate);
         if (!d || !line) throw e;
-        stale.value = { line, from, to: d.seen };
+        stale.value = { line, from, to: d.seen, choice };
         seen.value = d.seen;
         return;
       }

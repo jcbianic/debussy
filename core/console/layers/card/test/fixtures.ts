@@ -79,11 +79,11 @@ export const WAITING: CardWaitingLine = {
 };
 export const ADVICE: CardWaitingLine = { ...WAITING, id: 16, label: "Avis demandé", text: "Quel tri ?", by: "session", answerable: [] };
 export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
-  card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", board_name: "Soi", requester: "director", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "", routine: "", parent: 0, brief_files: [], learns: "", learns_name: "", asked_from: "", asked_from_name: "" },
+  card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", board_name: "Soi", requester: "director", director: "", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "", routine: "", parent: 0, brief_files: [], learns: "", learns_name: "", asked_from: "", asked_from_name: "" },
   board_name: "Self",
   board_icon: "rocket",
   activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, handler: "id-1", handler_name: "card-42", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
-  title_provisional: false, journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], ahead: [], waiting: [],
+  title_provisional: false, seen: 0, gate: 0, journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], ahead: [], waiting: [],
   course: [
     { stage: "framing", label: "Cadrage", status: "visited", seconds: 60, result: false, decisions: [], pieces: [], steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
     { stage: "validation", label: "À valider", status: "current", seconds: 60, result: true, decisions: [{ decision: "validation", label: "Validation", status: "awaited", option: "", option_label: "", green: false, before: "delivered", opens: "validation", pieces: [{ type: "demo", role: "judged" }] }], pieces: [], steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
