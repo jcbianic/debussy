@@ -278,6 +278,21 @@
 .library-bar { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .library-bar .tabs { margin: 0; }
 .library-bar__find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px; border-radius: var(--sk-radius); background: var(--sk-sunk); }
+/* The selector of the source: a native select, invisible and laid over a face that says the source chosen; on a narrow screen, while none is, the face goes and
+   only the icons stay (the select keeps its name for screen readers). 16 px of text at 640 px and under: iOS does not zoom a field of that size. */
+.library-source { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font-size: 13px; }
+.library-source[data-on] { border-color: var(--sk-accent); }
+.library-source:focus-within { outline: 2px solid var(--sk-accent); outline-offset: 1px; }
+.library-source__icon { flex: none; color: var(--sk-ink2); }
+.library-source__face { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-source__select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+@media (max-width: 640px) {
+  .library-source { height: 36px; }
+  .library-source:not([data-on]) .library-source__face { display: none; }
+}
+/* The name of a source in a view of the Library: a button that filters the views by it. */
+.library-by { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.library-by:hover, .library-by:focus-visible { color: var(--sk-accent); }
 .tabs__mark { vertical-align: -2px; }
 .tabs__count { min-width: 2.2ch; margin-left: 6px; padding: 0 7px; text-align: center; border-radius: var(--sk-round); background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); }
 .tabs__tab { margin-bottom: -1px; padding: 8px 12px; border-bottom: 2px solid transparent; color: var(--sk-ink2); font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
