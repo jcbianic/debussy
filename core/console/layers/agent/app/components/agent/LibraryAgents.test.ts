@@ -35,3 +35,11 @@ test("no agent says how to get some", async () => {
   const { find } = await mount(LibraryAgents, { templates: [] });
   assert.match(find("[data-test=library-agents]")!.textContent!, /Aucun agent/);
 });
+
+test("a click on the name of a source asks to filter by it", async () => {
+  const { findAll, emitted } = await mount(LibraryAgents, { templates });
+  const by = findAll("[data-test=library-by]");
+  assert.ok(by.length, "the name of a source is a button");
+  by[0]!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted.source, [["acme/s"]]);
+});

@@ -6,7 +6,7 @@ import type { AvatarView } from "../../utils/library";
 import LibraryAvatarTile from "./LibraryAvatarTile.vue";
 
 const props = defineProps<{ avatars: AvatarView[]; busy?: boolean }>();
-defineEmits<{ pull: [name: string]; "pull-collection": [collection: string] }>();
+defineEmits<{ pull: [name: string]; "pull-collection": [collection: string]; source: [source: string] }>();
 const { t } = useI18n();
 
 // A collection is a sub-folder of the source's avatars/ (ADR 0088 D1): its avatars together, the named ones in the order they come, those of
@@ -37,7 +37,7 @@ const opened = computed(() => collections.value.find((c) => c.collection === ope
         <UButton size="xs" icon="i-lucide-download" :label="t('agent.libraryAvatars.pullCollection', { n: opened.lacking })" :disabled="busy || !opened.lacking" data-test="library-collection-pull" @click="$emit('pull-collection', opened.collection)" />
       </header>
       <ul class="library-avatars" role="list">
-        <LibraryAvatarTile v-for="a in opened.members" :key="a.name" :avatar="a" :busy="busy" @pull="$emit('pull', $event)" />
+        <LibraryAvatarTile v-for="a in opened.members" :key="a.name" :avatar="a" :busy="busy" @pull="$emit('pull', $event)" @source="$emit('source', $event)" />
       </ul>
     </template>
     <template v-else>
@@ -57,7 +57,7 @@ const opened = computed(() => collections.value.find((c) => c.collection === ope
       <template v-if="loose.length">
         <h3 v-if="collections.length" class="library-collection__title library-collection__loose" data-test="library-loose-title">{{ t("agent.libraryAvatars.loose") }}</h3>
         <ul class="library-avatars" role="list" data-test="library-loose">
-          <LibraryAvatarTile v-for="a in loose" :key="a.name" :avatar="a" :busy="busy" @pull="$emit('pull', $event)" />
+          <LibraryAvatarTile v-for="a in loose" :key="a.name" :avatar="a" :busy="busy" @pull="$emit('pull', $event)" @source="$emit('source', $event)" />
         </ul>
       </template>
     </template>

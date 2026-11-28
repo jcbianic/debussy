@@ -6,14 +6,14 @@
 import type { LibrarySkill, SkillSource, SkillsFilter, SkillsFolder, SkillsSection } from "../../utils/agentSkills";
 import type { AgentListing } from "../../utils/assignments";
 
-const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; agents?: AgentListing | null; busy?: boolean }>();
-defineEmits<{ pull: [name: string]; install: [agent: string, name: string]; uninstall: [agent: string, name: string]; write: [] }>();
+const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; source?: string; agents?: AgentListing | null; busy?: boolean }>();   // `source`: the one the views are filtered by, "" for all
+defineEmits<{ pull: [name: string]; install: [agent: string, name: string]; uninstall: [agent: string, name: string]; write: []; source: [source: string] }>();
 const text = ref("");
 const filter = ref<SkillsFilter>("all");
 const { t } = useI18n();
 const FILTERS = computed(() => [{ id: "all", label: t("agent.libraryPage.filterAll") }, { id: "mine", label: t("agent.libraryPage.filterMine") }, { id: "library", label: t("agent.libraryPage.filterLibrary") }] as const);
 const candidates = computed(() => skillCandidates(props.agents));
-const sections = computed(() => skillsGrouped(props.catalogue, props.sources, text.value, filter.value));
+const sections = computed(() => skillsGrouped(props.catalogue, props.sources, text.value, filter.value, props.source));
 // Sections folded by the Director, and folders opened (a folder is closed by default), kept here (not in the URL); a search opens everything without forgetting it.
 const opened = reactive<Record<string, boolean>>({});
 const folded = reactive<Record<string, boolean>>({});
@@ -42,6 +42,9 @@ const folderCounts = (f: SkillsFolder) => [t("agent.libraryPage.ownSection", f.s
           <span v-if="s.library?.commit">{{ "@" + s.library.commit }}</span>
           <BasePill v-if="s.library?.problem" tone="bad" data-test="skills-problem">{{ s.library.problem }}</BasePill>
           <span v-if="s.elsewhere > 0">{{ t("agent.libraryPage.elsewhere", s.elsewhere) }}</span>
+        </template>
+        <template v-if="!source && s.kind === 'library'" #actions>
+          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-filter" :label="t('shell.library.filter')" :title="t('shell.library.filterBy', { source: s.source })" data-test="library-by" @click="$emit('source', s.source)" />
         </template>
         <template v-if="s.skills.length">
           <template v-for="f in s.folders" :key="f.folder">

@@ -176,7 +176,8 @@
       "source": "Source",
       "allSources": "Toutes les sources",
       "sourceOption": "{source} ({n})",
-      "filterBy": "Filtrer par {source}"
+      "filterBy": "Filtrer par {source}",
+      "filter": "Filtrer"
     },
     "observability": {
       "title": "Observabilité",

@@ -35,3 +35,11 @@ test("« Utilisés » says it is being read, without touching the other figures"
   assert.equal(used(folder!), "…");
   assert.match(folder!.textContent!, /Adoptés0/);
 });
+
+test("a click on the name of a source asks to filter by it", async () => {
+  const { findAll, emitted } = await mount(LibrarySources, { sources });
+  const by = findAll("[data-test=library-by]");
+  assert.ok(by.length, "the name of a source is a button");
+  by[0]!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted.source, [["acme/skills"]]);
+});

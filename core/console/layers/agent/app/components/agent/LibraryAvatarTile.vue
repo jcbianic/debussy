@@ -3,7 +3,7 @@
 import type { AvatarView } from "../../utils/library";
 
 defineProps<{ avatar: AvatarView; busy?: boolean }>();
-defineEmits<{ pull: [name: string] }>();
+defineEmits<{ pull: [name: string]; source: [source: string] }>();
 const { t } = useI18n();
 </script>
 
@@ -14,7 +14,7 @@ const { t } = useI18n();
     <span class="skills-row__meta">
       <BasePill :tone="avatar.state === 'pulled' ? 'ok' : 'neutral'">{{ avatar.state === "pulled" ? t("agent.libraryAvatars.pulled") : t("agent.libraryAvatars.offered") }}</BasePill>
       <BasePill v-if="avatar.update" tone="warn" outline data-test="library-avatar-update">{{ t("agent.libraryAvatars.moved") }}</BasePill>
-      <span class="library-avatar__source" :title="avatar.source">{{ avatar.source }}</span>
+      <BaseLibraryBy v-if="avatar.source" class="library-avatar__source" :source="avatar.source" @source="$emit('source', $event)" />
     </span>
     <UButton v-if="avatar.state === 'offered'" size="xs" icon="i-lucide-download" :label="t('agent.libraryPage.pull')" :disabled="busy" data-test="library-avatar-pull" @click="$emit('pull', avatar.name)" />
   </li>

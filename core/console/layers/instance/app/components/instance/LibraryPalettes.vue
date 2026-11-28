@@ -5,7 +5,7 @@
 import type { PaletteOffer } from "../../utils/palettes";
 
 const props = defineProps<{ offers: PaletteOffer[]; busy?: boolean }>();
-defineEmits<{ open: [word: string, source: string] }>();
+defineEmits<{ open: [word: string, source: string]; source: [source: string] }>();
 const { t } = useI18n();
 const shown = computed(() => palettesOrdered(props.offers));
 </script>
@@ -19,7 +19,7 @@ const shown = computed(() => palettesOrdered(props.offers));
           <span class="skills-row__meta">
             <BasePill :tone="p.state === 'pulled' ? 'ok' : 'neutral'">{{ p.state === "pulled" ? t("instance.palettes.pulled") : t("instance.palettes.offered") }}</BasePill>
             <BasePill v-if="p.update" tone="warn" outline data-test="library-palette-update">{{ t("instance.palettes.moved") }}</BasePill>
-            <span>{{ p.source }}</span>
+            <BaseLibraryBy v-if="p.source" :source="p.source" @source="$emit('source', $event)" />
           </span>
           <span v-if="p.problem" class="skills-row__meta" data-test="library-palette-problem">{{ p.problem }}</span>
         </div>

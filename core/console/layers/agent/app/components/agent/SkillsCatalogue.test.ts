@@ -198,3 +198,14 @@ test("the agents' boxes are disabled while busy, the icon never", async () => {
   assert.equal((row.querySelector("[data-test=install-agent] input") as HTMLInputElement).disabled, true);
   assert.equal((row.querySelector("[data-test=install-trigger]") as HTMLButtonElement).disabled, false);
 });
+
+test("a section of a library asks to filter by its source; none does once the catalogue is filtered, and then it holds that source alone", async () => {
+  const { findAll, emitted, set } = await mount(SkillsCatalogue, { catalogue, sources, agents });
+  const by = findAll("[data-test=library-by]");
+  assert.equal(by.length, 1, "skills/ is no source to filter by");
+  by[0]!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted.source, [["acme/s"]]);
+  await set({ source: "acme/s" });
+  assert.equal(findAll("[data-test=library-by]").length, 0);
+  assert.deepEqual(findAll("[data-test=skills-section]").map((s) => s.querySelector(".fold__title")!.textContent), ["acme/s"]);
+});

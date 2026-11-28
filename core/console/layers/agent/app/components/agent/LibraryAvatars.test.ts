@@ -19,7 +19,7 @@ test("each avatar is shown by its image, the instance's when pulled and the sour
   assert.match(liszt!.textContent!, /liszt\.jpg[\s\S]*À tirer[\s\S]*acme\/s/);
   assert.ok(chopin!.querySelector("[data-test=library-avatar-update]"), "a changed image says so, the choice being in the updates");
   assert.equal(bach!.querySelector("[data-test=library-avatar-update]"), null);
-  assert.equal(bach!.querySelector(".library-avatar__source")!.getAttribute("title"), "acme/s", "the whole source is the tooltip of its line");
+  assert.equal(bach!.querySelector(".library-avatar__source")!.getAttribute("title"), "Filtrer par acme/s", "the whole source is in the tooltip of its button");
 });
 
 test("only an offered avatar is pulled, from here, by its name", async () => {
@@ -100,4 +100,12 @@ test("entering a collection lists its avatars, pulled one by one or whole, and t
   await new Promise((r) => setTimeout(r));
   assert.equal(findAll("[data-test=library-collection]").length, 2);
   assert.equal(find("[data-test=library-collection-open]"), null);
+});
+
+test("a click on the name of a source asks to filter by it", async () => {
+  const { findAll, emitted } = await mount(LibraryAvatars, { avatars });
+  const by = findAll("[data-test=library-by]");
+  assert.ok(by.length, "the name of a source is a button");
+  by[0]!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted.source, [["acme/s"]]);
 });

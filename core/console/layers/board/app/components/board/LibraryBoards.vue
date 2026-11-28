@@ -5,7 +5,7 @@
 import type { BoardOffer } from "../../utils/boardLibrary";
 
 const props = defineProps<{ offers: BoardOffer[]; busy?: boolean }>();
-defineEmits<{ open: [word: string, source: string] }>();
+defineEmits<{ open: [word: string, source: string]; source: [source: string] }>();
 const { t } = useI18n();
 const shown = computed(() => boardsOrdered(props.offers));
 </script>
@@ -20,7 +20,7 @@ const shown = computed(() => boardsOrdered(props.offers));
           <span class="skills-row__meta">
             <BasePill :tone="b.state === 'pulled' ? 'ok' : 'neutral'">{{ b.state === "pulled" ? t("board.library.pulled") : t("board.library.offered") }}</BasePill>
             <BasePill v-if="b.update" tone="warn" outline data-test="library-board-update">{{ t("board.library.moved") }}</BasePill>
-            <span>{{ b.source }}</span>
+            <BaseLibraryBy v-if="b.source" :source="b.source" @source="$emit('source', $event)" />
           </span>
         </div>
         <UButton v-if="b.state === 'to_pull'" size="xs" icon="i-lucide-shield-check" :label="t('board.library.open')" :disabled="busy" data-test="library-board-open" @click="$emit('open', b.word, b.source)" />
