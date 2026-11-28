@@ -32,7 +32,7 @@ another brick, an extension):
     cards.pause("12", caller, "le temps de réfléchir"); cards.resume("12", caller)    # put aside by the Director alone, soft; back by its number (ADR 0059)
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
     cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
-    cards.decide("12", Decide(decision="validation", option="fix", note="…"), caller)   # in the journal, told to its handler
+    cards.decide("12", Decide(decision="validation", option="fix", seen=41), caller)   # in the journal, told to its handler; STALE if a line changed its gate after 41
     cards.deposit_set("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
     cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
     cards.review("12", [ReviewComment(path="a.py", line=3, text="Pourquoi ?")], caller)   # comments on lines of the diff, told in one message

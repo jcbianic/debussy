@@ -24,7 +24,7 @@ def first(world, card="1"):
 
 def seen_in(cli, id="1") -> str:
     """What a Director reads at the head of `card show` (`seen N`), to pass to `card decide --seen`."""
-    return next(x.split()[1] for x in cli("card", "show", "--id", id).output.splitlines() if x.startswith("seen "))
+    return str(next(x.split()[1] for x in cli("card", "show", "--id", id).output.splitlines() if x.startswith("seen ")))
 
 
 def test_create_show_list_state_archive(world, cli):
