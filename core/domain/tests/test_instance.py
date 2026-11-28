@@ -509,3 +509,17 @@ def test_init_keeps_this_machine_s_settings_and_the_claude_login_out_of_git(tmp_
     init(again, "Old", "acme/shop", debussy="0.1.0", upstream="https://x/y.git")
     kept = (again / ".gitignore").read_text().splitlines()
     assert kept.count(".env.local") == 1 and "node_modules/" in kept and "/.claude-instance/" in kept and "/.vibe-instance/" in kept
+
+
+def test_a_port_comes_from_the_environment_then_the_file_then_the_default(tmp_path):
+    """The one place a port is resolved (card 221): `debussy start` and the work's launcher ask it the same way."""
+    from debussy.kernel.instance import port
+
+    folder = define(tmp_path / "a", TOML + "[ports]\ngateway = 3251\n")
+    inst = read(folder)
+    assert port({}, "gateway", None) == (3151, "default") and port({}, "console", inst) == (3150, "default")
+    assert port({}, "gateway", inst) == (3251, "debussy.toml")
+    assert port({"DEBUSSY_GATEWAY_PORT": "4000"}, "gateway", inst) == (4000, "environment")
+    with pytest.raises(DomainError) as e:
+        port({"DEBUSSY_GATEWAY_PORT": "http"}, "gateway", inst)
+    assert e.value.code == "PORT" and "DEBUSSY_GATEWAY_PORT" in e.value.why
