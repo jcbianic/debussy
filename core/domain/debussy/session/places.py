@@ -3,7 +3,8 @@ the machine that runs it may be another than the one that decided it (T4.1 of th
 
 A key is `<root>:<relative>`: the root is a name (`instance`, `runtime`, or `local`, a folder under no root, read on the machine
 that runs), the relative part never starts with `/` and never climbs (`..`). `keyed` makes a key of a path, `located` makes a path of
-a key; both are given the roots, `{name: folder}`, at the wiring. Interface: `PlaceKey`, `keyed`, `located`, `is_key`, `well_formed`."""
+a key; both are given the roots, `{name: folder}`, at the wiring. `local:` is an absolute path in disguise: T4.2 must refuse it for a
+session at the atelier, or the guard against absolute paths lets through what it forbids. Interface: `PlaceKey`, `keyed`, `located`, `is_key`, `well_formed`."""
 
 from __future__ import annotations
 

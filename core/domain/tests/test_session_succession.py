@@ -203,3 +203,20 @@ def test_a_relief_carries_the_files_that_waited_as_files_not_as_paths(world):
     new = world.sessions.get(launch.session).messages[-1]
     assert [world.sessions.attachment(launch.session, f.name).read_bytes() for f in new.files] == [b"\x89PNG"]
     assert "/" not in new.text.replace("---", "")
+
+
+def test_a_relief_by_the_pass_skips_a_waiting_file_that_is_gone_and_says_so(world):
+    from debussy.session import Attachment
+
+    first = tell(world, "un")
+    tell(world, "regarde", files=[Attachment(name="a.png", data=b"\x89PNG")])
+    [view] = world.sessions.get(first.session).messages[-1].files
+    world.sessions.attachment(first.session, view.name).unlink()
+    world.agent.usage(first.run, used=180_000, window=200_000)
+    world.agent.finish(first.run)
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.5)
+    world.sessions.sweep()  # the pass goes through: a lost file does not stop the engine
+    launch = world.agent.launches[-1][0]
+    new = world.sessions.get(launch.session).messages[-1]
+    assert launch.session != first.session and new.files == []
+    assert "regarde" in new.text and view.name in new.text

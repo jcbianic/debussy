@@ -877,8 +877,13 @@ class Sessions:
         first = d.SEPARATOR.join(x for x in (brief, d.succession_note(s, runs[-1] if runs else None)) if x)
         self._store.add_message(Message(n.id, at, first, by=caller, lead=len(brief)))
         for m in pending:
-            kept = [self._media.keep(n.id, self._media.path(s.id, f)) for f in m.names]  # the files come along as files, not as paths
-            self._store.add_message(Message(n.id, m.at, m.body, by=m.by, files="\n".join(kept)))
+            here = [
+                f for f in m.names if self._media.path(s.id, f).is_file()
+            ]  # a file gone must not stop the pass: it is skipped, and said
+            gone = [f for f in m.names if f not in here]
+            kept = [self._media.keep(n.id, self._media.path(s.id, f)) for f in here]  # the files come along as files, not as paths
+            body = d.SEPARATOR.join([m.body, f"Fichier perdu, non transmis : {', '.join(gone)}"]) if gone else m.body
+            self._store.add_message(Message(n.id, m.at, body, by=m.by, files="\n".join(kept)))
         self._store.deliver([m.id for m in pending if m.id is not None], "", at)
         return n
 
