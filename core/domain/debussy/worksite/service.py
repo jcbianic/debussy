@@ -7,7 +7,7 @@ of no ledger held: it has none.
                                   `name` for a key at an atelier, else on the clone (ADR 0099 D6)
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
     pull(url, fresh)              the state of the pull request at `url`, as the module Git keeps it, anew if `fresh`; None when it cannot be said
-    clear(key)                    the owner's folder gone, with all it holds
+    clear(key)                    the owner's folder gone, with all it holds but the work not pushed: the folders kept, by path
     serve(key, name, run, at)     a server launched, in a process group of its own, at the port the OS gave; the one that lives is given back, never two,
                                   and at most `cap` live under the root (`SERVERS`)
     server(key, name)             its record read and judged now, a transition written as it is read (`Server`)
@@ -126,12 +126,34 @@ class Worksites:
         except DomainError:
             return None
 
-    def clear(self, key: str) -> None:
+    def clear(self, key: str) -> list[str]:
         """The owner's folder gone, with what it holds (its work folders and what was made in them): its owner is deleted, and its
-        servers that run are stopped first. Nothing when it has none."""
-        if self._root is not None:
-            self.stop(key, why="stop")  # what runs ends before its folder goes
-            shutil.rmtree(self._root / key, ignore_errors=True)
+        servers that run are stopped first. A work folder whose work is not pushed is never removed: commits ahead of its upstream
+        (`@{upstream}`), a branch never pushed, a file modified, a commit of another local branch on no remote, a stash, a linked worktree
+        with work (a linked worktree nested in the folder and not ignored by it counts as a modified file: the folder stays); the others
+        go. On a doubt the folder stays: git that does not answer, a repository without a commit, a command that fails. Only a folder
+        with no repository (no `.git`) goes. The work folders kept, by path (empty: all is gone, and nothing when it has none)."""
+        if self._root is None:
+            return []
+        self.stop(key, why="stop")  # what runs ends before its folder goes
+        home = self._root / key
+        kept = [p for p in sorted(home.iterdir()) if p.is_dir() and self._unpushed(p)] if home.is_dir() else []
+        for p in home.iterdir() if kept else ():
+            if p not in kept:
+                shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+        if not kept:
+            shutil.rmtree(home, ignore_errors=True)
+        return list(map(str, kept))
+
+    @staticmethod
+    def _unpushed(work: Path) -> bool:
+        """Whether the work folder holds what no remote has: commits ahead of its upstream, a branch that has none (ahead unknown), a
+        modified file; and, whatever HEAD is, a commit of any local branch on no remote, a stash, a linked worktree with work
+        (`git.unpushed`). False only for a folder with no repository; True when git does not answer (the doubt holds)."""
+        if not (work / ".git").exists():
+            return False
+        d = git.drift(work, "@{upstream}")
+        return d is None or d.ahead is None or d.ahead > 0 or d.modified > 0 or git.unpushed(work)
 
     def serve(self, key: str, name: str, run: Sequence[str], at: str, cap: int = m.CAP, within: float | None = None) -> Server:
         """The server `name` of the owner `key` launched: `run` (`{port}` replaced) in `at`, a folder of the key's own (`work`, `api/web`; relative to `<root>/<key>`), in a group of its own, its port asked of the

@@ -642,7 +642,8 @@ def queue_share(
 
 
 def removal_text(x: Removal) -> str:
-    return f"deleted board {x.board}: {x.cards} card(s)"
+    kept = "".join(f"\nkept, work not pushed: {path}" for path in x.kept)
+    return f"deleted board {x.board}: {x.cards} card(s){kept}"
 
 
 @app.command("delete")

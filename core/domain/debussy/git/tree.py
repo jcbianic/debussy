@@ -3,6 +3,7 @@ the commit, whether the tree holds more than that commit, the base it is compare
 tree included, renames followed) and the lines of every tracked file. Text is read here and counted; what a file is the work of
 (source, test) and what the figures mean are its caller's.
 
+    unpushed(root)  whether the repository holds work no remote has: a local branch's commit, a stash, a linked worktree with work
     tree(root)   the tree whose root is `root`; None when git says nothing there (no repository, no commit, git that cannot run or
                  does not answer). Raises nothing."""
 
@@ -75,6 +76,29 @@ def drift(root: Path, commit: str) -> Drift | None:
         count = git("rev-list", "--count", f"{commit}..HEAD", folder=root)
         ahead = int(count.out.strip()) if count.ok and count.out.strip().isdigit() else None
     return Drift(head.out.strip(), ahead, len([x for x in status.out.splitlines() if x.strip()]))
+
+
+def unpushed(root: Path) -> bool:
+    """Whether the repository whose worktree is at `root` holds work that no remote has, beyond what `drift` says of its own HEAD: a commit
+    of any local branch that is on no remote, a stash, a linked worktree (nested ones included) that is modified or whose HEAD is on no
+    remote. True when git does not answer (git that cannot run, a command that fails): on a doubt the work is held. Raises nothing."""
+    alone = git("rev-list", "--branches", "--not", "--remotes", "-n", "1", folder=root)
+    stash = git("stash", "list", folder=root)
+    listed = git("worktree", "list", "--porcelain", folder=root)
+    if not (alone.ok and stash.ok and listed.ok) or alone.out.strip() or stash.out.strip():
+        return True
+    here = git("rev-parse", "--show-toplevel", folder=root).out.strip()
+    for line in listed.out.splitlines():
+        if not line.startswith("worktree "):
+            continue
+        linked = Path(line.removeprefix("worktree "))
+        if str(linked) == here or not linked.is_dir():
+            continue
+        status = git("status", "--porcelain", folder=linked)
+        head = git("rev-list", "HEAD", "--not", "--remotes", "-n", "1", folder=linked)
+        if not (status.ok and head.ok) or status.out.strip() or head.out.strip():
+            return True
+    return False
 
 
 def _count(path: Path) -> int | None:

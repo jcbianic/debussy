@@ -285,6 +285,14 @@ SCHEMA_V21 = """
     CREATE TABLE instructions (digest TEXT PRIMARY KEY, persona TEXT NOT NULL, text TEXT NOT NULL);
 """
 
+# 107. what holds a session now: `sessions.hold_code`, `hold_why` and `hold_at`, the last verdict of the gates over a message that waits, written when it
+# changes and effaced at the launch, so that a read does not weigh the gates again.
+SCHEMA_V22 = """
+    ALTER TABLE sessions ADD COLUMN hold_code TEXT NOT NULL DEFAULT '';
+    ALTER TABLE sessions ADD COLUMN hold_why TEXT NOT NULL DEFAULT '';
+    ALTER TABLE sessions ADD COLUMN hold_at TEXT NOT NULL DEFAULT '';
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -498,6 +506,15 @@ class SessionStore:
     def save_session(self, s: SessionEntry) -> None:
         self._db.execute(*_insert("sessions", _row(s), upsert=True))
 
+    def hold(self, s: SessionEntry, code: str, why: str, at: str) -> SessionEntry:
+        """What holds `s` now (`gates.Held`; empty: nothing), written only when it is not what its row says: a pass that finds the same
+        verdict again, same code and same why, writes nothing and keeps its date (`at` is when this wording began: a why that changes, as a spend or a
+        reading does, dates it anew). The entry as it is now."""
+        if (s.hold_code, s.hold_why) == (code, why):
+            return s
+        self._db.execute("UPDATE sessions SET hold_code=?, hold_why=?, hold_at=? WHERE id=?", (code, why, at, s.id))
+        return replace(s, hold_code=code, hold_why=why, hold_at=at)
+
     def listed(
         self,
         *,
@@ -569,7 +586,7 @@ class SessionStore:
             " r.result, r.missing, r.status, r.rate_limits, r.ended_at,"
             " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
             " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
-            " h.sender_kind, h.sender_ref"
+            " h.sender_kind, h.sender_ref, s.hold_code, s.hold_why, s.hold_at"
             " FROM sessions s LEFT JOIN runs r ON r.session_id = s.id AND r.n = (SELECT MAX(x.n) FROM runs x WHERE x.session_id = s.id)"
             " LEFT JOIN messages h ON h.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered')"
             " WHERE s.id IN (SELECT value FROM json_each(?))",
@@ -595,6 +612,9 @@ class SessionStore:
                 cut_at=(r[13] or "") if cut_by_quota(r[11] or "", r[12] or "", r[10] or "") else "",
                 said="" if r[10] else clipped_title(r[9] or "", SAID_MAX),
                 heard=party_key(Owner(r[16], r[17])) if r[16] else "",
+                held=r[18],
+                held_why=r[19],
+                held_at=r[20],
             )
             for r in rows
         ]

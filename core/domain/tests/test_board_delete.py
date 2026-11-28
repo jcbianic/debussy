@@ -3,8 +3,11 @@ with them, their sessions archived, never destroyed), then its file, then its ow
 board is refused, a board that is not there is not found. Board names no Card: the composition root hands it what they hold
 and how they go. Through `Boards`, on a World wired as `build` wires it."""
 
+from pathlib import Path
+
 import pytest
 
+from conftest import git
 from debussy.board import SetCapacity
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller, engine
@@ -121,3 +124,16 @@ def test_a_posts_board_is_refused_and_a_board_stewards_goes_with_its_board(world
     assert instance in ids
     world.boards.sync()
     assert requests not in [b.id for b in world.boards.list().boards]  # and the pass does not write them again
+
+
+def test_deleting_a_board_says_the_work_folders_it_kept_for_work_not_pushed(flux, tmp_path):
+    card = flux.cards.list(board="flux").cards[0].id
+    place = flux.with_servers(tmp_path / "sites").open(str(card), ["api"])
+    assert place is not None
+    work = Path(place.works[0])
+    (work / "a.py").write_text("one\n")
+    git(work, "init", "-q", "-b", "main")  # never pushed
+    git(work, "add", "."), git(work, "commit", "-qm", "work")
+    gone = flux.boards.delete("flux", DIRECTOR)
+    assert gone.kept == [str(work)] and (work / "a.py").is_file()
+    assert flux.boards.removal("other").kept == []

@@ -167,5 +167,25 @@ def test_capacity_holds_at_the_cap_and_not_below():
     assert g.admit(g.Facts(running=3, cap=4)) == g.Go()
 
 
+def test_a_held_verdict_says_its_code_and_its_reason():
+    for facts, code in (
+        (g.Facts(running=4, cap=4), "CAPACITY"),
+        (g.Facts(budget=1.0, spent=2.0), "BUDGET"),
+        (g.Facts(pace="le quota file trop vite"), "PACE"),
+    ):
+        v = g.admit(facts)
+        assert isinstance(v, g.Held)
+        assert (v.code, bool(v.why)) == (code, True)
+
+
+def test_the_gates_keep_their_order_when_several_object():
+    for facts, code in (
+        (g.Facts(running=4, cap=4, budget=1.0, spent=2.0, pace="vite"), "CAPACITY"),
+        (g.Facts(budget=1.0, spent=2.0, pace="vite"), "BUDGET"),
+    ):
+        v = g.admit(facts)
+        assert isinstance(v, g.Held) and v.code == code
+
+
 def test_hard_gates_come_before_soft_ones():
     assert isinstance(g.admit(g.Facts(paused=True, running=9, cap=1)), g.Refused)

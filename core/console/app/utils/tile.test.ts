@@ -120,6 +120,7 @@ test("a tile says what its card waits for besides the Director, by who the brick
   assert.equal(tileWait({ ...QUIET, waits_for: "job", waits_on: "415 « x », en cours" }, FR_TONGUE), "");   // the job's mark and the rail's list say it, no sentence does
   assert.equal(say(wait("running", "delegation", "rapport de reviewer (session relecture)"))!.text, "Attend le rapport de reviewer (session relecture)");
   assert.equal(say(wait("queued", "queue", "message à card-12, attend une place"))!.text, "Message à card-12, attend une place");
+  assert.equal(say(wait("queued", "queue", "4 sessions en cours sur 4 : en attente d'une place"))!.text, "4 sessions en cours sur 4 : en attente d'une place");   // the gate's reason, never « session X »
   assert.equal(say(wait("idle", "handler", "redéposer « Le cadrage » (antérieur aux réponses)"))!.text, "Son handler doit redéposer « Le cadrage » (antérieur aux réponses)");
   assert.equal(tileWait({ ...QUIET, waits_for: "stage", waits_on: "landing" }, FR_TONGUE), "Son stage steward l'a en charge");   // never the state's id
   assert.equal(tileWait({ ...QUIET, waits_for: "director", waits_on: "un verdict" }, FR_TONGUE), "");

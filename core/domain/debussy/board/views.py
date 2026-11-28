@@ -117,6 +117,7 @@ class Removal(View):
     board: str
     name: str
     cards: int
+    kept: list[str] = []  # the work folders left on the disk because their work is not pushed, by path
 
 
 class NewType(BaseModel):

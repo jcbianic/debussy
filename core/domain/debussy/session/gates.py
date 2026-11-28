@@ -74,6 +74,7 @@ def _pace(f: Facts) -> Held | None:
     return Held("PACE", f.pace) if f.pace else None
 
 
+CODES = ("CAPACITY", "BUDGET", "PACE")  # what a soft gate says it is, as a session keeps it (`Sessions` rows)
 HARD: tuple[Callable[[Facts], Refused | None], ...] = (_paused,)
 SOFT: tuple[Callable[[Facts], Held | None], ...] = (_capacity, _budget, _pace)
 

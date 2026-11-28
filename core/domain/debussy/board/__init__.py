@@ -190,7 +190,7 @@ def wire(
     assignments: Assignments,
     *,
     held: Callable[[str], int] = lambda id: 0,
-    purge: Callable[[str], int] = lambda id: 0,
+    purge: Callable[[str], Sequence[str]] = lambda id: (),
     served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
     entered: Callable[[str, str, str], int] = lambda board, state, since: 0,
     upstream: Upstream | None = None,

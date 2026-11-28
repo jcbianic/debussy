@@ -2,7 +2,9 @@
 removed); with it, the board goes with its cards; the Director's alone."""
 
 import json
+from pathlib import Path
 
+from conftest import git
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Start, Tell
@@ -27,7 +29,20 @@ def test_with_yes_the_board_goes_with_its_cards_and_it_is_said_in_words_or_json(
         "board": "beta",
         "name": "beta",
         "cards": 0,
+        "kept": [],
     }
+
+
+def test_a_work_folder_kept_for_work_not_pushed_is_named_in_the_output(world, cli, tmp_path):
+    world.add_board("alpha", "todo", "shipped")
+    card = world.cards.create(NewCard(title="Une carte", board="alpha"), DIRECTOR).id
+    place = world.with_servers(tmp_path / "sites").open(str(card), ["api"])
+    assert place is not None
+    work = Path(place.works[0])
+    (work / "a.py").write_text("one\n")
+    git(work, "init", "-q", "-b", "main"), git(work, "add", "."), git(work, "commit", "-qm", "work")
+    out = cli("board", "delete", "--id", "alpha", "--yes").output.strip().splitlines()
+    assert out == ["deleted board alpha: 1 card(s)", f"kept, work not pushed: {work}"]
 
 
 def test_refusals_have_their_exit_codes(world, cli):

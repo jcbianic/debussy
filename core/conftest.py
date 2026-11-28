@@ -463,7 +463,7 @@ class World:
             clones_at=self.folder.parent / "runtime" / "clones",
             groups=lambda: self.groups,
             held=lambda id: self.cards.held(id),
-            purge=lambda id: self.cards.purge(id),
+            purge=lambda id: self.cards.purge(id)[1],
             served=lambda id: self.served(id),
             entered=lambda board, state, since: self.cards.entered(board, state, since),
             clock=clock,

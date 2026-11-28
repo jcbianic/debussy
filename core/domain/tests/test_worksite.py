@@ -277,3 +277,151 @@ def test_a_leftover_temporary_of_a_clone_that_died_is_removed_before_the_next_on
     (leftover / "junk").write_text("x")
     assert read(at_an_atelier(tmp_path, {"acme/app": origin}), "at-12", "acme/app", tmp_path / "none").branch == "origin/work-7"
     assert not leftover.exists()
+
+
+def a_pushed_work(sites: Worksites, tmp_path: Path, key: str, repo: str = "api") -> Path:
+    """The work folder `repo` of owner `key`: a clone of a bare remote, on `work-1` pushed, so that its upstream is its own head."""
+    bare = tmp_path / f"remote-{key}-{repo}.git"
+    bare.mkdir()
+    git(bare, "init", "-q", "--bare", "-b", "main")
+    seed = tmp_path / f"seed-{key}-{repo}"
+    seed.mkdir()
+    git(seed, "init", "-q", "-b", "main")
+    (seed / "a.py").write_text("one\n")
+    git(seed, "add", "."), git(seed, "commit", "-qm", "base"), git(seed, "push", "-q", str(bare), "main")
+    place = sites.open(key, [repo])
+    assert place is not None
+    work = Path(place.works[0])
+    work.rmdir()
+    git(tmp_path, "clone", "-q", str(bare), str(work))
+    git(work, "checkout", "-q", "-b", "work-1")
+    git(work, "push", "-q", "-u", "origin", "work-1")
+    return work
+
+
+def test_a_folder_whose_work_is_all_pushed_goes(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    a_pushed_work(sites, tmp_path, "12")
+    assert sites.clear("12") == [] and not (tmp_path / "sites" / "12").exists()
+
+
+def test_a_folder_with_commits_not_pushed_is_kept_and_named(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    for n in "12":
+        (work / f"f{n}.py").write_text(n)
+        git(work, "add", "."), git(work, "commit", "-qm", f"work {n}")
+    assert sites.clear("12") == [str(work)] and (work / "f2.py").read_text() == "2"
+
+
+def test_a_folder_with_a_modified_file_is_kept(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    (work / "a.py").write_text("changed\n")
+    assert sites.clear("12") == [str(work)] and (work / "a.py").read_text() == "changed\n"
+
+
+def test_a_folder_on_a_branch_never_pushed_is_kept(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    git(work, "checkout", "-q", "-b", "other")
+    assert sites.clear("12") == [str(work)] and work.is_dir()
+
+
+def test_a_commit_of_another_local_branch_never_pushed_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    git(work, "checkout", "-q", "-b", "feature")
+    (work / "f.py").write_text("f")
+    git(work, "add", "."), git(work, "commit", "-qm", "feature work")
+    git(work, "checkout", "-q", "work-1")  # back on the pushed branch: HEAD is clean and pushed
+    assert sites.clear("12") == [str(work)] and work.is_dir()
+
+
+def test_a_linked_worktree_with_a_commit_not_pushed_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    nested = work / ".worktrees" / "nested"
+    git(work, "worktree", "add", "-q", str(nested), "-b", "nested")
+    (nested / "n.py").write_text("n")
+    git(nested, "add", "."), git(nested, "commit", "-qm", "nested work")
+    assert sites.clear("12") == [str(work)] and (nested / "n.py").is_file()
+
+
+def test_a_linked_worktree_detached_on_a_commit_no_remote_has_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    nested = work / ".worktrees" / "nested"
+    git(work, "worktree", "add", "-q", "--detach", str(nested), "work-1")
+    (nested / "n.py").write_text("n")
+    git(nested, "add", "."), git(nested, "commit", "-qm", "detached work")  # on no branch: only the worktree's HEAD holds it
+    assert sites.clear("12") == [str(work)] and (nested / "n.py").is_file()
+
+
+def test_a_linked_worktree_with_a_modified_file_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    nested = work / ".worktrees" / "nested"
+    git(work, "worktree", "add", "-q", str(nested), "work-1", "--detach")
+    (nested / "a.py").write_text("changed\n")
+    assert sites.clear("12") == [str(work)] and (nested / "a.py").read_text() == "changed\n"
+
+
+def test_a_stash_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    (work / "a.py").write_text("changed\n")
+    git(work, "stash", "-q")
+    assert sites.clear("12") == [str(work)] and work.is_dir()
+
+
+def test_a_linked_worktree_all_pushed_lets_the_folder_go(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    (work / ".git" / "info").mkdir(exist_ok=True)
+    (work / ".git" / "info" / "exclude").write_text(".worktrees/\n")  # the clone ignores them, whatever the machine's own ignore
+    git(work, "worktree", "add", "-q", str(work / ".worktrees" / "nested"), "work-1", "--detach")
+    assert sites.clear("12") == [] and not (tmp_path / "sites" / "12").exists()
+
+
+def test_a_nested_worktree_the_clone_does_not_ignore_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    git(work, "config", "core.excludesFile", "/dev/null")
+    git(work, "worktree", "add", "-q", str(work / ".worktrees" / "nested"), "work-1", "--detach")
+    assert sites.clear("12") == [str(work)] and work.is_dir()  # `?? .worktrees/` is a file modified: safe, the folder stays
+
+
+def test_git_that_does_not_answer_keeps_the_folder(tmp_path, monkeypatch):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    (tmp_path / "empty").mkdir()
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    assert sites.clear("12") == [str(work)] and (work / ".git").is_dir()
+
+
+def test_a_repository_with_no_commit_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    place = sites.open("12", ["api"])
+    assert place is not None
+    work = Path(place.works[0])
+    git(work, "init", "-q", "-b", "main")
+    (work / "a.py").write_text("never committed\n")
+    assert sites.clear("12") == [str(work)] and (work / "a.py").exists()
+
+
+def test_a_folder_that_holds_no_git_goes(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    place = sites.open("12", ["api"])
+    assert place is not None
+    (Path(place.works[0]) / "x.txt").write_text("x")
+    assert sites.clear("12") == [] and not Path(place.home).exists()
+
+
+def test_what_is_kept_is_all_that_stays_of_the_owner_s_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    kept = a_pushed_work(sites, tmp_path, "12", "api")
+    (kept / "a.py").write_text("changed\n")
+    clean = a_pushed_work(sites, tmp_path, "12", "web")
+    assert sites.clear("12") == [str(kept)] and kept.is_dir() and not clean.exists()
+    assert Worksites(None).clear("12") == []

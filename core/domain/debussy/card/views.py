@@ -688,6 +688,9 @@ class CardActivity(View):
     kept_by: str = ""  # the steward that holds the card now (its assignment's name): the stage steward of `handed`, or the task steward its stop under way was told to (card 56); empty: none
     waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`, `stage`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
+    waits_at: str = (
+        ""  # since when it waits for it, when that has a stamp of its own (the gate that holds its handler); empty: dated by `since`
+    )
     handler: str = ""
     handler_name: str = ""
     handler_agent: str = ""  # the agent that plays it (its id, as the board's team says it); empty: none

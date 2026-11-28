@@ -304,7 +304,9 @@ class Sessions:
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         for s in waiting:
             with self._lock:  # the gates read no session: once closed (the cap reached), no word is worth reading for those after
-                if not isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go):
+                verdict = gates.admit(self._facts(paused, pace, budget))
+                s = self._keep_hold(s, verdict)
+                if not isinstance(verdict, gates.Go):
                     continue
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
             if r is not None and r.paused:
@@ -323,6 +325,15 @@ class Sessions:
             if launching is not None and self._launch(launching):
                 delivered += 1
         return Swept(settled=settled, delivered=delivered)
+
+    def _keep_hold(self, s: SessionEntry, verdict: gates.Verdict) -> SessionEntry:
+        """Inside the lock: what holds `s` says its row, written when it changes (a gate that lets it go, or none of the soft ones: nothing
+        holds it). A pass that finds the same verdict writes nothing, and opens no transaction."""
+        code, why = (verdict.code, verdict.why) if isinstance(verdict, gates.Held) else ("", "")
+        if (s.hold_code, s.hold_why) != (code, why):
+            with self._store.transaction():
+                return self._store.hold(s, code, why, self._clock() if code else "")  # dated when it is written, by the clock
+        return s
 
     def _rearm(self, s: SessionEntry) -> bool:
         """Inside a transaction: the note of a resumption told to `s`, whose latest run the quota cut, so that it waits no more and
@@ -798,6 +809,8 @@ class Sessions:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
         if isinstance(verdict, gates.Held):
+            if verdict.code in gates.CODES:  # the soft gates; a word of its owner (ASIDE, RELIEF) is not one
+                self._store.hold(s, verdict.code, verdict.why, at)  # why it waits, for a brick above that shows it
             self._act("tell", caller, s.id, at=at)
             return Told(outcome="held", session=s.id, name=s.name, why=verdict.why), None
         launching = self._prepare(s, caller, terms)
@@ -934,6 +947,7 @@ class Sessions:
             self._store.keep_instructions(d.digest(given), kit.persona, kit.instructions)
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
+        self._store.hold(self._need(s.id), "", "", "")  # it runs: nothing holds it any more
         self._refresh(s.id)
         if launched and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
             self._act("launch", caller, s.id, run.id, detail=f"pas d'id natif du harnais {s.harness} : session neuve de ce harnais", at=at)

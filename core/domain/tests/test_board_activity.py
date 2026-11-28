@@ -338,6 +338,21 @@ def test_a_card_in_line_waits_for_the_queue_and_names_its_session(rules):
     assert (d.waits_for, d.waits_on) == ("queue", "session card-7")
 
 
+def test_a_card_in_line_whose_message_waits_with_no_gate_known_says_the_message_and_not_its_session(rules):
+    """A message that waits for a relief or an owner put aside has no gate written: the queue's own words for it (the wait's fallback)
+    are what the card says, even when it also has a turn (before card 227 it said `session card-7`)."""
+    held = Works(handled=True, turn=2, waits=(MESSAGE,))
+    d = rules.cards.doing(CALM, [], [], held, at=AT, entered=ENTERED, now=NOW, session="card-7")
+    assert (d.waits_for, d.waits_on, d.waits_at) == ("queue", MESSAGE.what, SENT)
+
+
+def test_a_card_in_line_that_knows_its_gate_names_the_gate_and_not_its_session(rules):
+    why = "4 sessions en cours sur 4 : en attente d'une place"
+    held = Works(handled=True, turn=2, waits=(Wait("queue", why, "2026-11-09T10:20:00Z"),))
+    d = rules.cards.doing(CALM, [], [], held, at=AT, entered=ENTERED, now=NOW, session="card-7")
+    assert (d.waits_for, d.waits_on, d.waits_at) == ("queue", why, "2026-11-09T10:20:00Z")
+
+
 def test_a_card_whose_decision_is_green_waits_for_its_handler_to_deposit_what_the_next_state_asks(world):
     cards = _rules(world, SHIPPING).cards
     # the demo was deposited (3) and « Validation » taken green after it (5): only the pull request lacks

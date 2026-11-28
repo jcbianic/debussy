@@ -195,7 +195,7 @@ class Boards:
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
         held: Callable[[str], int] = lambda id: 0,
-        purge: Callable[[str], int] = lambda id: 0,
+        purge: Callable[[str], Sequence[str]] = lambda id: (),
         served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
         entered: Callable[[str, str, str], int] = lambda board, state, since: 0,
         clock: Callable[[], str] = now,
@@ -823,7 +823,7 @@ class Boards:
     def delete(self, key: str, caller: Caller = DIRECTOR) -> Removal:
         """The board deleted, with its cards, their journals, deposits and files, its file and its own rows: the Director's
         act, and not undone. The sessions of its steward, its authors and its cards are stopped if they run and archived, never destroyed;
-        one that cannot be stopped refuses before its own cards go. A post's board (the Instance Steward's, a Board Steward's of a board
+        one that cannot be stopped refuses before its own cards go. A card's work folder whose work is not pushed stays on the disk, and `kept` names it. A post's board (the Instance Steward's, a Board Steward's of a board
         that is there) is the core's, refused unless the instance has an own board, which holds the requests of its posts (ADR 0101); the requests of the board's own Board Steward go with it. The file goes after the work and before the board's rows, so that a failure at any step
         is repaired by asking again, and the pass never registers a board that is going."""
         if caller.kind == "session":
@@ -836,7 +836,7 @@ class Boards:
                 raise refused("POSTE", f"le board {b.id} est celui d'un poste : il ne se supprime pas, il tient les requêtes de son poste")
         gone = self.removal(b.id)
         self._agents.retire([f"board:{b.id}"], caller, f"le board {b.id} est supprimé")
-        self._purge(b.id)
+        kept = list(self._purge(b.id))
         files.delete(b.id)
         with self._lock, self._store.transaction():
             self._journals.purge([f"board:{b.id}"])
@@ -845,12 +845,12 @@ class Boards:
             requests = [x.id for x in self._store.listed() if poste.addressee_of(x.definition) == ("steward", b.id)]
         for id in requests:  # its Board Steward's requests, the boards whose `for` names it, have no board to be made of: they go with it
             self._agents.retire([f"board:{id}"], caller, f"le board {b.id} est supprimé")
-            self._purge(id)
+            kept += self._purge(id)
             files.delete(id)
             with self._lock, self._store.transaction():
                 self._journals.purge([f"board:{id}"])
                 self._store.purge(id)
-        return gone
+        return gone.model_copy(update={"kept": kept})
 
     def queue_share(self, key: str) -> int:
         """How many of the board's jobs the queue lets run at once; 0: none. What `build.py` hands the queue."""
