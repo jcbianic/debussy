@@ -382,6 +382,7 @@
       "sourcesNote": "Plugging in a source gives agents nothing: the skills wanted are pulled from it, pinned to their version in library.toml (to commit), then installed on an agent. “Check” reads the sources again and tells their updates.",
       "updatesNote": "Nothing applies by itself: an mission under way keeps its version, the next ones get the new one.",
       "upgradeAll": "Update the skill | Update all {n} skills",
+      "upgradeThese": "Update this skill | Update these {n} skills",
       "updatesAvatars": "Avatars changed in their source: compare the two images, then replace yours or keep it.",
       "seeChange": "See the change",
       "upToDate": "Everything is up to date. “Check” reads the sources again.",

@@ -51,3 +51,16 @@ test("a persona changed in its source says from which to which version; replace 
   (find("[data-test=persona-keep]") as HTMLButtonElement).click();
   assert.deepEqual([emitted.replacePersona, emitted.keepPersona], [[["farrenc"]], [["farrenc"]]]);
 });
+
+test("filtered by a source, the button says « these n » and sends the names shown, never none, which the server takes for all", async () => {
+  const two = [...skills, { ...skills[0]!, name: "review" }];
+  const { find, emitted, set } = await mount(LibraryUpdates, { skills: two, avatars: [], agents, filtered: true });
+  assert.match(find("[data-test=skills-upgrade-all]")!.textContent!, /Mettre à jour ces 2 skills/);
+  (find("[data-test=skills-upgrade-all]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.upgrade, [[["tdd", "review"]]]);
+  await set({ skills, filtered: true });
+  assert.match(find("[data-test=skills-upgrade-all]")!.textContent!, /Mettre à jour ce skill/);
+  await set({ skills: two, filtered: false });
+  (find("[data-test=skills-upgrade-all]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.upgrade.at(-1), [[]], "unfiltered: all of them, as before");
+});
