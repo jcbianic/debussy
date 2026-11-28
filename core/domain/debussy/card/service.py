@@ -260,9 +260,9 @@ class _Reach:
 @dataclass(frozen=True)
 class _ActivityRead:
     """What the cards read are doing (`Cards._read_activity`), the one reading of activity: their activity, the facts, the weighed lines
-    and the decisions that wait that it was made from, when each last said where it is, and the board's lines of state, always whole.
-    `turns`, the board's capacity held against its whole line, is read only when asked (`whole`): none otherwise, so that no partial
-    count leaves."""
+    and the decisions that wait that it was made from, when each last said where it is, and the board's lines of state.
+    `turns`, the board's capacity held against its whole line, and `lines` are read for the board's header only when asked (`whole`): none
+    otherwise, so that no partial count leaves."""
 
     activity: dict[int, CardActivity]
     facts: dict[int, Facts]
@@ -270,7 +270,7 @@ class _ActivityRead:
     awaited: dict[int, builtins.list[DecisionView]]
     asked: dict[int, builtins.list[WaitingView]]
     spoke: dict[int, str]
-    lines: dict[str, d.StateLine]
+    lines: dict[str, d.StateLine] | None
     turns: d.Turns | None
 
 
@@ -2285,7 +2285,7 @@ class Cards:
         everyone = None if query or only is not None else [c for c in found if c.state not in ended]  # the board's line, when none is cut
         read = self._read_activity(board, cycles, [*found, *drawn.beyond], whole=True, population=everyone)  # once, a split drawn or not
         placed, facts, turns, lines = self._placed(board, cycles, found, read, receipts), read.facts, read.turns, read.lines
-        assert turns is not None  # asked whole
+        assert turns is not None and lines is not None  # asked whole
         splits, together, mothers = self._drawn_splits(cycles, drawn, read, facts)
         at: dict[str, list[PlacedCard]] = {}
         for c in found:
@@ -2295,7 +2295,7 @@ class Cards:
             cards.sort(key=partial(_ranked, cycles.cards.sort(state)))
         grouped_at = Counter(state for state, _ in together.values())
         parents = sorted({p for _, p in together.values()} | set(mothers))
-        read = {c.id for c in found}
+        shown_ids = {c.id for c in found}
         states = {s.id: s for s in cycles.cards.states}
         columns = [
             CardColumn(
@@ -2316,7 +2316,7 @@ class Cards:
                     for s in col.states
                 ],
                 count=sum(totals[s] if s in totals else len(at.get(s, [])) + grouped_at[s] for s in col.states)
-                + sum(1 for m, s in mothers.items() if m in read and s in col.states),
+                + sum(1 for m, s in mothers.items() if m in shown_ids and s in col.states),
                 groups=_groups(col.states, parents, together, mothers, placed),
             )
             for col in cycles.columns
@@ -2468,7 +2468,7 @@ class Cards:
             )
             for c in cards
         }
-        return _ActivityRead(doing, facts, weighed, awaited, asked, spoke, lines, turns if whole else None)
+        return _ActivityRead(doing, facts, weighed, awaited, asked, spoke, lines if whole else None, turns if whole else None)
 
     def _line(
         self,
@@ -2479,7 +2479,7 @@ class Cards:
         reach: Mapping[str, Any],
         aside: Mapping[int, tuple[str, str]],
         whole: bool,
-    ) -> tuple[d.Turns | None, dict[str, d.StateLine], dict[int, int], dict[int, bool]]:
+    ) -> tuple[d.Turns | None, dict[str, d.StateLine] | None, dict[int, int], dict[int, bool]]:
         """The board's turns and the lines of its states, counted on its `population`, and where each of `cards` stands in them: its rank
         (the board's queue, else its state's line) and whether its state's pause holds it. `reach` has the work of `cards`; the rest of
         the population is read, once, only when `whole` or when a card waits a place and the board limits or halts them."""
@@ -2499,17 +2499,17 @@ class Cards:
                 reach = {**reach, **self._agents.reach([d.owner(c.id) for c in rest], MAX_DELEGATION_DEPTH)}
                 group = list(population)
             turns = counted(group, reach, capacity, halted)
+        turn = {c.id: turns.rank(c.id) for c in cards if c.id in live}
+        paused: dict[int, bool] = {}
+        if not whole and all(turn.values()):  # each waits for the board's place: no line of a state to read
+            return turns, None, turn, paused
         capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
         resumed = self._pass.resumptions([c for c in population if c.state in capacities or c.state in pauses])
         lines = self._pass.lines(capacities, pauses, population, aside, resumed)
-        turn: dict[int, int] = {}
-        paused: dict[int, bool] = {}
         for c in cards:
-            if c.id not in live:
-                continue
-            at = lines.get(c.state) if c.id not in aside else None
-            turn[c.id] = turns.rank(c.id) or (at.rank(c.id) if at else 0)
-            paused[c.id] = not turns.rank(c.id) and at is not None and at.paused and bool(at.rank(c.id))
+            if c.id in live and not turn[c.id] and c.id not in aside and c.state in lines:
+                turn[c.id] = lines[c.state].rank(c.id)
+                paused[c.id] = lines[c.state].paused and bool(turn[c.id])
         return turns, lines, turn, paused
 
     def _placed(
