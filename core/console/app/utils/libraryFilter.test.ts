@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Tongue } from "./format.ts";
-import { libraryFilterOf, libraryFrom, libraryFilterQuery, librarySourceOptions, tabCounts, tallyAdd, tallyBy, tallyTotal } from "./libraryFilter.ts";
+import { libraryFilterOf, libraryFrom, libraryLink, libraryFilterQuery, librarySourceOptions, tabCounts, tallyAdd, tallyBy, tallyTotal } from "./libraryFilter.ts";
 
 test("a tally counts what a view holds, by source", () => {
   const held = [{ source: "acme/s" }, { source: "acme/s" }, { source: "acme/t" }];
@@ -54,4 +54,9 @@ test("an item is from the source chosen, or from any when none is", () => {
   assert.equal(libraryFrom("acme/s", { source: "acme/s" }), true);
   assert.equal(libraryFrom("acme/t", { source: "acme/s" }), false);
   assert.equal(libraryFrom("", { source: "acme/s" }), false);
+});
+
+test("the link of a tab carries the source chosen, and none when none is", () => {
+  assert.equal(libraryLink("/library/boards", { source: "acme/s" }), "/library/boards?source=acme%2Fs");
+  assert.equal(libraryLink("/library/boards", { source: "" }), "/library/boards");
 });

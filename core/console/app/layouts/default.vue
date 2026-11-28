@@ -43,8 +43,9 @@ const onHome = () => route.path === "/";
 const onObservability = () => route.path.startsWith("/observability");
 // The Library's eight lists are read here, once on each arrival on one of its views (the route's meta, never its path or its query), so that a tab's click reads nothing; each layer reads its own, the tabs wear their counts, and a page that acted tells `changed`.
 const onLibrary = () => !!route.meta.library;
-const libraryReads = [useAgentLibrary(onLibrary), useBoardLibraryTally(onLibrary), useInstanceSkinsTally(onLibrary)];
-provideLibraryBar({ tallies: Object.assign({}, ...libraryReads.map((r) => r.tallies)), changed: () => Promise.all(libraryReads.map((r) => r.refresh())) });
+const agentLibrary = useAgentLibrary(onLibrary);
+const libraryReads = [agentLibrary, useBoardLibraryTally(onLibrary), useInstanceSkinsTally(onLibrary)];
+provideLibraryBar({ tallies: Object.assign({}, ...libraryReads.map((r) => r.tallies)), sources: () => agentLibrary.sources.value?.map((s) => s.source), changed: () => Promise.all(libraryReads.map((r) => r.refresh())) });   // the sources plugged, as the selector of the bar and the address's `?source=` know them
 provideObservabilityCounts({ [tk("session.title")]: useSessionRunning(), [tk("card.title")]: useCardCount(onObservability), [tk("agent.assignments")]: useAssignmentCount(onObservability), [tk("queue.title")]: useQueueRunning(onObservability) });   // the badges of the Observabilité tabs, whichever tab is shown
 provideOwners({ card: cardOwner, board: boardOwner });   // how a mission shows whom it works for: the agent layer names no brick, the layout gives it theirs
 const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
