@@ -228,7 +228,7 @@ def test_what_waits_for_the_director_is_what_awaiting_lists_and_counts_on_every_
 def test_what_waits_and_what_awaits_the_director_place_the_live_cards_alone(world, monkeypatch):
     """A board's ended cards never wait (their activity is `done`): `waiting` and `awaiting` place none of them, the board's own
     reading (`on_board`) every one; a board's page reads all three on each tick, and its ended cards only grow."""
-    from debussy.card import Cards
+    from debussy.card import journal
 
     world.define("wait", WAIT)
     world.paused = True
@@ -236,13 +236,13 @@ def test_what_waits_and_what_awaits_the_director_place_the_live_cards_alone(worl
     for _ in range(3):
         world.cards.set_state(str(new(world)), "done")
     placed: list[int] = []
-    activity = Cards._activity
+    activity = journal.activity
 
     def counted(c, *args, **kwargs):
         placed.append(c.id)
         return activity(c, *args, **kwargs)
 
-    monkeypatch.setattr(Cards, "_activity", staticmethod(counted))
+    monkeypatch.setattr(journal, "activity", counted)
     assert [x.card for x in world.cards.waiting("wait").cards] == [live]
     world.cards.awaiting("wait")
     assert placed == [live, live]

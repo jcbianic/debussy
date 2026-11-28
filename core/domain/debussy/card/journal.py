@@ -27,6 +27,8 @@ the instance's (every card's line). Lines always come in the journal's order.
     awaiting(found, lines, held, words, names, now) / waited(lines, words)   what it awaits since when; how long the Director took
     waiting(found, lines, names)                   the lines that wait for an answer, each with what it says
     unanswered(lines, held, deposits)              the current questionnaires that still have a question with no answer (ADR 0025, D3)
+    activity(card, read, cycles, now)              what a card is doing now (ADR 0023), its board's cycles weighing what `ActivityFacts`
+                                                   gathers (card 234: pure, handed what `Cards._read_activity` read)
     read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
                                                    a declared kind's label
     lines(lines, cards, names, words, held)        the same, in the module Journal's form (`Line`, ADR 0070): its role, weight and tone,
@@ -41,6 +43,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from statistics import median
@@ -56,21 +59,43 @@ from debussy.artifact import (
     NodeState,
     Version,
     Zone,
+    address,
     applicable,
     proofs,
     shelves,
 )
 from debussy.card import boxes
 from debussy.card import measure as ms
-from debussy.card.model import ANCHOR_MAX, CardEntry, Choice, EntryKind, Reply, brief_files, file_refs, number, owner
+from debussy.card import timeline as tl
+from debussy.card.model import (
+    ANCHOR_MAX,
+    CardEntry,
+    Choice,
+    EntryKind,
+    Job,
+    Lent,
+    Reply,
+    agents_at_work,
+    brief_files,
+    clipped,
+    file_refs,
+    in_order,
+    number,
+    owner,
+    stop_told,
+)
 from debussy.card.views import (
+    AgentAtWork,
     ArtifactGroup,
     ArtifactsOfType,
     AwaitedView,
+    CardActivity,
+    CardJob,
     CourseDecision,
     CourseStage,
     CourseStep,
     DecisionTaken,
+    DepositCount,
     DiffComment,
     JournalLine,
     MeasureFigure,
@@ -82,7 +107,20 @@ from debussy.card.views import (
     Visit,
     WaitingLine,
 )
-from debussy.cycle import ArtifactTypeView, ColumnView, DecisionShape, DecisionView, Facts, Line, StageShape, WaitingView, fold
+from debussy.cycle import (
+    ArtifactTypeView,
+    ColumnView,
+    Cycles,
+    DecisionShape,
+    DecisionView,
+    Facts,
+    Line,
+    StageShape,
+    WaitingView,
+    Works,
+    fold,
+)
+from debussy.cycle import Wait as CycleWait
 from debussy.git import FilePatch, locate
 from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
 from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
@@ -1147,3 +1185,143 @@ def _seconds(start: str, end: str) -> int:
         return max(0, int(clock.seconds(start, end)))
     except ValueError:
         return 0
+
+
+@dataclass(frozen=True, kw_only=True)
+class ActivityFacts:
+    """What `Cards._read_activity` gathers for one card, a record and no interface: `journal` holds at least its deposits, decisions and the
+    lines that wait, `held` what its deposits hold, `facts` are read from them, `awaited` and `asked` what the board says it awaits and
+    is asked (kept, `_placed` shows them too), `said` its last progress. `owned`, `handler`, `below`: its sessions, the one that handles it, the
+    sessions of the delegations under its assignments (in no session's tree: they count as work); `agent`, `agent_names`: the handler's agent
+    and what a person reads of each agent at work; `jobs` its live jobs; `cost` its one figure; `missed` the figures judged over their
+    target. `turn` its rank in the line, `queued_paused` whether its state's pause holds it, `aside` since when and why the Director put it
+    aside (ADR 0059). `spoke` when it last said where it is (ADR 0046); `kept`, `told`: the task steward that keeps it and the key of what
+    it was last told for the watch; `stage` the stage steward that has it in hand."""
+
+    journal: Sequence[Entry]
+    held: Mapping[int, Artifact]
+    facts: Facts
+    awaited: Sequence[DecisionView] = ()
+    asked: Sequence[WaitingView] = ()
+    said: Entry | None = None
+    owned: Sequence[Lent] = ()
+    handler: Lent | None = None
+    below: Sequence[Lent] = ()
+    agent: str = ""
+    agent_names: Mapping[str, str] = field(default_factory=dict)
+    jobs: Sequence[Job] = ()
+    cost: float = 0.0
+    missed: Sequence[str] = ()
+    turn: int = 0
+    queued_paused: bool = False
+    aside: tuple[str, str] | None = None
+    spoke: str = ""
+    kept: str = ""
+    told: tuple[str, ...] | None = None
+    stage: str = ""
+
+
+def _waits(read: ActivityFacts) -> list[CycleWait]:
+    """What a card waits for besides its handler's word: the delegations under it (reports, messages in line), its live jobs, and the
+    message its handler waits a place for."""
+    below, handler = read.below, read.handler
+    waits = [
+        CycleWait("delegation", f"rapport de {s.role} (session {s.name})", s.started_at, going=True)
+        if s.status in ("starting", "running") or s.tree_active
+        else CycleWait("queue", s.held_why or f"message à {s.name}, attend une place", s.held_at or s.pending_since or s.started_at)
+        for s in below
+        if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
+    ]
+    waits += [
+        CycleWait("job", f"{x.id} « {clipped(x.command)} », en cours", x.since, going=True)
+        if x.running
+        else CycleWait("job", f"{x.id} « {clipped(x.command)} », en file n° {x.place}", x.since)
+        for x in read.jobs
+    ]
+    if handler is not None and handler.pending and handler.status not in ("starting", "running"):
+        waits.append(
+            CycleWait("queue", handler.held_why or f"message à {handler.name}, attend une place", handler.held_at or handler.pending_since)
+        )
+    return waits
+
+
+def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str) -> CardActivity:
+    """What the card is doing now (ADR 0023): what is its own (its type's handler, its sessions and their trees, its journal's stamps, its
+    progress) given to its board's `cycles`, which weigh it (`cycles.cards.doing`: its end states, what it awaits from the Director, how the
+    board weighs its activity); None: on no board. `read.kept`, `read.told`: `kept_by` says who keeps the stop under way, once told."""
+    handler, type = read.handler, None
+    if cycles is not None:
+        type = cycles.cards.type_of(read.facts)
+    played = [*read.owned, *read.below]
+    active = sum(s.status in ("starting", "running") for s in played) + sum(s.tree_active for s in played)
+    sub_waiting = sum(s.tree_pending for s in played) + sum(s.pending > 0 for s in read.below)  # sub-sessions with a message waiting
+    held_links = {n for n, a in read.held.items() if a.deposit.url}
+    counts = Counter(e.data["type"] for e in read.journal if e.kind == "artifact" and e.id not in held_links)
+    counts.update(
+        t for t, _ in {(a.deposit.type, address(a.deposit.url)) for a in read.held.values() if a.deposit.url}
+    )  # a link: an address
+    waiting = handler is not None and handler.status not in ("starting", "running") and handler.pending > 0
+    works = Works(
+        handled=type is not None and type.handler is not None,
+        handler_status="held" if waiting else handler.status if handler is not None else "",  # a message waits for a place
+        started_at=handler.started_at if handler is not None else "",
+        ended_at=(handler.ended_at or "") if handler is not None else "",
+        active=active,
+        sub_waiting=sub_waiting,
+        turn=read.turn,
+        paused=read.aside[0] if read.aside else "",
+        waits=tuple(_waits(read)),
+        handed=bool(read.stage),
+    )
+    opened = unanswered(read.journal, read.held, read.facts.deposits.values()) if cycles is not None and c.archived_at is None else []
+    doing = (cycles if cycles is not None else Cycles.none()).cards.doing(
+        read.facts,
+        read.awaited,
+        read.asked,
+        works,
+        at={e.id: e.at for e in read.journal if e.id is not None},
+        entered=c.state_at or c.created_at,
+        now=now,
+        spoke=read.spoke,
+        opened=opened,
+        session=handler.name if handler is not None else f"card-{c.id}",
+    )
+    kept = read.kept if doing.stalled and stop_told(read.told, doing.since) else ""
+    return CardActivity(
+        word=doing.word,
+        since=doing.since,
+        late=doing.late,
+        stalled=doing.stalled,
+        kept_by=read.stage if doing.word == "handed" else kept,
+        waits_for=doing.waits_for,
+        waits_on=doing.waits_on,
+        waits_at=doing.waits_at,
+        handler=handler.id if handler is not None else "",
+        handler_name=handler.label if handler is not None else "",
+        handler_agent=read.agent if handler is not None else "",
+        active=active,
+        at_work=[AgentAtWork(agent=a, agent_name=read.agent_names.get(a, a), session=i) for a, i in agents_at_work(played, read.agent)],
+        cost_usd=round(read.cost, 6),
+        deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
+        progress=read.said.text if read.said is not None else "",
+        progress_at=read.said.at if read.said is not None else "",
+        turn=read.turn,
+        paused=read.queued_paused,
+        paused_since=read.aside[0] if read.aside else "",
+        paused_reason=read.aside[1] if read.aside else "",
+        failure=handler.failure if handler is not None and doing.word == "failed" else "",
+        quota_cut_at=handler.cut_at if handler is not None else "",
+        missed=list(read.missed),  # type: ignore[arg-type]
+        jobs=[
+            CardJob(
+                id=x.id,
+                command=clipped(x.command),
+                running=x.running,
+                place=x.place,
+                requested_at=x.requested,
+                started_at=x.started,
+                long_at=clock.shifted(x.requested, tl.LONG_WAIT_S),
+            )
+            for x in in_order(read.jobs)
+        ],
+    )

@@ -5,7 +5,8 @@ import pytest
 
 from conftest import World
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.board import SetCapacity
+from debussy.card import NewCard, Split, SubCard
 from debussy.kernel.caller import DIRECTOR
 
 BOARD = """
@@ -89,3 +90,44 @@ def test_the_reads_of_the_board_s_stats_depend_on_neither_the_missions_nor_the_s
         delegate(world, card, depth=3, n=1)
     many = len(queries(world, lambda: world.cards.stats("col")))
     assert many == few
+
+
+# Counted on `next` before card 234 (the same fixtures, `queries`): the board 43 whole, 38 by search, 53 by agent; a card's page 73 when its
+# handler works, 46 when it waits. A reach is what one `Assignments.reach` costs, measured here.
+BOARD_WHOLE, BOARD_BY_SEARCH, BOARD_BY_AGENT, PAGE_AT_WORK, PAGE_IN_LINE = 43, 38, 53, 73, 46
+RE_READ = 3  # what the page reads of a card's own journal twice: the weighed lines, its deposits and where it says it is
+LISTING = 1  # the board's line, listed once more under a filter
+
+
+def one_reach(world, card: int) -> int:
+    return len(queries(world, lambda: world.assignments.reach([f"card:{card}"], 8)))
+
+
+@pytest.mark.parametrize("n", [1, 10])
+def test_the_reads_of_the_board_whole_are_a_constant_no_higher_than_before_card_234(world, n):
+    for i in range(n):
+        world.cards.create(NewCard(title=f"Carte {i}", board="col"))
+    assert len(queries(world, lambda: world.cards.on_board("col"))) <= BOARD_WHOLE
+
+
+def test_a_filtered_board_reads_the_whole_line_for_the_price_of_one_reach_even_with_a_split_drawn(world):
+    world.boards.set_capacity("col", SetCapacity(value=1))
+    for i in range(4):
+        world.cards.create(NewCard(title=f"Carte {i}", board="col"))
+    reach = one_reach(world, 1)  # the work of one card, read from the line: a constant, whatever the cards
+    assert len(queries(world, lambda: world.cards.on_board("col", query="Carte 3"))) <= BOARD_BY_SEARCH + reach + LISTING
+    assert len(queries(world, lambda: world.cards.on_board("col", agent="card-handler"))) <= BOARD_BY_AGENT + reach + LISTING
+    plain = len(queries(world, lambda: world.cards.on_board("col")))
+    world.cards.split("1", Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))
+    with_split = len(queries(world, lambda: world.cards.on_board("col")))
+    assert with_split - plain <= one_reach(world, 1)  # a split drawn reads nothing the line does not
+    assert len(queries(world, lambda: world.cards.on_board("col", query="Deux"))) <= with_split + reach + LISTING
+
+
+def test_the_page_of_a_card_reads_one_reach_more_than_before_card_234(world):
+    world.boards.set_capacity("col", SetCapacity(value=1))
+    working = world.cards.create(NewCard(title="Au travail", board="col")).id
+    waiting = world.cards.create(NewCard(title="En file", board="col")).id
+    reach = one_reach(world, working)
+    assert len(queries(world, lambda: world.cards.get(str(working)))) <= PAGE_AT_WORK + reach + RE_READ
+    assert len(queries(world, lambda: world.cards.get(str(waiting)))) <= PAGE_IN_LINE + reach + RE_READ
