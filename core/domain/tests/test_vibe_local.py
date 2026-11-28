@@ -143,9 +143,7 @@ def test_the_profile_is_kept_by_what_it_holds(tmp_path):
 
 
 def test_the_context_file_of_the_repository_is_added_to_the_instructions_since_vibe_reads_no_claude_md(tmp_path):
-    ctx = tmp_path / "ctx.md"
-    ctx.write_text("# Le dépôt\nRègles.")
-    p = profile(tmp_path, words(tmp_path, Kit(agent="a", instructions="Tu es A.", isolated=True, context_file=str(ctx))))
+    p = profile(tmp_path, words(tmp_path, Kit(agent="a", instructions="Tu es A.", isolated=True, context="# Le dépôt\nRègles.")))
     assert p["instructions"] == "Tu es A.\n\n# Le dépôt\nRègles."
 
 
@@ -170,7 +168,7 @@ def test_an_isolated_agent_is_given_its_skills_alone_and_the_repository_is_not_t
     tdd.mkdir(parents=True)
     (tdd / "SKILL.md").write_text("---\nname: tdd\n---\nRed, green.")
     (tdd / ".git").mkdir()
-    args = words(tmp_path, Kit(agent="a", isolated=True, folders={"tdd": str(tdd)}))
+    args = words(tmp_path, Kit(agent="a", isolated=True, folders={"tdd": "local:" + str(tdd).lstrip("/")}))
     p = profile(tmp_path, args)
     (sets,) = p["skill_paths"]
     assert p["enabled_skills"] == ["tdd"] and (Path(sets) / "tdd" / "SKILL.md").read_text().endswith("Red, green.")

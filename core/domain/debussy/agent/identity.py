@@ -210,7 +210,7 @@ class Agent:
         """The agent as a session is given it (ADR 0090): its instructions, the tools it has, those it never has, its skills, its model
         and effort, in the words of no harness. `denied`: the tools every agent of the instance never has, which the bricks above give (a
         permission, no instruction), added to those it never has; not the agent's, they make no version of it. Whether it is isolated, the
-        folders of its skills and the file of its context are the service's to add: they are files.
+        folders of its skills and the text of its context are the service's to add: they are read on the disk.
 
         `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0079): it loses `WRITERS`, and Bash, where it has it,
         is read as these patterns. Declared, not proven: under Claude Code's `bypassPermissions` a Bash pattern leaves Bash whole

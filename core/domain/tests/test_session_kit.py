@@ -64,9 +64,30 @@ def test_the_session_that_takes_over_keeps_the_kit(world):
 
 
 def test_a_kit_is_kept_whole_in_the_ledger_and_read_back_the_same(world):
-    told = tell(world, kit=Kit(agent="lead", tools=(), skills=(), folders={"tdd": "/s/tdd"}, isolated=True, context_file="/c.md"))
+    told = tell(world, kit=Kit(agent="lead", tools=(), skills=(), folders={"tdd": "/s/tdd"}, isolated=True, context="# Le dépôt"))
     stored = Kit.model_validate_json(world.ledger.db.execute("SELECT kit FROM sessions WHERE id = ?", (told.session,)).fetchone()[0])
-    assert stored.tools == () and stored.skills == () and stored.folders == {"tdd": "/s/tdd"} and stored.isolated
+    assert stored.tools == () and stored.skills == () and stored.isolated and stored.context == "# Le dépôt"
+    assert stored.folders == {"tdd": "local:s/tdd"}  # a folder is kept as the key of its place, never as the path of this machine
+
+
+def test_an_isolated_kit_carries_its_context_as_text_and_its_skills_as_keys(world):
+    runtime = world.folder.parent / "runtime"
+    tell(world, kit=Kit(agent="lead", isolated=True, folders={"tdd": str(runtime / "skills/tdd")}, context="# Le dépôt\nRègles."))
+    kit = world.agent.launches[-1][0].kit
+    assert kit.folders == {"tdd": "runtime:skills/tdd"} and kit.context == "# Le dépôt\nRègles."
+
+
+def test_a_kit_kept_with_a_context_file_is_read_without_it_and_its_folders_are_keyed_at_the_next_launch(world):
+    runtime = world.folder.parent / "runtime"
+    first = tell(world, kit=Kit(agent="lead", isolated=True))
+    old = Kit(agent="lead", isolated=True, folders={"tdd": str(runtime / "skills/tdd")}).model_dump_json()
+    old = old[:-1] + ', "context_file": "/old/ctx.md"}'
+    world.ledger.db.execute("UPDATE sessions SET kit = ? WHERE id = ?", (old, first.session))
+    world.agent.finish(first.run)
+    world.sessions.sweep()
+    again(world)
+    kit = world.agent.launches[-1][0].kit
+    assert kit.folders == {"tdd": "runtime:skills/tdd"} and kit.context == "" and not hasattr(kit, "context_file")
 
 
 def test_the_kit_joins_its_persona_and_its_instructions_for_the_harness():

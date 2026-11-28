@@ -219,9 +219,9 @@ class ClaudeLocal:
             if hooks := self._hooks():
                 args += ["--settings", json.dumps({"hooks": hooks})]
             if kit.folders:
-                args += ["--plugin-dir", str(self._assemble({n: Path(f) for n, f in kit.folders.items()}))]
-            if kit.context_file:
-                args += ["--append-system-prompt-file", kit.context_file]
+                args += ["--plugin-dir", str(self._assemble({n: Path(at(f, self._roots)) for n, f in kit.folders.items()}))]
+            if kit.context:
+                args += ["--append-system-prompt-file", str(self._context(kit.context))]
         return args
 
     def _servers(self, servers: dict[str, McpServer]) -> Path:
@@ -244,6 +244,16 @@ class ClaudeLocal:
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(text)
+            tmp.replace(target)
+        return target
+
+    def _context(self, text: str) -> Path:
+        """The file of the repository's context, in the adapter's own folder, named by what it says (written once)."""
+        target = self._logs / "context" / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.md"
+        if not target.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_suffix(f".{os.getpid()}.tmp")
+            tmp.write_text(text)
             tmp.replace(target)
         return target
 

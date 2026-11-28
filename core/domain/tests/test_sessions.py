@@ -688,6 +688,25 @@ def test_trace_and_get_tell_the_runner_the_transcript_its_end_found(world):
     assert told == ["/cd/projects/p/alpha.jsonl"] * 2  # what the ledger keeps: the runner does not look for it again
 
 
+def test_a_transcript_is_kept_as_a_key_and_found_again_at_its_path(world):
+    runtime = world.folder.parent / "runtime"
+    t = tell(world, "alpha", "x", START)
+    world.agent.transcript(t.run, str(runtime / "claude/p/alpha.jsonl"))
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    assert world.ledger.db.execute("SELECT transcript FROM runs WHERE id = ?", (t.run,)).fetchone()[0] == "runtime:claude/p/alpha.jsonl"
+    told: list[str | None] = []
+    observe = world.agent.observe
+
+    def watching(ref, steps=0):
+        told.append(ref.transcript)
+        return observe(ref, steps)
+
+    world.agent.observe = watching
+    world.sessions.trace("alpha")
+    assert told == [str(runtime / "claude/p/alpha.jsonl")]  # the runner is given the path on its machine
+
+
 def test_trace_is_read_with_the_lock_released(world):
     t = tell(world, "alpha", "x", START)
     held: list[bool] = []

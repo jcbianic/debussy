@@ -34,7 +34,6 @@ alone, never the skills of the repository it works in.
 from __future__ import annotations
 
 import builtins
-import hashlib
 import shutil
 import tomllib
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
@@ -93,8 +92,8 @@ def _scan(root: Path) -> dict[str, Path]:
 
 @dataclass(frozen=True)
 class Isolation:
-    """What keeps a session to its own skills, as files: `folders`, each skill installed on the agent at its folder, and `context`, the
-    file of the repository's instructions given back ('' for none); `missing`, the skills installed that have no folder (neither the
+    """What keeps a session to its own skills: `folders`, each skill installed on the agent at its folder, and `context`, the text of
+    the repository's instructions given back ('' for none); `missing`, the skills installed that have no folder (neither the
     instance's nor pinned, or pinned and gone), which the session goes without."""
 
     folders: dict[str, str]
@@ -137,7 +136,6 @@ class Library:
             offered=_scan,
             looks_for=f"skill (aucun {SKILL})",
         )
-        self._context = runtime / "skills" / "context"
 
     # ------------------------------------------------------------------------------------------------------------------ libraries
 
@@ -418,8 +416,8 @@ class Library:
 
     def isolation(self, role: Agent, cwd: str) -> Isolation:
         """What keeps a session of `role` to its own skills: the folder of each skill installed on it, and what the repository's `CLAUDE.md`
-        files say, given back as a file of instructions. Read at every launch, so it writes a file only when its content is new (a context
-        file is named by its content); a skill pulled and not on this machine yet is downloaded, and left out when it cannot be."""
+        files say, given back as text, written nowhere (the harness's adapter keeps what it needs). Read at every launch; a skill pulled
+        and not on this machine yet is downloaded, and left out when it cannot be."""
         own = self._own_skills()
         pinned = {p.name: p for p in self._up.lines() if not p.own}
         folders: dict[str, str] = {}
@@ -429,16 +427,8 @@ class Library:
                 folders[n] = str(folder)
             else:
                 missing.append(n)
-        file = ""
-        if text := context.gathered(Path(cwd or (self._agents.parent if self._agents else "."))):
-            path = self._context / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.md"
-            if not path.is_file():  # named by what it says: one that is there says it already (read at every launch, written once)
-                self._context.mkdir(parents=True, exist_ok=True)
-                building = path.with_suffix(".building")
-                building.write_text(text)
-                building.replace(path)
-            file = str(path)
-        return Isolation(folders, file, tuple(missing))
+        text = context.gathered(Path(cwd or (self._agents.parent if self._agents else ".")))
+        return Isolation(folders, text, tuple(missing))
 
     # ------------------------------------------------------------------------------------------------------------------ internal
 

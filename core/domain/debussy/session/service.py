@@ -215,7 +215,7 @@ class Sessions:
             self._refresh(s.id)
             self._act("stop", caller, s.id, live[0].id if live else "", detail=reason, at=at)
         for r in live:  # written first: a pass in another process now reads the run as ended, not as lost
-            self._runner.kill(_ref(r, s))
+            self._runner.kill(self._ref(r, s))
         return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "")
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Archived:
@@ -360,7 +360,7 @@ class Sessions:
         seen: list[StepView] = []
         if steps and runs:
             last = runs[-1]
-            seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last, x.entry), steps).steps]
+            seen = [StepView.model_validate(x) for x in self._runner.observe(self._ref(last, x.entry), steps).steps]
         return Detail(
             session=self._labelled([self._view(x)])[0],
             runs=[
@@ -456,7 +456,7 @@ class Sessions:
         with self._lock:
             s = self._need(key)
             kept = [r for r in self._store.runs(s.id) if runs is None or r.id in runs]
-        return tr.digest(s.id, [(r, self._runner.observe(_ref(r, s)).trace) for r in kept], located(s.cwd, self._roots))
+        return tr.digest(s.id, [(r, self._runner.observe(self._ref(r, s)).trace) for r in kept], located(s.cwd, self._roots))
 
     def skill_calls(self, role: str = "") -> builtins.list[SkillCalls]:
         """The skills the runs of the sessions of `role` (all of them when empty) called, archived ones too, each with its calls and the
@@ -465,7 +465,7 @@ class Sessions:
         its whole history, none is repeated after."""
         with self._lock:
             ended, live = self._store.runs_to_read(role)
-            refs = {r.id: _ref(r, self._need(r.session)) for r in [*ended, *live]}
+            refs = {r.id: self._ref(r, self._need(r.session)) for r in [*ended, *live]}
         read = {r.id: self._called(refs[r.id]) for r in [*ended, *live]}
         for i in range(0, len(ended), 100):
             with self._lock, self._store.transaction():
@@ -773,7 +773,7 @@ class Sessions:
                 title=title,
                 thread=start.thread,
                 args=json.dumps(start.args) if start.args else "",
-                kit=start.kit.model_dump_json() if start.kit is not None else "",
+                kit=self._keyed_kit(start.kit).model_dump_json() if start.kit is not None else "",
             )
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
@@ -901,6 +901,7 @@ class Sessions:
         at = self._clock()
         expects = json.dumps(list(terms.expects)) if terms is not None and terms.expects else ""
         kit = terms.kit if terms is not None and terms.kit is not None else Kit.model_validate_json(s.kit) if s.kit else None
+        kit = self._keyed_kit(kit) if kit is not None else None  # a kit's skills cross the seam as keys, kept or not
         run = Run(
             id=self._new_id(),
             session=s.id,
@@ -967,7 +968,7 @@ class Sessions:
         if d.launching(r, self._clock()):
             return 0
         with self._lock:
-            ref = _ref(r, self._need(r.session))
+            ref = self._ref(r, self._need(r.session))
         ev = self._runner.observe(ref)
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():
@@ -1007,7 +1008,7 @@ class Sessions:
                 turns=ev.summary.turns,
                 result=d.missing_why(lacking) if lacking else ev.summary.result,
                 exit_code=ev.exit_code,
-                transcript=ev.transcript,
+                transcript=self._keyed(ev.transcript) if ev.transcript else ev.transcript,
                 missing=json.dumps(list(lacking)) if lacking else "",
             )
             self._store.save_run(ended)
@@ -1037,7 +1038,7 @@ class Sessions:
             if not cut:  # a run the quota cut tells its owner nothing: the session is held and the pass resumes it (ADR 0094, D4)
                 self._tell_owner(ended)
         if lacking and ev.alive:  # written first, as `stop` does: a pass in another process now reads the run as ended
-            self._runner.kill(_ref(ended, s))
+            self._runner.kill(self._ref(ended, s))
         return 1
 
     def _tell_owner(self, ended: Run) -> None:
@@ -1120,6 +1121,15 @@ class Sessions:
         """A folder as its key: a relative one is made absolute here, in this process."""
         return keyed(os.path.abspath(cwd) if cwd and ":" not in cwd else cwd, self._roots)
 
+    def _ref(self, r: Run, s: SessionEntry) -> Ref:
+        """A run of the ledger as its runner knows it: with the transcript its end found, as the path it has on this machine and not to be
+        looked for again, and the harness of its session and the id that harness gave it."""
+        return Ref(r.id, r.pid, r.session, located(r.transcript, self._roots) if r.transcript else r.transcript, s.harness, s.native)
+
+    def _keyed_kit(self, kit: Kit) -> Kit:
+        """The kit with the folder of each skill as a key (one already a key is left as it is)."""
+        return kit.model_copy(update={"folders": {n: self._keyed(f) for n, f in kit.folders.items()}}) if kit.folders else kit
+
     def _file_key(self, session: str, name: str) -> PlaceKey:
         """A file a message carries, as the key of its place: the harness reads it at the path its machine resolves."""
         return keyed(os.path.abspath(self._media.path(session, name)), self._roots)
@@ -1133,12 +1143,6 @@ class Sessions:
         s = self._need(session)
         status, ended, cost = d.rollup(self._store.runs(session))
         self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))
-
-
-def _ref(r: Run, s: SessionEntry) -> Ref:
-    """A run of the ledger as its runner knows it: with the transcript its end found, not to be looked for again, and the harness of
-    its session and the id that harness gave it."""
-    return Ref(r.id, r.pid, r.session, r.transcript, s.harness, s.native)
 
 
 def _before(stamp: str, days: int) -> str:

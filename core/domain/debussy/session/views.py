@@ -39,8 +39,9 @@ class Kit(BaseModel):
     `instructions` (`prompt`). `instructions`: what the agent is, added to the harness's own. `tools`: the only tools it has, None for all (a
     read-only agent's already folded by Agent). `denied`: the tools it never has, whole ones and patterns (`Bash(rm *)`) together.
     `skills`: the names of its skills, when it is not isolated (None: not said). `folders`: the skills installed on it, by name, each at
-    its folder, when it is `isolated` (its own skills alone, the repository's out). `context_file`: the file the Agent brick wrote of the
-    repository's context, given back as instructions; empty for none. `model`, `effort`: as the agent declares them.
+    the key of its folder (a place, never a path: Session keys it at each launch, the adapter resolves it), when it is `isolated` (its own
+    skills alone, the repository's out). `context`: the text of the repository's context, given back as instructions; empty for none (a kit
+    kept with its former `context_file` is read without it). `model`, `effort`: as the agent declares them.
     `mcp`: the MCP servers it is given, by name (ADR 0097): None, not said (the harness passes nothing: the account's connectors stay);
     `{}`, strict with no server; the values of the variables are never in it."""
 
@@ -52,7 +53,7 @@ class Kit(BaseModel):
     skills: tuple[str, ...] | None = None
     folders: dict[str, str] = {}
     isolated: bool = False
-    context_file: str = ""
+    context: str = ""
     model: str = ""
     effort: str = ""
     mcp: dict[str, McpServer] | None = None

@@ -203,9 +203,8 @@ class VibeLocal:
     def _profile(self, kit: Kit) -> str:
         """The profile of the kit's instructions and skills, written once for what it holds; its name, or "" when the kit has neither."""
         instructions = kit.prompt()
-        if kit.isolated and kit.context_file:  # Vibe reads no CLAUDE.md: the repository's context goes in as instructions
-            context = Path(kit.context_file).read_text()
-            instructions = f"{instructions}\n\n{context}" if instructions else context
+        if kit.isolated and kit.context:  # Vibe reads no CLAUDE.md: the repository's context goes in as instructions
+            instructions = f"{instructions}\n\n{kit.context}" if instructions else kit.context
         if len(instructions) > INSTRUCTIONS_MAX:
             raise LaunchError(f"instructions trop longues pour Vibe : {len(instructions)} > {INSTRUCTIONS_MAX}")
         names = list(kit.folders) if kit.isolated else list(kit.skills) if kit.skills is not None else None
@@ -215,7 +214,7 @@ class VibeLocal:
         if instructions:
             profile["instructions"] = instructions
         if kit.isolated and kit.folders:
-            profile["skill_paths"] = [str(self._skills({n: Path(f) for n, f in kit.folders.items()}))]
+            profile["skill_paths"] = [str(self._skills({n: Path(at(f, self._roots)) for n, f in kit.folders.items()}))]
         if names is not None or kit.isolated:
             profile["enabled_skills"] = names or [NO_SKILL]
         text = _toml(profile)
