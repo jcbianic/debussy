@@ -61,9 +61,9 @@ def landing(world):
 
 
 def test_a_link_is_deposited_with_its_address_and_its_title_in_the_journal(landing):
-    a = landing.cards.deposit("1", "pr", caller=HANDLER, url=f" {PR} ", title=" Le tableau ")
+    a = landing.cards.deposit("1", "pr", caller=HANDLER, url=f" {PR} ", title=" Le tableau ")[0]
     assert (a.type, a.label, a.name, a.url, a.actor) == ("pr", "La PR", "Le tableau", PR, "id-0001")
-    assert landing.cards.deposit("1", "ticket", caller=HANDLER, url=PR).name == PR  # no title: the address
+    assert landing.cards.deposit("1", "ticket", caller=HANDLER, url=PR)[0].name == PR  # no title: the address
     assert [(x.id, x.url) for x in landing.cards.get("1").artifacts] == [(a.id, PR), (a.id + 1, PR)]
     assert not (landing.media / "1").exists()  # a link keeps no file
 
@@ -89,14 +89,14 @@ def test_a_link_opens_the_guard_of_its_type_and_a_new_deposit_dates_the_type_wit
 def test_a_link_type_takes_no_file_and_another_type_no_address(landing, tmp_path):
     f = tmp_path / "n.md"
     f.write_text("x")
-    assert refused(lambda: landing.cards.deposit("1", "pr", f, HANDLER)) == (Kind.INVALID, "ARTIFACT")
-    assert refused(lambda: landing.cards.deposit("1", "pr", f, HANDLER, url=PR)) == (Kind.INVALID, "ARTIFACT")
-    assert refused(lambda: landing.cards.deposit("1", "pr", caller=HANDLER)) == (Kind.INVALID, "ARTIFACT")
-    assert refused(lambda: landing.cards.deposit("1", "notes", caller=HANDLER, url=PR)) == (Kind.INVALID, "ARTIFACT")
-    assert refused(lambda: landing.cards.deposit("1", "notes", f, HANDLER, title="t")) == (Kind.INVALID, "ARTIFACT")
-    assert refused(lambda: landing.cards.deposit("1", "notes", caller=HANDLER)) == (Kind.INVALID, "FILE")
+    assert refused(lambda: landing.cards.deposit("1", "pr", [f], HANDLER)[0]) == (Kind.INVALID, "ARTIFACT")
+    assert refused(lambda: landing.cards.deposit("1", "pr", [f], HANDLER, url=PR)[0]) == (Kind.INVALID, "ARTIFACT")
+    assert refused(lambda: landing.cards.deposit("1", "pr", caller=HANDLER)[0]) == (Kind.INVALID, "ARTIFACT")
+    assert refused(lambda: landing.cards.deposit("1", "notes", caller=HANDLER, url=PR)[0]) == (Kind.INVALID, "ARTIFACT")
+    assert refused(lambda: landing.cards.deposit("1", "notes", [f], HANDLER, title="t")[0]) == (Kind.INVALID, "ARTIFACT")
+    assert refused(lambda: landing.cards.deposit("1", "notes", caller=HANDLER)[0]) == (Kind.INVALID, "FILE")
     with pytest.raises(DomainError) as e:
-        landing.cards.deposit("1", "pr", f, HANDLER)
+        landing.cards.deposit("1", "pr", [f], HANDLER)
     assert "est un lien : donnez --url" in e.value.why
     assert landing.cards.get("1").artifacts == []
 
@@ -114,24 +114,24 @@ def test_a_link_type_takes_no_file_and_another_type_no_address(landing, tmp_path
     ],
 )
 def test_an_address_that_is_not_https_or_too_long_is_refused(landing, url):
-    assert refused(lambda: landing.cards.deposit("1", "pr", caller=HANDLER, url=url)) == (Kind.INVALID, "URL")
+    assert refused(lambda: landing.cards.deposit("1", "pr", caller=HANDLER, url=url)[0]) == (Kind.INVALID, "URL")
 
 
 def test_a_title_is_one_line(landing):
-    assert refused(lambda: landing.cards.deposit("1", "pr", caller=HANDLER, url=PR, title="a\nb")) == (Kind.INVALID, "TITLE")
+    assert refused(lambda: landing.cards.deposit("1", "pr", caller=HANDLER, url=PR, title="a\nb")[0]) == (Kind.INVALID, "TITLE")
 
 
 def test_a_link_is_no_file_to_fetch(landing):
-    a = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
+    a = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)[0]
     assert refused(lambda: landing.cards.artifact("1", str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
 
 
 def test_every_link_says_its_source_and_a_pull_request_its_state_read_on_demand_for_each_address(landing):
     other = "https://github.com/acme/produit/pull/7"
-    first = landing.cards.deposit("1", "pr", caller=HANDLER, url=other)
-    last = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
-    ticket = landing.cards.deposit("1", "ticket", caller=HANDLER, url="https://example.org/t/3")
-    issue = landing.cards.deposit("1", "ticket", caller=HANDLER, url="https://github.com/acme/produit/issues/3")
+    first = landing.cards.deposit("1", "pr", caller=HANDLER, url=other)[0]
+    last = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)[0]
+    ticket = landing.cards.deposit("1", "ticket", caller=HANDLER, url="https://example.org/t/3")[0]
+    issue = landing.cards.deposit("1", "ticket", caller=HANDLER, url="https://github.com/acme/produit/issues/3")[0]
     landing.on_pulls[PR] = Pull("merged", "Le tableau")
     landing.on_pulls[other] = Pull("open", "Ancienne")
     assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [
@@ -145,7 +145,7 @@ def test_every_link_says_its_source_and_a_pull_request_its_state_read_on_demand_
 
 def test_a_notion_page_deposited_as_the_pull_request_is_told_notion_and_nothing_is_rewritten(landing):
     page = "https://www.notion.so/acme/Feuille-de-route-2b41"
-    a = landing.cards.deposit("1", "pr", caller=HANDLER, url=page, title="Feuille de route")
+    a = landing.cards.deposit("1", "pr", caller=HANDLER, url=page, title="Feuille de route")[0]
 
     def kept():
         card = landing.cards.get("1")
@@ -184,7 +184,7 @@ def test_the_tile_counts_the_addresses_of_a_link_not_its_deposits(landing):
 
 
 def test_a_link_that_github_cannot_say_comes_without_a_state_and_without_an_error(landing):
-    a = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
+    a = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)[0]
     landing.github_down = "gh auth login"
     assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [
         (a.id, "pull", "", "")

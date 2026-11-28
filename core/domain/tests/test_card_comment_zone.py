@@ -66,7 +66,7 @@ def card(world, tmp_path):
         plan, png = tmp_path / f"{side}.toml", tmp_path / f"{side}.png"
         plan.write_text(PLAN.format(f=side, side=side))
         png.write_bytes(b"\x89PNG\r\n\x1a\n" + side.encode() * 4)
-        [shots[side]] = world.cards.deposit_set("1", "screens", [plan, png], HANDLER)
+        [shots[side]] = world.cards.deposit("1", "screens", [plan, png], HANDLER)
     world.shots = shots
     return world
 
@@ -125,9 +125,9 @@ def test_a_zone_is_refused_without_a_text_with_a_mark_a_line_or_a_box_and_off_a_
     notes.write_text("a\nb\n")
     dag = tmp_path / "dag.toml"
     dag.write_text("[[nodes]]\nid = 'b'\nlabel = 'B'\nneeds = []\n")
-    text_artifact = card.cards.deposit("1", "notes", notes, HANDLER).id
-    link = card.cards.deposit("1", "pr", None, HANDLER, url="https://github.com/acme/p/pull/1").id
-    plan = card.cards.deposit("1", "plan", dag, HANDLER).id
+    text_artifact = card.cards.deposit("1", "notes", [notes], HANDLER)[0].id
+    link = card.cards.deposit("1", "pr", [], HANDLER, url="https://github.com/acme/p/pull/1")[0].id
+    plan = card.cards.deposit("1", "plan", [dag], HANDLER)[0].id
     before = len(card.cards.get("1").journal)
     cases = [
         (Comment(artifact=after, zone=z), (Kind.INVALID, "COMMENT")),

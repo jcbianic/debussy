@@ -118,7 +118,7 @@ WRITES = {
     "rename": lambda w, k, c: w.cards.rename(k, "Autre titre", c),
     "archive": lambda w, k, c: w.cards.archive(k, c),
     "unarchive": lambda w, k, c: w.cards.unarchive(k, c),
-    "deposit": lambda w, k, c: w.cards.deposit_set(k, "framing", [w.file], c),
+    "deposit": lambda w, k, c: w.cards.deposit(k, "framing", [w.file], c),
     "decide": lambda w, k, c: w.cards.decide(k, Decide(decision="framing", option="go"), c),
     "write": lambda w, k, c: w.cards.write(k, Write(kind="question", text="Et ?"), c),
     "answer": lambda w, k, c: w.cards.answer(k, Answer(artifact=1, question="q", option="a"), c),

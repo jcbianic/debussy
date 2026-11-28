@@ -61,7 +61,7 @@ def card(world, tmp_path):
     c = world.cards.create(NewCard(title="Une carte", board="p"))
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    world.cards.deposit(str(c.id), "framing", f)
+    world.cards.deposit(str(c.id), "framing", [f])
     world.deposits = set((world.media / str(c.id)).iterdir())  # the artifact's file is the card's too: not an attachment
     return world
 
@@ -113,7 +113,7 @@ def test_a_line_without_files_names_none(card):
 def put_plan(w, tmp_path):
     f = tmp_path / "dag.toml"
     f.write_text(DAG)
-    place = w.cards.deposit("1", "plan", f, HANDLER).id
+    place = w.cards.deposit("1", "plan", [f], HANDLER)[0].id
     w.deposits = set((w.media / "1").iterdir())
     return place
 

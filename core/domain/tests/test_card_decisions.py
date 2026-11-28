@@ -99,7 +99,7 @@ def new(w, title="Un tableau", board="auto", caller=DIRECTOR):
 def deposit(w, c, type, tmp_path, name="f.txt", caller=None, body="x"):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit(c, type, f, caller or (HANDLER if c == "1" else FREE))
+    return w.cards.deposit(c, type, [f], caller or (HANDLER if c == "1" else FREE))[0]
 
 
 def decide(w, c, decision, option, note="", caller=DIRECTOR):
@@ -290,7 +290,7 @@ def test_an_artifact_is_refused_with_the_reason(auto, tmp_path):
     c, loose = new(auto), new(auto, board="")
     assert kind_of(lambda: deposit(auto, c, "proof", tmp_path)) == (Kind.INVALID, "ARTIFACT")
     assert kind_of(lambda: deposit(auto, loose, "demo", tmp_path)) == (Kind.INVALID, "NO_BOARD")
-    assert kind_of(lambda: auto.cards.deposit(c, "demo", tmp_path / "absent.gif")) == (Kind.NOT_FOUND, "FILE")
+    assert kind_of(lambda: auto.cards.deposit(c, "demo", [tmp_path / "absent.gif"])[0]) == (Kind.NOT_FOUND, "FILE")
     auto.cards.archive(c)
     assert kind_of(lambda: deposit(auto, c, "demo", tmp_path)) == (Kind.REFUSED, "ARCHIVED")
     assert not auto.media.exists() or not any(auto.media.rglob("*.txt"))  # nothing kept for a refused deposit

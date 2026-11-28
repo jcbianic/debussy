@@ -79,7 +79,7 @@ def end_run(w, name="card-1", **kw):
 def deposit(w, c, tmp_path, type="framing"):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    return w.cards.deposit(c, type, f, HANDLER if c == "1" else FREE)
+    return w.cards.deposit(c, type, [f], HANDLER if c == "1" else FREE)[0]
 
 
 def kind_of(fn):
@@ -161,7 +161,7 @@ def test_the_board_says_whether_a_failed_handler_comes_before_the_directors_wait
         c = new(act, board=board)
         handler = act.cards.get(c).handler
         assert handler is not None
-        act.cards.deposit(c, "framing", _file(tmp_path), Caller("session", handler.id))
+        act.cards.deposit(c, "framing", [_file(tmp_path)], Caller("session", handler.id))
         end_run(act, handler.name, rc=1, error=True)
         assert placed(act, c, board).activity.word == word
 
@@ -172,7 +172,7 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(act, 
     for card in (c, never):
         handler = act.cards.get(card).handler
         assert handler is not None
-        act.cards.deposit(card, "framing", _file(tmp_path), Caller("session", handler.id))
+        act.cards.deposit(card, "framing", [_file(tmp_path)], Caller("session", handler.id))
     assert not act.cards.get(c).activity.late
     tick(act, 1)
     assert act.cards.get(c).activity.late and placed(act, c, "late").activity.late

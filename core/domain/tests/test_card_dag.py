@@ -73,7 +73,7 @@ def auto(world):
 def put(w, type, tmp_path, name, body="x", mode="text"):
     f = tmp_path / name
     f.write_bytes(body if mode == "bytes" else body.encode())
-    return w.cards.deposit("1", type, f, HANDLER)
+    return w.cards.deposit("1", type, [f], HANDLER)[0]
 
 
 def test_a_dag_is_deposited_and_read_as_boxes_each_in_its_state(auto, tmp_path):
@@ -121,7 +121,7 @@ def test_a_dag_is_one_file(auto, tmp_path):
     files = [tmp_path / "a.toml", tmp_path / "b.toml"]
     for f in files:
         f.write_text(V1)
-    assert kind_of(lambda: auto.cards.deposit_set("1", "plan", files, HANDLER)) == (Kind.INVALID, "DAG")
+    assert kind_of(lambda: auto.cards.deposit("1", "plan", files, HANDLER)) == (Kind.INVALID, "DAG")
 
 
 def test_only_the_last_dag_of_a_type_has_its_boxes_in_the_view(auto, tmp_path):

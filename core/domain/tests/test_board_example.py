@@ -28,7 +28,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     def deposit(type):
         f = tmp_path / f"{type}.md"
         f.write_text(type)
-        world.cards.deposit(c, type, f, HANDLER)
+        world.cards.deposit(c, type, [f], HANDLER)
 
     def move(to):
         return world.cards.set_state(c, to, HANDLER).state
@@ -114,7 +114,7 @@ def test_the_example_board_keeps_a_card_out_of_a_step_until_what_the_director_de
     def deposit(type):
         f = tmp_path / f"{type}.md"
         f.write_text(type)
-        world.cards.deposit(c, type, f, HANDLER)
+        world.cards.deposit(c, type, [f], HANDLER)
 
     deposit("framing")
     world.cards.decide(c, Decide(decision="framing", option="go"), DIRECTOR)
@@ -141,7 +141,7 @@ class Sized:
     def deposit(self, type, card=""):
         f = self.tmp / f"{type}.md"
         f.write_text(type)
-        self.world.cards.deposit(card or self.c, type, f, DIRECTOR)
+        self.world.cards.deposit(card or self.c, type, [f], DIRECTOR)
 
     def move(self, to, card=""):
         return self.world.cards.set_state(card or self.c, to, DIRECTOR).state
@@ -236,7 +236,7 @@ def test_the_default_board_shelves_a_notion_page_under_links_and_nothing_under_t
     assert (empty.label, empty.form, empty.count) == ("Liens", "link", 0)
     assert empty.description == "Pages Notion, artefacts Claude, toute référence utile à la carte."
     page = "https://www.notion.so/acme/Feuille-de-route-2b41"
-    a = world.cards.deposit(c, "link", caller=HANDLER, url=page, title="Feuille de route")
+    a = world.cards.deposit(c, "link", caller=HANDLER, url=page, title="Feuille de route")[0]
     held = shelf()
     assert held[("Références", "link")].count == 1 and held[("Livraison", "pr")].count == 0
     assert [(x.id, x.kind) for x in world.cards.links(c).links] == [(a.id, "notion")]

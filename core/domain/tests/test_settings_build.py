@@ -305,6 +305,13 @@ def test_a_priority_that_names_no_kind_of_post_reads_no_post(tmp_path):
     assert rank is not None and rank("board:b", "board-steward") == (0, 0, 0)
 
 
+def test_a_card_s_place_is_ranked_from_the_light_read_never_from_its_page(tmp_path):
+    d = _instance(tmp_path, '[priority]\nboards = ["b"]\n')
+    object.__setattr__(d.cards, "get", lambda key: pytest.fail("the card's page was read"))
+    rank = d.ranking()
+    assert rank is not None and rank("card:99", "handler") == rank("director", "handler")  # a card there is none of: no place
+
+
 def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_root_wires_in(tmp_path):
     s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
     d = build.build(s)

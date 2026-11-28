@@ -105,14 +105,14 @@ def auto(world):
 def deposit(w, type, tmp_path, name, body="x"):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit("1", type, f, HANDLER)
+    return w.cards.deposit("1", type, [f], HANDLER)[0]
 
 
 def deposit_set(w, type, tmp_path, *names):
     fs = [tmp_path / n for n in names]
     for f in fs:
         f.write_text("x")
-    return w.cards.deposit_set("1", type, fs, HANDLER)
+    return w.cards.deposit("1", type, fs, HANDLER)
 
 
 def decide(w, decision, option, note=""):
@@ -342,7 +342,7 @@ def test_each_deposit_is_a_version_with_or_without_a_decision_between_and_its_fi
 
 
 def test_a_deposit_set_with_no_file_deposits_nothing(auto):
-    assert kind_of(lambda: auto.cards.deposit_set("1", "framing", [], HANDLER)) == (Kind.INVALID, "FILE")
+    assert kind_of(lambda: auto.cards.deposit("1", "framing", [], HANDLER)) == (Kind.INVALID, "FILE")
     assert shelves(auto)["framing"].versions == []
 
 
@@ -523,9 +523,9 @@ def test_a_free_answer_is_valid_for_any_question_with_options_or_without(auto, t
 
 def test_a_malformed_questionnaire_is_refused_and_nothing_is_kept(auto, tmp_path):
     assert kind_of(lambda: deposit(auto, "questions", tmp_path, "q.toml", "pas = du toml = du tout")) == (Kind.INVALID, "QUESTIONNAIRE")
-    assert kind_of(lambda: auto.cards.deposit("1", "questions", tmp_path / "absent.toml", HANDLER)) == (Kind.NOT_FOUND, "FILE")
+    assert kind_of(lambda: auto.cards.deposit("1", "questions", [tmp_path / "absent.toml"], HANDLER)[0]) == (Kind.NOT_FOUND, "FILE")
     (tmp_path / "bin.toml").write_bytes(b"\xff\xfe")
-    assert kind_of(lambda: auto.cards.deposit("1", "questions", tmp_path / "bin.toml", HANDLER)) == (Kind.INVALID, "FILE")
+    assert kind_of(lambda: auto.cards.deposit("1", "questions", [tmp_path / "bin.toml"], HANDLER)[0]) == (Kind.INVALID, "FILE")
     assert auto.cards.get("1").artifacts == [] and not auto.media.exists()
 
 
@@ -632,7 +632,7 @@ def put(w, tmp_path, manifest, images=("a.png",), body=PNG, type="screens", comm
     for name in images:
         (tmp_path / name).write_bytes(body)
         files.append(tmp_path / name)
-    return w.cards.deposit_set("1", type, files, HANDLER)
+    return w.cards.deposit("1", type, files, HANDLER)
 
 
 def versions(w):
@@ -743,7 +743,7 @@ def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_p
     h = tmp_path / "sub"
     h.mkdir()
     (h / "a.png").write_bytes(PNG)
-    deposit = lambda files: kind_of(lambda: shots.cards.deposit_set("1", "screens", files, HANDLER))  # noqa: E731
+    deposit = lambda files: kind_of(lambda: shots.cards.deposit("1", "screens", files, HANDLER))  # noqa: E731
     assert deposit([f]) == (Kind.INVALID, "MANIFEST") and deposit([g, g.with_name("c.toml")]) == (Kind.INVALID, "MANIFEST")
     assert deposit([g, f, h / "a.png"]) == (Kind.INVALID, "SHOT")  # two files of one name
     g.write_text(shot("absent.png"))
@@ -1032,7 +1032,7 @@ def test_an_artifact_says_whether_its_author_is_a_session_the_director_or_the_en
     for who, name in ((HANDLER, "a.png"), (DIRECTOR, "b.png"), (Caller("engine"), "c.png")):
         f = tmp_path / name
         f.write_text("x")
-        auto.cards.deposit("1", "demo", f, who)
+        auto.cards.deposit("1", "demo", [f], who)
     made = [a for v in shelves(auto)["demo"].versions for a in v.deposits]
     assert [(a.actor, a.actor_kind) for a in made] == [("id-0001", "session"), ("director", "director"), ("engine", "engine")]
 

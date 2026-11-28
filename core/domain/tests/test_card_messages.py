@@ -54,7 +54,7 @@ FORBIDDEN = ("ta carte", TITLE, "Relis-la", "debussy card show")
 def test_no_message_the_handler_gets_of_the_director_carries_the_relay(world, tmp_path):
     world.define("retour", BOARD)
     world.cards.create(NewCard(title=TITLE, board="retour"))
-    deposit = lambda type, name, body: world.cards.deposit("1", type, _file(tmp_path, name, body), HANDLER)  # noqa: E731
+    deposit = lambda type, name, body: world.cards.deposit("1", type, [_file(tmp_path, name, body)], HANDLER)[0]  # noqa: E731
     framing = deposit("framing", "cadrage.md", "un\ndeux\n")
     plan = deposit("plan", "dag.toml", DAG)
     mails = lambda: [m.body for m in world.sessions.get("card-1").messages]  # noqa: E731

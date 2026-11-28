@@ -419,7 +419,7 @@ id = "framing\"""",
 def deposit(world, card, type, tmp_path, name, who):
     f = tmp_path / name
     f.write_text("x")
-    return world.cards.deposit(str(card), type, f, Caller("session", who))
+    return world.cards.deposit(str(card), type, [f], Caller("session", who))[0]
 
 
 def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_and_a_delegate_deposits_for_its_own_party(world, tmp_path):

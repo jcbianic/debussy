@@ -76,7 +76,7 @@ def new(w, ask=None, board="dem"):
 def deposit(w, c, type, tmp_path, caller=HANDLER):
     f = tmp_path / f"{type}.txt"
     f.write_text("x")
-    return w.cards.deposit(c, type, f, caller)
+    return w.cards.deposit(c, type, [f], caller)[0]
 
 
 def kinds(w, c):

@@ -122,7 +122,7 @@ def done(world):
     for type, name in (("framing", "a.md"), ("framing", "b.md"), ("demo", "c.gif")):
         f = world.folder.parent / name
         f.write_bytes(b"x")
-        world.cards.deposit(str(n), type, f, DIRECTOR)
+        world.cards.deposit(str(n), type, [f], DIRECTOR)
     world.cards.set_state(str(n), "done", DIRECTOR)
     return str(n)
 

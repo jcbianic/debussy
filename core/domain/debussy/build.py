@@ -90,8 +90,8 @@ class Debussy:
                 holder = self.assignments.get(owner, named=False).assignment.owner if owner.startswith("assignment:") else owner
                 kind, _, ref = holder.partition(":")
                 if kind == "card":
-                    card_ = self.cards.get(ref).card
-                    places[owner] = (card_.board, card_.state)
+                    known = self.cards.known([holder]).get(holder)
+                    places[owner] = (known.board, known.state) if known else ("", "")
                 else:
                     places[owner] = (ref, "") if kind == "board" else ("", "")
             return places[owner]
@@ -203,9 +203,9 @@ def delegation_team(cards: card.Cards, boards: board.Boards) -> Callable[[str], 
         kind, _, ref = owner.partition(":")
         if kind == "board":
             return boards.team(ref)
-        if kind == "card" and ref.isdigit():
-            found = cards.list(ids=[int(ref)], archived=None).cards
-            return boards.team(found[0].board) if found else None
+        if kind == "card":
+            known = cards.known([owner]).get(owner)
+            return boards.team(known.board) if known else None
         return None
 
     return team
@@ -283,11 +283,11 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         works=lambda id: cards.works(id),
         denied=card.DENIED,
         reads=git.READS,
-        places=lambda owners: {**boards.named(owners), **cards.named(owners)},
+        places=lambda owners: {**boards.named(owners), **{o: k.title for o, k in cards.known(owners).items()}},
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
-        paused=lambda owner: cards.aside(owner),
+        paused=lambda owner: any(k.aside for k in cards.known([owner]).values()),
         upstream=upstream,
         commit=lambda agent, path, message, caller: keeper.commit(agent, path, message, caller),
         committed=lambda path: git.committed(s.instance.folder, path) if s.instance else None,

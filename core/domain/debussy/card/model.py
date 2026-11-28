@@ -27,7 +27,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol, get_args
+from typing import Any, Literal, NamedTuple, Protocol, get_args
 
 from debussy.board import Posting, post_of, steward_name
 from debussy.cycle import Gap, PostView
@@ -79,6 +79,15 @@ LIFE: tuple[EntryKind, ...] = (
     "recap",
     "pruned",
 )  # lines of its life, not of its work: no intervention
+
+
+class Known(NamedTuple):
+    """What the ledger holds of a card, for a brick below that names no Card (`Cards.known`): no journal, no activity."""
+
+    title: str
+    board: str
+    state: str
+    aside: bool  # the Director put it aside (ADR 0059)
 
 
 @dataclass(frozen=True)

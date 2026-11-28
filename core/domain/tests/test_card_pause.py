@@ -82,6 +82,17 @@ def rest(w, c):
     w.sessions.sweep()
 
 
+def test_the_light_read_says_each_card_s_title_board_state_and_whether_it_is_aside_and_leaves_any_other_owner_out(aside):
+    one, two = new(aside), new(aside)
+    aside.cards.pause(str(two), reason="plus tard")
+    aside.cards.archive(str(one))
+    known = aside.cards.known([f"card:{one}", f"card:{two}", "card:99", "card:x", "board:pause", "director"])
+    state = aside.cards.get(str(two)).card.state
+    assert known == {f"card:{one}": ("Une carte", "pause", state, False), f"card:{two}": ("Une carte", "pause", state, True)}
+    assert (known[f"card:{two}"].board, known[f"card:{two}"].aside) == ("pause", True)
+    assert aside.cards.known([]) == {} and aside.cards.known(["board:pause"]) == {}
+
+
 def test_pausing_writes_the_flag_and_a_signed_line_with_the_reason_and_resuming_clears_both(aside):
     c = new(aside)
     aside.cards.pause(str(c), reason="  le temps de réfléchir ")
@@ -132,7 +143,7 @@ def test_a_paused_card_says_paused_even_when_it_awaits_the_director_and_leaves_h
     c = new(aside)
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    aside.cards.deposit(str(c), "framing", f)
+    aside.cards.deposit(str(c), "framing", [f])
     assert [a.card.id for a in aside.cards.awaiting().cards] == [c]
     aside.cards.pause(str(c))
     a = activity(aside, c)
@@ -167,7 +178,7 @@ def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resume
     assert aside.sessions.tell(Tell(name="card-1", text="direct"), DIRECTOR).outcome == "held"  # Session's, not Card's
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    aside.cards.deposit(str(c), "framing", f)
+    aside.cards.deposit(str(c), "framing", [f])
     aside.cards.write(str(c), Write(kind="note", text="une note"))
     decided = aside.cards.decide(str(c), Decide(decision="framing", option="go", note="allons-y"))
     assert (decided.told, decided.taken.decision) == ("", "framing") and "en pause" in decided.why

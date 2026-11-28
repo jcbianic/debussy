@@ -94,7 +94,7 @@ def put(w, type, tmp_path, body="x", **kw):
     ext = "html" if type == "maquette" else "toml" if type in ("questions", "plan") else "md"
     f = tmp_path / f"{type}-{len(list(tmp_path.iterdir()))}.{ext}"
     f.write_text(body)
-    return w.cards.deposit("1", type, f, HANDLER, **kw)
+    return w.cards.deposit("1", type, [f], HANDLER, **kw)[0]
 
 
 def same(w):

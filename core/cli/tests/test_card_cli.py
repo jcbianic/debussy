@@ -666,7 +666,7 @@ def test_a_line_of_a_file_is_commented(world, tmp_path, cli):
     cli("card", "create", "--title", "T", "--board", "auto")
     f = tmp_path / "notes.md"
     f.write_text("un\ndeux\n")
-    n = str(world.cards.deposit("1", "demo", f).id)
+    n = str(world.cards.deposit("1", "demo", [f])[0].id)
     r = cli("card", "comment", "--id", "1", "--artifact", n, "--line", "2", "Pourquoi", "?")
     assert r.exit_code == 0 and r.output.startswith("commented notes.md ligne 2 (« deux ») : « Pourquoi ? »")
     assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "3", "x").exit_code == 2  # past the file
@@ -1193,7 +1193,7 @@ def test_a_box_of_a_dag_is_commented_with_box(world, tmp_path, cli):
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     f = tmp_path / "plan.toml"
     f.write_text(PLAN)
-    n = str(world.cards.deposit("1", "plan", f, Caller("session", handler["DEBUSSY_SESSION_ID"])).id)
+    n = str(world.cards.deposit("1", "plan", [f], Caller("session", handler["DEBUSSY_SESSION_ID"]))[0].id)
     r = cli("card", "comment", "--id", "1", "--artifact", n, "--box", "b", "Pense", "au", "cache.")
     assert r.exit_code == 0 and "boîte `b` « Données »" in r.output and "Pense au cache." in r.output
     assert cli("card", "comment", "--id", "1", "--artifact", n, "--box", "zz", "x").exit_code == 2  # no such box

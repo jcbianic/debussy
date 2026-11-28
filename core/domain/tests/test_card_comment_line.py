@@ -73,7 +73,7 @@ def card(world, tmp_path):
     world.cards.create(NewCard(title="Le tri", board="self"))  # its handler, id-0001
     f = tmp_path / "notes.md"
     f.write_text(TEXT)
-    world.notes = world.cards.deposit("1", "notes", f, HANDLER).id
+    world.notes = world.cards.deposit("1", "notes", [f], HANDLER)[0].id
     return world
 
 
@@ -104,10 +104,10 @@ def test_an_image_a_prototype_a_link_and_a_dag_take_a_whole_comment_and_a_questi
     questions.write_text(
         '[[questions]]\nid = "a"\ntext = "Quoi ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "x", label = "X" }, { id = "y", label = "Y" }]\n'
     )
-    proto = card.cards.deposit("1", "maquette", page, HANDLER).id
-    link = card.cards.deposit("1", "pr", None, HANDLER, url="https://github.com/acme/p/pull/1").id
-    plan = card.cards.deposit("1", "plan", dag, HANDLER).id
-    quiz = card.cards.deposit("1", "questions", questions, HANDLER).id
+    proto = card.cards.deposit("1", "maquette", [page], HANDLER)[0].id
+    link = card.cards.deposit("1", "pr", [], HANDLER, url="https://github.com/acme/p/pull/1")[0].id
+    plan = card.cards.deposit("1", "plan", [dag], HANDLER)[0].id
+    quiz = card.cards.deposit("1", "questions", [questions], HANDLER)[0].id
     for n in (proto, plan, link):
         assert card.cards.comment("1", Comment(artifact=n, text="Ensemble."), DIRECTOR).count == 1
     assert "https://github.com/acme/p/pull/1" in card.sessions.get("card-1").messages[-1].body
@@ -144,7 +144,7 @@ def test_a_line_on_a_capture_is_refused(world, tmp_path):
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
     plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nconfig = 'device=mobile'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
-    [shot] = world.cards.deposit_set("1", "screens", [plan, png], HANDLER)
+    [shot] = world.cards.deposit("1", "screens", [plan, png], HANDLER)
     assert kind_of(lambda: world.cards.comment("1", Comment(artifact=shot.id, line=1, text="x"), DIRECTOR)) == (
         Kind.INVALID,
         "COMMENT_FORM",
@@ -155,13 +155,13 @@ def test_a_line_on_a_capture_is_refused(world, tmp_path):
 def test_a_prototype_a_questionnaire_and_a_link_take_no_line_comment(card, tmp_path):
     page = tmp_path / "a.html"
     page.write_text("<!doctype html><title>x</title>")
-    proto = card.cards.deposit("1", "maquette", page, HANDLER).id
-    link = card.cards.deposit("1", "pr", None, HANDLER, url="https://github.com/acme/p/pull/1").id
+    proto = card.cards.deposit("1", "maquette", [page], HANDLER)[0].id
+    link = card.cards.deposit("1", "pr", [], HANDLER, url="https://github.com/acme/p/pull/1")[0].id
     questions = tmp_path / "q.toml"
     questions.write_text(
         '[[questions]]\nid = "a"\ntext = "Quoi ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "x", label = "X" }, { id = "y", label = "Y" }]\n'
     )
-    quiz = card.cards.deposit("1", "questions", questions, HANDLER).id
+    quiz = card.cards.deposit("1", "questions", [questions], HANDLER)[0].id
     for n in (proto, link, quiz):
         assert kind_of(lambda n=n: card.cards.comment("1", Comment(artifact=n, line=1, text="x"), DIRECTOR)) == (
             Kind.INVALID,
@@ -173,7 +173,7 @@ def test_a_prototype_a_questionnaire_and_a_link_take_no_line_comment(card, tmp_p
 def test_a_binary_file_has_no_lines(card, tmp_path):
     f = tmp_path / "b.bin"
     f.write_bytes(b"\xff\xfe\x00\x80")
-    n = card.cards.deposit("1", "notes", f, HANDLER).id
+    n = card.cards.deposit("1", "notes", [f], HANDLER)[0].id
     assert kind_of(lambda: card.cards.comment("1", Comment(artifact=n, line=1, text="x"), DIRECTOR)) == (Kind.INVALID, "COMMENT_FORM")
 
 
@@ -197,8 +197,8 @@ def test_a_mixed_batch_of_a_line_a_capture_and_a_box_tells_the_handler_once(card
     plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nconfig = 'device=mobile'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
     dag.write_text("[[nodes]]\nid = 'b'\nlabel = 'B'\nneeds = []\n")
-    [shot] = card.cards.deposit_set("1", "screens", [plan, png], HANDLER)
-    place = card.cards.deposit("1", "plan", dag, HANDLER).id
+    [shot] = card.cards.deposit("1", "screens", [plan, png], HANDLER)
+    place = card.cards.deposit("1", "plan", [dag], HANDLER)[0].id
     sent = len(card.sessions.get("card-1").messages)
     batch = [
         Comment(artifact=card.notes, line=2, text="Pourquoi ?"),
@@ -240,7 +240,7 @@ def test_a_range_ending_on_the_last_line_is_allowed_and_past_it_refused(card):
 def test_a_range_needs_a_line_and_an_end_that_does_not_precede_it(card, tmp_path):
     dag = tmp_path / "dag.toml"
     dag.write_text("[[nodes]]\nid = 'b'\nlabel = 'B'\nneeds = []\n")
-    place = card.cards.deposit("1", "plan", dag, HANDLER).id
+    place = card.cards.deposit("1", "plan", [dag], HANDLER)[0].id
     for bad in (
         Comment(artifact=card.notes, line=3, end_line=2, text="x"),
         Comment(artifact=card.notes, line=0, end_line=2, text="x"),
@@ -284,7 +284,7 @@ def test_the_handler_is_not_told_of_its_own_line_comment(card):
 def test_a_pruned_artifact_refuses(card, tmp_path):
     f = tmp_path / "v2.md"
     f.write_text("deux\n")
-    card.cards.deposit("1", "notes", f, HANDLER)
+    card.cards.deposit("1", "notes", [f], HANDLER)
     card.cards.set_state("1", "done")
     card.cards.recap("1", "Le récap.")
     card.cards.prune("1", DIRECTOR)

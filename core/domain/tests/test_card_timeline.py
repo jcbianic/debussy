@@ -157,7 +157,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     sub = world.sessions.tell(Tell(name="sub", text="Lis le code.", start=Start(owner="session:card-1")), DIRECTOR)  # owned by the handler
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    world.cards.deposit(c, "framing", f, HANDLER)
+    world.cards.deposit(c, "framing", [f], HANDLER)
     world.agent.finish(run, cost=0.4)
     world.agent.finish(sub.run, cost=0.1, rc=1, error=True)
     world.sessions.sweep()

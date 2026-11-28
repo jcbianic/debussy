@@ -144,7 +144,7 @@ def answer(w, c, q):
 def verdict(w, c, tmp_path):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    w.cards.deposit(str(c), "framing", f, HANDLER)  # only the first card has an handler that deposits
+    w.cards.deposit(str(c), "framing", [f], HANDLER)  # only the first card has an handler that deposits
 
 
 def tick(w, minutes):

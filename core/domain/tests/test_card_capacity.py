@@ -96,7 +96,7 @@ def test_a_card_that_awaits_the_director_keeps_its_place_and_a_card_without_hand
     first = new(cap)
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    cap.cards.deposit(str(first), "framing", f)
+    cap.cards.deposit(str(first), "framing", [f])
     assert word(cap, first) == ("awaits", 0)
     new(cap, "plain")
     assert turns(cap) == (1, [first], [])
@@ -161,7 +161,7 @@ def test_a_card_whose_handler_rests_holds_no_place_and_the_pass_starts_the_next_
     first, second = new(cap), new(cap)
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    cap.cards.deposit(str(first), "framing", f)
+    cap.cards.deposit(str(first), "framing", [f])
     rest(cap, first)  # it awaits the Director, and its handler no longer consumes anything
     assert word(cap, first) == ("awaits", 0)
     assert turns(cap) == (1, [], [])  # the place is free: the second is the next the pass starts

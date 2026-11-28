@@ -112,7 +112,7 @@ def tick(w, minutes):
 def deposit(w, c, tmp_path):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    return w.cards.deposit(c, "framing", f, HANDLER)
+    return w.cards.deposit(c, "framing", [f], HANDLER)[0]
 
 
 # ---- what waits

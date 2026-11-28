@@ -50,7 +50,7 @@ def kind_of(act):
 def put(w, n, type, name):
     f = w.folder.parent / name
     f.write_bytes(b"x")
-    return w.cards.deposit(n, type, f, DIRECTOR).id
+    return w.cards.deposit(n, type, [f], DIRECTOR)[0].id
 
 
 @pytest.fixture

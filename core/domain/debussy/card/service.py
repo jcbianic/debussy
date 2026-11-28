@@ -113,7 +113,7 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Lent, Reply, clipped, in_order, task_outcome
+from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply, clipped, in_order, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -684,22 +684,18 @@ class Cards:
         elsewhere = sum(1 for s in mine if s.owner.startswith("assignment:") and s.owner not in here)
         return AgentWork(board=board, agent=agent, cards=cards, sessions=sessions, elsewhere=elsewhere)
 
-    def named(self, owners: Sequence[str]) -> dict[str, str]:
-        """The title of each card among these owners (`card:<n>`), read at once; any other owner, or a card there is none of, is left out.
-        What Agent shows of the owner of an assignment (card 89)."""
+    def known(self, owners: Sequence[str]) -> dict[str, Known]:
+        """What the ledger holds of each card among these owners (`card:<n>`), read at once: its title, its board, its state, and whether
+        the Director put it aside (ADR 0059); any other owner, or a card there is none of, is left out; an archived card is read too. The one
+        light read of a card for the bricks below, which the composition root hands them: the name Agent shows of an assignment's
+        owner (card 89), the launch it leaves alone after a quota cut (ADR 0094, D5), the place Session ranks a wait by (ADR 0038),
+        the board a delegation is bounded to (ADR 0079). Two queries, no journal."""
         numbers = {o: int(ref) for o in owners if o.startswith("card:") and (ref := o.partition(":")[2]).isdigit()}
+        if not numbers:
+            return {}
         with self._lock:
-            found = self._store.cards(numbers.values()) if numbers else {}
-        return {o: found[n].title for o, n in numbers.items() if n in found}
-
-    def aside(self, owner: str) -> bool:
-        """Whether `owner` (`card:<n>`) is a card the Director put aside (ADR 0059); any other owner is not. What Agent says of an
-        assignment's launch, so that Session does not resume a session of a card put aside after a quota cut (ADR 0094, D5)."""
-        kind, _, ref = owner.partition(":")
-        if kind != "card" or not ref.isdigit():
-            return False
-        with self._lock:
-            return int(ref) in self._store.paused([int(ref)])
+            found, aside = self._store.cards(numbers.values()), self._store.paused(numbers.values())
+        return {o: Known(found[n].title, found[n].board, found[n].state, n in aside) for o, n in numbers.items() if n in found}
 
     def held(self, board: str) -> int:
         """How many cards the board has, archived ones too: what goes with it when it is deleted."""
@@ -1010,25 +1006,7 @@ class Cards:
         self,
         key: str,
         type: str,
-        file: Path | None = None,
-        caller: Caller = DIRECTOR,
-        *,
-        url: str = "",
-        title: str = "",
-        interactive: bool = False,
-        commit: str = "",
-        path: str = "",
-    ) -> ArtifactView:
-        """One file, one link or one server, deposited: a version of its type (see `deposit_set`)."""
-        return self.deposit_set(
-            key, type, [file] if file else [], caller, url=url, title=title, interactive=interactive, commit=commit, path=path
-        )[0]
-
-    def deposit_set(
-        self,
-        key: str,
-        type: str,
-        files: Sequence[Path],
+        files: Sequence[Path] = (),
         caller: Caller = DIRECTOR,
         *,
         url: str = "",
@@ -1069,7 +1047,7 @@ class Cards:
         self, key: str, a: ArtifactTypeView, ready: Sequence[tuple[str, Any]], caller: Caller, made: Mapping[str, str] = {}
     ) -> builtins.list[ArtifactView]:
         """What a deposit prepared (`ready`) writes, in one transaction: a line of the journal and a row of the table each, or none. The one
-        write of a deposit, by hand (`deposit_set`) or by a recipe (`produce`, whose `made` the lines carry)."""
+        write of a deposit, by hand (`deposit`) or by a recipe (`produce`, whose `made` the lines carry)."""
         added = []
         with self._lock, self._store.transaction():
             c = self._live(key)

@@ -922,7 +922,7 @@ def artifact(
     if (commit or path) and (file or url):
         raise invalid("ARTIFACT", "--commit and --path say a server's deposit: with neither --file nor --url")
     debussy = wiring.debussy()
-    for a in debussy.cards.deposit_set(
+    for a in debussy.cards.deposit(
         _needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive, commit=commit, path=path
     ):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
