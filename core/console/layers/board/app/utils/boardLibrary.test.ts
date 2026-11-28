@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockingAgents, boardScreenBlocked, boardsOrdered, dependencyAnswerKey, dependencyTone, pullVersions, slotLabel, slotsReady, slotValid, toPull, type BoardDependency, type BoardOffer } from "./boardLibrary.ts";
+import { blockingAgents, boardsTally, boardScreenBlocked, boardsOrdered, dependencyAnswerKey, dependencyTone, pullVersions, slotLabel, slotsReady, slotValid, toPull, type BoardDependency, type BoardOffer } from "./boardLibrary.ts";
 
 const node = (kind: BoardDependency["kind"], word: string, answer: BoardDependency["answer"]) => ({ kind, word, answer }) as BoardDependency;
 const screen = {
@@ -47,4 +47,8 @@ test("a slot takes an owner/name; the slots are ready once each is named so, and
   assert.equal(slotsReady(slots, { produit: "acme/app", docs: "acme/docs" }), true);
   assert.equal(slotsReady([], {}), true);
   assert.deepEqual(slots.map(slotLabel), ["le produit", "docs"]);
+});
+
+test("the view Boards tallies the offers by source", () => {
+  assert.deepEqual(boardsTally([{ source: "a" }, { source: "a" }, { source: "b" }] as BoardOffer[]), { a: 2, b: 1 });
 });

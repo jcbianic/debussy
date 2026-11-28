@@ -19,3 +19,10 @@ test("the second band, the tools to find in the views, has its place apart from 
   const filled = await mount(LibraryBar, { tabs }, { find: () => h("input") });
   assert.ok(filled.find(".library-bar > nav + .library-bar__find input"));
 });
+
+test("each tab wears what its view holds, a dash while it is not read", async () => {
+  const { find } = await mount(LibraryBar, { tabs, counts: { Skills: 12, Boards: null } });
+  assert.equal(find('[data-test="tab-count-Skills"]')!.textContent, "12");
+  assert.equal(find('[data-test="tab-count-Boards"]')!.textContent, "–");
+  assert.equal(find('[data-test="tab-count-Sources"]'), null);
+});

@@ -6,7 +6,7 @@ import type { AgentPreview } from "../../utils/library";
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewAgents") }], library: { label: tk("agent.libraryPage.viewAgents"), order: 30 } });
 const { t } = useI18n();
 const bar = useLibraryBar();
-const skills = useLibrary();
+const skills = useLibrary(bar.changed);
 const screen = ref<AgentPreview | null>(null);
 const screening = ref(false);
 const see = async (word: string, source: string) => { const shown = await skills.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };

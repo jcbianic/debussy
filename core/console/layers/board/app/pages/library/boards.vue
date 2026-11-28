@@ -7,7 +7,7 @@ import type { BoardPreview } from "../../utils/boardLibrary";
 definePageMeta({ crumbs: [{ label: tk("board.library.parent"), to: "/library/skills" }, { label: tk("board.library.kind") }], library: { label: tk("board.library.kind"), order: 100, kinds: { board: tk("board.library.count") } } });
 const { t } = useI18n();
 const bar = useLibraryBar();
-const lib = useBoardLibrary();
+const lib = useBoardLibrary(bar.changed);
 const screen = ref<BoardPreview | null>(null);
 const screening = ref(false);
 const see = async (word: string, source: string) => { const shown = await lib.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };

@@ -6077,7 +6077,7 @@ test("one bar on the eight views of the Library: the current tab, the old addres
     await hydrated();
     const nav = page.locator("nav[aria-label='Vues de la Bibliothèque']");
     await nav.waitFor();
-    assert.equal(await nav.locator("a[aria-current=page]").innerText(), label, `${path}: its own tab is the current one`);
+    assert.equal((await nav.locator("a[aria-current=page]").innerText()).replace(/\s*(\d+|–)$/, ""), label, `${path}: its own tab is the current one`);
     assert.equal(await nav.locator("a").count(), 8, `${path}: the same eight tabs`);
     assert.equal(await page.locator("[data-test=library-back]").count(), 0, `${path}: no way back, the bar is it`);
   }
@@ -6108,6 +6108,39 @@ test("one bar on the eight views of the Library: the current tab, the old addres
   await page.setViewportSize({ width: 1280, height: 720 });
 });
 
+test("the Library reads its eight lists once, on the arrival: none when a tab is clicked", EACH, async () => {
+  const LISTS = ["/api/skills", "/api/skills/sources", "/api/avatars", "/api/personas/offered", "/api/templates", "/api/library/boards", "/api/palettes", "/api/styles"];
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
+  const reads = [];
+  const onRead = (r) => { const u = new URL(r.url()); if (r.method() === "GET" && LISTS.includes(u.pathname)) reads.push(u.pathname); };
+  page.on("request", onRead);
+  try {
+    await page.goto(`${BASE}/library/skills`);
+    await hydrated();
+    await page.locator("[data-test=tab-count-Boards]").filter({ hasNotText: "–" }).waitFor();   // every list answered: the tab counts it
+    await page.locator("[data-test=tab-count-Skins]").filter({ hasNotText: "–" }).waitFor();
+    assert.deepEqual([...reads].sort(), [...LISTS].sort(), "one read of each of the eight lists on the arrival");
+    reads.length = 0;
+    for (const tab of ["Boards", "Skins", "Sources", "Skills"]) {
+      await page.locator(`[data-test=tab-${tab}]`).click();
+      await page.waitForURL(new RegExp(`/library/${tab.toLowerCase()}$`));
+      await hydrated();
+      await page.locator(".page-head").waitFor();
+    }
+    await page.waitForTimeout(500);   // a read a click would start has begun by now
+    assert.deepEqual(reads, [], "a tab's click reads no list again");
+    await page.goto(`${BASE}/instance`);   // out of the Library, and back: the next arrival reads again
+    await hydrated();
+    reads.length = 0;
+    await page.goto(`${BASE}/library/boards`);
+    await hydrated();
+    await page.locator("[data-test=tab-count-Boards]").filter({ hasNotText: "–" }).waitFor();
+    assert.deepEqual([...reads].sort(), [...LISTS].sort(), "the arrival after a visit elsewhere reads the eight again");
+  } finally {
+    page.off("request", onRead);
+  }
+});
+
 test("Library bar: each view a tab at the same rank; Boards reached by the keyboard; a source says its boards in words", EACH, async () => {
   // A source plugged by hand, as `plug` leaves it: its line in library.toml, its copy in the runtime (a repository at a commit), offering a board.
   const copy = join(tmp, "runtime", "library", "sources", "acme--templates");
@@ -6123,7 +6156,8 @@ test("Library bar: each view a tab at the same rank; Boards reached by the keybo
     const tabs = page.locator("nav[aria-label='Vues de la Bibliothèque'] a");
     const boards = page.locator("[data-test=tab-Boards]");
     await boards.waitFor();
-    assert.deepEqual(await tabs.allInnerTexts(), ["Skills", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]);   // in one row, in their order
+    await page.locator("[data-test=tab-count-Boards]").filter({ hasText: /^1$/ }).waitFor();   // the board of the source, counted from the list the layout read
+    assert.deepEqual((await tabs.allInnerTexts()).map((t) => t.replace(/\s*\d+$|\s*–$/, "")), ["Skills", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]);   // in one row, in their order
     await page.locator("[data-test=tab-Personas]").focus();
     await page.keyboard.press("Tab");
     assert.equal(await boards.evaluate((b) => b === document.activeElement), true, "Tab reaches Boards");
@@ -6167,6 +6201,7 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
     await page.goto(`${BASE}/library/skills`);
     await hydrated();
     await page.locator("[data-test=tab-Skins]").waitFor();   // one tab for its palette and its style
+    await page.locator("[data-test=tab-count-Skins]").filter({ hasText: /^2$/ }).waitFor();   // the palette and the style, counted from the lists the layout read
     assert.equal(await page.locator("[data-test=tab-Palettes]").count(), 0);
     await page.goto(`${BASE}/library/palettes`);   // the old address leads to the shelf
     await page.waitForURL(/\/library\/skins$/);

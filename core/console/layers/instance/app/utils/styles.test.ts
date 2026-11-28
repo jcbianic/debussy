@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { styleSettings, styleTitle, stylesOrdered, type StyleOffer } from "./styles.ts";
+import { styleSettings, styleTitle, stylesOrdered, stylesTally, type StyleOffer } from "./styles.ts";
 
 const offer = (word: string, state: StyleOffer["state"], extra: Partial<StyleOffer> = {}) => ({ word, state, name: "", base: "partition", values: {}, ...extra }) as StyleOffer;
 
@@ -13,4 +13,8 @@ test("the styles to pull come before the pulled, by word; a style is read by its
 test("what a style sets, as its screen shows it: its base first, then each value by key, as the file gives it", () => {
   const settings = styleSettings(offer("sobre", "to_pull", { values: { radius: 4, glass: false, density: 1.2, "font-ui": "Rubik" } }));
   assert.deepEqual(settings, [["base", "partition"], ["density", "1.2"], ["font-ui", "Rubik"], ["glass", "false"], ["radius", "4"]]);
+});
+
+test("the styles are tallied by source", () => {
+  assert.deepEqual(stylesTally([{ source: "a" }, { source: "b" }, { source: "b" }]), { a: 1, b: 2 });
 });

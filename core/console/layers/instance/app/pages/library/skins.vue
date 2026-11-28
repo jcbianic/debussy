@@ -21,8 +21,8 @@ function shelf<O extends { word: string; source: string; version: string }>(lib:
   const pull = async () => { if (screen.value && await lib.pull(screen.value.word, screen.value.source, screen.value.version)) screening.value = false; };
   return { lib, screen, screening, see, pull };
 }
-const palettes = shelf<PaletteOffer>(useInstancePalettes());
-const styles = shelf<StyleOffer>(useInstanceStyles());
+const palettes = shelf<PaletteOffer>(useInstancePalettes(bar.changed));
+const styles = shelf<StyleOffer>(useInstanceStyles(bar.changed));
 const { screen: paletteScreen, screening: paletteScreening } = palettes;
 const { screen: styleScreen, screening: styleScreening } = styles;
 useHead({ title: () => t("instance.skins.kind") });
