@@ -177,7 +177,11 @@
       "allSources": "All sources",
       "sourceOption": "{source} ({n})",
       "filterBy": "Filter by {source}",
-      "filter": "Filter"
+      "filter": "Filter",
+      "search": "Search everywhere",
+      "clear": "Clear the search",
+      "found": "{n} item matches | {n} items match",
+      "nothing": "Nothing matches"
     },
     "observability": {
       "title": "Observability",
