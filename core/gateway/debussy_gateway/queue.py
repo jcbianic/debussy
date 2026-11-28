@@ -24,8 +24,8 @@ from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
 
 from debussy.build import Debussy
-from debussy.kernel.caller import DIRECTOR
 from debussy.queue import JobView, OutputView, QueueCeilings, SetQueueCeilings
+from debussy_gateway.director import Directed
 
 OUTPUT_WINDOW = 1 << 20  # the most a read of an output gives: 1 MiB
 RAW_CHUNK = 64 << 10
@@ -66,23 +66,23 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         )
 
     @r.post("/jobs/{id}/cancel", response_model=JobView)
-    def cancel_job(id: int) -> JobView:
-        return bricks().queue.cancel(id, DIRECTOR)
+    def cancel_job(id: int, caller: Directed) -> JobView:
+        return bricks().queue.cancel(id, caller)
 
     @r.get("/ceilings", response_model=QueueCeilings)
     def queue_ceilings() -> QueueCeilings:
         return bricks().queue.ceilings()
 
     @r.put("/ceilings", response_model=QueueCeilings)
-    def set_queue_ceilings(body: SetQueueCeilings) -> QueueCeilings:
-        return bricks().queue.set_ceilings(body, DIRECTOR)
+    def set_queue_ceilings(body: SetQueueCeilings, caller: Directed) -> QueueCeilings:
+        return bricks().queue.set_ceilings(body, caller)
 
     @r.post("/pause", response_model=QueueCeilings)
-    def pause_queue() -> QueueCeilings:
-        return bricks().queue.pause(DIRECTOR)
+    def pause_queue(caller: Directed) -> QueueCeilings:
+        return bricks().queue.pause(caller)
 
     @r.post("/resume", response_model=QueueCeilings)
-    def resume_queue() -> QueueCeilings:
-        return bricks().queue.resume(DIRECTOR)
+    def resume_queue(caller: Directed) -> QueueCeilings:
+        return bricks().queue.resume(caller)
 
     return r

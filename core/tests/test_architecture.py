@@ -1108,6 +1108,119 @@ def test_the_director_guard_bites():
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# THE GATEWAY SPEAKS FOR THE DIRECTOR WHO KNOCKED (ADR 0103, card 223). The door says who is asking (`request.state.caller`) and each
+# route is handed it (`director.Directed`): the gateway names no Director of its own, and every verb it calls that takes a caller is
+# given that one, never the domain's default (`caller: Caller = DIRECTOR`, silent: the journal would sign every Director alike).
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+def director_named_in(source: str) -> list[int]:
+    """The lines of a Python `source` that name a Director of their own: `DIRECTOR`, `Caller("director", …)`."""
+    return sorted(
+        n.lineno
+        for n in walked(source)
+        if (isinstance(n, ast.Name) and n.id == "DIRECTOR")
+        or (
+            isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "Caller" and n.args and _names_the_director(n.args[0])
+        )
+    )
+
+
+def test_the_gateway_names_no_director():
+    found = {p.name: lines for p in GATEWAY.glob("*.py") if (lines := director_named_in(p.read_text(encoding="utf-8")))}
+    assert not found, "the gateway acts as the Director who knocked, handed by the door (`director.Directed`): " + str(found)
+
+
+def test_the_director_naming_guard_bites():
+    source = "a = bricks().cards.pause(id, DIRECTOR)\nb = Caller('director', 'x')\nc = Caller('session', 'x')\nd = director('x')\n"
+    assert director_named_in(source) == [1, 2]
+
+
+def _type_of_member(owner: type, name: str) -> type | None:
+    """The class an attribute of `owner` holds, from its annotations or its property's; None when it is no brick's."""
+    got = typing.get_type_hints(owner).get(name)
+    if got is None and isinstance(member := getattr(owner, name, None), property) and member.fget:
+        got = typing.get_type_hints(member.fget).get("return")
+    if got is None and "__init__" in vars(owner):  # `self.skills = skills or Library(…)`: the first class its expression calls
+        import inspect
+        import textwrap
+
+        for n in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(owner.__init__)))):
+            if isinstance(n, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == name for t in n.targets):
+                called = [c.func.id for c in ast.walk(n.value) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)]
+                got = next((g for c in called if isinstance(g := vars(sys.modules[owner.__module__]).get(c), type)), None)
+    return got if isinstance(got, type) else None
+
+
+def calls_without_the_caller(source: str) -> list[str]:
+    """The calls of `bricks().<brick>.<verb>(…)` (aliases of a chain included) whose verb takes a `caller` and is not given one, and
+    the chains this cannot resolve: `file:line: what`."""
+    import inspect
+
+    from debussy.build import Debussy
+
+    tree = ast.parse(source)
+    found: list[str] = []
+    for fn in (
+        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)
+    ):  # a nested one is read in its parent too
+        chains: dict[str, list[str]] = {}
+
+        def chain(node: ast.AST, chains: dict[str, list[str]] = chains) -> list[str] | None:
+            if isinstance(node, ast.Name):
+                return chains.get(node.id)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "bricks":
+                return []
+            if isinstance(node, ast.Attribute) and (head := chain(node.value, chains)) is not None:
+                return [*head, node.attr]
+            return None
+
+        for n in ast.walk(fn):
+            if (
+                isinstance(n, ast.Assign)
+                and len(n.targets) == 1
+                and isinstance(n.targets[0], ast.Name)
+                and (c := chain(n.value)) is not None
+            ):
+                chains[n.targets[0].id] = c
+        for n in ast.walk(fn):
+            if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)) or (path := chain(n.func)) is None or not path:
+                continue
+            owner: type | None = Debussy
+            for name in path[:-1]:
+                owner = _type_of_member(owner, name) if owner else None
+            verb = getattr(owner, path[-1], None) if owner else None
+            if verb is None or not callable(verb):
+                if owner is None and path[0] not in ("reading", "metered", "mark"):
+                    found.append(f"{n.lineno}: {'.'.join(path)} cannot be resolved")
+                continue
+            params = list(inspect.signature(verb).parameters)
+            if "caller" not in params:
+                continue
+            at = params.index("caller") - 1  # `self` is not in a bound method's arguments, but is in the class's function
+            given = any(k.arg == "caller" for k in n.keywords) or len([a for a in n.args if not isinstance(a, ast.Starred)]) > at
+            if not given:
+                found.append(f"{n.lineno}: {'.'.join(path)} is not given a caller")
+    return sorted(set(found), key=lambda x: int(x.split(":")[0]))
+
+
+def test_every_verb_the_gateway_calls_with_a_caller_is_handed_the_door_s():
+    found = {p.name: lines for p in GATEWAY.glob("*.py") if (lines := calls_without_the_caller(p.read_text(encoding="utf-8")))}
+    assert not found, "a verb that takes a caller is called with the domain's default one, the anonymous Director: " + str(found)
+
+
+def test_the_caller_guard_bites():
+    source = (
+        "def a(caller):\n"
+        "    bricks().cards.pause(id)\n"
+        "    bricks().cards.pause(id, caller)\n"
+        "    bricks().cards.pause(id, caller=caller)\n"
+        "    bricks().cards.get(id)\n"
+        "    skills = bricks().assignments.skills\n"
+        "    skills.add(source)\n"
+    )
+    assert [x.split(":")[0] for x in calls_without_the_caller(source)] == ["2", "7"]
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 # THE CORE READS NO NAME IT MADE (card 58). An id is issued and opaque; a name is composed (`steward-<board>.2`, `stage-<id>-<state>`)
 # for an address and is never read back: what a name was made of is recorded where it is born (an assignment's `thread`, a post
 # board's `for`). The guard reads the domain's AST and refuses a split or a prefix test called on a `.name`, and a `.name` compared

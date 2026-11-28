@@ -3,8 +3,8 @@ browser presents a **badge**, a cookie set here when the door is opened, which c
 key (so the gateway, not the browser, holds when it ends, and a reset or a revocation closes it at once), and which the console relays
 with every request it makes to the gateway. While no login exists, the key opens the door and the cookie is a session of the key's.
 
-GET  /director         {director, asks, instance, language}: whether the request presents a badge (the console asks before it draws a
-                       page), what opens the door (a login once one exists, else the key), and the instance's id and language, read at
+GET  /director         {director, login, asks, instance, language}: whether the request presents a badge (the console asks before it draws a
+                       page) and as which login ("" while the key opens the door), what opens the door (a login once one exists, else the key), and the instance's id and language, read at
                        each ask in the instance held (a reload applies the language) and told to anyone: the id is no secret, and the
                        console needs both before the door to name the reader's cookie and draw the page (ADR 0082). No instance held: "" and "fr"
 POST /director {login, password} | {key}
@@ -19,6 +19,11 @@ GET  /director/persona {name, has_avatar}: how the badge's Director is shown in 
 GET  /director/avatar  their image (404 while there is none); PUT: the image as the body, its content type given (PNG, JPEG or
                        WebP, 512 KB at most: 422 otherwise); DELETE: removed. Behind the door, as every route but the three above
 
+`caller` is who the door says is asking: the request's `state.caller`, `director(login)` for a badge, the anonymous Director
+for a session of the key's or a gateway with no directors. Each route is handed it (`Directed`): the gateway names no Director of
+its own (`test_the_gateway_names_no_director`), and every verb it calls that takes a caller is given this one
+(`test_every_verb_the_gateway_calls_with_a_caller_is_handed_the_door_s`).
+
 `opens` is the door `app.py` puts before every route: /health and these three answer anyone, the others whoever presents a badge. It
 is a boundary against a machine of the network that holds no secret, and against nothing else: the key is a file of the Directors'
 user, which a session of the seat runs as, and signs a badge for any login (ADR 0018 D3, ADR 0103)."""
@@ -30,12 +35,13 @@ import hashlib
 import hmac
 import time
 from collections.abc import Callable
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from debussy.kernel.caller import Caller, director
 from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, not_found
 from debussy.kernel.errors import refused as refusal
@@ -53,6 +59,7 @@ ANONYMOUS = "Directeur"  # how a Director is named while no login exists (the ke
 
 class Director(BaseModel):
     director: bool
+    login: str  # who the badge opens for; "" while none does (no badge, or the key's session)
     asks: Literal["key", "login"]
     instance: str  # the instance's id ("" when none is held): the console names the reader's language cookie after it
     language: Language  # the instance's language, for a browser with no cookie
@@ -117,7 +124,23 @@ def _who(request: Request, directors: Directors) -> str | None:
 
 
 def opens(request: Request, directors: Directors | None) -> bool:
+    """The door: whether the request may go on. It also says who is asking (`request.state.caller`), read once, by the badge."""
+    request.state.caller = _called(request, directors)
     return request.url.path in OPEN or presents(request, directors)
+
+
+def _called(request: Request, directors: Directors | None) -> Caller:
+    login = _who(request, directors) if directors else None
+    return director(login) if login else Caller()  # the anonymous Director: the key's session, or no directors at all
+
+
+def caller(request: Request) -> Caller:
+    """The Director the door let in, for a route to act as (`Directed`)."""
+    called: Caller | None = getattr(request.state, "caller", None)
+    return called if called is not None else Caller()
+
+
+Directed = Annotated[Caller, Depends(caller)]
 
 
 def refused(code: str, why: str) -> JSONResponse:
@@ -140,6 +163,7 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         i = held()
         return Director(
             director=presents(request, directors),
+            login=(_who(request, directors) or "") if directors else "",
             asks=directors.asks() if directors else "key",
             instance=i.id if i else "",
             language=i.language if i else "fr",

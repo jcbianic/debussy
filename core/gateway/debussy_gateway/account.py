@@ -43,6 +43,7 @@ from pydantic import BaseModel
 
 from debussy.account import Account, AccountCheck, KeyAccount, Login, Quota, QuotaHistory
 from debussy.build import Debussy
+from debussy_gateway.director import Directed
 
 
 class Code(BaseModel):
@@ -74,20 +75,20 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().account.check(harness)
 
     @r.post("/login", response_model=Login)
-    def login(harness: str = "claude") -> Login:
-        return bricks().account.login(harness=harness)
+    def login(caller: Directed, harness: str = "claude") -> Login:
+        return bricks().account.login(caller, harness=harness)
 
     @r.post("/login/code", response_model=Account | KeyAccount)
-    def code(body: Code, harness: str = "claude") -> Account:
-        return bricks().account.code(body.code, harness=harness)
+    def code(body: Code, caller: Directed, harness: str = "claude") -> Account:
+        return bricks().account.code(body.code, caller, harness=harness)
 
     @r.post("/logout", response_model=Account | KeyAccount)
-    def logout(harness: str = "claude") -> Account:
-        return bricks().account.logout(harness=harness)
+    def logout(caller: Directed, harness: str = "claude") -> Account:
+        return bricks().account.logout(caller, harness=harness)
 
     @r.put("/expected", response_model=Account)
-    def expect(body: Expect) -> Account:
-        return bricks().account.expect(body.email)
+    def expect(body: Expect, caller: Directed) -> Account:
+        return bricks().account.expect(body.email, caller)
 
     @r.get("/quota", response_model=Quota)
     def quota() -> Quota:
@@ -98,8 +99,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().account.probe(body.force)
 
     @r.put("/pace", response_model=Quota)
-    def pace(body: Pace) -> Quota:
-        return bricks().account.set_pace(body.mode, body.kind)
+    def pace(body: Pace, caller: Directed) -> Quota:
+        return bricks().account.set_pace(body.mode, body.kind, caller)
 
     @r.get("/quota/history", response_model=QuotaHistory)
     def quota_history(period: str = "24h") -> QuotaHistory:

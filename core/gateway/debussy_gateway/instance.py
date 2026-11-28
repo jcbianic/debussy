@@ -75,6 +75,7 @@ from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
 from debussy.session import Attachment, Told
+from debussy_gateway.director import Directed
 
 # An icon is shown, never run: opened on its own, an SVG of the instance's folder runs no script in the console's origin.
 SHOWN = {"Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"}
@@ -138,8 +139,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().instance.conversations()
 
     @r.post("/sessions", response_model=Told)
-    def start(body: Say) -> Told:
-        return bricks().instance.start(body.text, files=body.files)
+    def start(body: Say, caller: Directed) -> Told:
+        return bricks().instance.start(body.text, caller, files=body.files)
 
     @r.get("/shortcuts", response_model=Shortcuts)
     def shortcuts() -> Shortcuts:
@@ -150,28 +151,28 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().instance.set_shortcuts(body.chosen)
 
     @r.post("/shortcuts/sessions", response_model=Told)
-    def start_shortcuts(body: SayShortcuts) -> Told:
-        return bricks().instance.start_shortcuts(body.text, body.commands, files=body.files)
+    def start_shortcuts(body: SayShortcuts, caller: Directed) -> Told:
+        return bricks().instance.start_shortcuts(body.text, body.commands, caller, files=body.files)
 
     @r.get("/extensions", response_model=list[Extension])
     def extensions() -> list[Extension]:
         return list(bricks().instance.about().extensions)
 
     @r.post("/extensions/sessions", response_model=Told)
-    def start_extensions(body: SayExtensions) -> Told:
-        return bricks().instance.start_extensions(body.text, body.extension, files=body.files)
+    def start_extensions(body: SayExtensions, caller: Directed) -> Told:
+        return bricks().instance.start_extensions(body.text, body.extension, caller, files=body.files)
 
     @r.post("/reload", response_model=Reloaded)
     def reload() -> Reloaded:
         return bricks().instance.reload()
 
     @r.post("/restart", response_model=Restart, status_code=202)
-    def restart() -> Restart:
-        return bricks().instance.restart()
+    def restart(caller: Directed) -> Restart:
+        return bricks().instance.restart(caller)
 
     @r.post("/update", response_model=Restart, status_code=202)
-    def update(body: UpdateTarget | None = None) -> Restart:
-        return bricks().instance.update(version=body.version if body else None)
+    def update(caller: Directed, body: UpdateTarget | None = None) -> Restart:
+        return bricks().instance.update(caller, version=body.version if body else None)
 
     return r
 
@@ -188,8 +189,8 @@ def palettes_router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().instance.preview_palette(word, source)
 
     @r.post("/{word}/pull", response_model=PaletteView)
-    def pull_palette(word: str, body: LibraryPull) -> PaletteView:
-        return bricks().instance.pull_palette(word, body.source, body.version)
+    def pull_palette(word: str, body: LibraryPull, caller: Directed) -> PaletteView:
+        return bricks().instance.pull_palette(word, body.source, body.version, caller)
 
     return r
 
@@ -206,7 +207,7 @@ def styles_router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().instance.preview_style(word, source)
 
     @r.post("/{word}/pull", response_model=StyleView)
-    def pull_style(word: str, body: LibraryPull) -> StyleView:
-        return bricks().instance.pull_style(word, body.source, body.version)
+    def pull_style(word: str, body: LibraryPull, caller: Directed) -> StyleView:
+        return bricks().instance.pull_style(word, body.source, body.version, caller)
 
     return r
