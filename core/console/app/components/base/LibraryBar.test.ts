@@ -54,3 +54,49 @@ test("each tab wears what its view holds, a dash while it is not read", async ()
   assert.equal(find('[data-test="tab-count-Boards"]')!.textContent, "–");
   assert.equal(find('[data-test="tab-count-Sources"]'), null);
 });
+
+const field = (find: (s: string) => Element | null) => find('[data-test="library-search"]') as HTMLInputElement;
+const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+
+test("the band holds a search field beside the selector, named for screen readers and for the « / » key", async () => {
+  const { find } = await mount(LibraryBar, { tabs, sources, term: "" });
+  assert.ok(find(".library-bar__find [data-search]") || find(".library-bar__find [data-test='library-search']"));
+  assert.equal(field(find).getAttribute("aria-label"), "Chercher partout");
+  assert.equal(field(find).hasAttribute("data-search"), true);
+});
+
+test("typing emits the term, and the field says the term given", async () => {
+  const { find, emitted, set } = await mount(LibraryBar, { tabs, sources, term: "" });
+  field(find).value = "justesse";
+  field(find).dispatchEvent(new Event("input"));
+  assert.deepEqual(emitted.term, [["justesse"]]);
+  await set({ term: "tdd" });
+  assert.equal(field(find).value, "tdd");
+});
+
+test("Escape emits an empty term, and the cross too, which is there only while there is a term", async () => {
+  const { find, emitted, set } = await mount(LibraryBar, { tabs, sources, term: "" });
+  assert.equal(find('[data-test="library-search-clear"]'), null);
+  await set({ term: "tdd" });
+  key(field(find), "Escape");
+  (find('[data-test="library-search-clear"]') as HTMLElement).click();
+  assert.deepEqual(emitted.term, [[""], [""]]);
+});
+
+test("Enter emits `enter`, to open the first view that answers", async () => {
+  const { find, emitted } = await mount(LibraryBar, { tabs, sources, term: "tdd" });
+  key(field(find), "Enter");
+  assert.deepEqual(emitted.enter, [[]]);
+});
+
+test("a live region says how many answer while a term is typed, and nothing otherwise", async () => {
+  const { find, set } = await mount(LibraryBar, { tabs, sources, term: "", found: 0 });
+  assert.equal(find('[data-test="library-live"]')!.getAttribute("aria-live"), "polite");
+  assert.equal(find('[data-test="library-live"]')!.textContent, "");
+  await set({ term: "tdd", found: 3 });
+  assert.equal(find('[data-test="library-live"]')!.textContent, "3 éléments répondent");
+  await set({ found: 1 });
+  assert.equal(find('[data-test="library-live"]')!.textContent, "1 élément répond");
+  await set({ found: 0 });
+  assert.equal(find('[data-test="library-live"]')!.textContent, "Rien ne répond");
+});

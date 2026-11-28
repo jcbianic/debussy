@@ -278,6 +278,12 @@
 .library-bar { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .library-bar .tabs { margin: 0; }
 .library-bar__find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px; border-radius: var(--sk-radius); background: var(--sk-sunk); }
+/* The search of every view: a field that takes what the band leaves, with a cross while there is a term to empty. */
+.library-search { position: relative; flex: 1 1 200px; min-width: 0; }
+.library-search .search { width: 100%; }
+.library-search .search input { padding-right: 34px; }
+.library-search__clear { position: absolute; top: 50%; right: 8px; display: inline-flex; padding: 4px; border: 0; background: none; color: var(--sk-ink2); cursor: pointer; transform: translateY(-50%); }
+.library-search__clear:hover, .library-search__clear:focus-visible { color: var(--sk-ink); }
 /* The selector of the source: a native select, invisible and laid over a face that says the source chosen; on a narrow screen, while none is, the face goes and
    only the icons stay (the select keeps its name for screen readers). 16 px of text at 640 px and under: iOS does not zoom a field of that size. */
 .library-source { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font-size: 13px; }
