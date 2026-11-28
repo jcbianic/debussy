@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from debussy.card.views import ArtifactsOfType
+from debussy.kernel.caller import is_director
 
 
 @dataclass(frozen=True)
@@ -30,5 +31,5 @@ def droppable(shelves: Sequence[ArtifactsOfType]) -> Plan:
             for d in version.deposits:
                 if d.pruned or d.url:  # gone already, or a link: whatever its type is declared now, it has no file
                     continue
-                (kept if any(c.actor == "director" for c in d.comments) else dropped).append(d.id)
+                (kept if any(is_director(c.actor) for c in d.comments) else dropped).append(d.id)
     return Plan(dropped, kept)

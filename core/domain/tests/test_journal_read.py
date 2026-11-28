@@ -8,7 +8,6 @@ from typing import ClassVar
 import pytest
 
 from debussy.journal import ALL, Entry, Journal, Line
-from debussy.journal.model import actor_of
 from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind, not_found
 
@@ -286,7 +285,6 @@ def test_a_signed_line_makes_the_round_trip_and_the_director_filter_reads_every_
     put(ledger, "ticket:1", "2026-11-05T11:00:00Z", "anonymous", DIRECTOR, "open")
     put(ledger, "ticket:1", "2026-11-05T12:00:00Z", "his", director("bob"), "open")
     put(ledger, "ticket:1", "2026-11-05T13:00:00Z", "bot", BOT, "open")
-    assert actor_of("director:alice") == alice and actor_of("director") == DIRECTOR
     assert texts(journal.page("ticket:1", actor="director")) == ["hers", "anonymous", "his"]
     assert texts(journal.page("ticket:1", actor="director:alice")) == ["hers"]
     assert [e.actor for e in Journal(ledger).of_each(["ticket:1"], actor=DIRECTOR)["ticket:1"]] == [alice, DIRECTOR, director("bob")]

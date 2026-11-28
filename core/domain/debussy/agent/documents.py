@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from debussy.agent.identity import Kept
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.clock import now, stamp
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.views import View
@@ -132,7 +132,7 @@ class Documents:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def write(self, id: str, path: str, text: str, caller: Caller) -> DocumentRead:
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused(
                 "DIRECTOR",
                 "seul le Directeur édite un document depuis la page de l'agent ; les autres agents passent par le gardien (ADR 0068)",

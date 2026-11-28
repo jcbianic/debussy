@@ -133,7 +133,7 @@ from debussy.agent.views import (
 )
 from debussy.ids import Ids, is_issued
 from debussy.journal import Entry, Journal
-from debussy.kernel.caller import DIRECTOR, Caller, engine, key
+from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, key
 from debussy.kernel.clock import instant, now, stamp
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
@@ -503,7 +503,7 @@ class Assignments:
         generic agent served under it), owned by `reword:<surface>`, one session each, told the draft, the surface and what it points at.
         It proposes and sends nothing; `reworded` reads the proposal. The Director's act alone, refused while Debussy is paused; the
         ceilings of the runs hold it like any run (outcome `held`). INVALID for a blank draft."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur fait reformuler un brouillon (ADR 0081)")
         checked_text(req.draft)
         if self._sessions.capacity().paused:
@@ -578,7 +578,7 @@ class Assignments:
         pause is then the session's, a message held."""
         playing = not id  # no agent named: the one `at` says, found by its owner and its thread alone, whoever plays it
         id = id or (at.role if at is not None else "")
-        if director_only and caller.kind != "director":
+        if director_only and not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur converse avec un agent (ADR 0050)")
         d.checked_agent(id)
         if director_only and not files:
@@ -702,7 +702,7 @@ class Assignments:
 
     def _merge_allowed(self, source: str, into: str, caller: Caller) -> None:
         """The refusals of a merge that depend on the request and on nothing in flight: the caller, the two ids, the files."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "seul le Directeur fusionne deux agents : une session ne le fait pas")
         if source == into:
             raise invalid("SAME", "fusionner un agent dans lui-même n'a pas de sens : donnez deux agents différents")
@@ -848,7 +848,7 @@ class Assignments:
         nothing else of the file touched (`Folder.write`, `identity.with_keys`: INVALID `BAD_AGENT` when it cannot be done so, or a value is wrong). The
         persona is no part of what an assignment keeps: no version is made. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with
         no file. The file is written with the lock released; answers the agent as `agents` lists it."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur écrit le titre et la description d'un agent")
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         if path is None or not path.is_file():
@@ -901,7 +901,7 @@ class Assignments:
         (`commit`: the file's path and `message`, `agent(<id>) : instructions` by default, a fixed line added when the file held other
         changes); a refusal of the steward leaves the file written and is said in the commit's state (`failed`). The same text again, on the
         fingerprint now, writes nothing and asks again when the file is not committed: the retry."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur écrit les instructions d'un agent")
         path, raw = self._kept_file(id)
         if hashlib.sha256(raw).hexdigest() != fingerprint:
@@ -930,7 +930,7 @@ class Assignments:
         harness in place writes nothing. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with no file, INVALID `BAD_AGENT`
         for a harness or an effort the grammar refuses or a file the edit cannot follow, REFUSED `HARNESS` for a harness that cannot launch
         (Session's words), or for a model or an effort given to an agent that is to run on Vibe: it has no list of models yet."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur règle le harnais, le modèle et l'effort d'un agent")
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         if path is None or not path.is_file():
@@ -993,8 +993,8 @@ class Assignments:
             of.setdefault(s.owner, []).append(s)
         versions = d.numbered(lineage)
         now = d.fingerprint((mine or Agent(id)).kept()) if mine and not error else ""
-        mine_ = [a for a in talked if a.entry.owner.kind == "director"]
-        elsewhere = [a for a in talked if a.entry.owner.kind not in ("director", "assignment")]
+        mine_ = [a for a in talked if is_director(a.entry.owner)]
+        elsewhere = [a for a in talked if not (is_director(a.entry.owner) or a.entry.owner.kind == "assignment")]
         personas = self.agent_names({id})
         shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id), personas) for a in (*mine_, *elsewhere)}
         talks = [shown[a.entry.id] for a in mine_]  # « Converser » is the ADR 0050's: the Director's, at the instance
@@ -1410,7 +1410,7 @@ class Assignments:
             found = {o: read[i] for o, i in asked.items() if i in read}
             parents = {int(e.owner.ref) for e in found.values() if e.owner.kind == "assignment" and e.owner.ref.isdigit()}
             above = self._store.entries(sorted(parents))
-        placed = [e.owner for e in found.values() if e.owner.kind not in ("director", "assignment")]
+        placed = [e.owner for e in found.values() if not (is_director(e.owner) or e.owner.kind == "assignment")]
         named = self._places([f"{p.kind}:{p.ref}" for p in placed]) if placed else {}
         agents = {e.role for e in [*found.values(), *above.values()]}
         agents |= {e.thread.partition(":")[2] for e in found.values() if e.thread.startswith("about:")}
@@ -1825,7 +1825,7 @@ class Assignments:
     def _owner_names(self, owners: Iterable[str]) -> dict[str, str]:
         """What the brick above says of these owners (its port, asked once for all of them, never under the lock): those the Director, an
         agent or a session owns need no ask, and an owner the port does not know is left out, so it keeps its key."""
-        asked = sorted({o for o in owners if o != "director" and not o.startswith("assignment:")})
+        asked = sorted({o for o in owners if not is_director(o) and not o.startswith("assignment:")})
         return {k: v for k, v in self._places(asked).items() if v} if asked else {}
 
     def _named[V: AssignmentView](self, views: Sequence[V], names: Mapping[str, str] | None = None) -> builtins.list[V]:

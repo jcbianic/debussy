@@ -136,7 +136,7 @@ from debussy.board.views import (
 from debussy.cycle import Cycles
 from debussy.ids import Ids, is_issued
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
-from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
+from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -516,7 +516,7 @@ class Boards:
     def note(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardLineView:
         """A line of the board's journal in the words of the session that writes it: what its steward sees or decides. Never the
         Director's: a line of his is what one of his acts leaves (ADR 0065, D6)."""
-        if caller.kind == "director":
+        if is_director(caller):
             raise refused("NOT_AN_ACT", "le Directeur n'écrit pas au journal d'un board : ses lignes sont ce que laissent ses actes")
         checked_text(text)
         with self._lock, self._store.transaction():
@@ -526,7 +526,7 @@ class Boards:
     def incident(self, key: str, req: NewIncident, caller: Caller = DIRECTOR) -> BoardLineView:
         """A snag of the frame (board, environment, instance) in the board's journal, written by the session that met it: its text, its
         `cause` (one word) and the `card` it met it on, both optional and kept as `data`. Never the Director's (ADR 0065, D6, D7)."""
-        if caller.kind == "director":
+        if is_director(caller):
             raise refused(
                 "NOT_AN_ACT", "le Directeur n'écrit pas au journal d'un board : il signale le problème au steward, qui le consigne"
             )
@@ -686,7 +686,7 @@ class Boards:
         then `text`, then what waited; the former is archived with `why`. Refused while it or a session below it works (WORKING):
         the relief would archive a run that goes on. Not found when it has no assignment alive or the board no longer gives its post.
         The Director's alone."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "seul le Directeur relève un steward")
         with self._lock:
             b = self._need(key)

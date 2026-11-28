@@ -42,8 +42,9 @@ from debussy.card.views import (
     RelationRun,
     RelationState,
 )
+from debussy.kernel.caller import is_director
 
-DIRECTOR = "director"
+DIRECTOR_KEY = "director"
 DIRECTOR_NAME = "Directeur"
 FAILED = ("failed", "lost")
 
@@ -172,13 +173,13 @@ def relations(
     mine = set(of)  # the sessions of the card's parties: all a steward brings to it is what it exchanged with these
     of |= {s: m for m in board for s in m.sessions}
     owner = {m.key: m.owner for m in members}
-    names = {DIRECTOR: DIRECTOR_NAME, **{m.key: m.name for m in (*members, *board)}}
+    names = {DIRECTOR_KEY: DIRECTOR_NAME, **{m.key: m.name for m in (*members, *board)}}
     other: dict[str, tuple[str, str]] = {}  # the parties that are none of the above, by key: their name
 
     def party(sender: str, name: str) -> str | None:
         """The key of the party that sent a message, none when it belongs to no party."""
-        if sender == DIRECTOR:
-            return DIRECTOR
+        if is_director(sender):
+            return DIRECTOR_KEY
         if sender in of:
             return of[sender].key
         if sender in ignored:
@@ -211,7 +212,7 @@ def relations(
                     ln.at,
                     how,
                     of[session].key,
-                    DIRECTOR,
+                    DIRECTOR_KEY,
                     "",
                     ln.text,
                     ln.label or ln.kind,
@@ -275,14 +276,14 @@ def relations(
     cards = [m for m in members if m.depth == 0]
     members_in_order = [*cards, *delegations]
     kind: dict[str, str] = {
-        DIRECTOR: "director",
+        DIRECTOR_KEY: "director",
         **{m.key: "assignment" for m in members},
         **dict.fromkeys(steward, "steward"),
         **dict.fromkeys(other, "other"),
     }
 
     parties = [
-        RelationParty(key=DIRECTOR, name=DIRECTOR_NAME, kind="director", first_at=first.get(DIRECTOR, "")),
+        RelationParty(key=DIRECTOR_KEY, name=DIRECTOR_NAME, kind="director", first_at=first.get(DIRECTOR_KEY, "")),
         *(
             _party(
                 m,
@@ -310,8 +311,8 @@ def relations(
 
     def above(x: str, y: str) -> tuple[str, str]:
         """The pair `x`, `y` as an exchange puts it: the one above first."""
-        if DIRECTOR in (x, y):
-            return (DIRECTOR, y if x == DIRECTOR else x)
+        if is_director(x) or is_director(y):
+            return (DIRECTOR_KEY, y if is_director(x) else x)
         if owner.get(y) == x:
             return (x, y)
         if owner.get(x) == y:
@@ -368,7 +369,7 @@ def steward_runs(steward: Member, card: Collection[str]) -> dict[str, bool]:
             if y.session == r.session and r.started_at <= y.at and (r.ended_at is None or y.at < r.ended_at)
         ]
         if any(who in card for who, _ in mine):
-            card_runs[r.id] = any(who not in card and who != DIRECTOR and not who.startswith("engine:") for who, _ in mine)
+            card_runs[r.id] = any(who not in card and not is_director(who) and not who.startswith("engine:") for who, _ in mine)
     return card_runs
 
 
