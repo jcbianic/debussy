@@ -1,6 +1,6 @@
 # Debussy
 
-Debussy lets one person, the Director, get a lot of work done by Claude Code agents without losing control of it. These are its
+Debussy lets one person, or a few, its Directors, get a lot of work done by Claude Code agents without losing control of it. These are its
 words; the code, the commands and the console speak them.
 
 ## Language
@@ -8,19 +8,18 @@ words; the code, the commands and the console speak them.
 ### Debussy as a whole
 
 **Director**:
-The person who directs Debussy: they own the intent and take every decision. Debussy takes as the Director whoever acts outside
-any session (the console, a terminal), as declared, never proven (ADR 0018); the console's door asks them their login, or their
-key (ADR 0027).
+A person who directs Debussy: they own the intent and take the decisions. An instance has one or several, its **peers**, each known by
+their login, which is the key of their acts (`director:<login>`; the code still says `director` alone, the Director unnamed, and a line from before names no one else). A Director is not renamed: another login is another Director. Debussy takes as a Director whoever opened the hub's door, at the console or a terminal outside any session, as declared, never proven (ADR 0018); the console's door asks them their login, or their key (ADR 0027).
 _Avoid_: User, operator, admin
 
 **Director's key**:
-A secret kept in the instance's runtime, which signs the console's **sessions**: a session opens the gateway to a browser for a day.
-Until the Director sets their login, the key opens the door too, given by the link `debussy start` prints. French: *clé du Directeur*.
+A secret kept in the instance's runtime, one per hub, which signs the console's **sessions**, those of every Director: a session opens the gateway to a browser for a day.
+Until a Director sets their login, the key opens the door too, given by the link `debussy start` prints. French: *clé du Directeur*.
 _Avoid_: Token, password, authentication (it proves nothing)
 
 **Director's login**:
-The Director's name and a password, which they set on a terminal (`debussy director password`) and which then open the console's
-door, in place of the key. The name is the Director's own, for Debussy to show. Like the key, it makes speaking to the gateway as the
+A Director's name and a password, which they set on a terminal (`debussy director password`) and which then open the console's
+door, in place of the key; one login per Director. The name is the Director's own, for Debussy to show, and is their key `director:<login>`: it is never changed. Like the key, it makes speaking to the gateway as the
 Director harder for a session, never impossible: a session runs as the Director's user (ADR 0027). French: *login du Directeur*.
 _Avoid_: Account (a harness's account is another thing), user, credentials
 
@@ -50,7 +49,7 @@ A way into the domain that holds no rule of its own: the command line, the gatew
 _Avoid_: Layer, interface, front end
 
 **Gateway**:
-The edge the console speaks to: it reads the bricks and carries the console's acts to them.
+The edge the console speaks to: it reads the bricks and carries the console's acts to them. It is the hub's.
 _Avoid_: API, backend
 
 **Console**:
@@ -78,16 +77,16 @@ every one, and edits the instance's choice (ADR 0031). French: *raccourci*.
 _Avoid_: Hotkey, keybinding
 
 **Ledger**:
-The single record Debussy keeps of what happened in every brick, and the authority on it. A brick owns its share; the shares may
+The single record Debussy keeps of what happened in every brick, and the authority on it, held by the hub alone. A brick owns its share; the shares may
 refer to one another. French: *registre*.
 _Avoid_: Database, store, state
 
 **Engine**:
-Debussy acting on its own account rather than for a person: its pass, or an extension acting in Debussy's name.
+Debussy acting on its own account rather than for a person: its pass, or an extension acting in Debussy's name. It is the hub's: the ateliers report, the hub decides.
 _Avoid_: Core, system, bot
 
 **Pass**:
-The engine's round over every brick, repeated on its own: it settles the runs that ended and delivers what was held.
+The engine's round over every brick, repeated on its own, at the hub: it settles the runs that ended and delivers what was held.
 _Avoid_: Tick, tend
 
 **Extension**:
@@ -99,13 +98,13 @@ _Avoid_: Module, plugin, integration
 **Instance**:
 What configures Debussy for one context so that its behaviour can be reproduced, kept in a repository of its own, outside
 Debussy's: its definition (`debussy.toml`: id, name, version, icon, Product) and its configuration, its runtime's among it. It is
-versioned (its own tags `vX.Y.Z`) and may edit itself. Its Data live out of its repository (`~/.local/state/debussy/<id>`) and
+versioned (its own tags `vX.Y.Z`) and may edit itself. Its Data live out of its repository (`~/.local/state/debussy/<id>`, at the hub and in each atelier) and
 change through Debussy only. Not a brick: every brick runs for it (ADR 0015). The Guildery is one, Mauricio another.
 _Avoid_: Deployment, project, fork, dev instance
 
 **Runtime**:
 The Debussy that runs for an instance on a host: the version it runs, the versions its channel offers it, and its own start, restart
-and update. One per instance on each host; its configuration lives in the instance's repository, its Data on the host, in its folder.
+and update. One per instance on each host (on the hub's, it runs the hub and its atelier; on a Director's, their atelier, at the hub's version); its configuration lives in the instance's repository, its Data on the host, in its folder.
 Updating moves the version of Debussy the instance pins, which every host that runs it then follows. It names no brick: what it went
 through is lines of its journal, which the instance reads.
 _Avoid_: Installation, deployment, engine (an actor)
@@ -149,7 +148,7 @@ declares what Debussy needs of it (a capture's commit). A module, not a brick: i
 _Avoid_: VCS, forge
 
 **Account**:
-The account a harness's CLI runs under, one per instance and harness. **Claude Code's**: the one its `claude` is logged in to; Claude Code
+The account a harness's CLI runs under, one per atelier and harness (the hub's atelier under the account the instance designates). **Claude Code's**: the one its `claude` is logged in to; Claude Code
 keeps it, Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
 rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately), keeps the quota's history (its
 **consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and the **expected account**, and asks Claude Code
@@ -195,12 +194,12 @@ _Avoid_: Plugin, tool (a connector's tools are `mcp__<server>__<tool>`)
 **Expected account**:
 The account an instance's sessions are meant to run under, by its email, chosen by the Director and kept in the instance's ledger
 (local to the host, never in `debussy.toml`). When Claude Code is seen logged in to another, the console warns of it: the sessions
-consume another account's quota. A warning, never a gate (ADR 0020, D9).
+consume another account's quota. A warning, never a gate (ADR 0020, D9). Each atelier has its own.
 _Avoid_: Default account, required account
 
 **Data**:
 What a running Debussy keeps on its host to go on and to remember: the ledger, the files of its runs. It is never versioned. If it
-is lost, Debussy starts again with a gap in its memory.
+is lost, Debussy starts again with a gap in its memory. With a hub, the ledger and the media are the hub's; the files of the runs, the clones and the worksites are those of the atelier that ran them.
 _Avoid_: State (one snapshot of Data), runtime
 
 **Instance context**:
@@ -211,20 +210,55 @@ _Avoid_: Environment (all of a process's variables), configuration
 
 **Launcher**:
 The `debussy` the work Debussy launches finds first on its PATH, kept in the instance's Data: it runs the Debussy that runs the instance,
-with the instance's context. An agent's `debussy` reaches the instance through it; the code the agent builds does not (ADR 0075). French:
-*lanceur*.
-_Avoid_: Shim, wrapper, alias
+with the instance's context. An agent's `debussy` reaches the instance through it; the code the agent builds does not (ADR 0075). With a hub, inside a session it is a client of the hub: it carries each command (its arguments, its files, its **run token**) to the hub, which runs it and answers its output and exit code, and it never opens the ledger; only the atelier's own verbs, those that touch its machine, run where it is. French: *lanceur*.
+_Avoid_: Shim, wrapper, alias, remote CLI
+
+### Hub and ateliers
+
+The words of the multi-Director mode (card 219): one **hub** holds the instance, each Director's machine runs an **atelier**. The code is not there yet; these entries name the target, and the ones that already hold in the code say so.
+
+**Hub** (*siège*):
+The one Debussy that holds an instance's ledger and media, runs the engine's pass and serves its gateway and console; every Director and every atelier speaks to it, and nothing runs while it is out of reach (*unreachable*: there is no offline mode). One per instance, with an atelier of its own for the work no Director carries: the stewards, the routines, the archivist; that atelier runs under an account the instance designates, a board's work belonging to no Director. French: *siège*.
+_Avoid_: Server (a card's), seat (a post's word, and a licence's), host (a machine), headquarters, master, instance (what is configured, not where it runs)
+
+**Atelier**:
+A Debussy that runs the runs the hub gives it and reports them back: their processes and transcripts, the worksites and their servers, the queue, the machine's measures, the account they run under. Each Director has one, and one only, on their machine, the hub one of its own; it keeps no ledger, decides nothing and, without the hub, starts nothing. A session runs on one atelier, fixed at its birth from what it works for: its card's Director's, its Director's, or the hub's. French: *atelier*.
+_Avoid_: Workshop (too close to Worksite), worker, node, client, runner (Session's adapter, which launches a run on an atelier), post (*poste*: an agent's; the Director's machine is a host)
+
+**Absent** (an atelier):
+An atelier the hub has heard nothing from for longer than it allows. The work it carries waits, and says what it waits for; past that delay its runs that were going are **lost** (a run's status, already the one of a run whose process is gone with no exit code: its end will never be known), and **lost is final**: what the atelier reports when it comes back goes to the trace, never back into the run's status. Its sessions stay its own. Not *unreachable*, which is the hub as an atelier sees it. French: *absent*.
+_Avoid_: Offline (there is no offline mode), down, dead, lost (a run's, not an atelier's)
+
+**Transfer** (*transfert*):
+Giving a card to another Director, or to none, so that its work runs on another atelier: its handler's next session and its delegations' start there, with the card's journal for memory; no session moves, its context stays on the atelier it ran on. Any peer may transfer a card: it is how a card whose atelier is absent goes on. Not a **relief**, a steward's post handing over at its threshold. French: *transfert*.
+_Avoid_: Relief (*relève*, a steward's), handover (a relief's memory), move (a card's change of state), migration, reprise (French: the resume of a pause)
+
+**Card's Director** (*Directeur de la carte*):
+The Director a card is addressed to: its waits count in their « À vous », its work runs on their atelier, under their account. Not its owner, a card has none: any peer decides on it. A card born of no Director (a routine, a steward) has none until one takes it: its work runs on the hub's atelier, and it is addressed to every Director. French: *Directeur de la carte*.
+_Avoid_: Owner (an assignment's, a session's), assignee, requester (who created it), sponsor
+
+**Peer** (*pair*):
+Another Director of the same instance. Peers are equal: none outranks another, each may take any decision, answer any question and transfer any card, and the journal says which one did. French: *pair*.
+_Avoid_: Co-director, admin, colleague, partner (an agent's, in its delegations), party (anyone a session or a card deals with)
+
+**Seen** (*vu*) and **stale** (*périmé*):
+What a Director's act on a card carries, **seen**: the place of the last line of its journal, or the version of the deposit, they had before them. The act is **stale** when a line it bears on came after that place (a peer's act on the same decision or question, a new deposit of what it judges, a new version of an artifact): it is refused (`STALE`), nothing is written, and the Director reads again. Today only the send of a questionnaire's box holds it (`STALE`, the box rewritten since the version seen); the multi-Director mode extends it to every act a peer may race, the deposits of an artifact included. A stale act is never written; a decision that is no longer *fresh* was written, and stays. French: *vu*, *périmé*.
+_Avoid_: Conflict, outdated, lock, version, late (the Director's wait)
+
+**Run token** (*jeton de run*):
+The secret a run is given at its launch, which its CLI presents to the hub with each command and from which the hub derives the caller: that run's session, for as long as the run, or a job it asked for (a detached one too), goes on. It names the run and proves nothing: the runs of one atelier share a user, and for the hub an atelier's sessions act for its Director (ADR 0018). A terminal outside any session has none: it passes the hub's door as the console does, with its Director's login. French: *jeton de run*.
+_Avoid_: Token alone (an artifact's deposit has one), key (a party's, the Director's), session id (what a session claimed before), credential, pass (the engine's)
 
 ### Sessions
 
 **Session**:
-A conversation with an agent, as close as possible to a Claude Code session: the same context from one run to the next. It is
+A conversation with an agent, as close as possible to a Claude Code session: the same context from one run to the next. Its atelier is fixed at its birth, as its harness is. It is
 *active* while a run is going, *at rest* otherwise, and a message can always wake it, even archived. Callers address it by its
 **name**, unique among the sessions not archived.
 _Avoid_: Thread (that is the line of work), agent, conversation thread
 
 **Run**:
-One execution of a session, which handles a batch of messages; the runs of a session are numbered from one.
+One execution of a session, which handles a batch of messages; the runs of a session are numbered from one. It runs on an atelier.
 _Avoid_: Job, task, turn (a turn is one exchange inside a run)
 
 **Message**:
@@ -232,7 +266,7 @@ Something told to a session, kept until a run reads it, with the files attached 
 _Avoid_: Prompt, mail
 
 **Owner**:
-Who a session works for, one and only one, given when it is created and never changed: the Director, another session, *external* (a
+Who a session works for, one and only one, given when it is created and never changed: a Director, another session, *external* (a
 session started outside Debussy's model, whose owner is told nothing), or something of another brick, such as an assignment, a card or a board. The Session brick knows only the first three: something of another brick is an opaque `<kind>:<ref>` that it keeps, shows and
 filters on, and never reads (ADR 0016). An assignment owns its sessions (ADR 0028, 0042); a session owns the sessions it
 starts unless it names another owner. An assignment has an owner too, in the same words: a card (its handler), a board (its
@@ -241,7 +275,7 @@ the module Artefact (ADR 0060).
 _Avoid_: Parent, holder, creator, requester
 
 **Requester**:
-Who asked for a session or one of its runs (the Director, a session, the engine): a fact kept for the record, distinct from the
+Who asked for a session or one of its runs (a Director, a session, the engine): a fact kept for the record, distinct from the
 owner.
 _Avoid_: Owner, author
 
@@ -271,21 +305,21 @@ The line of work a session belongs to, named freely; several sessions may share 
 _Avoid_: Topic, project, context
 
 **Caller**:
-Who asks for an act, as declared, never proven: the Director, a session or the engine. A message's **sender** is derived from its
+Who asks for an act, as declared, never proven: a Director (`director:<login>` once named: the kernel's key already says it, nothing sets the login yet), a session or the engine. Inside a session the hub derives it from the run's **run token**, never from what the session says; a message's **sender** is derived from its
 caller, never claimed. A right that rests on the caller guards an honest party against a mistake, never Debussy against a party
 that lies about who it is (ADR 0018).
 _Avoid_: User, identity
 
 **Party**:
 Anyone a session deals with: its owner, its requester, a message's sender. A party is shown the same way everywhere: by its **key**,
-which a link follows and a filter matches (a session by its id, never its name, which archiving frees; `director`; `engine:sweep`;
-something of another brick as it was given), and by a name for a person.
-_Avoid_: Participant, actor, entity
+which a link follows and a filter matches (a session by its id, never its name, which archiving frees; `director`, or `director:<login>` for a named Director; `engine:sweep`;
+something of another brick as it was given), and by a name for a person. The one who wrote a journal's line is its **actor** (`actor`, its key; `actor_name`), a party like the others.
+_Avoid_: Participant, entity
 
 **Trace**:
 What a session's runs did, read from what Claude Code reported and from the session's folder: what they said on the way, the tools
 they called and what they answered, the files changed, the skills, the connectors, the permission mode, how full the context is,
-the repository and branch it works in. It is read apart from the session, because it costs more.
+the repository and branch it works in. It is read apart from the session, because it costs more, and at the atelier that ran the session: while that atelier is absent, it is not read.
 _Avoid_: Log, history, telemetry
 
 **Tell**:
@@ -321,7 +355,7 @@ delivers it once the gate opens, so a caller never retries.
 _Avoid_: Guard, lock
 
 **Pause**:
-The hard gate the Director sets on a host to refuse every new run. A **board** can be paused too (ADR 0048): it starts no card in
+The hard gate the Director sets on a host (an atelier's, once there are several) to refuse every new run. A **board** can be paused too (ADR 0048): it starts no card in
 line and opens no routine, the cards at work finish, and its capacity stays as it was. A board's **state** has its own pause
 (ADR 0037): it places no card that was not there. A **card** can be put aside by the Director alone (ADR 0059, *paused*): Card starts
 and tells nothing for it, what is told to its handler meanwhile is kept and told once, in one message, when it resumes; a run
@@ -341,7 +375,7 @@ goes on. French:
 _Avoid_: Stuck, blocked (a gate holds a card), late (that is the Director's wait), dead
 
 **Capacity**:
-The most runs that may be going at once on a host, and how many are; a full capacity is a soft gate. Its *cap* is a setting of the ledger,
+The most runs that may be going at once on a host (counted by atelier), and how many are; a full capacity is a soft gate. Its *cap* is a setting of the ledger,
 the Director's to change from the console with no restart (`DEBUSSY_CAP` is only its first value, ADR 0049); lowering it stops no run.
 _Avoid_: Pool, saturation, slots
 
@@ -349,7 +383,7 @@ _Avoid_: Pool, saturation, slots
 The dollars the runs of the instance may cost over a sliding period (24 hours, 7 days or 30 days), set by the Director with no restart; none
 is set until the Director sets one. Once the runs started within the period have cost that much, a message that would start a run is held,
 and the pass delivers it when the budget is raised or lifted or the period empties: a soft gate, `BUDGET`, after PAUSE and the capacity.
-A run counts from its start and says its cost at its end, so what is going on is not yet spent and no run is stopped (ADR 0049).
+It counts the runs of every atelier. A run counts from its start and says its cost at its end, so what is going on is not yet spent and no run is stopped (ADR 0049).
 _Avoid_: Quota (the account's, Claude Code's), limit, spend cap
 
 **Priority**:
@@ -516,7 +550,7 @@ _Avoid_: Team, division, board (a board is a line of work, a department a group 
 A kind of post held for a scope by one agent, and the **brief** of the post: the instance (its Instance Steward), a board (its Board
 Steward), a state (its Stage Steward), a board's watch (its Task Steward), a card type (its Handler). Every assignment it gives is its agent's; it takes any agent the instance declares. The posts are the organisation of the work: a board's under
 its Board Steward's, the Board Stewards under the Instance Steward's (ADR 0042, 0074). French: *poste*.
-_Avoid_: Role, seat, slot, position
+_Avoid_: Role, seat, slot, position, machine (*poste* is an agent's; a Director's machine is a host)
 
 **Recruit**:
 An agent of a board's team (ADR 0079): a **holder** of one of its posts, or an agent its file lists in `[board] recruits`, which holds none and
@@ -545,7 +579,7 @@ it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*, *mis
 _Avoid_: Agent (the identity it plays), session (one of its sessions), job
 
 **Hand** (of a conversation) (*la main*):
-Whose turn it is in an assignment, in one word, worked out once by the Agent brick (`AssignmentView.hand`, with `since` and, for the Director, what was said to him): `director` (its session spoke last, answering the Director), `agent` (a run goes on, or a message waits), `queued` (a gate holds it), `failed` (its last run failed or was lost), `idle` (at rest, with nobody owed an answer: it answered the engine or another session, or has no session yet) and `closed` (archived). A session that merely *awaits* is not the Director's turn: it must also have heard him (`SessionView.heard`). French: *à qui la main*.
+Whose turn it is in an assignment, in one word, worked out once by the Agent brick (`AssignmentView.hand`, with `since` and, for the Director, what was said to him): `director` (its session spoke last, answering the Director; with several, the one it answered), `agent` (a run goes on, or a message waits), `queued` (a gate holds it), `failed` (its last run failed or was lost), `idle` (at rest, with nobody owed an answer: it answered the engine or another session, or has no session yet) and `closed` (archived). A session that merely *awaits* is not the Director's turn: it must also have heard him (`SessionView.heard`). French: *à qui la main*.
 _Avoid_: awaits (what a session did), turn
 
 **Thread** (of an assignment) (*fil*):
@@ -575,7 +609,7 @@ _Avoid_: Sub-agent (ADR 0028's word), sub-session (a session's), child, helper
 An assignment of a steward's post: it holds the post until its session's context reaches the threshold, then the post hands over to a
 new one, its agent drawn again. The one that leaves writes its **handover** in its owner's journal, the memory from one relief to the
 next. A conversation of a board's steward is one (ADR 0039, 0042). French: *relève*, *passation*.
-_Avoid_: Shift, rotation (the whole of them), term
+_Avoid_: Shift, rotation (the whole of them), term, transfer (a card given to another atelier)
 
 **Recap**:
 What a finished card keeps of itself: the words its archivist wrote, then the figures Debussy computed (cost, time, runs, artifacts),
@@ -622,14 +656,14 @@ _Avoid_: Limit, quota (the account's), capacity (a host's, a board's)
 ### Queue
 
 **Queue**:
-The line of the long commands an instance's sessions and its Director ask to run (`pnpm e2e`, `debussy test`, a build), as its brick holds
+The line of the long commands an instance's sessions and its Directors ask to run, one line per atelier (`pnpm e2e`, `debussy test`, a build), as its brick holds
 it: each waits its turn, runs when a place is free, and is kept with its output and its return code. It names no brick: its owners are
 opaque keys, and it reads neither Session's runs nor Host's machine (ADR 0052). Declared, never proven: nothing stops a session from running
 a command itself (ADR 0018). French: *file*.
 _Avoid_: Scheduler, pool, lock, capacity (the queue's is how many jobs run at once; a board's and Session's are theirs)
 
 **Job**:
-One command in the queue: who asked (its owner), the command and where it runs, its state (`queued`, `running`, `done`, `cancelled`,
+One command in the queue: who asked (its owner), the command and where it runs, its atelier, its state (`queued`, `running`, `done`, `cancelled`,
 `expired`), when it was asked, started and ended, its return code. It is born with a memory limit (the instance's ceiling, copied), keeps the **peak** its tree weighed
 (the sum of the RSS of its processes, those that left its group included) and, when the queue killed the tree for passing the limit, `stopped_by` `memory` (return code 137). A job asked with `--detach` is *detached*: its owner leaves, and the pass
 tells it, once, when the job ends (a session is woken by the message). French: *travail*.
@@ -645,7 +679,7 @@ _Avoid_: Check (the checkout's own, in `debussy test`'s default), job (what a he
 ### Host
 
 **Host**:
-The machine a running Debussy runs on, as its brick holds it: its **measures** read now, and their history, a **reading** every
+The machine a running Debussy runs on (an atelier's, the hub's included), as its brick holds it: its **measures** read now, and their history, a **reading** every
 5 minutes kept 31 days (a hole where Debussy was stopped, never a zero). It names no brick: the runs going on it are Session's
 (its capacity) (ADR 0020).
 _Avoid_: Server, node, machine (in code)
@@ -707,12 +741,12 @@ _Avoid_: Id generator, uuid
 
 **Journal**:
 The ordered, append-only list of what happened to a thing of Debussy (a card, a board, the instance, a runtime), each line typed and
-signed by who declared it; the only truth about what it belongs to. Every journal has the same shape: what owns one writes in it by
+naming its actor, the key of the caller who declared it, which says who and proves nothing (ADR 0018); the only truth about what it belongs to. Every journal has the same shape: what owns one writes in it by
 its own rules, and the journal knows none of them. A card's journal is the richest: a decision taken is a line of it, with its data; an artifact deposited is a line of it too, thin (its type, its **place**),
 whose content is a row of the artifacts' table at that same place (ADR 0060). Its **kinds** are the core's (created, renamed, state,
 archived, unarchived, artifact, decision, reply, progress), written by its verbs, and those its card type declares (a phase, a question…),
-written through one verb by sessions, or left by the Director's answer to a waiting line (ADR 0022, 0023, 0025). The Director writes no line himself: a line of his is always what one
-of his acts leaves (a decision, an answer, a demand, a comment). A kind may **answer** another (`answers`): a line of the
+written through one verb by sessions, or left by the Director's answer to a waiting line (ADR 0022, 0023, 0025). A Director writes no line themselves: a line of theirs is always what one
+of their acts leaves (a decision, an answer, a demand, a comment). A kind may **answer** another (`answers`): a line of the
 kind it answers is a **waiting line**, until a line of a kind that answers it names it by its place in the journal.
 A card's journal keeps, on each line, the state the card was at once it was written, and is also read wider, its lines always in
 the journal's order: a **board's** is the lines of its cards (archived ones too), a **state's** the lines written while a card was at
@@ -737,7 +771,7 @@ the filters of a page. See **Wait** below.
 _Avoid_: Log, history, card log, feed, event
 
 **Wait** (the Director's):
-The time a thing of Debussy waits on the Director, one definition for the timeline, the digest and the console. A card's is each stretch
+The time a thing of Debussy waits on the Director (it ends as soon as a peer acts), one definition for the timeline, the digest and the console. A card's is each stretch
 of its journal after which its board says it awaits a decision only he takes (the framing verdict included), from the line that opened
 it to the one after which it awaits none, or to the card's end (open while the card goes on); and each **waiting line** he may answer,
 from the line to its answer, open until it has one. A line only a session may answer waits on no one. The module Journal does not know
@@ -768,7 +802,7 @@ _Avoid_: Stage, step, column, status (a session's status is another thing)
 A file or a link deposited on a card, of a type its card type declares (`[[types.artifacts]]`); a file is copied where Debussy keeps
 its state (`<runtime>/media/cards/<id>/`). A **deposit** is two lines written at once (ADR 0060): a thin line of the card's journal, the
 event (its type, its place), and a row of the table `artifacts`, the thing (its file or address, its token, what its form carries, its
-commit, whether it was pruned), kept by the module Artefact, known by its owner and that place. A deposit
+commit, whether it was pruned), kept by the module Artefact, known by its owner and that place; the files are copied to the hub, from the atelier that deposited them. A deposit
 replaces nothing: several files of a type are several deposits, and the last one dates the type. A type may be filed under a
 **category** (`group`), which only the console reads, and has a **form**: a file shown as it is, a **questionnaire**, a **link**, **captures** (screenshots, each said by its key and its side; ADR 0033), or a **prototype** (ADR 0045). A **version** of a type is one deposit (one call, one or several files), except for captures, whose version is the commit its manifest declares (see *Captures*);
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
@@ -780,7 +814,7 @@ _Avoid_: Attachment (a file the Director sends with a text, ADR 0080: it accompa
 An artifact type its board declares with `optional = true`: a card may never carry it (screenshots, for a change with no screen). Its
 page shows it from its first deposit (a category left with no type is omitted), and the board refuses that an entry (`when = { artifact }`)
 asks for it, since it would be hidden and blocking at once. A decision's `on` may name it: the decision covers it once deposited (a deposit
-after the verdict makes the verdict stale, the first one too) and ignores it while it is not. French: *artefact optionnel*.
+after the verdict makes the verdict no longer fresh, the first one too) and ignores it while it is not. French: *artefact optionnel*.
 _Avoid_: Facultative artifact, hidden artifact
 
 **Link**:
@@ -879,7 +913,7 @@ _Avoid_: Log, history, activity
 Who worked on a card, with whom, and what they said to each other: its **parties**, their runs and states, and the **exchanges** between them, word for word. A read of Card on the registry alone (no file, no process): the card's journal and the messages its parties' sessions received, and those they sent outside the card, never their traces. `debussy card relations`; `GET /cards/{id}/relations`. The console draws it in the *Star* view of a card's talk tab (French: *Étoile*). French: *relations d'une carte*.
 
 **Party**:
-One who takes part in a card's relations: the Director, an agent under one parent (its **missions**, the assignments of the card, and their sessions; the handler at depth 0, a delegation at depth 1, 2…) a **steward** of the card's board that exchanged with one of them (kind `steward`, its `post` `stage:<state>` or `watch`; its runs, states and cost are those of its work on this card, `board_runs` counting apart what it shared with the board's other work or left unpriced, and its cost stays out of the card's) or another (the engine, a session of no card). **An agent under one parent makes one party, whatever its number of missions and sessions**; the parent of a handler is the card, and the same agent under two parents makes two parties, which name each other (`also`). Its key is its oldest mission's (`assignment:<id>`), and any mission's key or name designates it. The sessions given to the card by hand, and the sub-sessions of a ledger of before card 131, are none: they stay under « Sans agent », their cost going to their party's. A party is shown by its key and its name in every view (ADR 0089). French: *partie*.
+One who takes part in a card's relations: a Director (each who acted is a party of their own), an agent under one parent (its **missions**, the assignments of the card, and their sessions; the handler at depth 0, a delegation at depth 1, 2…) a **steward** of the card's board that exchanged with one of them (kind `steward`, its `post` `stage:<state>` or `watch`; its runs, states and cost are those of its work on this card, `board_runs` counting apart what it shared with the board's other work or left unpriced, and its cost stays out of the card's) or another (the engine, a session of no card). **An agent under one parent makes one party, whatever its number of missions and sessions**; the parent of a handler is the card, and the same agent under two parents makes two parties, which name each other (`also`). Its key is its oldest mission's (`assignment:<id>`), and any mission's key or name designates it. The sessions given to the card by hand, and the sub-sessions of a ledger of before card 131, are none: they stay under « Sans agent », their cost going to their party's. A party is shown by its key and its name in every view (ADR 0089). French: *partie*.
 
 **Off-handler contact**:
 A message a mission of the card sends to anyone but its parent party and its own delegates: another card's handler, a session of no card, a brother delegate, even the Director (`lateral`, on the message, and counted on its exchange). **A steward of the card's board is not one**: it is a party of the star (see Party), and what the handler tells it is no signal. A message received from outside is none, nor a line of the journal, nor a deposit. A signal that a contact short-circuits the delegation, not a fault: it shows in the star, the summary and the frieze in `warn`, and nowhere in what needs attention. French: *contact hors handler*.
@@ -892,7 +926,7 @@ _Avoid_: Link (that is Session's word, for a sub-session and its owner), edge
 The tools, skills and connectors a **party** used on a card, added up over its sessions, with `Bash` told by command (the first simple command of its line: `git`, `debussy run`). A read of Card of its own, from the sessions' traces and on demand, never polled: it is dearer than the **relations of a card**, which it completes. A trace that does not read leaves `readable` false and the rest is given. The connectors are the MCP servers: those the `init` of the party's sessions declare (the status is the latest run's) and those only seen in calls. **A connector carries its tools, and an MCP call is no tool**: it is in its connector's tools, never in `tools`. A call has its own time when its stream gave one (`mcp_timed`), else the start of its run.
 
 **Decision**:
-What the Director chooses about a card, among the **options** its card type declares for it, and the Director alone: an agent asks
+What a Director chooses about a card, among the **options** its card type declares for it, and a Director alone, any peer: an agent asks
 for it, never takes it. The type names it ("Verdict de cadrage"), says which artifacts it is taken on,
 and which options are **green** (they open a condition) or ask for a note. The core knows its shape, never its meaning. A decision
 is **fresh** when it comes after the last deposit of each artifact it is taken on. An option that is not green moves nothing: the
@@ -935,7 +969,7 @@ the decisions he alone takes) and its assignments' sessions: *done*, *paused* (t
 never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running* (one of its sessions runs, or a delegation is at work), *queued* (a gate holds
 its handler, a message waits a place, or its board is full), *handed* (the stage steward of its state has it in hand: the entry was told to it and its post is on; neither a stop nor « en cours », and never *stalled*; `waits_for` is *stage*, `kept_by` the steward; it yields to every word above), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. The cards that *await* the Director are those whose activity is *awaits* or
-*asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous ». French: *activité*.
+*asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous », which with several Directors counts only the cards that are addressed to the one who looks (the cards whose **Card's Director** they are, and those that have none). French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
 
 **Receipt**:
@@ -947,7 +981,7 @@ _Avoid_: Acknowledgement, delivery status
 
 **Wait**:
 What moves for a card outside its handler's run, which the card tells its cycle (`cycle.Wait`, card 50): a delegation at work, a
-job of the queue one of its sessions asked for (running, or in line), or a message that waits a place for one of its sessions. It makes the card *running* or *queued*, never *idle*, and so never *stalled*; it
+job of the queue one of its sessions asked for (running, or in line), a message that waits a place for one of its sessions, or the atelier its work runs on, absent. It makes the card *running* or *queued*, never *idle*, and so never *stalled*; it
 says who is awaited (`waits_for`), what (`waits_on`) and since when. It does not outrank *failed*. French: *attente*.
 _Avoid_: Pending (a message's state), blocked
 
@@ -1072,7 +1106,7 @@ module Git, never by the board. French: *armer*.
 _Avoid_: Import, sync, Go, launch
 
 **Clone**:
-A git copy of one of a board's repositories on the machine Debussy runs on, where its cards' work lands: at the path designated for it (a
+A git copy of one of a board's repositories on the machine Debussy runs on (the atelier's of the card), where its cards' work lands: at the path designated for it (a
 path of that machine, kept in the ledger by repository, not in the board's file), or in the instance's runtime:
 `<runtime>/clones/<board>` for the default repository, `<runtime>/clones/<board>+<id>` for a connected one (ADR 0056). An agent makes
 it there; Debussy says where it is and whether its folder is there, and clones nothing (ADR 0063).
@@ -1081,7 +1115,7 @@ _Avoid_: Checkout, workspace (a session's), worktree
 
 **Worksite**:
 Where a card works, apart from every other: its own folder, a work folder for each of its board's repositories, what its branch
-changed, what git says of its tree, the state of its pull requests. A card has one, shared with no other card; its delegations work in
+changed, what git says of its tree, the state of its pull requests. A card has one, shared with no other card, on the atelier of the card; its delegations work in
 it. It holds no git of its own: the worktree in a work folder is its agent's. A module of the domain (ADR 0083). French: *chantier*.
 _Avoid_: Workspace, workplace, sandbox, worktree
 
@@ -1090,7 +1124,7 @@ A process the Worksite launches on a card's work folder when the Director asks, 
 the board declares its command (`run`, split and never read by a shell, `{port}` for the port the OS gives), the agent deposits "ready to
 look at, at this commit" (a `commit` and an optional `path`), the Director launches it from the artifact's page, opens it in a tab, stops it.
 It is not an artifact: the deposit says what is looked at, the server is what runs. Four states: `off`, `starting`, `up`, `failed`.
-It listens on `127.0.0.1` and opens on the other host than the console's. Only the Director launches or stops one. French: *serveur*.
+It listens on `127.0.0.1` and opens on the other host than the console's; with ateliers, it opens only from the machine of the card's atelier. Only the Director launches or stops one. French: *serveur*.
 _Avoid_: Dev server (the console says « serveur »), preview
 
 **Recipe**:
