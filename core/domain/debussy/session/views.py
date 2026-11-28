@@ -343,7 +343,7 @@ class SessionState:
     heard: str = ""  # who sent the last message delivered to it (`director`, a session's id, `engine`…): whom it speaks to when it awaits
     held: str = ""  # the gate that holds its messages now (`gates.Held.code`: CAPACITY, BUDGET, PACE), empty when none does
     held_why: str = ""  # its reason, in words
-    held_at: str = ""  # the stamp the gate gave its verdict, when it has one (empty for the capacity and the budget)
+    held_at: str = ""  # the stamp the gate gave its verdict, when it has one (empty when nothing holds it)
 
     @property
     def live(self) -> bool:

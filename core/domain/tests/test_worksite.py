@@ -378,8 +378,36 @@ def test_a_stash_keeps_the_folder(tmp_path):
 def test_a_linked_worktree_all_pushed_lets_the_folder_go(tmp_path):
     sites = Worksites(tmp_path / "sites")
     work = a_pushed_work(sites, tmp_path, "12")
+    (work / ".git" / "info").mkdir(exist_ok=True)
+    (work / ".git" / "info" / "exclude").write_text(".worktrees/\n")  # the clone ignores them, whatever the machine's own ignore
     git(work, "worktree", "add", "-q", str(work / ".worktrees" / "nested"), "work-1", "--detach")
     assert sites.clear("12") == [] and not (tmp_path / "sites" / "12").exists()
+
+
+def test_a_nested_worktree_the_clone_does_not_ignore_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    git(work, "config", "core.excludesFile", "/dev/null")
+    git(work, "worktree", "add", "-q", str(work / ".worktrees" / "nested"), "work-1", "--detach")
+    assert sites.clear("12") == [str(work)] and work.is_dir()  # `?? .worktrees/` is a file modified: safe, the folder stays
+
+
+def test_git_that_does_not_answer_keeps_the_folder(tmp_path, monkeypatch):
+    sites = Worksites(tmp_path / "sites")
+    work = a_pushed_work(sites, tmp_path, "12")
+    (tmp_path / "empty").mkdir()
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    assert sites.clear("12") == [str(work)] and (work / ".git").is_dir()
+
+
+def test_a_repository_with_no_commit_keeps_the_folder(tmp_path):
+    sites = Worksites(tmp_path / "sites")
+    place = sites.open("12", ["api"])
+    assert place is not None
+    work = Path(place.works[0])
+    git(work, "init", "-q", "-b", "main")
+    (work / "a.py").write_text("never committed\n")
+    assert sites.clear("12") == [str(work)] and (work / "a.py").exists()
 
 
 def test_a_folder_that_holds_no_git_goes(tmp_path):

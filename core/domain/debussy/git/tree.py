@@ -81,14 +81,12 @@ def drift(root: Path, commit: str) -> Drift | None:
 def unpushed(root: Path) -> bool:
     """Whether the repository whose worktree is at `root` holds work that no remote has, beyond what `drift` says of its own HEAD: a commit
     of any local branch that is on no remote, a stash, a linked worktree (nested ones included) that is modified or whose HEAD is on no
-    remote. False when git says nothing (no repository, git that cannot run). Raises nothing."""
+    remote. True when git does not answer (git that cannot run, a command that fails): on a doubt the work is held. Raises nothing."""
     alone = git("rev-list", "--branches", "--not", "--remotes", "-n", "1", folder=root)
     stash = git("stash", "list", folder=root)
     listed = git("worktree", "list", "--porcelain", folder=root)
-    if (alone.ok and alone.out.strip()) or (stash.ok and stash.out.strip()):
+    if not (alone.ok and stash.ok and listed.ok) or alone.out.strip() or stash.out.strip():
         return True
-    if not listed.ok:
-        return False
     here = git("rev-parse", "--show-toplevel", folder=root).out.strip()
     for line in listed.out.splitlines():
         if not line.startswith("worktree "):
@@ -98,7 +96,7 @@ def unpushed(root: Path) -> bool:
             continue
         status = git("status", "--porcelain", folder=linked)
         head = git("rev-list", "HEAD", "--not", "--remotes", "-n", "1", folder=linked)
-        if (status.ok and status.out.strip()) or (head.ok and head.out.strip()):
+        if not (status.ok and head.ok) or status.out.strip() or head.out.strip():
             return True
     return False
 

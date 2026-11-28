@@ -130,8 +130,9 @@ class Worksites:
         """The owner's folder gone, with what it holds (its work folders and what was made in them): its owner is deleted, and its
         servers that run are stopped first. A work folder whose work is not pushed is never removed: commits ahead of its upstream
         (`@{upstream}`), a branch never pushed, a file modified, a commit of another local branch on no remote, a stash, a linked worktree
-        with work; the others go, and so does one where git says nothing. The work
-        folders kept, by path (empty: all is gone, and nothing when it has none)."""
+        with work (a linked worktree nested in the folder and not ignored by it counts as a modified file: the folder stays); the others
+        go. On a doubt the folder stays: git that does not answer, a repository without a commit, a command that fails. Only a folder
+        with no repository (no `.git`) goes. The work folders kept, by path (empty: all is gone, and nothing when it has none)."""
         if self._root is None:
             return []
         self.stop(key, why="stop")  # what runs ends before its folder goes
@@ -148,9 +149,11 @@ class Worksites:
     def _unpushed(work: Path) -> bool:
         """Whether the work folder holds what no remote has: commits ahead of its upstream, a branch that has none (ahead unknown), a
         modified file; and, whatever HEAD is, a commit of any local branch on no remote, a stash, a linked worktree with work
-        (`git.unpushed`). False when git says nothing of it."""
+        (`git.unpushed`). False only for a folder with no repository; True when git does not answer (the doubt holds)."""
+        if not (work / ".git").exists():
+            return False
         d = git.drift(work, "@{upstream}")
-        return d is not None and (d.ahead is None or d.ahead > 0 or d.modified > 0 or git.unpushed(work))
+        return d is None or d.ahead is None or d.ahead > 0 or d.modified > 0 or git.unpushed(work)
 
     def serve(self, key: str, name: str, run: Sequence[str], at: str, cap: int = m.CAP, within: float | None = None) -> Server:
         """The server `name` of the owner `key` launched: `run` (`{port}` replaced) in `at`, a folder of the key's own (`work`, `api/web`; relative to `<root>/<key>`), in a group of its own, its port asked of the
