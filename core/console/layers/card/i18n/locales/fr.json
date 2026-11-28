@@ -409,6 +409,7 @@
       "pull": "PR #{n}",
       "pullUnread": "PR #{n} illisible",
       "stale": "Base lue sur origin, sans fetch récent",
+      "readAgo": "Lue {ago}",
       "staleSince": "Base lue sur origin, dernier fetch {ago}",
       "looked": "Cherchée dans : {where}",
       "fix": {
