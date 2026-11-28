@@ -22,7 +22,7 @@ useHead({ title: () => t("agent.libraryPage.viewAgents") });
     <template #title>{{ t("agent.libraryPage.title") }}</template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="skills.failure.value && !screening" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
-    <BaseLibraryEmpty v-if="skills.templates.value && bar.filtered.value && !agentsOffered(shown.value).length" v-bind="bar.empty.value" v-on="bar.on" />
+    <BaseLibraryEmpty v-if="skills.templates.value && bar.filtered.value && !agentsOffered(shown).length" v-bind="bar.empty.value" v-on="bar.on" />
     <AgentLibraryAgents v-else-if="skills.templates.value" :templates="shown" :busy="skills.busy.value" @open="see" @source="bar.setSource" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
     <AgentTemplateScreen v-model:open="screening" :screen="screen" :pulled="skills.pulledAgent.value" :busy="skills.busy.value" :error="screening ? skills.failure.value : ''" @pull="pullAgent" @avatar="pullFace" @plug="plugFor" />

@@ -17,7 +17,7 @@ export const styleSettings = (s: Pick<StyleOffer, "base" | "values">): [string, 
   [["base", s.base], ...Object.keys(s.values).sort().map((k): [string, string] => [k, String(s.values[k])])];
 
 /** What the styles of the view Skins hold, by source. */
-export const stylesTally = (offers: readonly Pick<StyleOffer, "source" | "word" | "name">[], q = ""): Tally => palettesTally(offers, q);
+export const stylesTally = (offers: readonly (Pick<StyleOffer, "source"> & Partial<Pick<StyleOffer, "word" | "name">>)[], q = ""): Tally => palettesTally(offers, q);
 
 /** Whether a style offered shows under the filter (as a palette). */
 export const styleMatch: (s: Pick<StyleOffer, "source"> & Partial<Pick<StyleOffer, "word" | "name">>, filter: LibraryFilter) => boolean = paletteMatch;
