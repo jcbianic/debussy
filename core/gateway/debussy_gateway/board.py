@@ -107,8 +107,8 @@ from debussy.board import (
 )
 from debussy.build import Debussy
 from debussy.card import AgentWork, CardView, Routines, RoutineState, Stewards
-from debussy.kernel.caller import DIRECTOR
 from debussy.session import Attachment, Told
+from debussy_gateway.director import Who
 
 
 class Text(BaseModel):
@@ -150,8 +150,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().boards.list(query=q, limit=limit, offset=offset)
 
     @r.post("", response_model=BoardCreated, status_code=201)
-    def create_board(body: NewBoard) -> BoardCreated:
-        return bricks().boards.create(body, DIRECTOR)
+    def create_board(body: NewBoard, who: Who) -> BoardCreated:
+        return bricks().boards.create(body, who)
 
     @r.post("/check", response_model=Checked)
     def check_board(body: Text) -> Checked:
@@ -166,8 +166,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().boards.removal(id)
 
     @r.delete("/{id}", response_model=Removal)
-    def delete_board(id: str) -> Removal:
-        return bricks().boards.delete(id, DIRECTOR)
+    def delete_board(id: str, who: Who) -> Removal:
+        return bricks().boards.delete(id, who)
 
     @r.get("/{id}/recruits", response_model=list[Recruit])
     def get_recruits(id: str) -> list[Recruit]:
@@ -178,16 +178,16 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().boards.recruitable(id)
 
     @r.post("/{id}/recruits", response_model=BoardView)
-    def recruit(id: str, body: NewRecruit) -> BoardView:
-        return bricks().boards.recruit(id, body, DIRECTOR)
+    def recruit(id: str, body: NewRecruit, who: Who) -> BoardView:
+        return bricks().boards.recruit(id, body, who)
 
     @r.delete("/{id}/recruits/{agent}", response_model=BoardView)
-    def dismiss(id: str, agent: str) -> BoardView:
-        return bricks().boards.dismiss(id, agent, DIRECTOR)
+    def dismiss(id: str, agent: str, who: Who) -> BoardView:
+        return bricks().boards.dismiss(id, agent, who)
 
     @r.post("/{id}/recruits/{agent}/conversations", response_model=Told, status_code=201)
-    def talk_to_recruit(id: str, agent: str, body: Say) -> Told:
-        return bricks().boards.talk(id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
+    def talk_to_recruit(id: str, agent: str, body: Say, who: Who) -> Told:
+        return bricks().boards.talk(id, agent, body.text, who, conversation=body.conversation, new=body.new, files=body.files)
 
     @r.get("/{id}/recruits/{agent}/conversations", response_model=Talks)
     def recruit_conversations(id: str, agent: str) -> Talks:
@@ -206,16 +206,16 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().boards.card_type(id, type)
 
     @r.put("/{id}/definition", response_model=BoardView)
-    def edit_board(id: str, body: Text) -> BoardView:
-        return bricks().boards.edit(id, body.text, DIRECTOR)
+    def edit_board(id: str, body: Text, who: Who) -> BoardView:
+        return bricks().boards.edit(id, body.text, who)
 
     @r.patch("/{id}", response_model=BoardView)
-    def describe_board(id: str, body: Describe) -> BoardView:
-        return bricks().boards.describe(id, body, DIRECTOR)
+    def describe_board(id: str, body: Describe, who: Who) -> BoardView:
+        return bricks().boards.describe(id, body, who)
 
     @r.post("/{id}/steward", response_model=Told)
-    def tell_steward(id: str, body: Say) -> Told:
-        return bricks().boards.tell(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
+    def tell_steward(id: str, body: Say, who: Who) -> Told:
+        return bricks().boards.tell(id, body.text, who, conversation=body.conversation, new=body.new, files=body.files)
 
     @r.get("/{id}/recruits/{agent}/work", response_model=AgentWork)
     def agent_work(id: str, agent: str) -> AgentWork:
@@ -226,64 +226,64 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.stewards(id)
 
     @r.put("/{id}/stewards/{post}", response_model=Stewards)
-    def switch_steward(id: str, post: str, body: Switch) -> Stewards:
-        return bricks().cards.switch_steward(id, post, body.on, DIRECTOR)
+    def switch_steward(id: str, post: str, body: Switch, who: Who) -> Stewards:
+        return bricks().cards.switch_steward(id, post, body.on, who)
 
     @r.post("/{id}/stewards/{post}/relieve", response_model=Told)
-    def relieve_steward(id: str, post: str, body: Relieve) -> Told:
-        return bricks().cards.relieve_steward(id, post, body.reason, body.name, DIRECTOR)
+    def relieve_steward(id: str, post: str, body: Relieve, who: Who) -> Told:
+        return bricks().cards.relieve_steward(id, post, body.reason, body.name, who)
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:
         return bricks().cards.routines(id)
 
     @r.post("/{id}/routines/{routine}/run", response_model=CardView, status_code=201)
-    def run_routine(id: str, routine: str) -> CardView:
-        return bricks().cards.run_routine(id, routine, DIRECTOR)
+    def run_routine(id: str, routine: str, who: Who) -> CardView:
+        return bricks().cards.run_routine(id, routine, who)
 
     @r.put("/{id}/routines/{routine}", response_model=RoutineState)
-    def switch_routine(id: str, routine: str, body: Switch) -> RoutineState:
-        return bricks().cards.switch(id, routine, body.on, DIRECTOR)
+    def switch_routine(id: str, routine: str, body: Switch, who: Who) -> RoutineState:
+        return bricks().cards.switch(id, routine, body.on, who)
 
     @r.put("/{id}/capacity", response_model=CapacityView)
-    def set_capacity(id: str, body: SetCapacity) -> CapacityView:
-        return bricks().boards.set_capacity(id, body, DIRECTOR)
+    def set_capacity(id: str, body: SetCapacity, who: Who) -> CapacityView:
+        return bricks().boards.set_capacity(id, body, who)
 
     @r.put("/{id}/preset", response_model=BoardView)
-    def apply_preset(id: str, body: Named) -> BoardView:
-        return bricks().boards.apply_preset(id, ApplyPreset(preset=body.name), DIRECTOR)
+    def apply_preset(id: str, body: Named, who: Who) -> BoardView:
+        return bricks().boards.apply_preset(id, ApplyPreset(preset=body.name), who)
 
     @r.get("/{id}/queue-share", response_model=QueueShareView)
     def get_queue_share(id: str) -> QueueShareView:
         return QueueShareView(board=id, share=bricks().boards.queue_share(id))
 
     @r.put("/{id}/queue-share", response_model=QueueShareView)
-    def set_queue_share(id: str, body: SetQueueShare) -> QueueShareView:
-        return bricks().boards.set_queue_share(id, body, DIRECTOR)
+    def set_queue_share(id: str, body: SetQueueShare, who: Who) -> QueueShareView:
+        return bricks().boards.set_queue_share(id, body, who)
 
     @r.get("/{id}/test", response_model=list[TestStepView])
     def get_test_steps(id: str) -> list[TestStepView]:
         return bricks().boards.test_steps(id)
 
     @r.put("/{id}/pause", response_model=PauseView)
-    def set_pause(id: str, body: SetPause) -> PauseView:
-        return bricks().boards.set_pause(id, body, DIRECTOR)
+    def set_pause(id: str, body: SetPause, who: Who) -> PauseView:
+        return bricks().boards.set_pause(id, body, who)
 
     @r.post("/{id}/types", response_model=Told)
-    def ask_type(id: str, body: NewType) -> Told:
-        return bricks().boards.ask_type(id, body, DIRECTOR)
+    def ask_type(id: str, body: NewType, who: Who) -> Told:
+        return bricks().boards.ask_type(id, body, who)
 
     @r.put("/{id}/clone", response_model=CloneView)
-    def designate_clone(id: str, body: Designate) -> CloneView:
-        return bricks().boards.designate(id, body.path, DIRECTOR, body.repository)
+    def designate_clone(id: str, body: Designate, who: Who) -> CloneView:
+        return bricks().boards.designate(id, body.path, who, body.repository)
 
     @r.put("/{id}/groups", response_model=IssueGroups)
-    def set_issue_group(id: str, body: GroupIssues) -> IssueGroups:
-        return bricks().boards.group(id, body, DIRECTOR)
+    def set_issue_group(id: str, body: GroupIssues, who: Who) -> IssueGroups:
+        return bricks().boards.group(id, body, who)
 
     @r.delete("/{id}/groups/{group}", response_model=IssueGroups)
-    def remove_issue_group(id: str, group: str) -> IssueGroups:
-        return bricks().boards.ungroup(id, group, DIRECTOR)
+    def remove_issue_group(id: str, group: str, who: Who) -> IssueGroups:
+        return bricks().boards.ungroup(id, group, who)
 
     return r
 
@@ -300,7 +300,7 @@ def library_router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().boards.preview(word, source)
 
     @r.post("/{word}/pull", response_model=BoardOffer)
-    def pull_board(word: str, body: BoardPull) -> BoardOffer:
-        return bricks().boards.pull(word, DIRECTOR, body.source, body.version, body.versions, body.repositories)
+    def pull_board(word: str, body: BoardPull, who: Who) -> BoardOffer:
+        return bricks().boards.pull(word, who, body.source, body.version, body.versions, body.repositories)
 
     return r

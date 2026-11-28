@@ -105,7 +105,7 @@ TABLE: dict[str, Entry] = {
     ),
     "instance": _noun("instance", "app", "The instance Debussy runs for: its definition (debussy.toml) and the versions."),
     "account": _noun("account", "app", "The Claude Code account the sessions run under: see it, log in, log out, expect one."),
-    "director": _noun("director", "app", "The Director's login: the name and the password the console's door asks."),
+    "director": _noun("director", "app", "The Director's login: the identifier and the password the console's door asks."),
     "timing": _noun("timing", "app", "Where the time of the instance goes: the gateway's routes, read by the agent that optimises."),
 }
 

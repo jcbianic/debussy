@@ -130,6 +130,7 @@ def create_app(
     @app.middleware("http")
     async def door(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if director.opens(request, key):
+            request.state.caller = director.director_of(request, key)  # who acts: every route that calls a verb takes it (`director.Who`)
             return await call_next(request)
         return director.refused("UNAUTHENTICATED", director.UNAUTHENTICATED)
 

@@ -6,12 +6,14 @@ GET  /director         {director, asks, instance, language}: whether the request
                        what opens the door (the Director's login once it is set, else the key), and the instance's id and language, read at
                        each ask in the instance held (a reload applies the language) and told to anyone: the id is no secret, and the console
                        needs both before the door to name the reader's cookie and draw the page (ADR 0082). No instance held: "" and "fr"
-POST /director {name, password} | {key}
+POST /director {login, password} | {key}
                        the door opened: by the login once it is set (typed on the console's /login), else by the key (the link
-                       `debussy start` prints): a session's cookie is set (204); wrong, 401, after a pause (`PAUSE`)
+                       `debussy start` prints): a session's cookie is set (204); wrong, 401, after a pause (`PAUSE`). The cookie
+                       is `<end>.<login>.<signature of end.login>`: the login names who signs (empty when the key opened the door,
+                       the anonymous Director), and `Who` hands it to every route that acts, as the caller (ADR 0102)
 
-GET  /director/persona {name, has_avatar}: how the Director is shown in a conversation: their login's name, else « Directeur », and
-                       whether they have an image
+GET  /director/persona {login, name, has_avatar}: how the Director is shown in a conversation: their login and its name, else "" and
+                       « Directeur », and whether they have an image
 GET  /director/avatar  their image (404 while there is none); PUT: the image as the body, its content type given (PNG, JPEG or
                        WebP, 512 KB at most: 422 otherwise); DELETE: removed. Behind the door, as every route but the two above
 
@@ -26,12 +28,13 @@ import hashlib
 import hmac
 import time
 from collections.abc import Callable
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import not_found
 from debussy.kernel.errors import refused as refusal
@@ -62,14 +65,15 @@ IMAGE_BODY = {"requestBody": {"required": True, "content": {"image/*": {"schema"
 
 
 class Persona(View):
+    login: str  # "" while the Director has set none
     name: str
     has_avatar: bool
 
 
 class Opening(BaseModel):
-    """What opens the door: the login's name and password once it is set, else the key."""
+    """What opens the door: the login's identifier and password once it is set, else the key."""
 
-    name: str = ""
+    login: str = ""
     password: str = ""
     key: str = ""
 
@@ -83,23 +87,46 @@ def same(given: str, key: str) -> bool:
     return hmac.compare_digest(given.encode(), key.encode())
 
 
-def session(key: str, now: float) -> str:
-    """A session given at `now`: its end, and the end signed with the key (`<end>.<signature>`), which no one changes without it."""
+def session(key: str, now: float, login: str = "") -> str:
+    """A session given at `now` to `login` ("" for the key's, the anonymous Director): its end, the login and both signed with the key
+    (`<end>.<login>.<signature>`), which no one changes without it."""
     end = str(int(now) + AGE)
-    return f"{end}.{_signed(key, end)}"
+    return f"{end}.{login}.{_signed(key, f'{end}.{login}')}"
 
 
-def _signed(key: str, end: str) -> str:
-    return hmac.new(key.encode(), end.encode(), hashlib.sha256).hexdigest()
+def _signed(key: str, signed: str) -> str:
+    return hmac.new(key.encode(), signed.encode(), hashlib.sha256).hexdigest()
+
+
+def _session(request: Request, key: str) -> str | None:
+    """The login the request's session names ("" for the anonymous Director), or None when it carries no session the key signed that is
+    not over. A cookie from before the signed login (`<end>.<signature>`) is none."""
+    end, _, rest = request.cookies.get(cookie(key), "").partition(".")
+    login, _, signature = rest.partition(".")
+    if end.isdigit() and int(end) > time.time() and same(signature, _signed(key, f"{end}.{login}")):
+        return login
+    return None
 
 
 def presents(request: Request, key: str | None) -> bool:
     """Whether the request carries a session the key signed, not yet over. No key asked (`None`: the tests that speak to the gateway),
     everyone does."""
-    if key is None:
-        return True
-    end, _, signature = request.cookies.get(cookie(key), "").partition(".")
-    return end.isdigit() and int(end) > time.time() and same(signature, _signed(key, end))
+    return key is None or _session(request, key) is not None
+
+
+def director_of(request: Request, key: str | None) -> Caller:
+    """The Director the request's session names: `director(login)`, or the anonymous Director for a door the key opened, one that is no
+    session (`/health`, `/director`) or a gateway with no key to ask (the tests)."""
+    login = _session(request, key) if key is not None else None
+    return director(login) if login else DIRECTOR
+
+
+def caller(request: Request) -> Caller:
+    """The caller of a route, read where the door put it (`app.py`): the Director that opened the session."""
+    return request.state.caller  # type: ignore[no-any-return]
+
+
+Who = Annotated[Caller, Depends(caller)]  # a route that acts takes it and hands it to the verb: never `DIRECTOR` (ADR 0102)
 
 
 def opens(request: Request, key: str | None) -> bool:
@@ -131,12 +158,12 @@ def router(credentials: Credentials | None, held: Callable[[], Instance | None] 
         if credentials is None or key is None:
             return Response(status_code=204)
         login = credentials.login()
-        right = await asyncio.to_thread(login.opens, body.name, body.password) if login else same(body.key, key)
+        right = await asyncio.to_thread(login.opens, body.login, body.password) if login else same(body.key, key)
         if not right:
             await asyncio.sleep(PAUSE)
             return refused("WRONG_LOGIN", WRONG_LOGIN) if login else refused("WRONG_KEY", WRONG_KEY)
         done = Response(status_code=204)
-        done.set_cookie(cookie(key), session(key, time.time()), max_age=AGE, httponly=True, samesite="lax")
+        done.set_cookie(cookie(key), session(key, time.time(), login.login if login else ""), max_age=AGE, httponly=True, samesite="lax")
         return done
 
     def kept() -> Credentials:
@@ -147,7 +174,11 @@ def router(credentials: Credentials | None, held: Callable[[], Instance | None] 
     @r.get("/director/persona", response_model=Persona)
     def persona() -> Persona:
         login = credentials.login() if credentials else None
-        return Persona(name=login.name if login else ANONYMOUS, has_avatar=bool(credentials and credentials.avatar()))
+        return Persona(
+            login=login.login if login else "",
+            name=login.name if login else ANONYMOUS,
+            has_avatar=bool(credentials and credentials.avatar()),
+        )
 
     @r.get("/director/avatar", response_class=Response, responses={200: {"content": {"image/*": {}}}})
     def avatar() -> Response:

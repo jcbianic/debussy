@@ -1112,6 +1112,114 @@ def test_the_director_guard_bites():
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# THE GATEWAY SIGNS WITH ITS CALLER (ADR 0102). A verb of a brick that takes a `caller` defaults to the anonymous Director (104 of them): a
+# route that forgets to hand it over signs "Directeur" in place of the login that opened the door, with no error. So the gateway, where
+# the caller enters, hands `who` (`director.Who`, read from the session) to every verb that takes one, and never names the anonymous
+# Director itself. The guard resolves each call rooted at `bricks()` (or at a name bound to one of its attributes) on the live bricks,
+# and reads the verb's signature.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+def _chain(node: ast.AST, aliases: dict[str, list[str]]) -> list[str] | None:
+    """The attributes from `bricks()` (or from a name bound to a chain of them) to `node`, or None when it does not start there."""
+    names: list[str] = []
+    while isinstance(node, ast.Attribute):
+        names.insert(0, node.attr)
+        node = node.value
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "bricks":
+        return names
+    if isinstance(node, ast.Name) and node.id in aliases:
+        return [*aliases[node.id], *names]
+    return None
+
+
+def verbs_without_who(source: str, debussy: object) -> list[int]:
+    """The lines of a gateway module's `source` that call a verb of the bricks taking a caller and do not pass it `who`."""
+    import inspect
+
+    found: list[int] = []
+    for fn in (n for n in walked(source) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)):
+        aliases: dict[str, list[str]] = {}
+        for n in ast.walk(fn):
+            if (
+                isinstance(n, ast.Assign)
+                and len(n.targets) == 1
+                and isinstance(n.targets[0], ast.Name)
+                and (chain := _chain(n.value, aliases)) is not None
+            ):
+                aliases[n.targets[0].id] = chain
+        for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)):
+            chain = _chain(call.func, aliases)
+            if not chain:
+                continue
+            target: Any = debussy
+            for attr in chain:
+                target = getattr(target, attr, None)
+            if not callable(target):
+                continue
+            params = [p for p in inspect.signature(target).parameters.values() if p.name == "caller" or "Caller" in str(p.annotation)]
+            for param in params:
+                names = list(inspect.signature(target).parameters)
+                given: ast.expr | None = next((k.value for k in call.keywords if k.arg == param.name), None)
+                if given is None and (at := names.index(param.name)) < len(call.args):
+                    given = call.args[at]
+                if not (isinstance(given, ast.Name) and given.id == "who"):
+                    found.append(call.lineno)
+    return sorted(set(found))
+
+
+def test_the_gateway_passes_its_caller_to_every_verb_that_takes_one(world):
+    found = {
+        p.name: lines
+        for p in GATEWAY.glob("*.py")
+        if p.name != "director.py" and (lines := verbs_without_who(p.read_text(encoding="utf-8"), world.debussy))
+    }
+    assert not found, "a route hands `who` (director.Who) to a verb that takes a caller, else it signs anonymously (ADR 0102): " + str(
+        found
+    )
+
+
+def test_the_gateway_caller_guard_bites(world):
+    source = (
+        "def a(id, who: Who):\n"
+        "    return bricks().cards.rename(id, 'T', who)\n"  # passed, by position
+        "def b(id, who: Who):\n"
+        "    return bricks().cards.rename(id, 'T', caller=who)\n"  # passed, by name
+        "def c(id):\n"
+        "    return bricks().cards.rename(id, 'T', DIRECTOR)\n"  # the anonymous one
+        "def d(id):\n"
+        "    return bricks().cards.rename(id, 'T')\n"  # forgotten
+        "def e(id, who: Who):\n"
+        "    cards = bricks().cards\n"
+        "    return cards.pause(id, 'x')\n"  # forgotten, through a name
+        "def f(id):\n"
+        "    return bricks().cards.get(id)\n"  # a read: takes no caller
+    )
+    assert verbs_without_who(source, world.debussy) == [6, 8, 11]
+
+
+def anonymous_director_in(source: str) -> list[int]:
+    """The lines of `source` that import or name `DIRECTOR`, the anonymous Director."""
+    return sorted(
+        n.lineno
+        for n in walked(source)
+        if (isinstance(n, ast.Name) and n.id == "DIRECTOR") or (isinstance(n, ast.alias) and n.name == "DIRECTOR")
+    )
+
+
+def test_the_gateway_names_no_anonymous_director():
+    found = {
+        p.name: lines for p in GATEWAY.glob("*.py") if p.name != "director.py" and (lines := anonymous_director_in(p.read_text("utf-8")))
+    }
+    assert not found, "the gateway signs with `who`, never with `DIRECTOR` (ADR 0102; the door, director.py, is where it enters): " + str(
+        found
+    )
+
+
+def test_the_anonymous_director_guard_bites():
+    assert anonymous_director_in("from debussy.kernel.caller import DIRECTOR\nx = f(DIRECTOR)\ny = f(who)\n") == [1, 2]
+    assert anonymous_director_in("from debussy.kernel.caller import director\nx = f(who)\n") == []
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 # THE CORE READS NO NAME IT MADE (card 58). An id is issued and opaque; a name is composed (`steward-<board>.2`, `stage-<id>-<state>`)
 # for an address and is never read back: what a name was made of is recorded where it is born (an assignment's `thread`, a post
 # board's `for`). The guard reads the domain's AST and refuses a split or a prefix test called on a `.name`, and a `.name` compared

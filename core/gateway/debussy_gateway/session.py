@@ -28,7 +28,6 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from debussy.build import Debussy
-from debussy.kernel.caller import DIRECTOR
 from debussy.session import (
     Archived,
     Attachment,
@@ -44,6 +43,7 @@ from debussy.session import (
     Trace,
     Tree,
 )
+from debussy_gateway.director import Who
 
 
 class Say(BaseModel):
@@ -91,16 +91,16 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         )
 
     @r.post("", response_model=Told, status_code=201)
-    def create_session(body: Tell) -> Told:
-        return bricks().sessions.tell(body.model_copy(update={"start": body.start or Start()}), DIRECTOR)
+    def create_session(body: Tell, who: Who) -> Told:
+        return bricks().sessions.tell(body.model_copy(update={"start": body.start or Start()}), who)
 
     @r.get("/ceilings", response_model=Ceilings)  # before `/{key}`, which would take it for a session
     def session_ceilings() -> Ceilings:
         return bricks().sessions.ceilings()
 
     @r.put("/ceilings", response_model=Ceilings)
-    def set_session_ceilings(body: SetCeilings) -> Ceilings:
-        return bricks().sessions.set_ceilings(body, DIRECTOR)
+    def set_session_ceilings(body: SetCeilings, who: Who) -> Ceilings:
+        return bricks().sessions.set_ceilings(body, who)
 
     @r.get("/{key}", response_model=Detail)
     def get_session(key: str, steps: int = Query(0, ge=0)) -> Detail:
@@ -115,23 +115,23 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().sessions.tree(key)
 
     @r.post("/{key}/annotate", response_model=SessionView)
-    def annotate_session(key: str, body: Annotate) -> SessionView:
-        return bricks().sessions.annotate(key, body.title, DIRECTOR)
+    def annotate_session(key: str, body: Annotate, who: Who) -> SessionView:
+        return bricks().sessions.annotate(key, body.title, who)
 
     @r.post("/{key}/messages", response_model=Told)
-    def tell_session(key: str, body: Say) -> Told:
-        return bricks().sessions.tell(Tell(name=key, text=body.text, files=body.files), DIRECTOR)
+    def tell_session(key: str, body: Say, who: Who) -> Told:
+        return bricks().sessions.tell(Tell(name=key, text=body.text, files=body.files), who)
 
     @r.get("/{key}/files/{name}", response_class=FileResponse)
     def session_file(key: str, name: str) -> FileResponse:
         return FileResponse(bricks().sessions.attachment(key, name), content_disposition_type="inline")
 
     @r.post("/{key}/stop", response_model=Stopped)
-    def stop_session(key: str, body: Why | None = None) -> Stopped:
-        return bricks().sessions.stop(key, DIRECTOR, body.reason if body else "")
+    def stop_session(key: str, who: Who, body: Why | None = None) -> Stopped:
+        return bricks().sessions.stop(key, who, body.reason if body else "")
 
     @r.post("/{key}/archive", response_model=Archived)
-    def archive_session(key: str, body: Why | None = None) -> Archived:
-        return bricks().sessions.archive(key, DIRECTOR, body.reason if body else "")
+    def archive_session(key: str, who: Who, body: Why | None = None) -> Archived:
+        return bricks().sessions.archive(key, who, body.reason if body else "")
 
     return r
