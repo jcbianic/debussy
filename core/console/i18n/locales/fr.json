@@ -117,12 +117,24 @@
     "door": {
       "title": "Debussy",
       "hintKey": "Le lien de {start} la donne.",
-      "name": "Identifiant",
+      "login": "Login",
       "password": "Mot de passe",
       "key": "Clé du Directeur",
       "open": "Ouvrir la console",
       "opening": "Ouverture…",
       "tab": "Connexion · Debussy"
+    },
+    "welcome": {
+      "title": "Bienvenue",
+      "hint": "Choisissez votre mot de passe : {min} caractères au moins. Personne d'autre ne le connaîtra.",
+      "password": "Mot de passe",
+      "confirm": "Mot de passe, encore",
+      "mismatch": "Les deux mots de passe diffèrent.",
+      "short": "{min} caractères au moins.",
+      "open": "Poser le mot de passe et entrer",
+      "opening": "Ouverture…",
+      "missing": "Ce lien ne porte aucune invitation : demandez-en un nouveau.",
+      "tab": "Bienvenue · Debussy"
     },
     "header": {
       "openNavigation": "Ouvrir la navigation",

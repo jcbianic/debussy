@@ -117,12 +117,24 @@
     "door": {
       "title": "Debussy",
       "hintKey": "The link from {start} gives it.",
-      "name": "Username",
+      "login": "Login",
       "password": "Password",
       "key": "Director's key",
       "open": "Open the console",
       "opening": "Opening…",
       "tab": "Sign in · Debussy"
+    },
+    "welcome": {
+      "title": "Welcome",
+      "hint": "Choose your password: {min} characters at least. Nobody else will know it.",
+      "password": "Password",
+      "confirm": "Password, again",
+      "mismatch": "The two passwords differ.",
+      "short": "{min} characters at least.",
+      "open": "Set the password and enter",
+      "opening": "Opening…",
+      "missing": "This link carries no invitation: ask for a new one.",
+      "tab": "Welcome · Debussy"
     },
     "header": {
       "openNavigation": "Open the navigation",

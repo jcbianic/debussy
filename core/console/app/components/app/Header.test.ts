@@ -41,3 +41,12 @@ test("in English, the labels the screen reader hears are in English", async () =
     assert.equal(find("[data-test=aside-open]")!.getAttribute("aria-label"), "Open the panel");
   });
 });
+
+test("it says who this browser's badge is: their name, and their image when they have one", async () => {
+  const bare = await mount(Header, props({ director: { name: "alice", face: null } }));
+  assert.equal(bare.find("[data-test=director-who] .topbar__name")!.textContent, "alice");
+  assert.equal(bare.find("[data-test=director-who] .topbar__initial")!.textContent, "A");
+  const faced = await mount(Header, props({ director: { name: "bob", face: "/api/director/avatar" } }));
+  assert.equal(faced.find("[data-test=director-who] img")!.getAttribute("src"), "/api/director/avatar");
+  assert.equal((await mount(Header, props())).find("[data-test=director-who]"), null);
+});

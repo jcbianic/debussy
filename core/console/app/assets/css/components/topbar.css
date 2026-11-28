@@ -20,3 +20,9 @@
 .crumbs__home { display: inline-flex; flex: none; }
 .crumbs__cur { color: var(--sk-ink); font-weight: 600; flex: none; }
 .crumbs__sep { opacity: .45; flex: none; }
+/* Who this browser's badge says is here: their name and image (ADR 0103). */
+.topbar__who { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink2); }
+.topbar__face { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; }
+.topbar__initial { display: inline-flex; align-items: center; justify-content: center; background: var(--sk-sunk); color: var(--sk-ink); font-size: 12px; font-weight: 600; }
+.topbar__name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .topbar__name { display: none; } }

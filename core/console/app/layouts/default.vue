@@ -9,6 +9,7 @@
 import type { HomeReads, HomeThread } from "~/utils/home";
 
 const { t } = useI18n();
+const { director: who } = useDirectorSpeaker();   // the badge's Director: their name and image in the header (ADR 0103)
 const boardsNav = useBoardNav();   // a board defined, an entry each
 const operationNav = [useAgentNav(), useLibraryNav(), useObservabilityNav()];   // an entry each
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Steward closes it)
@@ -132,7 +133,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
-                 :palette-keys="commandKbds(bound, 'palette')" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
+                 :palette-keys="commandKbds(bound, 'palette')" :director="directorVoice(who)" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools>
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
