@@ -1,7 +1,6 @@
 """The environment of the work Debussy launches (ADR 0075): no context of the instance, the launcher first on its PATH."""
 
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -38,7 +37,9 @@ def test_the_work_names_its_gateway_by_the_one_port_resolution_and_keeps_its_lau
     assert s.runtime not in work.bin.parents  # the PATH no longer betrays the runtime
     other = Work.of(Settings.from_env({**s.env, "DEBUSSY_GATEWAY_PORT": "4000"}), tmp=tmp_path / "tmp")
     assert other.url == "http://127.0.0.1:4000" and other.bin.name == f"debussy-{os.getuid()}-4000"
-    assert other.context["DEBUSSY_GATEWAY_PORT"] == "4000"  # what a command run for the work hands on, so that its own runs reach the gateway
+    assert (
+        other.context["DEBUSSY_GATEWAY_PORT"] == "4000"
+    )  # what a command run for the work hands on, so that its own runs reach the gateway
 
 
 def test_the_work_carries_no_debussy_variable_but_its_token_and_its_job_and_finds_its_launcher_first(tmp_path):
@@ -91,7 +92,7 @@ def test_a_branch_s_code_run_in_the_work_finds_no_instance(tmp_path):
     s = an_instance(tmp_path)
     clone = tmp_path / "clones" / "self"
     clone.mkdir(parents=True)
-    work = Work.of(s, tmp=tmp_path / 'tmp')
+    work = Work.of(s, tmp=tmp_path / "tmp")
     inherited = {"PATH": "/usr/bin", **work.context}  # what a session had in its environment before ADR 0075
     assert Settings.from_env(inherited, cwd=clone).ledger == s.ledger
     there = Settings.from_env(work.env(inherited), cwd=clone)

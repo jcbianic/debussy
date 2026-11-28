@@ -19,7 +19,7 @@ from debussy.session.trace import Edit
 
 def a_work(tmp_path):
     """The environment a run gets: that of a bare Debussy whose Data are in `tmp_path`."""
-    return Work.of(Settings(home=None, runtime=tmp_path / "data"))
+    return Work.of(Settings(home=None, runtime=tmp_path / "data"), tmp=tmp_path / "tmp")
 
 
 STREAM = [
@@ -163,20 +163,25 @@ def test_the_prompt_and_the_session_flags_reach_claude(tmp_path):
     assert "--resume s-1" in _wait(runner, again).summary.result
 
 
-def test_a_run_carries_no_context_of_the_instance_and_finds_its_launcher_first(tmp_path, monkeypatch):
-    """ADR 0075: a run inherits the environment of who launches it (the gateway's, the instance's context among it) less that context."""
+def test_the_work_knows_only_a_url_and_a_token(tmp_path, monkeypatch):
+    """Card 221, criterion 1: a run inherits the environment of who launches it (the gateway's, the instance's context among it) and
+    keeps no variable `DEBUSSY_*` but its token; its launcher says a URL and neither the runtime nor the instance."""
     for k in CONTEXT:
         monkeypatch.setenv(k, "/the/instance")
-    monkeypatch.setenv("DEBUSSY_CLAUDE", "kept")
+    monkeypatch.setenv("DEBUSSY_CLAUDE", "not kept")
+    monkeypatch.setenv("DEBUSSY_SESSION_ID", "not kept")
     runner = _stub(tmp_path, "import os,json\nprint(json.dumps({'type':'result','result':json.dumps(dict(os.environ))}))")
     ref = runner.launch(
-        Launch(session="s-1", run="r-1", told=(("hi", ()),), cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")), model="opus")
+        Launch(session="s-1", run="r-1", told=(("hi", ()),), cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")), model="opus", token="tok")
     )
     env = json.loads(_wait(runner, Ref("r-1", ref.pid, "s-1")).summary.result)
+    assert {k: v for k, v in env.items() if k.startswith("DEBUSSY_")} == {"DEBUSSY_TOKEN": "tok"}
     assert not set(CONTEXT) & env.keys()
-    assert (env["DEBUSSY_SESSION_ID"], env["DEBUSSY_RUN_ID"], env["DEBUSSY_CLAUDE"]) == ("s-1", "r-1", "kept")
-    assert env["PATH"].split(os.pathsep)[0] == str(tmp_path / "data" / "bin")
-    assert (tmp_path / "data" / "bin" / "debussy").is_file()
+    work = a_work(tmp_path)
+    assert env["PATH"].split(os.pathsep)[0] == str(work.bin)
+    text = (work.bin / "debussy").read_text()
+    assert work.url in text and "/the/instance" not in text and str(tmp_path / "data") not in text
+    assert "/the/instance" not in env["PATH"] and str(tmp_path / "data") not in env["PATH"]  # the PATH betrays neither
 
 
 def test_a_failing_claude_has_its_exit_code(tmp_path):
@@ -234,8 +239,9 @@ def test_launch_error_when_the_supervisor_cannot_start(tmp_path, monkeypatch):
 def test_launch_error_when_the_launcher_cannot_be_written(tmp_path):
     from debussy.session.runner import LaunchError
 
-    (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "bin").write_text("a file where the launcher's folder goes")
+    work = a_work(tmp_path)
+    work.bin.parent.mkdir()
+    work.bin.write_text("a file where the launcher's folder goes")
     with pytest.raises(LaunchError):
         ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd").launch(
             Launch(session="s", run="r", told=(("x", ()),), cwd=PlaceKey("local:"), model="m")
