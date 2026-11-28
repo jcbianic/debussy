@@ -19,16 +19,17 @@ test("a drain is said in hours: « ≈ 18 h », « < 1 h » under an hour, « 0 
   assert.equal(boardDrainText(drain({ seconds: null }), FR), "—");
 });
 
-test("from 48 h on it turns to days: « ≈ 2 j », and 47 h stays in hours", () => {
+test("a drain is always said in hours, rounded to the hour, whatever its size", () => {
   assert.equal(boardDrainText(drain({ seconds: 47 * H }), FR), "≈ 47 h");
-  assert.equal(boardDrainText(drain({ seconds: 48 * H }), FR), "≈ 2 j");
-  assert.equal(boardDrainText(drain({ seconds: 50 * H }), FR), "≈ 2 j");
-  assert.equal(boardDrainText(drain({ seconds: 312 * H }), FR), "≈ 13 j");
+  assert.equal(boardDrainText(drain({ seconds: 47.6 * H }), FR), "≈ 48 h");
+  assert.equal(boardDrainText(drain({ seconds: 48 * H }), FR), "≈ 48 h");
+  assert.equal(boardDrainText(drain({ seconds: 312 * H }), FR), "≈ 312 h");
 });
 
-test("in English the units are the hour and the day", () => {
+test("in English the unit is the hour, whatever the size", () => {
   assert.equal(boardDrainText(drain(), EN), "≈ 18 h");
-  assert.equal(boardDrainText(drain({ seconds: 50 * H }), EN), "≈ 2 d");
+  assert.equal(boardDrainText(drain({ seconds: 50 * H }), EN), "≈ 50 h");
+  assert.equal(boardDrainText(drain({ seconds: 312 * H }), EN), "≈ 312 h");
   assert.equal(boardDrainText(drain({ seconds: 100 }), EN), "< 1 h");
 });
 
