@@ -20,7 +20,7 @@ useHead({ title: () => t("board.library.kind") });
     <template #title>{{ t("board.library.parent") }}</template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="lib.failure.value && !screening" tone="bad" icon="i-lucide-circle-alert" data-test="library-boards-error">{{ lib.failure.value }}</BaseNotice>
-    <BoardLibraryBoards v-if="lib.offers.value" :offers="lib.offers.value" :busy="lib.busy.value" @open="see" />
+    <BoardLibraryBoards v-if="lib.offers.value" :offers="lib.offers.value.filter((o) => boardOfferMatch(o, bar.filter.value))" :busy="lib.busy.value" @open="see" @source="bar.setSource" />
     <BaseEmpty v-else>{{ t("board.library.reading") }}</BaseEmpty>
     <BoardScreen v-model:open="screening" :screen="screen" :busy="lib.busy.value" :error="screening ? lib.failure.value : ''" @pull="pull" />
   </AppPage>

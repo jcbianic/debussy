@@ -13,7 +13,7 @@ useHead({ title: () => t("agent.libraryPage.viewUpdates") });
     <template #title>{{ t("agent.libraryPage.title") }}</template>
     <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="skills.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
-    <AgentLibraryUpdates v-if="skills.catalogue.value && skills.avatars.value && skills.personas.value" :skills="skillUpdates(skills.catalogue.value)" :avatars="avatarUpdates(skills.avatars.value)" :personas="personaUpdates(skills.personas.value)" :agents="skills.agents.value" :busy="skills.busy.value"
+    <AgentLibraryUpdates v-if="skills.catalogue.value && skills.avatars.value && skills.personas.value" :skills="skillUpdates(skills.catalogue.value).filter((s) => skillMatch(s, bar.filter.value))" :avatars="avatarUpdates(skills.avatars.value).filter((a) => avatarMatch(a, bar.filter.value))" :personas="personaUpdates(skills.personas.value).filter((p) => personaMatch(p, bar.filter.value))" :agents="skills.agents.value" :filtered="!!bar.filter.value.source" :busy="skills.busy.value"
                           @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" @replace-persona="skills.replacePersona" @keep-persona="skills.keepPersona" />
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>
