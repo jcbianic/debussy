@@ -202,9 +202,11 @@ class CycleRules:
         if word == "handed":
             return "stage", f"stage steward de l'état {facts.state}", ""
         if word == "idle" and (owed := self._cycle.owed(facts)):
-            return "handler", ", ".join(
-                f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed
-            ), ""
+            return (
+                "handler",
+                ", ".join(f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed),
+                "",
+            )
         return "", "", ""
 
     def silences_at(self, word: str, last: str) -> str:

@@ -286,7 +286,7 @@ SCHEMA_V21 = """
 """
 
 # 107. what holds a session now: `sessions.hold_code`, `hold_why` and `hold_at`, the last verdict of the gates over a message that waits, written when it
-# changes and effaced at the launch, so that a read does not weigh the gates again (card 227, T7a-1).
+# changes and effaced at the launch, so that a read does not weigh the gates again.
 SCHEMA_V22 = """
     ALTER TABLE sessions ADD COLUMN hold_code TEXT NOT NULL DEFAULT '';
     ALTER TABLE sessions ADD COLUMN hold_why TEXT NOT NULL DEFAULT '';

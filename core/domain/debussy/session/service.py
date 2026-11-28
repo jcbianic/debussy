@@ -810,7 +810,7 @@ class Sessions:
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
         if isinstance(verdict, gates.Held):
             if verdict.code in gates.CODES:  # the soft gates; a word of its owner (ASIDE, RELIEF) is not one
-                self._store.hold(s, verdict.code, verdict.why, verdict.at)  # why it waits, for the card that shows it
+                self._store.hold(s, verdict.code, verdict.why, verdict.at)  # why it waits, for a brick above that shows it
             self._act("tell", caller, s.id, at=at)
             return Told(outcome="held", session=s.id, name=s.name, why=verdict.why), None
         launching = self._prepare(s, caller, terms)

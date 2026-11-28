@@ -3848,7 +3848,11 @@ class Cards:
             for x in jobs
         ]
         if handler is not None and handler.pending and handler.status not in ("starting", "running"):
-            waits.append(CycleWait("queue", handler.held_why or f"message à {handler.name}, attend une place", handler.held_at or handler.pending_since))
+            waits.append(
+                CycleWait(
+                    "queue", handler.held_why or f"message à {handler.name}, attend une place", handler.held_at or handler.pending_since
+                )
+            )
         works = Works(
             handled=type is not None and type.handler is not None,
             handler_status=status,
