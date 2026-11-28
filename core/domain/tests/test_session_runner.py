@@ -164,11 +164,12 @@ def test_the_prompt_and_the_session_flags_reach_claude(tmp_path):
 
 
 def test_the_work_knows_only_a_url_and_a_token(tmp_path, monkeypatch):
-    """Card 221, criterion 1: a run inherits the environment of who launches it (the gateway's, the instance's context among it) and
+    """Criterion 1 of the work's token: a run inherits the environment of who launches it (the gateway's, the instance's context among it) and
     keeps no variable `DEBUSSY_*` but its token; its launcher says a URL and neither the runtime nor the instance."""
     for k in CONTEXT:
         monkeypatch.setenv(k, "/the/instance")
     monkeypatch.setenv("DEBUSSY_CLAUDE", "not kept")
+    monkeypatch.delenv("DEBUSSY_JOB_ID", raising=False)  # the suite may run under a job, which carries its own
     monkeypatch.setenv("DEBUSSY_SESSION_ID", "not kept")
     runner = _stub(tmp_path, "import os,json\nprint(json.dumps({'type':'result','result':json.dumps(dict(os.environ))}))")
     ref = runner.launch(

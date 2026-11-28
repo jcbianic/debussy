@@ -64,7 +64,7 @@ class Launcher:
         self.path = self.work.bin / "debussy"
         self.work.env({})  # written
 
-    def popen(self, *argv, token: str | None, cwd=None, path=None, **kw) -> "subprocess.Popen[str]":
+    def popen(self, *argv, token: str | None, cwd=None, path=None, **kw) -> subprocess.Popen[str]:
         env = {"PATH": path or os.environ["PATH"], "HOME": os.environ["HOME"], **({"DEBUSSY_TOKEN": token} if token else {})}
         return subprocess.Popen([str(self.path), *argv], env=env, cwd=cwd, text=True, **kw)
 

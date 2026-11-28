@@ -219,6 +219,7 @@ def test_a_launch_refused_says_the_words_ready_says(tmp_path):
 def test_the_environment_of_a_run_has_the_instance_s_vibe_home_and_not_the_shells_key(tmp_path, monkeypatch):
     stub = _stub(tmp_path, "pass")
     monkeypatch.setenv("MISTRAL_API_KEY", SHELL_KEY)
+    monkeypatch.delenv("DEBUSSY_JOB_ID", raising=False)  # the suite may run under a job, which carries its own
     monkeypatch.setenv("VIBE_HOME", "/home/dev/.vibe")
     seen: dict[str, str] = {}
     real = subprocess.Popen
