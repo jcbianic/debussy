@@ -220,6 +220,8 @@
       "number": "n° {id}",
       "issue": "issue {issue}",
       "archived": "archivée",
+      "director": "Directeur {login}",
+      "shared": "partagée",
       "since": "depuis {time}",
       "notFound": "Carte introuvable : {id}"
     },

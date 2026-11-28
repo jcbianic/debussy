@@ -28,6 +28,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
         <span class="card-head__n" :data-arrived="marked ? '' : undefined">{{ t("card.page.number", { id: data.card.id }) }}</span>
         <span v-if="data.type" class="card-head__type" data-test="card-type">{{ data.type.label }}</span>
         <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">{{ t("card.page.issue", { issue: data.card.issue }) }}</a>
+        <span data-test="card-director">{{ data.card.director ? t("card.page.director", { login: data.card.director }) : t("card.page.shared") }}</span>
         <span v-if="data.card.archived_at" data-test="card-archived">{{ t("card.page.archived") }}</span>
       </BaseMeta>
     </template>

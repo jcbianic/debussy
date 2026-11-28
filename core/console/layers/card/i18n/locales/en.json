@@ -220,6 +220,8 @@
       "number": "No. {id}",
       "issue": "issue {issue}",
       "archived": "archived",
+      "director": "Director {login}",
+      "shared": "shared",
       "since": "for {time}",
       "notFound": "Card not found: {id}"
     },
