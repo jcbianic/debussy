@@ -6,7 +6,7 @@ import { tongueOf } from "../../../../test/i18n.ts";
 import { COST_WINDOWS, agentTabs, costBars, costDays, costWindows, learningAmong, runBars } from "./assignments.ts";
 import { askLabel, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
 import { skillAgents, skillState, skillUpdate, skillUse } from "./agentSkills.ts";
-import { libraryTabs, sourceLine } from "./library.ts";
+import { sourceLine } from "./library.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -35,11 +35,6 @@ test("a skill's state, its update, its agents are said in English, and in French
   assert.equal(skillUpdate({ state: "own", version: "", update: "v2" }, en), "its library has moved: v2");
   assert.equal(skillAgents({ agents: ["a", "b"] }, null, en), "on a, b");
   assert.equal(skillAgents({ agents: [] }, null, fr), "sur aucun agent");
-});
-
-test("the tabs of the page Library are said in English, and in French", () => {
-  assert.deepEqual(libraryTabs([], [], [], [], en).map((t) => t.label), ["Catalogue (0)", "Sources (0)", "Updates (0)"]);
-  assert.deepEqual(libraryTabs([], [], [], [], fr).map((t) => t.label), ["Catalogue (0)", "Sources (0)", "Mises à jour (0)"]);
 });
 
 test("the tabs, the views, the choices and the windows are said in the reader's language, from their keys", () => {

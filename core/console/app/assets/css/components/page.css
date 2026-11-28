@@ -58,7 +58,10 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page-head__below { display: flex; flex: 1 1 100%; flex-direction: column; gap: 10px; min-width: 0; }
 .page-head__tools { padding-top: 10px; border-top: 1px solid var(--sk-line); }
 .page-head .page-head__compact { display: none; }
-.page[data-compact] .page-head[data-tools] .page-head__below { display: none; }
+.page[data-compact] .page-head[data-tools]:not([data-tools="kept"]) .page-head__below { display: none; }
+/* `keepTools` (`data-tools="kept"`): the compact header keeps its tools, under the first level, and drops all else of the second (the description). */
+.page[data-compact] .page-head[data-tools="kept"] .page-head__below { display: flex; }
+.page[data-compact] .page-head[data-tools="kept"] .page-head__below > :not(.page-head__tools) { display: none; }
 .page[data-compact] .page-head[data-tools] .page-head__actions { max-width: none; overflow: visible; }
 .page[data-compact] .page-head .page-head__compact { display: inline-flex; }
 @media (prefers-reduced-motion: reduce) { .page .page-head { transition: none; } }

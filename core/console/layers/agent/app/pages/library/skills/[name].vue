@@ -6,13 +6,13 @@
 
 const { t } = useI18n();
 const tongue = useTongue();
-definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library" }, { param: "name" }] });
+definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { param: "name" }] });
 const route = useRoute();
 const name = computed(() => String(route.params.name));
 const skill = useSkill(name);
 const s = computed(() => skill.detail.value?.skill);
 const dropping = ref(false);
-const drop = async () => { if (await skill.drop()) { dropping.value = false; await navigateTo("/library"); } };
+const drop = async () => { if (await skill.drop()) { dropping.value = false; await navigateTo("/library/skills"); } };
 useHead({ title: name });
 </script>
 

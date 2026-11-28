@@ -4,8 +4,9 @@
 // dependencies at the versions shown, its repository slots named there; once pulled it joins the instance when this reloads. Read when shown, never polled: useBoardLibrary alone reads and acts.
 import type { BoardPreview } from "../../utils/boardLibrary";
 
-definePageMeta({ crumbs: [{ label: tk("board.library.parent"), to: "/library" }, { label: tk("board.library.kind") }], library: { label: tk("board.library.kind"), order: 100, kinds: { board: tk("board.library.count") } } });
+definePageMeta({ crumbs: [{ label: tk("board.library.parent"), to: "/library/skills" }, { label: tk("board.library.kind") }], library: { label: tk("board.library.kind"), order: 100, kinds: { board: tk("board.library.count") } } });
 const { t } = useI18n();
+const bar = useLibraryBar();
 const lib = useBoardLibrary();
 const screen = ref<BoardPreview | null>(null);
 const screening = ref(false);
@@ -15,11 +16,9 @@ useHead({ title: () => t("board.library.kind") });
 </script>
 
 <template>
-  <AppPage>
-    <template #title>{{ t("board.library.kind") }}</template>
-    <template #actions>
-      <UButton to="/library" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('board.library.back')" data-test="library-back" />
-    </template>
+  <AppPage keep-tools>
+    <template #title>{{ t("board.library.parent") }}</template>
+    <template #tools><BaseLibraryBar v-bind="bar.props.value" v-on="bar.on" /></template>
     <BaseNotice v-if="lib.failure.value && !screening" tone="bad" icon="i-lucide-circle-alert" data-test="library-boards-error">{{ lib.failure.value }}</BaseNotice>
     <BoardLibraryBoards v-if="lib.offers.value" :offers="lib.offers.value" :busy="lib.busy.value" @open="see" />
     <BaseEmpty v-else>{{ t("board.library.reading") }}</BaseEmpty>

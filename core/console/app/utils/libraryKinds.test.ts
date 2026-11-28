@@ -28,3 +28,12 @@ test("a page says which kinds of the sources it counts, each by its message, in 
   const [, en] = libraryKindLinks(routes, tongueOf("en"));
   assert.equal(en!.kinds.palette!(2), "2 palettes");
 });
+
+test("a view declared apart (Sources, Updates) says so, and none else does; the views keep their order", () => {
+  const routes = [
+    { path: "/library/updates", meta: { library: { label: "board.library.kind" as const, order: 210, apart: true as const } } },
+    { path: "/library/skills", meta: { library: { label: "instance.skins.kind" as const, order: 10 } } },
+    { path: "/library/sources", meta: { library: { label: "board.library.kind" as const, order: 200, apart: true as const } } },
+  ];
+  assert.deepEqual(libraryKindLinks(routes, tongueOf("fr")).map((l) => [l.to, !!l.apart]), [["/library/skills", false], ["/library/sources", true], ["/library/updates", true]]);
+});

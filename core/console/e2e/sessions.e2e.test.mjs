@@ -5995,16 +5995,17 @@ test("the page Library, reached from the sidebar: a skill written in skills/, op
   assert.equal(created.status, 0, created.stderr);
   const scribeFile = join(instance, "agents", `${JSON.parse(created.stdout).id}.toml`);
   assert.equal(debussy("skills", "write", "--skill", "relecture", "--description", "Relire un texte").status, 0);
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.click("[data-test=nav-library]");
-  await page.waitForURL(/\/library$/);
+  await page.waitForURL(/\/library\/skills$/);
   await page.goto(`${BASE}/skills?tab=libraries`);   // the old addresses lead to the new ones, the tab renamed
-  await page.waitForURL(/\/library\?tab=sources$/);
+  await page.waitForURL(/\/library\/sources$/);
   await page.locator("[data-test=library-sources]").waitFor();
   await page.goto(`${BASE}/skills/relecture`);
   await page.waitForURL(/\/library\/skills\/relecture$/);
-  await page.goto(`${BASE}/library`);
+  await page.goto(`${BASE}/library/skills`);
   const row = page.locator("[data-test=skills-row]", { hasText: "relecture" });
   await row.waitFor();
   assert.match(await row.innerText(), /Relire un texte[\s\S]*de l'instance[\s\S]*aucun agent/);
@@ -6029,7 +6030,7 @@ test("the page Library, reached from the sidebar: a skill written in skills/, op
   for (let i = 0; i < 50 && readFileSync(scribeFile, "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
   await page.click("[data-test=skill-drop-open]");
   await page.click("button[type=submit]:has-text('Supprimer son dossier')");
-  await page.waitForURL(/\/library$/);
+  await page.waitForURL(/\/library\/skills$/);
   assert.equal(existsSync(join(instance, "skills", "relecture")), false);
 });
 
@@ -6067,7 +6068,47 @@ test("an agent's Skills tab by the keyboard: « / » searches, Enter opens the s
   assert.equal(await onCard(), "relecture", "the focus is back on the card, now among the installed");
 });
 
-test("Library selector: each kind at the same rank, with its count; Boards reached by the keyboard; a source says its boards in words", EACH, async () => {
+test("one bar on the eight views of the Library: the current tab, the old addresses, the header kept as it scrolls, a row that scrolls at 390 px", EACH, async () => {
+  const views = [["skills", "Skills"], ["avatars", "Avatars"], ["agents", "Agents"], ["personas", "Personas"], ["boards", "Boards"], ["skins", "Skins"], ["sources", "Sources"], ["updates", "Mises à jour"]];
+  await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const [path, label] of views) {
+    await page.goto(`${BASE}/library/${path}`);
+    await hydrated();
+    const nav = page.locator("nav[aria-label='Vues de la Bibliothèque']");
+    await nav.waitFor();
+    assert.equal(await nav.locator("a[aria-current=page]").innerText(), label, `${path}: its own tab is the current one`);
+    assert.equal(await nav.locator("a").count(), 8, `${path}: the same eight tabs`);
+    assert.equal(await page.locator("[data-test=library-back]").count(), 0, `${path}: no way back, the bar is it`);
+  }
+  assert.notEqual(await page.locator("[data-test=tab-Sources]").getAttribute("data-apart"), null, "Sources has its rule");
+  for (const [from, to] of [["/library", "/library/skills"], ["/library?kind=avatars", "/library/avatars"], ["/library?kind=personas", "/library/personas"], ["/library?tab=sources", "/library/sources"], ["/library?tab=updates", "/library/updates"], ["/skills?tab=libraries", "/library/sources"]]) {
+    await page.goto(`${BASE}${from}`);
+    await page.waitForURL((u) => u.pathname + u.search === to);
+  }
+  await page.goto(`${BASE}/instance`);
+  await hydrated();
+  await page.goto(`${BASE}/library/skills`);
+  await hydrated();
+  await page.evaluate(() => { document.body.style.paddingBottom = "3000px"; });   // a page long enough to scroll
+  await page.mouse.wheel(0, 1200);
+  await page.locator(".page[data-compact]").waitFor();
+  assert.equal(await page.locator(".page[data-compact] nav[aria-label='Vues de la Bibliothèque']").isVisible(), true, "the compact header keeps the bar");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`${BASE}/library/sources`);
+  await hydrated();
+  const nav = page.locator("nav[aria-label='Vues de la Bibliothèque']");
+  await nav.waitFor();
+  assert.notEqual(await nav.getAttribute("data-fade"), null, "eight tabs do not fit in 390 px: the row says it scrolls");
+  for (const b of await page.locator(".page-head__actions button").all()) {
+    const box = await b.boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= 390, "an action stays on the screen");
+  }
+  assert.ok((await page.locator(".page-head").boundingBox()).height < 200, "the header stays short at 390 px");
+  await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test("Library bar: each view a tab at the same rank; Boards reached by the keyboard; a source says its boards in words", EACH, async () => {
   // A source plugged by hand, as `plug` leaves it: its line in library.toml, its copy in the runtime (a repository at a commit), offering a board.
   const copy = join(tmp, "runtime", "library", "sources", "acme--templates");
   mkdirSync(join(copy, "boards"), { recursive: true });
@@ -6077,19 +6118,18 @@ test("Library selector: each kind at the same rank, with its count; Boards reach
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "-m", "t"], { cwd: copy });
   writeFileSync(join(instance, "library.toml"), '[[source]]\nsource = "acme/templates"\n');
   try {
-    await page.goto(`${BASE}/library`);
+    await page.goto(`${BASE}/library/skills`);
     await hydrated();
-    const kinds = page.locator("[data-test=library-kind] button");
-    const boards = kinds.filter({ hasText: /^Boards \(1\)$/ });
+    const tabs = page.locator("nav[aria-label='Vues de la Bibliothèque'] a");
+    const boards = page.locator("[data-test=tab-Boards]");
     await boards.waitFor();
-    assert.deepEqual((await kinds.allInnerTexts()).slice(0, 4), ["Skills (0)", "Avatars (0)", "Agents (0)", "Boards (1)"]);   // in one row, the three first
-    assert.equal(await page.locator("[data-test=library-kind-links]").count(), 0);   // the row « Autres sortes » is gone
-    await kinds.filter({ hasText: /^Agents/ }).focus();
+    assert.deepEqual(await tabs.allInnerTexts(), ["Skills", "Avatars", "Agents", "Personas", "Boards", "Skins", "Sources", "Mises à jour"]);   // in one row, in their order
+    await page.locator("[data-test=tab-Personas]").focus();
     await page.keyboard.press("Tab");
     assert.equal(await boards.evaluate((b) => b === document.activeElement), true, "Tab reaches Boards");
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/library\/boards$/);
-    await page.goto(`${BASE}/library?tab=sources`);
+    await page.goto(`${BASE}/library/sources`);
     assert.match(await page.locator("[data-test=library-source]").innerText(), /acme\/templates · @\w+ · 1 board\b/);
   } finally {
     rmSync(join(instance, "library.toml"), { force: true });
@@ -6124,11 +6164,10 @@ test("the Library's skins: a palette and a style pulled from /library/skins are 
   };
   await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);   // the Director's, run alone
   try {
-    await page.goto(`${BASE}/library`);
+    await page.goto(`${BASE}/library/skills`);
     await hydrated();
-    const kinds = page.locator("[data-test=library-kind] button");
-    await kinds.filter({ hasText: /^Skins \(2\)$/ }).waitFor();   // its palette and its style
-    assert.equal(await kinds.filter({ hasText: /^Palettes/ }).count(), 0);
+    await page.locator("[data-test=tab-Skins]").waitFor();   // one tab for its palette and its style
+    assert.equal(await page.locator("[data-test=tab-Palettes]").count(), 0);
     await page.goto(`${BASE}/library/palettes`);   // the old address leads to the shelf
     await page.waitForURL(/\/library\/skins$/);
     await hydrated();
@@ -6216,7 +6255,7 @@ test("the Library pulls a board and its dependencies in one gesture: its agent, 
   const board = readdirSync(join(instance, "boards")).map((f) => readFileSync(join(instance, "boards", f), "utf8")).find((t) => t.includes('name = "Tailles"'));
   assert.match(board, /\[\[repositories\]\]\nid = "produit"\nrepository = "acme\/app"\n/);   // the slot named, the rest as the source wrote it
   assert.deepEqual(readFileSync(join(instance, "avatars", "vivaldi.png")), PNG);
-  await page.goto(`${BASE}/library`);
+  await page.goto(`${BASE}/library/skills`);
   await hydrated();
   assert.match(await page.locator("[data-test=skills-row]", { hasText: "manage-card" }).innerText(), /tiré · \w{7}/);
 });

@@ -272,8 +272,7 @@
     },
     "skins": {
       "kind": "Skins",
-      "parent": "Bibliothèque",
-      "back": "Retour à la Bibliothèque"
+      "parent": "Bibliothèque"
     }
   }
 }

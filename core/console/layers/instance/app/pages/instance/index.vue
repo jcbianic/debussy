@@ -37,7 +37,7 @@ async function act(a: AttentionAct) {
   else if (a === "update") await apply();
   else if (a === "start") await upkept.start();
   else if (a === "open" && opened) await navigateTo(sessionPath({ id: opened }));
-  else if (a === "library") await navigateTo("/library?tab=updates");
+  else if (a === "library") await navigateTo("/library/updates");
   else if (a === "agents") await navigateTo("/agents");
 }
 const toast = useToast();

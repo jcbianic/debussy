@@ -270,6 +270,14 @@
 .tabs[data-fade="end"] { mask-image: linear-gradient(to right, var(--sk-ink) calc(100% - 3em), transparent); }
 .tabs[data-fade="start"] { mask-image: linear-gradient(to left, var(--sk-ink) calc(100% - 3em), transparent); }
 .tabs[data-fade="both"] { mask-image: linear-gradient(to right, transparent, var(--sk-ink) 3em, var(--sk-ink) calc(100% - 3em), transparent); }
+/* A view apart (Sources, Updates in the Library): a rule before its tab, which the others have not. */
+.tabs__tab[data-apart] { position: relative; margin-left: 12px; }
+.tabs__tab[data-apart]::before { content: ""; position: absolute; left: -9px; top: 10px; bottom: 10px; border-left: 1px solid var(--sk-line); }
+/* The bar of the Library: its tabs, then, 8 px of air below, the band to find (source, search) on a sunk ground, apart from them; in a header's tools the tabs
+   carry no margin of their own. */
+.library-bar { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.library-bar .tabs { margin: 0; }
+.library-bar__find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px; border-radius: var(--sk-radius); background: var(--sk-sunk); }
 .tabs__mark { vertical-align: -2px; }
 .tabs__count { min-width: 2.2ch; margin-left: 6px; padding: 0 7px; text-align: center; border-radius: var(--sk-round); background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); }
 .tabs__tab { margin-bottom: -1px; padding: 8px 12px; border-bottom: 2px solid transparent; color: var(--sk-ink2); font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }

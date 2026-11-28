@@ -51,8 +51,8 @@ test("the uncallable messages say the remedy", async () => {
 });
 
 test("a skill says its use, never used when it is; pr is no longer in the catalogue, with no opener", async () => {
-  const { find } = await mount(Skills, props);
-  const card = (n: string) => find(`[data-test=agent-skills-installed] [data-skill=${n}]`)?.closest("[data-test=skill-card]") ?? [...document.querySelectorAll("[data-test=skill-card]")].find((c) => c.textContent!.includes(n))!;
+  const { find, findAll } = await mount(Skills, props);
+  const card = (n: string) => find(`[data-test=agent-skills-installed] [data-skill=${n}]`)?.closest("[data-test=skill-card]") ?? findAll("[data-test=skill-card]").find((c) => c.textContent!.includes(n))!;   // this mount's cards alone: another test's, left in the document, are not its
   assert.match(card("tdd").textContent!, /3 appels · dernier 2026-11-16/);
   assert.match(card("pr").textContent!, /plus au catalogue/);
   assert.equal(find("button[data-skill=pr]"), null);
