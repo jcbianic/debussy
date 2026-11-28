@@ -1,7 +1,12 @@
 """The module Chantier (ADR 0083): where an owner works, apart from every other. Its folders on the disk, what a branch changed across the
 clones it is told, what git says of a tree, a pull request's state, and the folder gone with its owner."""
 
+import os
+import subprocess
+import time
 from pathlib import Path
+
+import pytest
 
 from conftest import git
 from debussy.git import Pull, Ref
@@ -49,21 +54,21 @@ def test_no_folder_is_made_with_no_root_no_repository_or_a_root_that_cannot_hold
 
 
 def asked(branch, *clones):
-    return [(prefix, path, Ref(branch, prefix=True), Ref()) for prefix, path in clones]
+    return [(prefix, "", path, Ref(branch, prefix=True), Ref()) for prefix, path in clones]
 
 
 def test_a_branch_is_read_in_every_clone_the_connected_ones_prefixed_by_their_id(tmp_path):
     main, api = a_clone(tmp_path / "main", "work-7-a"), a_clone(tmp_path / "api", "work-7-b", changed="x.py")
-    found = Worksites(None).changes(asked("work-7", ("", main), ("api", api)))
+    found = Worksites(None).changes("12", asked("work-7", ("", main), ("api", api)))
     assert found.branch == "work-7-a" and len(found.commit) >= 7
     assert [(f.path, f.added, f.removed) for f in found.files] == [("a.py", 1, 1), ("api/x.py", 1, 1)]
 
 
 def test_a_clone_without_the_branch_adds_nothing_and_no_branch_anywhere_is_no_change(tmp_path):
     main, api = a_clone(tmp_path / "main"), a_clone(tmp_path / "api", "work-7")
-    found = Worksites(None).changes(asked("work-7", ("", main), ("api", api), ("gone", tmp_path / "nowhere")))
+    found = Worksites(None).changes("12", asked("work-7", ("", main), ("api", api), ("gone", tmp_path / "nowhere")))
     assert found.branch == "work-7" and [f.path for f in found.files] == ["api/a.py"]
-    none = Worksites(None).changes(asked("work-8", ("", main), ("api", api)))
+    none = Worksites(None).changes("12", asked("work-8", ("", main), ("api", api)))
     assert (none.branch, none.files) == ("", ()) and [r.head.name for r in none.reads] == ["", ""]
     assert [r.answered for r in found.reads] == [True, True, False]  # one read per clone asked, in order
 
@@ -109,3 +114,154 @@ def test_an_owner_s_folder_goes_with_all_it_holds_and_another_s_stays(tmp_path):
     assert not Path(mine.home).exists() and Path(other.home).is_dir()
     sites.clear("12")  # nothing left: nothing raised
     Worksites(None).clear("12")
+
+
+# The copy of the seat (ADR 0099 D6): a key at an atelier is read on a whole copy the seat keeps of its repository, never on a clone.
+
+
+def a_remote(tmp_path: Path, name: str = "origin", branch: str = "") -> Path:
+    """A repository (`main` with `a.py`), and on `branch` (if any) a commit that rewrites `a.py`: what a copy is made of."""
+    origin = a_clone(tmp_path / name)
+    if branch:
+        git(origin, "checkout", "-q", "-b", branch)
+        (origin / "a.py").write_text("one\ndeux\n")
+        git(origin, "commit", "-qam", "work")
+        git(origin, "checkout", "-q", "main")
+    return origin
+
+
+def at_an_atelier(tmp_path: Path, remotes: dict[str, Path]) -> Worksites:
+    """Worksites that read every key `at-*` at an atelier, a repository's address given by `remotes`."""
+    return Worksites(
+        tmp_path / "sites",
+        copies=tmp_path / "copies",
+        where=lambda key: "A" if key.startswith("at-") else "",
+        copy_url=lambda name: f"file://{remotes.get(name, tmp_path / 'absent')}",
+    )
+
+
+def read(sites: Worksites, key: str, name: str, clone: Path, wait: float = 10.0):
+    """`changes` of the default head `work-7` for one repository, asked again until the copy exists (it is cloned in the background)."""
+    end = time.monotonic() + wait
+    while True:
+        found = sites.changes(key, [("", name, clone, Ref("work-7", prefix=True), Ref())])
+        if found.reads[0].answered or time.monotonic() > end:
+            return found
+        time.sleep(0.05)
+
+
+def remote_with_work(tmp_path: Path, name: str = "origin") -> Path:
+    origin = a_remote(tmp_path, name, "work-7")
+    return origin
+
+
+def test_a_key_at_an_atelier_is_read_on_the_copy_of_its_repository_never_on_the_clone(tmp_path):
+    origin = remote_with_work(tmp_path)
+    clone = a_clone(tmp_path / "clone", "work-7-local", changed="elsewhere.py")  # the seat's clone says another story: it is not read
+    found = read(at_an_atelier(tmp_path, {"acme/app": origin}), "at-12", "acme/app", clone)
+    assert found.branch == "origin/work-7" and [f.path for f in found.files] == ["a.py"]
+    assert found.copied == ("acme/app",) and (tmp_path / "copies" / "acme" / "app" / ".git").is_dir()
+    assert not (tmp_path / "copies" / "acme" / "app" / "a.py").exists()  # a copy has no working tree
+
+
+def test_a_key_at_the_seat_reads_its_local_clone_as_before(tmp_path):
+    origin = remote_with_work(tmp_path)
+    clone = a_clone(tmp_path / "clone", "work-7-local", changed="elsewhere.py")
+    found = read(at_an_atelier(tmp_path, {"acme/app": origin}), "seat-12", "acme/app", clone)
+    assert found.branch == "work-7-local" and found.copied == ("",) and not (tmp_path / "copies").exists()
+
+
+def test_a_key_at_an_atelier_with_no_repository_name_is_missing_the_clone_and_no_copy_is_made(tmp_path):
+    sites = at_an_atelier(tmp_path, {})
+    found = sites.changes("at-12", [("", "", tmp_path / "clone", Ref("work-7", prefix=True), Ref())])
+    assert found.reads[0].answered is False and found.branch == "" and not (tmp_path / "copies").exists()
+
+
+def test_a_copy_is_fetched_at_most_once_a_minute_and_says_when(tmp_path):
+    origin = remote_with_work(tmp_path)
+    sites = at_an_atelier(tmp_path, {"acme/app": origin})
+    first = read(sites, "at-12", "acme/app", tmp_path / "none")
+    assert first.reads[0].fetched_at  # a copy always says when it was fetched
+    git(origin, "branch", "work-7-more", "work-7")
+    again = sites.changes("at-12", [("", "acme/app", tmp_path / "none", Ref("work-7-more", prefix=True), Ref())])
+    assert again.branch == ""  # under a minute: the copy is not fetched again, the new branch is not there
+    fetch_head = tmp_path / "copies" / ".acme.app.fetched"  # when the copy was last fetched
+    old = time.time() - 120
+    os.utime(fetch_head, (old, old))
+    due = sites.changes("at-12", [("", "acme/app", tmp_path / "none", Ref("work-7-more", prefix=True), Ref())])
+    assert due.branch == "origin/work-7-more" and fetch_head.stat().st_mtime > old + 100
+
+
+def test_a_copy_not_made_yet_is_cloned_in_the_background_and_is_missing_meanwhile(tmp_path, monkeypatch):
+    origin = remote_with_work(tmp_path)
+    started = time.monotonic()
+    sites = at_an_atelier(tmp_path, {"acme/app": origin})
+    first = sites.changes("at-12", [("", "acme/app", tmp_path / "none", Ref("work-7", prefix=True), Ref())])
+    assert first.reads[0].answered is False and first.files == () and time.monotonic() - started < 5
+    assert read(sites, "at-12", "acme/app", tmp_path / "none").branch == "origin/work-7"  # then the copy is there
+
+
+def test_a_repository_the_seat_cannot_read_is_missing_and_tried_again_after_a_minute(tmp_path):
+    remotes: dict[str, Path] = {}
+    sites = at_an_atelier(tmp_path, remotes)
+    asked_ = [("", "acme/private", tmp_path / "none", Ref("work-7", prefix=True), Ref())]
+    assert read(sites, "at-12", "acme/private", tmp_path / "none", wait=1.0).reads[0].answered is False
+    failed = tmp_path / "copies" / ".acme.private.failed"
+    deadline = time.monotonic() + 5
+    while not failed.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert failed.exists() and not (tmp_path / "copies" / "acme" / "private").exists()
+    remotes["acme/private"] = remote_with_work(tmp_path)  # the Director authorizes it
+    assert sites.changes("at-12", asked_).reads[0].answered is False  # under a minute: not tried again
+    old = time.time() - 120
+    os.utime(failed, (old, old))
+    assert read(sites, "at-12", "acme/private", tmp_path / "none").branch == "origin/work-7"
+
+
+def test_two_boards_with_the_same_repository_share_one_copy(tmp_path):
+    origin = remote_with_work(tmp_path)
+    sites = at_an_atelier(tmp_path, {"acme/app": origin})
+    assert read(sites, "at-1", "acme/app", tmp_path / "x").branch == "origin/work-7"
+    assert read(sites, "at-2", "acme/app", tmp_path / "y").branch == "origin/work-7"
+    assert [p.name for p in (tmp_path / "copies").iterdir() if not p.name.startswith(".")] == ["acme"]
+    assert [p.name for p in (tmp_path / "copies" / "acme").iterdir()] == ["app"]
+
+
+@pytest.mark.parametrize("name", ["app", "../x/y", "acme/app/extra", "Acme/App ", "acme/", "/app", "a b/c"])
+def test_a_name_that_is_no_owner_slash_name_makes_no_folder(tmp_path, name):
+    sites = at_an_atelier(tmp_path, {})
+    found = sites.changes("at-12", [("", name, tmp_path / "none", Ref("work-7", prefix=True), Ref())])
+    assert found.reads[0].answered is False and not (tmp_path / "copies").exists() and not (tmp_path / "x").exists()
+
+
+def test_no_fetch_ever_runs_in_an_agent_s_clone(tmp_path):
+    origin = remote_with_work(tmp_path)
+    clone = a_clone(tmp_path / "clone", "work-7-local")
+    before = (clone / ".git" / "FETCH_HEAD").exists()
+    read(at_an_atelier(tmp_path, {"acme/app": origin}), "at-12", "acme/app", clone)
+    assert (clone / ".git" / "FETCH_HEAD").exists() == before == False  # noqa: E712
+
+
+def test_a_copy_being_fetched_by_another_process_is_read_without_fetching(tmp_path):
+    import fcntl
+
+    origin = remote_with_work(tmp_path)
+    sites = at_an_atelier(tmp_path, {"acme/app": origin})
+    read(sites, "at-12", "acme/app", tmp_path / "none")
+    fetch_head = tmp_path / "copies" / ".acme.app.fetched"  # when the copy was last fetched
+    old = time.time() - 120
+    os.utime(fetch_head, (old, old))
+    git(origin, "branch", "work-7-more", "work-7")
+    with (tmp_path / "copies" / ".acme.app.lock").open("a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)  # another process is fetching
+        busy = sites.changes("at-12", [("", "acme/app", tmp_path / "none", Ref("work-7-more", prefix=True), Ref())])
+    assert busy.branch == "" and fetch_head.stat().st_mtime < old + 5  # it read what was there, and fetched nothing
+
+
+def test_a_leftover_temporary_of_a_clone_that_died_is_removed_before_the_next_one(tmp_path):
+    origin = remote_with_work(tmp_path)
+    leftover = tmp_path / "copies" / "acme" / ".app.tmp"
+    leftover.mkdir(parents=True)
+    (leftover / "junk").write_text("x")
+    assert read(at_an_atelier(tmp_path, {"acme/app": origin}), "at-12", "acme/app", tmp_path / "none").branch == "origin/work-7"
+    assert not leftover.exists()

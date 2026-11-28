@@ -445,6 +445,8 @@ class World:
         ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
         self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
+        self.atelier: dict[str, str] = {}  # the atelier a card's key works at (card 226); none: the seat
+        self.copy_of: dict[str, Path] = {}  # where the seat's copy of a repository (`owner/name`) comes from
         self.pulls_read: list[str] = []  # the addresses GitHub was asked of, in order
         self.fresh_asked: list[str] = []  # what GitHub was asked anew (`fresh`): a repository for issues, an address for a pull request
         files = BoardFiles(self.folder)
@@ -488,6 +490,9 @@ class World:
             ),  # the same, read for a timeline
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
+            copies=self.folder.parent / "runtime" / "copies",
+            where=lambda key: self.atelier.get(key, ""),
+            copy_url=lambda name: f"file://{self.copy_of.get(name, self.folder.parent / 'absent')}",
         )
         self.journal = Journal(
             ledger, readers=(self.cards.reader(), self.boards.reader()), clock=clock

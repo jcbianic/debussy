@@ -314,6 +314,9 @@ class Cards:
         pulls: Callable[[str, bool], Pull | None] | None = None,
         folders: Path | None = None,
         env: Callable[[], Mapping[str, str]] = lambda: dict(os.environ),
+        copies: Path | None = None,
+        where: Callable[[str], str] = lambda key: "",
+        copy_url: Callable[[str], str] | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
@@ -322,11 +325,14 @@ class Cards:
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
         (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
-        is launched with (`Work.apart`, ADR 0097)."""
+        is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
+        card 226), `where`: the atelier a card's key works at, empty for the seat (the composition root's), `copy_url`: where a copy comes from
+        (default: GitHub's)."""
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
-        self._worksite = Worksites(folders, pulls or gh.pull, env)  # where each card works, apart from the others (ADR 0083)
+        extra = {"copy_url": copy_url} if copy_url else {}
+        self._worksite = Worksites(folders, pulls or gh.pull, env, copies=copies, where=where, **extra)  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -1359,7 +1365,7 @@ class Cards:
             journal, held = self._journal(c.id)
         wants, changes = self._branch(c, journal, held, only=repo)
         line = j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
-        return Branched(line=line, source=bs.said(wants[0], changes.reads[0]))
+        return Branched(line=line, source=bs.said(wants[0], changes.reads[0], changes.copied[0]))
 
     def _branch(
         self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], only: str | None = None
@@ -1376,6 +1382,7 @@ class Cards:
             *((r.id, False, r.path) for r in repositories if not r.default and r.present),
         ]
         clones = [x for x in clones if only is None or x[0] == only]
+        names = {r.id: r.repository for r in repositories}  # a copy is the repository's `owner/name`, empty when the board declares none
         declared = j.declared(journal)
         urls = [a.deposit.url for _, a in sorted(held.items()) if is_pull(a.deposit.url)]
         tied = bs.pulls_of(urls, {r.id: r.repository for r in repositories})
@@ -1385,13 +1392,14 @@ class Cards:
             if (url := tied.get(repo))
         }
         wants = bs.wanted(c.id, clones, declared, pulls)
-        return wants, self._worksite.changes([(w.prefix, Path(w.clone), w.head, w.base) for w in wants])
+        found = self._worksite.changes(str(c.id), [(w.prefix, names.get(w.repository, ""), Path(w.clone), w.head, w.base) for w in wants])
+        return wants, found
 
     @staticmethod
     def _nothing(wants: list[bs.Want], changes: Changes) -> str:
         """What stops a diff, as a refusal says it: the first thing missing in the clones read, and where it was looked for; empty when nothing is."""
-        for w, read in zip(wants, changes.reads, strict=True):
-            if (s := bs.said(w, read)).missing:
+        for w, read, copied in zip(wants, changes.reads, changes.copied, strict=True):
+            if (s := bs.said(w, read, copied)).missing:
                 at = f"clone {s.clone}" if s.missing == "clone" else f"{', '.join(s.looked)} dans {s.clone} ({s.missing_from})"
                 return {"clone": f"clone illisible : {s.clone}", "base": f"base introuvable : {at}", "head": f"tête introuvable : {at}"}[
                     s.missing
@@ -2059,7 +2067,7 @@ class Cards:
                 )
                 for f in files
             ],
-            sources=[bs.said(w, read) for w, read in zip(wants, changes.reads, strict=True)],
+            sources=[bs.said(w, read, copied) for w, read, copied in zip(wants, changes.reads, changes.copied, strict=True)],
         )
 
     def artifact(self, key: str, n: str) -> ArtifactFile:

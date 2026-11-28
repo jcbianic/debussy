@@ -935,6 +935,7 @@ class DiffSource(View):
     pull_state: str  # open | merged | closed
     stale: bool  # the base was declared or read in the pull request and found only on `origin/…`: as fresh as the last fetch
     fetched_at: str  # that last fetch of the clone, a UTC stamp; empty: unknown
+    copy: bool  # read on the seat's copy of the repository, shown in `clone` as its `owner/name` (card 226): never `stale`, `fetched_at` says its age
 
 
 class CardDiff(View):

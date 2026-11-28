@@ -1,7 +1,9 @@
 """`Cards.branch`: a card declares, per repository, the head and the base its diff is read on (ADR 0099, card 189 T2). Through the
 interface, on real clones."""
 
+import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -303,3 +305,78 @@ def test_card_21_reads_only_the_fix_against_the_epic(world):
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "fix/4575-y", "feature/4569-x")
     assert paths(world, c) == ["fix.py"]
+
+
+# A card at an atelier is read on the seat's copy of its repository (card 226, T6a): its diff is there when its laptop is closed.
+
+
+def at_an_atelier(w, tmp_path):
+    """A card whose handler works at the atelier `A` (no clone of it on this disk), its repository `acme/app` a remote of `tmp_path`."""
+    c = card(w)
+    w.atelier[c] = "A"
+    remote = tmp_path / "remote"
+    remote.mkdir()
+    based(remote)
+    w.copy_of["acme/app"] = remote
+    return c, remote
+
+
+def settled(w, c):
+    """The card's diff once its copy is made (it is cloned in the background): the first answer that is not a missing clone."""
+    end = time.monotonic() + 10
+    while (d := w.cards.diff(c)).sources[0].missing == "clone" and time.monotonic() < end:
+        time.sleep(0.05)
+    return d
+
+
+def test_before_the_push_a_card_at_an_atelier_reads_card_without_branch(world, tmp_path):
+    c, _ = at_an_atelier(world, tmp_path)
+    s = settled(world, c).sources[0]
+    assert (s.missing, s.copy, s.clone, s.stale) == ("head", True, "acme/app", False) and s.fetched_at
+
+
+def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_and_not_stale(world, tmp_path):
+    c, remote = at_an_atelier(world, tmp_path)
+    assert settled(world, c).sources[0].missing == "head"
+    commit(remote, f"card-{c}", {"b.py": "B\n"}, "main")
+    fetch_head = tmp_path / "runtime" / "copies" / ".acme.app.fetched"
+    os.utime(fetch_head, (time.time() - 120,) * 2)  # the minute is over: the push is fetched
+    d = world.cards.diff(c)
+    assert [f.path for f in d.files] == ["b.py"]
+    s = d.sources[0]
+    assert (s.missing, s.copy, s.stale, s.head) == ("", True, False, f"origin/card-{c}")
+    assert time.time() - fetch_head.stat().st_mtime < 60
+    world.cards.branch(c, Branch(head=f"card-{c}", base="main"))
+    assert world.cards.diff(c).sources[0].stale is False  # a declared base found on origin only: the copy is not the one that is late
+
+
+def test_a_card_at_the_seat_is_not_read_on_a_copy(world, tmp_path):
+    c, remote = at_an_atelier(world, tmp_path)
+    world.atelier.clear()
+    stacked(world.folder.parent)
+    commit(world.folder.parent, f"card-{c}", {"c.py": "C\n"}, "main")
+    s = world.cards.diff(c).sources[0]
+    assert (s.copy, s.clone, [f.path for f in world.cards.diff(c).files]) == (False, str(world.folder.parent), ["c.py"])
+    assert not (tmp_path / "runtime" / "copies").exists()
+
+
+def test_with_its_atelier_closed_a_peer_reads_and_comments_the_diff(world, tmp_path):
+    c, remote = at_an_atelier(world, tmp_path)  # nothing of A is on this disk: its laptop is shut
+    commit(remote, f"card-{c}", {"b.py": "B\n"}, "main")
+    git(remote, "checkout", "-q", "main")  # the remote's HEAD is its default branch, the base of the diff
+    assert settled(world, c).sources[0].missing == ""
+    assert world.cards.review(c, ReviewComment(path="b.py", line=1, text="Vu")).count == 1
+    e = refusal(lambda: world.cards.review(c, ReviewComment(path="a.py", line=1, text="Vu")))
+    assert (e.kind, e.code) == (Kind.INVALID, "DIFF_FILE")
+
+
+def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_diff(world, tmp_path):
+    c = card(world)
+    world.atelier[c] = "A"  # no remote for `acme/app`: the seat is not authorized on it
+    world.cards.diff(c)  # the clone is tried in the background, and fails
+    failed = tmp_path / "runtime" / "copies" / ".acme.app.failed"
+    end = time.monotonic() + 10
+    while not failed.exists() and time.monotonic() < end:
+        time.sleep(0.05)
+    s = world.cards.diff(c).sources[0]
+    assert (s.missing, s.copy, s.clone) == ("clone", True, "acme/app")

@@ -3,7 +3,8 @@ of no ledger held: it has none.
 
     Worksites(root, pulls=)       `root`: where each owner has its folder (None: no folder is made); `pulls`: a pull request's state
     open(key, repositories)       the owner's folder and a work folder per repository, made now, empty; None when none can be made
-    changes(branch, clones)       what the branch changed in each clone, `(prefix, path)`, read now
+    changes(key, asked)           what each head changed against its base, `(prefix, name, clone, head, base)`, read now: on the seat's copy of
+                                  `name` for a key at an atelier, else on the clone (ADR 0099 D6)
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
     pull(url, fresh)              the state of the pull request at `url`, as the module Git keeps it, anew if `fresh`; None when it cannot be said
     clear(key)                    the owner's folder gone, with all it holds
@@ -39,6 +40,7 @@ from debussy import git
 from debussy.git import Pull, Ref, Tree, branch_changes
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.worksite import model as m
+from debussy.worksite.copies import Copies, github
 from debussy.worksite.model import Changes, Drifted, Place, Record, Server, gap, merged
 
 _WORD = re.compile(r"[A-Za-z0-9_.-]+")
@@ -59,10 +61,16 @@ class Worksites:
         *,
         grace: float = m.GRACE,
         within: float = m.START_WITHIN,
+        copies: Path | None = None,
+        where: Callable[[str], str] = lambda key: "",
+        copy_url: Callable[[str], str] = github,
     ):
         """`env`: the environment a server is launched with (asked at each launch); `grace`, `within`: the seconds a group gets to end
-        before it is killed, and a server to answer before it has failed."""
+        before it is killed, and a server to answer before it has failed. `copies`: where the seat keeps its copies of the repositories
+        (None: none is read); `where(key)`: the atelier a key works at, empty for the seat; `copy_url(name)`: where a copy comes from."""
         self._root, self._pulls, self._env, self._grace, self._within = root, pulls, env, grace, within
+        self._copies = Copies(copies, copy_url) if copies is not None else None
+        self._where = where
 
     def open(self, key: str, repositories: Sequence[str]) -> Place | None:
         """The owner's folder, `<root>/<key>`, and in it a work folder per repository (its id, `work` for one that has none), made if
@@ -79,11 +87,26 @@ class Worksites:
             return None
         return Place(home=str(home), works=tuple(map(str, works)))
 
-    def changes(self, asked: Sequence[tuple[str, Path, Ref, Ref]]) -> Changes:
-        """What each head changed against its base, clone by clone `(prefix, clone, head, base)`, the prefix being the one its files take
-        (empty for the default repository's), read now by the module Git: a clone where a ref is missing adds no file, and `reads` says
-        which ref and where it was looked for."""
-        return merged([(prefix, branch_changes(path, head, base)) for prefix, path, head, base in asked])
+    def changes(self, key: str, asked: Sequence[tuple[str, str, Path, Ref, Ref]]) -> Changes:
+        """What each head changed against its base, repository by repository `(prefix, name, clone, head, base)`, the prefix being the one
+        its files take (empty for the default repository's), read now by the module Git: a ref that is missing adds no file, and `reads`
+        says which ref and where it was looked for. A key at an atelier is read on the seat's copy of `name` (`owner/name`), never on the
+        clone, and never falls back to it: a closed laptop gives what an open one does. A copy not there yet, or a repository with no name,
+        is a read that did not answer (`copied` says which read was on a copy)."""
+        remote = bool(self._where(key))
+        reads, copied = [], []
+        for prefix, name, clone, head, base in asked:
+            folder = clone
+            if remote:
+                found = self._copies.of(name) if self._copies is not None and name else None
+                folder = found or self._absent(name)
+            reads.append((prefix, branch_changes(folder, head, base)))
+            copied.append(name if remote else "")
+        return replace(merged(reads), copied=tuple(copied))
+
+    def _absent(self, name: str) -> Path:
+        """A path no repository is at, so that the module Git says the read did not answer."""
+        return (self._root or Path("/")) / ".no-copy" / (name or "none")
 
     def tree(self, root: Path) -> Tree | None:
         """What git says now of the tree at `root` (its commit, whether it is dirty, its base, what it changed); None when it says nothing."""

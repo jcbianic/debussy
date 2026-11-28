@@ -24,6 +24,7 @@ from debussy.git import (
     is_pull,
     publish_pin,
     pulled,
+    refresh,
     revision,
     root,
     tags,
@@ -751,3 +752,63 @@ def test_a_local_default_head_wins_over_the_one_on_origin(tmp_path, monkeypatch)
     g("branch", "-q", "-D", "card-7-later")
     found = branch_changes(clone, CARD)
     assert found.head.name == "card-7" and found.head.remote is False
+
+
+def a_remote(tmp_path):
+    """A repository with a `main` and a `side` branch, and the function that runs git in it."""
+    origin = tmp_path / "origin"
+    origin.mkdir()
+
+    def g(*args):
+        done = subprocess.run(
+            ["git", "-C", str(origin), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True
+        )
+        return done.stdout.strip()
+
+    g("init", "-q", "-b", "main")
+    (origin / "a.txt").write_text("a\n")
+    g("add", "."), g("commit", "-qm", "one")
+    g("checkout", "-q", "-b", "side")
+    g("commit", "-q", "--allow-empty", "-m", "side")
+    g("checkout", "-q", "main")
+    return origin, g
+
+
+def test_a_whole_copy_holds_every_branch_and_no_working_tree(tmp_path):
+    origin, _ = a_remote(tmp_path)
+    copy = tmp_path / "copies" / "acme" / "app"
+    clone(f"file://{origin}", copy, whole=True)
+    heads = subprocess.run(["git", "-C", str(copy), "branch", "-r"], capture_output=True, text=True, check=True).stdout
+    assert "origin/main" in heads and "origin/side" in heads
+    assert not (copy / "a.txt").exists() and not list(copy.parent.glob(".*.tmp"))  # no checkout, and the temporary renamed away
+    shallow = tmp_path / "shallow"
+    clone(f"file://{origin}", shallow)
+    assert (shallow / "a.txt").exists()  # the library's copy is as it was
+
+
+def test_a_whole_copy_that_fails_leaves_no_folder_and_no_temporary(tmp_path):
+    copy = tmp_path / "copies" / "acme" / "app"
+    with pytest.raises(DomainError) as e:
+        clone(f"file://{tmp_path / 'nowhere'}", copy, whole=True)
+    assert e.value.kind is Kind.NOT_FOUND and not copy.exists() and not list(copy.parent.glob(".*"))
+
+
+def test_a_refresh_brings_a_new_branch_and_prunes_a_deleted_one(tmp_path):
+    origin, g = a_remote(tmp_path)
+    copy = tmp_path / "copy"
+    clone(f"file://{origin}", copy, whole=True)
+    g("branch", "-D", "side")
+    g("branch", "later")
+    assert refresh(copy) is True
+    heads = subprocess.run(["git", "-C", str(copy), "branch", "-r"], capture_output=True, text=True, check=True).stdout
+    assert "origin/later" in heads and "origin/side" not in heads
+    assert (copy / ".git" / "FETCH_HEAD").exists()
+
+
+def test_a_refresh_that_fails_says_so_and_raises_nothing(tmp_path):
+    assert refresh(tmp_path / "nowhere") is False
+    origin, _ = a_remote(tmp_path)
+    copy = tmp_path / "copy"
+    clone(f"file://{origin}", copy, whole=True)
+    origin.rename(tmp_path / "moved")
+    assert refresh(copy) is False
