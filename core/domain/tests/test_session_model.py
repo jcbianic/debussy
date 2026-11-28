@@ -179,8 +179,12 @@ def test_a_held_verdict_says_its_code_its_reason_and_its_own_stamp():
 
 
 def test_the_gates_keep_their_order_when_several_object():
-    assert g.admit(g.Facts(running=4, cap=4, budget=1.0, spent=2.0, pace="vite")).code == "CAPACITY"
-    assert g.admit(g.Facts(budget=1.0, spent=2.0, pace="vite")).code == "BUDGET"
+    for facts, code in (
+        (g.Facts(running=4, cap=4, budget=1.0, spent=2.0, pace="vite"), "CAPACITY"),
+        (g.Facts(budget=1.0, spent=2.0, pace="vite"), "BUDGET"),
+    ):
+        v = g.admit(facts)
+        assert isinstance(v, g.Held) and v.code == code
 
 
 def test_hard_gates_come_before_soft_ones():
