@@ -108,7 +108,7 @@ def fake_claude(folder) -> str:
 def logged_in(runtime) -> None:
     """The Director's login set in `runtime`, as `debussy director password` does."""
     runtime.mkdir(parents=True, exist_ok=True)
-    Credentials(runtime).set_login("Directeur", "un mot de passe")
+    Credentials(runtime).set_login("directeur", "un mot de passe")
 
 
 @pytest.fixture

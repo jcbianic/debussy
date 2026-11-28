@@ -17,7 +17,7 @@ import pydantic
 import typer
 from pydantic import BaseModel
 
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found
 
 if TYPE_CHECKING:
@@ -34,14 +34,16 @@ def declared(env: Mapping[str, str] | None = None) -> str:
 
 
 def caller_of(debussy: Debussy, env: Mapping[str, str] | None = None) -> Caller:
-    """The declared session when the ledger knows it (by its uuid), else the Director when none is declared. A session declared and
-    unknown is refused (`UNKNOWN_SESSION`), never taken for the Director: what it creates would be the Director's, outside its card's tree."""
+    """The declared session when the ledger knows it (by its uuid), else the Director, signed by the login the credentials hold (the
+    anonymous one while there is none). A session declared and unknown is refused (`UNKNOWN_SESSION`), never taken for the Director: what
+    it creates would be the Director's, outside its card's tree."""
     if sid := declared(env):
         try:
             return Caller("session", debussy.sessions.get(sid).session.id)
         except DomainError:
             raise not_found("UNKNOWN_SESSION", f"DEBUSSY_SESSION_ID {sid} n'est pas dans le ledger") from None
-    return DIRECTOR
+    login = debussy.settings.director.login()
+    return director(login.login) if login and login.login else DIRECTOR
 
 
 def guarded[**P, R](fn: Callable[P, R]) -> Callable[P, R]:

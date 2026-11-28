@@ -1,8 +1,9 @@
-"""director: the Director's login in the CLI, `debussy director` (ADR 0027, `kernel.director`): the name and the password the console's
+"""director: the Director's login in the CLI, `debussy director` (ADR 0027, `kernel.director`): the login and the password the console's
 door asks, once they are set, in place of the key `debussy start` prints. The password is typed on a terminal, never passed: a session,
 which has none, is refused (3).
 
-debussy director password --name NAME     set the login: the password asked twice, hidden; the former login replaced
+debussy director password --login L [--name N]   set the login (the identifier that signs the Director's acts) and the name shown, the login by
+                                          default: the password asked twice, hidden; the former login replaced
 debussy director avatar --file IMAGE      set the Director's image (PNG, JPEG or WebP, 512 KB at most), shown by the console
 debussy director avatar --clear           remove it"""
 
@@ -17,18 +18,22 @@ from debussy.kernel.errors import invalid, not_found, refused
 from debussy_cli import wiring
 from debussy_cli.common import guarded
 
-app = typer.Typer(help="The Director's login: the name and the password the console's door asks.", no_args_is_help=True)
+app = typer.Typer(help="The Director's login: the identifier and the password the console's door asks.", no_args_is_help=True)
 
 
 @app.command()
 @guarded
-def password(name: Annotated[str, typer.Option("--name", help="The Director's name: the login's identifier.")]) -> None:
-    """Set the Director's login: their name, and a password asked twice, hidden. On a terminal only (3 otherwise)."""
+def password(
+    login: Annotated[str, typer.Option("--login", help="The login: the identifier that signs the Director's acts (a-z, 0-9, dashes).")],
+    name: Annotated[str, typer.Option("--name", help="The name shown in place of the login.")] = "",
+) -> None:
+    """Set the Director's login, their name (the login by default) and a password asked twice, hidden. On a terminal only (3 otherwise)."""
     if not wiring.interactive():
         raise refused("NOT_A_TERMINAL", "le mot de passe du Directeur se tape dans un terminal, il ne se passe pas")
     secret = typer.prompt("Password", hide_input=True, confirmation_prompt=True)
-    login = wiring.settings().director.set_login(name, secret)
-    typer.echo(f"the Director's login is set: {login.name}; the console's door asks it from now on")
+    made = wiring.settings().director.set_login(login, secret, name)
+    shown = made.login if made.name == made.login else f"{made.login} ({made.name})"
+    typer.echo(f"the Director's login is set: {shown}; the console's door asks it from now on")
 
 
 TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}

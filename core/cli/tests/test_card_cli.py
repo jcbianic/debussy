@@ -10,6 +10,7 @@ from debussy.board import GroupIssues, SetPause
 from debussy.card import TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.director import Credentials
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
 from debussy_cli.card import party_cost, party_post, row_text, split_text
@@ -96,6 +97,19 @@ def test_inside_a_session_the_caller_is_that_session(world, cli):
     assert world.cards.get("1").card.requester == t.session  # a party by its key (kernel.caller.key)
     shown = cli("card", "show", "--id", "1").output  # and read by its name, never its id
     assert "by orch  created" in shown and f"orch{' ' * 16} created" in shown and t.session not in shown
+
+
+def test_outside_a_session_the_caller_is_the_director_the_login_signs(world, cli, tmp_path):
+    cli("card", "create", "--title", "Anonyme")
+    assert world.cards.get("1").card.requester == "director"  # no login set: unsigned
+    Credentials(tmp_path / "runtime").set_login("alice", "un mot de passe")
+    cli("card", "create", "--title", "Signée")
+    assert world.cards.get("2").card.requester == "director:alice"
+    assert cli("card", "state", "--id", "2", "--to", "draft").exit_code == 0
+    assert world.cards.get("2").journal[-1].actor == "director:alice"
+    t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
+    cli("card", "create", "--title", "De session", env={"DEBUSSY_SESSION_ID": t.session})
+    assert world.cards.get("3").card.requester == t.session  # inside a session nothing changes
 
 
 def test_a_session_of_a_card_is_refused_with_exit_3_on_another_card(world, cli):
