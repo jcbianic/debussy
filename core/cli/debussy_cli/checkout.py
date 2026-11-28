@@ -308,7 +308,11 @@ def _measure(d, who, root: Path, report: str | None, timings: dict[str, float]) 
     try:
         card = d.cards.home(who.ref).card
         if card:
-            typer.echo(d.cards.measure(str(card), root, who, report, timings).text)
+            found = git.tree(root)
+            if found is None:
+                typer.echo(f"TEST: the tree was not measured: {root}: git says nothing", err=True)
+                return
+            typer.echo(d.cards.measure(str(card), found, who, report, timings).text)
     except DomainError as e:
         typer.echo(f"TEST: the tree was not measured: {e.why}", err=True)
 

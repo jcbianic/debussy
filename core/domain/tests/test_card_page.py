@@ -5,6 +5,7 @@ answered. On an in-memory ledger shared with `Sessions` and `Boards`."""
 import pytest
 
 from conftest import card_branch, git
+from debussy import git as debussy_git
 from debussy.card import Answer, Ask, Comment, Decide, NewCard
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -1053,7 +1054,7 @@ def test_a_card_never_measured_shows_its_eight_metrics_all_absent_in_a_fixed_ord
 def test_a_measured_card_fills_the_lines_and_concentration_metrics_and_leaves_the_six_others_absent(world):
     world.define("auto", SELF)
     n = world.cards.create(NewCard(title="Une", board="auto")).id
-    world.cards.measure(str(n), card_branch(world, n))
+    world.cards.measure(str(n), debussy_git.tree(card_branch(world, n)))
     rows = {r.metric: r for r in world.cards.get(str(n)).measure}
     assert list(rows) == METRICS
     figures = lambda r: {f.name: f.value for f in r}  # noqa: E731
@@ -1072,9 +1073,9 @@ def test_the_page_reads_the_last_measure(world):
     world.define("auto", SELF)
     n = world.cards.create(NewCard(title="Une", board="auto")).id
     repo = card_branch(world, n)
-    world.cards.measure(str(n), repo)
+    world.cards.measure(str(n), debussy_git.tree(repo))
     (repo / "c_test.py").write_text("t\nt\n")
     git(repo, "add", "-A")  # a file not tracked is not counted
-    world.cards.measure(str(n), repo)
+    world.cards.measure(str(n), debussy_git.tree(repo))
     rows = {r.metric: r for r in world.cards.get(str(n)).measure}
     assert {f.name: f.value for f in rows["lines"].repo} == {"source": 5, "test": 2, "ratio": 0.4}

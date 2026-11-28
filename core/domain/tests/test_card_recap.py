@@ -5,6 +5,7 @@ in-memory ledger shared with `Sessions` and `Boards`."""
 import pytest
 
 from conftest import card_branch
+from debussy import git as debussy_git
 from debussy.card import NewCard
 from debussy.card.recap import Figures, render
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -228,6 +229,6 @@ def test_a_recap_line_without_a_file_is_no_recap_it_neither_breaks_the_read_nor_
 
 def test_a_recap_keeps_the_measure_of_the_card_or_says_there_is_none(world, done):
     assert "- aucune mesure\n" in world.cards.recap(done, "Le récap.").text
-    world.cards.measure(done, card_branch(world, done))
+    world.cards.measure(done, debussy_git.tree(card_branch(world, done)))
     text = world.cards.recap(done, "Le récap.").text
     assert "- mesure " in text and "source +3 \N{MINUS SIGN}1, test +0 \N{MINUS SIGN}0" in text and "aucune mesure" not in text

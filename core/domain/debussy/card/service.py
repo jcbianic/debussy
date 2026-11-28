@@ -228,6 +228,7 @@ from debussy.cycle import (
 )
 from debussy.cycle import Wait as CycleWait
 from debussy.git import Gh, Issue, Pull, is_pull, locate
+from debussy.git import Tree as GitTree
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, shown
 from debussy.kernel.clock import now, seconds, shifted
@@ -1753,22 +1754,19 @@ class Cards:
     def measure(
         self,
         key: str,
-        root: Path,
+        found: GitTree,
         caller: Caller = DIRECTOR,
         report: str | None = None,
         timings: Mapping[str, float] | None = None,
     ) -> JournalLine:
-        """The card's tree measured: one line `measured` of its journal (ADR 0070), written from what the module Git reads of `root` now,
-        the lock released, and told to no one. A session measures its own card alone; refused on an archived card; NOT_FOUND when git
-        says nothing of `root`. `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
+        """The card's tree measured: one line `measured` of its journal (ADR 0070), written from `found`, the tree its caller read where the
+        tests ran (pure data, no path), and told to no one. A session measures its own card alone; refused on an archived card.
+        `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
         that is no finite number ignored, a text that cannot be read noted on the line. `timings` are the seconds each step of the suite took,
         by step, and `total`: kept as `time.<name>`, the one figure two measures of the same tree do not share."""
         self._own(key, caller)
         with self._lock:
             self._live(key)
-        found = self._worksite.tree(root)
-        if found is None:
-            raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
         with self._lock, self._store.transaction():
             c = self._live(key)
             m = ms.measure(found, report, timings, self._ended_measures(c))
