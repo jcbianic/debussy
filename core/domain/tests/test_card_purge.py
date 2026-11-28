@@ -2,8 +2,11 @@
 watched, in line, told), the routines switched off for the board; its sessions are archived, never destroyed. The cards of another board
 stay whole. Through `Cards`, on an in-memory ledger."""
 
+from pathlib import Path
+
 import pytest
 
+from conftest import git
 from debussy.artifact import Artifacts
 from debussy.card import NewCard
 from debussy.kernel.caller import Caller
@@ -63,7 +66,7 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
     db.execute(
         "INSERT INTO card_off (board, what, since) VALUES ('doomed', 'routine:nuit', ''), ('doomed', 'watch', ''), ('kept', 'routine:nuit', '')"
     )
-    assert w.cards.purge("doomed") == 2
+    assert w.cards.purge("doomed") == (2, [])
     assert w.cards.held("doomed") == 0 and [c.id for c in w.cards.list(board="doomed", archived=None).cards] == []
     marks = f"({gone[0]}, {gone[1]})"
     for table, column in (("journal", "owner_ref"), ("artifacts", "owner_ref")):
@@ -74,7 +77,7 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
     assert [e.kind for e in w.cards.get(str(kept)).journal if e.kind in ("artifact", "progress")] == ["artifact", "progress"]
     assert list(Artifacts(w.ledger, media=w.media).of(f"card:{kept}")) and (w.media / str(kept)).is_dir()
     assert not any((w.media / str(c)).exists() for c in gone)  # their files went too
-    assert w.cards.purge("doomed") == 0
+    assert w.cards.purge("doomed") == (0, [])
 
 
 def test_the_sessions_of_the_cards_that_go_are_archived_and_what_runs_is_stopped_first(two):
@@ -105,3 +108,24 @@ def test_no_board_named_is_no_card_removed(two):
     with pytest.raises(DomainError):
         w.cards.purge("")
     assert w.cards.held("doomed") + w.cards.held("kept") == 3
+
+
+def a_work_folder(sites, card, *, git_too: bool) -> Path:
+    place = sites.open(str(card), ["api"])
+    assert place is not None
+    work = Path(place.works[0])
+    (work / "a.py").write_text("one\n")
+    if git_too:
+        git(work, "init", "-q", "-b", "main")  # never pushed: its work is not anywhere else
+        git(work, "add", "."), git(work, "commit", "-qm", "work")
+    return work
+
+
+def test_the_purge_of_a_board_names_the_work_folders_it_keeps_for_work_not_pushed(two, tmp_path):
+    w, ids = two
+    sites = w.with_servers(tmp_path / "sites")
+    with_work, plain = ids["doomed"]
+    kept = a_work_folder(sites, with_work, git_too=True)
+    a_work_folder(sites, plain, git_too=False)
+    assert w.cards.purge("doomed") == (2, [str(kept)])
+    assert (kept / "a.py").is_file() and not (tmp_path / "sites" / str(plain)).exists()

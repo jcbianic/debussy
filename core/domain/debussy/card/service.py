@@ -722,11 +722,12 @@ class Cards:
         moves = self._journals.of_each(owners, ("state",)) if owners else {}
         return sum(e.state == state and e.at >= since for found in moves.values() for e in found)
 
-    def purge(self, board: str) -> int:
+    def purge(self, board: str) -> tuple[int, list[str]]:
         """Every card of a board that is deleted removed, archived ones too, with its journal, its deposits' rows and files, and what
         Card kept of it; its sessions (and its assignments' and delegations') stopped if they run and archived first, never destroyed:
-        one that cannot be stopped refuses and nothing is removed. How many cards went. The board's own act, handed down by the
-        composition root; a card of another board is not touched, and what the pass would have told is not told."""
+        one that cannot be stopped refuses and nothing is removed. The board's own act, handed down by the
+        composition root; a card of another board is not touched, and what the pass would have told is not told. How many cards went, and
+        the work folders kept because their work is not pushed (`Worksites.clear`)."""
         if not board:
             raise invalid("BOARD", "pas de board nommé : aucune carte n'est supprimée")
         with self._lock:
@@ -737,10 +738,11 @@ class Cards:
             self._journals.purge(owners)
             self._artifacts.purge(owners)
             self._store.purge(board)
+        kept: list[str] = []
         for i in ids:  # the files of the deposits and of the recap, once the rows that name them are gone; its worksite with them
             self._media.clear(i)
-            self._worksite.clear(str(i))
-        return len(ids)
+            kept += self._worksite.clear(str(i))
+        return len(ids), kept
 
     def serve(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
         """The server of the artifact `type` launched on the card's worksite (ADR 0097), the Director's alone: the command its board
