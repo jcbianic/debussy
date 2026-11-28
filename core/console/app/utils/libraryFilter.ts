@@ -29,18 +29,17 @@ export function tabCounts(tallies: Readonly<Record<string, Tally | null | undefi
   return countsByLabel(Object.fromEntries(Object.entries(tallies).map(([key, tally]) => [key, tallyTotal(tally, source)])), tongue);
 }
 
-/** What the Library is filtered by, read from the address (`?source=`): the source chosen, "" for all of them. */
-export interface LibraryFilter { source: string }
+/** What the Library is filtered by, read from the address (`?source=&q=`): the source chosen, "" for all of them, and the term searched, "" for none. */
+export interface LibraryFilter { source: string; q?: string }
 
-export function libraryFilterOf(query: Readonly<Record<string, unknown>>): LibraryFilter {
-  const source = [query.source].flat()[0];
-  return { source: typeof source === "string" ? source : "" };
-}
+const first = (value: unknown): string => { const v = [value].flat()[0]; return typeof v === "string" ? v : ""; };
 
-/** The address with the filter written in it: the rest of the query kept, and no `source` when none is chosen. */
-export function libraryFilterQuery<Q extends Readonly<Record<string, unknown>>>(query: Q, { source }: LibraryFilter): Record<string, unknown> {
-  const { source: _old, ...rest } = query;
-  return source ? { ...rest, source } : rest;
+export const libraryFilterOf = (query: Readonly<Record<string, unknown>>): { source: string; q: string } => ({ source: first(query.source), q: first(query.q) });
+
+/** The address with the filter written in it: the rest of the query kept, and neither `source` nor `q` when it is empty. */
+export function libraryFilterQuery<Q extends Readonly<Record<string, unknown>>>(query: Q, { source, q }: LibraryFilter): Record<string, unknown> {
+  const { source: _source, q: _q, ...rest } = query;
+  return { ...rest, ...(source ? { source } : {}), ...(q ? { q } : {}) };
 }
 
 /** The options of the selector: each source with what the shelves hold from it (the views `apart` and those not read yet left out). `tallies` by view label. */
@@ -52,5 +51,26 @@ export function librarySourceOptions(tallies: Readonly<Record<string, Tally | nu
 /** Whether something offered by `source` shows under the filter: the rule each layer's `xMatch` builds on, so that a view and its tally agree. */
 export const libraryFrom = (source: string, filter: LibraryFilter): boolean => !filter.source || source === filter.source;
 
-/** The address of a view with the filter carried to it, so that a tab's click keeps the source. */
-export const libraryLink = (to: string, { source }: LibraryFilter): string => (source ? `${to}?source=${encodeURIComponent(source)}` : to);
+/** The address of a view with the filter carried to it, so that a tab's click keeps the source and the term. */
+export function libraryLink(to: string, { source, q }: LibraryFilter): string {
+  const parts = [source ? `source=${encodeURIComponent(source)}` : "", q ? `q=${encodeURIComponent(q)}` : ""].filter(Boolean);
+  return parts.length ? `${to}?${parts.join("&")}` : to;
+}
+
+const fold = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Whether every word of the term is in the fields, whatever the case and the accents; an empty term matches all (fields that lack are skipped). */
+export function libraryMatches(q: string | undefined, ...fields: readonly (string | undefined)[]): boolean {
+  const words = fold(q ?? "").split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = fields.map((f) => fold(f ?? "")).join("\n");
+  return words.every((w) => text.includes(w));
+}
+
+/** Whether an item of `source` with these `fields` shows under the filter: the rule each layer's `xMatch` is built on, so that a view and its tally agree. */
+export const libraryFits = (filter: LibraryFilter, source: string, ...fields: readonly (string | undefined)[]): boolean =>
+  libraryFrom(source, filter) && libraryMatches(filter.q, ...fields);
+
+/** The other views of the bar that hold something under the filter (`counts`, by tab label), each with its figure: where an empty view says to look. */
+export const libraryElsewhere = (counts: Readonly<Record<string, number | null>>, tabs: readonly { to: string; label: string }[], current: string): { to: string; label: string; n: number }[] =>
+  tabs.filter((t) => t.to.split("?")[0] !== current && (counts[t.label] ?? 0) > 0).map((t) => ({ to: t.to, label: t.label, n: counts[t.label]! }));
