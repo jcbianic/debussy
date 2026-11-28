@@ -48,6 +48,10 @@ export function useCardPage(id: Ref<string>) {
   const dag = useCardDagNav(() => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1)?.nodes ?? [] : []), () => `${id.value}:${shelf.value?.type ?? ""}`, box);
   const widened = useCardContexts(() => cardContextDeposit(shelf.value, box.value));   // the wider contexts unfolded, and `c` on the current deposit of the open tab (of a dag, on the box open)
   const verdict = useCardVerdict(id);   // the verdict band at the foot: unfolded or not, and its consequences
+  // What the Director has read, for his decision (`seen`, ADR 0102): the card as it was when it was first read, and as it is when the band opens again; an act of his own, and the reading that follows a refusal, move it too (useCard, useCardDecide), a read the ledger's changes bring never does.
+  let readCard = "";
+  watch([id, () => data.value?.card.id], () => { if (data.value && String(data.value.card.id) === id.value && readCard !== id.value) { readCard = id.value; card.catchUp(); } }, { immediate: true });
+  watch(verdict.open, (o) => { if (o) card.catchUp(); });
   const pausing = useCardPause(id, card.refresh);
   const relieving = useCardRelief(id, card.refresh);
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());

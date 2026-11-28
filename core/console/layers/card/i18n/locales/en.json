@@ -352,6 +352,7 @@
       "awaitsDecision": "awaits your decision",
       "upcoming": "to come"
     },
+    "stale": { "code": "STALE", "at": "at {time}", "since": "since you read it.", "nothingSent": "nothing sent", "noteKept": "note kept", "codeHint": "409 over HTTP, 3 on the CLI", "close": "Close" },
     "decisions": {
       "label": "What it awaits",
       "on": "on",

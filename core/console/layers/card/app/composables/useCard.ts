@@ -21,7 +21,7 @@ export function useCard(id: Ref<string>) {
   /** Unarchived, the card stays on its page, which shows it back: its state may change again. */
   const unarchive = () => run(async () => { await api.unarchive(id.value); await refresh(); });
 
-  const { deciding, decide, stale, catchUp } = useCardDecide(() => id.value, () => data.value, refresh);
+  const { deciding, decide, stale, catchUp, dismiss: dismissStale } = useCardDecide(() => id.value, () => data.value, refresh);
   /** An act of the Director's on this page that went through: what it wrote is read, so the decision that follows is not refused for it (ADR 0102). */
   const read = async (done: boolean) => { if (done) catchUp(); return done; };
   const asking = useAct();
@@ -63,5 +63,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   }));
 
-  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, stale, catchUp, asking, demand, answering, answer, prototyping, prototyped, replying, reply, telling, message, files, tell, writing, line, write };
+  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, stale, catchUp, dismissStale, asking, demand, answering, answer, prototyping, prototyped, replying, reply, telling, message, files, tell, writing, line, write };
 }

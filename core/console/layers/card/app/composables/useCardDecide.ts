@@ -32,5 +32,5 @@ export function useCardDecide(id: () => string, data: () => CardDetail | null | 
     return done && !stale.value;
   };
   watch(id, () => { stale.value = null; seen.value = 0; });
-  return { deciding, decide, stale, catchUp };
+  return { deciding, decide, stale, catchUp, dismiss: () => { stale.value = null; } };
 }

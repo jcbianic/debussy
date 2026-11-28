@@ -353,6 +353,16 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 /* Layout B, one rule for the page and the panel (a container query on the band): [title][field][options][quiet] on one row; two rows, [title … quiet] / [field … options], at 880px with a quiet option or 640px
    for any decision; at 520px three, the field alone and the options stretched under it. The field grows upwards at the focus: its foot and its message hang under it, out of the flow, and the bar keeps
    room for them (`--sk-below`), so that the options stay on the field's own bottom. */
+/* The refusal STALE (ADR 0102): one line above the decision's band, in the colour of a warning, no modal; it plays its entrance once. */
+.card-stale { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 2px 8px; align-items: start; margin: 8px 12px 0; padding: 8px 10px; border: 1px solid color-mix(in oklab, var(--sk-warn) 55%, var(--sk-line)); border-left: 4px solid var(--sk-warn); border-radius: var(--sk-radius); background: var(--sk-raised); animation: card-stale-enter 0.25s ease-out 1; }
+.card-stale__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in oklab, var(--sk-warn) 20%, transparent); color: var(--sk-warn); }
+.card-stale p { margin: 0; line-height: 22px; overflow-wrap: anywhere; }
+.card-stale small { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--sk-ink2); font-size: 12px; }
+.card-stale small span { display: inline-flex; align-items: center; gap: 4px; }
+.card-stale .journal-line__note { grid-column: 2 / -1; margin-top: 2px; }
+.card-stale__code { color: var(--sk-warn); font: 700 11px/22px var(--sk-font-mono); }
+.card-stale__close { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
+@keyframes card-stale-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .card-decision__bar { --sk-below: 0px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "head note opts quiet"; align-items: end; gap: 8px 12px; min-height: 54px; padding: 6px 14px calc(6px + var(--sk-below)); cursor: pointer; }
 .card-decision__bar:has(.composer:focus-within) { --sk-below: 26px; }
 .card-decision__bar:has(.card-decision__required) { --sk-below: 20px; }
