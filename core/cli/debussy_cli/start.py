@@ -132,7 +132,9 @@ def _ports_line(s: stack.Site) -> str:
     """The line `debussy start` says first and after each restart: each port and where it came from; off loopback, the address the
     console listens on, on a line of its own."""
     ports = f"ports: gateway :{s.gateway_port} ({s.gateway_from}), console :{s.console_port} ({s.console_from})"
-    return ports + (f"\nlisten {s.listen} ({s.listen_from}): the console is on the local network; the gateway stays on 127.0.0.1" if s.exposed else "")
+    return ports + (
+        f"\nlisten {s.listen} ({s.listen_from}): the console is on the local network; the gateway stays on 127.0.0.1" if s.exposed else ""
+    )
 
 
 def _listen_ok(s: stack.Site, dev: bool, logins: list[Login], *, counted: bool = True) -> None:

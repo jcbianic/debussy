@@ -200,7 +200,14 @@ class Instance(View):
 
 
 LOCAL = ".env.local"  # the instance's settings for this machine, never versioned
-LOCAL_KEYS = ("DEBUSSY_GATEWAY_PORT", "DEBUSSY_CONSOLE_PORT", "DEBUSSY_LISTEN_ADDRESS", "DEBUSSY_CLAUDE_DIR", "DEBUSSY_VIBE_DIR", "DEBUSSY_VIBE")
+LOCAL_KEYS = (
+    "DEBUSSY_GATEWAY_PORT",
+    "DEBUSSY_CONSOLE_PORT",
+    "DEBUSSY_LISTEN_ADDRESS",
+    "DEBUSSY_CLAUDE_DIR",
+    "DEBUSSY_VIBE_DIR",
+    "DEBUSSY_VIBE",
+)
 CLAUDE_FOLDER = (
     ".claude-instance"  # Claude Code's folder of the instance, by default: its login and its transcripts, at its root, never versioned
 )
