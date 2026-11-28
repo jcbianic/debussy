@@ -12,7 +12,7 @@ text.py      the shapes of text every brick shares: a title, one line of 120 cha
 views.py     `View`, the base of every brick's views: every field always there, as the OpenAPI schema says (ADR 0016)
 work.py      the environment of the work launched for an agent: no context of the instance, its launcher first on the PATH (ADR 0075)
 
-`director.py`: the Director's credentials, in the instance's runtime, readable by their user alone (ADR 0027).
+`director.py`: the Directors' logins, in the instance's runtime, readable by their user alone (ADR 0027, 0103).
 `dotenv.py`: the one reader and writer of a `.env` file's variable, as Vibe reads it (the last line that sets it wins, quotes
     and `export` dropped).
 `extension.py`: the extensions an instance turns on, found by Python entry point and loaded at start (ADR 0057).

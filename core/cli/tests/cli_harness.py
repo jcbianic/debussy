@@ -16,7 +16,7 @@ import typer.testing
 from typer.testing import CliRunner, Result
 
 from debussy.kernel import settings as kernel_settings
-from debussy.kernel.director import Credentials
+from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy.session import Start, Tell, Told
 from debussy_cli import app as debussy
@@ -106,9 +106,9 @@ def fake_claude(folder) -> str:
 
 
 def logged_in(runtime) -> None:
-    """The Director's login set in `runtime`, as `debussy director password` does."""
+    """A first login in `runtime`, as the first `debussy start` makes it."""
     runtime.mkdir(parents=True, exist_ok=True)
-    Credentials(runtime).set_login("Directeur", "un mot de passe")
+    Directors(runtime).found("directeur", "Directeur", "un mot de passe")
 
 
 @pytest.fixture

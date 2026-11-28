@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from debussy.build import Debussy
-from debussy.kernel.director import Credentials
+from debussy.kernel.director import Directors
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy_gateway import openapi
@@ -42,7 +42,7 @@ GATEWAYS: list[tuple[FastAPI, Served]] = []
 @pytest.fixture
 def gateway(world: World) -> Iterator[Callable[..., TestClient]]:
     """A client on the gateway for `debussy` (default: the world's), with no background pass or update check unless asked for, and no
-    door unless the Director's `credentials` are given (ADR 0027). Without them, the gateway is one of the suite's (`GATEWAYS`): the
+    door unless the Directors' logins (`directors`) are given (ADR 0027, 0103). Without them, the gateway is one of the suite's (`GATEWAYS`): the
     first a test asks for, its second…, each serving the `debussy` it was asked for, its client open for the test (a client not
     entered starts a thread and an event loop for each request: 1.5 ms of CPU, for some 1600 requests)."""
     held = 0
@@ -51,16 +51,16 @@ def gateway(world: World) -> Iterator[Callable[..., TestClient]]:
     def make(
         debussy: Debussy | None = None,
         *,
-        credentials: Credentials | None = None,
+        directors: Directors | None = None,
         sweep_every: float = 0,
         update_every: float = 0,
         watch_every: float = 0,
     ) -> TestClient:
         nonlocal held
-        if credentials is not None or sweep_every or update_every or watch_every:
+        if directors is not None or sweep_every or update_every or watch_every:
             served_now = debussy or world.debussy
             return TestClient(
-                create_app(served_now, credentials=credentials, sweep_every=sweep_every, update_every=update_every, watch_every=watch_every)
+                create_app(served_now, directors=directors, sweep_every=sweep_every, update_every=update_every, watch_every=watch_every)
             )
         if held == len(GATEWAYS):
             served = Served()
