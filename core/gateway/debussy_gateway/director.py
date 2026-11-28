@@ -38,7 +38,7 @@ from debussy.kernel.errors import refused as refusal
 from debussy.kernel.instance import Instance, Language
 from debussy.kernel.views import View
 
-OPEN = ("/health", "/director")  # what answers without the key: whether the gateway is up, and where the key is given
+OPEN = ("/health", "/director", "/cli")  # what answers without the key: whether the gateway is up, where the key is given, and the CLI of a run, which keeps its own door (a run token)
 AGE = 24 * 3600  # a session lasts a day: then the Director opens the door again
 PAUSE = 1.0  # after a wrong try, so that passwords are not tried by the thousand
 UNAUTHENTICATED = "la passerelle ne répond qu'au Directeur"

@@ -931,14 +931,13 @@ def test_a_card_shows_the_sessions_at_work_below_its_handler_s_assignments(world
     assert "waiting for delegation : rapport de reviewer (session relecture)   since " in shown and "1 session(s) at work" in shown
 
 
-def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_director(world, cli):
+def test_a_declared_session_the_ledger_does_not_know_is_refused(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
     r = cli("card", "tell", "--id", "1", "Encore.", env={"DEBUSSY_SESSION_ID": "inconnue"})
-    assert r.exit_code == 0 and "warning: DEBUSSY_SESSION_ID inconnue is not in the ledger: acting as the director" in r.output
-    assert world.sessions.get("card-1").messages[-1].sender == "director"
-    assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say
-
+    assert r.exit_code == 1 and "UNKNOWN_SESSION" in r.output and "inconnue" in r.output
+    assert [m.sender for m in world.sessions.get("card-1").messages if m.body == "Encore."] == []  # nothing was done as anyone
+    assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: the Director, as before
 
 def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli):
     world.define("self", '[board]\nname = "self"\n[[types]]\nid = "work"\nhandler = "bach"\n[[states]]\nid = "draft"\n')

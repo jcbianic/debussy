@@ -245,8 +245,10 @@ def test_the_caller_is_the_session_that_runs_it(world, cli, spawn):
     assert "owner alpha  requester alpha" in out and "[alpha] salut" in out
 
 
-def test_an_unknown_declared_session_falls_back_to_the_director(world):
-    assert common.caller_of(world.debussy, {"DEBUSSY_SESSION_ID": "ghost"}).kind == "director"
+def test_an_unknown_declared_session_is_refused_never_the_director(world):
+    with pytest.raises(DomainError) as refused:
+        common.caller_of(world.debussy, {"DEBUSSY_SESSION_ID": "ghost"})
+    assert refused.value.code == "UNKNOWN_SESSION" and refused.value.kind is Kind.NOT_FOUND
     assert common.caller_of(world.debussy, {}).kind == "director"
 
 
