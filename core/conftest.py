@@ -279,6 +279,17 @@ def _an_unloaded_machine():
 
 
 @pytest.fixture(autouse=True, scope="session")
+def _a_temporary_folder_of_its_own(tmp_path_factory):
+    """The launcher of the work is written in the machine's temporary folder (`<tmp>/debussy-<uid>-<port>`): the suite's own, so that
+    a test never writes beside the launcher of a gateway that runs."""
+    import tempfile
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(tempfile, "tempdir", str(tmp_path_factory.mktemp("tmp")))
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
 def _no_session_declared():
     """The suite is declared by no session: the one that runs it (an agent's `debussy test`) carries its own DEBUSSY_SESSION_ID, and a
     session the ledger of a test does not know is refused (`caller_of`, card 221), where it used to be taken for the Director."""

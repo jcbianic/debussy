@@ -17,7 +17,7 @@ its own, and its state is `non lu`.
 
 A launch needs the key in `<vibe_dir>/.env`: with none, Vibe would look in the macOS keychain, where a key of the developer's could be. A
 run's environment is the work's (`kernel.work`), without `MISTRAL_API_KEY` of the shell and every `VIBE_*` variable, plus `VIBE_HOME`
-(`<vibe_dir>`: never `~/.vibe`), DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID. Skills: Vibe also reads `~/.agents/skills`, which `VIBE_HOME` does not
+(`<vibe_dir>`: never `~/.vibe`), its run token (DEBUSSY_TOKEN). Skills: Vibe also reads `~/.agents/skills`, which `VIBE_HOME` does not
 move; a clean HOME would take the agent's git identity and `gh` login with it, so the profile's `enabled_skills` filters instead (a list
 that is empty enables all: an agent with no skill is given a name no skill has).
 
@@ -140,8 +140,6 @@ class VibeLocal:
             env = {
                 **{k: v for k, v in self._work.env(os.environ).items() if k != KEY and not k.startswith("VIBE_")},
                 "VIBE_HOME": str(self._home),
-                "DEBUSSY_SESSION_ID": launch.session,
-                "DEBUSSY_RUN_ID": launch.run,
                 "DEBUSSY_TOKEN": launch.token,
             }
             proc = subprocess.Popen(
