@@ -55,8 +55,6 @@ its own repository (ADR 0015). `docs/` holds the glossary, the ADRs and the desi
     core/tools/                         the steps of Debussy's own repository that are no package (ADR 0070): `report.py`, the report `debussy test` ends on; its tests in `tools/tests`
     core/tests/                         test_architecture.py (every brick whole, and under the import contracts), the extensions' template; each package has its own tests/
 
-Each file of a package (a brick, a module, the kernel, `timing`, a Python edge) is named in that package's docstring, and each file of the domain's root in `debussy/__init__.py`'s: `test_every_file_is_named_in_its_package_s_docstring` holds it.
-
 Each file of a package (a brick, a module, the kernel, `timing`, a Python edge) is named in its package's docstring, and each file of
 the domain's root in `debussy/__init__.py`'s (`test_every_file_is_named_in_its_package_s_docstring`).
 
