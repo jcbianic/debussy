@@ -1,16 +1,16 @@
-# ADR 0103 — Un login par Directeur ; la console du siège sur le réseau local
+# ADR 0103 — Un login par Directeur ; la console du hub sur le réseau local
 
-**Statut** : proposé (2026-11-28), carte 223 de l'instance medicis (T3 de la suite « plusieurs Directeurs » : « siège joignable sur le
+**Statut** : accepté (2026-11-28), carte 223 de l'instance medicis (T3 de la suite « plusieurs Directeurs » : « hub joignable sur le
 réseau local, un login par Directeur »). Remplace les décisions D1, D2 et D4 de l'ADR 0027 (acceptée en l'état le même jour) et amende
 l'ADR 0018 : D1 se scinde, D2 tient, D3 tient avec une exception nommée.
 
 ## Le contexte
 
-- Après la carte 222, le domaine connaît des Directeurs nommés (`director:<login>`). Mais le siège n'écoute que sur `127.0.0.1` et sa
+- Après la carte 222, le domaine connaît des Directeurs nommés (`director:<login>`). Mais le hub n'écoute que sur `127.0.0.1` et sa
   porte (ADR 0027) ne connaît qu'un login : un second Directeur ne peut ni joindre la console depuis son poste, ni s'y présenter sous
   son nom, et la passerelle agit en `DIRECTOR` pour tout le monde.
 - Les Directeurs sont pairs (réponse du Directeur sur la carte 219) : il n'y a pas de rôle d'administrateur.
-- Le siège est la machine qui tient le ledger, les médias, la passe du moteur, la passerelle et la console. Tout le travail des agents
+- Le hub est la machine qui tient le ledger, les médias, la passe du moteur, la passerelle et la console. Tout le travail des agents
   y reste jusqu'à l'atelier sur le poste (carte 223, T4).
 - Ni TLS ni exposition publique : TLS est hors du périmètre de la carte 219.
 
@@ -39,12 +39,12 @@ aléatoires, gardés hachés avec leur fin (24 heures), une seule en cours par l
 navigateur (`POST /director/welcome`), l'invitation est consommée. Le même verbe **réinitialise** : sur un login existant, le mot de
 passe est effacé, la génération monte, les badges tombent aussitôt. Sur un login révoqué, il est refusé. `debussy director revoke`
 ferme les badges du compte ; `list` n'imprime aucun secret. `debussy director password` disparaît. Ces commandes sont refusées dans une
-session et hors d'un terminal (3) : quiconque tient le terminal du siège gère les comptes, sans rôle d'administrateur. Le mot de
-passe n'est jamais tapé par celui qui crée le compte, sauf le premier login, que `debussy start` demande au terminal du siège quand
+session et hors d'un terminal (3) : quiconque tient le terminal du hub gère les comptes, sans rôle d'administrateur. Le mot de
+passe n'est jamais tapé par celui qui crée le compte, sauf le premier login, que `debussy start` demande au terminal du hub quand
 il n'y en a aucun (celui qui le tape est celui qui s'en servira).
 
 **D4. La clé ne sert plus qu'à signer.** Tant qu'aucun login n'existe (révoqués compris), elle ouvre encore la porte, par le lien de
-`debussy start`. Dès qu'un login existe, elle n'ouvre plus rien ; exposé, le siège ne l'accepte jamais. Changer un mot de passe ou
+`debussy start`. Dès qu'un login existe, elle n'ouvre plus rien ; exposé, le hub ne l'accepte jamais. Changer un mot de passe ou
 révoquer ferme les badges du compte, ce qui amende l'ADR 0027 (D4 : « changer le mot de passe ne ferme pas les sessions »).
 
 **D5. La reprise de `director.login`.** À la première lecture, `director.login` devient le premier login : son nom s'il est un login
@@ -55,30 +55,30 @@ avec la commande qui réinitialise si le mot de passe fait moins de 12 caractèr
 **D6. Les essais de mot de passe coûtent le même à tous.** Un login inconnu coûte un scrypt, comme un login connu (haché factice).
 
 **D7. La console écoute sur le réseau local ; elle seule.** `[listen] address` de `debussy.toml`, l'option `--listen` de
-`debussy start`, la variable `DEBUSSY_LISTEN_ADDRESS`. La passerelle reste sur `127.0.0.1`. Le siège refuse de démarrer (1), avant de
+`debussy start`, la variable `DEBUSSY_LISTEN_ADDRESS`. La passerelle reste sur `127.0.0.1`. Le hub refuse de démarrer (1), avant de
 lancer quoi que ce soit et en disant pourquoi, sur une adresse non spécifiée (`0.0.0.0`, `::`), un nom plutôt qu'une adresse IP, une
 adresse non privée, `--dev` hors du bouclage, ou sans aucun login actif. Exposée, la porte refuse la clé. La console vérifie `Host`
 (l'adresse et le port écoutés, rien d'autre) et `Origin` (présente et étrangère : refusée). Les mauvais essais sont sérialisés par login
-et un sémaphore borne scrypt. Ces règles, de la console et du démarrage, ne sont pas des règles du domaine. *(Construites aux tickets 2
+et un sémaphore borne scrypt. *Compromis :* la pause d'un mauvais essai est tenue dans le verrou du login, si bien qu'une machine du réseau qui envoie N essais faux sur `jc` met le vrai `jc` en file pendant N secondes. Accepté : l'alternative (une pause hors verrou, ou par adresse) laisse deviner plus vite un mot de passe, et le réseau est privé ; un déni de connexion passager vaut mieux qu'une porte qui cède. Ces règles, de la console et du démarrage, ne sont pas des règles du domaine. *(Construites aux tickets 2
 et 3 de la carte ; cet ADR les fixe.)*
 
-**D8. L'appelant est établi depuis le réseau, déclaré au siège.** L'ADR 0018 D1 se scinde : une requête qui arrive par la porte porte
-l'appelant `director:<login>` que le badge **établit**. Au siège (session, CLI, moteur), il reste **déclaré**. *(La passerelle qui le
+**D8. L'appelant est établi depuis le réseau, déclaré au hub.** L'ADR 0018 D1 se scinde : une requête qui arrive par la porte porte
+l'appelant `director:<login>` que le badge **établit**. Au hub (session, CLI, moteur), il reste **déclaré**. *(La passerelle qui le
 transmet à chaque route : ticket 2 de la carte.)*
 
 **D9. L'ADR 0018 tient.**
 - **D2 tient** : `NOT_YOURS` et `DIRECTOR_ONLY` gardent d'une erreur, pas d'un adversaire.
 - **D3 tient, avec une exception nommée** : la porte est une frontière contre une **machine du réseau qui ne tient aucun secret**.
-  Elle n'en est une ni contre une session du siège, ni contre un pair. Le login n'est présenté comme protection contre rien d'autre.
-- **Un agent du siège peut signer un badge pour n'importe quel pair**, puisqu'il lit `director.key` sous le même utilisateur du
+  Elle n'en est une ni contre une session du hub, ni contre un pair. Le login n'est présenté comme protection contre rien d'autre.
+- **Un agent du hub peut signer un badge pour n'importe quel pair**, puisqu'il lit `director.key` sous le même utilisateur du
   système. Le journal dit donc qui *déclare* avoir agi, pas qui a agi. Cela reste vrai jusqu'à l'atelier sur le poste (T4), qui sort
-  les agents des Directeurs de cette machine ; l'atelier du siège devra encore passer sous un autre utilisateur du système.
-- Tout tourne sur le compte Claude du siège jusqu'à T5.
+  les agents des Directeurs de cette machine ; l'atelier du hub devra encore passer sous un autre utilisateur du système.
+- Tout tourne sur le compte Claude du hub jusqu'à T5.
 
 ## Les options pesées
 
 - **Un rôle d'administrateur** : une hiérarchie que le modèle refuse (les Directeurs sont pairs).
-- **Taper le mot de passe au terminal du siège** : celui qui crée le compte le connaîtrait. Gardé pour le seul premier login.
+- **Taper le mot de passe au terminal du hub** : celui qui crée le compte le connaîtrait. Gardé pour le seul premier login.
 - **Garder « session » pour le cookie** : « session » désigne les sessions d'agents ; on dit **badge**.
 - **TLS** : hors du périmètre de la carte 219. HTTP passe en clair : le mot de passe et le badge sont lisibles sur le réseau, un badge
   volé donne 24 heures de Directeur. Acceptable à domicile ou en filaire, pas sur un Wi-Fi partagé ; un tunnel SSH ou un VPN couvre les
@@ -87,12 +87,12 @@ transmet à chaque route : ticket 2 de la carte.)*
 
 ## Ce qui ferait revenir sur cette décision
 
-TLS ou une exposition publique ; des agents hors du siège (T4) ; un droit du domaine qui doit tenir face à un pair ou à une session
-du siège.
+TLS ou une exposition publique ; des agents hors du hub (T4) ; un droit du domaine qui doit tenir face à un pair ou à une session
+du hub.
 
 ## Conséquences
 
-- Docs : l'ADR 0027 est acceptée, ses D1, D2 et D4 remplacées ici (D3 et D5 tiennent). Le glossaire gagne **Seat**, **Workshop**,
+- Docs : l'ADR 0027 est acceptée, ses D1, D2 et D4 remplacées ici (D3 et D5 tiennent). Le glossaire garde **Hub** et **Atelier** (carte 232) et gagne
   **Badge** et **Invitation** ; **Director**, **Director's key**, **Director's login**, **Caller** et **Party** sont ajustés. Le code,
   la console et les docs disent « login », jamais « compte » (c'est le compte Claude de la brique Account).
 - Code (ticket 1) : `kernel/director.py` (`Directors`), `debussy director invite|revoke|list|avatar`, la porte (`POST /director`,

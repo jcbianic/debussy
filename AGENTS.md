@@ -202,7 +202,7 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
   is queued and read by its next run; an archived session is still woken by a message. Identity is declared, never proven (ADR 0018):
   a right on the caller guards against a mistake, not a hostile session; never present one as a security boundary. `test_inside_a_session_the_caller_is_that_session` (cli/tests/test_card_cli.py) and
   `test_the_caller_is_the_session_that_runs_it` (cli/tests/test_cli.py) hold it. The gateway answers whoever presents the Director's
-  badge, opened by their login or, while none exists, the key (ADR 0027, ADR 0103): from the network the door is a boundary against a machine that holds no secret, and an obstacle for a session of the seat and for a peer, never a proof (a session reads `director.key` and signs a badge for anyone); the console's reads carry its cookie,
+  badge, opened by their login or, while none exists, the key (ADR 0027, ADR 0103): from the network the door is a boundary against a machine that holds no secret, and an obstacle for a session of the hub and for a peer, never a proof (a session reads `director.key` and signs a badge for anyone); the console's reads carry its cookie,
   during SSR too, and lead back to the door when it is over (`useGateway` in a layer's `use*Api`, never `$fetch`).
   `test_without_a_session_every_route_but_health_and_director_answers_401` (gateway/tests/test_director_gateway.py) holds the door.
 - **A commit a person can read.** A subject line of at most 72 characters says what changed; after a blank line, a short body says
