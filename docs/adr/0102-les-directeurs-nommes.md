@@ -26,16 +26,19 @@ et s'affichent « Directeur » (ADR 0062).
 
 **D4. Le Directeur d'une carte** (`cards.director`, le login, `''` pour une carte partagée), jamais *owner*, mot de Session. Il naît
 avec la carte : une sous-carte prend celui de sa mère ; sinon un Directeur nommé donne son login ; une session donne celui de sa carte,
-ou `''` si elle n'en a pas ; une routine, le moteur et l'anonyme donnent `''`. « À vous » compte une carte pour X si `director ∈ {X, ''}` ;
+ou `''` si elle n'en a pas ; une carte de routine naît `''` quel que soit celui qui la lance, comme celles du moteur et de l'anonyme. « À vous » compte une carte pour X si `director ∈ {X, ''}` ;
 l'anonyme, une session et le moteur voient tout. (Construit au ticket b.)
 
 **D5. `seen` et STALE.** Une décision porte `seen`, la dernière place lue du journal de la carte, obligatoire. Le contrôle appartient à
 Card, sous la transaction existante, **avant** `allow` du board : si une ligne qui change la porte est passée depuis `seen`, le refus est
-`STALE` (409, 3 en CLI). Changent la porte : `decision`, `state`, `artifact`, `demand`, `reply` et toute ligne qui nomme celle à laquelle
-elle répond (`to`) ; liste fermée. `progress`, `comment`, un message ou une `question` ne la changent pas. (Construit au ticket c.)
+`STALE` (409, 3 en CLI). Changent la porte : `decision`, `state`, `artifact`, `demand`, `reply` et toute ligne **du Directeur** qui nomme celle à
+laquelle elle répond (`to`) ; liste fermée : la réponse d'un handler à une ligne ne la change pas. `progress`, `comment`, un message ou
+une `question` ne la changent pas non plus. `seen` au-delà de la dernière place du journal est `INVALID` (`SEEN`). La console reprend
+`seen` sur la carte relue après un acte de sa page (`catchUp`) : une ligne d'un pair arrivée pendant l'acte est donc tenue pour vue, un
+trou étroit que l'on accepte. (Construit au ticket c.)
 
 **D6. Le login se scinde en identifiant et nom** (ADR 0027). Le fichier devient `{login, name, password}` ; un fichier d'avant T2 se lit
-avec `login=''` et ouvre toujours la porte par son nom. Le cookie devient `<fin>.<login>.<signature>` : un cookie d'avant T2 ne se lit
+avec `login=''` et ouvre toujours la porte par son nom ; le nom d'un tel fichier est gardé quand le login est repris sans `--name`. Le cookie devient `<fin>.<login>.<signature>` : un cookie d'avant T2 ne se lit
 plus, le Directeur rouvre la porte une fois. (Construit au ticket a2.)
 
 **D7. Les relations gardent une seule partie « Directeur »** en T2 : les expéditeurs `director:*` s'y replient par le prédicat. Une
