@@ -243,10 +243,14 @@ class Pass:
             owner=f"card:{c.id}",
             title=f"Handler de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief, repositories, mother, provisional, self._files(c)),
+            brief=d.briefed(c, o.brief, repositories, mother, provisional, self._files(c), self._heads(mother)),
             threshold=o.threshold,
         )
         return AssignmentTell(name=d.handler(c.id), text=text, birth=birth)
+
+    def _heads(self, mother: CardEntry | None) -> dict[str, tuple[str, str]]:
+        """What the parent card declared in her journal, repository by repository (ADR 0102); empty for a card that has none."""
+        return j.declared(self._journals.of(d.owner(mother.id))) if mother else {}
 
     def _files(self, c: CardEntry) -> builtins.list[str]:
         """Where the files of the card's brief are, for its handler to read at their paths (ADR 0080)."""

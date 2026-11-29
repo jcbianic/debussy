@@ -463,3 +463,23 @@ def test_a_sub_card_of_a_parent_card_that_declared_nothing_reads_as_before(world
     world.cards.branch(a, Branch(head="fix/x"))
     [s] = world.cards.diff(a).sources
     assert (s.source, s.base, s.missing) == ("declared", "origin/HEAD", "")
+
+
+def test_a_sub_card_s_first_message_names_its_parent_card_s_declared_heads(world):
+    world.remote("acme/app")
+    world.define("act", BOARD)
+    m = str(world.cards.create(NewCard(title="Mère", board="act")).id)
+    world.cards.branch(m, Branch(head="card-1", base="next"))
+    [a, _] = world.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    [first, *_] = world.sessions.get(f"card-{a.id}").messages
+    assert "Sa branche : `card-1` (dépôt `app`)." in first.body
+    assert "debussy card branch" not in first.body and "git " not in first.body
+
+
+def test_a_sub_card_s_first_message_names_none_when_its_parent_card_declared_none(world):
+    world.remote("acme/app")
+    world.define("act", BOARD)
+    m = str(world.cards.create(NewCard(title="Mère", board="act")).id)
+    [a, _] = world.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    [first, *_] = world.sessions.get(f"card-{a.id}").messages
+    assert "Ta carte mère" in first.body and "Sa branche" not in first.body

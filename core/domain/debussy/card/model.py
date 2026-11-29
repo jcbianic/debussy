@@ -727,11 +727,13 @@ def briefed(
     mother: CardEntry | None = None,
     provisional: bool = False,
     files: Sequence[str] = (),
+    heads: Mapping[str, tuple[str, str]] | None = None,
 ) -> str:
     """What a card's handler is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `handler`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
     when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
-    with it is its agent's instructions, never here (ADR 0017, A12). `files`: where the files of its brief are, said under it (ADR 0080)."""
+    with it is its agent's instructions, never here (ADR 0017, A12). `heads`: what the parent card declared, repository by repository, that
+    the sub-card is told as data (ADR 0102). `files`: where the files of its brief are, said under it (ADR 0080)."""
     n = c.id
     return "\n".join(
         [
@@ -742,23 +744,26 @@ def briefed(
             *(["Son titre est provisoire : la première ligne de la demande."] if provisional else []),
             with_files(c.brief or "(pas de brief : le titre dit ce qui est demandé)", files),
             *_armed(c),
-            *_mothered(mother),
+            *_mothered(mother, heads or {}),
             "",
             f"Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
         ]
     )
 
 
-def _mothered(m: CardEntry | None) -> list[str]:
-    """The parent card of a sub-card, for its handler: what she is and where to read her (what to do with it is the agent's)."""
+def _mothered(m: CardEntry | None, heads: Mapping[str, tuple[str, str]]) -> list[str]:
+    """The parent card of a sub-card, for its handler: what she is and where to read her, and the branch she declared in each repository
+    (ADR 0102), as data: what to do with it is the agent's."""
     if m is None:
         return []
+    named = [(r, h) for r, (h, _) in heads.items() if h]
     return [
         "",
         f"## Ta carte mère : {m.id} « {m.title} »",
         "Ta carte est une sous-carte, née du découpage de cette carte mère.",
         m.brief or "(pas de brief : le titre dit ce qui est demandé)",
         f"Relis-la : `debussy card show --id {m.id}`.",
+        *(f"Sa branche : `{h}`{f' (dépôt `{r}`)' if r else ''}." for r, h in named),
     ]
 
 
