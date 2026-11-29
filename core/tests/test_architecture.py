@@ -780,18 +780,12 @@ class _Service:
 # list that only shrinks, and that fails when a copy it names is gone.
 TWICE_FROM = 20
 WRITTEN_TWICE: dict[tuple[str, ...], str] = {
-    # the two harnesses' adapters and Agent's library skip the same folders: Session's to say once, when its runners share a base
+    # what is skipped when a folder of skills is walked: Agent (above Session) and Session's runner each say it; Session's to export, once
+    # Agent reads its skills through it
     (
         "domain/debussy/agent/library.py:_hidden",
-        "domain/debussy/session/claude.py:_hidden",
-        "domain/debussy/session/vibe.py:_hidden",
+        "domain/debussy/session/local.py:_hidden",
     ): "what is skipped when a folder of skills is walked",
-    ("domain/debussy/session/claude.py:kill", "domain/debussy/session/vibe.py:kill"): "a run's group ended: the two adapters of one seam",
-    (
-        "domain/debussy/session/claude.py:_exit_code",
-        "domain/debussy/session/vibe.py:_exit_code",
-    ): "a run's code read from its file: the two adapters of one seam",
-    ("domain/debussy/agent/personas.py:offers", "domain/debussy/agent/templates.py:offers"): "what a source offers, counted by two kinds",
     (
         "domain/debussy/agent/personas.py:_stat",
         "domain/debussy/agent/service.py:_stat",
