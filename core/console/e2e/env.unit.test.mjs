@@ -88,29 +88,71 @@ for (const [signal, status] of [["SIGTERM", 143], ["SIGINT", 130], ["SIGHUP", 12
 }
 
 // A page whose `screenshot` writes a one-byte file at the path it is given.
-const shooter = () => ({ screenshot: async ({ path }) => writeFileSync(path, "x") });
+const shooter = () => ({ evaluate: async () => {}, waitForTimeout: async () => {}, screenshot: async ({ path }) => writeFileSync(path, "x") });
 
-async function withShots(value, run) {
+async function withShots(value, run, options = {}) {
+  const { side = "side" in options ? undefined : "after", ref } = options;
   const dir = mkdtempSync(join(tmpdir(), "demoshot-"));
-  const before = process.env.E2E_SHOTS;
-  if (value === undefined) delete process.env.E2E_SHOTS; else process.env.E2E_SHOTS = value === "dir" ? dir : value;
+  const saved = Object.fromEntries(["E2E_SHOTS", "E2E_SIDE", "E2E_REF"].map((k) => [k, process.env[k]]));
+  const set = (k, v) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; };
+  set("E2E_SHOTS", value === "dir" ? dir : value); set("E2E_SIDE", side); set("E2E_REF", ref);
   try { return await run(dir); } finally {
-    if (before === undefined) delete process.env.E2E_SHOTS; else process.env.E2E_SHOTS = before;
+    for (const [k, v] of Object.entries(saved)) set(k, v);
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
 test("demoShot writes nothing without E2E_SHOTS", async () => {
   await withShots(undefined, async (dir) => {
-    await demoShot(shooter(), { key: "boards", side: "after", description: "d" });
+    await demoShot(shooter(), { key: "boards", description: "d" });
     assert.deepEqual(readdirSync(dir), []);
+  }, { side: undefined });
+});
+
+test("demoShot takes its side from E2E_SIDE and refuses any other", async () => {
+  for (const side of ["before", "after"]) {
+    await withShots("dir", async (dir) => {
+      await demoShot(shooter(), { key: "k", description: "d" });
+      assert.deepEqual(readdirSync(dir).sort(), [`k-${side}.png`, "manifeste.toml"]);
+      assert.match(readFileSync(join(dir, "manifeste.toml"), "utf8"), new RegExp(`file = "k-${side}\\.png"\nkey = "k"\nside = "${side}"\n`));
+    }, { side });
+  }
+  for (const side of [undefined, "", "During"]) {
+    await withShots("dir", async (dir) => {
+      await assert.rejects(demoShot(shooter(), { key: "k", description: "d" }), /E2E_SIDE/);
+      assert.deepEqual(readdirSync(dir), []);
+    }, { side });
+  }
+});
+
+test("demoShot writes the ref E2E_REF gives, none without it", async () => {
+  await withShots("dir", async (dir) => {
+    await demoShot(shooter(), { key: "k", description: "d" });
+    assert.match(readFileSync(join(dir, "manifeste.toml"), "utf8"), /side = "before"\nref = "abc1234"\n/);
+  }, { side: "before", ref: "abc1234" });
+  await withShots("dir", async (dir) => {
+    await demoShot(shooter(), { key: "k", description: "d" });
+    assert.doesNotMatch(readFileSync(join(dir, "manifeste.toml"), "utf8"), /ref/);
+  });
+});
+
+test("demoShot waits for the animations to end before it shoots", async () => {
+  await withShots("dir", async () => {
+    const steps = [];
+    const page = {
+      evaluate: async () => { steps.push("animations"); },
+      waitForTimeout: async () => { steps.push("beat"); },
+      screenshot: async ({ path }) => { steps.push("shot"); writeFileSync(path, "x"); },
+    };
+    await demoShot(page, { key: "k", description: "d" });
+    assert.deepEqual(steps, ["animations", "beat", "shot"]);
   });
 });
 
 test("demoShot writes the image and one [[shots]] entry per call, in order", async () => {
   await withShots("dir", async (dir) => {
-    await demoShot(shooter(), { key: "boards", side: "after", description: "The boards", expect: "a list", config: "dark" });
-    await demoShot(shooter(), { key: "card", side: "after", description: "A card" });
+    await demoShot(shooter(), { key: "boards", description: "The boards", expect: "a list", config: "dark" });
+    await demoShot(shooter(), { key: "card", description: "A card" });
     assert.deepEqual(readdirSync(dir).sort(), ["boards-after-dark.png", "card-after.png", "manifeste.toml"]);
     const manifest = readFileSync(join(dir, "manifeste.toml"), "utf8");
     assert.deepEqual(manifest.match(/^\[\[shots\]\]$/gm), ["[[shots]]", "[[shots]]"]);
@@ -121,7 +163,7 @@ test("demoShot writes the image and one [[shots]] entry per call, in order", asy
 
 test("a description with a quote and a backslash is escaped, and no entry carries a commit", async () => {
   await withShots("dir", async (dir) => {
-    await demoShot(shooter(), { key: "k", side: "after", description: 'say "hi" in C:\\dir' });
+    await demoShot(shooter(), { key: "k", description: 'say "hi" in C:\\dir' });
     const manifest = readFileSync(join(dir, "manifeste.toml"), "utf8");
     assert.match(manifest, /description = "say \\"hi\\" in C:\\\\dir"/);
     assert.doesNotMatch(manifest, /commit/);
