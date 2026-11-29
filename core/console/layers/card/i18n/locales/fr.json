@@ -24,6 +24,7 @@
       "dagPrevious": "DAG : la boîte avant, dans le même niveau",
       "dagAfter": "DAG : la boîte après, dans le même niveau",
       "viewerFull": "Plein écran",
+      "splitParent": "Carte mère",
       "viewerZone": "Mode Zone"
     },
     "artifact": "Artefact",
@@ -47,6 +48,11 @@
       "journal": "Journal",
       "metrics": "Métriques",
       "timeline": "Chronologie"
+    },
+    "split": {
+      "title": "Découpage",
+      "count": "{done} sur {total} finies",
+      "waiting": "{n} attend le Directeur"
     },
     "outcome": {
       "success": "finie, réussie",

@@ -24,6 +24,7 @@
       "dagPrevious": "DAG: the box before, in the same level",
       "dagAfter": "DAG: the box after, in the same level",
       "viewerFull": "Full screen",
+      "splitParent": "Parent card",
       "viewerZone": "Zone mode"
     },
     "artifact": "Artifact",
@@ -47,6 +48,11 @@
       "journal": "Journal",
       "metrics": "Metrics",
       "timeline": "Timeline"
+    },
+    "split": {
+      "title": "Split",
+      "count": "{done} of {total} done",
+      "waiting": "{n} waiting for the Director"
     },
     "outcome": {
       "success": "finished, succeeded",
