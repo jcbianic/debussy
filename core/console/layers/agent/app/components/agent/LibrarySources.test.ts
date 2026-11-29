@@ -9,16 +9,34 @@ const sources = [
   { source: "./mine", commit: "", available: null, pulled: 1, adopted: 0, used: null, offers: { skill: 0, avatar: 0, agent: 0 }, path: "./mine", problem: "un dossier n'est plus une bibliothèque" },
 ] as SkillSource[];
 
-test("each source says its version, what it offers beyond skills and its funnel, or its problem, and is unplugged", async () => {
-  const { findAll, emitted } = await mount(LibrarySources, { sources });
+const cells = (row: Element) => [...row.querySelectorAll("td")].map((c) => c.textContent!.trim());
+
+test("the table is headed once: version, one column a kind offered, the funnel; each source is a row of figures in those columns", async () => {
+  const { find, findAll } = await mount(LibrarySources, { sources });
+  assert.equal(findAll("thead").length, 1);
+  assert.deepEqual([...findAll("thead th")].map((h) => h.textContent!.trim()), ["Sources", "Version", "avatars", "agents", "Disponibles", "Tirés", "Adoptés", "Utilisés", "Débrancher"]);
   const [acme, folder] = findAll("[data-test=library-source]");
-  assert.match(acme!.textContent!, /acme\/skills · @abc1234 · 2 avatars · 1 agent/);
-  const figures = (row: Element) => [...row.querySelectorAll("[data-test=skills-figure]")].map((f) => `${f.querySelector("dt")!.textContent} ${f.querySelector("dd")!.textContent}`);
-  assert.deepEqual(figures(acme!), ["Disponibles 12", "Tirés 3", "Adoptés 2", "Utilisés 1"]);
-  assert.deepEqual(figures(folder!), ["Disponibles —", "Tirés 1", "Adoptés 0", "Utilisés —"]);
+  assert.deepEqual(cells(acme!).slice(0, -1), ["@abc1234", "2", "1", "12", "3", "2", "1"]);
+  assert.deepEqual(cells(folder!).slice(0, -1), ["—", "—", "—", "—", "1", "0", "—"]);
+  assert.equal(find("[data-test=library-sources]")!.textContent!.match(/Disponibles/g)!.length, 1);
+});
+
+test("the name of a source is written once, and a source at fault says why under it", async () => {
+  const { findAll } = await mount(LibrarySources, { sources });
+  const [acme, folder] = findAll("[data-test=library-source]");
+  assert.equal(acme!.textContent!.match(/acme\/skills/g)!.length, 1);
+  assert.equal(folder!.textContent!.match(/\.\/mine/g)!.length, 1);
   assert.match(folder!.textContent!, /un dossier n'est plus une bibliothèque/);
   assert.ok(folder!.querySelector(".agent-error"));
-  (folder!.querySelector("[data-test=skills-unplug]") as HTMLButtonElement).click();
+});
+
+test("the help is running text, not a banner, and a source is unplugged from its row", async () => {
+  const { find, findAll, emitted } = await mount(LibrarySources, { sources });
+  const help = find(".sources-help")!;
+  assert.equal(help.tagName, "P");
+  assert.match(help.textContent!, /Brancher une source ne donne rien aux agents/);
+  assert.equal(find("[data-test=library-sources] .notice"), null);
+  (findAll("[data-test=library-source]")[1]!.querySelector("[data-test=skills-unplug]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.unplug, [["./mine"]]);
 });
 
@@ -30,10 +48,10 @@ test("no source says so", async () => {
 test("« Utilisés » says it is being read, without touching the other figures", async () => {
   const { findAll } = await mount(LibrarySources, { sources, reading: true });
   const [acme, folder] = findAll("[data-test=library-source]");
-  const used = (row: Element) => row.querySelectorAll("[data-test=skills-figure]")[3]!.querySelector("dd")!.textContent;
+  const used = (row: Element) => row.querySelectorAll("[data-test=skills-figure]")[3]!.textContent;
   assert.equal(used(acme!), "1"); // a figure already read stays
   assert.equal(used(folder!), "…");
-  assert.match(folder!.textContent!, /Adoptés0/);
+  assert.equal(folder!.querySelectorAll("[data-test=skills-figure]")[2]!.textContent, "0");
 });
 
 test("a click on the name of a source asks to filter by it", async () => {

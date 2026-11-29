@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentsOffered, updateMatch, avatarMatch, personaMatch, templateMatch, avatarImage, avatarLabel, avatarsTally, personasTally, templatesTally, updatesTally, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
+import { agentsOffered, updateMatch, avatarMatch, personaMatch, templateMatch, avatarImage, avatarLabel, avatarsTally, personasTally, templatesTally, updatesTally, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceKinds, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
 import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -9,20 +9,21 @@ const FR_TONGUE = tongueOf("fr");
 const persona = (more: Partial<PersonaView>) => ({ word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", personality: "", agent: "", agent_name: "", state: "pulled", source: "acme/s", version: "aaaaaaa", update: "", ...more }) as PersonaView;
 const source = (more: Partial<SkillSource>) => ({ source: "acme/skills", commit: "abc1234", offers: {}, problem: "", ...more }) as SkillSource;
 
-test("a source is trimmed, and said in a line with what it offers by kind, none at zero, or its problem", () => {
+test("a source is trimmed", () => {
   assert.equal(toSourceRequest("  acme/skills \n"), "acme/skills");
-  assert.equal(sourceLine(source({ offers: { skill: 12, avatar: 2, agent: 1, persona: 3 } }), FR_TONGUE), "acme/skills · @abc1234 · 2 avatars · 1 agent · 3 personas");
-  assert.equal(sourceLine(source({ offers: { avatar: 2 } }), FR_TONGUE), "acme/skills · @abc1234 · 2 avatars");
-  assert.equal(sourceLine(source({}), FR_TONGUE), "acme/skills · @abc1234");
-  assert.equal(sourceLine(source({ commit: "", problem: "un dossier" }), FR_TONGUE), "acme/skills · un dossier");
 });
 
-test("a source writes each kind beyond skills by the message its page declares, and none a page does not declare: no raw word", () => {
+test("the columns of the sources are the kinds beyond skills that one of them offers, each headed by its plural noun, none offered at zero", () => {
+  const some = [source({ offers: { skill: 12, avatar: 2, agent: 1 } }), source({ source: "./mine", offers: { skill: 0, avatar: 0, persona: 3 } })];
+  assert.deepEqual(sourceKinds(some, FR_TONGUE), [{ kind: "avatar", label: "avatars" }, { kind: "agent", label: "agents" }, { kind: "persona", label: "personas" }]);
+  assert.deepEqual(sourceKinds([source({})], FR_TONGUE), []);
+});
+
+test("a kind of another layer is headed by the message its page declares, and one no page declares has no column: no raw word", () => {
   const units = { ticket: (n: number) => `${n} ticket${n > 1 ? "s" : ""}`, palette: (n: number) => `${n} palette${n > 1 ? "s" : ""}` };
-  const line = sourceLine(source({ offers: { skill: 4, ticket: 1, palette: 2, lot: 3 } }), FR_TONGUE, units);
-  assert.equal(line, "acme/skills · @abc1234 · 1 ticket · 2 palettes");
-  assert.doesNotMatch(line, /lot/);
-  assert.equal(sourceLine(source({ offers: { ticket: 1, lot: 3 } }), FR_TONGUE), "acme/skills · @abc1234");   // no page declares them
+  const columns = sourceKinds([source({ offers: { skill: 4, ticket: 1, palette: 2, lot: 3 } })], FR_TONGUE, units);
+  assert.deepEqual(columns, [{ kind: "ticket", label: "tickets" }, { kind: "palette", label: "palettes" }]);
+  assert.deepEqual(sourceKinds([source({ offers: { ticket: 1, lot: 3 } })], FR_TONGUE), []);
 });
 
 test("the avatars pulled whose source holds another image are the updates' own", () => {
