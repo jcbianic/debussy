@@ -87,7 +87,8 @@ export async function throwaway({ core = OWN_CORE, consolePort } = {}) {
         + "Ids(open_ledger(Settings.from_env().ledger)).adopt(sys.argv[2:], sys.argv[1])", kind, ...ids),
       // The Director's session, given to the browser's context as the door gives it.
       async signIn(context) {
-        const given = await fetch(`http://127.0.0.1:${gateway}/director`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: LOGIN, password: PASSWORD }) });
+        const given = await fetch(`http://127.0.0.1:${gateway}/director`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });
+        if (!given.ok) throw new Error(`the door refused the Director's login: ${given.status} ${await given.text()}`);
         const [name, ...value] = given.headers.getSetCookie()[0].split(";")[0].split("=");
         await context.addCookies([{ name, value: value.join("="), url, httpOnly: true }]);
       },
