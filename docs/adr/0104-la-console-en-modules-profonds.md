@@ -1,0 +1,187 @@
+# ADR 0104 — La console en modules profonds : une interface par brique, des régions qui lisent, des pages qui composent
+
+**Statut** : proposé (2026-11-26, Farrenc, à la demande du Directeur). Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in
+the console* d'AGENTS.md ; ne touche ni au clavier (ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures
+(ADR 0087).
+
+## Le contexte
+
+Mesuré sur `origin/next` (a33a957, 2026-11-29) : 30 200 lignes de source hors tests, la coque et huit couches, 366 composants, 31 pages.
+
+**Ce qui est déjà profond, et qu'on garde.** La coque cache beaucoup derrière peu. `usePolledRead` ne demande qu'une clé et
+une lecture, et prend en charge le rendu serveur et l'hydratation, le minuteur partagé par clé, le flux `/changes`, l'onglet caché,
+`keepSame` et l'arrêt sur 404. `useAct` se résume à `busy`, `failure` et `run`. `AppPage` et `BaseFold` tiennent le cadre, le rail et ses
+plis. S'y ajoutent `BaseComposer`, `useCommands`, `useLabel`/`tk` et `useFormat`. Le composant médian a 4 entrées d'interface. Entre
+couches, peu de fuites : 17 utils seulement passent d'une couche à l'autre. La moitié sont des adresses (`cardPath`, `boardPath`,
+`sessionPath`…), l'autre moitié la conversation de la couche session (défaut 2).
+
+**Ce qui est mince.** Quatre défauts, du plus coûteux au moins coûteux.
+
+1. **Des passe-plats.** L'ADR 0014 D6 réserve les effets aux pages, si bien qu'une page riche fait tout passer par elle. La page d'une
+   carte déstructure 78 noms de `useCardPage` : ses 53 noms, plus les 34 de `useCard` qu'il étale. Elle en lie 95 à `<CardDashboard>`
+   (51 props, 16 `v-model`, 27 événements) et 38 à `<CardRail>`. `CardArtifactPage` en a 46, `BoardStewardsPanel` 32. Ces composants ne
+   présentent pas, ils aiguillent. Changer l'onglet Échange touche cinq fichiers : `useCardTalk`, `useCardPage`, la page, `Dashboard`, le
+   présentateur. Aucune page n'a de test (0 sur 31), `useCardPage` non plus : seul l'e2e atteint l'orchestration.
+2. **La même décision écrite six fois.** Lire une conversation, c'est relire son détail, suivre sa trace hors du ledger tant qu'un run
+   va, la relire quand un run commence ou finit, puis passer par `buildChat`, la persona et `useChatWho`. Cette lecture se trouve dans
+   `useSession`, `useSessionThread`, `useCardTalk` (avec `useCardJoin`), `useBoardSessionChat`, `useBoardSteward` et `useAgentConversation`. Quatre relais
+   redéclarent les routes `/api/sessions/{id}` et `/trace`. La coupure est mal placée : la couche session partage son présentateur
+   (`SessionTalkPane`, 19 props), pas sa lecture, et chaque couche qui le dessine reconstruit ce qu'il attend.
+3. **Une frontière devinée.** `debussy/layer-calls` reconnaît le propriétaire d'un nom à son préfixe (`use<Brique>…`, `<Brique…>`).
+   `useChatWho`, de la couche session, est appelé par card, board et agent sans que la règle le voie ; aucun util n'est vérifié. Comme
+   Nuxt auto-importe partout tout ce qu'une couche écrit, l'interface d'une couche est en fait tout ce qu'elle contient.
+4. **Des tiroirs au lieu d'un modèle.** `layers/card/app/utils/cards.ts` fait 1 297 lignes pour 229 exports : adresses, clés de
+   stockage, commandes, frise, DAG, revue, captures. `boards.ts` fait 690 lignes pour 158 exports. C'est pur, mais c'est un espace de
+   noms, pas un module.
+
+## Les décisions
+
+La cible a quatre niveaux. Chacun présente une petite interface sur beaucoup de comportement, et ne parle qu'au niveau d'en dessous.
+
+```
+pages             composent : la route en identifiants, AppPage, les régions, la meta
+briques           layers/<brique>/ : une interface déclarée, le reste privé
+  régions         <Nom>Region.vue + use<Brique><Nom> : des identifiants en entrée ; lit, relit, agit
+  présentateurs   props en entrée, événements en sortie
+  modèle pur      utils/<brique><Concept>.ts
+coque             app/ : lire, agir, cadrer, écrire, clavier, langue, temps, apparence
+```
+
+**D1. La coque ne change pas, et son interface est épinglée.** Elle ne s'élargit que par décision. Ce qui suit s'appuie sur deux
+propriétés qu'il a déjà : deux lecteurs d'une même clé partagent la donnée et le minuteur (`usePolledRead`), et plusieurs composants
+donnent leurs actes au même clavier (`useCommands` les accumule).
+
+**D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
+les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre
+(`SessionConversationRegion`) et les présentateurs qu'elle offre (`SessionLink`, `SessionStatus`…). Les types n'y figurent pas : ils
+viennent de `gateway.gen.ts`, commun à tous.
+
+`layer-calls` ne devine plus. Il lit le propriétaire de chaque nom dans les cartes que Nuxt écrit (`.nuxt/types/imports.d.ts`,
+`.nuxt/components.d.ts`), celles que `test/vue-hooks.mjs` lit déjà, et refuse le nom d'une autre couche absent de son interface.
+`SHARED_COMPONENTS` disparaît : l'interface de session le remplace. Une route de la passerelle n'est relayée que par la couche
+de sa brique.
+
+L'interface de départ est celle qu'on mesure aujourd'hui :
+- session : `sessionPath`, `isOngoing`, `buildChat`, `buildPairs`, `pairIndex`, `SIZES`, `sessionTalkHead`, `useChatWho`, ses composants ;
+- card : `cardPath`, `cardTabPath`, `cardArtifactUrl`, `cardFileUrl` ;
+- board : `boardPath`, `boardIcon`, `boardFilterQuery`, `toPull` ;
+- agent : `agentPath`, `askLabel`.
+
+Ensuite, une interface ne fait que rétrécir, ou grandit par décision : c'est la règle d'`INTERFACE` côté Python, et c'est son mot
+(« surface » est déjà pris : la surface d'écriture, ADR 0081).
+
+**D3. La région est le module profond d'une zone de page.** Elle se compose d'un composant `components/<brique>/<Nom>Region.vue` et de
+son composable `use<Brique><Nom>`. L'ADR 0014 D6 devient : *seules une page et une région appellent un composable à
+effets ; une région n'appelle que ceux de sa couche et de la coque*.
+- *En entrée* : des identifiants (un numéro de carte, l'id d'une session) et ce que seule la page sait, jamais une donnée que la région
+  pourrait lire. Ce qui est dans l'URL (`?vue=`, `?lecture=`, `?decide=`), la région le lit elle-même, par un composable de sa couche.
+- *En sortie* : presque rien, seulement ce qu'elle ne peut pas faire seule. Elle lit, relit, agit, et navigue par les adresses de sa
+  brique ou de l'interface d'une autre couche.
+- *Caché* : les clés et les périodes de lecture, `when`, `during` et `outside`, les brouillons et le `sessionStorage`, `busy` et
+  `failure`, les relectures après un acte, les actes de ses commandes.
+- *Partagé entre les régions d'une page* : la clé de lecture et l'URL. Ni magasin, ni `provide`/`inject`.
+- *Rendu serveur* : la région attend son `ready` dans son `<script setup>`, sous le `Suspense` de `NuxtPage`. Le serveur attend comme
+  aujourd'hui.
+- *Test* : on la monte avec la fausse passerelle (`test/nuxt.ts`) et on la teste par son interface. On lui donne des identifiants ; on
+  observe ce qu'elle dessine et ce qu'elle demande à la passerelle. Le chargeur lui fournit les composables à effets qu'il refuse à un
+  présentateur.
+
+*Premier exemple, la conversation* : `<SessionConversationRegion :session :send />`. Les six copies s'appuient sur elle. `useCardTalk`,
+`useCardJoin`, `useBoardSessionChat` et `useSessionThread` deviennent ses usagers ; `useBoardSteward` et `useAgentConversation` ne gardent que le choix du
+fil (le prendre, en commencer un, le renommer, le clore) : le board et l'agent dessinent la tête du fil et placent la région. `send(text,
+files)` est la route du propriétaire : celle du responsable de la carte, du steward du board, de l'agent, ou les messages d'une session.
+Cette couture a quatre adaptateurs, ce qui la justifie (*Frugal*).
+
+*Second exemple, la carte.* Ses onglets et ses bandeaux deviennent des régions :
+- `CardTalkRegion`, posée sur la conversation ;
+- `CardDiffRegion` ;
+- `CardVerdictRegion` ;
+- `CardFeedbackRegion`, que dessinent la page de la carte et celles des artefacts (deux usagers) ;
+- `CardTimelineRegion`, la chronologie et le coût ;
+- `CardRelationsRegion`.
+
+`useCardPage` disparaît ; la page ne garde que l'onglet (`?vue=`), les miettes et la liste de ses commandes.
+
+**D4. Un présentateur reste un présentateur, et son interface est bornée.** Il reçoit des props, émet des événements, n'a aucun effet.
+S'y ajoute une borne : 20 entrées au plus, props, `v-model` et événements compris (`debussy/narrow-interface`). La médiane est à 4 ; la
+borne ne laisse que huit dettes : Dashboard 94, ArtifactPage 46, Rail 39, StewardsPanel 32, Steward 27, Talk 25, TalkPane 25, le Rail
+de l'agent 24. Elles
+entrent dans `WIDE` avec leur compte, une liste qui ne peut que rétrécir. Un présentateur qui dépasse 20 est une région pas encore
+coupée, ou deux présentateurs en un.
+
+**D5. Le modèle pur se range par concept, pas par brique.** Un util est le modèle d'une région ou d'un concept et porte son nom
+(`cardDiff.ts`, comme le font déjà `cardRelations.ts` et `cardRings.ts`) ; ce n'est jamais le tiroir d'une brique. `cards.ts` et
+`boards.ts` se vident à mesure que leurs régions partent, dans les tickets de ces régions et pas dans un ticket à part. Aucune garde :
+un compte d'exports serait arbitraire, c'est la revue qui tient la règle. Ce rangement n'apporte aucune règle métier à la console
+(AGENTS.md, *A domain rule is computed once, in its brick*). Une région chargée de calculs signale qu'il manque une vue à la brique.
+
+**D6. Une page compose.** Elle traduit la route en identifiants, déclare sa meta (miettes, commandes, `wide`), dessine `<AppPage>` et y
+place régions et présentateurs. Elle ne coordonne que par l'URL. Pas de garde à elle : une page qui lie 70 noms à un composant bute
+déjà sur la borne de D4.
+
+**D7. Les mots.** Ceux de la console entrent au glossaire avec cette décision (`docs/GLOSSARY.md`, section *Console*) : coque,
+couche, interface, page, région, présentateur, relais, lecture, acte, commande, adresse, cadre, modèle pur, module profond.
+« Orchestrateur » quitte la console : c'est l'ancien mot du handler (ADR 0073), et « une page ou une région » le dit sans lui. La
+garde `test_the_core_says_handler` perd du même coup l'exception qu'elle fait à la console (`PAGE_SENSE`).
+
+## Le chemin
+
+Des tickets verticaux, chacun livrable seul (800 lignes au plus, suite rapide verte) :
+
+| # | Ticket | Ce qui change |
+|---|---|---|
+| T1 | L'interface déclarée | Les 8 `interface.json` (l'état mesuré) ; `layer-calls` lit les cartes de Nuxt ; `lint/interface.test.mjs` épingle les comptes. Le comportement ne change pas |
+| T2 | La région admise | AGENTS.md et l'amendement de 0014 D6 ; `components-present` exempte `*Region.vue`, et une région n'appelle que sa couche ; le chargeur de test monte une région ; `narrow-interface` et `WIDE` |
+| T3 | La conversation, une seule fois | `SessionConversationRegion` et son composable, dans la couche session. Premier usager : le panneau des recrues (`useBoardSessionChat` disparaît) |
+| T4 | L'Échange de la carte | `CardTalkRegion` et la conversation rejointe depuis l'étoile, sur T3 ; `useCardTalk` et `useCardJoin` disparaissent |
+| T5 | Les fils du board et de l'agent | `useBoardSteward` et `useAgentConversation` ne gardent que le choix du fil ; les routes de session quittent leurs relais |
+| T6–T10 | La page d'une carte | Une région par ticket : diff, verdict, revue en attente, chronologie et coût, étoile. Chacune fait baisser le compte de `Dashboard` dans `WIDE` |
+| ensuite | Board, agent, le reste | Au fil de l'eau : une carte qui touche une zone commence par la couper en région |
+
+**Le coût.** Une dizaine de tickets. La couche card, la plus grosse, va bouger pendant que des cartes y travaillent : il faut s'attendre
+à des conflits avec les piles en cours. Le Directeur ne verra rien changer. Le principal risque technique est l'hydratation : c'est quand
+des régions attendent leurs lectures dans un `Suspense` imbriqué que le rendu du serveur et celui du navigateur peuvent diverger.
+`usePolledRead` le gère déjà (`getCachedData`, `settledReads`), et l'e2e de chaque page migrée le vérifie.
+
+**Le gain.** Changer un onglet ne touche plus que sa région, un ou deux fichiers au lieu de cinq. La conversation n'est écrite qu'une
+fois. L'orchestration se teste en unitaire et plus seulement par l'e2e. L'interface d'une couche devient une liste épinglée, comme côté
+Python.
+
+## Ce qui reste ouvert : à trancher par le Directeur
+
+1. **Admettre la région, et amender l'ADR 0014 D6 en ce sens.** Recommandation : oui. C'est la seule façon de supprimer les passe-plats
+   sans casser la règle des présentateurs.
+2. **Un suffixe `Region` plutôt qu'un dossier.** Recommandation : le suffixe, parce qu'en lisant le gabarit d'une page on voit tout de
+   suite quelle pièce lit.
+3. **Une interface épinglée par couche** (`interface.json`) plutôt qu'une simple règle de lint appuyée sur les cartes de Nuxt.
+   Recommandation : l'interface, qui transpose la règle `INTERFACE` du Python.
+4. **L'ordre.** Recommandation : T1 à T5 dans une carte dédiée (la conversation est le plus gros gain), T6 à T10 dans une seconde, le
+   reste au fil de l'eau.
+5. **La borne de D4.** Recommandation : 20.
+
+Hors décision, un point à surveiller : `usePolledRead` offre déjà deux façons de lire sous condition (`when` et `during`). Si une
+troisième apparaît, ce sera l'option de trop.
+
+## Options écartées
+
+- **Un magasin (Pinia).** Ce serait une seconde source de vérité. Le cache de `useAsyncData` par clé et l'URL jouent déjà ce rôle ; un
+  magasin recopierait la passerelle en accesseurs, ce qui en ferait un module mince.
+- **`provide`/`inject` de la page vers ses régions.** On ne verrait plus d'où vient une donnée. On le réserve à la coque (`REWORD`, le
+  rail).
+- **Renoncer à l'auto-import** (imports explicites, dossiers par fonctionnalité). Cela cacherait autant que l'interface déclarée, mais il faudrait
+  toucher chaque fichier, et on perdrait le confort de Nuxt. À reconsidérer si l'interface ne tient pas.
+- **Une couche Nuxt par fonctionnalité.** Une couche est une brique, le miroir du domaine (ADR 0014). Des sous-couches multiplieraient
+  les configurations, les catalogues et les préfixes.
+- **Garder la règle et tester les pages.** Le passe-plat resterait, et les tests figeraient l'aiguillage au lieu du comportement.
+- **Des composants serveur (îlots).** Un îlot n'est pas réactif, et la console relit sans cesse.
+
+## Les gardes
+
+| Règle | Ce qui la tient |
+|---|---|
+| Une couche n'emploie d'une autre que son interface | `debussy/layer-calls`, sur les cartes de Nuxt |
+| Une interface ne grandit que par décision | `lint/interface.test.mjs` (comptes épinglés) |
+| Seules les pages et les régions ont des effets ; une région ne sort pas de sa couche | `debussy/components-present`, `debussy/region-layer` |
+| Un présentateur a 20 entrées au plus | `debussy/narrow-interface`, avec `WIDE` qui ne fait que rétrécir |
+| Un util par concept | la revue |
+| Une région se teste par son interface | le chargeur de test (`test/vue-hooks.mjs`), la revue |
