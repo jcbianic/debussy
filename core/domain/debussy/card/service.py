@@ -803,12 +803,12 @@ class Cards:
         moves = self._journals.of_each(owners, ("state",)) if owners else {}
         return sum(e.state == state and e.at >= since for found in moves.values() for e in found)
 
-    def purge(self, board: str) -> tuple[int, list[str]]:
+    def purge(self, board: str) -> list[str]:
         """Every card of a board that is deleted removed, archived ones too, with its journal, its deposits' rows and files, and what
         Card kept of it; its sessions (and its assignments' and delegations') stopped if they run and archived first, never destroyed:
         one that cannot be stopped refuses and nothing is removed. The board's own act, handed down by the
-        composition root; a card of another board is not touched, and what the pass would have told is not told. How many cards went, and
-        the work folders kept because their work is not pushed (`Worksites.clear`)."""
+        composition root; a card of another board is not touched, and what the pass would have told is not told. Answers
+        the work folders kept because their work is not pushed (`Worksites.clear`); how many cards go is `held`'s to say, before."""
         if not board:
             raise invalid("BOARD", "pas de board nommé : aucune carte n'est supprimée")
         with self._lock:
@@ -823,7 +823,7 @@ class Cards:
         for i in ids:  # the files of the deposits and of the recap, once the rows that name them are gone; its worksite with them
             self._media.clear(i)
             kept += self._worksite.clear(str(i))
-        return len(ids), kept
+        return kept
 
     def _work_folder(self, c: CardEntry, a: ArtifactTypeView) -> tuple[str, Path | None]:
         """The home of card `c`'s worksite (empty: it has none) and, in it, the work folder of the repository of artifact type `a`, the

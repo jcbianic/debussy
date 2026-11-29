@@ -66,7 +66,8 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
     db.execute(
         "INSERT INTO card_off (board, what, since) VALUES ('doomed', 'routine:nuit', ''), ('doomed', 'watch', ''), ('kept', 'routine:nuit', '')"
     )
-    assert w.cards.purge("doomed") == (2, [])
+    assert w.cards.held("doomed") == 2
+    assert w.cards.purge("doomed") == []
     assert w.cards.held("doomed") == 0 and [c.id for c in w.cards.list(board="doomed", archived=None).cards] == []
     marks = f"({gone[0]}, {gone[1]})"
     for table, column in (("journal", "owner_ref"), ("artifacts", "owner_ref")):
@@ -77,7 +78,7 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
     assert [e.kind for e in w.cards.get(str(kept)).journal if e.kind in ("artifact", "progress")] == ["artifact", "progress"]
     assert list(Artifacts(w.ledger, media=w.media).of(f"card:{kept}")) and (w.media / str(kept)).is_dir()
     assert not any((w.media / str(c)).exists() for c in gone)  # their files went too
-    assert w.cards.purge("doomed") == (0, [])
+    assert w.cards.purge("doomed") == []
 
 
 def test_the_sessions_of_the_cards_that_go_are_archived_and_what_runs_is_stopped_first(two):
@@ -127,5 +128,5 @@ def test_the_purge_of_a_board_names_the_work_folders_it_keeps_for_work_not_pushe
     with_work, plain = ids["doomed"]
     kept = a_work_folder(sites, with_work, git_too=True)
     a_work_folder(sites, plain, git_too=False)
-    assert w.cards.purge("doomed") == (2, [str(kept)])
+    assert w.cards.purge("doomed") == [str(kept)]
     assert (kept / "a.py").is_file() and not (tmp_path / "sites" / str(plain)).exists()

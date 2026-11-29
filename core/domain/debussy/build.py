@@ -297,7 +297,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         s,
         assignments,
         held=lambda id: cards.held(id),
-        purge=lambda id: cards.purge(id)[1],
+        purge=lambda id: cards.purge(id),
         served=lambda id: cards.served(id),
         entered=lambda board, state, since: cards.entered(board, state, since),
         upstream=upstream,
