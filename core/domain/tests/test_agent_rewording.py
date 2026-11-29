@@ -59,11 +59,11 @@ def test_with_no_file_a_generic_agent_serves_it_and_a_pulled_template_speaks_for
     ask(world)
     kit = world.agent.launches[-1][0].kit
     assert kit.instructions == "" and kit.tools is None and kit.model == ""  # no file: generic (ADR 0042, D1 bis)
-    world.assignments.templates.pull("reword", DIRECTOR)
+    pulled = world.assignments.templates.pull("reword", DIRECTOR)
     told = ask(world)
     kit = world.agent.launches[-1][0].kit
     assert kit.model == "haiku" and kit.tools == ("Read",) and "Tu clarifies" in kit.instructions
-    assert world.assignments.get(told.name).assignment.role == world.assignments.templates.resolve("reword")
+    assert world.assignments.get(told.name).assignment.role == pulled.agent
 
 
 def test_only_the_director_asks_and_never_while_debussy_is_paused(world):

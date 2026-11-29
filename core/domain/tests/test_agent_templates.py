@@ -475,10 +475,37 @@ def test_an_agent_from_a_template_holds_the_posts_that_name_its_word_on_its_page
 def test_an_agent_pulled_from_a_source_answers_to_the_word_of_its_template_and_is_declared_under_it(instance):
     t = instance.assignments.templates
     assert instance.assignments.declared() == sorted(x.id for x in t.list() if not x.source)
-    assert refusal(lambda: t.resolve("ravel")) == (Kind.INVALID, "BAD_AGENT")
-    pulled = t.pull("ravel", DIRECTOR, source="acme/templates")
-    assert t.resolve("ravel") == pulled.agent
+    assert [a.state for a in instance.assignments.answers(["ravel"]).agents] == ["to_pull"]
+    t.pull("ravel", DIRECTOR, source="acme/templates")
+    assert [a.state for a in instance.assignments.answers(["ravel"]).agents] == ["here"]
     assert "ravel" in instance.assignments.declared()
+
+
+def test_answers_tell_each_word_here_generic_to_pull_two_or_unknown_and_write_nothing(instance):
+    a, t = instance.assignments, instance.assignments.templates
+    told = a.answers(["ravel", "archivist", "ghost"]).agents
+    assert [(x.word, x.state, x.source) for x in told] == [
+        ("ravel", "to_pull", "acme/templates"),
+        ("archivist", "generic", ""),
+        ("ghost", "unknown", ""),
+    ]
+    assert told[0].grants is not None and told[0].version == told[0].grants.version and "aucune source" in told[2].why
+    assert not (agents_of(instance)).exists() or not list(agents_of(instance).glob("*.toml"))
+    t.pull("archivist", DIRECTOR)
+    assert [x.state for x in a.answers(["archivist"]).agents] == ["here"]
+
+
+def test_a_skill_two_agents_bring_is_answered_once_with_the_sources_each_says_to_plug(instance, remote):
+    (remote / "agents" / "ravel.toml").write_text(RAVEL + '\n[[requires]]\nsources = ["c/z"]\n')
+    (remote / "agents" / "chopin.toml").write_text(RAVEL.replace("Ravel", "Chopin") + '\n[[requires]]\nsources = ["d/y"]\n')
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    told = instance.assignments.answers(["ravel", "chopin"], skills=["tdd", "planning"])
+    assert [(n.name, n.state, n.sources) for n in told.skills] == [
+        ("tdd", "to_pin", []),
+        ("planning", "unknown", []),
+        ("pr", "to_plug", ["c/z", "d/y"]),
+    ]
 
 
 def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both(instance):
@@ -487,9 +514,8 @@ def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both
     second = Ids(instance.ledger).emit("agent")
     (agents_of(instance) / f"{second}.toml").write_text(RAVEL)
     t._up.edit(lambda refs, lines: (refs, [*lines, Line(second, "other/templates", "agents/ravel.toml", "a" * 40)]))
-    with pytest.raises(DomainError) as e:
-        t.resolve("ravel")
-    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT") and first in e.value.why and second in e.value.why
+    [ravel] = instance.assignments.answers(["ravel"]).agents
+    assert ravel.state == "two" and first in ravel.why and second in ravel.why
 
 
 @pytest.mark.parametrize(

@@ -14,7 +14,6 @@ alone, never the skills of the repository it works in.
     .update(ref, caller)            the copies of the libraries read again (one, or each when `ref` is empty): « Vérifier »
     .catalogue(id)                  every skill: the instance's, pulled, or offered by a library, with its state, version, update and
                                     agents (`LibrarySkill`), those of the agent `id` marked installed
-    .installable()                  the names an agent may install: the instance's skills and those pulled
     .show(name)                     a skill to read: its `SKILL.md`, its files, what its update changes (`SkillDetail`)
     .pull(names, caller)            skills of the libraries pulled at the version their copy holds, downloaded, pinned: `pin` at the head
     .pin(pins, caller)              skills pinned at the version given (`{name: version}`, as a screen showed it): REFUSED (MOVED) when
@@ -177,7 +176,7 @@ class Library:
         have = self.installed(id) if id else []
         return [f.view.model_copy(update={"installed": f.view.name in have}) for f in self._found().values()]
 
-    def installable(self) -> set[str]:
+    def _installable(self) -> set[str]:
         pins = self._up.lines()
         return set(self._own_skills()) | {p.name for p in pins if not p.own}
 

@@ -100,16 +100,19 @@ def test_a_file_at_a_word_is_refused_with_its_reason_and_a_reference_to_what_is_
     (agents_of(world) / "ravel.toml").write_text('instructions = "Écrit à la main."\n')
     [listed] = world.assignments.agents().agents
     assert listed.id == "ravel" and "n'a pas émis cet id" in listed.error and "ravel" not in world.assignments.declared()
-    assert refusal(lambda: world.assignments.resolve("ravel"))[0] == Kind.INVALID  # neither a registered id nor a template's word
-    assert world.assignments.resolve("archivist") == "archivist"  # a template's word still names the generic agent
+    answered = world.assignments.answers(["ravel", "archivist"]).agents
+    assert [(a.word, a.state) for a in answered] == [
+        ("ravel", "unknown"),
+        ("archivist", "generic"),
+    ]  # a template's word names the generic agent
     emitted = world.assignments.create(NewAgent(name="Ravel"), DIRECTOR).id
-    assert world.assignments.resolve(emitted) == emitted
+    assert [a.state for a in world.assignments.answers([emitted]).agents] == ["here"]
 
 
 def test_a_hand_written_file_is_adopted_by_no_template_either(world):
     agents_of(world).mkdir()
     (agents_of(world) / "p3d9ra.toml").write_text('template = "archivist"\ninstructions = "Écrit à la main."\n')
-    assert world.assignments.resolve("archivist") == "archivist"  # not the agent from archivist: it is not one
+    assert [a.state for a in world.assignments.answers(["archivist"]).agents] == ["generic"]  # not the agent from archivist: it is not one
     world.assignments.templates.pull("archivist", DIRECTOR)  # so archivist may still be pulled
 
 

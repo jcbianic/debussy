@@ -77,6 +77,11 @@ def toml(world) -> dict[str, Any]:
     return tomllib.loads((world.folder.parent / "library.toml").read_text())
 
 
+def installable(library):
+    """The names an agent may install: the catalogue's skills the instance owns or has pulled."""
+    return {s.name for s in library.catalogue() if s.state != "library"}
+
+
 def by_name(library, id=""):
     return {s.name: s for s in library.catalogue(id)}
 
@@ -93,7 +98,7 @@ def test_a_library_is_plugged_in_and_offers_its_skills_without_giving_them(world
         ("pr", "library", "skills/pr", "Write a PR body"),
         ("tdd", "library", "skills/tdd", "Test first"),
     ]
-    assert library.installable() == set() and toml(world) == {"source": [{"source": "acme/skills"}]}
+    assert installable(library) == set() and toml(world) == {"source": [{"source": "acme/skills"}]}
     detail = library.show("tdd")
     assert "Body of tdd" in detail.text and detail.files == ["notes.md"] and detail.diff == []
 
@@ -426,7 +431,7 @@ def test_a_skill_pulled_is_pinned_at_its_version_and_downloaded_where_no_agent_r
     assert sorted(p.name for p in kept.iterdir()) == ["SKILL.md", "notes.md"]
     tdd = by_name(library)["tdd"]
     assert (tdd.state, tdd.version, tdd.update, tdd.source) == ("pulled", head[:7], "", "acme/skills")
-    assert library.pull(["tdd"], DIRECTOR) == [] and library.installable() == {"tdd"}
+    assert library.pull(["tdd"], DIRECTOR) == [] and installable(library) == {"tdd"}
     assert library.show("tdd").text.endswith("Body of tdd\n")
 
 
@@ -476,7 +481,7 @@ def test_a_skill_made_the_instances_own_is_copied_into_skills_edited_and_says_wh
     assert toml(world)["skill"][0]["own"] is True
     tdd = by_name(library)["tdd"]
     assert (tdd.state, tdd.source, tdd.origin.split("@")[0], tdd.update) == ("own", "skills/", "acme/skills", "")
-    assert library.installable() == {"tdd"}
+    assert installable(library) == {"tdd"}
     library.edit("tdd", "---\nname: tdd\ndescription: Ours now\n---\nOur way.\n", DIRECTOR)
     assert by_name(library)["tdd"].description == "Ours now"
     assert refusal(lambda: library.edit("tdd", "---\nname: other\n---\n", DIRECTOR)) == (Kind.INVALID, "BAD_SKILL")
@@ -555,7 +560,7 @@ def test_an_existing_skills_line_is_replaced_where_it_is(world, library):
 
 def test_without_an_instance_nothing_is_written(tmp_path):
     bare = Library(None, tmp_path / "rt")
-    assert bare.sources() == [] and bare.catalogue() == [] and bare.installable() == set()
+    assert bare.sources() == [] and bare.catalogue() == [] and installable(bare) == set()
     assert refusal(lambda: bare.add("acme/skills", DIRECTOR)) == (Kind.REFUSED, "NO_INSTANCE")
     assert refusal(lambda: bare.installed("lead")) == (Kind.NOT_FOUND, "NO_FILE")
     assert refusal(lambda: bare.show("tdd")) == (Kind.NOT_FOUND, "NO_SKILL")

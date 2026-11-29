@@ -78,6 +78,7 @@ from debussy.agent.personas import Personas
 from debussy.agent.store import AssignmentStore
 from debussy.agent.templates import Templates
 from debussy.agent.views import (
+    AgentAnswer,
     AgentAssignment,
     AgentAssignments,
     AgentConnectors,
@@ -95,11 +96,13 @@ from debussy.agent.views import (
     AgentMerge,
     AgentPersona,
     AgentPost,
+    AgentPreview,
     AgentRecruit,
     AgentSettings,
     AgentUnheld,
     AgentVersion,
     AgentView,
+    Answers,
     AssignmentDetail,
     AssignmentListing,
     AssignmentTell,
@@ -113,6 +116,7 @@ from debussy.agent.views import (
     Delegation,
     DelegationPartner,
     DepartmentView,
+    FaceAnswer,
     Instructions,
     Learning,
     Miscast,
@@ -126,6 +130,7 @@ from debussy.agent.views import (
     Rewording,
     RunsToSolve,
     SessionCosts,
+    SkillNeed,
     SkillSource,
     SkillUsage,
     Unfilled,
@@ -268,15 +273,9 @@ class Assignments:
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
-    def resolve(self, ref: str) -> str:
-        """The agent a reference to one names (ADR 0076), whoever gives it (a post, `[instance] steward`, `[archive] agent`, a default of
-        the core): an id that has a file; else a template's word, the agent that comes from it, or the generic one served under it when
-        none does. INVALID when two agents come from the word: a reference then names one by its id."""
-        return self.templates.resolve(ref)
-
     def _referred(self, birth: Birth | None) -> Birth | None:
         """`birth` with its role, a reference, resolved to the agent it names."""
-        return birth.model_copy(update={"role": self.resolve(birth.role)}) if birth is not None else None
+        return birth.model_copy(update={"role": self.templates._resolve(birth.role)}) if birth is not None else None
 
     def tell(self, req: AssignmentTell, caller: Caller = DIRECTOR) -> Told:
         """A message to the assignment `req.name`, born of `req.birth` when none is. A message to a closed conversation erases its
@@ -508,7 +507,7 @@ class Assignments:
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la reformulation attend sa reprise")
         birth = Birth(
-            role=self.resolve(rewording.REWORD),
+            role=self.templates._resolve(rewording.REWORD),
             owner=rewording.owner(req.surface),
             title=clipped_title(f"Reformuler : {req.surface}"),
             cwd=str(self._agents.parent) if self._agents is not None else "",
@@ -774,11 +773,59 @@ class Assignments:
         ADR 0042, D1 bis)."""
         return sorted(
             {
-                *(f for f in self._files() if self.templates.adopted(f)),
+                *(f for f in self._files() if self.templates._adopted(f)),
                 *(t.id for t in self.templates.list() if not t.source),
-                *self.templates.words(),
+                *self.templates._words(),
             }
         )
+
+    def answers(self, agents: Iterable[str], skills: Iterable[str] = ()) -> Answers:
+        """What the instance has of the words `agents` and the skills `skills` (read only, nothing written): each agent by the rule of
+        its word (`here`, `generic`, `to_pull`, `two`, `unknown`), each skill by `Library.needs` (those asked, and those an agent to pull
+        brings, with the sources it says to plug), and the face of each agent to pull. One rule for a board's screen and an agent's."""
+        found = [self._agent_answer(w) for w in dict.fromkeys(agents)]
+        pulled = [a.grants for a in found if a.grants is not None]
+        need: dict[str, SkillNeed] = {}
+        for n in [*self.skills.needs(list(skills)), *(n for g in pulled for n in g.skills_needed)]:
+            need[n.name] = _kept(need.get(n.name), n)
+        return Answers(agents=found, skills=list(need.values()), faces=self._face_answers(pulled))
+
+    def _agent_answer(self, word: str) -> AgentAnswer:
+        """The answer for one word: the rule of `Templates` (what the word resolves to, whether two agents come from it, what a source
+        offers), told in a state."""
+        templates = self.templates
+        try:
+            referred = templates._resolve(word)
+        except DomainError as e:
+            if word in templates._words() or any(t.id == word and not t.source for t in templates.list()):
+                return AgentAnswer(word=word, state="two", why=e.why)
+        else:
+            mine = referred != word or templates._adopted(word)
+            return AgentAnswer(word=word, state="here" if mine else "generic")
+        source = next((t.source for t in templates.list() if t.source and t.id == word and t.state == "to_pull"), "")
+        if not source:
+            return AgentAnswer(
+                word=word,
+                state="unknown",
+                why=f"aucune source branchée n'offre l'agent {word!r}, et ce n'est ni un agent de l'instance ni le mot d'un template du "
+                "paquet : un template de board désigne son équipe par des mots, jamais par l'id d'une autre instance",
+            )
+        try:
+            grants = templates.preview(word, source)
+        except DomainError as e:
+            return AgentAnswer(word=word, state="unknown", source=source, why=e.why)
+        return AgentAnswer(word=word, state="to_pull", source=source, version=grants.version, grants=grants)
+
+    def _face_answers(self, pulled: Sequence[AgentPreview]) -> list[FaceAnswer]:
+        """The face each agent to pull wears, once each: held by the instance, offered by a source, or unknown."""
+        offered = {a.name: a.source for a in self.avatars.list() if a.state == "offered"}
+        faces: dict[str, FaceAnswer] = {}
+        for g in (g for g in pulled if g.face):
+            name = g.face.removeprefix("avatars/")
+            source = offered.get(g.face_offer, "") if g.face_offer else ""
+            state = "here" if not g.face_missing else "to_pull" if source else "unknown"
+            faces.setdefault(name, FaceAnswer(name=name, state=state, source=source))
+        return list(faces.values())
 
     def kinds(self) -> dict[str, str]:
         """The kind of post each agent holds, by id, the first the bricks above give it: what the instance's `[priority]` orders sessions
@@ -1229,7 +1276,7 @@ class Assignments:
         d.checked_agent(id)
         calls = [(k.name, k.calls, k.last) for k in self._sessions.skill_calls(role=id)]
         installed = self.skills.installed(id) if self._file(id) else []
-        known = self.skills.installable()
+        known = self.skills._installable()
         why = self._uncallable(id)
         return [
             SkillUsage(
@@ -1523,7 +1570,7 @@ class Assignments:
     def _seen(self, ref: str) -> str:
         """A reference to an agent read as the agent it names; as given when it is ambiguous (a read does not fail for it)."""
         try:
-            return self.resolve(ref) if ref else ref
+            return self.templates._resolve(ref) if ref else ref
         except DomainError:
             return ref
 
@@ -1565,7 +1612,7 @@ class Assignments:
 
     def _unfiled(self, id: str) -> str:
         """The name of an agent with no file: its id when that is a word (vocabulary), never an id the registry emitted (a word, even one at the form of an id, is vocabulary)."""
-        return identity.UNNAMED if is_issued(id) and self.templates.adopted(id) else id
+        return identity.UNNAMED if is_issued(id) and self.templates._adopted(id) else id
 
     def _personas(self) -> _Personas:
         """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_stamp`, and
@@ -1910,3 +1957,14 @@ def _declared_by(path: Path, text: str) -> Agent:
     except tomllib.TOMLDecodeError as e:
         raise invalid("BAD_AGENT", f"{path} : {e}") from None
     return identity.parse(path.stem, data, str(path))
+
+
+def _kept(had: SkillNeed | None, now: SkillNeed) -> SkillNeed:
+    """Two readings of one skill, one: `here` or `to_pin` as soon as one says so (the catalogue is the same for both), else the sources
+    to plug of both."""
+    if had is None or now.state in ("here", "to_pin"):
+        return now
+    if had.state in ("here", "to_pin"):
+        return had
+    sources = list(dict.fromkeys([*had.sources, *now.sources]))
+    return SkillNeed(name=now.name, state="to_plug" if sources else "unknown", sources=sources)
