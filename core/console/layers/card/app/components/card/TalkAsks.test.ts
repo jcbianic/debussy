@@ -3,7 +3,7 @@ import { ref } from "vue";
 import assert from "node:assert/strict";
 import { mount as mounting } from "../../../../../test/mount.ts";
 import { useState } from "../../../../../test/nuxt.ts";
-import { ADVICE, WAITING, detail } from "../../../test/fixtures.ts";
+import { ADVICE, GROUPS, QUESTIONS, WAITING, detail as card } from "../../../test/fixtures.ts";
 import TalkAsks from "./TalkAsks.vue";
 
 // The Session layer's own scroll helper, which the thread draws with: stood in for here (its tests are the Session layer's).
@@ -27,6 +27,8 @@ Object.assign(globalThis, { IntersectionObserver: Observer });
 const see = (visible: boolean) => { for (const o of observed.filter((x) => !x.gone)) o.cb(o.els.map((target) => ({ target, isIntersecting: visible }))); };
 afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); observed.length = 0; useState("nav-narrow", () => false).value = false; });
 
+// The fixture card carries an open questionnaire in its groups: these tests have none unless they say so.
+const detail = (more: Parameters<typeof card>[0] = {}) => card({ groups: [], ...more });
 const handler = { id: "id-1", name: "card-42" } as never;
 const CHAT = { runs: [], queue: [], last: null, waiting: false } as never;   // a thread with nothing in it yet
 const props = (more = {}) => ({ detail: detail({ waiting: [WAITING], handler }), chat: CHAT, now: NOW, telling: false, told: "", replying: false, replyFailure: "", message: "", files: [], ...more });
@@ -149,4 +151,39 @@ test("the thread follows its tail: a new ask, or one answered, asks it to stay a
   await set({ detail: detail({ waiting: [WAITING, { ...WAITING, id: 20 }], handler }) });
   await Promise.resolve();
   assert.ok(follows > before, "a new ask");
+});
+
+// A questionnaire still open: its two questions, none answered yet (deposit 12).
+const OPEN = { ...QUESTIONS, versions: [{ ...QUESTIONS.versions[0]!, deposits: [{ ...QUESTIONS.versions[0]!.deposits[0]!, questions: QUESTIONS.versions[0]!.deposits[0]!.questions.map((q) => ({ ...q, answer: null })) }] }] };
+const withForm = (more = {}) => props({ detail: detail({ handler, groups: [{ ...GROUPS[0]!, types: [OPEN] }] }), ...more });
+const click = async (el: Element | null) => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)); };
+
+test("an open questionnaire is a bubble of the thread, filled there, its drafts the page's", async () => {
+  const { find, emitted } = await mount(TalkAsks, withForm());
+  assert.ok(find("[data-test=card-ask-12] [data-test=card-question-mobile]"));
+  assert.equal(find("[data-test=card-ask-12] [data-test=composer]"), null, "no field of its own in the bubble");
+  await click(find("[data-test=card-answer-mobile-keep]"));
+  assert.deepEqual(emitted["update:answerDrafts"]?.at(-1), [{ "12": { mobile: { option: "keep", other: false, note: "" } } }]);
+});
+
+test("« Autre… » aims the field at the question; sending writes the draft (no tell, no reply) and empties the field", async () => {
+  const { find, emitted } = await mount(TalkAsks, withForm({ message: "Ni l'un ni l'autre." }));
+  assert.equal(find("[data-test=card-talk-chip]"), null, "a questionnaire is no target of itself");
+  await click(find("[data-test=card-answer-other-mobile]"));
+  assert.match(find("[data-test=card-talk-chip]")!.textContent!, /Garder la colonne \?.*Autre/);
+  send(find);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted["update:answerDrafts"]?.at(-1), [{ "12": { mobile: { option: "", other: true, note: "Ni l'un ni l'autre." } } }]);
+  assert.equal(emitted.tell, undefined);
+  assert.equal(emitted.reply, undefined);
+  assert.deepEqual(emitted["update:message"]?.at(-1), [""]);
+  assert.equal(find("[data-test=card-talk-chip]"), null, "the field is free again");
+});
+
+test("« Envoyer les réponses » emits the answers with the deposit as their artifact", async () => {
+  const { find, emitted } = await mount(TalkAsks, withForm());
+  await click(find("[data-test=card-answer-mobile-keep]"));
+  await click(find("[data-test=card-answer-tri-a]"));
+  await click(find("[data-test=card-send]"));
+  assert.deepEqual(emitted.answer, [[{ answers: [{ artifact: 12, question: "mobile", option: "keep", note: "" }, { artifact: 12, question: "tri", option: "a", note: "" }] }]]);
 });

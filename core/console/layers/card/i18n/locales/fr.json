@@ -333,6 +333,7 @@
       "other": "Une session répond ; le Directeur n'a rien à écrire.",
       "pick": "Répondre à celle-ci",
       "to": "En réponse à : {text}",
+      "toOther": "En réponse à : {text} · Autre…",
       "drop": "Ne répondre à aucune question",
       "reply": "Répondre",
       "placeholder": "Ta réponse",

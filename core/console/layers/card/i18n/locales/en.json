@@ -333,6 +333,7 @@
       "other": "A session answers; the Director has nothing to write.",
       "pick": "Answer this one",
       "to": "Answering: {text}",
+      "toOther": "Answering: {text} · Other…",
       "drop": "Answer no question",
       "reply": "Answer",
       "placeholder": "Your answer",
