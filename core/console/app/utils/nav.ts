@@ -53,7 +53,7 @@ export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: P
   });
 }
 
-/** The trail as the header shows it: each step starts with a capital, but a `verbatim` one (a skill's name) (a board's id, `debussy`, reads `Debussy`; the rest of the word is left as it is),
+/** The trail as the header shows it: each step starts with a capital (a board's id, `debussy`, reads `Debussy`; the rest of the word is left as it is) but a `verbatim` one (a skill's name),
  * and every page but the home itself starts from the home (`home`: drawn as an icon, its label said to screen readers). */
 export function shapeCrumbs(crumbs: readonly Crumb[], { t }: Tongue): Crumb[] {
   const home = t("shell.home.title");

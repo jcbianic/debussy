@@ -98,28 +98,16 @@ test("an empty catalogue says how to fill it", async () => {
   assert.match(find("[data-test=skills-catalogue]")!.textContent!, /branchez une source, ou écrivez-en un/);
 });
 
-test("a library of several folders folds them, closed, each with its counts; the root stays above", async () => {
+test("a library of several folders lists them open, as subheads with their counts; the root stays above", async () => {
   const folded = [
     skill("root", "library", { folder: "" }), skill("tdd", "pulled", { folder: "skills/engineering", version: "v1", update: "v2" }),
     skill("lint", "pulled", { folder: "skills/engineering", version: "v1" }), skill("pr", "library", { folder: "skills/misc" }),
   ];
-  const { findAll, set } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, available: 4 }] });
-  const heads = () => findAll("[data-test=skills-folder] > .fold__bar .fold__head");
-  const said = () => heads().map((h) => [h.querySelector(".fold__title")!, h.querySelector(".fold__meta")!].map((e) => e.textContent).join(" "));
-  assert.deepEqual(said(), ["engineering 2 skills · 2 tirés · 1 mise à jour", "misc 1 skill"]);
-  assert.deepEqual(heads().map((e) => e.getAttribute("aria-expanded")), ["false", "false"]);
-  const shown = () => findAll("[data-test=skills-row]").filter((e) => !e.closest("[style*='display: none']")).length;
-  assert.equal(shown(), 1);   // the root alone: the folded folders hide their rows
-  await press(heads()[0]);
-  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "true");
-  assert.equal(shown(), 3);
-  await press(heads()[0]);
-  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "false");
-  await set({ q: "lint" });
-  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "true");   // a search opens what holds a result
-  assert.deepEqual(said(), ["engineering 1 skill · 1 tiré"]);
-  await set({ q: "" });
-  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "false");   // and the chosen fold comes back
+  const { findAll, find } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, available: 4 }] });
+  const heads = findAll("[data-test=skills-folder]");
+  assert.deepEqual(heads.map((h) => [".skills-subhead__name", ".skills-subhead__meta"].map((c) => h.querySelector(c)!.textContent).join(" ")), ["engineering 2 skills · 2 tirés · 1 mise à jour", "misc 1 skill"]);
+  assert.equal(find("[data-test=skills-folder] [aria-expanded]"), null);   // no fold: nothing to open
+  assert.equal(findAll("[data-test=skills-row]").length, 4);   // every row is there, none hidden
 });
 
 test("a library of a single folder shows no label", async () => {

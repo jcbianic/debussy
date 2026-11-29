@@ -189,7 +189,7 @@ test("the prefix every folder shares is cut by segment, never by character", () 
   const cut = (...of: string[]) => folders(skillsGrouped(of.map((f, i) => at(f, `s${i}`)), A, "", "all")).map(([label]) => label);
   assert.deepEqual(cut("skills/engineering", "skills/productivity", "skills/misc", "skills/in-progress"), ["engineering", "in-progress", "misc", "productivity"]);
   assert.deepEqual(cut("eng", "engineering"), ["eng", "engineering"]);   // « eng » is no segment of « engineering »
-  assert.deepEqual(cut("skills", "skills/engineering"), ["skills", "skills/engineering"]);   // a folder is never cut to nothing
+  assert.deepEqual(cut("skills", "skills/engineering"), ["skills", "engineering"]);   // a folder is never cut to nothing
   assert.deepEqual(cut("", "skills/a", "skills/b"), ["", "a", "b"]);   // the root is not a label, and shares nothing
   assert.deepEqual(cut("skills/engineering", "other/x", "skills/nested/y"), ["other/x", "engineering", "nested/y"]);   // a leading skills/ is never said, shared or not
 });
