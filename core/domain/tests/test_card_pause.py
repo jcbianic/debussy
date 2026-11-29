@@ -3,6 +3,7 @@ and tells nothing for it, and Session, told by the owner's launch terms, launche
 
 import pytest
 
+from conftest import seen_of
 from debussy.agent import AssignmentTell, Birth, Delegation
 from debussy.board import SetCapacity, SetPause
 from debussy.card import Decide, NewCard, Write
@@ -169,7 +170,7 @@ def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resume
     f.write_text("le cadrage")
     aside.cards.deposit(str(c), "framing", f)
     aside.cards.write(str(c), Write(kind="note", text="une note"))
-    decided = aside.cards.decide(str(c), Decide(decision="framing", option="go", note="allons-y"))
+    decided = aside.cards.decide(str(c), Decide(seen=seen_of(aside.cards, str(c)), decision="framing", option="go", note="allons-y"))
     assert (decided.told, decided.taken.decision) == ("", "framing") and "en pause" in decided.why
     assert aside.cards.tell(str(c), "vas-y").outcome == "held"
     assert [e.kind for e in aside.cards.get(str(c)).journal[-3:]] == ["artifact", "note", "decision"]  # written, not lost

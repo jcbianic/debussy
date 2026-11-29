@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from conftest import seen_of
 from debussy.card import Decide, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -205,7 +206,7 @@ def gone(pid: int) -> bool:
 
 def test_a_decision_on_the_card_stops_its_servers(card, tmp_path):
     pid = up(card, tmp_path)
-    card.cards.decide("1", Decide(decision="look", option="ok"))
+    card.cards.decide("1", Decide(seen=seen_of(card.cards, "1"), decision="look", option="ok"))
     s = card.cards.server("1", "app")
     assert (s.state, s.why) == ("off", "verdict") and gone(pid)
 

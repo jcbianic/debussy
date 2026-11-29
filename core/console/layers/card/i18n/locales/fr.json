@@ -220,6 +220,8 @@
       "number": "n° {id}",
       "issue": "issue {issue}",
       "archived": "archivée",
+      "director": "Directeur {login}",
+      "shared": "partagée",
       "since": "depuis {time}",
       "notFound": "Carte introuvable : {id}"
     },
@@ -350,6 +352,7 @@
       "awaitsDecision": "attend ta décision",
       "upcoming": "à venir"
     },
+    "stale": { "code": "STALE", "at": "à {time}", "since": "depuis votre lecture.", "nothingSent": "rien envoyé", "noteKept": "note gardée", "codeHint": "409 en HTTP, 3 en CLI", "close": "Fermer" },
     "decisions": {
       "label": "Ce qu'elle attend",
       "on": "sur",

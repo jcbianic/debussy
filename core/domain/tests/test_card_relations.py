@@ -5,11 +5,11 @@ from dataclasses import replace
 
 import pytest
 
-from conftest import touching
+from conftest import seen_of, touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import Decide, NewCard
 from debussy.card import relations as rel
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
@@ -431,7 +431,11 @@ def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_a
     deposit(world, card, "spec", tmp_path, "a.md", me)
     deposit(world, card, "code", tmp_path, "b.md", me)
     at(world, "10:02:00")
-    world.cards.decide(str(card), Decide(decision="framing", option="revise", note="Reprends."), Caller("director", ""))
+    world.cards.decide(
+        str(card),
+        Decide(seen=seen_of(world.cards, str(card)), decision="framing", option="revise", note="Reprends."),
+        Caller("director", ""),
+    )
     at(world, "10:03:00")
     helper = delegate(world, card, "aide", "developer")
     deposit(world, card, "spec", tmp_path, "c.md", helper.session)
@@ -1002,3 +1006,10 @@ def test_a_steward_that_exchanged_with_no_session_of_the_card_is_no_party_of_its
         with pytest.raises(DomainError) as e:
             world.cards.instruments(str(landing), party=party)
         assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "PARTY")
+
+
+def test_a_message_of_a_named_director_is_the_one_party_the_director_is(world, card):
+    world.sessions.tell(Tell(name=f"card-{card}", text="Allez."), director("alice"))
+    got = world.cards.relations(str(card))
+    assert [p.name for p in got.parties if p.kind == "director"] == ["Directeur"]
+    assert got.exchanges and got.exchanges[0].a_name == "Directeur"

@@ -3,6 +3,7 @@ The reference is the former algorithm, written here; the cards are made through 
 
 import pytest
 
+from conftest import seen_of
 from debussy.card import Answer, Decide, NewCard, Write
 from debussy.card import journal as j
 from debussy.cycle import Facts
@@ -158,7 +159,7 @@ def test_an_answer_line_with_no_interactive_deposit_held_still_makes_the_framing
 
 def test_a_decision_followed_by_its_pieces_deposited_again(card, tmp_path):
     put(card, "framing", tmp_path)
-    card.cards.decide("1", Decide(decision="framing", option="go"))
+    card.cards.decide("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go"))
     put(card, "framing", tmp_path)
     same(card)
 

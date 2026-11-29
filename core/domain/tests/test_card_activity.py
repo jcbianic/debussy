@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from conftest import card_branch, touching
+from conftest import card_branch, seen_of, touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetPause
 from debussy.card import Decide, NewCard, ReviewComment, Split, SubCard
@@ -151,7 +151,7 @@ def test_a_card_awaits_the_director_for_a_decision_once_what_it_is_taken_on_is_d
     again = deposit(act, c, tmp_path)
     a = placed(act, c).activity
     assert (a.word, a.since, [x.count for x in a.deposited]) == ("awaits", again.at, [2])  # awaited since the last deposit
-    act.cards.decide(c, _go())
+    act.cards.decide(c, _go(act, c))
     assert act.cards.get(c).activity.word == "running"
 
 
@@ -177,7 +177,7 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(act, 
     tick(act, 1)
     assert act.cards.get(c).activity.late and placed(act, c, "late").activity.late
     assert not act.cards.get(never).activity.late  # its board sets no threshold
-    act.cards.decide(c, _go())
+    act.cards.decide(c, _go(act, c))
     assert not act.cards.get(c).activity.late  # it no longer awaits
 
 
@@ -450,8 +450,8 @@ def test_a_card_whose_board_gives_no_handler_is_not_relaunched(act):
     assert kind_of(lambda: act.cards.relaunch(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_HANDLER")
 
 
-def _go():
-    return Decide(decision="framing", option="go")
+def _go(w, c):
+    return Decide(seen=seen_of(w.cards, c), decision="framing", option="go")
 
 
 def _file(tmp_path):
@@ -480,7 +480,7 @@ def test_a_card_that_no_longer_awaits_the_director_leaves_the_list(act, tmp_path
     c = new(act)
     deposit(act, c, tmp_path)
     assert [a.card.id for a in act.cards.awaiting().cards] == [int(c)]
-    act.cards.decide(c, _go())
+    act.cards.decide(c, _go(act, c))
     assert act.cards.awaiting().cards == []
 
 

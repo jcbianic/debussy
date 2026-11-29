@@ -43,6 +43,7 @@ from pydantic import BaseModel
 
 from debussy.account import Account, AccountCheck, KeyAccount, Login, Quota, QuotaHistory
 from debussy.build import Debussy
+from debussy_gateway.director import Who
 
 
 class Code(BaseModel):
@@ -74,20 +75,20 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().account.check(harness)
 
     @r.post("/login", response_model=Login)
-    def login(harness: str = "claude") -> Login:
-        return bricks().account.login(harness=harness)
+    def login(who: Who, harness: str = "claude") -> Login:
+        return bricks().account.login(harness=harness, caller=who)
 
     @r.post("/login/code", response_model=Account | KeyAccount)
-    def code(body: Code, harness: str = "claude") -> Account:
-        return bricks().account.code(body.code, harness=harness)
+    def code(body: Code, who: Who, harness: str = "claude") -> Account:
+        return bricks().account.code(body.code, harness=harness, caller=who)
 
     @r.post("/logout", response_model=Account | KeyAccount)
-    def logout(harness: str = "claude") -> Account:
-        return bricks().account.logout(harness=harness)
+    def logout(who: Who, harness: str = "claude") -> Account:
+        return bricks().account.logout(harness=harness, caller=who)
 
     @r.put("/expected", response_model=Account)
-    def expect(body: Expect) -> Account:
-        return bricks().account.expect(body.email)
+    def expect(body: Expect, who: Who) -> Account:
+        return bricks().account.expect(body.email, caller=who)
 
     @r.get("/quota", response_model=Quota)
     def quota() -> Quota:
@@ -98,8 +99,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().account.probe(body.force)
 
     @r.put("/pace", response_model=Quota)
-    def pace(body: Pace) -> Quota:
-        return bricks().account.set_pace(body.mode, body.kind)
+    def pace(body: Pace, who: Who) -> Quota:
+        return bricks().account.set_pace(body.mode, body.kind, caller=who)
 
     @r.get("/quota/history", response_model=QuotaHistory)
     def quota_history(period: str = "24h") -> QuotaHistory:

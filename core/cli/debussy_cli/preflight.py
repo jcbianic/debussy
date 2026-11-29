@@ -45,20 +45,21 @@ def ensure(settings: Settings) -> None:
 
 
 def _ask_login(settings: Settings) -> None:
-    how = "set it with `debussy director password --name <name>` in a terminal, then `debussy start` again"
+    how = "set it with `debussy director password --login <login>` in a terminal, then `debussy start` again"
     if not wiring.interactive():
         typer.echo(f"START: the Director has no login, and the console does not open without one: {how}", err=True)
         raise typer.Exit(1)
     typer.echo("The Director has no login yet: the console's door asks one. Set it now.")
     for _ in range(3):
-        name = typer.prompt("Name")
+        login = typer.prompt("Login")
+        name = typer.prompt("Name (optional)", default="", show_default=False)
         secret = typer.prompt("Password", hide_input=True, confirmation_prompt=True)
         try:
-            login = settings.director.set_login(name, secret)
+            made = settings.director.set_login(login, secret, name)
         except DomainError as e:
             typer.echo(str(e), err=True)
             continue
-        typer.echo(f"the Director's login is set: {login.name}")
+        typer.echo(f"the Director's login is set: {made.login}")
         return
     typer.echo(f"START: no valid login set: {how}", err=True)
     raise typer.Exit(1)
@@ -75,8 +76,11 @@ def door(settings: Settings, s: stack.Site, *, console: bool) -> str:
     if i:
         rows.append(("instance", f"{i.name} ({i.id}) {i.version}"))
     login = settings.director.login()
-    how = "debussy director password --name <name>"
-    rows.append(("login", f"the Director, {login.name}  (to change it: {how})" if login else f"-  (to set it: {how})"))
+    how = "debussy director password --login <login>"
+    if login and not login.login:
+        rows.append(("login", f"the Director, {login.name}, acts unsigned  (to sign them: {how})"))
+    else:
+        rows.append(("login", f"the Director, {login.login}  (to change it: {how})" if login else f"-  (to set it: {how})"))
     rows.append(("open", f"{s.console_url}/login" if console else s.gateway_url))
     width = max(len(k) for k, _ in rows)
     lines = ["", "  debussy is up", ""] + [f"  {k:<{width}}  {v}" for k, v in rows] + ["", "  Ctrl-C to stop (or `debussy stop`)", ""]

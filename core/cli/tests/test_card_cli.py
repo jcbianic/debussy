@@ -10,6 +10,7 @@ from debussy.board import GroupIssues, SetPause
 from debussy.card import TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.director import Credentials
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
 from debussy_cli.card import party_cost, party_post, row_text, split_text
@@ -19,6 +20,11 @@ from debussy_cli.common import duration
 def first(world, card="1"):
     """The place of a card's first line, from which its next lines follow while nothing else writes."""
     return world.cards.get(card).journal[0].id
+
+
+def seen_in(cli, id="1") -> str:
+    """What a Director reads at the head of `card show` (`seen N`), to pass to `card decide --seen`."""
+    return str(next(x.split()[1] for x in cli("card", "show", "--id", id).output.splitlines() if x.startswith("seen ")))
 
 
 def test_create_show_list_state_archive(world, cli):
@@ -96,6 +102,34 @@ def test_inside_a_session_the_caller_is_that_session(world, cli):
     assert world.cards.get("1").card.requester == t.session  # a party by its key (kernel.caller.key)
     shown = cli("card", "show", "--id", "1").output  # and read by its name, never its id
     assert "by orch  created" in shown and f"orch{' ' * 16} created" in shown and t.session not in shown
+
+
+def test_outside_a_session_the_caller_is_the_director_the_login_signs(world, cli, tmp_path):
+    cli("card", "create", "--title", "Anonyme")
+    assert world.cards.get("1").card.requester == "director"  # no login set: unsigned
+    Credentials(tmp_path / "runtime").set_login("alice", "un mot de passe")
+    cli("card", "create", "--title", "Signée")
+    assert world.cards.get("2").card.requester == "director:alice"
+    assert cli("card", "state", "--id", "2", "--to", "draft").exit_code == 0
+    assert world.cards.get("2").journal[-1].actor == "director:alice"
+    t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
+    cli("card", "create", "--title", "De session", env={"DEBUSSY_SESSION_ID": t.session})
+    assert world.cards.get("3").card.requester == t.session  # inside a session nothing changes
+
+
+def test_show_says_the_director_of_the_card_or_that_it_is_shared(world, cli, tmp_path):
+    cli("card", "create", "--title", "Partagée")
+    Credentials(tmp_path / "runtime").set_login("alice", "un mot de passe")
+    cli("card", "create", "--title", "D'alice")
+    assert "director - (shared)" in cli("card", "show", "--id", "1").output
+    assert "director alice" in cli("card", "show", "--id", "2").output
+
+
+def test_awaiting_is_read_for_the_login_the_credentials_hold(world, cli, tmp_path):
+    world.add_board("self", "draft")
+    cli("card", "create", "--title", "Une", "--board", "self")
+    Credentials(tmp_path / "runtime").set_login("alice", "un mot de passe")
+    assert "-- 0 card(s) await the Director" in cli("card", "awaiting").output
 
 
 def test_a_session_of_a_card_is_refused_with_exit_3_on_another_card(world, cli):
@@ -196,13 +230,21 @@ def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
     # a line per stage (cut by the decisions of its type), then the decisions that stand in it
     assert "course review*: review* 1x" in shown and "course delivered [result]: delivered 0x" in shown
     assert "  decision validation « Validation » before delivered: awaited" in shown
-    assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok", env=handler).exit_code == 3
-    r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
+    assert (
+        cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok", env=handler).exit_code == 3
+    )
+    read = seen_in(cli)
+    assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok").exit_code == 2  # --seen is required
+    r = cli("card", "decide", "--id", "1", "--seen", read, "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
     assert r.output.strip() == "decided Validation : Corriger  told to the handler (queued)"
     shown = cli("card", "show", "--id", "1").output
     assert "decision Validation : Corriger: Trop lent." in shown
     assert "  decision validation « Validation » before delivered: taken fix" in shown  # not green, so not opened
-    r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok")
+    late = cli(
+        "card", "decide", "--id", "1", "--seen", read, "--decision", "validation", "--option", "ok"
+    )  # read before the decision above
+    assert late.exit_code == 3 and "STALE" in late.output and f"depuis votre lecture (ligne {read})" in late.output
+    r = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok")
     assert r.output.strip().startswith("decided Validation : Validé (green)")
     assert cli("card", "state", "--id", "1", "--to", "delivered", env=handler).exit_code == 0
     assert cli("card", "tell", "--id", "1", "Merci.").output.strip() == "queued card-1 run 1"
@@ -289,13 +331,15 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     assert cli("card", "artifact", "--id", "1", "--type", "demo", "--url", "https://x.org").exit_code == 2  # a file's type
     assert cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(tmp_path / "x")).exit_code == 1
     assert cli("card", "decide", "--id", "1", "--decision", "validation").exit_code == 2  # no --option
-    assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok").exit_code == 3  # no demo
+    assert (
+        cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok").exit_code == 3
+    )  # no demo
     assert cli("card", "tell", "--id", "1").exit_code == 2  # nothing to say
     assert cli("card", "tell", "--id", "1", "--prompt-file", str(tmp_path / "x")).exit_code == 1
     f = tmp_path / "demo.gif"
     f.write_text("gif")
     cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
-    r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok")
+    r = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok")
     assert r.output.strip() == "decided Validation : Validé (green)  told to the handler (started)"  # its first session
     world.paused = True
     assert cli("card", "tell", "--id", "1", "Commence.").exit_code == 3
@@ -776,7 +820,7 @@ def test_a_demand_is_asked_at_creation_alone_or_with_a_decision(world, tmp_path,
     f = tmp_path / "demo.gif"
     f.write_text("gif")
     cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
-    r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok", "--ask", "demo:optional")
+    r = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok", "--ask", "demo:optional")
     assert r.exit_code == 0 and r.output.startswith("decided Validation : Validé (green)")
     assert "demand delivered: La démo optional, missing" in cli("card", "show", "--id", "1").output
     assert json.loads(cli("card", "demand", "--id", "1", "--ask", "demo", "--json").output)["entry"]["kind"] == "demand"

@@ -3,12 +3,13 @@ write on any. Through the interface, on an in-memory ledger shared with `Session
 
 import pytest
 
+from conftest import seen_of
 from debussy import git as debussy_git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
 from debussy.card import Answer, Branch, Comment, Decide, NewCard, ReviewComment, Write
 from debussy.card.model import own_card
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.caller import DIRECTOR, Caller, director, engine
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
@@ -120,7 +121,7 @@ WRITES = {
     "archive": lambda w, k, c: w.cards.archive(k, c),
     "unarchive": lambda w, k, c: w.cards.unarchive(k, c),
     "deposit": lambda w, k, c: w.cards.deposit_set(k, "framing", [w.file], c),
-    "decide": lambda w, k, c: w.cards.decide(k, Decide(decision="framing", option="go"), c),
+    "decide": lambda w, k, c: w.cards.decide(k, Decide(seen=seen_of(w.cards, k), decision="framing", option="go"), c),
     "write": lambda w, k, c: w.cards.write(k, Write(kind="question", text="Et ?"), c),
     "answer": lambda w, k, c: w.cards.answer(k, Answer(artifact=1, question="q", option="a"), c),
     "comment": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, text="Vu"), c),
@@ -416,3 +417,12 @@ def test_an_handler_renaming_tells_nobody_and_changes_nothing_it_awaits(two):
     before, awaited = sessions(), two.cards.get(c).awaited
     two.cards.rename(c, "Liste des sessions", session_of(two, c))
     assert sessions() == before and two.cards.get(c).awaited == awaited
+
+
+def test_nobody_but_a_director_changes_the_title_a_named_director_gave(two):
+    c = provisional_card(two)
+    two.cards.rename(c, "Le titre d'alice", director("alice"))
+    with pytest.raises(DomainError) as e:
+        two.cards.rename(c, "Autre", session_of(two, c))
+    assert e.value.code == "DIRECTOR_TITLE"
+    assert two.cards.get(c).card.title == "Le titre d'alice"

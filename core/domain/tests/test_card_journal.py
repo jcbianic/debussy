@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from conftest import seen_of
 from debussy import card as card_brick
 from debussy.artifact import Artifact
 from debussy.artifact.model import Deposit
@@ -118,7 +119,7 @@ def test_each_line_says_its_card_the_state_it_was_at_and_who_wrote_it(ship, tmp_
     f = tmp_path / "demo.gif"
     f.write_text("gif")
     ship.cards.deposit(c, "demo", f, BOB)
-    ship.cards.decide(c, Decide(decision="validation", option="fix", note="Le bouton manque."), DIRECTOR)
+    ship.cards.decide(c, Decide(seen=seen_of(ship.cards, c), decision="validation", option="fix", note="Le bouton manque."), DIRECTOR)
     d = ship.cards.get(c)
     assert [(x.kind, x.state, x.state_label) for x in d.journal] == [
         ("created", "", ""),
@@ -353,7 +354,7 @@ def test_a_lines_data_is_written_and_read_in_one_place():
     f = j.facts("build", [replace(e, id=7)], {7: held})
     assert (f.deposits, f.interactive_at, f.unresolved) == ({"demo": 7}, 7, ("demo",))  # what it holds is read from its row
     assert j.facts("build", [replace(e, id=7)], {}).interactive_at == 0  # a line alone says nothing of what the deposit holds
-    x = j.decision(card, at, DIRECTOR, "Validation : Validé", Choice("validation", "ok", "", True), "build")
+    x = j.decision(card, at, DIRECTOR, "Validation : Validé", Choice("validation", "ok", "", True), "build", 5)
     assert (x.kind, j.chosen(x)) == ("decision", Choice("validation", "ok", "", True))
     assert j.chosen(Entry(f"card:{card}", at, DIRECTOR, "decision", "", data={"decision": "d", "option": "o"})) == Choice(
         "d", "o"
@@ -366,7 +367,7 @@ def test_what_a_board_reads_is_the_last_deposit_of_each_type_and_the_last_decisi
         Entry("card:1", at, DIRECTOR, "created", "A", id=1),
         j.deposit(1, at, BOB, "a.gif", "demo", "build"),
         j.deposit(1, at, BOB, "b.gif", "demo", "build"),
-        j.decision(1, at, DIRECTOR, "V : Corriger", Choice("validation", "fix", "non"), "build"),
+        j.decision(1, at, DIRECTOR, "V : Corriger", Choice("validation", "fix", "non"), "build", 5),
     ]
     found = [found[0], *(e.__class__(**{**e.__dict__, "id": n}) for n, e in enumerate(found[1:], start=2))]
     f = j.facts("build", found, {})
@@ -537,7 +538,7 @@ def test_the_digests_decision_waits_are_the_timelines_framing_included(asked, tm
     c = new(asked, "A", "ask")
     frame(asked, c, tmp_path, "10:10")
     at(asked, "10:40")
-    asked.cards.decide(c, Decide(decision="framing", option="go"))
+    asked.cards.decide(c, Decide(seen=seen_of(asked.cards, c), decision="framing", option="go"))
     at(asked, "11:00")
     said = waits(asked.journal.digest(f"card:{c}", days=1), f"card:{c}")
     rows = [r for p in asked.cards.timeline(c).phases for r in p.rows if r.kind == "wait"]

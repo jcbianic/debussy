@@ -28,7 +28,7 @@ from debussy import account, agent, board, card, git, host, ids, instance, libra
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
-from debussy.kernel.caller import Caller, engine
+from debussy.kernel.caller import Caller, engine, is_director
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
@@ -128,7 +128,7 @@ class Debussy:
     def _told(self, job: JobView) -> bool:
         """The end of a detached job, told to its owner when that is a session (its key is its id): it wakes, as at the end of a delegation's
         run. Any other owner (the Director, an engine entry) has no one to wake: it is marked told. False: refused (the pause), said again."""
-        if ":" in job.owner or job.owner in ("director", "external"):
+        if ":" in job.owner or is_director(job.owner) or job.owner == "external":
             return True
         lasted = f", en {round(seconds(job.started_at, job.ended_at) / 60)} min" if job.started_at and job.ended_at else ""
         how = "perdu" if job.lost else "expiré" if job.state == "expired" else f"code {job.returncode}"
@@ -156,7 +156,7 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
     engine entry, a session of no board or one that does not exist: no group."""
 
     def terms(owner: str) -> Terms:
-        if ":" in owner or owner in ("director", "external"):  # a session is its bare id: any other party is no session's
+        if ":" in owner or is_director(owner) or owner == "external":  # a session is its bare id: any other party is no session's
             return Terms()
         try:
             home = cards.home(owner)
@@ -174,7 +174,7 @@ def queue_named(sessions: session.Sessions, assignments: agent.Assignments, card
     leaves the key."""
 
     def named(owner: str) -> Named:
-        if owner == "director":
+        if is_director(owner):
             return Named("Directeur")
         if ":" in owner or owner == "external":
             return Named(owner)

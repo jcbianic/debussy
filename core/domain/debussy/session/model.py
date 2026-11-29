@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal, NamedTuple, get_args
 
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import invalid, not_found, refused
 
@@ -112,7 +112,7 @@ def parse_owner(text: str) -> Owner:
     """`director`, `external`, `session:<name>`, or `<kind>:<ref>` for something of another brick (`ticket:12`)."""
     kind, _, ref = text.partition(":")
     # the engine is a caller, never an owner; the Director and `external` name no one else
-    if KIND.fullmatch(kind) is None or kind == "engine" or (kind in ("director", "external")) != (ref == ""):
+    if KIND.fullmatch(kind) is None or kind == "engine" or (is_director(kind) or kind == "external") != (ref == ""):
         raise ValueError(f"owner invalide {text!r} : director, external, session:<nom> ou <kind>:<ref> d'une autre brique")
     return Owner(kind, ref)
 
@@ -121,7 +121,7 @@ def default_owner(caller: Caller) -> Owner:
     """The owner of a session created without one: the calling session, the Director, or `external` for the engine."""
     if caller.kind == "session":
         return Owner("session", caller.ref)
-    return Owner("director") if caller.kind == "director" else Owner("external")
+    return Owner("director") if is_director(caller) else Owner("external")
 
 
 @dataclass(frozen=True)
@@ -509,7 +509,7 @@ def target(name: str, found: SessionEntry | None, starting: bool) -> SessionEntr
 
 def serves(root: Owner) -> bool:
     """Whether the root of a session's family works for something of a brick above (`<kind>:<ref>`): not the Director, not `external`."""
-    return root.kind not in ("director", "external", "session")
+    return not (is_director(root) or root.kind in ("external", "session"))
 
 
 def free_session_why(name: str) -> str:
@@ -520,13 +520,13 @@ def directors_title(trail: Sequence[Event]) -> bool:
     """Whether the title of a session is the Director's: the latest `annotate` line the ledger accepted (the trail is newest first) is
     his. A refused line, and every other verb, says nothing of the title."""
     latest = next((e for e in trail if e.verb == "annotate" and e.outcome == "ok"), None)
-    return latest is not None and latest.actor.kind == "director"
+    return latest is not None and is_director(latest.actor)
 
 
 def may_annotate(entry: SessionEntry, caller: Caller, directors: bool = False) -> bool:
     """Who may retitle a session: the Director, always; its owner (a session) and the session itself, unless `directors` (the title is
     the Director's, `directors_title`); not another session, not the engine."""
-    if caller.kind == "director":
+    if is_director(caller):
         return True
     return (
         not directors

@@ -49,7 +49,7 @@ from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wro
 from debussy.agent.model import KIND, checked_role
 from debussy.agent.views import AgentPost, AgentPreview, Citation, SkillNeed, TemplateView, Unfilled
 from debussy.ids import Ids, is_issued
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import FILE, SHORT, Declared, Line, Upstream
 
@@ -180,7 +180,7 @@ class Templates:
         """The template `id` written as a new agent of the instance, at an id emitted now, not committed, under `template = "<id>"`.
         Refused to a session (the Director's act), when no instance runs and when an agent already comes from it (it is named, and `diff`
         shows the gap); NOT_FOUND for no such template."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur tire un template d'agent (ADR 0032, D6 bis)")
         if source:
             return self._pull_from(id, source, version, pins or {}, caller)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The form of the console's door, in the cartouche of the curtain (card 178): the Director's login (their name, their password) once they
+// The form of the console's door, in the cartouche of the curtain (card 178): the Director's login (their identifier, their password) once they
 // have set it, else their key; handed over trimmed, the password as typed. Presenter: the login page gives it to the gateway.
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -8,7 +8,7 @@ const emit = defineEmits<{ give: [opening: Schemas["Opening"]] }>();
 const START = "debussy start";   // a command: not text to translate
 const id = useId();
 const key = ref("");
-const name = ref("");
+const identifier = ref("");
 const password = ref("");
 const nameField = useTemplateRef<HTMLInputElement>("nameField");
 const passwordField = useTemplateRef<HTMLInputElement>("passwordField");
@@ -17,13 +17,13 @@ const login = computed(() => props.asks === "login");
 // The first field still empty, else the one that holds the secret: where the focus goes.
 function emptyField() {
   if (!login.value) return keyField.value;
-  return !name.value.trim() ? nameField.value : passwordField.value;
+  return !identifier.value.trim() ? nameField.value : passwordField.value;
 }
 const secret = () => (login.value ? passwordField.value : keyField.value);
 function give() {
-  const ready = login.value ? !!name.value.trim() && !!password.value : !!key.value.trim();
+  const ready = login.value ? !!identifier.value.trim() && !!password.value : !!key.value.trim();
   if (!ready) return emptyField()?.focus();   // the button is never disabled: the browser may still fill the fields
-  emit("give", login.value ? { name: name.value.trim(), password: password.value } : { key: key.value.trim() });
+  emit("give", login.value ? { login: identifier.value.trim(), password: password.value } : { key: key.value.trim() });
 }
 onMounted(() => (login.value ? nameField.value : keyField.value)?.focus());
 watch(() => props.failure, async (failure) => {
@@ -46,7 +46,7 @@ watch(() => props.failure, async (failure) => {
     <template v-if="asks === 'login'">
       <div class="door__field">
         <label class="door__label" :for="`${id}-name`">{{ $t('shell.door.name') }}</label>
-        <input :id="`${id}-name`" ref="nameField" v-model="name" class="door__input" name="name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" data-test="director-name">
+        <input :id="`${id}-name`" ref="nameField" v-model="identifier" class="door__input" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" data-test="director-name">
       </div>
       <div class="door__field">
         <label class="door__label" :for="`${id}-password`">{{ $t('shell.door.password') }}</label>

@@ -23,7 +23,7 @@ from math import isqrt
 from typing import Any, NamedTuple, Protocol
 
 from debussy.agent import conversation
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.session import ServerSeen, SessionView
@@ -45,7 +45,7 @@ class Owner:
 def parse_owner(text: str) -> Owner:
     """`director`, `assignment:<id>`, or `<kind>:<ref>` of a brick above (`ticket:12`)."""
     kind, _, ref = text.strip().partition(":")
-    if KIND.fullmatch(kind) is None or kind in NOT_OWNERS or (kind == "director") != (ref == ""):
+    if KIND.fullmatch(kind) is None or kind in NOT_OWNERS or is_director(kind) != (ref == ""):
         raise invalid("OWNER", f"owner invalide {text!r} : director, assignment:<id> ou <kind>:<ref> d'une autre brique")
     return Owner(kind, ref)
 
@@ -207,7 +207,7 @@ def hand(*, archived: bool, current: SessionView | None, working: bool, born_at:
     if working or current.pending > 0:
         return Handing("agent", current.pending_since or current.started_at)
     since = current.ended_at or current.started_at
-    if current.awaits and current.heard == "director":
+    if current.awaits and is_director(current.heard):
         return Handing("director", since, current.said)
     return Handing("idle", since)
 

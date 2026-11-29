@@ -125,7 +125,7 @@ from debussy.git import FilePatch, locate
 from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
 from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
 from debussy.kernel import clock
-from debussy.kernel.caller import DIRECTOR, Caller, key, shown
+from debussy.kernel.caller import Caller, is_director, key, shown
 
 OFF_BOARD = (
     "off-board",
@@ -163,6 +163,21 @@ TRACES = ("artifact", "progress")  # the kinds of line that are traces: a deposi
 TITLED: tuple[EntryKind, ...] = ("created", "renamed")  # the lines that give a card its title: the last one is the title's
 
 
+GATE = ("decision", "state", "artifact", "demand", "reply")  # the core's kinds of line that change what a decision is taken on (ADR 0102)
+
+
+def changes_gate(line: Entry) -> bool:
+    """Whether `line` changes the gate of a decision: one of the core's `GATE` kinds, or a line of the Director that names the line it
+    answers (`to`: the board's answer to a question, whatever its kind). A progress, a comment, a message, a closing word, a life line,
+    a question and what any other writes in answer to a line answer nothing the Director decides on: a decision taken before them stands."""
+    return line.kind in GATE or (bool(answered(line)) and is_director(line.actor))
+
+
+def gate(lines: Iterable[Entry]) -> int:
+    """The place of the last line that changes the gate (0: none): a decision read up to that place, or after, is taken on what is there."""
+    return max((e.id for e in lines if e.id is not None and changes_gate(e)), default=0)
+
+
 def titled(lines: Iterable[Entry]) -> Entry | None:
     """The line that gave the card its title now: the last of its `created` and `renamed` lines."""
     return next((e for e in reversed(list(lines)) if e.kind in TITLED), None)
@@ -176,7 +191,7 @@ def provisional(line: Entry | None) -> bool:
 def directors_title(line: Entry | None) -> bool:
     """Whether the title is one the Director gave (at its creation, with the pencil, or with `annotate`): the line is the Director's
     and is not provisional. Only the Director changes it."""
-    return line is not None and line.actor == DIRECTOR and not provisional(line)
+    return line is not None and is_director(line.actor) and not provisional(line)
 
 
 @dataclass(frozen=True)
@@ -216,9 +231,17 @@ def attached(files: Sequence[str]) -> dict[str, str]:
     return {"attached": "\n".join(files)} if files else {}
 
 
-def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str, files: Sequence[str] = ()) -> Entry:
-    """The line of a decision taken on a card: `text`, the decision and its option in words, as the board names them now."""
-    data = {"decision": c.decision, "option": c.option, "note": c.note, "green": "1" if c.green else "", **attached(files)}
+def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str, seen: int, files: Sequence[str] = ()) -> Entry:
+    """The line of a decision taken on a card: `text`, the decision and its option in words, as the board names them now, and the place
+    of the last line the Director had read (`seen`)."""
+    data = {
+        "decision": c.decision,
+        "option": c.option,
+        "note": c.note,
+        "green": "1" if c.green else "",
+        "seen": str(seen),
+        **attached(files),
+    }
     return Entry(owner(card), at, actor, "decision", text, data=data, state=state)
 
 
@@ -1054,7 +1077,7 @@ def waited(lines: Iterable[Entry], words: Words) -> int:
     for e in lines:
         if e.kind == "artifact":
             last[e.data["type"]] = e.at
-        elif e.kind == "decision" and e.actor.kind == "director":
+        elif e.kind == "decision" and is_director(e.actor):
             ats = [last[t] for t in words.decisions.get(chosen(e).decision, ()) if t in last]
             total += _seconds(max(ats), e.at) if ats else 0
     return total

@@ -112,7 +112,7 @@ test("the conversation carries the persona it is given, none by default", () => 
 });
 
 test("a message is said by its sender's key: the Director to the right, the engine and a session to the left in a bubble of their own", () => {
-  const who = { director: { name: "jc", has_avatar: true }, agents: { s9: { id: "lead", name: "Ravel", has_face: true }, s8: null } };
+  const who = { director: { login: "", name: "jc", has_avatar: true }, agents: { s9: { id: "lead", name: "Ravel", has_face: true }, s8: null } };
   assert.deepEqual(senderSpeaker(msg("a"), who), { voice: { name: "jc", face: "/api/director/avatar" }, side: "right", bubble: "out" });
   assert.deepEqual(senderSpeaker(msg("a")).voice, { name: "Directeur", face: null });
   assert.deepEqual(senderSpeaker(msg("a", { sender: "engine:sweep", sender_name: "engine:sweep" }), who), { voice: { name: "Moteur", face: null }, side: "left", bubble: "other" });

@@ -33,7 +33,7 @@ from debussy.board import Posting, post_of, steward_name
 from debussy.cycle import Gap, PostView
 from debussy.git import Issue
 from debussy.journal import Entry, FileRef
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.clock import seconds, shifted
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
@@ -108,6 +108,7 @@ class CardEntry:
     asked_from: str = (
         ""  # where a request for an evolution was asked from (ADR 0101), a key (`asked_from_key`), fixed at birth; empty: none
     )
+    director: str = ""  # the login of the Director of the card (ADR 0102), fixed at birth; empty: a shared card
 
 
 @dataclass(frozen=True)
@@ -171,6 +172,25 @@ def asked_from(text: str) -> tuple[str, str]:
     ):
         raise invalid("ORIGIN", f"origine invalide {text!r} : `board:<id>`, `agent:<id>`, `card:<n>` ou `instance`")
     return found["kind"], found["ref"]
+
+
+def born_director(caller: Caller, home: str, mother: str | None, routine: str = "") -> str:
+    """The Director a new card is born with (ADR 0102): its mother's, whoever asks (`mother` None: it has none); else the login of a named
+    Director who creates it; a card of a routine (`routine`) is born shared, whoever runs it; else, for a session, the Director of its card (`home`, empty when it belongs to none); any other caller
+    (the anonymous Director, the engine, a routine) leaves it shared, empty."""
+    if mother is not None:
+        return mother
+    if routine:
+        return ""
+    if caller.kind == "session":
+        return home
+    return caller.ref if is_director(caller) else ""
+
+
+def counts_for(director: str, caller: Caller) -> bool:
+    """Whether a card of this Director counts for the caller: always, but for a named Director, for whom only his own and the shared
+    ones do. The anonymous Director, a session and the engine see every card."""
+    return not (is_director(caller) and caller.ref) or director in (caller.ref, "")
 
 
 def own_card(home: int, card: int) -> None:
@@ -603,7 +623,7 @@ def awaits_director(session: Heard | None) -> bool:
     """Whether a steward's current session waits for the Director: its last run ended on something said, no message is left for it, and
     the last it was given came from him (it is not the engine's notice, which nobody answers). The fact behind the pastille of a
     stage's mark: no card asks, nothing is counted."""
-    return session is not None and session.awaits and session.heard == "director"
+    return session is not None and session.awaits and is_director(session.heard)
 
 
 def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
@@ -736,7 +756,7 @@ def interventions(journal: Sequence[Entry]) -> int:
     """How many times the Director stepped in on a card's work: the lines of its journal he wrote (a move, a decision, an answer, a
     comment, a deposit, a line of its type), but those of its life (its creation and the state it is born at, its archiving)."""
     birth = next((e.id for e in journal if e.kind == "state"), None)
-    return sum(1 for e in journal if e.actor == DIRECTOR and e.kind not in LIFE and e.id != birth)
+    return sum(1 for e in journal if is_director(e.actor) and e.kind not in LIFE and e.id != birth)
 
 
 type Part = Literal["handler", "delegation", "direct", "sub-cards"]

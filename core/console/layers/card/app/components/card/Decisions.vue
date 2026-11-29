@@ -7,13 +7,13 @@
 // when and by whom it was deposited, since when it waits, « Ouvrir » when the reading shows another one) and, at its right, « Conséquences », a button that says for each option what its data
 // says (a green option names the stage it opens, `opens`, read in the course), folded unless the viewer opened it (the page holds it, in a session cookie).
 // What the Director asks for a coming step (BaseAsk) stays offered on its folded line. The card computes what it awaits; this draws it and says what was chosen.
-import type { CardAwaited, CardChoice, CardGroup } from "../../utils/cards";
+import type { CardAwaited, CardChoice, CardGroup, CardRefusal } from "../../utils/cards";
 
 const uid = useId();
 
 const props = withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>> }>(),
-  { groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>> }>(),
+  { stale: null, groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
 );
 const { t } = useI18n();
 const tongue = useTongue();
@@ -34,6 +34,14 @@ function send(decision: string, option: string) {
   forget(decision);
   ask.value = emptyAsk();
 }
+/** A decision refused STALE (the page says so with `stale`, which keeps what was written) comes back to the field as it was written, even when the band was drawn again since. */
+watch(() => props.stale, (s) => {
+  if (!s) return;
+  const { decision, note, files: kept, ask: asked } = s.choice;
+  notes.value = { ...notes.value, [decision]: note };
+  files.value = { ...files.value, [decision]: kept ?? [] };
+  ask.value = asked ? askForm(asked) : emptyAsk();
+}, { immediate: true });
 function forget(decision: string) {
   notes.value = { ...notes.value, [decision]: "" };
   files.value = { ...files.value, [decision]: [] };

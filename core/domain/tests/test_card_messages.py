@@ -1,6 +1,7 @@
 """What the handler hears of the Director (card 119): each act arrives as the Director's own words, with the kind of act and where it
 lands, and nothing the relay adds: no « ta carte », no title, no « Relis-la », no command. Through `Cards`, on an in-memory ledger."""
 
+from conftest import seen_of
 from debussy.card import Answer, Ask, Comment, Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
@@ -60,7 +61,7 @@ def test_no_message_the_handler_gets_of_the_director_carries_the_relay(world, tm
     mails = lambda: [m.body for m in world.sessions.get("card-1").messages]  # noqa: E731
     before = len(mails())
 
-    world.cards.decide("1", Decide(decision="framing", option="revise", note="Encore."), DIRECTOR)
+    world.cards.decide("1", Decide(seen=seen_of(world.cards, "1"), decision="framing", option="revise", note="Encore."), DIRECTOR)
     world.cards.demand("1", Ask(required=["framing"]), DIRECTOR)
     world.cards.write("1", Write(kind="line", text="Une ligne."), DIRECTOR)
     world.cards.answer("1", Answer(artifact=plan.id, question="q1", option="x"), DIRECTOR)

@@ -180,6 +180,11 @@ says why for each entry, and only shrinks.
   `test_a_branch_s_code_run_in_the_work_finds_no_instance`, `gateway/tests/test_cli_launcher.py`.
 - **A card's session writes on its own card alone** (ADR 0047). A session whose home is a card is refused (`NOT_YOURS`, exit 3) the
   write verbs of any other card. `test_every_write_is_refused_to_the_handler_of_another_card_and_leaves_the_journal_as_it_was`.
+- **The Director is asked, never compared** (ADR 0102). A Director is anonymous (`DIRECTOR`) or named (`director("alice")`, key
+  `director:alice`): an equality with `DIRECTOR` or `"director"` is silently false for the second. The domain, the CLI and the gateway ask
+  `is_director(...)` (`kernel.caller`), the console `isDirectorKey` (`app/utils/role.ts`); a gateway route that acts takes `who: Who` and
+  hands it to the verb, never `DIRECTOR`. `test_the_director_is_compared_only_through_its_predicate`, ESLint's `debussy/director-predicate`,
+  `test_the_gateway_passes_its_caller_to_every_verb_that_takes_one`, `test_the_gateway_names_no_anonymous_director`.
 - **A session's sender and requester are derived, never claimed.** Inside a session the caller is that session, proved at the gateway's door by the run token (declared by `DEBUSSY_SESSION_ID` in the
   subprocess it runs); elsewhere, the Director. Identity is proved at the door, never a boundary (ADR 0018): a right on the caller guards against a mistake, and is never a
   security boundary. The gateway answers whoever presents the Director's session (ADR 0027), so the console reads through `useGateway`,

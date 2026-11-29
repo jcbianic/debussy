@@ -285,3 +285,14 @@ test("only utils/format.ts reads a time zone: Intl, timeZone, toLocale*String an
   assert.deepEqual(await eslintRules("app/utils/format.ts", 'export const f = (at: string, timeZone: string) => new Intl.DateTimeFormat("fr-FR", { timeZone }).format(new Date(at));\n'), []);
   assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", "export const q = (d: Date) => [d.toISOString(), d.getUTCHours()];\n"), []);   // they do not depend on the zone
 });
+
+test("a Director is recognised by isDirectorKey: an actor, a sender or a requester compared with \"director\" is refused", async () => {
+  for (const [path, code] of [
+    ["app/utils/bad.ts", 'export const f = (l: { actor: string }) => l.actor === "director";\n'],
+    ["layers/card/app/utils/bad.ts", 'export const f = (x: { sender: string }) => "director" !== x.sender;\n'],
+    ["layers/card/app/utils/bad.ts", 'export const f = (requester: string) => requester == "director";\n'],
+  ]) assert.ok((await eslintRules(path, code)).includes("debussy/director-predicate"), code);
+  assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue("const line = { actor: 'x' };", "<p :data-director=\"line.actor === 'director'\" />"))).includes("debussy/director-predicate"));
+  assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", 'export const f = (l: { actor: string }) => l.actor === "engine";\n'), []);
+  assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", 'import { isDirectorKey } from "../../../../app/utils/role.ts";\nexport const f = (l: { actor: string }) => isDirectorKey(l.actor);\n'), []);
+});

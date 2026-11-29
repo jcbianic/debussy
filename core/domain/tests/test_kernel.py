@@ -11,7 +11,7 @@ from types import ModuleType
 import pytest
 
 from debussy import schema
-from debussy.kernel.caller import DIRECTOR, Caller, engine
+from debussy.kernel.caller import DIRECTOR, Caller, director, engine, is_director, key, shown
 from debussy.kernel.clock import instant, now, seconds, shifted, stamp
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
@@ -23,6 +23,23 @@ from debussy.kernel.text import TITLE_MAX, opening_title
 def test_a_caller_is_the_director_unless_declared():
     assert Caller() == DIRECTOR == Caller("director", "")
     assert engine("sweep") == Caller("engine", "sweep")
+
+
+def test_a_named_director_has_a_key_and_is_shown_by_its_login():
+    alice = director("alice")
+    assert alice == Caller("director", "alice") and key(alice) == "director:alice" and key(DIRECTOR) == "director"
+    assert shown(alice, {}) == "alice" and shown(DIRECTOR, {}) == "director"
+
+
+def test_the_director_is_recognised_by_its_predicate_whoever_it_is():
+    assert all(is_director(x) for x in (DIRECTOR, director("alice"), "director", "director:alice"))
+    assert not any(is_director(x) for x in (Caller("session", "abc"), engine("sweep"), "external", "directors", "engine:sweep"))
+
+
+@pytest.mark.parametrize("login", ["Alice", "a b", "", "1a", "a" * 33])
+def test_a_login_outside_its_form_is_refused(login):
+    with pytest.raises(ValueError, match="login"):
+        director(login)
 
 
 def test_an_error_carries_its_kind_its_code_and_one_line():

@@ -22,17 +22,17 @@ test("with no login set, the key typed is handed over trimmed, and not before th
   assert.deepEqual(emitted.give, [[{ key: "la-clé" }]]);
 });
 
-test("once a login is set, it asks the name and the password, the password as typed", async () => {
+test("once a login is set, it asks the identifier and the password, the password as typed", async () => {
   const { find, emitted } = await mount(Door, { asks: "login", sending: false, failure: "" });
   assert.equal(find("[data-test=director-key-input]"), null);
   assert.equal(find("[data-test=director-name]")!.getAttribute("autocomplete"), "username");   // the browser may keep them
   await type(find("[data-test=director-name]"), " jc ");
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.equal(emitted.give, undefined);   // a name alone opens nothing
+  assert.equal(emitted.give, undefined);   // an identifier alone opens nothing
   assert.equal(document.activeElement, find("[data-test=director-password]"));
   await type(find("[data-test=director-password]"), " un mot de passe ");
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.deepEqual(emitted.give, [[{ name: "jc", password: " un mot de passe " }]]);
+  assert.deepEqual(emitted.give, [[{ login: "jc", password: " un mot de passe " }]]);
 });
 
 test("a refused opening is said", async () => {

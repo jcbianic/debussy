@@ -4,6 +4,7 @@ on an in-memory ledger shared with `Sessions`, `Assignments` and `Boards`."""
 
 import pytest
 
+from conftest import seen_of
 from debussy.card import Answer, Answers, Comment, Decide, NewCard, Write
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
@@ -90,7 +91,9 @@ def refusal(fn):
 
 def test_a_decision_with_a_picture_tells_the_handler_its_path_and_the_journal_names_it(card):
     before = len(mail(card))
-    card.cards.decide("1", Decide(decision="framing", option="revise", note="Voir la capture", files=files("a.png")))
+    card.cards.decide(
+        "1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="revise", note="Voir la capture", files=files("a.png"))
+    )
     (path,) = kept(card)
     body = mail(card)[before:]
     assert len(body) == 1 and f"- {path} (" in body[0] and body[0].index("Voir la capture") < body[0].index("Fichiers joints")
@@ -148,7 +151,7 @@ def test_the_files_of_a_box_comment_go_in_its_message_and_its_line(card, tmp_pat
 def test_a_decision_on_a_card_put_aside_keeps_the_paths_in_the_held_message(card):
     card.cards.pause("1")
     told = len(mail(card))
-    card.cards.decide("1", Decide(decision="framing", option="go", files=files("a.png")))
+    card.cards.decide("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go", files=files("a.png")))
     (path,) = kept(card)
     assert len(mail(card)) == told
     card.cards.resume("1")
@@ -157,7 +160,14 @@ def test_a_decision_on_a_card_put_aside_keeps_the_paths_in_the_held_message(card
 
 def test_a_refused_send_writes_no_line_and_keeps_no_file(card, tmp_path):
     n = len(card.journal.page("card:1").lines)
-    assert refusal(lambda: card.cards.decide("1", Decide(decision="framing", option="inconnue", files=files("a.png")))) == "OPTION"
+    assert (
+        refusal(
+            lambda: card.cards.decide(
+                "1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="inconnue", files=files("a.png"))
+            )
+        )
+        == "OPTION"
+    )
     place = put_plan(card, tmp_path)
     n = len(card.journal.page("card:1").lines)
     assert refusal(lambda: card.cards.answer("1", [Answer(artifact=place, question="zz", option="x")], files=files("a.png"))) == "QUESTION"
@@ -175,7 +185,10 @@ def test_a_refused_send_writes_no_line_and_keeps_no_file(card, tmp_path):
 )
 def test_files_over_the_bounds_are_refused_before_anything_is_written(card, sent):
     n = len(card.journal.page("card:1").lines)
-    assert refusal(lambda: card.cards.decide("1", Decide(decision="framing", option="go", files=sent))) == "FILES"
+    assert (
+        refusal(lambda: card.cards.decide("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go", files=sent)))
+        == "FILES"
+    )
     assert refusal(lambda: card.cards.write("1", Write(kind="note", text="x", files=sent))) == "FILES"
     assert len(card.journal.page("card:1").lines) == n and kept(card) == []
 

@@ -389,3 +389,15 @@ test("pressing an option leaves the focus in the field, so the line does not mov
     assert.ok(down.defaultPrevented, `${id}: a press does not take the focus from the field`);
   }
 });
+
+test("a decision refused STALE comes back to the field, even once the band was drawn again: the note written, its files and what was asked are taken from the refusal", async () => {
+  const choice = { decision: "validation", option: "fix", note: "Trop lent.", files: [new File(["x"], "p.png", { type: "image/png" })], ask: { to: "", required: ["shots"], optional: [] } };
+  const stale = { line: { id: 41 }, from: 39, to: 42, choice };
+  const { find, emitted } = await mount(Decisions, { ...BASE, types, steps, stale });
+  assert.equal(note(find).value, "Trop lent.");
+  assert.notEqual(find("[data-test=ask-summary]")!.textContent, "rien");
+  option(find, "fix").click();   // and he decides again, on his note
+  await nextTick();
+  const sent = emitted.decide!.at(-1)![0] as typeof choice;
+  assert.deepEqual([sent.decision, sent.option, sent.note, sent.files.map((f) => f.name), sent.ask.required, sent.ask.optional], ["validation", "fix", "Trop lent.", ["p.png"], ["shots"], []]);
+});

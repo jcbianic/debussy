@@ -88,17 +88,42 @@ test("a line written from the rail takes its files with it, and its draft is emp
 
 test("the files of a verdict, a reply, and a send go as uploads in base64, and none are sent when there are none", async () => {
   for (const route of ["decisions", "journal", "answers"]) gateway.on(`POST /api/cards/1/${route}`, {});
-  gateway.on("GET /api/cards/1", {});
+  gateway.on("GET /api/cards/1", { seen: 3 });
   const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  await settle();
+  result.catchUp();
   const photo = new File([new Uint8Array([0x89, 0x50])], "photo.png", { type: "image/png" });
   const upload = { name: "photo.png", data: "iVA=" };
   assert.equal(await result.decide({ decision: "validation", option: "ok", note: "Voir.", files: [photo] }), true);
-  assert.deepEqual(gateway.to("POST /api/cards/1/decisions").at(-1)!.body, { decision: "validation", option: "ok", note: "Voir.", files: [upload] });
+  assert.deepEqual(gateway.to("POST /api/cards/1/decisions").at(-1)!.body, { decision: "validation", option: "ok", note: "Voir.", files: [upload], seen: 3 });
   assert.equal(await result.reply({ kind: "answer", to: 14, text: "Voir.", files: [photo] }), true);
   assert.deepEqual(gateway.to("POST /api/cards/1/journal").at(-1)!.body, { kind: "answer", to: 14, text: "Voir.", files: [upload] });
   const answers = [{ artifact: 12, question: "tri", option: "a", note: "" }];
   assert.equal(await result.answer({ answers, files: [photo] }), true);
   assert.deepEqual(gateway.to("POST /api/cards/1/answers").at(-1)!.body, { answers, files: [upload] });
+  await settle();
+  await unmount();
+});
+
+test("an act of the page that went through moves seen on, so that the decision that follows passes: the Director's own answer or demand is not a line he missed", async () => {
+  let seen = 5;
+  gateway.on("GET /api/cards/1", () => ({ seen, gate: seen, journal: [{ id: seen }] }));
+  gateway.on("POST /api/cards/1/answers", () => { seen = 8; return {}; });
+  gateway.on("POST /api/cards/1/demand", () => { seen = 11; return {}; });
+  gateway.on("POST /api/cards/1/decisions", {});
+  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  await settle();
+  result.catchUp();   // the band opened on what he read
+  seen = 7;
+  await result.refresh();   // a read the changes of the ledger brought: nothing moves
+  await result.decide({ decision: "d", option: "o", note: "" });
+  assert.equal((gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { seen: number }).seen, 5);
+  assert.equal(await result.answer({ artifact: 1, question: "q", option: "a", note: "" }), true);
+  await result.decide({ decision: "d", option: "o", note: "" });
+  assert.equal((gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { seen: number }).seen, 8);
+  assert.equal(await result.demand({ required: ["x"] }), true);
+  await result.decide({ decision: "d", option: "o", note: "" });
+  assert.equal((gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { seen: number }).seen, 11);
   await settle();
   await unmount();
 });

@@ -141,7 +141,10 @@ class Journal:
         if bad := [k for k in kinds if not KIND.fullmatch(k)]:
             raise invalid("KIND", f"genre {bad[0]!r} : un mot, en minuscules (`[a-z][a-z0-9_-]*`)")
         owners, whole = self._reach(scope)
-        who = actor_of(actor) if actor.strip() else None
+        try:
+            who = actor_of(actor) if actor.strip() else None
+        except ValueError:
+            raise invalid("ACTOR", f"acteur {actor!r} : `director`, `director:<identifiant>`, `engine` ou l'id d'une session") from None
 
         def window(*, limit: int, before: int = 0, after: int = 0, since: str = "", until: str = "") -> tuple[list[Entry], bool]:
             return self._store.lines(

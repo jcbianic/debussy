@@ -4,7 +4,7 @@ refused is told by a later pass. Through the interface, on an in-memory ledger."
 
 import pytest
 
-from conftest import World
+from conftest import World, seen_of
 from debussy.agent import AssignmentTell
 from debussy.card import Decide, NewCard, Split, SubCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -591,7 +591,7 @@ def test_the_message_names_who_a_card_waits_for_and_what_it_owes(tmp_path):
     w.cards.deposit(c, "demo", demo, HANDLER)
     w.agent.finish(w.sessions.get("card-1").runs[-1].id)
     w.sessions.sweep()
-    w.cards.decide(c, Decide(decision="validation", option="ok"))  # it wakes the handler: which rests again
+    w.cards.decide(c, Decide(seen=seen_of(w.cards, c), decision="validation", option="ok"))  # it wakes the handler: which rests again
     w.agent.finish(w.sessions.get("card-1").runs[-1].id)
     w.sessions.sweep()
     tick(w, 1)

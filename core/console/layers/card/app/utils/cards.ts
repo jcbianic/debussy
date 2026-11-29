@@ -41,6 +41,10 @@ export type CardWrite = { kind: string; text: string; to?: number; files?: File[
 export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
 export type CardChoice = { decision: string; option: string; note: string; ask?: Schemas["Ask"]; files?: File[] };
+/** A decision as the gateway takes it: what the Director chose, and the place of the last line he had read (`seen`, ADR 0102). */
+export type CardDecideBody = CardChoice & { seen: number };
+/** The refusal STALE, as the page shows it: the line that changed the gate (`from`: the place read, `to`: the place read now); the decision was not sent, and `choice`, what the Director wrote with it, is kept for the band to take back. */
+export type CardRefusal = { line: CardDetail["journal"][number]; from: number; to: number; choice: CardChoice };
 
 /** An artifact type the Director asked for, a step of the card, as its board reads it now (required, deposited, missing). */
 export type CardDemand = Schemas["DemandedView"];

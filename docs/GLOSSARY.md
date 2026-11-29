@@ -17,6 +17,17 @@ Another Director of the same instance: peers are equal, and each may take any de
 French: *pair*.
 _Avoid_: Co-director, colleague, partner, party
 
+**Named Director**:
+A Director who signs as a *login*: `director(login)`, whose key is `director:<login>`. The anonymous Director (`DIRECTOR`, key `director`)
+is whoever opens the door with the key, and the author of the lines from before. Both are recognised by `is_director`, never by an
+equality (ADR 0102). French: *Directeur nommé*.
+_Avoid_: User, account
+
+**Login** and **name** (of a Director):
+The *login* is the identifier, `[a-z][a-z0-9-]{0,31}`, stable: it signs the Director's acts and never changes when the name does. The
+*name* is what a person reads and may change. Until T2 the Director's login was only a name (ADR 0027); the two are split (ADR 0102).
+French: *login*, *nom*.
+
 **Core**:
 What every instance runs, whatever its context: the domain, made of bricks and modules, and the edges that serve it.
 _Avoid_: Engine (an actor), platform
@@ -127,7 +138,7 @@ _Avoid_: Owner, assignee, requester
 
 **Stale**:
 Said of a Director's act on a card that changed since they read it (a peer acted, a new deposit came): it is refused, nothing is
-written, and they read again. French: *périmé*.
+written, and they read again. A decision carries `seen`, the last place of the card's journal they read (ADR 0102). `STALE` refuses an act; the `stale` of an owed piece (`Owed.stale`, the module Cycle) refuses nothing: it says a deposit predates the last answer, so the piece is owed again. French: *périmé*.
 _Avoid_: Conflict, outdated, late
 
 ### Sessions

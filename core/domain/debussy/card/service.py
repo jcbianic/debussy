@@ -224,7 +224,7 @@ from debussy.cycle import (
 from debussy.git import Gh, Issue, Pull, is_pull, locate
 from debussy.git import Tree as GitTree
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
-from debussy.kernel.caller import DIRECTOR, Caller, shown
+from debussy.kernel.caller import DIRECTOR, Caller, is_director, shown
 from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
@@ -236,6 +236,14 @@ from debussy.worksite import Changes, Server, Worksites
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
+
+
+class _Passed(Exception):
+    """A line that changed the gate of a decision since it was read (`Cards.decide` turns it into STALE once the lock is released)."""
+
+    def __init__(self, line: Entry) -> None:
+        super().__init__()
+        self.line = line
 
 
 @dataclass(frozen=True)
@@ -424,7 +432,7 @@ class Cards:
         (`Boards.own`), at the type it is born in, asked by the Director, its brief `Assignments.learning_brief` (data only), its handler
         started, the agent kept on it (`learns`) and the card asked from it (`agent:<id>`, as `request` does: ADR 0101). The Director's act alone; refused without a board `self` (NO_SELF_BOARD) and while a
         card of that agent's learning is open (LEARNING); the refusals of `learning_brief` pass as they are (UNKNOWN, NOTHING)."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
         board = self._self_board("un apprentissage")
         brief = self._agents.learning_brief(agent, req)
@@ -546,6 +554,7 @@ class Cards:
         in the same transaction, a `type` line before the `split` one, and is refused (`PATH`) when that type's path misses its state.
         Then each sub-card's handler is started in order, and this card's is told, unless it did it itself."""
         self._own(key, caller)
+        home = self._home_director(caller)
         pieces = req.cards
         if not 2 <= len(pieces) <= MAX_SUB_CARDS:
             raise invalid("SPLIT_COUNT", f"un découpage donne de 2 à {MAX_SUB_CARDS} sous-cartes, pas {len(pieces)}")
@@ -567,7 +576,15 @@ class Cards:
             if mother is not None:
                 self._retype(m, mother.id, self._clock(), caller)
             for title, p in zip(titles, pieces, strict=True):
-                new = CardEntry(title, "", brief=p.brief.strip(), board=m.board, requester=caller, parent=m.id)
+                new = CardEntry(
+                    title,
+                    "",
+                    brief=p.brief.strip(),
+                    board=m.board,
+                    requester=caller,
+                    parent=m.id,
+                    director=d.born_director(caller, home, m.director),
+                )
                 born.append(self._born(new, p.type, caller, text=f"née du découpage de la carte {m.id}"))
             numbers = [c.id for c, _ in born]
             at = self._clock()
@@ -600,7 +617,7 @@ class Cards:
         title = checked_title(title, required=True)
         with self._lock, self._store.transaction():
             c = self._live(key)
-            if caller != DIRECTOR and j.directors_title(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id))):
+            if not is_director(caller) and j.directors_title(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id))):
                 raise refused("DIRECTOR_TITLE", "le Directeur a donné ce titre : lui seul le change")
             if c.title == title:
                 return self._view(c)
@@ -1219,7 +1236,7 @@ class Cards:
                 raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
             if not r.text.strip() and not r.mark:
                 raise invalid("COMMENT", "un retour porte un texte, une appréciation, ou les deux")
-            if r.mark and caller.kind != "director":
+            if r.mark and not is_director(caller):
                 raise refused("NOT_YOURS", "seul le Directeur donne une appréciation sur une clé et sa config")
             if r.mark and r.line:
                 raise invalid("COMMENT", "on n'apprécie pas une ligne : une appréciation porte sur une capture")
@@ -1466,20 +1483,37 @@ class Cards:
     def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
         """A decision the Director takes on the card, if its board's rules allow it, written in the journal; then told to its
         handler. A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes it, and a
-        refused message leaves the decision taken."""
+        refused message leaves the decision taken. It is taken on a reading (`req.seen`): a line that changed its gate since (`journal.GATE`)
+        refuses it, STALE, before the board is asked (ADR 0102)."""
         self._own(key, caller)
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "une décision est prise par le Directeur seul : une session la demande")
+        try:
+            return self._decided(key, req, caller)
+        except _Passed as late:  # raised with the lock released: the names of the sessions are read apart
+            raise self._stale(late.line, req.seen) from None
+
+    def _decided(self, key: str, req: Decide, caller: Caller) -> Decided:
+        """`decide`'s transaction and the telling that follows it."""
         with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
-            facts = self._facts(c, *self._journal(c.id))
+            journal, held = self._journal(c.id)
+            if req.seen > max((e.id or 0 for e in journal), default=0):
+                raise invalid(
+                    "SEEN", f"carte {c.id} : la ligne {req.seen} n'existe pas encore dans son journal : lis la carte avant de décider"
+                )
+            if j.gate(journal) > req.seen:
+                raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)))
+            facts = self._facts(c, journal, held)
             ok = self._cycle_for(c.board).cards.allow(facts, req.decision, req.option, req.note)
             note = req.note.strip()
             choice = Choice(ok.decision, ok.option, note, ok.green)
             names = keep(c.id, req.files)
-            e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, names))
+            e = self._journals.write(
+                j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, req.seen, names)
+            )
             asked = self._ask(c, req.ask, caller) if req.ask is not None else None
         self._worksite.stop(str(c.id), why="verdict")  # any decision ends the card's servers: starting one again costs nothing
         taken = j.taken(e, self._names([caller]))
@@ -1488,6 +1522,12 @@ class Cards:
         text += f"\nDemande, {asked.text}." if asked else ""
         told, why = self._pass.tell_handler(c, self._with_paths(c, text, names), caller)
         return Decided(taken=taken, told=told, why=why)
+
+    def _stale(self, line: Entry, seen: int) -> DomainError:
+        """The refusal of a decision taken on a reading that `line` outdates: who wrote it, what, and the places (the CLI prints it)."""
+        who = shown(line.actor, self._names([line.actor]))
+        what = f"a décidé « {line.text} »" if line.kind == "decision" else f"a écrit « {line.text} » ({line.kind})"
+        return refused("STALE", f"{who} {what} (ligne {line.id}) depuis votre lecture (ligne {seen}) : relisez la carte")
 
     def demand(self, key: str, req: Ask, caller: Caller = DIRECTOR) -> Written:
         """What the Director asks for a step ahead of the card (the next one by default): artifacts of its type, each required or
@@ -1504,7 +1544,7 @@ class Cards:
     def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:
         """A demand written to the card's journal, in the caller's transaction: the Director's only, on a card of a board, judged by the
         board's rules on the card's facts (the step, the types)."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "une demande d'artefacts se pose par le Directeur seul")
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de demande (son board en déclare les types d'artefact)")
@@ -1578,7 +1618,7 @@ class Cards:
             sent = None
             if any((x := held.get(a.artifact)) and x.deposit.nodes for a in batch):  # a box of a dag: the whole box, one, the Director's
                 sent = boxes.sendable(
-                    held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], caller.kind == "director"
+                    held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], is_director(caller)
                 )
                 batch = [a.model_copy(update={"artifact": sent.place}) for a in batch]  # written on the version now current
             chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
@@ -1885,6 +1925,8 @@ class Cards:
             measure=j.measure_rows(j.measurement(m) if (m := _last_measured(journal)) else None),
             split=self._split_view(split[0], split[1], read.activity, cycles) if split and cycles else None,
             targets=self._gaps(c, cycles, doing.cost_usd, now),
+            seen=max((e.id for e in journal if e.id is not None), default=0),
+            gate=j.gate(journal),
         )
 
     def _gaps(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> builtins.list[GapView]:
@@ -2616,7 +2658,7 @@ class Cards:
         return by_card
 
     def _card_of(self, owner: str) -> int:
-        if ":" in owner or owner in ("director", "external"):
+        if ":" in owner or is_director(owner) or owner == "external":
             return 0
         try:
             return self._home(owner, named=False)[0].card
@@ -2953,20 +2995,20 @@ class Cards:
             self._store.set_off(board, f"routine:{r.id}", None if on else self._clock())
         return self._pass.routine(board, r, self._cycle_for(board))
 
-    def counts(self) -> CardCounts:
-        """How many cards not archived each board has, by state, and how many of them await the Director: cheap, from the ledger alone
-        (the console's sidebar polls it)."""
+    def counts(self, caller: Caller = DIRECTOR) -> CardCounts:
+        """How many cards not archived each board has, by state, and how many of them await the Director, the caller's (`awaiting`): cheap,
+        from the ledger alone (the console's sidebar polls it)."""
         with self._lock:
             rows = self._store.counts()
         boards: dict[str, dict[str, int]] = {}
         for board, state, n in rows:
             boards.setdefault(board, {})[state] = n
-        return CardCounts(boards=boards, awaiting={b: t.total for b, t in self.awaiting().boards.items()})
+        return CardCounts(boards=boards, awaiting={b: t.total for b, t in self.awaiting(caller=caller).boards.items()})
 
-    def lines(self) -> BoardLines:
+    def lines(self, caller: Caller = DIRECTOR) -> BoardLines:
         """Each working board on one line (`BoardLine`), by board id (the console orders them as it orders its boards): a post's board and the instance's own
         have none (their requests and learnings are threads of the Home). Its figures are each board's own reading of its cards in
-        progress, so `awaiting` is what `awaiting` counts, plus the cards that reached a success state within `st.WEEK`. A board that no
+        progress, so `awaiting` is what `awaiting` counts for the caller, plus the cards that reached a success state within `st.WEEK`. A board that no
         longer reads says why and counts nothing. Cheap, from the ledger alone: the console polls it."""
         now = self._clock()
         found = []
@@ -2983,6 +3025,7 @@ class Cards:
             doing = st.count(
                 [(p.activity.word, d.waits_for_the_director(p.activity.word, p.activity.failure)) for p in _every_placed(on)], b.paused
             )
+            mine = [p for p in _every_placed(on) if d.counts_for(p.card.director, caller)]
             won = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id) == "success"]
             with self._lock:
                 delivered = self._store.delivered_since(b.id, won, shifted(now, -st.WEEK))
@@ -2990,7 +3033,9 @@ class Cards:
                 BoardLine(
                     board=b.id,
                     board_name=b.name,
-                    awaiting=doing.awaiting,
+                    awaiting=st.count(
+                        [(p.activity.word, d.waits_for_the_director(p.activity.word, p.activity.failure)) for p in mine], b.paused
+                    ).awaiting,
                     running=doing.running,
                     queued=doing.queued,
                     failed=doing.failed,
@@ -3000,13 +3045,14 @@ class Cards:
             )
         return BoardLines(boards=found)
 
-    def awaiting(self, board: str = "") -> AwaitingCards:
+    def awaiting(self, board: str = "", caller: Caller = DIRECTOR) -> AwaitingCards:
         """The cards not archived that wait for the Director (`d.waits_for_the_director`), on every board that has some, or on `board`
         alone: those that `asks` an answer first, then those that `awaits` a verdict, the longest wait first in each, then the cards
         whose handler's run was stopped for a tool it lacks (`failed` with its reason: no other failure), on a board that is not paused;
         and each board's tally of them (`AwaitingBoard`). Each board's own reading of its cards (`on_board`, a split's sub-cards and the
         strays among them), so what is listed, and counted by `counts`, is what the boards show. Cheap, from the ledger alone: the
-        console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
+        console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`). For a named Director, only
+        his cards and the shared ones (`d.counts_for`, ADR 0102); any other caller sees them all."""
         if board:
             boards = [checked_id(board)]
         else:
@@ -3031,9 +3077,11 @@ class Cards:
                     waiting=p.waiting,
                 )
                 for p in _every_placed(on)
-                if d.waits_for_the_director(p.activity.word, p.activity.failure)
+                if d.waits_for_the_director(p.activity.word, p.activity.failure) and d.counts_for(p.card.director, caller)
             ]
-            answers += [AnsweredCard(card=p.card, receipt=r) for p in _every_placed(on) for r in p.answered]
+            answers += [
+                AnsweredCard(card=p.card, receipt=r) for p in _every_placed(on) if d.counts_for(p.card.director, caller) for r in p.answered
+            ]
         cards = sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id))
         by_board: dict[str, builtins.list[AwaitingCard]] = {}
         for a in cards:
@@ -3176,7 +3224,7 @@ class Cards:
                 a = self._agents.get(owner, named=False).assignment
                 talk = talk or a.read_only
                 owner = a.owner
-            elif ":" in owner or owner in ("director", "external"):
+            elif ":" in owner or is_director(owner) or owner == "external":
                 break
             else:
                 owner = self._sessions.get(owner).session.owner
@@ -3648,7 +3696,11 @@ class Cards:
         provisional: bool = False,
         files: Sequence[Attachment] = (),
     ) -> CardView:
-        """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one."""
+        """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one. Its Director is
+        born with it (`d.born_director`)."""
+        c = replace(
+            c, director=d.born_director(caller, self._home_director(caller), None, c.routine)
+        )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
             c, cycles = self._born(c, type, caller, ask, provisional=provisional, files=files)
         if cycles is not None:
@@ -3735,6 +3787,21 @@ class Cards:
                 "READ_ONLY", "cette session est une conversation du board avec le Directeur : elle lit les cartes, n'en écrit aucune"
             )
         d.own_card(home.card, d.key(key))
+
+    def _home_director(self, caller: Caller) -> str:
+        """The Director of the card a session works for (empty: a shared card, a caller that is no session, or a session of no card, as a
+        steward's or a conversation): read before the lock, the home reads the sessions."""
+        if caller.kind != "session":
+            return ""
+        try:
+            home, _ = self._home(caller.ref, named=False)
+        except DomainError as e:
+            if e.kind != Kind.NOT_FOUND:
+                raise
+            return ""  # a session the ledger does not know belongs to no card
+        with self._lock:
+            c = self._store.card(home.card) if home.card else None
+        return c.director if c else ""
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
@@ -3883,12 +3950,12 @@ class Cards:
     def _director(caller: Caller, act: str) -> None:
         """Putting a card aside, and taking it back, is the Director's: a session is refused, its own card's included. Declared, never
         proven (ADR 0018): it guards against a mistake."""
-        if caller.kind != "director":
+        if not is_director(caller):
             raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
 
     def _splitter(self, m: CardEntry, caller: Caller) -> None:
         """Cutting a card is the Director's and its own handler's: a session of no card (a steward), another caller, is refused."""
-        if caller.kind == "director" or (caller.kind == "session" and self.home(caller.ref).card == m.id):
+        if is_director(caller) or (caller.kind == "session" and self.home(caller.ref).card == m.id):
             return
         raise refused("NOT_YOURS", f"carte {m.id} : seuls le Directeur et le handler de la carte la découpent")
 

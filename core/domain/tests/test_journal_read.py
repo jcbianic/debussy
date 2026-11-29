@@ -8,7 +8,7 @@ from typing import ClassVar
 import pytest
 
 from debussy.journal import ALL, Entry, Journal, Line
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind, not_found
 
 BOT = Caller("session", "id-0001")
@@ -233,6 +233,11 @@ def test_one_window_at_a_time_and_a_valid_one(journal):
     assert kind_of(lambda: journal.page("*", after=-1)) == (Kind.INVALID, "PAGE")
 
 
+@pytest.mark.parametrize("actor", ["director:Alice", "director:", "director:a b"])
+def test_an_actor_that_is_no_key_is_invalid_not_a_crash(journal, actor):
+    assert kind_of(lambda: journal.page("*", actor=actor)) == (Kind.INVALID, "ACTOR")
+
+
 def test_a_page_of_some_kinds_holds_those_lines_at_the_scope_and_no_other(ledger, journal):
     put(ledger, "ticket:1", f"{DAY}T10:00:00Z", "a said")
     put(ledger, "ticket:1", f"{DAY}T10:00:01Z", "a flag", kind="flag")
@@ -277,3 +282,14 @@ def test_a_kind_that_is_not_one_word_is_refused(ledger, journal):
     for bad in ("Flag", "two words", "", "1x", "a;b"):
         assert kind_of(lambda bad=bad: journal.page("*", kinds=["flag", bad])) == (Kind.INVALID, "KIND")
     assert journal.page("*", kinds=["a-kind_2"]).lines == []  # one word of the grammar is read, whether or not a line has it
+
+
+def test_a_signed_line_makes_the_round_trip_and_the_director_filter_reads_every_director(ledger, journal):
+    alice = director("alice")
+    put(ledger, "ticket:1", "2026-11-05T10:00:00Z", "hers", alice, "open")
+    put(ledger, "ticket:1", "2026-11-05T11:00:00Z", "anonymous", DIRECTOR, "open")
+    put(ledger, "ticket:1", "2026-11-05T12:00:00Z", "his", director("bob"), "open")
+    put(ledger, "ticket:1", "2026-11-05T13:00:00Z", "bot", BOT, "open")
+    assert texts(journal.page("ticket:1", actor="director")) == ["hers", "anonymous", "his"]
+    assert texts(journal.page("ticket:1", actor="director:alice")) == ["hers"]
+    assert [e.actor for e in Journal(ledger).of_each(["ticket:1"], actor=DIRECTOR)["ticket:1"]] == [alice, DIRECTOR, director("bob")]

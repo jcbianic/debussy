@@ -548,9 +548,9 @@ INTERFACE = {
         56,
     ),  # card 205 (T4a): + BoardConversation, conversations: the conversations with the steward and the recruits of every working board, each with its board, from the ledger alone, which the Instance's `conversations` composes with the Director's and the Instance Steward's for the Home's one read (no relief of a stage or a task steward, none for a post's board); card 205 (T2): + working: the boards that do work (no post's board, not the instance's own) with their pause and problem, from the ledger alone, which Card's `lines` reads for the Home's one call (`list` reads files and agents, so it cannot be polled); card 168 (T1): + own: the id of the instance's own board, the one whose file says self, which Upkeep names in a discussion and Card asks to find where a learning is born;  # card 127 (ticket 8): + BoardOffer, BoardPreview, offered, preview, pull: Board declares the kind `board` of the library (ADR 0093, D5): what a source offers, the screen of trust and the pull, which the gateway serves and the console (ticket 9) draws; card 116 (ticket 1): + NewIncident, incident: a session writes a snag of the frame in a board's journal (ADR 0065, D7); card 114 (ticket 1): + recruited: where each team lists an agent that holds no post there, from the ledger alone (Agent reads it, so it never asks Agent for its agents); card 87 (87b-1): + THREADS: what a thread a board gives its agents says, read by Agent for a session's label, which no brick above Agent may compose; + named: the names of the boards among the owners of assignments, read from the ledger alone, which Agent's port `places` asks and the console polls through `/assignments` (card 89); + team: the agents a delegation born under a board is bounded to, for Agent's port (card 42, ADR 0079); + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0079); - POSTE_INSTANCE: the transition of the posts' composed ids is over (card 58, PR 5c); + rekey (ADR 0076, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0076); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0079); + steward_name, post_of: the names of a steward's assignments, composed and cut by Board alone, so that its pass relieves a task steward as it does a stage steward, Card reading them from Board (card 80, T1); + relieve: a steward relieved now by the Director, whatever its threshold, which Card's relieve_steward asks of Board, the owner of the stewards' assignments (card 80, T4)
     "card": (
-        84,
+        85,
         78,
-    ),  # card 205 (T2): + BoardLines, lines (its line view, BoardLine, stays nested): every working board on one line (awaiting, running, queued, failed, delivered over 7 days), which the gateway's GET /cards/stats answers in one call for the Home, instead of a read per board; card 206 (T1): + request, NewRequest, Requested, SCHEMA_V23: a request for an evolution, a card of the instance's own board asked from a place that `cards.asked_from` keeps (ADR 0101); card 189 (T2): + Branch, branch: la tête et la base que la carte déclare par dépôt, une ligne `branch` de son journal (ADR 0099); card 182 (T3): + ServersView, servers, halt: the servers that live in the instance, each with its card (what the ceiling counts and the console lists when a launch is refused), and every server stopped when the gateway goes down (ADR 0097); card 182 (T1): + ServerView, serve, server, stop_server: the server of a card (ADR 0097): the Director launches, reads and stops a dev server on the card's worktree, for an artifact of the form `server`; the three verbs are the gateway's and the view is what it answers, the process being the Chantier's; card 168 (T2): + SCHEMA_V22, learn: an agent made to learn is a card of the instance's own board, born by Card (which names Agent's `learning_brief` and Board's `own`) and kept by `cards.learns` (ADR 0042, D8); card 171 (T2): + AgentWork, agent_work: what an agent does on a board (its cards, its sessions, those elsewhere), which the gateway serves on GET /boards/{id}/recruits/{agent}/work and the board's header reads (Board names no Card, so not Board's `served`); card 145: + entered: how many cards entered a state since an instant, which build.py hands to Board so that its pass relieves a stage steward after N cards (steward_relieve_after, ADR 0042 D5 amended); card 129, T3 (ADR 0094, D6): + quota_queued: how many cards wait in line for the closed quota, which build.py hands to the instance's attention; card 129, T2 (ADR 0094, D5): + aside: whether an owner is a card the Director put aside, which build.py hands to Agent so that Session does not re-arm a session of a card put aside after a quota cut; + stays, BoardStays: a board's stays state by state over 30 days, net and raw, read from its journals alone and on demand, which `stats` could not carry (it is polled) and no existing verb said (card 111, ADR 0078 D11); + search, FoundCards: the cards of every board by number, title or brief, one query of the ledger and no activity, for the console's mentions `#` and its palette, which `GET /cards?q=` could not serve at each keystroke (it reads each board's journal) (card 99); + SCHEMA_V21, attachment: the files a card is created with, kept in its media and served by name (card 94, ADR 0080); + named: the title of each card among the owners it is asked, for Agent's port `places`, which build.py hands (card 89); - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)  # card 187 (T3): + recipe, produce: a recipe is submitted by the CLI, which alone talks to the queue, then deposited by Card, which alone checks (its job, its tree, its commit)
+    ),  # card 222 (b): + SCHEMA_V24, cards.director: a card's Director, fixed at birth (ADR 0102), a migration having to be exported; card 205 (T2): + BoardLines, lines (its line view, BoardLine, stays nested): every working board on one line (awaiting, running, queued, failed, delivered over 7 days), which the gateway's GET /cards/stats answers in one call for the Home, instead of a read per board; card 206 (T1): + request, NewRequest, Requested, SCHEMA_V23: a request for an evolution, a card of the instance's own board asked from a place that `cards.asked_from` keeps (ADR 0101); card 189 (T2): + Branch, branch: la tête et la base que la carte déclare par dépôt, une ligne `branch` de son journal (ADR 0099); card 182 (T3): + ServersView, servers, halt: the servers that live in the instance, each with its card (what the ceiling counts and the console lists when a launch is refused), and every server stopped when the gateway goes down (ADR 0097); card 182 (T1): + ServerView, serve, server, stop_server: the server of a card (ADR 0097): the Director launches, reads and stops a dev server on the card's worktree, for an artifact of the form `server`; the three verbs are the gateway's and the view is what it answers, the process being the Chantier's; card 168 (T2): + SCHEMA_V22, learn: an agent made to learn is a card of the instance's own board, born by Card (which names Agent's `learning_brief` and Board's `own`) and kept by `cards.learns` (ADR 0042, D8); card 171 (T2): + AgentWork, agent_work: what an agent does on a board (its cards, its sessions, those elsewhere), which the gateway serves on GET /boards/{id}/recruits/{agent}/work and the board's header reads (Board names no Card, so not Board's `served`); card 145: + entered: how many cards entered a state since an instant, which build.py hands to Board so that its pass relieves a stage steward after N cards (steward_relieve_after, ADR 0042 D5 amended); card 129, T3 (ADR 0094, D6): + quota_queued: how many cards wait in line for the closed quota, which build.py hands to the instance's attention; card 129, T2 (ADR 0094, D5): + aside: whether an owner is a card the Director put aside, which build.py hands to Agent so that Session does not re-arm a session of a card put aside after a quota cut; + stays, BoardStays: a board's stays state by state over 30 days, net and raw, read from its journals alone and on demand, which `stats` could not carry (it is polled) and no existing verb said (card 111, ADR 0078 D11); + search, FoundCards: the cards of every board by number, title or brief, one query of the ledger and no activity, for the console's mentions `#` and its palette, which `GET /cards?q=` could not serve at each keystroke (it reads each board's journal) (card 99); + SCHEMA_V21, attachment: the files a card is created with, kept in its media and served by name (card 94, ADR 0080); + named: the title of each card among the owners it is asked, for Agent's port `places`, which build.py hands (card 89); - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)  # card 187 (T3): + recipe, produce: a recipe is submitted by the CLI, which alone talks to the queue, then deposited by Card, which alone checks (its job, its tree, its commit)
     "host": (
         10,
         3,
@@ -1062,6 +1062,161 @@ def test_the_clock_guard_bites():
         "a.py:2: a stamp read or written outside kernel/clock.py",
         "b.py:1: a stamp read or written outside kernel/clock.py",
     ]
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# THE DIRECTOR IS RECOGNISED BY ITS PREDICATE (ADR 0102, card 222). A Director is anonymous (`DIRECTOR`) or named (`director("alice")`,
+# key `director:alice`): an equality with `DIRECTOR` or `"director"` goes on being true for the first and silently false for the
+# second. `is_director` is the one way to ask. The guard reads the AST of the domain, the CLI and the gateway and refuses a comparison
+# against `DIRECTOR`, the word `"director"`, or a tuple, list or set that holds either, outside kernel/caller.py.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+def _names_the_director(node: ast.AST) -> bool:
+    if isinstance(node, ast.Name):
+        return node.id == "DIRECTOR"
+    if isinstance(node, ast.Constant):
+        return node.value == "director"
+    if isinstance(node, ast.Tuple | ast.List | ast.Set):
+        return any(_names_the_director(x) for x in node.elts)
+    return False
+
+
+def director_compared_in(source: str) -> list[int]:
+    """The lines of a Python `source` that compare something with the Director: `x == DIRECTOR`, `x.kind != "director"`, `x in ("director", …)`."""
+    return sorted(
+        n.lineno for n in walked(source) if isinstance(n, ast.Compare) and any(_names_the_director(x) for x in (n.left, *n.comparators))
+    )
+
+
+def test_the_director_is_compared_only_through_its_predicate():
+    found = {
+        str(p.relative_to(CORE)): lines
+        for root in (DOMAIN, CLI, GATEWAY)
+        for p in root.rglob("*.py")
+        if "tests" not in p.relative_to(root).parts
+        and p.name != "caller.py"
+        and (lines := director_compared_in(p.read_text(encoding="utf-8")))
+    }
+    assert not found, "the Director is compared, not asked (use `is_director`, ADR 0102): " + str(found)
+
+
+def test_the_director_guard_bites():
+    source = (
+        "a = who == DIRECTOR\n"
+        "b = caller.kind != 'director'\n"
+        "c = owner in ('director', 'external')\n"
+        "d = x.kind == 'session'\n"
+        "e = is_director(who)\n"
+        "f = k in {'engine', 'director'}\n"
+    )
+    assert director_compared_in(source) == [1, 2, 3, 6]
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# THE GATEWAY SIGNS WITH ITS CALLER (ADR 0102). A verb of a brick that takes a `caller` defaults to the anonymous Director (104 of them): a
+# route that forgets to hand it over signs "Directeur" in place of the login that opened the door, with no error. So the gateway, where
+# the caller enters, hands `who` (`director.Who`, read from the session) to every verb that takes one, and never names the anonymous
+# Director itself. The guard resolves each call rooted at `bricks()` (or at a name bound to one of its attributes) on the live bricks,
+# and reads the verb's signature.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+def _chain(node: ast.AST, aliases: dict[str, list[str]]) -> list[str] | None:
+    """The attributes from `bricks()` (or from a name bound to a chain of them) to `node`, or None when it does not start there."""
+    names: list[str] = []
+    while isinstance(node, ast.Attribute):
+        names.insert(0, node.attr)
+        node = node.value
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "bricks":
+        return names
+    if isinstance(node, ast.Name) and node.id in aliases:
+        return [*aliases[node.id], *names]
+    return None
+
+
+def verbs_without_who(source: str, debussy: object) -> list[int]:
+    """The lines of a gateway module's `source` that call a verb of the bricks taking a caller and do not pass it `who`."""
+    import inspect
+
+    found: list[int] = []
+    for fn in (n for n in walked(source) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)):
+        aliases: dict[str, list[str]] = {}
+        for n in ast.walk(fn):
+            if (
+                isinstance(n, ast.Assign)
+                and len(n.targets) == 1
+                and isinstance(n.targets[0], ast.Name)
+                and (chain := _chain(n.value, aliases)) is not None
+            ):
+                aliases[n.targets[0].id] = chain
+        for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)):
+            chain = _chain(call.func, aliases)
+            if not chain:
+                continue
+            target: Any = debussy
+            for attr in chain:
+                target = getattr(target, attr, None)
+            if not callable(target):
+                continue
+            params = [p for p in inspect.signature(target).parameters.values() if p.name == "caller" or "Caller" in str(p.annotation)]
+            for param in params:
+                names = list(inspect.signature(target).parameters)
+                given: ast.expr | None = next((k.value for k in call.keywords if k.arg == param.name), None)
+                if given is None and (at := names.index(param.name)) < len(call.args):
+                    given = call.args[at]
+                if not (isinstance(given, ast.Name) and given.id == "who"):
+                    found.append(call.lineno)
+    return sorted(set(found))
+
+
+def test_the_gateway_passes_its_caller_to_every_verb_that_takes_one(world):
+    found = {
+        p.name: lines
+        for p in GATEWAY.glob("*.py")
+        if p.name != "director.py" and (lines := verbs_without_who(p.read_text(encoding="utf-8"), world.debussy))
+    }
+    assert not found, "a route hands `who` (director.Who) to a verb that takes a caller, else it signs anonymously (ADR 0102): " + str(
+        found
+    )
+
+
+def test_the_gateway_caller_guard_bites(world):
+    source = (
+        "def a(id, who: Who):\n"
+        "    return bricks().cards.rename(id, 'T', who)\n"  # passed, by position
+        "def b(id, who: Who):\n"
+        "    return bricks().cards.rename(id, 'T', caller=who)\n"  # passed, by name
+        "def c(id):\n"
+        "    return bricks().cards.rename(id, 'T', DIRECTOR)\n"  # the anonymous one
+        "def d(id):\n"
+        "    return bricks().cards.rename(id, 'T')\n"  # forgotten
+        "def e(id, who: Who):\n"
+        "    cards = bricks().cards\n"
+        "    return cards.pause(id, 'x')\n"  # forgotten, through a name
+        "def f(id):\n"
+        "    return bricks().cards.get(id)\n"  # a read: takes no caller
+    )
+    assert verbs_without_who(source, world.debussy) == [6, 8, 11]
+
+
+def anonymous_director_in(source: str) -> list[int]:
+    """The lines of `source` that import or name `DIRECTOR`, the anonymous Director."""
+    return sorted(
+        n.lineno
+        for n in walked(source)
+        if (isinstance(n, ast.Name) and n.id == "DIRECTOR") or (isinstance(n, ast.alias) and n.name == "DIRECTOR")
+    )
+
+
+def test_the_gateway_names_no_anonymous_director():
+    found = {
+        p.name: lines for p in GATEWAY.glob("*.py") if p.name != "director.py" and (lines := anonymous_director_in(p.read_text("utf-8")))
+    }
+    assert not found, "the gateway signs with `who`, never with `DIRECTOR` (ADR 0102; the door, director.py, is where it enters): " + str(
+        found
+    )
+
+
+def test_the_anonymous_director_guard_bites():
+    assert anonymous_director_in("from debussy.kernel.caller import DIRECTOR\nx = f(DIRECTOR)\ny = f(who)\n") == [1, 2]
+    assert anonymous_director_in("from debussy.kernel.caller import director\nx = f(who)\n") == []
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════

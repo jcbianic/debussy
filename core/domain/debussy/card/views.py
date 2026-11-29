@@ -117,6 +117,7 @@ class CardView(View):
     learns_name: str = ""  # that agent's name, what a person reads (its id when it has none)
     asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request
     asked_from_name: str = ""  # that place's name, what a person reads (its key when it is gone)
+    director: str = ""  # the login of the card's Director (ADR 0102); empty: a shared card
 
     @classmethod
     def of(
@@ -151,6 +152,7 @@ class CardView(View):
             learns_name=(agents or {}).get(c.learns) or c.learns,
             asked_from=c.asked_from,
             asked_from_name=(asked or {}).get(c.asked_from) or c.asked_from,
+            director=c.director,
         )
 
 
@@ -419,6 +421,9 @@ class Decide(BaseModel):
     decision: str = Field(min_length=1)
     option: str = Field(min_length=1)
     note: str = ""
+    seen: int = Field(
+        ge=1
+    )  # the place of the last line of the card's journal the Director read (`CardDetail.seen`): a line that changed the gate since refuses it, STALE (ADR 0102)
     ask: Ask | None = None  # what the Director asks for the next step, written with the decision, or neither (the Director alone)
     files: list[Attachment] = []  # kept by the card, named by the decision's line and told with its note (ADR 0080)
 
@@ -869,6 +874,8 @@ class CardDetail(View):
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
     measure: list[MeasureRow] = []  # its last measure's eight metrics, always all there (ADR 0070); every reading None before a first one
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
+    seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
+    gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
 
 
 class DiffRow(View):

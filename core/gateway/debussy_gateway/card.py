@@ -126,8 +126,8 @@ from debussy.card import (
     Write,
     Written,
 )
-from debussy.kernel.caller import DIRECTOR
 from debussy.session import Attachment, Told, Tree
+from debussy_gateway.director import Who
 
 # A deposited file is shown, never run: opened on its own, an HTML or SVG a session wrote runs no script in the console's origin,
 # where the Director's cookie is sent.
@@ -200,8 +200,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         )
 
     @r.get("/stats", response_model=BoardLines)  # before `/{id}`
-    def card_lines() -> BoardLines:
-        return bricks().cards.lines()
+    def card_lines(who: Who) -> BoardLines:
+        return bricks().cards.lines(who)
 
     @r.get("/search", response_model=FoundCards)  # before `/{id}`
     def search_cards(q: str = "", limit: int = Query(8, ge=1, le=50)) -> FoundCards:
@@ -212,28 +212,28 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.servers()
 
     @r.post("", response_model=CardView, status_code=201)
-    def create_card(body: NewCard) -> CardView:
-        return bricks().cards.create(body, DIRECTOR)
+    def create_card(body: NewCard, who: Who) -> CardView:
+        return bricks().cards.create(body, who)
 
     @r.post("/requests", response_model=Requested, status_code=201)
-    def request_card(body: NewRequest) -> Requested:
-        return bricks().cards.request(body, DIRECTOR)
+    def request_card(body: NewRequest, who: Who) -> Requested:
+        return bricks().cards.request(body, who)
 
     @r.post("/arm", response_model=CardView, status_code=201)
-    def arm_card(body: Arm) -> CardView:
-        return bricks().cards.arm(body, DIRECTOR)
+    def arm_card(body: Arm, who: Who) -> CardView:
+        return bricks().cards.arm(body, who)
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
     def cards_on_board(board: str, query: str = "", agent: str = "") -> CardsOnBoard:
         return bricks().cards.on_board(board, query, agent=agent)
 
     @r.get("/counts", response_model=CardCounts)
-    def card_counts() -> CardCounts:
-        return bricks().cards.counts()
+    def card_counts(who: Who) -> CardCounts:
+        return bricks().cards.counts(who)
 
     @r.get("/awaiting", response_model=AwaitingCards)
-    def awaiting_cards(board: str = "") -> AwaitingCards:
-        return bricks().cards.awaiting(board)
+    def awaiting_cards(who: Who, board: str = "") -> AwaitingCards:
+        return bricks().cards.awaiting(board, who)
 
     @r.get("/board/{board}/stats", response_model=BoardStats)
     def board_stats(board: str) -> BoardStats:
@@ -276,8 +276,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.recap_of(id)
 
     @r.post("/{id}/prune", response_model=Pruned)
-    def card_prune(id: str) -> Pruned:
-        return bricks().cards.prune(id, DIRECTOR)
+    def card_prune(id: str, who: Who) -> Pruned:
+        return bricks().cards.prune(id, who)
 
     @r.get("/{id}/cost", response_model=CardCost)
     def card_cost(id: str) -> CardCost:
@@ -296,66 +296,66 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.tree(id)
 
     @r.post("/{id}/title", response_model=CardView)
-    def rename_card(id: str, body: Title) -> CardView:
-        return bricks().cards.rename(id, body.title, DIRECTOR)
+    def rename_card(id: str, body: Title, who: Who) -> CardView:
+        return bricks().cards.rename(id, body.title, who)
 
     @r.post("/{id}/type", response_model=CardView)
-    def set_card_type(id: str, body: To) -> CardView:
-        return bricks().cards.set_type(id, body.to, DIRECTOR)
+    def set_card_type(id: str, body: To, who: Who) -> CardView:
+        return bricks().cards.set_type(id, body.to, who)
 
     @r.post("/{id}/archive", response_model=CardView)
-    def archive_card(id: str, body: CardWhy | None = None) -> CardView:
-        return bricks().cards.archive(id, DIRECTOR, body.reason if body else "")
+    def archive_card(id: str, who: Who, body: CardWhy | None = None) -> CardView:
+        return bricks().cards.archive(id, who, body.reason if body else "")
 
     @r.post("/{id}/pause", response_model=CardView)
-    def pause_card(id: str, body: CardWhy | None = None) -> CardView:
-        return bricks().cards.pause(id, DIRECTOR, body.reason if body else "")
+    def pause_card(id: str, who: Who, body: CardWhy | None = None) -> CardView:
+        return bricks().cards.pause(id, who, body.reason if body else "")
 
     @r.get("/{id}/servers/{type}", response_model=ServerView)
     def card_server(id: str, type: str) -> ServerView:
         return bricks().cards.server(id, type)
 
     @r.post("/{id}/servers/{type}", response_model=ServerView)
-    def serve_card(id: str, type: str) -> ServerView:
-        return bricks().cards.serve(id, type, DIRECTOR)
+    def serve_card(id: str, type: str, who: Who) -> ServerView:
+        return bricks().cards.serve(id, type, who)
 
     @r.delete("/{id}/servers/{type}", response_model=ServerView)
-    def stop_card_server(id: str, type: str) -> ServerView:
-        return bricks().cards.stop_server(id, type, DIRECTOR)
+    def stop_card_server(id: str, type: str, who: Who) -> ServerView:
+        return bricks().cards.stop_server(id, type, who)
 
     @r.post("/{id}/relieve", response_model=Told)
-    def relieve_card(id: str, body: CardWhy | None = None) -> Told:
-        return bricks().cards.relieve(id, body.reason if body else "", DIRECTOR)
+    def relieve_card(id: str, who: Who, body: CardWhy | None = None) -> Told:
+        return bricks().cards.relieve(id, body.reason if body else "", who)
 
     @r.post("/{id}/resume", response_model=CardView)
-    def resume_card(id: str) -> CardView:
-        return bricks().cards.resume(id, DIRECTOR)
+    def resume_card(id: str, who: Who) -> CardView:
+        return bricks().cards.resume(id, who)
 
     @r.post("/{id}/unarchive", response_model=CardView)
-    def unarchive_card(id: str, body: CardWhy | None = None) -> CardView:
-        return bricks().cards.unarchive(id, DIRECTOR, body.reason if body else "")
+    def unarchive_card(id: str, who: Who, body: CardWhy | None = None) -> CardView:
+        return bricks().cards.unarchive(id, who, body.reason if body else "")
 
     @r.post("/{id}/decisions", response_model=Decided)
-    def decide_card(id: str, body: Decide) -> Decided:
-        return bricks().cards.decide(id, body, DIRECTOR)
+    def decide_card(id: str, body: Decide, who: Who) -> Decided:
+        return bricks().cards.decide(id, body, who)
 
     @r.post("/{id}/demand", response_model=Written)
-    def demand_card(id: str, body: Ask) -> Written:
-        return bricks().cards.demand(id, body, DIRECTOR)
+    def demand_card(id: str, body: Ask, who: Who) -> Written:
+        return bricks().cards.demand(id, body, who)
 
     @r.post("/{id}/answers", response_model=Answered)
-    def answer_card(id: str, body: Answer | list[Answer] | Answers) -> Answered:
+    def answer_card(id: str, body: Answer | list[Answer] | Answers, who: Who) -> Answered:
         if isinstance(body, Answers):
-            return bricks().cards.answer(id, body.answers, DIRECTOR, body.closing, body.files)
-        return bricks().cards.answer(id, body, DIRECTOR)
+            return bricks().cards.answer(id, body.answers, who, body.closing, body.files)
+        return bricks().cards.answer(id, body, who)
 
     @r.post("/{id}/comments", response_model=Commented)
-    def comment_card(id: str, body: Comment | list[Comment]) -> Commented:
-        return bricks().cards.comment(id, body, DIRECTOR)
+    def comment_card(id: str, body: Comment | list[Comment], who: Who) -> Commented:
+        return bricks().cards.comment(id, body, who)
 
     @r.post("/{id}/review", response_model=Reviewed)
-    def review_card(id: str, body: ReviewComment | list[ReviewComment]) -> Reviewed:
-        return bricks().cards.review(id, body, DIRECTOR)
+    def review_card(id: str, body: ReviewComment | list[ReviewComment], who: Who) -> Reviewed:
+        return bricks().cards.review(id, body, who)
 
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:
@@ -377,24 +377,24 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.links(id, fresh)
 
     @r.post("/{id}/journal", response_model=Written)
-    def write_card_journal(id: str, body: Write) -> Written:
-        return bricks().cards.write(id, body, DIRECTOR)
+    def write_card_journal(id: str, body: Write, who: Who) -> Written:
+        return bricks().cards.write(id, body, who)
 
     @r.post("/{id}/handler", response_model=Told)
-    def tell_card_handler(id: str, body: CardSay) -> Told:
-        return bricks().cards.tell(id, body.text, DIRECTOR, body.files)
+    def tell_card_handler(id: str, body: CardSay, who: Who) -> Told:
+        return bricks().cards.tell(id, body.text, who, body.files)
 
     @r.post("/{id}/journal/{line}/retell", response_model=Told)
-    def retell_card_answer(id: str, line: int, body: CardSay = CardSay()) -> Told:  # noqa: B008
-        return bricks().cards.tell(id, body.text, DIRECTOR, body.files, line)
+    def retell_card_answer(id: str, line: int, who: Who, body: CardSay = CardSay()) -> Told:  # noqa: B008
+        return bricks().cards.tell(id, body.text, who, body.files, line)
 
     @r.post("/{id}/agents/{agent}/conversations", response_model=Told, status_code=201)
-    def talk_about_card(id: str, agent: str, body: CardTalk) -> Told:
-        return bricks().cards.converse(id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
+    def talk_about_card(id: str, agent: str, body: CardTalk, who: Who) -> Told:
+        return bricks().cards.converse(id, agent, body.text, who, conversation=body.conversation, new=body.new, files=body.files)
 
     @r.post("/{id}/relaunch", response_model=Told)
-    def relaunch_card(id: str) -> Told:
-        return bricks().cards.relaunch(id, DIRECTOR)
+    def relaunch_card(id: str, who: Who) -> Told:
+        return bricks().cards.relaunch(id, who)
 
     return r
 
@@ -404,9 +404,9 @@ def learning_router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(tags=["cards"])
 
     @r.post("/agents/{id}/learn", response_model=CardView, status_code=201)
-    def learn(id: str, body: Learning) -> CardView:
+    def learn(id: str, body: Learning, who: Who) -> CardView:
         """A card of the instance's own board, born to make the agent learn from the assignments the body chooses: 404 an unknown agent;
         409 nothing to read, no own board (NO_SELF_BOARD) or one of this agent's learning still open (LEARNING)."""
-        return bricks().cards.learn(id, body, DIRECTOR)
+        return bricks().cards.learn(id, body, who)
 
     return r
