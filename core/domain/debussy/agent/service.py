@@ -782,7 +782,7 @@ class Assignments:
     def answers(self, agents: Iterable[str], skills: Iterable[str] = ()) -> Answers:
         """What the instance has of the words `agents` and the skills `skills` (read only, nothing written): each agent by the rule of
         its word (`here`, `generic`, `to_pull`, `two`, `unknown`), each skill by `Library.needs` (those asked, and those an agent to pull
-        brings, with the sources it says to plug), and the face of each agent to pull. One rule for a board's screen and an agent's."""
+        brings, with the sources it says to plug), and the face of each agent to pull. One rule for the screen of a brick above and an agent's."""
         found = [self._agent_answer(w) for w in dict.fromkeys(agents)]
         pulled = [a.grants for a in found if a.grants is not None]
         need: dict[str, SkillNeed] = {}
@@ -808,7 +808,7 @@ class Assignments:
                 word=word,
                 state="unknown",
                 why=f"aucune source branchée n'offre l'agent {word!r}, et ce n'est ni un agent de l'instance ni le mot d'un template du "
-                "paquet : un template de board désigne son équipe par des mots, jamais par l'id d'une autre instance",
+                "paquet : un template désigne son équipe par des mots, jamais par l'id d'une autre instance",
             )
         try:
             grants = templates.preview(word, source)

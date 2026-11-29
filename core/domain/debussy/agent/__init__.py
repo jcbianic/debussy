@@ -46,7 +46,7 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # Steward), the skills it `install`s and `uninstall`s, the `persona` that plays it (one line of `cast.toml`);
                                   # read back in `agent("lead")` (`AgentSettings`: each value and where it comes from)
     assignments.answers(["lead"], skills=["tdd"])   # what the instance has of these words, read only (`Answers`): each agent `here`, `generic`, `to_pull`, `two` or
-                                  # `unknown`, each skill by `Library.needs`, the face of each agent to pull: one rule for a board's screen and an agent's
+                                  # `unknown`, each skill by `Library.needs`, the face of each agent to pull: one rule for the screen of a brick above and an agent's
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
                                   where an agent already comes from it), .diff(id), .cited() (each `Citation` with `wrong`: why the CLI lacks the command, read
