@@ -8,7 +8,7 @@ const skills = useLibrary(bar.changed);
 const mine = <T extends { name: string; source: string }>(list: T[]) => list.filter((i) => updateMatch(i, bar.filter.value));
 const moved = computed(() => skills.catalogue.value && skills.avatars.value && skills.personas.value
   ? { skills: mine(skillUpdates(skills.catalogue.value)), avatars: mine(avatarUpdates(skills.avatars.value)), personas: mine(personaUpdates(skills.personas.value)) } : null);
-const upgradeLabel = computed(() => t(bar.filtered.value ? "agent.libraryPage.upgradeThese" : "agent.libraryPage.upgradeAll", { n: moved.value?.skills.length ?? 0 }));
+const upgradeLabel = computed(() => (bar.filtered.value ? t("agent.libraryPage.upgradeThese", { n: moved.value?.skills.length ?? 0 }) : t("agent.libraryPage.upgradeAll", { n: moved.value?.skills.length ?? 0 })));
 useHead({ title: () => t("agent.libraryPage.viewUpdates") });
 </script>
 
