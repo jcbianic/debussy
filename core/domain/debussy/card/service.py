@@ -1244,16 +1244,19 @@ class Cards:
             )
         if j.gate(journal) > line.seen:
             raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)), line.seen)
-        ok = self._cycle_for(c.board).cards.allow(self._facts(c, journal, held), line.decision, line.option, line.note)
+        rules = self._cycle_for(c.board).cards
+        ok = rules.allow(self._facts(c, journal, held), line.decision, line.option, line.note)
+        ahead = rules.gates(self._facts(c, journal, held))
         note = line.note.strip()
         names = pen.keep(line.files)
         choice = Choice(ok.decision, ok.option, note, ok.green)
         e = pen.put(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, line.seen, names))
         asked = self._ask(c, line.ask, caller, pen.put) if line.ask is not None else None
         taken = j.taken(e, self._names([caller]))
+        opened = rules.gates(self._facts(c, *self._journal(c.id)))
         return _Penned(
             lambda told, why: Decided(taken=taken, told=told, why=why),
-            self._with_paths(c, ln.decision_told(taken.text, ok.green, note, asked.text if asked else ""), names),
+            self._with_paths(c, ln.decision_told(taken.text, ok.green, note, asked.text if asked else "", ahead, opened), names),
             then=lambda: self._worksite.stop(str(c.id), why="verdict"),
         )
 
