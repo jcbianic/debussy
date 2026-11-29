@@ -1006,7 +1006,7 @@ def decide(
     option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
     note: Annotated[str, typer.Option("--note", help="A note, for the handler (some options ask for one).")] = "",
     seen: Annotated[
-        int, typer.Option("--seen", help="The `seen` of `card show` when you read the card: refused (3) if a line changed its barrier since.")
+        int, typer.Option("--seen", help="The `seen` of `card show` when you read the card: refused (3) if a line changed its gate since.")
     ] = 0,
     ask: AskTypes = None,
     to: AskFor = "",
