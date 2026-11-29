@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from debussy.card import Branch, Change, NewCard, ReviewComment, Split, SubCard
-from debussy.card.branches import wanted
 from debussy.git import Pull
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -387,33 +386,53 @@ def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_d
     assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")
 
 
-# T3 of card 231: a sub-card's base is the head its parent card declared (ADR 0102), the pure rule first.
+# T3 of card 231: a sub-card's base is the head its parent card declared (ADR 0103), read through the diff's sources.
 
 
-def test_a_sub_card_s_base_is_its_parent_card_s_declared_head_when_it_declares_none_and_has_no_pull():
-    [w] = wanted(7, [("", True, "/r")], {}, {}, {"": ("card-3", "next")})
-    assert (w.base.name, w.base_from) == ("card-3", "parent")
-    assert (w.head.name, w.head_from) == ("card-7", "default")  # the sub-card's own head never follows its parent card's
+def cut(w, board=BOARD, repository="", cloned=()):
+    """A parent card that declared `card-3` (in `repository`, the default one when empty), cut into two sub-cards: the first one's number."""
+    w.define("act", board)
+    for r in cloned:
+        w.clone("act", repository=r)
+    m = str(w.cards.create(NewCard(title="Mère", board="act")).id)
+    if repository != "-":
+        w.cards.branch(m, Branch(head="card-3", base="next", repository=repository))
+    [a, _] = w.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    return str(a.id)
 
 
-def test_its_own_declaration_and_its_pull_request_win_over_its_parent_card():
-    parent = {"": ("card-3", "next")}
-    [w] = wanted(7, [("", True, "/r")], {"": ("fix", "mine")}, {}, parent)
-    assert (w.base.name, w.base_from) == ("mine", "declared")
-    pulls = {"": ("u", Pull("open", "t", "fix", "epic"))}
-    [w] = wanted(7, [("", True, "/r")], {}, pulls, parent)
-    assert (w.base.name, w.base_from) == ("epic", "pull")
+def bases(w, c):
+    return [(s.repository, s.source, s.base) for s in w.cards.diff(c).sources]
 
 
-def test_the_parent_card_s_head_is_taken_repository_by_repository():
-    ws = wanted(7, [("app", True, "/a"), ("api", False, "/b")], {}, {}, {"api": ("card-3", "")})
-    assert [(w.base.name, w.base_from) for w in ws] == [("", "default"), ("card-3", "parent")]
+def test_a_sub_card_s_base_is_its_parent_card_s_declared_head_when_it_declares_none_and_has_no_pull(world):
+    a = cut(world)
+    [s] = world.cards.diff(a).sources
+    assert (s.source, s.base) == ("parent", "card-3")
+    assert s.head == f"card-{a}"  # the sub-card's own head never follows its parent card's
 
 
-def test_a_parent_card_that_declares_no_head_changes_nothing_for_its_sub_cards():
-    clones = [("", True, "/r")]
-    assert wanted(7, clones, {}, {}, {}) == wanted(7, clones, {}, {}, None) == wanted(7, clones)
-    assert wanted(7, clones, {}, {}, {"": ("", "next")}) == wanted(7, clones)  # a base without a head is no branch to start from
+def test_its_own_declaration_and_its_pull_request_win_over_its_parent_card(world):
+    a = cut(world)
+    world.cards.branch(a, Branch(head="fix", base="mine"))
+    assert bases(world, a) == [("app", "declared", "mine")]
+    world.cards.branch(a, Branch(head="fix"))  # the base left to the pull request, which wins over the parent card
+    deposit(world, a, PR)
+    world.on_pulls[PR] = Pull("open", "t", "fix", "epic")
+    [s] = world.cards.diff(a).sources
+    assert (s.base, s.pull) == ("epic", 5) and s.source == "declared"
+
+
+def test_the_parent_card_s_head_is_taken_repository_by_repository(world):
+    for r in ("acme/app", "acme/api"):
+        world.remote(r)
+    a = cut(world, APP_API, "api", cloned=("app", "api"))
+    assert bases(world, a) == [("app", "default", "origin/HEAD"), ("api", "parent", "card-3")]
+
+
+def test_a_parent_card_that_declares_no_head_changes_nothing_for_its_sub_cards(world):
+    a = cut(world, repository="-")
+    assert bases(world, a) == [("app", "default", "origin/HEAD")]
 
 
 def halved(w, head="epic", base=""):

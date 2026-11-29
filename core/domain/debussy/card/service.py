@@ -1150,7 +1150,7 @@ class Cards:
             for repo, _, _ in clones
             if (url := tied.get(repo))
         }
-        lent: dict[str, tuple[str, str]] = {}  # what the parent card declared, read in her journal: GitHub is not asked (ADR 0102)
+        lent: dict[str, tuple[str, str]] = {}  # what the parent card declared, read in her journal: GitHub is not asked (ADR 0103)
         if c.parent:
             with self._lock:  # `_branch` runs with the lock released
                 lent = j.declared(self._journals.of(d.owner(c.parent)))
