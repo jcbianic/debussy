@@ -1013,3 +1013,19 @@ def test_a_message_of_a_named_director_is_the_one_party_the_director_is(world, c
     got = world.cards.relations(str(card))
     assert [p.name for p in got.parties if p.kind == "director"] == ["Directeur"]
     assert got.exchanges and got.exchanges[0].a_name == "Directeur"
+
+
+def test_a_message_between_a_parent_card_and_its_sub_card_is_not_lateral():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    boss = replace(boss, sent=[sent(1, "t1", "s-kid", "card-3")])
+    kid = member("assignment:2", "dev", owner="assignment:1", sent=[sent(2, "t2", "s-mother", "card-9")])
+    got = rel.relations(1, "a", "b", True, [boss, kid], kin={"s-kid", "s-mother"})
+    assert {m.id: m.lateral for m in got.messages} == {"m1": False, "m2": False}
+    assert {e.lateral for e in got.exchanges} == {0}
+
+
+def test_a_message_to_any_other_card_stays_lateral():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    boss = replace(boss, sent=[sent(1, "t1", "s-kid", "card-3"), sent(2, "t2", "s-far", "card-7")])
+    got = rel.relations(1, "a", "b", True, [boss], kin={"s-kid"})
+    assert {m.id: m.lateral for m in got.messages} == {"m1": False, "m2": True}
