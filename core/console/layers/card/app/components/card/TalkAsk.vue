@@ -4,12 +4,12 @@
 // answered, the accent is out and the answer is shown under it. A questionnaire (`ask.questionnaire`) is its steps, in the `inline` look (the thread's field writes
 // the free text of « Autre… »); the drafts and the contexts are the page's (`v-model:drafts`, those of this deposit, `v-model:contexts`). A line the Director may not answer says who does. Presenter: the asks and
 // the target are `cardTalkAsks` and `cardTalkTarget`'s.
-import type { CardTalkAsk } from "../../utils/cardTalk";
+import type { CardTalkAsk as Ask } from "../../utils/cardTalk";
 import type { CardAnswerDraft, CardQuestion } from "../../utils/cards";
 
 const { t } = useI18n();
 const { lasting } = useFormat();
-const props = defineProps<{ ask: CardTalkAsk; target: boolean; now: number; busy?: boolean; failure?: string }>();
+const props = defineProps<{ ask: Ask; target: boolean; now: number; busy?: boolean; failure?: string }>();
 const emit = defineEmits<{ pick: [id: number]; send: [artifact: number, answers: { question: string; option: string; note: string }[], closing: string, files: File[]]; other: [artifact: number, question: CardQuestion] }>();
 const drafts = defineModel<Record<string, CardAnswerDraft>>("drafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });

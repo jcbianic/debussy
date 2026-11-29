@@ -6,9 +6,9 @@ import { cardTalkAsks } from "../../utils/cardTalk.ts";
 import TalkAsk from "./TalkAsk.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
-const [pending, session] = cardTalkAsks({ waiting: [WAITING, ADVICE], journal: [] }, null);
+const [pending, session] = cardTalkAsks({ waiting: [WAITING, ADVICE], journal: [], groups: [] }, null);
 const done = cardTalkAsks({
-  waiting: [],
+  waiting: [], groups: [],
   journal: [
     journalLine(14, { at: "2026-11-09T10:05:00Z", kind: "question", label: "Question au Directeur", text: "Une page ou deux ?" }),
     journalLine(17, { at: "2026-11-09T10:09:00Z", actor: "director", actor_name: "Directeur", kind: "answer", label: "Réponse du Directeur", text: "Une seule.", to: 14 }),
