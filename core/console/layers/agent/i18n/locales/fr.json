@@ -552,7 +552,7 @@
       "own": "De l'instance",
       "offered": "À tirer",
       "moved": "a changé dans sa source",
-      "personality": "Personnalité",
+      "noPersonality": "Pas de personnalité écrite.",
       "none": "Aucune persona : branchez une source qui en offre."
     },
     "connector": {
