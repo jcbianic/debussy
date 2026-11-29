@@ -25,7 +25,7 @@ test("a modified tree is refused, and so is a card with nothing to compare to it
 test("the walks are the demo walks the card adds, changes or renames; none is refused, saying the rule", () => {
   const walks = plan().steps.find((s) => s.label === "after").argv.slice(2);
   assert.deepEqual(walks, ["e2e/demo/captures.demo.mjs"]);   // not the page, not a helper that is no walk
-  assert.throws(() => plan({ changed: ["core/console/app/pages/index.vue"] }), /e2e\/demo\/\*\.demo\.mjs/);
+  assert.throws(() => plan({ changed: ["core/console/app/pages/index.vue"] }), /e2e\/demo\/<name>\.demo\.mjs/);
 });
 
 test("the manifest opens on the commit HEAD was at the start", () => {
