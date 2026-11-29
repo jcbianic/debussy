@@ -266,7 +266,13 @@ watch([zoneOn, shown, version, against, side], settleZone);
         <figure v-for="s in panes" :key="s.id" class="card-shot" :data-side="s.tone" :data-missing="!s.shot || undefined" :data-test="`card-shot-${s.id}`">
           <figcaption class="card-shot__band" :data-test="`card-band-${s.id}`">
             <b>{{ s.label }}</b>
-            <code v-if="s.shot">{{ s.shot.ref }}</code>
+            <template v-if="s.shot">
+              <code>{{ s.shot.ref }}</code>
+              <span class="card-shot__origin" data-test="card-origin">
+                <CardArtifactRecipe v-if="s.shot.recipe" :recipe-label="s.shot.recipe_label" :job="s.shot.job" :commit="s.shot.commit" />
+                <template v-else>{{ t("card.captures.byHand") }}</template>
+              </span>
+            </template>
             <span v-else>{{ t("card.captures.missing") }}</span>
           </figcaption>
           <div v-if="shown === 'side' || shown === 'commits'" class="card-shot__stage">

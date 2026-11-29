@@ -266,6 +266,48 @@ test("between commits is offered only when there are two versions", async () => 
   assert.ok(button(findAll, "Entre commits") === null);
 });
 
+/** The first config's two sides of the first version, made by the recipe `demo` (jobs 412 and 413), the others deposited by hand. */
+const MADE = { recipe: "demo", recipe_label: "Parcours de démo, avant et après" };
+function madeBy(shelf: CardShelf, version: number, job: number): CardShelf {
+  return { ...shelf, versions: shelf.versions.map((v) => v.n !== version ? v : { ...v, proofs: v.proofs.map((p, i) => i !== 0 ? p : {
+    ...p, before: { ...p.before!, ...MADE, job, commit: "abcdef0123456789" }, after: { ...p.after!, ...MADE, job, commit: "abcdef0123456789" },
+  }) }) };
+}
+const origin = (find: (s: string) => Element | null, side: string) => find(`[data-test=card-band-${side}] [data-test=card-origin]`)?.textContent!.replace(/\s+/g, " ").trim();
+
+test("each side's band says the recipe, the job and the commit it was made by, the job a link to the queue", async () => {
+  const { find } = await mount(Captures, { ...props, shelf: madeBy(CAPTURES, 1, 412) });
+  for (const side of ["before", "after"]) {
+    assert.equal(origin(find, side), "par la recette Parcours de démo, avant et après · job #412 · abcdef0");
+    assert.equal(find(`[data-test=card-band-${side}] [data-test=artifact-recipe-job]`)!.getAttribute("href"), "/observability/queue?job=412");
+  }
+});
+
+test("a side deposited by hand says so on its band, with no recipe", async () => {
+  const { find } = await mount(Captures, props);
+  for (const side of ["before", "after"]) {
+    assert.equal(origin(find, side), "déposée à la main");
+    assert.equal(find(`[data-test=card-band-${side}] [data-test=artifact-recipe]`), null);
+  }
+});
+
+test("between commits, each pane says the origin of its own version's capture", async () => {
+  const { find, findAll } = await mount(Captures, { ...props, shelf: madeBy(CAPTURES_AT_COMMITS, 2, 413) });
+  click(button(findAll, "Entre commits"));
+  await Promise.resolve();
+  assert.equal(origin(find, "before"), "déposée à la main", "version 1 was deposited by hand");
+  assert.equal(origin(find, "after"), "par la recette Parcours de démo, avant et après · job #413 · abcdef0");
+});
+
+test("a missing side says it is missing, and no origin", async () => {
+  const { find, findAll } = await mount(Captures, props);
+  click(findAll(".card-config")[1]!);
+  await Promise.resolve();
+  assert.match(find("[data-test=card-band-before]")!.textContent!, /manque/);
+  assert.equal(origin(find, "before"), undefined);
+  assert.equal(origin(find, "after"), "déposée à la main");
+});
+
 const RECT = { left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON() {} };
 const pointer = (el: Element, type: string, init: Record<string, unknown>) => {
   const e = new MouseEvent(type, { bubbles: true, ...init });
