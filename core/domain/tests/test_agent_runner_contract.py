@@ -31,7 +31,7 @@ out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_i
 out({"type": "assistant", "message": {"content": [], "usage": {"input_tokens": 1000}}})
 out({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": 0.2, "resetsAt": 1794236400, "status": "allowed"}}}})
 out({"type": "assistant", "message": {"content": [{"type": "text", "text": "je travaille"}]}})
-gate = os.path.join(os.environ["GATES"], os.environ["DEBUSSY_RUN_ID"])
+gate = os.path.join(os.environ["GATES"], os.environ["DEBUSSY_TOKEN"])
 while not os.path.exists(gate):
     time.sleep(0.02)
 out({"type": "result", "result": open(gate).read(), "total_cost_usd": 0.01, "num_turns": 1, "is_error": False, "modelUsage": {"m": {"contextWindow": 200000}}})
@@ -122,7 +122,7 @@ def adapter(request, tmp_path, monkeypatch):
 
 
 def launch(run: str, session: str = "s-1") -> Launch:
-    return Launch(session=session, run=run, told=(("bonjour", ()),), cwd=PlaceKey(""), model="sonnet")
+    return Launch(session=session, run=run, told=(("bonjour", ()),), cwd=PlaceKey(""), model="sonnet", token=run)
 
 
 def test_a_ready_harness_says_nothing(adapter):

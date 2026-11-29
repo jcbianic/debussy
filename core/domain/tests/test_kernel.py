@@ -15,7 +15,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.clock import instant, now, seconds, shifted, stamp
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
-from debussy.kernel.settings import checkout
+from debussy.kernel.settings import Settings, checkout
 from debussy.kernel.sqlite import Ledger, _statements
 from debussy.kernel.text import TITLE_MAX, opening_title
 
@@ -601,3 +601,35 @@ def test_a_ledger_with_a_dev_mode_row_migrates_and_loses_the_table(tmp_path):
     migrated = Ledger(path, schema.MIGRATIONS, migrate=True)
     assert migrated.version == migrated.latest
     assert migrated.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'instance_mode'").fetchone() is None
+
+
+def _clone(tmp_path):
+    clone = tmp_path / "acme"
+    (clone / "src").mkdir(parents=True)
+    (clone / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    return clone
+
+
+def test_in_the_work_debussy_finds_no_runtime(tmp_path):
+    """ADR 0075 (amended): a run's token, a working folder inside a clone of the instance and no runtime named: the clone's Debussy
+    does not find the instance's state by the folder; one that is told its runtime passes, and so does one with no token."""
+    clone = _clone(tmp_path)
+    with pytest.raises(DomainError) as e:
+        Settings.from_env({"DEBUSSY_TOKEN": "t"}, cwd=clone / "src")
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "IN_THE_WORK")
+    assert "DEBUSSY_RUNTIME" in e.value.why and "travail" in e.value.why
+    named = Settings.from_env({"DEBUSSY_TOKEN": "t", "DEBUSSY_RUNTIME": str(tmp_path / "st")}, cwd=clone / "src")
+    assert named.runtime == tmp_path / "st"
+    # a named instance with no named runtime is the same hole: it would resolve the real ledger by the instance's id
+    with pytest.raises(DomainError) as e:
+        Settings.from_env({"DEBUSSY_TOKEN": "t", "DEBUSSY_INSTANCE": str(clone)}, cwd=tmp_path)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "IN_THE_WORK")
+    assert Settings.from_env({}, cwd=clone / "src").instance is not None  # outside a run, nothing changes
+
+
+def test_in_the_work_a_checkout_keeps_its_own_runtime(tmp_path):
+    """ADR 0075 (amended): a folder with no instance above it (a checkout of Debussy, a worktree) keeps the runtime of its own."""
+    bare = tmp_path / "wt"
+    bare.mkdir()
+    s = Settings.from_env({"DEBUSSY_TOKEN": "t", "DEBUSSY_HOME": str(bare)}, cwd=bare)
+    assert s.instance is None and s.runtime == bare / "runtime"

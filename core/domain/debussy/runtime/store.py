@@ -2,13 +2,11 @@
 card 190): its table `instance_mode` stays in SCHEMA_V1 and is dropped by SCHEMA_V3. It writes only its own table; `Runtime` holds
 the ledger's lock around it.
 
-    store.set_engine(engine)      the Debussy that serves this ledger: its root, version, commit and the time it said so (SCHEMA_V2)
-    read_engine(path)             the same, read as a plain file, None when the file, the table or the row is not there"""
+    store.set_engine(engine)      the Debussy that serves this ledger: its root, version, commit and the time it said so (SCHEMA_V2)"""
 
 from __future__ import annotations
 
-import sqlite3
-from contextlib import AbstractContextManager, closing
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import NamedTuple
 
@@ -54,15 +52,3 @@ class RuntimeStore:
             "INSERT OR REPLACE INTO debussy_engine (id, root, version, commit_id, at) VALUES (1, ?, ?, ?, ?)",
             (str(engine.root), engine.version, engine.commit, engine.at),
         )
-
-
-def read_engine(path: Path) -> Engine | None:
-    """The engine the ledger at `path` names, read as a plain file (read-only, no migration); None when there is none to compare."""
-    if not path.is_file():
-        return None
-    try:
-        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as db:
-            r = db.execute("SELECT root, version, commit_id, at FROM debussy_engine WHERE id = 1").fetchone()
-    except sqlite3.Error:
-        return None
-    return Engine(Path(r[0]), r[1], r[2], r[3]) if r else None

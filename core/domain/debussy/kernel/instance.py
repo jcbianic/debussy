@@ -68,7 +68,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, get_args
@@ -124,6 +124,24 @@ class Ports(View):
 
     gateway: int = GATEWAY_PORT
     console: int = CONSOLE_PORT
+
+
+Origin = Literal["option", "environment", "debussy.toml", "default"]  # where a port came from
+
+
+def port(env: Mapping[str, str], key: str, instance: Instance | None) -> tuple[int, Origin]:
+    """The port `key` (`gateway` or `console`) and where it came from: `DEBUSSY_<KEY>_PORT` of `env`, else the instance's file if it
+    writes it (even as the default), else the default; a number from 1 to 65535, or the request is invalid. The one resolution: the
+    stack that starts the services and the launcher of the work, which reaches the gateway, ask it."""
+    name = f"DEBUSSY_{key.upper()}_PORT"
+    given = env.get(name, "")
+    if given:
+        if not given.isdecimal() or not is_port(int(given)):
+            raise invalid("PORT", f"port invalide : {name} vaut « {given} », il faut un nombre de 1 à 65535")
+        return int(given), "environment"
+    if instance and key in instance.ports_written:
+        return getattr(instance.ports, key), "debussy.toml"
+    return getattr(Ports(), key), "default"
 
 
 THRESHOLD = 70  # the instance's threshold when its file says none (ADR 0042, D6: the default left open, proposed at 70 %)

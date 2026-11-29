@@ -9,7 +9,7 @@ code, the commands and the console speak them. Each word is defined in a sentenc
 
 **Director**:
 A person who directs Debussy: they own the intent and take the decisions, known by their login. Debussy takes as a Director whoever
-opened the hub's door, at the console or at a terminal outside any session, as declared, never proven (ADR 0018, 0027). French: *Directeur*.
+opened the hub's door, at the console or at a terminal outside any session, proved at the door only by the Director's key, never a boundary (ADR 0018, 0027). French: *Directeur*.
 _Avoid_: User, operator, admin
 
 **Peer**:
@@ -88,39 +88,40 @@ _Avoid_: Track, ring, snapshot, release candidate
 
 **Launcher**:
 The `debussy` that the work Debussy launches for an agent finds first on its PATH: it reaches the instance for the agent, while the
-code the agent builds carries no context of the instance (ADR 0075). French: *lanceur*.
-_Avoid_: Shim, wrapper, alias
+code the agent builds carries no context of the instance (ADR 0075). With a hub it is a client of the hub: it carries each command with
+its **run token** and never opens the ledger. It is neither a **run** nor a **runner**. French: *lanceur*.
+_Avoid_: Shim, wrapper, alias, remote CLI
 
 **Git**:
 The module that holds what Debussy still asks of git and GitHub itself: the issues a card is armed from, a pull request's state, a
 branch's diff and Debussy's own versions. Everything else of git is the agents' (ADR 0063).
 _Avoid_: VCS, forge
 
-### Hub and ateliers
+### Hub and runners
 
 The words of the multi-Director mode (card 219): they name the target, and not all of it is in the code yet.
 
 **Hub**:
 The one Debussy that holds an instance's ledger, runs the engine's pass and serves its gateway and console: nothing runs while it is
-out of reach. It has an atelier of its own for the work no Director carries, such as the stewards and the routines. French: *siège*.
-_Avoid_: Server, seat, headquarters, host (a machine)
+out of reach. It has a runner of its own for the work no Director carries, such as the stewards and the routines. French: *siège*.
+_Avoid_: Server, seat (a post's word, and a licence's), headquarters, host (a machine)
 
-**Atelier**:
+**Runner**:
 A Debussy on a Director's machine, or the hub's own, that runs the runs the hub gives it and reports them back: it keeps no ledger and
-decides nothing. A session runs on one atelier, fixed at its birth. French: *atelier*.
-_Avoid_: Workshop (too close to Worksite), worker, node, client
+decides nothing. A session runs on one runner, fixed at its birth. French: *atelier*.
+_Avoid_: Atelier (its French), workshop (too close to Worksite), worker, node, client, runner as the code's `AgentRunner` (`session/runner.py`, Session's adapter that launches a run on a runner: not a runner)
 
-**Absent**:
-Said of an atelier the hub has heard nothing from for longer than it allows: its work waits, and past that delay its runs that were
+**Absent** (a runner):
+Said of a runner the hub has heard nothing from for longer than it allows: its work waits, and past that delay its runs that were
 going are lost, for good. French: *absent*.
 _Avoid_: Offline, down, dead
 
 **Transfer**:
-Giving a card to another Director, or to none, so that its next sessions run on another atelier; no session moves. French: *transfert*.
+Giving a card to another Director, or to none, so that its next sessions run on another runner; no session moves. French: *transfert*.
 _Avoid_: Relief, handover, move, migration
 
 **Card's Director**:
-The Director a card is addressed to: its waits count in their « À vous » and its work runs on their atelier. A card born of no Director
+The Director a card is addressed to: its waits count in their « À vous » and its work runs on their runner. A card born of no Director
 has none until one takes it. French: *Directeur de la carte*.
 _Avoid_: Owner, assignee, requester
 
@@ -138,8 +139,14 @@ it, even archived. French: *session*.
 _Avoid_: Thread, agent, conversation thread
 
 **Run**:
-One execution of a session, which handles a batch of messages; the runs of a session are numbered from one. French: *run*.
+One execution of a session, which handles a batch of messages; the runs of a session are numbered from one. Each run has its own **run token**. French: *run*.
 _Avoid_: Job, task, turn (an exchange inside a run)
+
+**Run token**:
+The secret a run is given at its launch, which its CLI presents to the hub with each command: the hub derives the caller from it, that
+run's session, for as long as the run goes on. A job it asked for carries it too, but a detached one that outlives its run is refused
+(exit 3). It names the run, proved at the door and never a boundary (ADR 0018, 0075). Carried in `DEBUSSY_TOKEN`; only its SHA-256 is kept. French: *jeton de run*.
+_Avoid_: Token alone (an artifact's deposit has one), key (a party's, the Director's), session id, credential
 
 **Message**:
 Something told to a session, kept until a run reads it, with its **attachments**: files sent with a text, which carry no type and are no
@@ -157,7 +164,7 @@ French: *demandeur*.
 _Avoid_: Owner, author
 
 **Caller**:
-Who asks for an act (a Director, a session or the engine), as declared, never proven: a right that rests on it guards an honest party
+Who asks for an act (a Director, a session or the engine), proved at the door, never a boundary: a right that rests on it guards an honest party
 against a mistake, never Debussy against a party that lies (ADR 0018). French: *appelant*.
 _Avoid_: User, identity
 
@@ -225,7 +232,7 @@ An MCP server the instance defines and an agent may be given (ADR 0098). French:
 _Avoid_: Plugin, tool
 
 **Account**:
-The account a harness's CLI runs under on an atelier, which Debussy shows with its **quota** (the share used of each rate-limit window)
+The account a harness's CLI runs under on a runner, which Debussy shows with its **quota** (the share used of each rate-limit window)
 and its history, and keeps no token of. The instance may name an **expected account**: another one logged in is a warning, never a gate
 (ADR 0020). French: *compte*.
 _Avoid_: User, login, profile
@@ -272,7 +279,7 @@ _Avoid_: Registry, lockfile, pin (Debussy's own version)
 **Post**:
 A kind of post held for a scope by one agent, with its **brief**: a steward of the instance, a board, a state or a watch, or the handler
 of a card type. Every assignment it gives is its agent's (ADR 0042, 0074). French: *poste*.
-_Avoid_: Role, seat, slot, position, function (the former word)
+_Avoid_: Role, seat (the seat of the instance is the **Hub**), slot, position, function (the former word)
 
 **Steward**:
 The post that watches over a scope: the **Instance Steward** (the whole instance), a **Board Steward** (a board, whose file it writes and
@@ -561,7 +568,7 @@ another, and the others, **connected** (ADR 0056). French: *dépôt*.
 _Avoid_: Project, source
 
 **Clone**:
-A git copy of one of a board's repositories on an atelier, made by an agent: Debussy says where it is and clones nothing. French: *clone*.
+A git copy of one of a board's repositories on a runner, made by an agent: Debussy says where it is and clones nothing. French: *clone*.
 _Avoid_: Checkout, workspace, worktree
 
 **Copy**:
@@ -571,7 +578,7 @@ case. One word for the Library's **sources** (ADR 0093) and the seat's **read co
 _Avoid_: Mirror, cache, read clone
 
 **Worksite**:
-Where a card works, apart from every other: its folder and a work folder for each of its board's repositories, on its atelier, where its
+Where a card works, apart from every other: its folder and a work folder for each of its board's repositories, on its runner, where its
 delegations work too (ADR 0083). French: *chantier*.
 _Avoid_: Workspace, sandbox, worktree
 
@@ -592,7 +599,7 @@ _Avoid_: Preset, blueprint, manifest
 ### Queue and host
 
 **Queue**:
-The line of the long commands sessions and Directors ask to run (a test suite, a build), one per atelier: each waits its turn and is kept
+The line of the long commands sessions and Directors ask to run (a test suite, a build), one per runner: each waits its turn and is kept
 with its output and its return code (ADR 0052). French: *file*.
 _Avoid_: Scheduler, pool, lock
 

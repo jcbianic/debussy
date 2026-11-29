@@ -4851,6 +4851,24 @@ test("a handler refused a delegation outside its board's team asks the Director 
   assert.ok(!born.some((n) => n.includes("refusee")), `nothing was born of the refused delegation: ${born}`);
 });
 
+test("a session's progress on a card is signed by that session, through the launcher and its token, never by the Director", EACH, async () => {
+  // the gateway runs on a port of its own (never 3151) and the run is told nothing of it but its token: the launcher finds the gateway all the same
+  assert.notEqual(GATEWAY, 3151);
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((ok) => setTimeout(ok, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte au journal signé", board: "livraison" }) })).json();
+  const note = "Signé par le jeton de la session.";
+  const r = await gateway(`/sessions`, { method: "POST", headers: json, body: JSON.stringify({ name: "signataire", text: `Note.\nPROGRESS card=${id} text=${note}`, start: { cwd: tmp } }) });
+  assert.ok(r.ok, `start: ${r.status}`);
+  const lineOf = async () => ((await (await gateway(`/cards/${id}`)).json()).journal ?? []).find((l) => l.text === note);
+  let line;
+  for (let i = 0; i < 300 && !(line = await lineOf()); i++) await new Promise((ok) => setTimeout(ok, 200));
+  assert.ok(line, "the session's progress reached the card's journal, so the launcher found the gateway on its port");
+  const signed = JSON.stringify(line);
+  assert.match(signed, /signataire/, `the line carries the session as its actor: ${signed}`);
+  assert.doesNotMatch(signed, /director/i, `the Director does not sign what a session wrote: ${signed}`);
+});
+
 test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", EACH, async () => {
   // a card whose handler delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);

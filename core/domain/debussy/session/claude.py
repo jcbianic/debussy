@@ -16,7 +16,7 @@ launch of a row of before the Kit carries the `args` its starter gave, passed as
 
 The run's files are <logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code: a run whose process is gone and
 whose `.rc` is missing is a lost one. A launched process runs in the work's environment (`kernel.work`, ADR 0075: no context of the
-instance, its launcher first on the PATH), with DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID. The stream is read by `stream.parse_stream` (the
+instance, its launcher first on the PATH), with its run token (DEBUSSY_TOKEN), which is all it knows of Debussy. The stream is read by `stream.parse_stream` (the
 same parse the fake's runs go through), again only when it has changed (its size or its time), so a run that ended is parsed once, and
 Claude Code's transcript is looked for only once the run has ended, and not again once the ledger keeps it (`Ref.transcript`).
 """
@@ -148,8 +148,7 @@ class ClaudeLocal:
             env = {
                 **self._work.env(os.environ),  # its launcher written, or nothing starts
                 "CLAUDE_CONFIG_DIR": str(self._claude_dir),
-                "DEBUSSY_SESSION_ID": launch.session,
-                "DEBUSSY_RUN_ID": launch.run,
+                "DEBUSSY_TOKEN": launch.token,
             }
             proc = subprocess.Popen(
                 [sys.executable, str(SUPERVISOR), json.dumps(cfg)],

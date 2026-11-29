@@ -169,15 +169,19 @@ says why for each entry, and only shrinks.
   carries data and pointers (`Relis-la : debussy card show --id n`), listed by file in `IN_RUN`. `test_the_core_declares_no_agent`,
   `test_the_core_names_no_command_to_an_agent` (`IN_RUN`, `STILL_SAID`, `PERMISSIONS`),
   `test_an_agents_version_does_not_move_when_only_the_package_changes`, `test_every_template_cites_commands_this_cli_has`.
-- **The work carries no context of the instance** (ADR 0075). What Debussy launches for an agent (a session, a job, a step run in line)
-  goes through `Work.env`: its caller's environment less `kernel.work.CONTEXT`, with the launcher first on its PATH. A card's server is
-  stricter (`Work.apart`: no `DEBUSSY_*`, no launcher). Declared, never proven (ADR 0018). The four
-  `test_…_carries_no_context_of_the_instance…` tests, `test_a_server_carries_no_debussy_variable_and_finds_no_launcher`,
-  `test_a_branch_s_code_run_in_the_work_finds_no_instance`.
+- **The work knows only a URL and a run token** (ADR 0075, amended by card 221). What Debussy launches for an agent (a session, a job, a
+  step run in line) goes through `Work.env`: its caller's environment less every `DEBUSSY_*` but `DEBUSSY_TOKEN` and `DEBUSSY_JOB_ID`, less
+  `kernel.work.CONTEXT`, with the launcher first on its PATH: `<tmp>/debussy-<uid>-<port>/debussy`, a script of Python's standard library
+  whose one constant is the gateway's URL (`Work.url`); it sends each command to `POST /cli`, and the gateway runs the real `debussy` for
+  it. A run is launched by a process that knows the gateway's port (`DEBUSSY_GATEWAY_PORT`). A card's server is stricter (`Work.apart`:
+  no `DEBUSSY_*`, no launcher). Declared in the subprocess, proved at the door (ADR 0018). `test_the_work_knows_only_a_url_and_a_token`,
+  `test_a_job_carries_its_token_and_its_job_and_nothing_else_of_debussy_and_finds_its_launcher_first`, `test_a_step_run_here_carries_no_context_of_the_instance_and_finds_its_launcher_first`,
+  `test_under_a_job_a_command_run_in_line_carries_no_context_of_the_instance`, `test_a_server_carries_no_debussy_variable_and_finds_no_launcher`,
+  `test_a_branch_s_code_run_in_the_work_finds_no_instance`, `gateway/tests/test_cli_launcher.py`.
 - **A card's session writes on its own card alone** (ADR 0047). A session whose home is a card is refused (`NOT_YOURS`, exit 3) the
   write verbs of any other card. `test_every_write_is_refused_to_the_handler_of_another_card_and_leaves_the_journal_as_it_was`.
-- **A session's sender and requester are derived, never claimed.** Inside a session (`DEBUSSY_SESSION_ID`) the caller is that session;
-  elsewhere, the Director. Identity is declared, never proven (ADR 0018): a right on the caller guards against a mistake, and is never a
+- **A session's sender and requester are derived, never claimed.** Inside a session the caller is that session, proved at the gateway's door by the run token (declared by `DEBUSSY_SESSION_ID` in the
+  subprocess it runs); elsewhere, the Director. Identity is proved at the door, never a boundary (ADR 0018): a right on the caller guards against a mistake, and is never a
   security boundary. The gateway answers whoever presents the Director's session (ADR 0027), so the console reads through `useGateway`,
   never `$fetch`. `test_inside_a_session_the_caller_is_that_session`, `test_the_caller_is_the_session_that_runs_it`,
   `test_without_a_session_every_route_but_health_and_director_answers_401`.

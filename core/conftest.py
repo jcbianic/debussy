@@ -279,6 +279,27 @@ def _an_unloaded_machine():
 
 
 @pytest.fixture(autouse=True, scope="session")
+def _a_temporary_folder_of_its_own(tmp_path_factory):
+    """The launcher of the work is written in the machine's temporary folder (`<tmp>/debussy-<uid>-<port>`): the suite's own, so that
+    a test never writes beside the launcher of a gateway that runs."""
+    import tempfile
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(tempfile, "tempdir", str(tmp_path_factory.mktemp("tmp")))
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_session_declared():
+    """The suite is declared by no session: the one that runs it (an agent's `debussy test`) carries its own DEBUSSY_SESSION_ID, and a
+    session the ledger of a test does not know is refused (`caller_of`, card 221), where it used to be taken for the Director."""
+    with pytest.MonkeyPatch.context() as patch:
+        for name in ("DEBUSSY_SESSION_ID", "DEBUSSY_RUN_ID"):
+            patch.delenv(name, raising=False)
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
 def _a_queue_read_often():
     """A queue's `wait` reads its job again every 20 ms, not every half second: a job of the suite ends in a few milliseconds, and each
     `wait` on one (`debussy run`, the real executor's tests) slept out the rest of the half second."""

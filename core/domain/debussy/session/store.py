@@ -293,6 +293,13 @@ SCHEMA_V22 = """
     ALTER TABLE sessions ADD COLUMN hold_at TEXT NOT NULL DEFAULT '';
 """
 
+# 108. `runs.token_hash`: the SHA-256 of the run's token (221-2), which the launch gives the run and the ledger never keeps; unique, so a
+# hash finds one run. NULL for a run of before it, and the index lets any number of them be.
+SCHEMA_V23 = """
+    ALTER TABLE runs ADD COLUMN token_hash TEXT;
+    CREATE UNIQUE INDEX runs_token_hash ON runs(token_hash);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -691,6 +698,11 @@ class SessionStore:
 
     def run(self, id: str) -> Run | None:
         row = self._db.execute("SELECT * FROM runs WHERE id=?", (id,)).fetchone()
+        return _load(Run, row) if row else None
+
+    def live_run_of(self, token_hash: str) -> Run | None:
+        """The live run whose token has this hash, or None (unknown, or over)."""
+        row = self._db.execute(f"SELECT * FROM runs WHERE token_hash=? AND status IN {_LIVE}", (token_hash,)).fetchone()
         return _load(Run, row) if row else None
 
     def live_runs(self) -> list[Run]:

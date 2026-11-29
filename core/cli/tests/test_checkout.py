@@ -12,7 +12,7 @@ from debussy import git as debussy_git
 from debussy.card import NewCard
 from debussy.card import journal as j
 from debussy.journal import Journal
-from debussy.kernel.work import CONTEXT
+from debussy.kernel.work import CONTEXT, Work
 from debussy.session import Start, Tell
 from debussy_cli import checkout, stack, wiring
 
@@ -183,8 +183,8 @@ def test_a_step_run_here_carries_no_context_of_the_instance_and_finds_its_launch
     r = cli("test", env={"DEBUSSY_SESSION_ID": alpha, "DEBUSSY_JOB_ID": "9", **dict.fromkeys(CONTEXT, "/the/instance")})
     assert r.exit_code == 0 and len(terminal.envs) == 3
     for env in terminal.envs:
-        assert env is not None and not set(CONTEXT) & env.keys() and env["DEBUSSY_SESSION_ID"] == alpha
-        assert env["PATH"].split(os.pathsep)[0] == str(world.debussy.settings.runtime / "bin")
+        assert env is not None and not set(CONTEXT) & env.keys() and "DEBUSSY_SESSION_ID" not in env  # who asks is the gateway's to say
+        assert env["DEBUSSY_JOB_ID"] == "9" and env["PATH"].split(os.pathsep)[0] == str(Work.of(world.debussy.settings).bin)
 
 
 def test_the_director_names_the_board_and_a_directors_test_goes_through_the_queue_too(world, cli, terminal, alpha):

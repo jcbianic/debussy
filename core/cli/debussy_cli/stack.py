@@ -34,11 +34,11 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from debussy.kernel.errors import invalid
 from debussy.kernel.extension import console_layers
-from debussy.kernel.instance import CONSOLE_PORT, GATEWAY_PORT, Instance, Ports, debussy_version, is_port
+from debussy.kernel.instance import CONSOLE_PORT, GATEWAY_PORT, Origin, debussy_version, is_port, port
 from debussy.kernel.settings import Settings, console_dir
 
 MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
@@ -51,21 +51,7 @@ SHIPPED = Path(__file__).parent / "console"  # the console's sources in the whee
 STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
 PIDFILE = "debussy.pid"
 LAYERS = "DEBUSSY_CONSOLE_LAYERS"  # for the build and the dev server: the extensions' console layers, folders joined by `os.pathsep`
-Origin = Literal["option", "environment", "debussy.toml", "default"]
 RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
-
-
-def _port(env: Mapping[str, str], name: str, key: str, instance: Instance | None) -> tuple[int, Origin]:
-    """The port `key` (gateway or console) of a `Site`, and where it came from: the environment's `name`, else the instance's file if
-    it writes it (even as the default), else the default; a number from 1 to 65535, or the request is invalid."""
-    given = env.get(name, "")
-    if given:
-        if not given.isdecimal() or not is_port(int(given)):
-            raise invalid("PORT", f"port invalide : {name} vaut « {given} », il faut un nombre de 1 à 65535")
-        return int(given), "environment"
-    if instance and key in instance.ports_written:
-        return getattr(instance.ports, key), "debussy.toml"
-    return getattr(Ports(), key), "default"
 
 
 def option_port(flag: str, value: int) -> int:
@@ -102,8 +88,8 @@ class Site:
         """Where Debussy runs by its settings: the environment, then the instance's file, then the defaults (an option comes over
         them, in `debussy start`; `apart` then checks the ports are two)."""
         (gateway, gateway_from), (console, console_from) = (
-            _port(s.env, "DEBUSSY_GATEWAY_PORT", "gateway", s.instance),
-            _port(s.env, "DEBUSSY_CONSOLE_PORT", "console", s.instance),
+            port(s.env, "gateway", s.instance),
+            port(s.env, "console", s.instance),
         )
         folder = s.instance.folder if s.instance else None
         return cls(s.home, s.runtime, gateway, console, folder, gateway_from, console_from, console_layers(s.instance))

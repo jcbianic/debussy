@@ -38,6 +38,7 @@ class _Script:
     served: dict[str, dict[str, Any]] = field(default_factory=dict)  # what each model served says in `modelUsage`
     transcript: PlaceKey | None = None
     session: str = ""
+    token: str = ""
     native: str = ""  # the id the harness gave the session, once the run says it
     per_run: bool = False  # the run's `result` says the run's own cost (Vibe), not the session's cumulative (Claude Code)
     base_total: float = 0.0  # what the session had cost when this run started
@@ -200,11 +201,17 @@ class FakeAgent:
         usage = {**({"fake": {"contextWindow": r.window}} if r.window else {}), **r.served}
         self._write(run, {"type": "result", **r.result, **({"modelUsage": usage} if usage else {})})
 
+    def env(self, run: str) -> dict[str, str]:
+        """What the run's work would be given of the run itself, as the real adapters pose it: its token."""
+        return {"DEBUSSY_TOKEN": self._runs[run].token}
+
     def _register(self, launch: Launch, resumes: str | None) -> Ref:
         if self.refuse:
             raise LaunchError(self.refuse)
         self._pid += 1
         self.launches.append((launch, resumes))
         served = {m: v for (s, m), v in self._served.items() if s == launch.session}
-        self._runs[launch.run] = _Script(session=launch.session, base_total=self._total.get(launch.session, 0.0), base_served=served)
+        self._runs[launch.run] = _Script(
+            session=launch.session, token=launch.token, base_total=self._total.get(launch.session, 0.0), base_served=served
+        )
         return Ref(launch.run, self._pid, launch.session)

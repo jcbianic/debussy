@@ -26,12 +26,16 @@ NATIVE = "5b0f6d0e-7f0a-4c61-9a52-0d3c1f6e2a11"
 SHELL_KEY = "sk-the-developers-shell-key"
 
 
+def a_work(tmp_path) -> Work:
+    return Work.of(Settings(home=None, runtime=tmp_path / "data"), tmp=tmp_path / "tmp")
+
+
 def runner(tmp_path, *, key=True, vibe="vibe") -> VibeLocal:
     home = tmp_path / "vibe-home"
     home.mkdir(exist_ok=True)
     if key:
         (home / ".env").write_text("OTHER=1\nMISTRAL_API_KEY=sk-of-the-instance\n")
-    return VibeLocal(tmp_path / "logs", work=Work.of(Settings(home=None, runtime=tmp_path / "data")), vibe=vibe, vibe_dir=home)
+    return VibeLocal(tmp_path / "logs", work=a_work(tmp_path), vibe=vibe, vibe_dir=home)
 
 
 def launch(tmp_path, kit=None, **kw) -> Launch:
@@ -215,6 +219,7 @@ def test_a_launch_refused_says_the_words_ready_says(tmp_path):
 def test_the_environment_of_a_run_has_the_instance_s_vibe_home_and_not_the_shells_key(tmp_path, monkeypatch):
     stub = _stub(tmp_path, "pass")
     monkeypatch.setenv("MISTRAL_API_KEY", SHELL_KEY)
+    monkeypatch.delenv("DEBUSSY_JOB_ID", raising=False)  # the suite may run under a job, which carries its own
     monkeypatch.setenv("VIBE_HOME", "/home/dev/.vibe")
     seen: dict[str, str] = {}
     real = subprocess.Popen
@@ -228,8 +233,8 @@ def test_the_environment_of_a_run_has_the_instance_s_vibe_home_and_not_the_shell
     assert ref.harness == "vibe"
     assert "MISTRAL_API_KEY" not in seen and SHELL_KEY not in json.dumps(seen)
     assert seen["VIBE_HOME"] == str(tmp_path / "vibe-home")
-    assert (seen["DEBUSSY_SESSION_ID"], seen["DEBUSSY_RUN_ID"]) == ("s-1", "r-1")
-    assert seen["PATH"].split(os.pathsep)[0] == str(tmp_path / "data" / "bin")  # the runtime's launcher first
+    assert sorted(k for k in seen if k.startswith("DEBUSSY_")) == ["DEBUSSY_TOKEN"]  # the work knows its token and nothing else
+    assert seen["PATH"].split(os.pathsep)[0] == str(a_work(tmp_path).bin)  # the launcher first
 
 
 # ------------------------------------------------------------------ a whole run, through the supervisor, on a stand-in vibe
@@ -276,7 +281,7 @@ def test_a_run_is_launched_observed_and_resumed_on_a_stand_in_vibe(tmp_path, mon
     assert (ev.native, ev.summary.cost, ev.summary.per_run, ev.summary.result) == (NATIVE, 0.0123, True, "Bonjour !")
     seen = json.loads((tmp_path / "logs" / "r-1.out" / "seen.json").read_text())
     assert seen["prompt"] == "go" and seen["home"] == str(tmp_path / "vibe-home") and seen["key"] is False
-    assert seen["debussy"] == str(tmp_path / "data" / "bin" / "debussy")  # `command -v debussy` in the agent's bash: the runtime's launcher
+    assert seen["debussy"] == str(a_work(tmp_path).bin / "debussy")  # `command -v debussy` in the agent's bash: the launcher
     assert "--resume" not in seen["argv"]
     again = Launch(
         session="s-1", run="r-2", told=(("encore", ()),), cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")), model="sonnet", harness="vibe"

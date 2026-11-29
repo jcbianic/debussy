@@ -1,10 +1,10 @@
-"""caller: who asks, as declared, never proven. Shared by every brick: a session, a card or a board is acted on by the same three.
+"""caller: who asks, proved at the door and never a boundary. Shared by every brick: a session, a card or a board is acted on by the same three.
 
 The `director` is the human (the console, a terminal outside any session); a `session` is one of Debussy's sessions speaking (`ref`
 is its id, so a name freed by archiving never points elsewhere); the `engine` is Debussy itself or an extension (`ref` names which
 entry). A brick records the caller as its *requester* and derives a message's sender from it, never from what the caller claims.
 
-Declared, never proven (ADR 0018): the gateway acts as the director for whoever presents the Director's key (ADR 0027), a file a
+Proved at the door, never a boundary (ADR 0018): the gateway acts as the director for whoever presents the Director's key (ADR 0027), a file a
 session can read; the CLI believes DEBUSSY_SESSION_ID; and a session runs as the director's OS user, so it may be anyone. A right that
 rests on the caller (`NOT_YOURS`, `DIRECTOR_ONLY`) guards an honest party against a mistake, never Debussy against a hostile one; no
 right is written or shown as a security boundary.
@@ -28,6 +28,14 @@ class Caller:
 
 
 DIRECTOR = Caller("director")
+
+
+@dataclass(frozen=True)
+class Bearer:
+    """Who a run's token proves: the session and the run (their ids) it was born with. Proved at the door by the token, where a `Caller` is not."""
+
+    session: str
+    run: str
 
 
 def engine(entry: str) -> Caller:
