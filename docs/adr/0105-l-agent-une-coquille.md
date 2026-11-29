@@ -50,7 +50,7 @@ fil (ADR 0050).
 disparaît, devient `end` sur des owners.
 
 **D4. Les verbes d'une transition finie s'en vont.** `rekey` (migration des ids, ADR 0076 : « to remove once every instance has
-passed it ») et `personas.migrate` (ADR 0096) ; `merge` si le Directeur confirme qu'il ne sert plus.
+passed it ») et `personas.migrate` (ADR 0096). `merge` reste : fusionner deux agents est un geste du Directeur, pas une transition.
 
 **D5. Le catalogue sort d'Agent pour le module Library, et s'y unifie.** Tirer, mettre à jour et garder sont le même geste pour toutes
 les sortes (Library le fait déjà une fois pour toutes : `offered`, `stale`, `keep`). Les verbes par sorte (`templates.pull`,
