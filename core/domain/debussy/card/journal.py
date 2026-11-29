@@ -80,8 +80,10 @@ from debussy.card.model import (
     clipped,
     file_refs,
     in_order,
+    job_since,
     number,
     owner,
+    running,
     stop_told,
 )
 from debussy.card.views import (
@@ -1256,9 +1258,9 @@ def _waits(read: ActivityFacts) -> list[CycleWait]:
         if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
     ]
     waits += [
-        CycleWait("job", f"{x.id} « {clipped(x.command)} », en cours", x.since, going=True)
-        if x.running
-        else CycleWait("job", f"{x.id} « {clipped(x.command)} », en file n° {x.place}", x.since)
+        CycleWait("job", f"{x.id} « {clipped(x.command)} », en cours", job_since(x), going=True)
+        if running(x)
+        else CycleWait("job", f"{x.id} « {clipped(x.command)} », en file n° {x.place}", job_since(x))
         for x in read.jobs
     ]
     if handler is not None and handler.pending and handler.status not in ("starting", "running"):
@@ -1339,7 +1341,7 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
             CardJob(
                 id=x.id,
                 command=clipped(x.command),
-                running=x.running,
+                running=running(x),
                 place=x.place,
                 requested_at=x.requested,
                 started_at=x.started,

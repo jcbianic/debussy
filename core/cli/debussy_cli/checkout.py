@@ -49,6 +49,7 @@ import typer
 
 from debussy import git
 from debussy.board import TestStepView
+from debussy.card import Measure
 from debussy.kernel import settings as kernel_settings
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import seconds
@@ -312,7 +313,7 @@ def _measure(d, who, root: Path, report: str | None, timings: dict[str, float]) 
             if found is None:
                 typer.echo(f"TEST: the tree was not measured: {root}: git says nothing", err=True)
                 return
-            typer.echo(d.cards.measure(str(card), found, who, report, timings).text)
+            typer.echo(d.cards.write(str(card), Measure(found, report, timings), who).text)
     except DomainError as e:
         typer.echo(f"TEST: the tree was not measured: {e.why}", err=True)
 

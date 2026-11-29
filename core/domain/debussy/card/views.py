@@ -15,7 +15,7 @@ from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.measure import Metric
-from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url
+from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url, running
 from debussy.cycle import (
     ActivityWord,
     CardTypeView,
@@ -39,7 +39,7 @@ from debussy.session import Attachment, SessionView
 
 class Writes[R]:
     """A line `Cards.write` writes to a card's journal, and what writing it answers with (`R`). Each kind of line is a request of
-    its own (`Write`, `Decide`, `Ask`, `Progress`, `Branch`; `Comment`, `ReviewComment` and `Answer`, and a send of several of each:
+    its own (`Write`, `Decide`, `Ask`, `Progress`, `Branch`; `lines.Measure`; `Comment`, `ReviewComment` and `Answer`, and a send of several of each:
     `Comments`, `Review`, `Answers`) and says so by deriving from this. It carries nothing: a mark the types
     read (`write(key, Decide(…))` answers a `Decided`), and the list the ownership rule's test walks."""
 
@@ -1586,7 +1586,7 @@ class TimelineRow(View):
     def of(cls, r: tl.Row, kinds: Mapping[str, str], names: Mapping[str, str]) -> TimelineRow:
         if r.job is not None:
             j = r.job
-            status = j.ending or ("running" if j.running else "queued")
+            status = j.ending or ("running" if running(j) else "queued")
             return cls(
                 at=r.at, kind="job", job=j.id, text=clipped(j.command), status=status, code=j.code, queued_s=r.queued, seconds=r.seconds,
                 open=not j.ending, friction=r.friction, long_queue=r.long_queue, detached=j.detached,

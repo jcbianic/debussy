@@ -331,7 +331,7 @@ def recipe_out(template: Sequence[str], command: str) -> str | None:
 class Job:
     """A live job of the queue, as Card is handed it (`build.py`: Card names no Queue): `owner`, the bare id of the session that asked
     for it; `requested` and `started`, its two stamps (`started` is empty while it waits its place, `place`, 1 the next to start). It
-    runs when it has started and not ended (`running`); `since` is when it started if it runs, else when it was asked. Card attaches it to the card
+    carries data alone: whether it runs and since when are the brick's to say (`running`, `job_since`). Card attaches it to the card
     its session belongs to."""
 
     id: int
@@ -346,13 +346,15 @@ class Job:
     detached: bool = False  # asked with `--detach`: it blocks no session
     cwd: str = ""  # the folder it ran in
 
-    @property
-    def running(self) -> bool:
-        return bool(self.started) and not self.ended
 
-    @property
-    def since(self) -> str:
-        return self.started if self.running else self.requested
+def running(job: Job) -> bool:
+    """Whether a job runs: it has started and not ended."""
+    return bool(job.started) and not job.ended
+
+
+def job_since(job: Job) -> str:
+    """Since when a job is where it is: when it started if it runs, else when it was asked."""
+    return job.started if running(job) else job.requested
 
 
 JOB_WORDS = 60  # a job's command, cut here
@@ -365,8 +367,8 @@ def clipped(command: str) -> str:
 def in_order(jobs: Iterable[Job]) -> list[Job]:
     """A card's live jobs as it says them: those that run first, the oldest asked first, then those in line, by place."""
     live = list(jobs)
-    return sorted((j for j in live if j.running), key=lambda j: (j.requested, j.id)) + sorted(
-        (j for j in live if not j.running), key=lambda j: (j.place, j.id)
+    return sorted((j for j in live if running(j)), key=lambda j: (j.requested, j.id)) + sorted(
+        (j for j in live if not running(j)), key=lambda j: (j.place, j.id)
     )
 
 
