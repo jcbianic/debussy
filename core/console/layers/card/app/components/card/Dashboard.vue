@@ -211,7 +211,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
             <SessionTreeView v-if="family" v-model:pair="treePair" :tree="family" :now="now" inline @enter="enterSession" />
             <BaseEmpty v-else>{{ t("card.talk.readingTree") }}</BaseEmpty>
           </template>
-          <CardTalkAsks v-else v-model:message="message" v-model:files="files" :detail="detail" :chat="chat ?? null" :now="now" :telling="telling ?? false" :told="told ?? ''" :replying="replying ?? false" :reply-failure="replyFailure ?? ''" @tell="emit('tell')" @reply="(r) => emit('reply', r)" />
+          <CardTalkAsks v-else v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" :detail="detail" :chat="chat ?? null" :now="now" :telling="telling ?? false" :told="told ?? ''" :replying="replying ?? false" :reply-failure="replyFailure ?? ''" :answering="answering ?? false" :answer-failure="answerFailure ?? ''" @tell="emit('tell')" @reply="(r) => emit('reply', r)" @answer="(a) => emit('answer', a)" />
         </template>
         <template v-else-if="tab === CARD_DIFF_TAB">
           <header class="card-panel__head">

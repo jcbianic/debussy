@@ -684,3 +684,18 @@ test("« Parler à … » heads the exchange's actions and joins the chosen part
   clicked(first);
   assert.deepEqual(emitted["update:joined"], [["assignment:2"]]);
 });
+
+test("an option chosen in the conversation is the one the questionnaire's tab shows, and the other way round: one set of drafts", async () => {
+  const unanswered = detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => t.form === "questionnaire" ? { ...t, versions: t.versions.map((v) => ({ ...v, deposits: v.deposits.map((d) => ({ ...d, questions: d.questions.map((q) => ({ ...q, answer: null })) })) })) } : t) })) });
+  const { find, emitted, set } = await mount(Dashboard, props({ tab: CARD_TALK_TAB, detail: unanswered, lecture: "chat" }));
+  (find("[data-test=card-ask-12] [data-test=card-answer-mobile-keep]") as HTMLElement).click();
+  await nextTick();
+  const drafts = emitted["update:answerDrafts"]!.at(-1)![0];
+  assert.deepEqual(drafts, { "12": { mobile: { option: "keep", other: false, note: "" } } });
+  await set({ tab: "questions", answerDrafts: drafts });
+  const keep = find("[data-test=card-questionnaire] [data-test=card-answer-mobile-keep]")!;
+  const drop = find("[data-test=card-questionnaire] [data-test=card-answer-mobile-drop]")!;
+  assert.deepEqual([keep.getAttribute("variant"), drop.getAttribute("variant")], ["solid", "outline"], "the tab draws « keep » as chosen");
+  await set({ tab: CARD_TALK_TAB, answerDrafts: { "12": { mobile: { option: "drop", other: false, note: "" } } } });
+  assert.equal((find("[data-test=card-ask-12] [data-test=card-answer-mobile-drop]") as HTMLInputElement).checked, true);
+});
