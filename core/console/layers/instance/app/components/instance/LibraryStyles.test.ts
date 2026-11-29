@@ -45,7 +45,7 @@ test("each style shows a sample of its shape, drawn with the radii it sets", asy
   const samples = findAll("[data-test=library-style-sample]") as HTMLElement[];
   assert.equal(samples.length, 3);
   const sobre = samples[2]!;
-  assert.equal(sobre.style.getPropertyValue("--sample-radius"), "4px");
-  assert.equal(sobre.style.getPropertyValue("--sample-panel-radius"), "12px");
-  assert.equal(samples[0]!.style.getPropertyValue("--sample-radius"), "");
+  assert.equal(sobre.style.getPropertyValue("--sk-sample-radius"), "4px");
+  assert.equal(sobre.style.getPropertyValue("--sk-sample-panel-radius"), "12px");
+  assert.equal(samples[0]!.style.getPropertyValue("--sk-sample-radius"), "");
 });

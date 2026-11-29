@@ -9,8 +9,8 @@ defineEmits<{ open: [word: string, source: string]; source: [source: string] }>(
 const { t } = useI18n();
 const shown = computed(() => palettesOrdered(props.offers));
 const MODES = ["light", "dark"] as const;
-/** The colours of a mode as custom properties (`--swatch-ground`…), bound here and drawn by the stylesheet alone. */
-const swatchStyle = (p: PaletteOffer, mode: (typeof MODES)[number]) => Object.fromEntries(paletteSwatch(p, mode).map(([k, c]) => [`--swatch-${k}`, c]));
+/** The colours of a mode as custom properties (`--sk-swatch-ground`…), bound here and drawn by the stylesheet alone. */
+const swatchStyle = (p: PaletteOffer, mode: (typeof MODES)[number]) => Object.fromEntries(paletteSwatch(p, mode).map(([k, c]) => [`--sk-swatch-${k}`, c]));
 </script>
 
 <template>
@@ -18,7 +18,7 @@ const swatchStyle = (p: PaletteOffer, mode: (typeof MODES)[number]) => Object.fr
     <ul v-if="shown.length" class="skins-shelf" role="list">
       <li v-for="p in shown" :key="`${p.source}/${p.word}`" class="skin" data-test="library-palette">
         <div class="skin__swatch">
-          <div v-for="mode in MODES" :key="mode" class="skin__mode" :data-mode="mode" :aria-label="t(`instance.palettes.${mode}`)" role="img" data-test="library-palette-mode" :style="swatchStyle(p, mode)">
+          <div v-for="mode in MODES" :key="mode" class="skin__mode" :data-mode="mode" :aria-label="mode === 'light' ? t('instance.palettes.light') : t('instance.palettes.dark')" role="img" data-test="library-palette-mode" :style="swatchStyle(p, mode)">
             <i v-for="[token] in paletteSwatch(p, mode)" :key="token" :data-token="token" />
           </div>
         </div>
