@@ -34,12 +34,17 @@ class Done:
         return (self.err.strip().splitlines() or self.out.strip().splitlines() or [""])[-1]
 
 
-def git(*args: str, folder: Path | None = None, timeout: float = TIMEOUT) -> Done:
+def _run[T: (str, bytes)](args: tuple[str, ...], folder: Path | None, timeout: float, text: type[T]) -> subprocess.CompletedProcess[T]:
+    """`git`, started: the one `subprocess.run` of the module, its output captured as `text` (str) or as bytes."""
     argv = ["git", *(["-C", str(folder)] if folder is not None else []), *args]
+    return subprocess.run(
+        argv, capture_output=True, text=text is str, timeout=timeout, check=False, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    )
+
+
+def git(*args: str, folder: Path | None = None, timeout: float = TIMEOUT) -> Done:
     try:
-        r = subprocess.run(
-            argv, capture_output=True, text=True, timeout=timeout, check=False, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-        )
+        r = _run(args, folder, timeout, str)
     except (OSError, subprocess.TimeoutExpired) as e:
         return Done(-1, "", f"git : {e}")
     return Done(r.returncode, r.stdout, r.stderr)
@@ -47,13 +52,7 @@ def git(*args: str, folder: Path | None = None, timeout: float = TIMEOUT) -> Don
 
 def content(*args: str, folder: Path) -> bytes | None:
     try:
-        r = subprocess.run(
-            ["git", "-C", str(folder), *args],
-            capture_output=True,
-            timeout=TIMEOUT,
-            check=False,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        )
+        r = _run(args, folder, TIMEOUT, bytes)
     except OSError, subprocess.TimeoutExpired:
         return None
     return r.stdout if r.returncode == 0 else None

@@ -24,11 +24,7 @@ class Ids:
         """A new id of `kind`, inscribed: drawn again while it is in the registry or among `avoid` (the ids a caller sees that the registry
         does not: the files of a folder, the words of its vocabulary). Inscribed in the caller's transaction when one is open, else in its own."""
         self._kind(kind)
-        with self._lock:
-            if self._ledger.db.in_transaction:
-                return self._emit(kind, avoid)
-            with self._ledger.transaction():
-                return self._emit(kind, avoid)
+        return self._inscribed(lambda: self._emit(kind, avoid))
 
     def known(self, id: str, kind: str) -> bool:
         """Whether `id` was inscribed as an id of `kind`: an id of another kind is no more known than one that never was."""
@@ -39,22 +35,14 @@ class Ids:
         """These ids inscribed as ids of `kind`, whatever their form; those already inscribed stay as they are. One inscribed for
         another kind is a mistake of the caller."""
         self._kind(kind)
-        with self._lock:
-            if self._ledger.db.in_transaction:
-                return self._adopt(ids, kind)
-            with self._ledger.transaction():
-                return self._adopt(ids, kind)
+        return self._inscribed(lambda: self._adopt(ids, kind))
 
     def seed(self, ids: Iterable[str], kind: str) -> None:
         """These ids adopted, but only while the registry holds none of `kind`: a ledger new on this machine takes the files its
         repository carries once, and a file written by hand on a registry in service stays refused. The test and the inscription are
         one transaction (the CLI and the gateway wire at the same time)."""
         self._kind(kind)
-        with self._lock:
-            if self._ledger.db.in_transaction:
-                return self._seed(ids, kind)
-            with self._ledger.transaction():
-                return self._seed(ids, kind)
+        return self._inscribed(lambda: self._seed(ids, kind))
 
     def rekeyed(self) -> dict[str, dict[str, str]]:
         """The correspondence old id -> emitted id that the ledger's migration left (`id_rekey`), by kind: empty once settled. It is
@@ -66,6 +54,14 @@ class Ids:
         """The correspondence emptied: the files are rewritten, the step has nothing left to do."""
         with self._lock:
             self._store.settle()
+
+    def _inscribed[T](self, inscribe: Callable[[], T]) -> T:
+        """What `inscribe` writes, kept whole: in the caller's transaction when one is open, else in one of its own."""
+        with self._lock:
+            if self._ledger.db.in_transaction:
+                return inscribe()
+            with self._ledger.transaction():
+                return inscribe()
 
     def _emit(self, kind: str, avoid: Collection[str]) -> str:
         for _ in range(TRIES):
