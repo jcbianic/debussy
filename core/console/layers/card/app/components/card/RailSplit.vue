@@ -16,7 +16,7 @@ const rows = computed(() => props.split.cards.map((c) => ({ ...c, activity: tile
       <NuxtLink :to="cardPath({ id: split.parent })" class="card-link">{{ split.title }}</NuxtLink>
     </p>
     <p class="rail-split__count num" data-test="split-count">{{ t("card.split.count", { done: split.done, total: split.total }) }}
-      <span v-if="split.waiting" data-test="split-waiting">· {{ t("card.split.waiting", { n: split.waiting }) }}</span></p>
+      <span v-if="split.waiting" data-test="split-waiting">· {{ t("card.split.waiting", { n: split.waiting }, split.waiting) }}</span></p>
     <ul class="rail-split__cards">
       <li v-for="c in rows" :key="c.id" data-test="split-card" :aria-current="c.id === card ? 'page' : undefined">
         <UIcon :name="c.activity.icon" class="icon-s" />

@@ -30,3 +30,10 @@ test("the sub-cards that wait for the Director are counted", async () => {
   const { find } = await mount(RailSplit, { split: split({ waiting: 1 }), card: 10 });
   assert.match(find("[data-test=split-waiting]")!.textContent!, /1/);
 });
+
+test("the count of those that wait agrees in number, in French", async () => {
+  const { find, set } = await mount(RailSplit, { split: split({ waiting: 1 }), card: 10 });
+  assert.match(find("[data-test=split-waiting]")!.textContent!, /1 attend le Directeur/);
+  await set({ split: split({ waiting: 2 }) });
+  assert.match(find("[data-test=split-waiting]")!.textContent!, /2 attendent le Directeur/);
+});

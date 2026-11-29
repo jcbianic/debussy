@@ -52,7 +52,7 @@
     "split": {
       "title": "Découpage",
       "count": "{done} sur {total} finies",
-      "waiting": "{n} attend le Directeur"
+      "waiting": "{n} attend le Directeur | {n} attendent le Directeur"
     },
     "outcome": {
       "success": "finie, réussie",

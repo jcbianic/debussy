@@ -52,7 +52,7 @@
     "split": {
       "title": "Split",
       "count": "{done} of {total} done",
-      "waiting": "{n} waiting for the Director"
+      "waiting": "{n} waiting for the Director | {n} waiting for the Director"
     },
     "outcome": {
       "success": "finished, succeeded",
