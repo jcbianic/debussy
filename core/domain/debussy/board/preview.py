@@ -17,9 +17,19 @@ from typing import Any
 from debussy.agent import Answers
 from debussy.board import grammar
 from debussy.board.definition import Definition
-from debussy.board.views import BoardPreview, Dependency, PostAnswer, RecipeView, RepositorySlot, RoutineView, ServerRunView, TestStepView
+from debussy.board.views import (
+    Answer,
+    BoardPreview,
+    Dependency,
+    PostAnswer,
+    RecipeView,
+    RepositorySlot,
+    RoutineView,
+    ServerRunView,
+    TestStepView,
+)
 
-ANSWER = {"here": "instance", "generic": "générique", "to_pull": "à tirer", "two": "inconnu", "unknown": "inconnu"}
+ANSWER: dict[str, Answer] = {"here": "instance", "generic": "générique", "to_pull": "à tirer", "two": "inconnu", "unknown": "inconnu"}
 Commit = Callable[[str], str]
 
 
@@ -103,15 +113,14 @@ def tree(x: Definition, told: Answers, commit: Commit) -> list[Dependency]:
         for a in t.artifacts:
             if a.skill:
                 cite("skill", a.skill, f"artifact:{a.id}")
-    for a in told.agents:
-        nodes[("agent", a.word)] = _agent(a)
-        if a.state != "to_pull" or a.grants is None:
+    for agent in told.agents:
+        nodes[("agent", agent.word)] = _agent(agent)
+        if agent.state != "to_pull" or agent.grants is None:
             continue
-        for s in a.grants.skills:
-            cite("skill", s, f"agent:{a.word}")
-        if a.grants.face:
-            name = a.grants.face.removeprefix("avatars/")
-            cite("avatar", name, f"agent:{a.word}")
+        for s in agent.grants.skills:
+            cite("skill", s, f"agent:{agent.word}")
+        if agent.grants.face:
+            cite("avatar", agent.grants.face.removeprefix("avatars/"), f"agent:{agent.word}")
     for kind, w in cited:
         if kind == "skill":
             nodes[(kind, w)] = _skill(skills[w])
