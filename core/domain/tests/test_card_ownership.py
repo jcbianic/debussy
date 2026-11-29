@@ -537,9 +537,8 @@ def test_a_retold_answer_stays_refused_between_a_parent_card_and_its_sub_cards(c
     assert refusal(lambda: cut.cards.tell("1", "Encore.", session_of(cut, 3), line=1)).code == "NOT_YOURS"
 
 
-def test_a_message_within_a_split_is_no_lateral_signal_in_the_card_s_relations_but_one_to_a_stranger_is(cut):
+def test_a_message_within_a_split_is_no_lateral_signal_in_the_card_s_relations(cut):
     cut.cards.tell("3", "Cap corrigé.", session_of(cut, 1))
     cut.cards.tell("1", "Fait.", session_of(cut, 3))
-    cut.cards.tell("2", "Salut.", session_of(cut, 1)) if False else None
     for n in (1, 3):
         assert sum(e.lateral for e in cut.cards.relations(str(n)).exchanges) == 0
