@@ -950,8 +950,9 @@ test("« À toi » lists a decision awaited, then the questions open, then a con
     { awaited: [{ ...AWAITED, deposits: DEMO.versions[0]!.deposits }], waiting: [WAITING], handler: { name: "card-42", awaits: true } as never },
     { talk: true, pieces: ["framing", "pr"] },
   );
-  assert.deepEqual(all.map((i) => [i.kind, i.tab]), [["decision", "demo"], ["questions", "questions"], ["conversation", CARD_TALK_TAB], ["conversation", CARD_JOURNAL_TAB], ["piece", "framing"], ["piece", "pr"]]);
+  assert.deepEqual(all.map((i) => [i.kind, i.tab]), [["decision", "demo"], ["questions", "questions"], ["conversation", CARD_TALK_TAB], ["conversation", CARD_TALK_TAB], ["piece", "framing"], ["piece", "pr"]]);
   assert.equal(all[2]!.label, "Le handler", "the conversation says the role, not the name of the session (card-42)");
+  assert.deepEqual([all[3]!.key, all[3]!.tab], ["conversation:14", CARD_TALK_TAB], "a line that waits opens the conversation, where it is a bubble");
   assert.match(all[0]!.sub, /sur La démo v1 · ta décision/);
   assert.match(all[1]!.sub, /1 question ouverte/);
   const unread = forYou({ handler: { name: "card-42", awaits: false } as never }, { talk: true, pieces: [] });

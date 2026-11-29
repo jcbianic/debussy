@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A session's conversation: the run navigation, then the thread that scrolls (the most recent at the bottom, stuck to the bottom while
-// one is there): each run (SessionRun), then the messages no run has read yet (SessionQueue). The input is the `footer` slot. Presenter:
-// the read and the acts are the page's.
+// one is there): each run (SessionRun), then the messages no run has read yet (SessionQueue), then the `tail` slot (what a page puts at the end of
+// the thread: it knows nothing of it, and calls `follow` when the tail grew so that the thread stays stuck to the bottom). The input is the
+// `footer` slot. Presenter: the read and the acts are the page's.
 import type { Chat } from "../../utils/chat";
 import type { InForceTab } from "../../utils/sessionInForce";
 
@@ -31,6 +32,7 @@ const voice = computed(() => agentVoice(props.chat.persona, props.chat.harness))
 const unapplied = computed(() => props.chat.last?.applied === false);
 function showInForce() { inForceTab.value = "instructions"; inForceOpen.value = true; }
 const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length);
+defineExpose({ follow: () => { follow(); void nextTick(onScroll); } });
 </script>
 
 <template>
@@ -44,6 +46,7 @@ const empty = computed(() => !props.chat.runs.length && !props.chat.queue.length
       <BaseEmpty v-if="empty">{{ $t('session.chat.empty') }}</BaseEmpty>
       <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" :persona="chat.persona" :harness="chat.harness" :who="chat.who" @in-force="showInForce" />
       <SessionQueue :queue="chat.queue" :session="session" :who="chat.who" :waiting="chat.waiting" :persona="chat.persona" :harness="chat.harness" />
+      <slot name="tail" />
     </div>
     <div class="chat__footer">
       <UButton v-if="!atBottom" class="chat__down" size="sm" variant="outline" color="neutral" icon="i-lucide-arrow-down" :label="$t('session.chat.recent')" @click="toBottom(true)" />
