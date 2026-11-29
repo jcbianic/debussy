@@ -160,9 +160,10 @@ from debussy.card import (
 )
 from debussy.cycle import DIRECTOR_WORDS
 from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.text import duration
 from debussy.queue import inside_a_job
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, duration, guarded, named, output, read_text
+from debussy_cli.common import Json, caller_of, guarded, named, output, read_text
 from debussy_cli.run import follow
 
 app = typer.Typer(

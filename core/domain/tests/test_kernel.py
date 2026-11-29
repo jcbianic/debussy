@@ -14,10 +14,11 @@ from debussy import schema
 from debussy.kernel.caller import DIRECTOR, OF_THE_DIRECTOR, Caller, Owner, director, engine, is_director, key, pair, shown
 from debussy.kernel.clock import instant, now, seconds, shifted, stamp
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
-from debussy.kernel.media import Media
+from debussy.kernel.media import Media, read_text
+from debussy.kernel.period import BUCKET_S, PERIODS, SPAN_S, STEP, checked_period, slot
 from debussy.kernel.settings import Settings, checkout
 from debussy.kernel.sqlite import PAIRS, Ledger, _statements, pairs
-from debussy.kernel.text import TITLE_MAX, opening_title
+from debussy.kernel.text import TITLE_MAX, duration, opening_title
 
 
 def test_a_caller_is_the_director_unless_declared():
@@ -670,3 +671,32 @@ def test_in_the_work_a_checkout_keeps_its_own_runtime(tmp_path):
     bare.mkdir()
     s = Settings.from_env({"DEBUSSY_TOKEN": "t", "DEBUSSY_HOME": str(bare)}, cwd=bare)
     assert s.instance is None and s.runtime == bare / "runtime"
+
+
+def test_a_period_is_one_of_three_and_another_is_refused_naming_them():
+    assert [checked_period(p) for p in PERIODS] == ["24h", "7d", "30d"]
+    assert set(SPAN_S) == set(BUCKET_S) == set(PERIODS) and BUCKET_S["24h"] == STEP
+    with pytest.raises(DomainError) as e:
+        checked_period("1y")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "PERIOD") and "24h, 7d, 30d" in e.value.why
+
+
+def test_a_stamp_falls_in_one_slot_of_five_minutes_or_of_the_width_asked():
+    assert slot("2026-11-09T09:00:00Z") == slot("2026-11-09T09:04:59Z") != slot("2026-11-09T09:05:00Z")
+    assert slot("2026-11-09T09:00:00Z", 3600) == slot("2026-11-09T09:59:59Z", 3600) != slot("2026-11-09T10:00:00Z", 3600)
+
+
+def test_a_file_is_read_as_text_or_says_why_not(tmp_path):
+    (tmp_path / "a.md").write_text("été", encoding="utf-8")
+    (tmp_path / "b.bin").write_bytes(b"\xff\xfe")
+    assert read_text(tmp_path / "a.md") == "été"
+    with pytest.raises(DomainError) as e:
+        read_text(tmp_path / "none.md")
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "FILE")
+    with pytest.raises(DomainError) as e:
+        read_text(tmp_path / "b.bin")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "FILE")
+
+
+def test_a_duration_is_said_in_seconds_minutes_hours_or_days():
+    assert [duration(s) for s in (0, 59, 60, 3599, 3900, 86399, 183600)] == ["0s", "59s", "1m", "59m", "1h05", "23h59", "2d03h"]

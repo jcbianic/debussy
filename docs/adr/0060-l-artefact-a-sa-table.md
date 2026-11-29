@@ -135,7 +135,7 @@ n'aurait pas de rangée n'est pas un cas prévu : le test de la migration le tie
 
 ## Les gardes
 
-- `test_the_artifact_names_no_brick` : aucun fichier de `debussy/artifact/` ne prononce une brique, une décision, une demande ni git.
+- `test_what_stands_below_the_bricks_names_none` (`APART["artifact"]`) : aucun fichier de `debussy/artifact/` ne prononce une brique, une décision, une demande ni git.
 - Le contrat `layers` (Artefact au plus bas) et un contrat `protected` ; la pureté de ses fichiers sans dehors.
 - `schema.lock` : les lignes d'`artifact.SCHEMA_V1` et de `card.SCHEMA_V13`, jamais réécrites ; un test de la migration sur des lignes d'avant (sans jeton, avec un
   plan, sans commit, élaguées).

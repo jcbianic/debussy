@@ -32,8 +32,9 @@ from typing import Annotated
 
 import typer
 
-from debussy.account import PERIODS, Account, AccountCheck, Expected, KeyAccount, Pacing, Quota, QuotaHistory
+from debussy.account import Account, AccountCheck, Expected, KeyAccount, Pacing, Quota, QuotaHistory
 from debussy.kernel.errors import invalid
+from debussy.kernel.period import PERIODS
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 

@@ -35,7 +35,7 @@ from debussy.artifact.model import (
 from debussy.artifact.store import ArtifactStore
 from debussy.kernel.caller import Caller, pair
 from debussy.kernel.errors import invalid, not_found
-from debussy.kernel.media import Media
+from debussy.kernel.media import Media, read_text
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_title
 
@@ -174,7 +174,7 @@ def _from_folder(t: ArtifactType, folder: Path) -> list[Path]:
     toml = [f for f in top if f.suffix == ".toml"]
     if len(toml) != 1:
         raise invalid("MANIFEST", f"{t.label} : le dossier a un seul fichier TOML de premier niveau, le manifeste ([[shots]])")
-    named = set(named_files(_text(toml[0])))
+    named = set(named_files(read_text(toml[0])))
     return [toml[0], *(f for f in top if f.name in named)]
 
 
@@ -192,13 +192,13 @@ def _checked(
     if t.form == "dag":
         if len(files) != 1:
             raise invalid("DAG", f"{t.label} : un DAG est un seul fichier TOML, toujours entier")
-        nodes, dropped = dag(_text(files[0]))
+        nodes, dropped = dag(read_text(files[0]))
         return [(files[0], (), None, nodes, dropped)], ""
     if t.form == "prototype":
         if len(files) != 1:
             raise invalid("PROTOTYPE", f"{t.label} : un prototype est un seul fichier .html")
         prototype(files[0].name, _head(files[0], PROTOTYPE_MAX + 1))
-    asked = [questionnaire(_text(f)) if t.form == "questionnaire" else () for f in files]
+    asked = [questionnaire(read_text(f)) if t.form == "questionnaire" else () for f in files]
     return [(f, q, None, (), ()) for f, q in zip(files, asked, strict=True)], ""
 
 
@@ -214,7 +214,7 @@ def _captures(t: ArtifactType, files: Sequence[Path], given: str = "") -> tuple[
     toml = [f for f in files if f.suffix == ".toml"]
     if len(toml) != 1:
         raise invalid("MANIFEST", f"{t.label} : un dépôt de captures a un seul fichier TOML, le manifeste ([[shots]]), et les images")
-    commit, found = manifest(_text(toml[0]), [n for n in names if n != toml[0].name])
+    commit, found = manifest(read_text(toml[0]), [n for n in names if n != toml[0].name])
     if given:
         commit = commit_read(given, commit)
     found = tuple(
@@ -248,13 +248,3 @@ def _head(file: Path, size: int = 12) -> bytes:
             return f.read(size)
     except OSError as e:
         raise invalid("FILE", f"{file} : {e.strerror}") from None
-
-
-def _text(file: Path) -> str:
-    """A file of a deposit (a questionnaire, a manifest), read as text."""
-    try:
-        return file.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        raise not_found("FILE", f"pas de fichier {file}") from None
-    except (OSError, UnicodeDecodeError) as e:
-        raise invalid("FILE", f"{file} : {e}") from None

@@ -11,10 +11,10 @@ from debussy.card import Change, TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Credentials
+from debussy.kernel.text import duration
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
 from debussy_cli.card import party_cost, party_post, row_text, split_text
-from debussy_cli.common import duration
 
 
 def first(world, card="1"):

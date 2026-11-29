@@ -8,7 +8,8 @@ media.py     where a brick keeps the files deposited on what it holds, in the ru
 settings.py  where Debussy keeps its state (home, the instance, runtime, the ledger's path, PAUSE) and the environment, for each
              brick to read its own variables when it wires itself
 instance.py  the instance Debussy runs for, from its `debussy.toml`, and which Debussy runs (ADR 0015); not a brick
-text.py      the shapes of text every brick shares: a title, one line of 120 characters at most
+text.py      the shapes of text every brick shares: a title, one line of 120 characters at most; a duration in words
+period.py    the periods a history of samples is read over, its slots and its buckets, for every brick that keeps one
 views.py     `View`, the base of every brick's views: every field always there, as the OpenAPI schema says (ADR 0016)
 work.py      the environment of the work launched for an agent: no context of the instance, its launcher first on the PATH (ADR 0075)
 

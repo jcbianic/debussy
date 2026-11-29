@@ -30,11 +30,11 @@ import typer.core
 from typer._click.core import Context
 
 from debussy.kernel.errors import invalid
+from debussy.kernel.text import duration as words
 from debussy.kernel.work import Work
 from debussy.queue import JobView, Queue, QueueCeilings, SetQueueCeilings, duration, inside_a_job, size
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
-from debussy_cli.common import duration as words
 
 ARGV = "debussy.run.argv"
 

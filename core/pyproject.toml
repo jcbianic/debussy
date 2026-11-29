@@ -256,6 +256,12 @@ protected_modules = ["debussy.timing", "debussy.timing.*"]
 allowed_importers = ["debussy.timing", "debussy_gateway.app", "debussy_cli.app", "debussy_cli.timing"]
 
 [[tool.importlinter.contracts]]
+name = "The relevé's files are imported from inside it only: outside, its package"
+type = "protected"
+protected_modules = ["debussy.timing.*"]
+allowed_importers = ["debussy.timing"]
+
+[[tool.importlinter.contracts]]
 name = "The instance's module's files are imported from inside it only: outside, its package"
 type = "protected"
 protected_modules = ["debussy.instance.*"]

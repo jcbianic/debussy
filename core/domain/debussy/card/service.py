@@ -234,7 +234,7 @@ from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, is_director, shown
 from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
-from debussy.kernel.media import Media
+from debussy.kernel.media import Media, read_text
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeNode, check_files, with_files
@@ -967,7 +967,7 @@ class Cards:
         path = self._media.path(c.id, line.data["file"])
         if not path.is_file():
             raise not_found("RECAP", f"carte {c.id} : le fichier du récap n'est plus là ({path})")
-        return RecapView.of(c.id, _text(path), line, self._names([line.actor]))
+        return RecapView.of(c.id, read_text(path), line, self._names([line.actor]))
 
     def deposit(
         self,
@@ -3725,16 +3725,6 @@ class _Playing(Protocol):
     def role(self) -> str: ...
     @property
     def current(self) -> object | None: ...
-
-
-def _text(file: Path) -> str:
-    """A recap's file, read as text."""
-    try:
-        return file.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        raise not_found("FILE", f"pas de fichier {file}") from None
-    except (OSError, UnicodeDecodeError) as e:
-        raise invalid("FILE", f"{file} : {e}") from None
 
 
 def _ranked(sort: Sort, p: PlacedCard) -> tuple[int, bool, float, int]:
