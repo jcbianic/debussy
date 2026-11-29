@@ -1,4 +1,4 @@
-# ADR 0102 — La console en modules profonds : une interface par brique, des régions qui lisent, des pages qui composent
+# ADR 0104 — La console en modules profonds : une interface par brique, des régions qui lisent, des pages qui composent
 
 **Statut** : proposé (2026-11-26, Farrenc, à la demande du Directeur). Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in
 the console* d'AGENTS.md ; ne touche ni au clavier (ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures
@@ -6,32 +6,32 @@ the console* d'AGENTS.md ; ne touche ni au clavier (ADR 0031), ni aux extensions
 
 ## Le contexte
 
-Mesuré sur `origin/next` (e75f68a) : 26 500 lignes de source hors tests, la coque et huit couches, 334 composants, 31 pages.
+Mesuré sur `origin/next` (a33a957, 2026-11-29) : 30 200 lignes de source hors tests, la coque et huit couches, 366 composants, 31 pages.
 
 **Ce qui est déjà profond, et qu'on garde.** La coque cache beaucoup derrière peu. `usePolledRead` ne demande qu'une clé et
 une lecture, et prend en charge le rendu serveur et l'hydratation, le minuteur partagé par clé, le flux `/changes`, l'onglet caché,
 `keepSame` et l'arrêt sur 404. `useAct` se résume à `busy`, `failure` et `run`. `AppPage` et `BaseFold` tiennent le cadre, le rail et ses
 plis. S'y ajoutent `BaseComposer`, `useCommands`, `useLabel`/`tk` et `useFormat`. Le composant médian a 4 entrées d'interface. Entre
-couches, peu de fuites : 13 couples de couches seulement s'empruntent un util, presque toujours une adresse (`cardPath`, `boardPath`,
-`sessionPath`…).
+couches, peu de fuites : 17 utils seulement passent d'une couche à l'autre. La moitié sont des adresses (`cardPath`, `boardPath`,
+`sessionPath`…), l'autre moitié la conversation de la couche session (défaut 2).
 
 **Ce qui est mince.** Quatre défauts, du plus coûteux au moins coûteux.
 
 1. **Des passe-plats.** L'ADR 0014 D6 réserve les effets aux pages, si bien qu'une page riche fait tout passer par elle. La page d'une
-   carte déstructure 76 noms de `useCardPage` : ses 53 noms, plus les 31 de `useCard` qu'il étale. Elle en lie 89 à `<CardDashboard>`
-   (49 props, 16 `v-model`, 24 événements) et 37 à `<CardRail>`. `CardArtifactPage` en a 45, `BoardStewardsPanel` 32. Ces composants ne
+   carte déstructure 78 noms de `useCardPage` : ses 53 noms, plus les 34 de `useCard` qu'il étale. Elle en lie 95 à `<CardDashboard>`
+   (51 props, 16 `v-model`, 27 événements) et 38 à `<CardRail>`. `CardArtifactPage` en a 46, `BoardStewardsPanel` 32. Ces composants ne
    présentent pas, ils aiguillent. Changer l'onglet Échange touche cinq fichiers : `useCardTalk`, `useCardPage`, la page, `Dashboard`, le
    présentateur. Aucune page n'a de test (0 sur 31), `useCardPage` non plus : seul l'e2e atteint l'orchestration.
-2. **La même décision écrite cinq fois.** Lire une conversation, c'est relire son détail, suivre sa trace hors du ledger tant qu'un run
+2. **La même décision écrite six fois.** Lire une conversation, c'est relire son détail, suivre sa trace hors du ledger tant qu'un run
    va, la relire quand un run commence ou finit, puis passer par `buildChat`, la persona et `useChatWho`. Cette lecture se trouve dans
-   `useSession`, `useCardTalk` (avec `useCardJoin`), `useBoardSessionChat`, `useBoardSteward` et `useAgentConversation`. Quatre relais
+   `useSession`, `useSessionThread`, `useCardTalk` (avec `useCardJoin`), `useBoardSessionChat`, `useBoardSteward` et `useAgentConversation`. Quatre relais
    redéclarent les routes `/api/sessions/{id}` et `/trace`. La coupure est mal placée : la couche session partage son présentateur
-   (`SessionTalkPane`, 18 props), pas sa lecture, et chaque couche qui le dessine reconstruit ce qu'il attend.
+   (`SessionTalkPane`, 19 props), pas sa lecture, et chaque couche qui le dessine reconstruit ce qu'il attend.
 3. **Une frontière devinée.** `debussy/layer-calls` reconnaît le propriétaire d'un nom à son préfixe (`use<Brique>…`, `<Brique…>`).
    `useChatWho`, de la couche session, est appelé par card, board et agent sans que la règle le voie ; aucun util n'est vérifié. Comme
    Nuxt auto-importe partout tout ce qu'une couche écrit, l'interface d'une couche est en fait tout ce qu'elle contient.
-4. **Des tiroirs au lieu d'un modèle.** `layers/card/app/utils/cards.ts` fait 1 154 lignes pour 209 exports : adresses, clés de
-   stockage, commandes, frise, DAG, revue, captures. `boards.ts` fait 687 lignes pour 149 exports. C'est pur, mais c'est un espace de
+4. **Des tiroirs au lieu d'un modèle.** `layers/card/app/utils/cards.ts` fait 1 297 lignes pour 229 exports : adresses, clés de
+   stockage, commandes, frise, DAG, revue, captures. `boards.ts` fait 690 lignes pour 158 exports. C'est pur, mais c'est un espace de
    noms, pas un module.
 
 ## Les décisions
@@ -86,8 +86,8 @@ effets ; une région n'appelle que ceux de sa couche et de la coque*.
   observe ce qu'elle dessine et ce qu'elle demande à la passerelle. Le chargeur lui fournit les composables à effets qu'il refuse à un
   présentateur.
 
-*Premier exemple, la conversation* : `<SessionConversationRegion :session :send />`. Les cinq copies s'appuient sur elle. `useCardTalk`,
-`useCardJoin` et `useBoardSessionChat` deviennent ses usagers ; `useBoardSteward` et `useAgentConversation` ne gardent que le choix du
+*Premier exemple, la conversation* : `<SessionConversationRegion :session :send />`. Les six copies s'appuient sur elle. `useCardTalk`,
+`useCardJoin`, `useBoardSessionChat` et `useSessionThread` deviennent ses usagers ; `useBoardSteward` et `useAgentConversation` ne gardent que le choix du
 fil (le prendre, en commencer un, le renommer, le clore) : le board et l'agent dessinent la tête du fil et placent la région. `send(text,
 files)` est la route du propriétaire : celle du responsable de la carte, du steward du board, de l'agent, ou les messages d'une session.
 Cette couture a quatre adaptateurs, ce qui la justifie (*Frugal*).
@@ -104,7 +104,8 @@ Cette couture a quatre adaptateurs, ce qui la justifie (*Frugal*).
 
 **D4. Un présentateur reste un présentateur, et son interface est bornée.** Il reçoit des props, émet des événements, n'a aucun effet.
 S'y ajoute une borne : 20 entrées au plus, props, `v-model` et événements compris (`debussy/narrow-interface`). La médiane est à 4 ; la
-borne ne laisse que sept dettes : Dashboard 89, ArtifactPage 45, Rail 37, StewardsPanel 32, Talk 25, TalkPane 25, Steward 22. Elles
+borne ne laisse que huit dettes : Dashboard 94, ArtifactPage 46, Rail 39, StewardsPanel 32, Steward 27, Talk 25, TalkPane 25, le Rail
+de l'agent 24. Elles
 entrent dans `WIDE` avec leur compte, une liste qui ne peut que rétrécir. Un présentateur qui dépasse 20 est une région pas encore
 coupée, ou deux présentateurs en un.
 
@@ -121,8 +122,7 @@ déjà sur la borne de D4.
 **D7. Les mots.** Ceux de la console entrent au glossaire avec cette décision (`docs/GLOSSARY.md`, section *Console*) : coque,
 couche, interface, page, région, présentateur, relais, lecture, acte, commande, adresse, cadre, modèle pur, module profond.
 « Orchestrateur » quitte la console : c'est l'ancien mot du handler (ADR 0073), et « une page ou une région » le dit sans lui. La
-garde `test_the_core_says_handler` perd du même coup l'exception qu'elle fait à la console (`PAGE_SENSE`). Le glossaire écarte *Region*
-pour la zone d'une capture ; l'entrée *Region* précise qu'elle n'en est pas une.
+garde `test_the_core_says_handler` perd du même coup l'exception qu'elle fait à la console (`PAGE_SENSE`).
 
 ## Le chemin
 
