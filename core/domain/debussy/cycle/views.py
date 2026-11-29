@@ -1,6 +1,6 @@
 """views: what the module Cycle answers, pure: a cycle's states, its columns, its types and what each carries (`StateView`, `ColumnView`,
 `CardTypeView`, `ArtifactTypeView`, `DecisionView`, `JournalKindView`, `PostView`), and its judgement of a card (`MoveView`,
-`RetypeView`, `StepView`, `WaitingView`, `Allowed`, `Asked`, `DemandedView`). A card carries them in its own views."""
+`GateView`, `RetypeView`, `StepView`, `WaitingView`, `Allowed`, `Asked`, `DemandedView`). A card carries them in its own views."""
 
 from __future__ import annotations
 
@@ -63,6 +63,33 @@ class MoveView(View):
     state: str
     label: str
     refused: str = ""
+
+
+class HoldView(View):
+    """What keeps a gate shut in one hand: who holds it, what it takes in words, and for a deposit what the artifacts must hold."""
+
+    who: Literal["handler", "children", "director"]
+    what: str
+    briefs: list[str] = []
+
+
+class GateView(View):
+    """The entry into a state ahead of a card (`judge.Cycle.gates`): open, or held by the hands in `holds`. One reading of the rule
+    `admit` applies."""
+
+    state: str
+    label: str
+    open: bool
+    holds: list[HoldView] = []
+
+    @classmethod
+    def of(cls, g: judge.Gate) -> GateView:
+        return cls(
+            state=g.state.id,
+            label=g.state.label,
+            open=not g.holds,
+            holds=[HoldView(who=h.who, what=h.what, briefs=list(h.briefs)) for h in g.holds],  # type: ignore[arg-type]
+        )
 
 
 class StepView(View):
