@@ -899,7 +899,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
         "vibe",
         "vibe_stream",
         "harnesses",
-        "gates",
+        "barriers",
         "model",
         "store",
         "stream",
@@ -2215,3 +2215,17 @@ def test_the_runner_path_guard_bites():
         "_Inner.folder: named like a path, it is not a PlaceKey",
     ]
     assert path_leaks(_Made, False) == path_leaks(_Made, True)[:2]
+
+
+def test_the_barriers_speak_no_gate():
+    """ADR 0104: « gate » is a board's entry; what holds a run is a barrier. The word stays out of Session, Queue and the kernel's words."""
+    files = [
+        *sorted((DOMAIN / "session").glob("*.py")),
+        *sorted((DOMAIN / "queue").glob("*.py")),
+        DOMAIN / "kernel" / "errors.py",
+        DOMAIN / "kernel" / "settings.py",
+        CORE / "cli" / "debussy_cli" / "session.py",
+    ]
+    word = re.compile(r"\bgates?\b", re.IGNORECASE)
+    found = [f"{f.relative_to(CORE)}:{n}" for f in files for n, line in enumerate(f.read_text().splitlines(), 1) if word.search(line)]
+    assert not found, f"say barrier, not gate: {found}"

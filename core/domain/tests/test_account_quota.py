@@ -197,7 +197,7 @@ def test_the_pass_keeps_the_newest_reading_once_and_one_per_slot_of_5_minutes(wo
 def test_the_pass_keeps_what_the_runs_read(world, accounts, clock):
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
     world.agent.rate_limits(run, RateWindowView(kind="five_hour", used=0.2, resets_at="2026-11-08T14:00:00Z", status="allowed"))
-    world.debussy.sweep()  # the world's pass: the account's comes first (the PACE gate judges a fresh reading), Session then reads the run
+    world.debussy.sweep()  # the world's pass: the account's comes first (the PACE barrier judges a fresh reading), Session then reads the run
     world.debussy.sweep()  # and the next pass keeps what it read
     assert accounts.sample() == QuotaSampled()
     clock.at = "2026-11-08T11:00:00Z"

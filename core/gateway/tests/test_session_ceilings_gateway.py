@@ -21,7 +21,7 @@ def test_the_cap_is_read_and_set_as_the_director(client, world):
     put = client.put("/sessions/ceilings", json={"cap": 6})
     assert put.status_code == 200 and (put.json()["cap"], put.json()["cap_source"]) == (6, "ledger")
     assert client.get("/sessions/ceilings").json()["cap"] == 6
-    assert world.sessions.capacity().cap == 6  # the gate reads it, with no restart
+    assert world.sessions.capacity().cap == 6  # the barrier reads it, with no restart
     back = client.put("/sessions/ceilings", json={"reset_cap": True}).json()
     assert (back["cap"], back["cap_source"]) == (4, "default")
 
@@ -44,7 +44,7 @@ def test_a_true_is_not_a_cap_and_both_fields_together_are_refused(client, world)
 def test_the_budget_is_read_and_set_as_the_director(client, world):
     put = client.put("/sessions/ceilings", json={"budget_usd": 10, "period": "week"})
     assert put.status_code == 200 and (put.json()["budget_usd"], put.json()["period"]) == (10, "week")
-    assert world.sessions.capacity().budget_usd == 10  # the gate reads it, with no restart
+    assert world.sessions.capacity().budget_usd == 10  # the barrier reads it, with no restart
     assert client.get("/sessions").json()["capacity"]["budget_usd"] == 10  # the page the console polls carries it
     assert client.put("/sessions/ceilings", json={"no_budget": True}).json()["budget_usd"] is None
 

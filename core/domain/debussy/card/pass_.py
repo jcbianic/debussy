@@ -116,7 +116,7 @@ class Pass:
             if (current := assignments[f"card:{c.id}"].current()) is None:
                 waiting.append(c.id)
             elif current.busy or current.pending or any(s.busy for s in below.get(f"card:{c.id}", ())):
-                # a run, a gate, a sub-session or a delegation at work or waiting, a message to be read; otherwise it rests, consumes nothing
+                # a run, a barrier, a sub-session or a delegation at work or waiting, a message to be read; otherwise it rests, consumes nothing
                 active.append(c.id)
         return d.Turns(capacity, tuple(active), tuple(waiting), paused)
 

@@ -70,9 +70,9 @@ test("a board's facts are worded in English: its costs, its delivery, its failur
 
 test("what waits is grouped by reason and by gesture, each said in English; its counts and its age agree", () => {
   const w = (card: number, reason: string) => ({ card, title: `Carte ${card}`, reason, rank: 0, since: "", late: false }) as unknown as BoardWaiting;
-  const fold = boardWaitingFold({ paused: false, cards: [w(1, "gate"), w(2, "capacity"), w(3, "start"), w(4, "state"), w(5, "paused"), w(6, "asks"), w(7, "awaits")] } as never, false, en);
+  const fold = boardWaitingFold({ paused: false, cards: [w(1, "barrier"), w(2, "capacity"), w(3, "start"), w(4, "state"), w(5, "paused"), w(6, "asks"), w(7, "awaits")] } as never, false, en);
   assert.deepEqual(fold.yours.map((g) => g.label), ["Answer", "Decide"]);
-  assert.deepEqual(fold.held.map((g) => g.label), ["Board full", "Start to come", "State full", "Paused", "Held by a gate"]);
+  assert.deepEqual(fold.held.map((g) => g.label), ["Board full", "Start to come", "State full", "Paused", "Held by a barrier"]);
   assert.deepEqual([0, 1, 2].map((n) => boardAwaitingLabel(n, en)), ["0 cards wait for you", "1 card waits for you", "2 cards wait for you"]);
   assert.equal(boardWaitSince("2026-11-19T07:00:00Z", Date.parse("2026-11-19T10:05:00Z"), en), "for 3 h 05");
 });

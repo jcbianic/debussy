@@ -1,5 +1,5 @@
 """The account the instance expects (`Accounts.expect`, ADR 0020 D8): kept in the brick's table with the one Claude Code was last seen
-logged in to, a warning when they differ, never a gate. Claude Code is played by fake-claude-auth.py (`world.claude`)."""
+logged in to, a warning when they differ, never a barrier. Claude Code is played by fake-claude-auth.py (`world.claude`)."""
 
 import pytest
 

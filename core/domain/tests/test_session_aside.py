@@ -107,4 +107,4 @@ def test_debussy_paused_still_refuses_a_tell_to_a_session_aside(a):
     a.paused = True
     with pytest.raises(DomainError) as e:
         a.say("s", "x")
-    assert e.value.code == "PAUSE"  # the hard gate refuses before ASIDE holds
+    assert e.value.code == "PAUSE"  # the hard barrier refuses before ASIDE holds

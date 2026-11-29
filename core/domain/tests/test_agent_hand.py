@@ -38,7 +38,7 @@ RULE = [
         "",
     ),
     (
-        "held by a gate",
+        "held by a barrier",
         {"current": session(status="held", pending=1, pending_since="2026-11-21T13:00:00Z"), "working": True},
         "queued",
         "2026-11-21T13:00:00Z",

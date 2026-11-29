@@ -83,7 +83,7 @@ def test_a_job_that_asks_for_no_timeout_gets_the_ceilings_and_keeps_it(world):
 def test_the_level_that_holds_the_line_is_stored_and_read_and_holds_nothing_yet(world):
     world.queue.set_ceilings(SetQueueCeilings(hold_at="warn"), DIRECTOR)
     assert world.queue.ceilings().hold_at == "warn"
-    assert world.queue.submit(["x"], "/w", DIRECTOR).state == "running"  # the gate on the machine's level is the next slice
+    assert world.queue.submit(["x"], "/w", DIRECTOR).state == "running"  # the barrier on the machine's level is the next slice
 
 
 @pytest.mark.parametrize("caller", [Caller("session", "ab12")])

@@ -1,4 +1,4 @@
-"""The budget of the Session brick: dollars over a sliding period that the BUDGET gate lets the runs cost, a soft gate after PAUSE and
+"""The budget of the Session brick: dollars over a sliding period that the BUDGET barrier lets the runs cost, a soft barrier after PAUSE and
 CAPACITY, set by the Director with no restart (ADR 0049, D5). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
 
 import sqlite3
@@ -54,7 +54,7 @@ def test_a_reached_budget_holds_the_message(world):
     set_(world, budget_usd=10, period="day")
     held = tell(world, "b")
     assert (held.outcome, world.sessions.get("b").session.status) == ("held", "held")
-    assert "budget atteint" in held.why  # the gate's `why`: the trail keeps no gate code for a held start
+    assert "budget atteint" in held.why  # the barrier's `why`: the trail keeps no barrier code for a held start
     c = world.sessions.capacity()
     assert (c.budget_usd, c.period, c.spent, c.budget_held) == (10, "day", 10.0, True)
 
@@ -99,7 +99,7 @@ def test_the_sweep_delivers_when_the_budget_is_raised_lifted_or_the_window_empti
     set_(world, budget_usd=10)
     assert tell(world, "b").outcome == "held"
     world.sessions.sweep()
-    assert world.sessions.get("b").session.status == "held"  # still held: the gate is shut
+    assert world.sessions.get("b").session.status == "held"  # still held: the barrier is shut
     if lift == "raise":
         set_(world, budget_usd=10.01)
     elif lift == "lift":

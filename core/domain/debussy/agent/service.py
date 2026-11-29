@@ -381,7 +381,7 @@ class Assignments:
                 continue
             try:
                 self._speak(owner, d.reported(r.name, agent, r.n, r.status, r.result), Caller("session", r.session))
-            except DomainError:  # paused meanwhile (a hard gate): this word is lost, the owner reads its delegation's session itself
+            except DomainError:  # paused meanwhile (a hard barrier): this word is lost, the owner reads its delegation's session itself
                 continue
             told += 1
         return told
@@ -452,7 +452,7 @@ class Assignments:
     def _at_rest(self, owner: str, role: str) -> bool:
         """Whether the delegation `owner` (`assignment:<id>`) holds in `role` waits on nothing: its current session has no message
         pending and is not `starting` or `running` again, and none of the delegations it owns has a session `starting` or `running`.
-        A session `held` by a gate is no run going: a consultation blocked by a gate reports all the same."""
+        A session `held` by a barrier is no run going: a consultation blocked by a barrier reports all the same."""
         current = self._sessions.held(owner, role)
         if current is not None and (current.pending > 0 or current.status in _GOING):
             return False

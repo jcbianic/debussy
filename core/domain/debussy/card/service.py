@@ -78,7 +78,7 @@ it takes to enter holding on what the card gathered from its journal, its deposi
 board's judgement of each state (`cycles.cards.moves`), the same rule; its activity is weighed by its board's cycle
 (`cycles.cards.doing`: its end states, how the board weighs it). What the board's posts give (a handler, a stage steward, a task
 steward) and its routines are its own (`Boards.rules`). A board's capacity is how many of its
-cards work at once: a card whose handler works (a run, a gate, a sub-session, a message to read) holds a place; one whose handler rests holds none; a card born when the board is
+cards work at once: a card whose handler works (a run, a barrier, a sub-session, a message to read) holds a place; one whose handler rests holds none; a card born when the board is
 full is written whole but its handler waits, in the order of the cards' numbers, for the pass to start it (`Turns`); a board paused waits all of them (ADR 0048). Its
 handler works where its board says (`Boards.workdir`). The core moves no card of itself: its handler does (ADR 0021). Every
 line of a card's journal is kept by the module Journal (`debussy.journal`, `self._journals`: the owner `card:<n>`, ADR 0062) and
@@ -2872,7 +2872,7 @@ class Cards:
         """What waits on the board, every card in progress, not archived: what waits for the Director first (`asks`, then `awaits`,
         the longest wait first, as `awaiting` lists them; none on a paused board, `paused` says so), then what the machine holds, a card
         whose activity is `queued` or `unstarted`, each with its reason: the board's queue (`capacity`, or `paused` when the board is),
-        a full or paused state's line, a gate of Session on its handler, or a start the next pass gives it. Read by `on_board`
+        a full or paused state's line, a barrier of Session on its handler, or a start the next pass gives it. Read by `on_board`
         without a search, so the board page's search never narrows it; from the ledger alone, the console polls it."""
         on = self._reading(board, live=True)
         paused = self._boards.paused(board)
@@ -2891,7 +2891,7 @@ class Cards:
             elif a.turn:
                 reason = "state"
             else:
-                reason = "start" if a.word == "unstarted" else "gate"
+                reason = "start" if a.word == "unstarted" else "barrier"
             waits.append(WaitingCard(card=p.card.id, title=p.card.title, reason=reason, rank=a.turn, since=a.since))
         held = sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
         director = [

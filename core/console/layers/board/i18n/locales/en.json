@@ -86,7 +86,7 @@
         "start": "Start to come",
         "state": "State full",
         "paused": "Paused",
-        "gate": "Held by a gate"
+        "barrier": "Held by a barrier"
       }
     },
     "about": {

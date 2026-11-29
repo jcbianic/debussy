@@ -117,7 +117,7 @@ class Debussy:
             return done
 
         return {
-            # Account's pass comes first: the PACE gate of Session's pass judges the reading the probe has just made fresh (card 109)
+            # Account's pass comes first: the PACE barrier of Session's pass judges the reading the probe has just made fresh (card 109)
             "quota": step("quota", self.account.sample),
             "sessions": step("sessions", lambda: self.sessions.sweep(self.ranking())),
             "assignments": step("assignments", self.assignments.report),

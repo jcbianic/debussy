@@ -194,7 +194,7 @@ class CycleRules:
         if word == "running":
             return (wait.who, wait.what, "") if wait else ("", "", "")
         if word == "queued":
-            if wait and wait.who == "queue":  # a wait that is known (the gate that holds it) comes before the session's name
+            if wait and wait.who == "queue":  # a wait that is known (the barrier that holds it) comes before the session's name
                 return "queue", wait.what, wait.since
             if works.turn or not (wait or works.sub_waiting):
                 return "queue", f"session {session}", ""
