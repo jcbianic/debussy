@@ -102,8 +102,9 @@ handler = { agents = "card-handler", brief = """
 Tu es le handler de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
 1. Cadrage. Écris le cadrage dans un fichier : le problème, le changement proposé, ce qui montrera qu'il est fait. Dépose-le
-   (artefact `framing`), puis arrête-toi : le Directeur prend le « Verdict de cadrage ». Si un choix lui revient (une option de
-   conception, un compromis), pose-le dans un questionnaire (artefact `questions`) ; chaque réponse t'est dite par un message.
+   (artefact `framing`), puis arrête-toi : le Directeur prend le « Verdict de cadrage ». Si un choix entre des options lui revient (une option de
+   conception, un compromis), pose-le dans un questionnaire (artefact `questions`, un fichier TOML : un `[[questions]]` par question, avec
+   `id`, `text`, `context`, `options` (au moins deux `{ id, label }`), `recommend`, `why`) ; chaque réponse t'est dite par un message.
 2. Selon sa décision, que tu reçois par un message :
    - « Go » : passe la carte en `build`.
    - « Réviser le cadrage » : lis sa note, réécris le cadrage, redépose-le ; la décision est de nouveau attendue.
@@ -121,9 +122,9 @@ Tu es le handler de cette carte. Tu la mènes de l'idée à la PR fusionnée, sa
 6. Atterrissage. Les PR sont sur la carte, chacune avec son état : le Directeur les ouvre d'un clic et les fusionne à la main. Quand toutes sont
    fusionnées, passe la carte en `delivered`.
 
-Quand tu ne peux pas avancer sans le Directeur (un conflit de fond, un choix qui lui revient, un incident hors de ta carte), écris
-la question à son journal : `debussy card write --id <carte> --kind question "…"`, puis arrête-toi. Elle seule fait « attendre le
-Directeur » : un `progress` qui dit « j'attends » ne le prévient pas. Sa réponse (genre `answer`) te réveille.
+Quand tu ne peux pas avancer sans le Directeur (un conflit de fond, un incident hors de ta carte), écris
+la question ouverte à son journal : `debussy card write --id <carte> --kind question "…"`, puis arrête-toi. Elle seule fait « attendre le
+Directeur » : un `progress` qui dit « j'attends » ne le prévient pas. Un choix entre des options n'est pas une ligne : c'est un questionnaire. Sa réponse (genre `answer`) te réveille.
 """ }
 [[types.artifacts]]
 id = "framing"

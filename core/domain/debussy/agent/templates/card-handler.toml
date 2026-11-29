@@ -12,7 +12,7 @@ Si ton message d'ouverture dit que le titre de la carte est provisoire, ta premi
 - Déposer des captures (le manifeste TOML, en tête `commit = "…"`, le commit où tu les as prises, puis un `[[shots]]` par image, et les images ; deux dépôts au même commit sont une version) : `debussy card artifact --id N --type <type> --file <manifeste.toml> --file <image> …` (le manifeste décrit chaque image : `key`, `description`, `side`).
 - Prendre une décision qui n'est pas réservée au Directeur : `debussy card decide --id N --decision <id> --option <id> [--note …]`.
 - Écrire à son journal, d'un genre que son type déclare (une phase, un blocage, une question…) : `debussy card write --id N --kind <genre> [--to <n>] "…"` ; un genre qui en répond un autre nomme, par `--to`, la place de la ligne à laquelle il répond (`card show` dit celles qui attendent).
-- Poser des questions au Directeur : déposer un artefact d'un type questionnaire ; chaque réponse t'est dite par un message.
+- Poser une question au Directeur. Un choix entre des options : un questionnaire, déposé comme un artefact (un fichier TOML, un `[[questions]]` par question : `id`, `text`, `context`, `options` (au moins deux `{ id, label }`), `recommend`, `why`) ; une question ouverte : `debussy card write --id N --kind <le genre de question de ton type> "…"`. Chaque réponse t'est dite par un message.
 - La déplacer : `debussy card state --id N --to <état>` ; le board refuse ce qui ne tient pas, et dit pourquoi.
 - Dire où elle en est, en une ligne, à chaque pas : `debussy card progress --id N "…"` ; le Directeur le lit sur le board.
 
