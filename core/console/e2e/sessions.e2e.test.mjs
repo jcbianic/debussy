@@ -6164,7 +6164,9 @@ test("Library bar: each view a tab at the same rank; Boards reached by the keybo
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/library\/boards$/);
     await page.goto(`${BASE}/library/sources`);
-    assert.match(await page.locator("[data-test=library-source]").innerText(), /acme\/templates · @\w+ · 1 board\b/);
+    const column = (await page.locator("[data-test=sources-kind]").allInnerTexts()).findIndex((h) => /boards/i.test(h));
+    assert.ok(column >= 0, "Sources heads a column Boards");
+    assert.equal(await page.locator("[data-test=library-source] [data-test=sources-offer]").nth(column).innerText(), "1");
   } finally {
     rmSync(join(instance, "library.toml"), { force: true });
     rmSync(copy, { recursive: true, force: true });
