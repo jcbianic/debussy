@@ -6797,6 +6797,32 @@ test("a question of the handler is a bubble in the conversation, the field answe
   assert.equal(await page.locator("[data-test=card-waiting]").count(), 0);
 });
 
+test("a questionnaire is a bubble in the conversation: an option is chosen there, « Autre… » is written in the field, and the answers go from the thread", EACH, async () => {
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un choix en cours de route", board: "livraison" }) })).json();
+  const file = join(tmp, `choice-${id}.toml`);
+  writeFileSync(file, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Le tri de la liste.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", file).status, 0);
+  await page.goto(`${BASE}/cards/${id}`);
+  await hydrated();
+  await page.click("[data-test=card-tab-echange]");
+  const bubble = page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]", { hasText: "questions" });
+  await bubble.waitFor();
+  assert.equal(await bubble.locator("[data-test=composer]").count(), 0, "no field of its own in the bubble");
+  await bubble.locator("[data-test=card-answer-other-tri]").click();   // « Autre… » aims the field at the question
+  await page.locator("[data-test=card-talk-chip]", { hasText: "Autre" }).waitFor();
+  await page.fill("[data-test=card-tell]", "Par priorité.");
+  await page.click(".card-talk-field button[type=submit]");
+  await page.locator("[data-test=card-talk-chip]").waitFor({ state: "detached" });
+  await bubble.locator("[data-test=card-other-note]", { hasText: "Par priorité." }).waitFor();   // written as the draft, nothing left
+  assert.equal(JSON.parse(debussy("card", "show", "--id", String(id), "--json").stdout).journal.filter((l) => l.kind === "answer").length, 0);
+  await bubble.locator("[data-test=card-answer-tri-a]").click();   // an option replaces it; the last question opens the recap
+  await bubble.locator("[data-test=card-recap]").waitFor();
+  await bubble.locator("[data-test=card-send]").click();
+  await page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=done]").waitFor();   // answered: the card leaves « À vous »
+  await page.click("[data-test=card-tab-questions]");
+  await page.locator("[data-test=card-answered-tri]", { hasText: "Activité" }).waitFor();
+});
+
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);
