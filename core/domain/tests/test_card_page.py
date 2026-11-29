@@ -1103,3 +1103,14 @@ def test_the_page_reads_the_last_measure(world):
     world.cards.write(str(n), Measure(tree_of(repo)))
     rows = {r.metric: r for r in world.cards.get(str(n)).measure}
     assert {f.name: f.value for f in rows["lines"].repo} == {"source": 5, "test": 2, "ratio": 0.4}
+
+
+def test_the_gates_of_a_card_say_what_its_handler_owes_while_it_runs(auto, tmp_path):
+    page = auto.cards.get("1")
+    assert page.activity.word == "running"  # the handler's run is open: no `waits_on` says what it owes, the gates do
+    (gate,) = page.gates
+    assert (gate.state, gate.label, gate.open) == ("build", "Construction", False)
+    assert [(h.who, h.what) for h in gate.holds] == [("handler", "déposer « Le cadrage »")]
+    deposit(auto, "framing", tmp_path, "framing.md")
+    (gate,) = auto.cards.get("1").gates
+    assert [(h.who, h.what) for h in gate.holds] == [("director", "verdict « Verdict de cadrage »")]

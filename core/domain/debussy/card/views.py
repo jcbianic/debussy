@@ -21,6 +21,7 @@ from debussy.cycle import (
     DecisionView,
     DemandedView,
     Gap,
+    GateView,
     JournalKindView,
     MoveView,
     PieceView,
@@ -903,6 +904,7 @@ class CardDetail(View):
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
+    gates: list[GateView] = []  # the gate of each state ahead of it: open, or who holds it and what is missing (`cycle.rules.gates`)
     awaited: list[AwaitedView] = []
     ahead: list[
         AwaitedView

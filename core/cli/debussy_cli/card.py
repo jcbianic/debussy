@@ -158,7 +158,7 @@ from debussy.card import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_WORDS
+from debussy.cycle import DIRECTOR_WORDS, GateView
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.text import duration
 from debussy.queue import inside_a_job
@@ -254,6 +254,18 @@ def type_lines(s: BoardStats) -> list[str]:
         lead_target = "-" if t.lead_target_s is None else duration(t.lead_target_s)
         rows.append(f"type {t.type}  {t.cards} card(s)  cost {cost} (target {cost_target})  lead {lead} (target {lead_target})")
     return rows
+
+
+def gate_lines(gates: list[GateView]) -> list[str]:
+    """A line per gate ahead of the card: open, or held by whom and what is missing (a hand each, `; `); the briefs of what is to
+    be deposited, indented under it."""
+    who = {"handler": "the handler", "children": "its sub-cards", "director": "the Director"}
+    lines: list[str] = []
+    for g in gates:
+        held = "; ".join(f"held by {who[h.who]}: {h.what}" for h in g.holds)
+        lines.append(f"gate {g.state} « {g.label} »: {held or 'open'}")
+        lines += [f"  {b}" for h in g.holds for b in h.briefs]
+    return lines
 
 
 def activity_lines(a: CardActivity) -> list[str]:
@@ -385,6 +397,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"director {c.director or '- (shared)'}",
             f"seen {d.seen}",
             *activity_lines(d.activity),
+            *gate_lines(d.gates),
         ]
         if c.issue:
             lines.append(f"armed from {c.issue}  {c.issue_url}")
@@ -402,7 +415,6 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"finished: {d.outcome}")
         if d.stray:
             lines.append("stray: off its type's path; its board's steward puts it back")
-        lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
         lines += [f"may not become {t.type}: {t.refused}" if t.refused else f"may become {t.type}" for t in d.retypes]
         for g in d.course:  # a line per stage (cut by the decisions of its type) with its states and their visits, then its decisions
             states = "  ".join(f"{s.state}{'*' if s.status == 'current' else ''} {len(s.visits)}x" for s in g.steps)

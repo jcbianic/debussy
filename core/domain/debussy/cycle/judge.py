@@ -362,7 +362,7 @@ class Cycle:
         if s is None or self._whence(t, f.state, s):
             return ()
         failed = [c for c in s.when if not holds(t, c, f, s.id)]
-        if any(isinstance(c, Decided) and self._hold(t, c, f, s.id).who == "director" for c in failed):
+        if any(isinstance(c, Decided) and self._hold(t, c, f, s.id).who == DIRECTOR_ONLY for c in failed):
             return ()
         types = [c.type for c in failed if isinstance(c, Deposited)] + [
             a for c in failed if isinstance(c, Demanded) for a in lacking(t, f, s.id)
