@@ -1293,5 +1293,6 @@ export const cardDiffWarned = (sources: readonly CardDiffSource[]) => sources.fi
 export const CARD_SOURCE_ICON: Record<CardDiffSource["source"], { icon: string; muted: boolean }> = {
   pull: { icon: "i-lucide-git-pull-request", muted: false },
   declared: { icon: "i-lucide-pin", muted: false },
+  parent: { icon: "i-lucide-git-fork", muted: false },
   default: { icon: "i-lucide-git-branch", muted: true },
 };
