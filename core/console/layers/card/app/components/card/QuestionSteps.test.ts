@@ -205,3 +205,17 @@ test("the files of a send go up with the closing word, one list, from the closin
   await click(find("[data-test=card-send]"));
   assert.deepEqual(emitted.send![0]!.slice(1), ["", [photo]]);
 });
+
+test("`inline`: no note field and no closing word; « Autre… » asks the field (`other`) and sets no draft itself", async () => {
+  const open = questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null }));
+  const { find, emitted } = await mount(QuestionSteps, { ...base, inline: true, list: true, questions: open });
+  assert.equal(find("[data-test=composer]"), null, "no BaseComposer at a question");
+  await click(find("[data-test=card-answer-other-mobile]"));
+  assert.deepEqual(emitted.other?.map((a) => (a[0] as { id: string }).id), ["mobile"]);
+  assert.equal((find("[data-test=card-answer-other-mobile]") as HTMLInputElement).checked, false);
+  await click(find("[data-test=card-answer-mobile-keep]"));
+  await click(find("[data-test=card-answer-tri-a]"));
+  assert.ok(find("[data-test=card-recap]"));
+  assert.equal(find("[data-test=card-closing]"), null, "no closing word at the recap");
+  assert.ok(find("[data-test=card-send]"));
+});

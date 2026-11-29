@@ -8,12 +8,12 @@
 // unfolded (`v-model:contexts`, keys of `deposit` and question) are the parent's to keep; a question with no draft starts from the answer it
 // already has. Starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it.
 // Three optional looks, all off by default (the questionnaire keeps its own): `list` draws the options as a list of radios, the advised one tagged « Conseillée »;
-// `column` lists the questions beside the card (numbered, ticked once answered, the current one marked; a click goes to it); `compact` words the way on (« ‹ Précédente », « Suivante · i/N › ») to fit one line.
+// `column` lists the questions beside the card (numbered, ticked once answered, the current one marked; a click goes to it); `compact` words the way on (« ‹ Précédente », « Suivante · i/N › ») to fit one line; `inline` is the look of the conversation's bubble: no note field and no closing word (the thread's field writes the free text, « Autre… » emits `other` to ask for it).
 import type { CardAnswerDraft as Draft, CardQuestion } from "../../utils/cards";
 
 const { t } = useI18n();
-const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean; list?: boolean; column?: boolean; compact?: boolean }>();
-const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string, files: File[]] }>();
+const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean; list?: boolean; column?: boolean; compact?: boolean; inline?: boolean }>();
+const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string, files: File[]]; other: [question: CardQuestion] }>();
 const every = computed(() => props.questions);
 
 const drafts = defineModel<Record<string, Draft>>("drafts", { default: () => ({}) });
@@ -60,10 +60,9 @@ function advance() {
 }
 const choose = (id: string, option: string) => { patch(id, { option, other: false }); advance(); };
 /** A text typed with no option chosen (or after « Autre… ») is the free answer; after an option, it stays that option's note. */
-const type = (id: string, note: string) => {
-  const d = draftOf(id);
-  patch(id, d.option && !d.other ? { note } : { note, other: true, option: "" });
-};
+const type = (id: string, note: string) => { drafts.value = { ...drafts.value, [id]: cardDraftTyped(draftOf(id), note) }; };
+/** « Autre… »: inline, the field below the thread writes the text (`other`); elsewhere the note field below the options does. */
+const pickOther = (q: CardQuestion, e?: Event) => { if (props.inline) { e?.preventDefault(); emit("other", q); } else patch(q.id, { other: true, option: "" }); };
 const edit = (i: number) => { fromRecap.value = true; step.value = i; };
 const answered = (id: string) => { const d = draftOf(id); return d.other ? !!d.note.trim() : !!d.option; };
 // The questions asked by the draft: one that follows an option (`after`) is there only when that question is asked and the draft chose it
@@ -124,7 +123,7 @@ function send() {
           <span>{{ o.label }}</span><em v-if="o.id === shown.recommend" class="card-opt__rec">{{ t("card.steps.advised") }}</em>
         </label>
         <label class="card-opt" :data-chosen="draftOf(shown.id).other || undefined">
-          <input type="radio" :name="`opt-${shown.id}`" :checked="draftOf(shown.id).other" :disabled="locked" :data-test="`card-answer-other-${shown.id}`" @click="patch(shown.id, { other: true, option: '' })">
+          <input type="radio" :name="`opt-${shown.id}`" :checked="draftOf(shown.id).other" :disabled="locked" :data-test="`card-answer-other-${shown.id}`" @click="pickOther(shown, $event)">
           <span>{{ t("card.steps.other") }}</span>
         </label>
       </fieldset>
@@ -135,11 +134,12 @@ function send() {
         />
         <UButton
           size="sm" :color="draftOf(shown.id).other ? 'primary' : 'neutral'" :variant="draftOf(shown.id).other ? 'solid' : 'outline'" :label="t('card.steps.other')" :disabled="locked"
-          :data-test="`card-answer-other-${shown.id}`" @click="patch(shown.id, { other: true, option: '' })"
+          :data-test="`card-answer-other-${shown.id}`" @click="pickOther(shown, $event)"
         />
       </div>
       <p v-if="shown.recommend && shown.why" class="card-question__why"><b>{{ t("card.steps.advisedWhy") }}</b> {{ shown.why }}</p>
-      <BaseComposer surface="answers"
+      <p v-if="inline && draftOf(shown.id).other && draftOf(shown.id).note" class="card-question__why" data-test="card-other-note">« {{ draftOf(shown.id).note }} »</p>
+      <BaseComposer v-if="!inline" surface="answers"
         :model-value="draftOf(shown.id).note" mode="form"
         :placeholder="draftOf(shown.id).other ? t('card.steps.otherPlaceholder') : t('card.steps.notePlaceholder')" :disabled="locked" :data-test="`card-answer-note-${shown.id}`"
         @update:model-value="(v: string) => type(shown!.id, v)" @submit="draftOf(shown!.id).other && answered(shown!.id) && advance()"
@@ -154,7 +154,7 @@ function send() {
           <UButton size="xs" color="neutral" variant="ghost" :label="t('card.steps.modify')" @click="edit(i)" />
         </li>
       </ol>
-      <BaseComposer v-if="!locked" v-model="closing" v-model:files="closingFiles" surface="answers" mode="form" :placeholder="t('card.steps.closing')" data-test="card-closing" @submit="!busy && send()" />
+      <BaseComposer v-if="!locked && !inline" v-model="closing" v-model:files="closingFiles" surface="answers" mode="form" :placeholder="t('card.steps.closing')" data-test="card-closing" @submit="!busy && send()" />
     </article>
     <div class="card-steps">
       <UButton size="sm" color="neutral" variant="outline" 

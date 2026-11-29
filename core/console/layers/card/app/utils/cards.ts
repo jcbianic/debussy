@@ -575,6 +575,8 @@ export function cardVideoAt(seconds: number): string {
 
 /** What the Director has begun and not sent on a card, kept in the browser (`sessionStorage`) so that going between the card's tab and an artifact's page loses nothing. */
 export type CardAnswerDraft = { option: string; other: boolean; note: string };
+/** A text typed in a question's draft: with no option chosen (or after « Autre… ») it is the free answer, after an option it stays that option's note. */
+export const cardDraftTyped = (d: CardAnswerDraft, note: string): CardAnswerDraft => (d.option && !d.other ? { ...d, note } : { option: "", other: true, note });
 /** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */
 export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
 /** What is begun in a box of a dag: its drafts by question, and the print each question had when it was drafted (a question rewritten since loses its draft). The boxes are by `<type>:<box>`. */
