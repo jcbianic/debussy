@@ -6774,7 +6774,7 @@ test("a question of the handler is a bubble in the conversation, the field answe
   await page.click("[data-test=card-tab-echange]");
   const ask = page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]");
   await ask.waitFor();   // the question is a bubble at the end of the conversation, whether or not the thread is there yet
-  assert.match(await ask.innerText(), /Une page ou deux \?[\s\S]*Attend ta réponse/);
+  assert.match(await ask.innerText(), /Attend ta réponse[\s\S]*Une page ou deux \?/);
   assert.equal(await page.locator("[data-test=card-waiting]").count(), 0, "the foot does not repeat it on the conversation");
   assert.equal(await page.locator("[data-test=card-talk-chip]").count(), 1);
   await page.fill("[data-test=card-tell]", "Une seule.");
