@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
 import { ADVICE, AWAITED, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
-import type { CardDetail } from "../../utils/cards.ts";
+import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
 
@@ -161,21 +161,42 @@ test("the timeline's tab draws the journal told as time once it is read, and say
   assert.equal(find("[data-test=journal]"), null);
 });
 
-test("the lines that wait for an answer are drawn at the foot with the decisions, and an answer goes up", async () => {
-  const { find, emitted, set } = await mount(Dashboard, props({ detail: answered({ waiting: [WAITING, ADVICE] }) }));
-  assert.ok(find(".card-foot [data-test=card-waiting] [data-test=card-ticket-14]") && find(".card-foot [data-test=card-decisions]"));
-  const field = find("[data-test=card-reply-14]") as HTMLTextAreaElement;
-  field.value = "Une seule.";
-  field.dispatchEvent(new Event("input"));
-  await Promise.resolve();
-  (find("[data-test=card-reply-14-answer]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.reply, [[{ kind: "answer", to: 14, text: "Une seule." }]]);
+test("a question that waits is a line at the foot, with the decisions: no ticket, and « Répondre » opens the conversation", async () => {
+  const { find, emitted, set } = await mount(Dashboard, props({ tab: "demo", detail: answered({ waiting: [WAITING, ADVICE] }) }));
+  assert.ok(find(".card-foot [data-test=card-waiting]") && find(".card-foot [data-test=card-decisions]"));
+  assert.equal(find("[data-test^=card-ticket-]"), null, "no dashed ticket");
+  assert.equal(find("[data-test=card-reply-14]"), null, "no field of its own");
+  await set({ lecture: "tree" });
+  (find("[data-test=card-waiting-open]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), [CARD_TALK_TAB]);
+  assert.deepEqual(emitted["update:lecture"]?.at(-1), ["chat"], "the conversation opens on the thread");
   await set({ detail: answered({ awaited: [], waiting: [WAITING] }) });
   assert.ok(find("[data-test=card-waiting]") && !find("[data-test=card-decisions]")); // a card may await a line alone
   await set({ detail: answered({ awaited: [], waiting: [] }) });
   assert.equal(find(".card-foot"), null);
   await set({ detail: answered({ card: { ...answered().card, archived_at: "x" }, waiting: [WAITING] }) });
   assert.equal(find("[data-test=card-waiting]"), null); // an archived card awaits nothing
+});
+
+test("on the conversation's thread the question is a bubble and the foot does not repeat it; on the conversation's other views, it does", async () => {
+  const detailing = answered({ awaited: [], waiting: [WAITING] });
+  const { find, set } = await mount(Dashboard, props({ tab: CARD_TALK_TAB, detail: detailing, lecture: "chat" }));
+  assert.equal(find("[data-test=card-waiting]"), null);
+  assert.equal(find(".card-foot"), null, "nothing else at the foot: no empty band");
+  assert.ok(find("[data-test=card-talk-asks] [data-test=card-ask-14]"));
+  await set({ lecture: "tree" });
+  assert.ok(find("[data-test=card-waiting]"));
+  await set({ lecture: "chat", tab: "journal" });
+  assert.ok(find("[data-test=card-waiting]"), "another tab");
+});
+
+test("the conversation is drawn with and without a handler: the asks and the field are there either way", async () => {
+  const waiting = [WAITING];
+  const handler = { id: "id-1", name: "card-42", status: "done", archived: false } as never;
+  const without = await mount(Dashboard, props({ tab: CARD_TALK_TAB, detail: answered({ waiting }) }));
+  assert.ok(without.find("[data-test=card-talk-asks] [data-test=card-ask-14]") && without.find("[data-test=card-tell]"));
+  const loading = await mount(Dashboard, props({ tab: CARD_TALK_TAB, detail: answered({ waiting, handler }), chat: null }));
+  assert.ok(loading.find("[data-test=card-talk-asks] [data-test=card-ask-14]") && loading.find("[data-test=card-tell]"));
 });
 
 // The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).

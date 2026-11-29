@@ -205,7 +205,7 @@ test("the verdict banner is opaque and in front of what sticks on a card's page,
   assert.ok(z(".card-foot") > Number(/z-index:\s*(\d+)/.exec(css("components/page.css").match(/^\.page-dock\s*\{([^}]*)\}/m)?.[1] ?? "")?.[1]), ".card-foot is in front of .page-dock (the course)");
   assert.ok(z(".card-foot") > Number(/z-index:\s*(\d+)/.exec(css("components/page.css").match(/^\.page \.page-head\s*\{([^}]*)\}/m)?.[1] ?? "")?.[1]), ".card-foot is in front of the page's header");
   assert.ok(z(".card-foot") < 20, ".card-foot stays under the top bar");
-  for (const selector of [".card-ask", ".card-ticket"]) {
+  for (const selector of [".card-ask", ".card-refer"]) {
     const body = rule(selector);
     assert.match(body, /background-color:\s*var\(--sk-docked\)/, `${selector}: an opaque ground under its tint`);
     assert.doesNotMatch(body, /backdrop-filter|opacity/, `${selector}: no glass, no opacity`);

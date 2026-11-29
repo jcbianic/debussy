@@ -6,6 +6,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
 import { AWAITED, CHANGES, DEMO, GROUPS, SOURCE, WAITING } from "../../../test/fixtures.ts";
 import { cardDiffContents } from "../../utils/cardDiffContents.ts";
+import { cardTalkAsks } from "../../utils/cardTalk.ts";
 import ChangeFiles from "./ChangeFiles.vue";
 import ChangeQueue from "./ChangeQueue.vue";
 import Course from "./Course.vue";
@@ -14,6 +15,7 @@ import Filters from "./Filters.vue";
 import Pause from "./Pause.vue";
 import RailAgents from "./RailAgents.vue";
 import State from "./State.vue";
+import TalkAsk from "./TalkAsk.vue";
 import Waiting from "./Waiting.vue";
 
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
@@ -55,14 +57,17 @@ test("the frieze names its stages' status, its decisions' and its pieces' in Eng
   });
 });
 
-test("what waits for the Director is said in English, with the answer's button and what only a session answers", async () => {
+test("what waits for the Director is said in English: the line at the foot, the bubble, and what only a session answers", async () => {
   const other = { ...WAITING, id: 16, answerable: [] };
   await inLanguage("en", async () => {
-    const { find } = await mount(Waiting, { lines: [WAITING, other], now: Date.parse("2026-11-09T10:35:00Z"), busy: false, failure: "" });
-    assert.match(text(find, "[data-test=card-ticket-14]"), /card-42, for 30 min/);
-    assert.equal(find("[data-test=card-reply-14-answer]")!.textContent!.trim(), "Answer");
-    assert.equal(find("[data-test=card-reply-14]")!.getAttribute("placeholder"), "Your answer");
-    assert.equal(text(find, "[data-test=card-ticket-16] [data-test=card-ticket-other]"), "A session answers; the Director has nothing to write.");
+    const { find } = await mount(Waiting, { lines: [WAITING, other] });
+    assert.match(text(find, "[data-test=card-waiting]"), /^A question is waiting for you\s*Answer$/);
+    const [pending, session] = cardTalkAsks({ waiting: [WAITING, other], journal: [] }, null);
+    const ask = await mount(TalkAsk, { ask: pending, target: false, now: Date.parse("2026-11-09T10:35:00Z") });
+    assert.match(text(ask.find, "[data-test=card-ask-state]"), /Waiting for your answer · for 30 min/);
+    assert.equal(text(ask.find, "[data-test=card-ask-pick]"), "Answer this one");
+    const aside = await mount(TalkAsk, { ask: session, target: false, now: 0 });
+    assert.equal(text(aside.find, "[data-test=card-ask-other]"), "A session answers; the Director has nothing to write.");
     const decisions = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", groups: GROUPS, viewing: "framing", consequences: true });
     assert.equal(text(decisions.find, "[data-test=card-decision-on]"), "on La démo v1");
     assert.match(text(decisions.find, "[data-test=card-decision-deposit]"), /^Deposited on .* by card-1$/);

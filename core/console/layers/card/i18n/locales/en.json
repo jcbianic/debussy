@@ -326,12 +326,19 @@
       "ofCard": "{metric} · card",
       "ofRepository": "{metric} · repository"
     },
-    "waiting": {
+    "asks": {
       "label": "What waits for an answer",
-      "since": "{who}, for {time}",
-      "reply": "Your answer",
-      "answer": "Answer",
-      "other": "A session answers; the Director has nothing to write."
+      "waits": "Waiting for your answer · for {time}",
+      "done": "Answered",
+      "other": "A session answers; the Director has nothing to write.",
+      "pick": "Answer this one",
+      "to": "Answering: {text}",
+      "drop": "Answer no question",
+      "reply": "Answer",
+      "placeholder": "Your answer",
+      "refer": "A question is waiting for you | {n} questions are waiting for you",
+      "open": "Answer",
+      "badge": "Question waiting"
     },
     "course": {
       "current": "in progress",

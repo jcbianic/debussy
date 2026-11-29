@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // A card's page under its header: what is asked; its course as a frieze in the left column (its stages, its decisions, its pieces, the Diff and the Metrics of the result stage, the Journal and the Timeline) and the view
 // open (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the measure, or the journal, or the journal told as time);
-// and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
-// each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
+// and, held at its foot, what it awaits: the answer first (one line), then the decisions, and a line that leads to the questions of its handler that
+// wait (CardWaiting; the questions are bubbles of the conversation, CardTalkAsks, where the field answers them; a questionnaire's questions are in its tab).
+// The page reads and acts; this draws and asks.
 import type { CardDiffBy, CardDiffContents } from "../../utils/cardDiffContents";
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
@@ -128,6 +129,8 @@ const inBox = computed(() => !!dag.value && !!box.value);
 /** The verdicts the Director may take before he is asked (the brick's `ahead`: a questionnaire still waits, or its pieces predate the
  *  answers), offered behind a button so that the answer stays the first gesture; folded again on another card. */
 const early = ref(false);
+/** The line at the foot that leads to a question that waits: not on the conversation, where the question is a bubble and the field answers it. */
+const refer = computed(() => props.detail.waiting.some((l) => l.answerable.length) && !(props.tab === CARD_TALK_TAB && talkView.value === "chat"));
 watch(() => props.detail.card.id, () => { early.value = false; });
 </script>
 
@@ -208,16 +211,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
             <SessionTreeView v-if="family" v-model:pair="treePair" :tree="family" :now="now" inline @enter="enterSession" />
             <BaseEmpty v-else>{{ t("card.talk.readingTree") }}</BaseEmpty>
           </template>
-          <SessionChat v-else-if="detail.handler && chat" :chat="chat" :session="detail.handler.name" :now="now">
-            <template #footer>
-              <BaseComposer v-model="message" v-model:files="files" surface="card-handler" :about="`card:${detail.card.id}`" :busy="telling ?? false" :failure="told ?? ''" :label="t('card.talk.tellHandler')" :placeholder="t('card.talk.tellPlaceholder')" data-test="card-tell" @submit="emit('tell')" />
-            </template>
-          </SessionChat>
-          <div v-else class="card-talk__start" data-test="card-talk-start">
-            <BaseEmpty v-if="detail.handler">{{ t("card.talk.reading") }}</BaseEmpty>
-            <BaseEmpty v-else>{{ t("card.talk.noHandler") }}</BaseEmpty>
-            <BaseComposer v-model="message" v-model:files="files" surface="card-handler" :about="`card:${detail.card.id}`" :busy="telling ?? false" :failure="told ?? ''" :label="t('card.talk.tellHandler')" :placeholder="t('card.talk.tellPlaceholder')" data-test="card-tell" @submit="emit('tell')" />
-          </div>
+          <CardTalkAsks v-else v-model:message="message" v-model:files="files" :detail="detail" :chat="chat ?? null" :now="now" :telling="telling ?? false" :told="told ?? ''" :replying="replying ?? false" :reply-failure="replyFailure ?? ''" @tell="emit('tell')" @reply="(r) => emit('reply', r)" />
         </template>
         <template v-else-if="tab === CARD_DIFF_TAB">
           <header class="card-panel__head">
@@ -254,9 +248,9 @@ watch(() => props.detail.card.id, () => { early.value = false; });
         </template>
       </section>
     </div>
-    <div v-if="(detail.awaited.length || detail.waiting.length || expected.length || detail.ahead.length || stale) && !(inBox && !detail.waiting.length) && !detail.card.archived_at" class="card-foot">
+    <div v-if="(detail.awaited.length || refer || expected.length || detail.ahead.length || stale) && !(inBox && !refer) && !detail.card.archived_at" class="card-foot">
       <CardStale v-if="stale" :stale="stale" @close="emit('closeStale')" />
-      <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
+      <CardWaiting v-if="refer" :lines="detail.waiting" @open="talkView = 'chat'; emit('tab', CARD_TALK_TAB)" />
       <CardExpected v-if="expected.length && !inBox" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
       <CardDecisions
         v-else-if="detail.awaited.length && !expected.length" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :stale="stale" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands"
