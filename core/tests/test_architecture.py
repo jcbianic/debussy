@@ -857,7 +857,16 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
     # the grammar, the rules, the prompts and the store reached past the package (Board reads GitHub no more, ADR 0065 D8)
     "board": {"definition", "grammar", "model", "poste", "prompts", "store"},
-    "card": {"branches", "journal", "model", "prune", "recap", "relations", "store", "timeline"},  # its pure rules and its store, past the package
+    "card": {
+        "branches",
+        "journal",
+        "model",
+        "prune",
+        "recap",
+        "relations",
+        "store",
+        "timeline",
+    },  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
     "account": {
         "claude",
