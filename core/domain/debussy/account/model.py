@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from debussy.kernel import clock
 from debussy.kernel.errors import invalid, not_found
+from debussy.kernel.period import BUCKET_S, SPAN_S, Period, slot
 from debussy.kernel.views import View
 
 
@@ -291,13 +292,8 @@ def seconds(since: str, now: str) -> float:
 
 # ----------------------------------------------------------------------------------------------------------------------- history
 
-type Period = Literal["24h", "7d", "30d"]
-
-PERIODS: tuple[Period, ...] = ("24h", "7d", "30d")
-STEP = 300  # seconds: the pass keeps one reading per slot of STEP seconds, the newest of the slot
-KEEP_S = 31 * 86400  # a sample older is dropped
-SPAN_S: dict[Period, int] = {"24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
-BUCKET_S: dict[Period, int] = {"24h": STEP, "7d": 1800, "30d": 3600}  # seconds a point of the period gathers
+# The periods, the slots and the buckets are the kernel's (`kernel.period`), shared with every history of samples: the pass keeps one
+# reading per slot of STEP seconds, the newest of the slot, and a point of the history is a bucket of BUCKET_S[period].
 
 
 @dataclass(frozen=True)
@@ -341,19 +337,6 @@ class QuotaSampled(View):
 
     at: str = ""
     pruned: int = 0
-
-
-def checked_period(period: str) -> Period:
-    for p in PERIODS:
-        if p == period:
-            return p
-    raise invalid("PERIOD", f"période inconnue : {period} (attendu : {', '.join(PERIODS)})")
-
-
-def slot(at: str, width: int = STEP) -> int:
-    """The slot of `width` seconds `at` falls in: the pass keeps one reading per slot of STEP seconds; a point of the history is
-    a bucket of BUCKET_S[period]."""
-    return int(clock.instant(at).timestamp()) // width
 
 
 def before(now: str, s: int) -> str:

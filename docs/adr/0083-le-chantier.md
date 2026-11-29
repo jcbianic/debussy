@@ -71,7 +71,7 @@ a disparu, git le marque lui-même comme à élaguer : le core ne lui demande ri
 ## Les gardes
 
 - Le module dans les couches de `lint-imports`, un contrat « Chantier ne nomme aucune brique » et un qui garde ses fichiers à
-  l'intérieur ; `test_the_worksite_names_no_brick` lit ses mots, dans son code et ses tests. Que Card ne lise rien à Git elle-même : la
+  l'intérieur ; `test_what_stands_below_the_bricks_names_none` lit ses mots, dans son code et ses tests. Que Card ne lise rien à Git elle-même : la
   revue, jusqu'à ce que l'armement parte et qu'un contrat « Card ne nomme pas Git » le tienne.
 - Son fichier pur (`model.py`) sous le contrat de pureté ; son adaptateur (`service.py`) dans `ADAPTERS`.
 - Ses noms et ses verbes comptés dans `INTERFACE` ; ses fichiers sur leur ligne de la carte d'`AGENTS.md`.

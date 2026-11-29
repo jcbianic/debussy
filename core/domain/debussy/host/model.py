@@ -8,7 +8,7 @@ samples, a bucket after a silence marked as such: a missing sample is a hole, ne
     worst(measures)                           the host's level
     strain(measures)                          its strain's measure, the worst of the CPU and the memory, or None
     thermal(sensors, pressure)                the temperatures that could be read, each with its level, worst first, and the pressure; or None
-    history(readings, period, now)            the points of a period: (24h, 7d, 30d), a bucket each STEP, 30 min, 1 h"""
+    history(readings, period, now)            the points of a period: (24h, 7d, 30d), a bucket each 5 min, 30 min, 1 h (`kernel.period`)"""
 
 from __future__ import annotations
 
@@ -18,19 +18,13 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from debussy.kernel.clock import instant, stamp
-from debussy.kernel.errors import invalid
+from debussy.kernel.period import BUCKET_S, SPAN_S, Period
 
 type MeasureKey = Literal["cpu", "mem", "swap", "disk"]
 type Level = Literal["ok", "warn", "bad"]
 type SensorKind = Literal["cpu", "nvme"]
-type Period = Literal["24h", "7d", "30d"]
 
 LEVELS: tuple[Level, ...] = ("ok", "warn", "bad")
-PERIODS: tuple[Period, ...] = ("24h", "7d", "30d")
-STEP = 300  # seconds: the pass records one sample in each slot of STEP seconds
-KEEP = timedelta(days=31)  # a sample older is dropped
-SPAN: dict[Period, timedelta] = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
-BUCKET: dict[Period, int] = {"24h": STEP, "7d": 1800, "30d": 3600}  # seconds a point of the period gathers
 
 # (warn, bad), in % used; None: no such level. The former engine's, to recalibrate once a week of samples is read.
 LIMITS: dict[MeasureKey, tuple[float, float | None]] = {
@@ -156,18 +150,6 @@ def said(m: Measure | None) -> str:
     return "" if m is None or m.level == "ok" else f"{STRAIN[m.key]} {m.pct:.0f} %"
 
 
-def checked_period(period: str) -> Period:
-    for p in PERIODS:
-        if p == period:
-            return p
-    raise invalid("PERIOD", f"période inconnue : {period} (attendu : {', '.join(PERIODS)})")
-
-
-def slot(at: str) -> int:
-    """The slot of STEP seconds `at` falls in: the pass records a sample in a slot that has none."""
-    return int(instant(at).timestamp()) // STEP
-
-
 @dataclass(frozen=True)
 class Point:
     """One bucket of a period: its start, the mean share of each measure over its samples (None: none could be read), and `gap`
@@ -191,8 +173,8 @@ def _mean_c(rs: Sequence[Reading], kind: SensorKind) -> float | None:
 
 
 def history(readings: Sequence[Reading], period: Period, now: datetime) -> list[Point]:
-    """The readings of the period before `now`, in buckets of BUCKET[period] seconds, oldest first."""
-    width, since = BUCKET[period], now - SPAN[period]
+    """The readings of the period before `now`, in buckets of BUCKET_S[period] seconds, oldest first."""
+    width, since = BUCKET_S[period], now - timedelta(seconds=SPAN_S[period])
     buckets: dict[int, list[dict[MeasureKey, float]]] = {}
     heat: dict[int, list[Reading]] = {}
     pressures: dict[int, list[int]] = {}

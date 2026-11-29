@@ -1,6 +1,6 @@
 """host: the Host brick, the machine a running Debussy runs on: its vital signs read now (the CPU, the memory, the swap, the disk of
-the instance's state, each judged ok, warn or bad), and their history, a sample every 5 minutes kept 31 days. It names no other brick:
-the runs going on it are Session's (its capacity), and a page that shows both reads both.
+the instance's state, each judged ok, warn or bad), and their history, a sample every 5 minutes kept 31 days. It names no other brick,
+and knows nothing of what runs on the machine: a page that shows both reads both (`test_what_stands_below_the_bricks_names_none`).
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from functools import partial
 
-from debussy.host.model import PERIODS, Reading, Sensor
+from debussy.host.model import Reading, Sensor
 from debussy.host.probe import read
 from debussy.host.service import Host
 from debussy.host.store import SCHEMA_V1, SCHEMA_V2
@@ -36,7 +36,6 @@ def wire(ledger: Ledger, settings: Settings) -> Host:
 
 
 __all__ = [
-    "PERIODS",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "Host",

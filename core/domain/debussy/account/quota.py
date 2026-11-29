@@ -24,6 +24,7 @@ from debussy.account.model import Quota, QuotaHistory, QuotaSampled, QuotaWindow
 from debussy.account.provider import Provider
 from debussy.account.store import QuotaStore
 from debussy.kernel.errors import DomainError
+from debussy.kernel.period import KEEP_S, SPAN_S, checked_period, slot
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions, rate_windows_of
 
@@ -61,16 +62,16 @@ class Quotas:
             last = self._store.last()
             if last is not None and r.seen_at <= last:
                 return QuotaSampled()
-            if last is not None and d.slot(last) == d.slot(r.seen_at):
+            if last is not None and slot(last) == slot(r.seen_at):
                 self._store.drop(last)
             self._store.add(Sample(r.seen_at, w.kind, w.used, w.resets_at) for w in r.windows)
-            pruned = self._store.prune(d.before(self._clock(), d.KEEP_S))
+            pruned = self._store.prune(d.before(self._clock(), KEEP_S))
         return QuotaSampled(at=r.seen_at, pruned=pruned)
 
     def history(self, period: str) -> QuotaHistory:
-        p, now = d.checked_period(period), self._clock()
+        p, now = checked_period(period), self._clock()
         with self._lock:
-            samples = self._store.since(d.before(now, d.SPAN_S[p]))
+            samples = self._store.since(d.before(now, SPAN_S[p]))
         return d.history(samples, p, now)
 
     def _probe(self) -> None:

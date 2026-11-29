@@ -57,6 +57,12 @@ def bricks() -> list[str]:
     return sorted(p.name for p in DOMAIN.iterdir() if p.is_dir() and (p / "__init__.py").is_file() and p.name not in NOT_BRICKS)
 
 
+def interfaces() -> list[str]:
+    """Every package of the domain that has an interface, held as one: the bricks, the modules and the relevé. The kernel has none: it
+    is what every brick shares, imported file by file."""
+    return [*bricks(), *MODULES, "timing"]
+
+
 def contract(name_starts: str) -> dict[str, Any]:
     [c] = [c for c in CONTRACTS if c["name"].startswith(name_starts)]
     return dict(c)
@@ -88,7 +94,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
     # One `protected` contract per brick and module, by wildcard: its files are imported from inside it only, whoever imports it from
     # outside (an edge, the composition root, the schema, another brick, a module); a file added to it is held by itself.
     protected = {(tuple(c["protected_modules"]), tuple(c["allowed_importers"])) for c in CONTRACTS if c["type"] == "protected"}
-    for brick in [*bricks(), *MODULES]:
+    for brick in interfaces():
         assert ((f"debussy.{brick}.*",), (f"debussy.{brick}",)) in protected, f"{brick}: no contract keeps its files inside it"
 
 
@@ -421,6 +427,7 @@ FOR_TESTS["ids"] = set()
 FOR_TESTS["worksite"] = set()
 FOR_TESTS["library"] = set()
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
+FOR_TESTS["timing"] = {"Recorder"}  # what `wire` gives, which a test names to pass it on; the edges keep it unnamed
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS: dict[str, set[str]] = {}  # none left: `deposit` is the CLI's verb since it deposits a set
 
@@ -484,7 +491,7 @@ def service_verbs(module: str) -> list[str]:
 
 def test_every_name_and_verb_of_an_interface_has_a_user_outside():
     found = []
-    for module in [*bricks(), *MODULES]:
+    for module in interfaces():
         sources = production_outside(module)
         used = set().union(*(names_used(module, s) for s in sources))
         unused = interface_unused(
@@ -570,17 +577,17 @@ INTERFACE = {
         65,
     ),  # the births of a card become one verb (58 -> 54 verbs, 88 -> 90 names): - arm, learn, request, run_routine; `create` now takes a birth of any kind, a type per way of being born (`NewCard`, `Arm`, `NewRequest`, exported already, and + Learn, + RoutineRun: the two births that were said with bare arguments, an agent's id beside Agent's `Learning`, a board's id and a routine's; the CLI's `learning` and `board routine run` and the gateway's two routes build them, so they are exported). They were one tail five times (the card written in one transaction, its files kept, its journal opened, its handler started) behind five heads: `Cards.create(birth, caller)` does the tail once, each birth keeping its own rule, and `births.py` (pure) says who may ask one and the entry each makes of what was read first. `split` stays a verb: it acts on a card that exists, under the ownership rule, and writes on the parent card and each sub-card in one transaction. Counted with `cards.servers` (4 verbs), the brick's verbs are 58, from 62; comments, reviews and answers join the one verb of a card's lines (61 -> 58 verbs, 86 -> 88 names): - comment, review, answer; + Comments, + Review: a send of several comments, a review of several lines of the diff, each a type as `Answers` already is, because a send is what is all or none, what its kind bounds (COMMENT_MAX, REVIEW_MAX) and what an empty one is refused as, in its kind's own words: a bare list could not say its kind. The CLI's --batch and the gateway's list bodies build them. Counted with `cards.servers` (4 verbs), the brick's verbs are 62, from 65; the lines written to a card's journal go through one verb (65 -> 61 verbs, 85 -> 86 names): - decide, demand, progress, branch; `write` now takes a line of any kind, a type per kind (`Write`, `Decide`, `Ask`, `Branch`, exported already, and + Progress, the one kind that had no request model: the CLI's `card progress` builds it). They were one act five times (the caller's own card, one transaction, the files kept, the journal's line, one message to the handler or to whom asked, an answer with what the telling came to): `Cards.write(key, lines, caller)` does it once, each kind keeping its own rule, and `lines.py` (pure) says who may write a kind and the words it is written and told in. Counted with the class a public attribute holds (`cards.servers`, 4 verbs), the brick's verbs are 65, from 69; the changes of a card's record become one verb (71 -> 65 verbs, 84 -> 85 names): - set_state, set_type, rename, archive, unarchive, pause, resume; + set, + Change. They were one act seven times (the caller's own card, one transaction, the change's own rule, one line of the journal, what follows with the lock released): `Cards.set(key, change, caller)` does it once, and `Change` (change.py, pure; five constructors: to_state, to_type, titled, archived, aside) says which field and its value, which the CLI's seven commands and the gateway's six routes each build: the one way to say a change, so it is exported. Counted with the class a public attribute holds (`cards.servers`, 4 verbs), the brick's verbs are 69, from 75; the servers of a card leave `Cards` (76 -> 71 verbs): - serve, server, stop_server, servers, halt. They are Card's rules (a type's declaration, the last deposit, the worktree's folder and its drift, the Director's right, the card a server serves) over the Chantier's process, so they stay in the brick, behind `Cards.servers` (servers.py, `Servers`: read, switch, live, halt), which the gateway alone calls: 4 verbs for 5, launching and stopping being one act. Counted with the class a public attribute holds, the brick's verbs are 75; the duplicates go (78 -> 76 verbs, no new concept): - deposit_set: `deposit` takes the files of one version (a link, a server: none) and answers its artifacts, the one verb of the CLI and the tests; - named, aside, + known: the one light read of the cards among some owners (title, board, state, aside), which `build.py` hands Agent, Session's rank and a delegation's bound instead of two reads and the page (`get`) or the list; its tuple (`model.Known`) is not exported, nobody names it; card 222 (b): + SCHEMA_V24, cards.director: a card's Director, fixed at birth (ADR 0102), a migration having to be exported; card 205 (T2): + BoardLines, lines (its line view, BoardLine, stays nested): every working board on one line (awaiting, running, queued, failed, delivered over 7 days), which the gateway's GET /cards/stats answers in one call for the Home, instead of a read per board; card 206 (T1): + request, NewRequest, Requested, SCHEMA_V23: a request for an evolution, a card of the instance's own board asked from a place that `cards.asked_from` keeps (ADR 0101); card 189 (T2): + Branch, branch: la tête et la base que la carte déclare par dépôt, une ligne `branch` de son journal (ADR 0102); card 182 (T3): + ServersView, servers, halt: the servers that live in the instance, each with its card (what the ceiling counts and the console lists when a launch is refused), and every server stopped when the gateway goes down (ADR 0097); card 182 (T1): + ServerView, serve, server, stop_server: the server of a card (ADR 0097): the Director launches, reads and stops a dev server on the card's worktree, for an artifact of the form `server`; the three verbs are the gateway's and the view is what it answers, the process being the Chantier's; card 168 (T2): + SCHEMA_V22, learn: an agent made to learn is a card of the instance's own board, born by Card (which names Agent's `learning_brief` and Board's `own`) and kept by `cards.learns` (ADR 0042, D8); card 171 (T2): + AgentWork, agent_work: what an agent does on a board (its cards, its sessions, those elsewhere), which the gateway serves on GET /boards/{id}/recruits/{agent}/work and the board's header reads (Board names no Card, so not Board's `served`); card 145: + entered: how many cards entered a state since an instant, which build.py hands to Board so that its pass relieves a stage steward after N cards (steward_relieve_after, ADR 0042 D5 amended); card 129, T3 (ADR 0094, D6): + quota_queued: how many cards wait in line for the closed quota, which build.py hands to the instance's attention; card 129, T2 (ADR 0094, D5): + aside: whether an owner is a card the Director put aside, which build.py hands to Agent so that Session does not re-arm a session of a card put aside after a quota cut; + stays, BoardStays: a board's stays state by state over 30 days, net and raw, read from its journals alone and on demand, which `stats` could not carry (it is polled) and no existing verb said (card 111, ADR 0078 D11); + search, FoundCards: the cards of every board by number, title or brief, one query of the ledger and no activity, for the console's mentions `#` and its palette, which `GET /cards?q=` could not serve at each keystroke (it reads each board's journal) (card 99); + SCHEMA_V21, attachment: the files a card is created with, kept in its media and served by name (card 94, ADR 0080); + named: the title of each card among the owners it is asked, for Agent's port `places`, which build.py hands (card 89); - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)  # card 187 (T3): + recipe, produce: a recipe is submitted by the CLI, which alone talks to the queue, then deposited by Card, which alone checks (its job, its tree, its commit)
     "host": (
-        10,
+        9,
         3,
-    ),  # + Sensor: a temperature a Reading carries, which a test builds for the thermal family (card 107, T1); + SCHEMA_V2 (T5)
+    ),  # - PERIODS: the periods of a history are the kernel's (`kernel.period`), written once for Host and Account; + Sensor: a temperature a Reading carries, which a test builds for the thermal family (card 107, T1); + SCHEMA_V2 (T5)
     "queue": (
         26,
         14,
     ),  # + SCHEMA_V12, of: the jobs of a card's sessions, live or ended, read by an owner index for its timeline (card 108, T3a); + SCHEMA_V11, Named: who a job is for (its name, its agent, card and board), read once at the deposit through a callback of build.py and kept on the job (card 88, T5); + SCHEMA_V10, pause, resume: the Director holds the line, kept in the ledger, what is asked waits with its reason (card 88, T1); + SCHEMA_V9: the jobs by state, so that the line is read without every job that ever ran ; + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1); + SCHEMA_V8: jobs.label, a nullable column (card 2)
     "account": (
-        17,
+        16,
         14,
-    ),  # + Closed: the quota closed by a refused window (`Quota.closed`), which the instance's attention names as the type of its `closed` callback (card 129, T1, ADR 0094); + setup: `debussy account login --harness vibe` hands the terminal to Vibe's own `vibe --setup`, which only the CLI can do (the gateway has no terminal), so it is a verb of its own and the port Provider does not carry it (card 122, T1); + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + AccountCheck, check: a harness's account tried by the smallest run of its CLI, kept nowhere; + KeyAccount: the account of a harness whose login is a key (Mistral Vibe's), a subclass so that Claude Code's account keeps its shape; the CLI, the gateway and the console's account page ask for them, the second port of the account (ADR 0020 D12, card 101, T4)
+    ),  # - PERIODS: the periods of a history are the kernel's (`kernel.period`), written once for Host and Account; + Closed: the quota closed by a refused window (`Quota.closed`), which the instance's attention names as the type of its `closed` callback (card 129, T1, ADR 0094); + setup: `debussy account login --harness vibe` hands the terminal to Vibe's own `vibe --setup`, which only the CLI can do (the gateway has no terminal), so it is a verb of its own and the port Provider does not carry it (card 122, T1); + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + AccountCheck, check: a harness's account tried by the smallest run of its CLI, kept nowhere; + KeyAccount: the account of a harness whose login is a key (Mistral Vibe's), a subclass so that Claude Code's account keeps its shape; the CLI, the gateway and the console's account page ask for them, the second port of the account (ADR 0020 D12, card 101, T4)
     "instance": (
         16,
         26,
@@ -618,6 +625,7 @@ INTERFACE = {
     # card 84: + Sort, a state's sort, which Board's grammar reads and builds
     # card 49: + DIRECTOR_WORDS, one definition of what waits for the Director, used by Card
     # counted since the honest pins, a measurement corrected, not growth: + 2: `declare` and `offers` of Upstream, the class `wire` returns (Declared, the larger, has the 22)
+    "timing": (6, 0),  # the relevé under the guards of an interface, as every brick and module: pinned at what it had
     "library": (
         10,
         24,
@@ -715,7 +723,7 @@ def verbs(module: str) -> list[str]:
 
 
 def test_an_interface_grows_only_by_decision():
-    found = size_moved({m: (len(exported(m)), len(verbs(m))) for m in [*bricks(), *MODULES]}, INTERFACE)
+    found = size_moved({m: (len(exported(m)), len(verbs(m))) for m in interfaces()}, INTERFACE)
     assert not found, "\n".join(found)
 
 
@@ -763,6 +771,64 @@ class _Service:
 
     def find(self) -> _Shown | None:
         return None
+
+
+# A rule is written once. Two functions whose bodies are the same, statement for statement, are one rule kept in two places: the day
+# one is fixed the other is not, and nobody knows there were two. What two bricks both need lives below both (the kernel, or the lower of
+# the two), and what two files of one package both need lives in one of them. Bodies under `TWICE_FROM` nodes are not counted (two
+# passthroughs alike are no rule); the docstring is not part of a body. What is still written twice is listed here, each with why: a
+# list that only shrinks, and that fails when a copy it names is gone.
+TWICE_FROM = 20
+WRITTEN_TWICE: dict[tuple[str, ...], str] = {
+    # the two harnesses' adapters and Agent's library skip the same folders: Session's to say once, when its runners share a base
+    (
+        "domain/debussy/agent/library.py:_hidden",
+        "domain/debussy/session/claude.py:_hidden",
+        "domain/debussy/session/vibe.py:_hidden",
+    ): "what is skipped when a folder of skills is walked",
+    ("domain/debussy/session/claude.py:kill", "domain/debussy/session/vibe.py:kill"): "a run's group ended: the two adapters of one seam",
+    (
+        "domain/debussy/session/claude.py:_exit_code",
+        "domain/debussy/session/vibe.py:_exit_code",
+    ): "a run's code read from its file: the two adapters of one seam",
+    ("domain/debussy/agent/personas.py:offers", "domain/debussy/agent/templates.py:offers"): "what a source offers, counted by two kinds",
+    (
+        "domain/debussy/agent/personas.py:_stat",
+        "domain/debussy/agent/service.py:_stat",
+    ): "a file's stamp for a cache, in two of Agent's files",
+    ("domain/debussy/agent/views.py:current", "domain/debussy/agent/views.py:current"): "two views of Agent with the same property",
+    ("domain/debussy/card/model.py:rank", "domain/debussy/card/model.py:rank"): "two orders of Card's model with the same key",
+}
+
+
+def written_twice(sources: dict[str, str], floor: int = TWICE_FROM) -> list[tuple[str, ...]]:
+    """The functions of `sources` (path: text) that share a body of `floor` nodes or more, each group as its sorted `path:name`s."""
+    seen: dict[str, list[str]] = {}
+    for path, source in sources.items():
+        for n in walked(source):
+            if not isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            body = n.body[1:] if ast.get_docstring(n) is not None else n.body
+            if sum(1 for statement in body for _ in ast.walk(statement)) >= floor:
+                seen.setdefault("\n".join(ast.dump(statement) for statement in body), []).append(f"{path}:{n.name}")
+    return sorted(tuple(sorted(group)) for group in seen.values() if len(group) > 1)
+
+
+def test_no_rule_is_written_twice():
+    files = [p for root in (DOMAIN, CLI, GATEWAY) for p in root.rglob("*.py") if "__pycache__" not in p.parts]
+    found = written_twice({str(p.relative_to(CORE)): p.read_text(encoding="utf-8") for p in files})
+    new = [" = ".join(group) for group in found if group not in WRITTEN_TWICE]
+    assert not new, "one rule in two places: keep one, below both (AGENTS.md, a rule is written once):\n" + "\n".join(new)
+    gone = [" = ".join(group) for group in WRITTEN_TWICE if group not in found]
+    assert not gone, "no longer written twice: remove it from WRITTEN_TWICE:\n" + "\n".join(gone)
+
+
+def test_the_guard_of_a_rule_written_twice_bites():
+    rule = "    for p in periods:\n        if p == period:\n            return p\n    raise ValueError(f'{period}: one of {periods}')\n"
+    one, other = f'def checked(period, periods):\n    """One."""\n{rule}', f"def known(period, periods):\n{rule}"
+    assert written_twice({"a.py": one, "b.py": other}, floor=10) == [("a.py:checked", "b.py:known")]
+    assert written_twice({"a.py": one, "b.py": other.replace("==", "!=")}, floor=10) == []
+    assert written_twice({"a.py": "def a(x):\n    return x.y()\n", "b.py": "def b(x):\n    return x.y()\n"}) == []  # under the floor
 
 
 # A brick or a module is tested through its package, as its callers use it: a test that reaches a file behind it breaks with the
@@ -813,6 +879,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "worksite": {
         "model"
     },  # a server's rule, `judge`, tested pure beside the real processes (ADR 0097); the folders and the tree reach it by the package
+    "timing": {"store"},  # a day compacted on demand, which the recorder does by itself once the day is over
     "cycle": {"model"},  # the cycle's words and rules, reached past the package as Board's model was before they left it (ADR 0065, D10)
 }
 TESTS = [
@@ -861,7 +928,7 @@ def reached_past(module: str, sources: dict[str, str], allowed: set[str]) -> lis
 
 def test_a_test_reaches_a_brick_through_its_package():
     sources = test_sources()
-    found = [x for m in [*bricks(), *MODULES] for x in reached_past(m, sources, REACHED_BY_TESTS.get(m, set()))]
+    found = [x for m in interfaces() for x in reached_past(m, sources, REACHED_BY_TESTS.get(m, set()))]
     assert not found, "\n".join(found)
 
 
@@ -945,94 +1012,63 @@ def test_session_and_agent_name_no_brick_above_them(brick):
     assert not named, f"{brick} names a brick above it (ADR 0016, 0028):\n" + "\n".join(named)
 
 
-# Artefact is a module below every brick that holds or declares artifacts (ADR 0060, D7): it knows its owner as an opaque key, a
-# type as its declarant gives it, and names no brick, no decision, no demand and no git, in its code, its docstrings, its messages or
-# its tests.
-OUTSIDE_THE_ARTIFACT = re.compile(r"\b(cards?|cartes?|boards?|sessions?|agents?|decisions?|demands?|git|handlers?)\b", re.IGNORECASE)
+# What stands below the bricks names none of them, nor what they hold, in its code, its docstrings, its messages or its own tests: its
+# owner is an opaque key it is given (the tests use made-up kinds, `ticket:12`). One guard for each of them, by a table: the words it
+# may not say, and its own tests, read with every file of its package.
+#   Artefact (ADR 0060, D7): a type as its declarant gives it; no brick, no decision, no demand, no git.
+#   Journal (ADR 0062): a line's kind and data as the owner gives them. An actor's kinds are the kernel's (`Caller`: director, session,
+#     engine), which its table's CHECK spells: a session is not a word it may not say.
+#   Chantier (ADR 0083): its repositories are ids and paths it is told.
+#   Host (ADR 0019): the machine, and nothing of what runs on it.
+@dataclass(frozen=True)
+class Apart:
+    words: str  # what the module may not name, as the alternatives of a pattern
+    tests: tuple[str, ...]  # its own tests, in core/domain/tests
+    said: tuple[str, ...]  # what the pattern must find: the guard bites
+    unsaid: str = "discard, digit, dashboard, cardinal, clipboard"  # what it must not find
+
+    def named(self, line: str) -> re.Match[str] | None:
+        return re.search(rf"\b({self.words})\b", line, re.IGNORECASE)
 
 
-ARTIFACT_TESTS = [
-    "test_artifact_model.py",
-    "test_artifact_store.py",
-    "test_artifact_deposit.py",
-    "test_artifact_dag.py",
-]  # Artefact's own tests (`test_artifact_description.py` is Card's: a type's description told)
+APART = {
+    "artifact": Apart(
+        "cards?|cartes?|boards?|sessions?|agents?|decisions?|demands?|git|handlers?",
+        # `test_artifact_description.py` is Card's: a type's description told
+        ("test_artifact_model.py", "test_artifact_store.py", "test_artifact_deposit.py", "test_artifact_dag.py"),
+        ("la Carte", "its handler", "git"),
+    ),
+    "journal": Apart(
+        "cards?|cartes?|boards?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|handlers?",
+        ("test_journal_store.py", "test_journal_read.py", "test_journal_digest.py"),
+        ("une Carte", "an artifact", "decision"),
+    ),
+    "worksite": Apart(
+        "cards?|cartes?|boards?|sessions?|agents?|artifacts?|handlers?", ("test_worksite.py",), ("a card", "its Agent", "the handler")
+    ),
+    "host": Apart(
+        "cards?|cartes?|boards?|sessions?|agents?|artifacts?|artefacts?|handlers?", ("test_host.py",), ("a session", "the Board")
+    ),
+}
 
 
-def artifact_files() -> list[Path]:
-    found = [*(DOMAIN / "artifact").rglob("*.py"), *(CORE / "domain" / "tests" / t for t in ARTIFACT_TESTS)]
+def apart_files(module: str) -> list[Path]:
+    found = [*(DOMAIN / module).rglob("*.py"), *(CORE / "domain" / "tests" / t for t in APART[module].tests)]
     return [p for p in found if "__pycache__" not in p.parts]
 
 
-def test_the_artifact_names_no_brick():
-    named = [
-        f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
-        for p in artifact_files()
-        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if (m := OUTSIDE_THE_ARTIFACT.search(line))
-    ]
-    assert {p.name for p in artifact_files()} >= {
-        "__init__.py",
-        "model.py",
-        "views.py",
-        "test_artifact_model.py",
-        "test_artifact_deposit.py",
-    }
-    assert not named, "Artefact names what is outside it (ADR 0060, D7):\n" + "\n".join(named)
-    assert OUTSIDE_THE_ARTIFACT.search("la Carte") and OUTSIDE_THE_ARTIFACT.search("its handler") and OUTSIDE_THE_ARTIFACT.search("git")
-    assert not OUTSIDE_THE_ARTIFACT.search("discard, digit, dashboard, cardinal")
-
-
-# Journal is a module below every brick that keeps a journal (ADR 0062): it knows its owner as an opaque key and a line's kind and data
-# as the owner gives them, and names no brick nor any of their words (an artifact, a decision, a demand), in its code, its docstrings,
-# its messages or its tests. An actor's kinds are the kernel's (`Caller`: director, session, engine), which its table's CHECK spells.
-OUTSIDE_THE_JOURNAL = re.compile(
-    r"\b(cards?|cartes?|boards?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|handlers?)\b", re.IGNORECASE
-)
-JOURNAL_TESTS = ["test_journal_store.py", "test_journal_read.py", "test_journal_digest.py"]
-
-
-def journal_files() -> list[Path]:
-    found = [*(DOMAIN / "journal").rglob("*.py"), *(CORE / "domain" / "tests" / t for t in JOURNAL_TESTS)]
-    return [p for p in found if "__pycache__" not in p.parts]
-
-
-def test_the_journal_names_no_brick():
-    named = [
-        f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
-        for p in journal_files()
-        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if (m := OUTSIDE_THE_JOURNAL.search(line))
-    ]
-    assert {p.name for p in journal_files()} >= {
-        "__init__.py",
-        "model.py",
-        "store.py",
-        "service.py",
-        "views.py",
-        "test_journal_store.py",
-        "test_journal_read.py",
-    }
-    assert not named, "Journal names what is outside it (ADR 0062):\n" + "\n".join(named)
-    assert OUTSIDE_THE_JOURNAL.search("une Carte") and OUTSIDE_THE_JOURNAL.search("an artifact") and OUTSIDE_THE_JOURNAL.search("decision")
-
-
-# Chantier is a module below Card (ADR 0083): it knows its owner as a key it is given and its repositories as ids and paths it is told,
-# and names no brick nor what a brick holds, in its code, its docstrings or its tests.
-OUTSIDE_THE_WORKSITE = re.compile(r"\b(cards?|cartes?|boards?|sessions?|agents?|artifacts?|handlers?)\b", re.IGNORECASE)
-
-
-def test_the_worksite_names_no_brick():
-    files = [p for p in (DOMAIN / "worksite").rglob("*.py") if "__pycache__" not in p.parts]
-    files.append(CORE / "domain" / "tests" / "test_worksite.py")
+@pytest.mark.parametrize("module", sorted(APART))
+def test_what_stands_below_the_bricks_names_none(module):
+    apart, files = APART[module], apart_files(module)
     named = [
         f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
         for p in files
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if (m := OUTSIDE_THE_WORKSITE.search(line))
+        if (m := apart.named(line))
     ]
-    assert {p.name for p in files} >= {"__init__.py", "model.py", "service.py", "test_worksite.py"}
-    assert not named, "Chantier names what is outside it (ADR 0083):\n" + "\n".join(named)
+    assert {p.name for p in files} >= {"__init__.py", "model.py", "service.py", *apart.tests}
+    assert not named, f"{module} names what is outside it:\n" + "\n".join(named)
+    assert all(apart.named(x) for x in apart.said) and not apart.named(apart.unsaid)
 
 
 def test_the_guard_reads_every_file_of_both():

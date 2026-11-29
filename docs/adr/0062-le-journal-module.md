@@ -119,7 +119,7 @@ Un propriétaire garde ses lignes et ne peut en retirer une seule ; seul son dé
 
 ## Les gardes
 
-- `test_the_journal_names_no_brick` : aucun fichier de `debussy/journal/`, ni ses tests, ne prononce une brique ni l'un de leurs mots.
+- `test_what_stands_below_the_bricks_names_none` (`APART["journal"]`) : aucun fichier de `debussy/journal/`, ni ses tests, ne prononce une brique ni l'un de leurs mots.
 - Le contrat `layers` (Journal au plus bas, à côté d'Artefact), un contrat `protected` sur ses fichiers, `model.py` sous le contrat de
   pureté.
 - `test_a_line_is_never_rewritten_nor_removed` : l'interface n'a que ses cinq verbes, et le registre refuse `UPDATE` et `DELETE`.

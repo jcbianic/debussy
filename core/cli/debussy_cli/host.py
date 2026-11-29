@@ -11,7 +11,8 @@ from typing import Annotated
 
 import typer
 
-from debussy.host import PERIODS, HostHistory, HostView
+from debussy.host import HostHistory, HostView
+from debussy.kernel.period import PERIODS
 from debussy_cli import wiring
 from debussy_cli.common import Json, guarded, output
 

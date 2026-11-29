@@ -1,7 +1,7 @@
 """text: the shapes of text every brick shares and no brick owns. A **title** says in a few words, on one line, what a thing is for
 (a session, a card): one rule, one message for each mistake. A title a brick composes around a name it does not bound (a board's,
 the instance's) is `clipped_title`, never refused. A conversation's **opening title** is born of the Director's own words: the first
-non-empty line of what they say in opening it, `opening_title`; empty when they said none, so that its brick composes one."""
+non-empty line of what they say in opening it, `opening_title`; empty when they said none, so that its brick composes one. A **duration** is seconds as a person reads them, `duration`."""
 
 from __future__ import annotations
 
@@ -38,3 +38,13 @@ def opening_title(text: str, at: int = TITLE_MAX) -> str:
     empty for a blank text (the caller then composes its own or refuses)."""
     line = next((x for x in text.splitlines() if x.strip()), "")
     return clipped_title(line, at)
+
+
+def duration(s: int) -> str:
+    """Seconds in words: `45s`, `12m`, `1h05`, `2d03h`."""
+    if s < 60:
+        return f"{s}s"
+    m = s // 60
+    if m < 60:
+        return f"{m}m"
+    return f"{m // 60}h{m % 60:02d}" if m < 1440 else f"{m // 1440}d{m % 1440 // 60:02d}h"

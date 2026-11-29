@@ -93,7 +93,8 @@ says why for each entry, and only shrinks.
   file, a process, the network) is under a purity contract; one that does is listed in `ADAPTERS`. A view is pure: the service reads,
   the view shows. `test_every_file_of_a_brick_is_an_adapter_or_pure`, `lint-imports`.
 - **An interface is what its callers use.** Every name a package exports and every public verb of its service has a user in production
-  code outside it; what only the tests use is in `FOR_TESTS` or `VERBS_FOR_TESTS`. `test_every_name_and_verb_of_an_interface_has_a_user_outside`.
+  code outside it; what only the tests use is in `FOR_TESTS` or `VERBS_FOR_TESTS`. The relevé (`timing`) is held as a
+  brick is, here and in the three rules below. `test_every_name_and_verb_of_an_interface_has_a_user_outside`.
 - **An interface grows by decision, never by drift.** Each interface's size, the names its package exports and its verbs (the public
   methods of every class a caller reaches: one it exports, one such a class holds in a public attribute or returns, and so on; views and
   Protocols aside), is pinned in `INTERFACE`: lower the pin when it shrinks, raise it only in a commit that says why it must grow.
@@ -132,6 +133,11 @@ says why for each entry, and only shrinks.
   `test_session_and_agent_name_no_brick_above_them`, `lint-imports`, `test_a_brick_names_no_command_of_a_brick_above_it`,
   `test_a_brick_names_no_option_that_only_a_brick_above_it_takes` (`NAMED_ABOVE`),
   `test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves`.
+- **What stands below the bricks names none.** Artefact, Journal, Chantier and Host know their owner as an opaque key, in their code
+  and in their own tests. `test_what_stands_below_the_bricks_names_none` (`APART`).
+- **A rule is written once.** Two functions with the same body are one rule in two places: what two bricks both need lives below both
+  (the kernel, or the lower brick), what two files of a package both need in one of them. `test_no_rule_is_written_twice`
+  (`WRITTEN_TWICE`).
 - **A domain rule is computed once, in its brick; the edges show it.** An edge that filters, groups or orders by a rule of the domain
   holds a rule in the wrong place: move it into the brick's view and test it there. The review.
 - **One rendering per thing.** A party crosses every view as `x`, its key, and `x_name`, what a person reads (`kernel.caller.key`,

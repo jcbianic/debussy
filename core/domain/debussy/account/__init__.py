@@ -36,7 +36,6 @@ from collections.abc import Callable
 
 from debussy.account.claude import Claude, ClaudeAccount
 from debussy.account.model import (
-    PERIODS,
     Account,
     AccountCheck,
     Closed,
@@ -70,7 +69,6 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Calla
 
 
 __all__ = [
-    "PERIODS",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SCHEMA_V3",

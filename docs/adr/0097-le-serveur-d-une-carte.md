@@ -83,7 +83,7 @@ sert le dossier tel qu'il est (le core ne fait aucune écriture git), et un badg
 
 ## Les gardes
 
-- `test_the_worksite_names_no_brick`, `test_every_file_is_named_on_its_line_of_the_map`, les pins d'`INTERFACE` de `worksite` et `card`,
+- `test_what_stands_below_the_bricks_names_none`, `test_every_file_is_named_on_its_line_of_the_map`, les pins d'`INTERFACE` de `worksite` et `card`,
   `TOUCHING` pour la route lue à chaque tick.
 - `test_a_server_carries_no_debussy_variable_and_finds_no_launcher` (D6) ; les tests de `Worksites` sur de vrais processus (D2 à D4) ; le
   refus `DIRECTOR_ONLY` (D7).

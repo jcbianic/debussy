@@ -4,6 +4,7 @@ console takes their shapes from the gateway's (`core/console/layers/host/app/uti
 from __future__ import annotations
 
 from debussy.host import model as d
+from debussy.kernel.period import Period
 from debussy.kernel.views import View
 
 
@@ -115,7 +116,7 @@ class HostHistory(View):
     """A period of samples, from `start` to `end` (now): `step`, the seconds a point gathers (its samples' mean); `since`, the oldest
     sample kept in it (None: none yet)."""
 
-    period: d.Period
+    period: Period
     step: int
     start: str
     end: str

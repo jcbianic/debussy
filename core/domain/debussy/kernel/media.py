@@ -7,7 +7,8 @@ the Card brick's is `<runtime>/media/cards`), the key a number of its own (a car
     media.write(12, "a.png", data)     # bytes received rather than a file; the same
     media.path(12, name)               # where it is
     media.clear(12)                    # the whole folder of a key gone
-    media.drop(12, name)               # gone: a deposit refused after its copy, or pruned (a name of its own, never a path)"""
+    media.drop(12, name)               # gone: a deposit refused after its copy, or pruned (a name of its own, never a path)
+    read_text(file)                    # a file read as text: not found when it is not there, invalid when it cannot be read as UTF-8"""
 
 from __future__ import annotations
 
@@ -59,3 +60,13 @@ class Media:
         if not name or name in (".", "..") or "/" in name or "\\" in name:
             raise invalid("FILE", f"un nom de fichier du dossier de {key}, pas {name!r}")
         self.path(key, name).unlink(missing_ok=True)
+
+
+def read_text(file: Path) -> str:
+    """A file a brick was handed or kept (a deposit's manifest, a recap), read as text."""
+    try:
+        return file.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise not_found("FILE", f"pas de fichier {file}") from None
+    except (OSError, UnicodeDecodeError) as e:
+        raise invalid("FILE", f"{file} : {e}") from None
