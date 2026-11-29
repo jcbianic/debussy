@@ -86,6 +86,8 @@ export const templatesTally = (templates: readonly TemplateView[], q = ""): Tall
 export const personasTally = (personas: readonly PersonaView[], q = ""): Tally => tallyBy(personas.filter((p) => personaMatch(p, { source: "", q })), (p) => p.source);
 /** Whether an element with an update (a skill, an avatar, a persona) shows under the filter: its source, and the term in its name alone. */
 export const updateMatch = (i: { name: string; source: string }, filter: LibraryFilter): boolean => libraryFits(filter, i.source, i.name);
+/** What « update all » sends: the names shown when the views are narrowed, none otherwise (the server takes none for all); never none for an empty narrowing. */
+export const upgradeNames = (shown: readonly { name: string }[], filtered: boolean): string[] => (filtered ? shown.map((s) => s.name) : []);
 /** What the view Updates holds, by source: the skills, the avatars and the personas whose source moved, those whose name answers the term. */
 export const updatesTally = (skills: readonly { name: string; source: string }[], avatars: readonly { name: string; source: string }[], personas: readonly { name: string; source: string }[], q = ""): Tally =>
   tallyBy([...skills, ...avatars, ...personas].filter((i) => updateMatch(i, { source: "", q })), (i) => i.source);

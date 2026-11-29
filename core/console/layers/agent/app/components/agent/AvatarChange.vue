@@ -19,8 +19,8 @@ const here = computed(() => `/api/avatars/${encodeURIComponent(props.name)}`);
       <figcaption>{{ t("agent.avatarChange.upstream") }}</figcaption>
     </figure>
     <div class="avatar-change__acts">
-      <UButton size="sm" color="primary" icon="i-lucide-replace" :label="t('agent.avatarChange.replace')" :disabled="busy" data-test="avatar-replace" @click="emit('replace')" />
-      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-check" :label="t('agent.avatarChange.keep')" :disabled="busy" data-test="avatar-keep" @click="emit('keep')" />
+      <UButton size="xs" color="primary" icon="i-lucide-replace" :label="t('agent.avatarChange.replace')" :disabled="busy" data-test="avatar-replace" @click="emit('replace')" />
+      <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-check" :label="t('agent.avatarChange.keep')" :disabled="busy" data-test="avatar-keep" @click="emit('keep')" />
     </div>
   </div>
 </template>

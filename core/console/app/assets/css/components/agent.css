@@ -405,3 +405,6 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .sources-table .sources-table__n { text-align: right; font-variant-numeric: tabular-nums; }
 .sources-table__name { white-space: normal; min-width: 180px; overflow-wrap: anywhere; }
 .sources-table .sources-table__act { text-align: right; }
+
+/* The view Updates: a group a kind, 28 px apart (card 214, T10). */
+.updates-groups { gap: 28px; }

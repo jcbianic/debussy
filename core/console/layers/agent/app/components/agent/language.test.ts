@@ -78,7 +78,8 @@ test("the page Skills' views say their words in English", async () => {
     assert.match((await mount(LibrarySources, { sources: [], busy: false })).find("[data-test=library-sources]")!.textContent!, /Plugging in a source gives agents nothing[\s\S]*No source plugged in\./);
     assert.match((await mount(LibraryUpdates, { skills: [], avatars: [], busy: false })).find("[data-test=library-updates]")!.textContent!, /Everything is up to date\./);
     const updates = await mount(LibraryUpdates, { avatars: [], skills: [skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: [] })], busy: false });
-    assert.equal(updates.find("[data-test=skills-upgrade-all]")!.textContent!.trim(), "Update the skill");
+    assert.equal(updates.find("[data-test=skills-upgrade]")!.textContent!.trim(), "Update");
+    assert.equal(updates.find("[data-test=library-updates-skills] .fold__title")!.textContent!.trim(), "Skills");
   });
 });
 
