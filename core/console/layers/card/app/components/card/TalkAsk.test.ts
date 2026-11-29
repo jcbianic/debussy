@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { ADVICE, WAITING } from "../../../test/fixtures.ts";
+import { ADVICE, WAITING, journalLine } from "../../../test/fixtures.ts";
 import { cardTalkAsks } from "../../utils/cardTalk.ts";
 import TalkAsk from "./TalkAsk.vue";
 
@@ -10,8 +10,8 @@ const [pending, session] = cardTalkAsks({ waiting: [WAITING, ADVICE], journal: [
 const done = cardTalkAsks({
   waiting: [],
   journal: [
-    { id: 14, at: "2026-11-09T10:05:00Z", actor: "id-1", actor_name: "card-42", kind: "question", label: "Question au Directeur", text: "Une page ou deux ?", card: 1, card_title: "" },
-    { id: 17, at: "2026-11-09T10:09:00Z", actor: "director", actor_name: "Directeur", kind: "answer", label: "Réponse du Directeur", text: "Une seule.", to: 14, card: 1, card_title: "" },
+    journalLine(14, { at: "2026-11-09T10:05:00Z", kind: "question", label: "Question au Directeur", text: "Une page ou deux ?" }),
+    journalLine(17, { at: "2026-11-09T10:09:00Z", actor: "director", actor_name: "Directeur", kind: "answer", label: "Réponse du Directeur", text: "Une seule.", to: 14 }),
   ],
 }, null)[0]!;
 const props = (more = {}) => ({ ask: pending!, target: false, now: NOW, ...more });

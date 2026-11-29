@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { mount as mounting } from "../../../../../test/mount.ts";
 import { useState } from "../../../../../test/nuxt.ts";
 import { ADVICE, WAITING, detail } from "../../../test/fixtures.ts";
-import type { Chat } from "../../../../session/app/utils/chat.ts";
 import TalkAsks from "./TalkAsks.vue";
 
 // The Session layer's own scroll helper, which the thread draws with: stood in for here (its tests are the Session layer's).
@@ -29,14 +28,8 @@ const see = (visible: boolean) => { for (const o of observed.filter((x) => !x.go
 afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); observed.length = 0; useState("nav-narrow", () => false).value = false; });
 
 const handler = { id: "id-1", name: "card-42" } as never;
-const CHAT: Chat = { runs: [], queue: [], last: null, waiting: false };
+const CHAT = { runs: [], queue: [], last: null, waiting: false } as never;   // a thread with nothing in it yet
 const props = (more = {}) => ({ detail: detail({ waiting: [WAITING], handler }), chat: CHAT, now: NOW, telling: false, told: "", replying: false, replyFailure: "", message: "", files: [], ...more });
-const write = async (find: (s: string) => Element | null, value: string) => {
-  const field = find("[data-test=card-tell]") as HTMLTextAreaElement;
-  field.value = value;
-  field.dispatchEvent(new Event("input"));
-  await Promise.resolve();
-};
 const send = (find: (s: string) => Element | null) => find("[data-test=card-tell]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
 
 test("without a conversation, the asks and the field are there (no handler, or the thread still loading)", async () => {

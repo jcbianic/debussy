@@ -77,6 +77,11 @@ export const WAITING: CardWaitingLine = {
   id: 14, kind: "question", label: "Question au Directeur", text: "Une page ou deux ?\n\nLe **tri** change selon le choix.", at: "2026-11-09T10:05:00Z", actor: "id-1", actor_name: "card-42",
   by: "director", answerable: [{ id: "answer", label: "Réponse du Directeur", by: "director", answers: "question" }],
 };
+/** A line of the card's journal, every field there (as the gateway answers): the question of `WAITING` once written, and its answer, are two of them. */
+export const journalLine = (id: number, more: Partial<CardDetail["journal"][number]> = {}): CardDetail["journal"][number] => ({
+  id, at: "2026-11-09T10:00:00Z", actor: "id-1", actor_name: "card-42", kind: "note", text: "", card: 1, card_title: "Le tri", board: "", state: "", state_label: "",
+  artifact: "", label: "", decision: "", option: "", green: false, note: "", to: 0, ...more,
+});
 export const ADVICE: CardWaitingLine = { ...WAITING, id: 16, label: "Avis demandé", text: "Quel tri ?", by: "session", answerable: [] };
 export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   card: { id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", board_name: "Soi", requester: "director", director: "", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "", routine: "", parent: 0, brief_files: [], learns: "", learns_name: "", asked_from: "", asked_from_name: "" },

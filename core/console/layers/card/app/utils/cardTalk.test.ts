@@ -1,11 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ADVICE, WAITING } from "../../test/fixtures.ts";
+import { ADVICE, WAITING, journalLine } from "../../test/fixtures.ts";
 import type { CardDetail } from "./cards.ts";
 import { cardTalkAsks, cardTalkTarget } from "./cardTalk.ts";
 
-type Line = CardDetail["journal"][number];
-const line = (id: number, more: Partial<Line> = {}): Line => ({ id, at: "2026-11-09T10:00:00Z", actor: "id-1", actor_name: "card-42", kind: "note", text: "", card: 1, card_title: "Le tri", ...more });
+const line = journalLine;
 const asked = (id: number, at: string) => line(id, { kind: "question", label: "Question au Directeur", text: "Une page ou deux ?", at });
 const answer = (id: number, to: number, at: string, text = "Une seule.") => line(id, { kind: "answer", label: "Réponse du Directeur", actor: "director", actor_name: "Directeur", text, to, at });
 const detail = (more: Partial<Pick<CardDetail, "waiting" | "journal">> = {}) => ({ waiting: [], journal: [], ...more });

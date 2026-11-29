@@ -4,7 +4,6 @@
 // and the field, which answers the ask it targets (`cardTalkTarget`: the last that waits, or the one chosen, none after ✕) or else tells the
 // handler. On a narrow screen a badge « Question en attente ↓ » shows while no ask that waits is on screen and scrolls to the first.
 // Presenter: it reads and writes nothing; the page holds the draft, the reads and the acts (`tell`, `reply`).
-import type { Chat } from "../../../../session/app/utils/chat";
 import type { CardDetail, CardReply } from "../../utils/cards";
 
 const { t } = useI18n();
