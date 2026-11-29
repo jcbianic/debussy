@@ -37,7 +37,20 @@ from debussy.kernel.views import View
 from debussy.session import Attachment, SessionView
 
 
-class Ask(BaseModel):
+class Writes[R]:
+    """A line `Cards.write` writes to a card's journal, and what writing it answers with (`R`). Each kind of line is a request of
+    its own (`Write`, `Decide`, `Ask`, `Progress`, `Branch`; `Comment`, `ReviewComment` and `Answer`, and a send of several of each:
+    `Comments`, `Review`, `Answers`) and says so by deriving from this. It carries nothing: a mark the types
+    read (`write(key, Decide(…))` answers a `Decided`), and the list the ownership rule's test walks."""
+
+
+class Born[R]:
+    """The birth of a card `Cards.create` is asked, and what it answers with (`R`). Each way of being born is a request of its own
+    (`NewCard`, `Arm`, `NewRequest`; `births.Learn`, `births.RoutineRun`) and says so by deriving from this. A mark the types read, as
+    `Writes` is, and apart from it: a birth is free to any caller, a line is its own card's (the ownership rule's test walks `Writes`)."""
+
+
+class Ask(BaseModel, Writes["Written"]):
     """What the Director asks for a step of a card, artifacts each required (the board keeps the card out of the step until they are
     deposited after the demand) or optional (asked and shown, never in the way): the step it aims at (`to`, a state ahead of the card
     on its type's path; default: the next one), and the types of artifact its card type declares."""
@@ -47,7 +60,7 @@ class Ask(BaseModel):
     optional: list[str] = []
 
 
-class NewCard(BaseModel):
+class NewCard(BaseModel, Born["CardView"]):
     """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
     no board, its state may be given (a word), or left for later, and it has no type."""
 
@@ -60,7 +73,7 @@ class NewCard(BaseModel):
     files: list[Attachment] = []  # kept with the brief and told to its handler at their paths (ADR 0080); Session's bounds, per text
 
 
-class NewRequest(BaseModel):
+class NewRequest(BaseModel, Born["Requested"]):
     """A request for an evolution (ADR 0101): its text, which becomes the brief of a card of the instance's own board, the files kept with
     it, and where it was asked from, a key: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`."""
 
@@ -84,7 +97,7 @@ class Split(BaseModel):
     cards: list[SubCard]
 
 
-class Arm(BaseModel):
+class Arm(BaseModel, Born["CardView"]):
     """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
     repository, and its card type (default: the board's first)."""
 
@@ -333,7 +346,7 @@ class JournalLine(View):
     to: int = 0
 
 
-class Write(BaseModel):
+class Write(BaseModel, Writes["Written"]):
     """A line written to a card's journal: a kind its type declares, and its text; `to`, the place in the journal of the line it
     answers, when its kind answers another, and for no other kind."""
 
@@ -351,7 +364,13 @@ class Written(View):
     why: str = ""
 
 
-class Comment(BaseModel):
+class Progress(BaseModel, Writes["JournalLine"]):
+    """Where a card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), told to no one."""
+
+    text: str
+
+
+class Comment(BaseModel, Writes["Commented"]):
     """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a mark (`conform` or
     `adjust`, the Director's alone), or both; the former key `validated` is refused, with a word that points to `mark`; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), or a range of lines (`end_line`, from `line` to the
     file's end), a text; on a box of a
@@ -376,6 +395,12 @@ class Comment(BaseModel):
         return data
 
 
+class Comments(BaseModel, Writes["Commented"]):
+    """A send of comments on artifacts deposited on a card, all or none, told to its handler in one message (`COMMENT_MAX` at most)."""
+
+    comments: list[Comment]
+
+
 class Commented(View):
     """Comments written in the journal (one line each: what each says, per capture), and what telling the card's handler came to (as `Answered`)."""
 
@@ -385,7 +410,7 @@ class Commented(View):
     why: str = ""
 
 
-class ReviewComment(BaseModel):
+class ReviewComment(BaseModel, Writes["Reviewed"]):
     """A comment on a line of the card's diff, or on a range of consecutive lines (ADR 0053): the file, the line's number on a side (`new`:
     what was added or kept; `old`: what was removed), `end_line` its last line when it is a range, and the comment."""
 
@@ -397,8 +422,14 @@ class ReviewComment(BaseModel):
     end_line: int | None = Field(default=None, ge=1)
 
 
-class Branch(BaseModel):
-    """What a card declares of one repository's diff (ADR 0099): the `head` it is read on, the `base` it is compared with (empty: the
+class Review(BaseModel, Writes["Reviewed"]):
+    """A review: comments on lines of the card's diff, all or none, told to its handler in one message (`REVIEW_MAX` at most)."""
+
+    comments: list[ReviewComment]
+
+
+class Branch(BaseModel, Writes["Branched"]):
+    """What a card declares of one repository's diff (ADR 0103): the `head` it is read on, the `base` it is compared with (empty: the
     repository's default branch, not declared), and the repository's id (empty: the default one). A name is a branch's exact name."""
 
     head: str
@@ -415,7 +446,7 @@ class Reviewed(View):
     why: str = ""
 
 
-class Decide(BaseModel):
+class Decide(BaseModel, Writes["Decided"]):
     """A decision taken on a card: a decision its board declares, one of its options, and a note (that option may ask for one)."""
 
     decision: str = Field(min_length=1)
@@ -557,7 +588,7 @@ class WaitingLine(WaitingView):
     actor_name: str = ""
 
 
-class Answer(BaseModel):
+class Answer(BaseModel, Writes["Answered"]):
     """An answer to a question of a questionnaire deposited on a card (its line in the journal): an option of it, a note, or both."""
 
     artifact: int
@@ -566,7 +597,7 @@ class Answer(BaseModel):
     note: str = ""
 
 
-class Answers(BaseModel):
+class Answers(BaseModel, Writes["Answered"]):
     """A batch of answers with a closing word for the card's handler, said once for all of them (empty: none)."""
 
     answers: list[Answer]
@@ -923,7 +954,7 @@ class CardChange(View):
 
 
 class DiffSource(View):
-    """What the diff of one repository was read on (ADR 0099), one per clone read, in the order of the clones. `head` and `base` are the
+    """What the diff of one repository was read on (ADR 0103), one per clone read, in the order of the clones. `head` and `base` are the
     refs compared when found, else the names asked. `source` is the strongest that gave the head or the base (`declared`, `pull`, `default`).
     `missing` names the one thing that stops the diff, the clone first, then the base, then the head (empty: nothing); `missing_from` says
     where that ref came from (empty for a clone) and `looked` where it was looked for (a clone: its path). `files`, `added` and

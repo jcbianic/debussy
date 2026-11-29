@@ -4,7 +4,7 @@ in-memory ledger."""
 
 import pytest
 
-from debussy.card import NewCard, Write
+from debussy.card import Change, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -46,7 +46,7 @@ def answered(world):
     """A card in landing whose steward asked, was answered, and is at rest: the card, the steward, the question and the answer."""
     world.define("rd", BOARD)
     card = str(world.cards.create(NewCard(title="Une carte", board="rd")).id)
-    world.cards.set_state(card, "landing")
+    world.cards.set(card, Change.to_state("landing"))
     world.cards.sweep()
     lander = Caller("session", world.assignments.get(POST).assignment.current.id)
     question = world.cards.write(card, Write(kind="question", text="Une page ou deux ?"), lander).entry.id

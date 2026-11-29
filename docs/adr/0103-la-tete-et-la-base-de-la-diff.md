@@ -1,9 +1,10 @@
-# ADR 0099 — La tête et la base de la diff d'une carte, par dépôt
+# ADR 0103 — La tête et la base de la diff d'une carte, par dépôt
 
 **Statut** : accepté (2026-11-26), le Directeur : Go du cadrage de la carte 189 ; livré en trois tranches (T1 repli lisible, T2
 déclaration, T3 PR). Cet ADR est écrit avant elles et dit déjà ce que les trois tiendront. Amende l'ADR 0053 (D1), l'ADR 0056 (D8),
-l'ADR 0063 (D3) et l'ADR 0083. Il porte le numéro 0099 : le 0098 était pris sur `next` (« les connecteurs MCP d'un agent ») quand il a
-été écrit.
+l'ADR 0063 (D3) et l'ADR 0083. Il a porté le numéro 0099 jusqu'au 2026-11-28 : « la recette » (carte 187) avait pris le même le lendemain, et deux ADR ne
+portent pas un numéro ; celui-ci, le moins cité, a pris le premier libre, 0102. Le même jour, « les Directeurs nommés » (carte 222)
+prenait 0102 sur `next` : celui-ci a donc pris 0103, le premier libre alors. Les ADR 0053, 0056, 0063 et 0083 le citent sous ce numéro.
 
 ## Le contexte
 

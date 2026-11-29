@@ -4,7 +4,7 @@ proven here once, through the interface, for the two proofs it keeps (a card's p
 
 from debussy import ids
 from debussy.board import Posting, SetCapacity
-from debussy.card import SCHEMA_V15, SCHEMA_V16, NewCard
+from debussy.card import SCHEMA_V15, SCHEMA_V16, Change, NewCard
 from debussy.card import model as d
 from debussy.card.store import CardStore
 from debussy.kernel.sqlite import Ledger
@@ -118,9 +118,9 @@ def test_a_summons_is_proved_only_once_told_and_the_next_pass_tells_what_the_pau
     world.define("land", LANDING)
     world.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
     a, b = (world.cards.create(NewCard(title="Une carte", board="land")).id for _ in range(2))
-    world.cards.set_state(str(a), "landing")
+    world.cards.set(str(a), Change.to_state("landing"))
     world.paused = True
-    world.cards.set_state(str(b), "landing")  # its rank is refused by the pause
+    world.cards.set(str(b), Change.to_state("landing"))  # its rank is refused by the pause
     world.cards.sweep()
 
     def ranks():
@@ -203,7 +203,7 @@ def test_a_state_that_names_a_stage_steward_and_wakes_a_post_tells_both(world):
 
     world.cards._pass._wake = lambda board, state: tell if state == "staging" else None
     n = world.cards.create(NewCard(title="Une carte", board="tempo")).id
-    world.cards.set_state(str(n), "staging")
+    world.cards.set(str(n), Change.to_state("staging"))
     world.cards.sweep()
     world.cards.sweep()
     promoter = [a for a in world.assignments.list(owner="board:tempo").assignments if a.role == "promoter"]

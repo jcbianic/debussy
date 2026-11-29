@@ -135,14 +135,18 @@ from debussy.card import (
     CardRelations,
     CardSplit,
     CardView,
+    Change,
     Comment,
     Commented,
+    Comments,
     Decide,
     Decided,
     Deposited,
     NewCard,
     NewRequest,
+    Progress,
     QualityTrend,
+    Review,
     ReviewComment,
     Reviewed,
     Split,
@@ -322,7 +326,7 @@ def request(
     debussy = wiring.debussy()
     req = NewRequest(text=text, asked_from=asked_from)
     output(
-        debussy.cards.request(req, caller_of(debussy)),
+        debussy.cards.create(req, caller_of(debussy)),
         as_json,
         lambda r: f"requested {r.card.id} « {r.card.title} » on {r.card.board}",
     )
@@ -363,7 +367,7 @@ def arm(
     """Arm a card from an issue of one of its board's groups: its title and text become the card's, which keeps the issue."""
     req = Arm.model_validate({"board": board, "group": group, "issue": issue, "type": type})
     debussy = wiring.debussy()
-    output(debussy.cards.arm(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.issue}")
+    output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.issue}")
 
 
 @app.command()
@@ -730,7 +734,7 @@ def waiting(board: Board = "", as_json: Json = False) -> None:
 def state(id: Id = "", to: Annotated[str, typer.Option("--to", help="The new state, a word.")] = "", as_json: Json = False) -> None:
     """Change a card's state; the journal says who and when."""
     debussy = wiring.debussy()
-    output(debussy.cards.set_state(_needed(id), to, caller_of(debussy)), as_json, lambda c: f"state {c.id} {c.state}")
+    output(debussy.cards.set(_needed(id), Change.to_state(to), caller_of(debussy)), as_json, lambda c: f"state {c.id} {c.state}")
 
 
 @app.command("type")
@@ -740,7 +744,7 @@ def type_(
 ) -> None:
     """Change a card's type: one of its board's whose path holds its state; the journal says who and when."""
     debussy = wiring.debussy()
-    output(debussy.cards.set_type(_needed(id), to, caller_of(debussy)), as_json, lambda c: f"type {c.id} {c.type}")
+    output(debussy.cards.set(_needed(id), Change.to_type(to), caller_of(debussy)), as_json, lambda c: f"type {c.id} {c.type}")
 
 
 @app.command()
@@ -752,7 +756,7 @@ def rename(
 ) -> None:
     """Change a card's title; the journal keeps the old one and says who renamed it. Its number, branch and handler stay."""
     debussy = wiring.debussy()
-    output(debussy.cards.rename(_needed(id), title, caller_of(debussy)), as_json, lambda c: f"renamed {c.id} « {c.title} »")
+    output(debussy.cards.set(_needed(id), Change.titled(title), caller_of(debussy)), as_json, lambda c: f"renamed {c.id} « {c.title} »")
 
 
 @app.command()
@@ -787,7 +791,11 @@ def split(
 def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
     """Archive a card: out of the default lists and off its board, kept with its journal, which says who and why."""
     debussy = wiring.debussy()
-    output(debussy.cards.archive(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"archived {c.id} « {c.title} »")
+    output(
+        debussy.cards.set(_needed(id), Change.archived(reason=reason), caller_of(debussy)),
+        as_json,
+        lambda c: f"archived {c.id} « {c.title} »",
+    )
 
 
 @app.command()
@@ -795,7 +803,9 @@ def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
 def pause(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
     """Put a card aside, the Director's alone: nothing is started or told for it until it resumes (a run under way finishes)."""
     debussy = wiring.debussy()
-    output(debussy.cards.pause(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"paused {c.id} « {c.title} »")
+    output(
+        debussy.cards.set(_needed(id), Change.aside(reason=reason), caller_of(debussy)), as_json, lambda c: f"paused {c.id} « {c.title} »"
+    )
 
 
 @app.command()
@@ -811,7 +821,7 @@ def relieve(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
 def resume(id: Id = "", as_json: Json = False) -> None:
     """Resume a card put aside: its handler is told, in one message, what was kept for it; the Director's alone."""
     debussy = wiring.debussy()
-    output(debussy.cards.resume(_needed(id), caller_of(debussy)), as_json, lambda c: f"resumed {c.id} « {c.title} »")
+    output(debussy.cards.set(_needed(id), Change.aside(on=False), caller_of(debussy)), as_json, lambda c: f"resumed {c.id} « {c.title} »")
 
 
 @app.command()
@@ -857,7 +867,11 @@ def prune(id: Id = "", as_json: Json = False) -> None:
 def unarchive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
     """Unarchive a card: back in the lists and on its board, at its state, which may change again; the journal says who and why."""
     debussy = wiring.debussy()
-    output(debussy.cards.unarchive(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"unarchived {c.id} « {c.title} »")
+    output(
+        debussy.cards.set(_needed(id), Change.archived(on=False, reason=reason), caller_of(debussy)),
+        as_json,
+        lambda c: f"unarchived {c.id} « {c.title} »",
+    )
 
 
 @app.command()
@@ -925,7 +939,7 @@ def artifact(
     if (commit or path) and (file or url):
         raise invalid("ARTIFACT", "--commit and --path say a server's deposit: with neither --file nor --url")
     debussy = wiring.debussy()
-    for a in debussy.cards.deposit_set(
+    for a in debussy.cards.deposit(
         _needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive, commit=commit, path=path
     ):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
@@ -1006,7 +1020,7 @@ def decide(
         told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
         return f"decided {x.taken.text}" + (" (green)" if x.taken.green else "") + (f"  {told}" if told else "")
 
-    output(debussy.cards.decide(_needed(id), req, caller_of(debussy)), as_json, text)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, text)
 
 
 @app.command()
@@ -1022,7 +1036,7 @@ def demand(id: Id = "", ask: AskTypes = None, to: AskFor = "", as_json: Json = F
         told = f"told to the handler ({w.told})" if w.told else (f"not told: {w.why}" if w.why else "")
         return f"demanded {w.entry.id} {w.entry.text}" + (f"  {told}" if told else "")
 
-    output(debussy.cards.demand(_needed(id), req, caller_of(debussy)), as_json, shown)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, shown)
 
 
 @app.command()
@@ -1071,7 +1085,7 @@ def answer(
     as_json: Json = False,
 ) -> None:
     """Answer questions of a questionnaire deposited on a card (one, or a --batch); the handler is told once, and nothing moves."""
-    req: Answer | list[Answer]
+    req: Answers
     if batch is not None:
         try:
             parsed = TypeAdapter(list[Answer] | Answers).validate_json(read_text(batch))
@@ -1081,11 +1095,12 @@ def answer(
                 f"--batch : une liste JSON de {{artifact, question, option, note}}, ou {{answers, closing}} : {e.errors()[0]['msg']}",
             ) from None
         if isinstance(parsed, Answers):
-            req, closing = parsed.answers, closing or parsed.closing
+            req = Answers(answers=parsed.answers, closing=closing or parsed.closing)
         else:
-            req = parsed
+            req = Answers(answers=parsed, closing=closing)
     else:
-        req = Answer.model_validate({"artifact": artifact, "question": question, "option": option, "note": note})
+        one = Answer.model_validate({"artifact": artifact, "question": question, "option": option, "note": note})
+        req = Answers(answers=[one], closing=closing)
     debussy = wiring.debussy()
 
     def text(x: Answered) -> str:
@@ -1094,7 +1109,7 @@ def answer(
             return f"answered {x.text}" + (f"  {told}" if told else "")
         return "\n".join([f"answered {x.count}:", *(f"  {t}" for t in x.text.split("\n")), *([told] if told else [])])
 
-    output(debussy.cards.answer(_needed(id), req, caller_of(debussy), closing), as_json, text)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, text)
 
 
 @app.command()
@@ -1123,12 +1138,12 @@ def review(
     as_json: Json = False,
 ) -> None:
     """Comment lines of the diff of a card's branch (one, or a --batch), all or none; the handler is told once, and nothing moves."""
-    req: ReviewComment | list[ReviewComment]
+    req: ReviewComment | Review
     if batch is not None:
         if text or path or line or end_line:
             raise invalid("BATCH", "--batch : seul, les commentaires sont dans le fichier")
         try:
-            req = TypeAdapter(list[ReviewComment]).validate_json(read_text(batch))
+            req = Review(comments=TypeAdapter(list[ReviewComment]).validate_json(read_text(batch)))
         except ValidationError as e:
             raise invalid("BATCH", f"--batch : une liste JSON de {{path, line, end_line, side, text}} : {e.errors()[0]['msg']}") from None
     else:
@@ -1141,7 +1156,7 @@ def review(
         told = f"told to the handler ({x.told})" if x.told else (f"not told: {x.why}" if x.why else "")
         return f"reviewed {x.count}" + (f"  {told}" if told else "")
 
-    output(debussy.cards.review(_needed(id), req, caller_of(debussy)), as_json, lines)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, lines)
 
 
 @app.command()
@@ -1184,10 +1199,10 @@ def comment(
     as_json: Json = False,
 ) -> None:
     """Comment an artifact deposited on a card: a capture, and mark it (a text, --mark conform|adjust, or both), or a line or a range of lines of a file's text (--line, --end-line), or a box of a dag (--box), or a zone of a capture (--zone, with a text and no mark); one, or a --batch; the handler is told once, and nothing moves."""
-    req: Comment | list[Comment]
+    req: Comment | Comments
     if batch is not None:
         try:
-            req = TypeAdapter(list[Comment]).validate_json(read_text(batch))
+            req = Comments(comments=TypeAdapter(list[Comment]).validate_json(read_text(batch)))
         except ValidationError as e:
             raise invalid(
                 "BATCH", f"--batch : une liste JSON de {{artifact, text, mark, line, end_line, box, zone}} : {e.errors()[0]['msg']}"
@@ -1214,7 +1229,7 @@ def comment(
         head = f"commented {x.text}" if x.count == 1 else "\n".join([f"commented {x.count}:", *(f"  {t}" for t in x.text.split("\n"))])
         return head + (f"  {told}" if told and x.count == 1 else f"\n{told}" if told else "")
 
-    output(debussy.cards.comment(_needed(id), req, caller_of(debussy)), as_json, line)
+    output(debussy.cards.write(_needed(id), req, caller_of(debussy)), as_json, line)
 
 
 @app.command()
@@ -1269,7 +1284,7 @@ def progress(
 ) -> None:
     """Say where the card is, in a line of its journal; the last one is shown with its activity, on its board too."""
     debussy = wiring.debussy()
-    said = debussy.cards.progress(_needed(id), " ".join(text or []), caller_of(debussy))
+    said = debussy.cards.write(_needed(id), Progress(text=" ".join(text or [])), caller_of(debussy))
     output(said, as_json, lambda e: f"progress {id}: {e.text}")
 
 
@@ -1284,7 +1299,7 @@ def branch(
 ) -> None:
     """Declare the head and the base the card's diff is read on in a repository (the last declaration of a repository wins); says how it reads now."""
     debussy = wiring.debussy()
-    said = debussy.cards.branch(_needed(id), Branch(head=head, base=base, repository=repository), caller_of(debussy))
+    said = debussy.cards.write(_needed(id), Branch(head=head, base=base, repository=repository), caller_of(debussy))
     s = said.source
 
     def show(b: Any) -> str:

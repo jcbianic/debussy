@@ -1,5 +1,5 @@
 """branch: what a head changed against a base, read from a clone: `git diff <base>...<head>`, both found by the refs asked of it. The
-text is read here and understood by `patch`. What a branch is the work of, and which refs to ask for, is its caller's (ADR 0099).
+text is read here and understood by `patch`. What a branch is the work of, and which refs to ask for, is its caller's (ADR 0103).
 
     Ref(name, prefix)                  a ref asked of a clone: empty `name`, the remote's default branch (`refs/remotes/origin/HEAD`);
                                        `prefix`, the newest branch `name` or `name-…`, local then on `origin/`; else the exact name, local then `origin/`

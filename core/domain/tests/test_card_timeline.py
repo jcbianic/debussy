@@ -2,7 +2,7 @@
 `Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
 
 from conftest import seen_of
-from debussy.card import Decide, Job, NewCard
+from debussy.card import Change, Decide, Job, NewCard
 from debussy.card.timeline import Run, Split, timeline
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -158,12 +158,12 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     sub = world.sessions.tell(Tell(name="sub", text="Lis le code.", start=Start(owner="session:card-1")), DIRECTOR)  # owned by the handler
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    world.cards.deposit(c, "framing", f, HANDLER)
+    world.cards.deposit(c, "framing", [f], HANDLER)
     world.agent.finish(run, cost=0.4)
     world.agent.finish(sub.run, cost=0.1, rc=1, error=True)
     world.sessions.sweep()
-    world.cards.decide(c, Decide(seen=seen_of(world.cards, c), decision="framing", option="go"))
-    world.cards.set_state(c, "build", HANDLER)
+    world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="framing", option="go"))
+    world.cards.set(c, Change.to_state("build"), HANDLER)
     t = world.cards.timeline(c)
     assert (t.card, t.live, t.cost_usd) == (1, True, 0.5)
     assert t.total_s == t.split.work_s + t.split.wait_s + t.split.system_s > 0
@@ -185,7 +185,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
 
 def test_a_card_on_no_board_has_no_wait_and_an_archived_one_ends_when_it_was_archived(world):
     c = str(world.cards.create(NewCard(title="Libre", state="todo")).id)
-    world.cards.archive(c, reason="fini")
+    world.cards.set(c, Change.archived(reason="fini"))
     t = world.cards.timeline(c)
     assert (t.live, t.end, t.split.wait_s, [p.label for p in t.phases]) == (False, world.cards.get(c).card.archived_at, 0, ["todo"])
     assert [r.kind for r in t.phases[0].rows] == ["created", "archived"]

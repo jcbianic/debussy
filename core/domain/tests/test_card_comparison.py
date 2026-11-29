@@ -4,7 +4,7 @@ in-memory ledger."""
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import Caller, director
 
 DUO = """
@@ -53,9 +53,9 @@ def card_handler(w, card):
 
 def test_the_work_of_each_handler_post_an_agent_holds_is_each_card_of_its_type_its_outcome_and_the_directors_interventions(duo):
     first, second, bug = new(duo, "feature"), new(duo, "feature"), new(duo, "bug")
-    duo.cards.set_state(first, "done")  # the Director moves it: he stepped in
-    duo.cards.archive(first, reason="livrée")  # its archiving is no intervention, nor its creation
-    duo.cards.set_state(second, "dropped", card_handler(duo, second))
+    duo.cards.set(first, Change.to_state("done"))  # the Director moves it: he stepped in
+    duo.cards.set(first, Change.archived(reason="livrée"))  # its archiving is no intervention, nor its creation
+    duo.cards.set(second, Change.to_state("dropped"), card_handler(duo, second))
     feature, fixes = duo.cards.works("satie")
     assert (feature.scope, feature.scope_name, feature.post, feature.function) == (
         "board:duo",
@@ -75,8 +75,8 @@ def test_a_rename_by_the_director_is_no_intervention_on_the_work_of_its_post(duo
     card = new(duo, "bug")
     _, fixes = duo.cards.works("satie")
     assert [o.interventions for o in fixes.owners] == [0]
-    duo.cards.set_state(card, "done")  # a move is one
-    duo.cards.rename(card, "Un autre titre")  # the Director renames: its life, not its work
+    duo.cards.set(card, Change.to_state("done"))  # a move is one
+    duo.cards.set(card, Change.titled("Un autre titre"))  # the Director renames: its life, not its work
     _, fixes = duo.cards.works("satie")
     assert [o.interventions for o in fixes.owners] == [1]
     assert duo.cards.get(card).card.title == "Un autre titre"
@@ -84,6 +84,6 @@ def test_a_rename_by_the_director_is_no_intervention_on_the_work_of_its_post(duo
 
 def test_a_named_director_stepping_in_is_an_intervention_as_well(duo):
     card = new(duo, "feature")
-    duo.cards.set_state(card, "done", director("alice"))
+    duo.cards.set(card, Change.to_state("done"), director("alice"))
     feature, _ = duo.cards.works("satie")
     assert [(o.owner, o.interventions) for o in feature.owners] == [(f"card:{card}", 1)]

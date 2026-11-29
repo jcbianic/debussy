@@ -107,7 +107,7 @@ def deposited(world, tmp_path):
     world.cards.create(NewCard(title="T", board="auto"), DIRECTOR)
     demo = tmp_path / "demo.gif"
     demo.write_bytes(b"GIF89a")
-    world.cards.deposit("1", "demo", demo)
+    world.cards.deposit("1", "demo", [demo])
 
 
 def test_a_decision_taken_behind_the_login_s_door_is_signed_with_it_and_one_behind_the_key_is_not(door, credentials, world, tmp_path):
@@ -142,7 +142,7 @@ def test_what_awaits_the_director_is_read_for_the_login_the_cookie_signs(door, c
     demo = tmp_path / "demo.gif"
     demo.write_bytes(b"GIF89a")
     for n in "123":
-        world.cards.deposit(n, "demo", demo)
+        world.cards.deposit(n, "demo", [demo])
 
     def waits(login):
         credentials.set_login(login, "un mot de passe")

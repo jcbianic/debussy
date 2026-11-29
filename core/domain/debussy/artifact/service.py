@@ -6,7 +6,6 @@ copied. Pruning is the same shape: `prune` marks the rows in the owner's transac
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
@@ -34,13 +33,11 @@ from debussy.artifact.model import (
     served,
 )
 from debussy.artifact.store import ArtifactStore
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, pair
 from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_title
-
-_OWNER = re.compile(r"[a-z][a-z0-9_-]*:\S+")
 
 
 class Artifacts:
@@ -161,9 +158,7 @@ class Artifacts:
 
 def _ref(owner: str) -> str:
     """The ref of an owner (`<kind>:<ref>`), which names its folder of the media."""
-    if not _OWNER.fullmatch(owner):
-        raise ValueError(f"an owner is `<kind>:<ref>`, not {owner!r}")
-    return owner.partition(":")[2]
+    return pair(owner)[1]
 
 
 def _from_folder(t: ArtifactType, folder: Path) -> list[Path]:

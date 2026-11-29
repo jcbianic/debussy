@@ -9,7 +9,7 @@ import pytest
 
 from debussy import account, board, build, git, host, instance, queue, session
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel import settings
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Credentials
@@ -245,7 +245,7 @@ def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and
     assert rank is not None
     a = d.cards.create(NewCard(title="x", board="a")).id
     b = d.cards.create(NewCard(title="y", board="b")).id
-    d.cards.set_state(str(b), "landing")
+    d.cards.set(str(b), Change.to_state("landing"))
     on = {card: d.assignments.birth(f"agent-{card}", Birth(role="card-handler", owner=f"card:{card}")).key for card in (a, b)}
     assert rank("board:a", "board-steward") == (0, 1, 2)  # a steward: its board, no state
     assert rank(on[b], "card-handler") == (1, 0, 0)  # through its agent to its card: board b, at landing
@@ -303,6 +303,13 @@ def test_a_priority_that_names_no_kind_of_post_reads_no_post(tmp_path):
     object.__setattr__(d.assignments, "kinds", lambda: pytest.fail("the posts were read"))
     rank = d.ranking()
     assert rank is not None and rank("board:b", "board-steward") == (0, 0, 0)
+
+
+def test_a_card_s_place_is_ranked_from_the_light_read_never_from_its_page(tmp_path):
+    d = _instance(tmp_path, '[priority]\nboards = ["b"]\n')
+    object.__setattr__(d.cards, "get", lambda key: pytest.fail("the card's page was read"))
+    rank = d.ranking()
+    assert rank is not None and rank("card:99", "handler") == rank("director", "handler")  # a card there is none of: no place
 
 
 def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_root_wires_in(tmp_path):

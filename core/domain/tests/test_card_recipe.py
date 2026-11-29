@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.git import Tree
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller
@@ -152,10 +152,10 @@ def test_a_recipe_of_a_file_deposits_its_files(card):
 
 def test_produce_fills_the_entry_condition_on_the_artifact(card):
     with pytest.raises(DomainError):
-        card.cards.set_state("1", "review")
+        card.cards.set("1", Change.to_state("review"))
     job, _ = run(card)
     card.cards.produce("1", "demo", job, handler(card))
-    assert card.cards.set_state("1", "review").state == "review"
+    assert card.cards.set("1", Change.to_state("review")).state == "review"
 
 
 def refuses_and_leaves_the_journal(card, f, code, kind=Kind.REFUSED):
@@ -223,12 +223,12 @@ def test_a_type_with_a_recipe_refuses_a_deposit_by_hand(card, tmp_path):
     f = tmp_path / "a.md"
     f.write_text("x")
     for t in ("demo", "docs"):
-        refuses_and_leaves_the_journal(card, lambda t=t: card.cards.deposit_set("1", t, [f], handler(card)), "RECIPE")
-    assert card.cards.deposit_set("1", "notes", [f], handler(card))
+        refuses_and_leaves_the_journal(card, lambda t=t: card.cards.deposit("1", t, [f], handler(card)), "RECIPE")
+    assert card.cards.deposit("1", "notes", [f], handler(card))
 
 
 def test_a_server_with_a_recipe_is_still_deposited_by_its_commit(card):
-    assert card.cards.deposit_set("1", "app", [], handler(card), commit=COMMIT)[0].type == "app"
+    assert card.cards.deposit("1", "app", [], handler(card), commit=COMMIT)[0].type == "app"
 
 
 def test_a_job_that_failed_shows_failed_in_the_history(card):
@@ -254,7 +254,7 @@ def test_an_artifact_produced_by_a_recipe_says_its_recipe_job_and_commit(card):
 def test_an_artifact_deposited_by_hand_says_no_recipe(card, tmp_path):
     f = tmp_path / "a.md"
     f.write_text("x")
-    card.cards.deposit_set("1", "notes", [f], handler(card))
+    card.cards.deposit("1", "notes", [f], handler(card))
     [a] = shown(card, "notes")
     assert (a.recipe, a.recipe_label, a.job) == ("", "", 0)
 

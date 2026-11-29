@@ -1,6 +1,7 @@
 """claude: Claude Code as a harness, the adapter of `AgentRunner` for `claude -p` (ADR 0090, D2).
 
-`claude -p --output-format stream-json --verbose`, started detached by the small supervisor (`_supervise.py`).
+`claude -p --output-format stream-json --verbose`, started detached and supervised by `local.py`, which holds what a run on this
+machine is whatever its harness (its process, its files, whether it is alive, its exit code, its stop).
 
   launch(l)          a new Claude session (`--session-id <launch.session>`), in its own process group
   send(session, l)   a new run of an existing session (`--resume <session>`)
@@ -11,7 +12,7 @@
 Everything Claude Code is lives here and nowhere above: the words of its command line, which the Kit (`Launch.kit`, in no harness's
 words) is translated into (`--agents`/`--agent`, `--disallowedTools=`, `--append-system-prompt`, `--setting-sources ""`, `--settings`,
 `--plugin-dir`, `--append-system-prompt-file`); the hooks of the instance's Claude folder (`settings.json`, nothing else of it); the
-plugin of the skills installed on an isolated agent, assembled in `plugins` (the runtime's `skills/plugins/`, given at the wiring). A
+plugin of the skills installed on an isolated agent, assembled (`local.skill_set`) in `plugins` (the runtime's `skills/plugins/`, given at the wiring). A
 launch of a row of before the Kit carries the `args` its starter gave, passed as they are.
 
 The run's files are <logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code: a run whose process is gone and
@@ -23,23 +24,17 @@ Claude Code's transcript is looked for only once the run has ended, and not agai
 
 from __future__ import annotations
 
-import contextlib
 import functools
 import hashlib
 import json
 import os
-import shutil
-import signal
-import subprocess
-import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from debussy.kernel import dotenv
 from debussy.kernel.work import Work
-from debussy.session._supervise import SUPERVISOR
-from debussy.session._supervise import alive as process_alive
+from debussy.session.local import Supervised, skill_set
 from debussy.session.places import PlaceKey, keyed
 from debussy.session.runner import Events, Launch, LaunchError, Ref, at
 from debussy.session.stream import Step, Summary, parse_stream
@@ -47,7 +42,6 @@ from debussy.session.trace import RunTrace
 from debussy.session.views import Kit, McpServer
 
 PLUGIN = "debussy"  # the plugin's name: a skill is `debussy:<name>` for Claude Code
-SKIPPED = {"node_modules"}  # and every hidden folder
 
 
 class ClaudeLocal:
@@ -71,16 +65,15 @@ class ClaudeLocal:
         env_local: Path | str | None = None,
         roots: Mapping[str, Path] | None = None,
     ):
-        self._roots = {k: os.path.abspath(v) for k, v in (roots or {}).items()}
         self._logs = Path(logs)
         self._plugins = Path(plugins) if plugins is not None else self._logs.parent / "skills" / "plugins"
         self._mcp = Path(mcp) if mcp is not None else self._logs.parent / "mcp"
         self._env_local = Path(env_local) if env_local is not None else None
-        self._work = work
+        self._roots = {k: os.path.abspath(v) for k, v in (roots or {}).items()}
+        self._runs = Supervised(self._logs, work, self._roots)
         self._claude = claude
         self._claude_dir = Path(claude_dir)
         self._permission_mode = permission_mode
-        self._procs: dict[str, subprocess.Popen[bytes]] = {}
 
     def launch(self, launch: Launch) -> Ref:
         return self._run(launch, ["--session-id", launch.session])
@@ -93,12 +86,11 @@ class ClaudeLocal:
         return ""
 
     def observe(self, ref: Ref, steps: int = 0) -> Events:
-        proc = self._procs.get(ref.run)
-        alive = proc.poll() is None if proc is not None else process_alive(ref.pid)
-        summary, all_steps, trace = read_stream(self._logs / f"{ref.run}.jsonl")
+        alive = self._runs.alive(ref)
+        summary, all_steps, trace = read_stream(self._runs.file(ref.run, "jsonl"))
         return Events(
             alive=alive,
-            exit_code=self._exit_code(ref.run),
+            exit_code=self._runs.exit_code(ref.run),
             summary=summary,
             steps=all_steps[-steps:] if steps else (),
             transcript=None if alive else ref.transcript or self._transcript(ref.session),
@@ -106,21 +98,15 @@ class ClaudeLocal:
         )
 
     def kill(self, ref: Ref) -> None:
-        if ref.pid:
-            with contextlib.suppress(ProcessLookupError, PermissionError):
-                os.killpg(ref.pid, signal.SIGTERM)
+        self._runs.stop(ref)
 
     # --------------------------------------------------------------- internal
 
     def _run(self, launch: Launch, which: list[str]) -> Ref:
-        self._logs.mkdir(parents=True, exist_ok=True)
-        (self._logs / f"{launch.run}.rc").unlink(missing_ok=True)
         try:
             words = self._words(launch)
         except OSError as e:
             raise LaunchError(str(e)) from e
-        prompt = self._logs / f"{launch.run}.prompt"
-        prompt.write_text(launch.text(lambda k: at(k, self._roots)))
         args = [
             "-p",
             "--output-format",
@@ -134,35 +120,9 @@ class ClaudeLocal:
             *words,
             *which,
         ]
-        cfg: dict[str, Any] = {
-            "exe": self._claude,
-            "cwd": at(launch.cwd, self._roots),
-            "prompt": str(prompt),
-            "out": str(self._logs / f"{launch.run}.jsonl"),
-            "err": str(self._logs / f"{launch.run}.err"),
-            "rc": str(self._logs / f"{launch.run}.rc"),
-            "args": args,
-        }
         self._claude_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            env = {
-                **self._work.env(os.environ),  # its launcher written, or nothing starts
-                "CLAUDE_CONFIG_DIR": str(self._claude_dir),
-                "DEBUSSY_TOKEN": launch.token,
-            }
-            proc = subprocess.Popen(
-                [sys.executable, str(SUPERVISOR), json.dumps(cfg)],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                env=env,
-                start_new_session=True,
-                close_fds=True,
-            )
-        except OSError as e:
-            raise LaunchError(str(e)) from e
-        self._procs[launch.run] = proc
-        return Ref(launch.run, proc.pid, launch.session)
+        pid = self._runs.start(launch, exe=self._claude, args=args, env=lambda work: {**work, "CLAUDE_CONFIG_DIR": str(self._claude_dir)})
+        return Ref(launch.run, pid, launch.session)
 
     def _words(self, launch: Launch) -> list[str]:
         """What the launch adds to the command line: its kit in Claude Code's words, or, for a row of before the kit, the arguments its
@@ -219,7 +179,7 @@ class ClaudeLocal:
             if hooks := self._hooks():
                 args += ["--settings", json.dumps({"hooks": hooks})]
             if kit.folders:
-                args += ["--plugin-dir", str(self._assemble({n: Path(at(f, self._roots)) for n, f in kit.folders.items()}))]
+                args += ["--plugin-dir", str(self._plugin({n: at(f, self._roots) for n, f in kit.folders.items()}))]
             if kit.context:
                 args += ["--append-system-prompt-file", str(self._context(kit.context))]
         return args
@@ -247,6 +207,20 @@ class ClaudeLocal:
             tmp.replace(target)
         return target
 
+    def _hooks(self) -> dict[str, object]:
+        """The `hooks` of the instance's Claude settings, and nothing else of that file; empty when it is absent, unreadable or has none."""
+        try:
+            data = json.loads((self._claude_dir / "settings.json").read_text())
+        except OSError, ValueError:
+            return {}
+        hooks = data.get("hooks") if isinstance(data, dict) else None
+        return hooks if isinstance(hooks, dict) else {}
+
+    def _plugin(self, folders: dict[str, str]) -> Path:
+        """A plugin holding these skills alone: Claude Code wants them under `skills/`, beside its manifest."""
+        manifest = json.dumps({"name": PLUGIN, "version": "1.0.0", "description": "The skills installed on an agent"})
+        return skill_set(folders, self._plugins, under="skills", files={".claude-plugin/plugin.json": manifest})
+
     def _context(self, text: str) -> Path:
         """The file of the repository's context, in the adapter's own folder, named by what it says (written once)."""
         target = self._logs / "context" / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.md"
@@ -257,48 +231,9 @@ class ClaudeLocal:
             tmp.replace(target)
         return target
 
-    def _hooks(self) -> dict[str, object]:
-        """The `hooks` of the instance's Claude settings, and nothing else of that file; empty when it is absent, unreadable or has none."""
-        try:
-            data = json.loads((self._claude_dir / "settings.json").read_text())
-        except OSError, ValueError:
-            return {}
-        hooks = data.get("hooks") if isinstance(data, dict) else None
-        return hooks if isinstance(hooks, dict) else {}
-
-    def _assemble(self, folders: dict[str, Path]) -> Path:
-        """A plugin holding these skills alone, kept by what it holds (a session started later finds the same folder)."""
-        digest = hashlib.sha256()
-        for name, folder in sorted(folders.items()):
-            for p in sorted(folder.rglob("*")):
-                if p.is_file() and not _hidden(p.relative_to(folder)):
-                    digest.update(f"{name}/{p.relative_to(folder).as_posix()}".encode() + p.read_bytes())
-        target = self._plugins / digest.hexdigest()[:16]
-        if not target.is_dir():
-            building = target.with_suffix(".building")
-            shutil.rmtree(building, ignore_errors=True)
-            (building / ".claude-plugin").mkdir(parents=True)
-            (building / ".claude-plugin" / "plugin.json").write_text(
-                json.dumps({"name": PLUGIN, "version": "1.0.0", "description": "The skills installed on an agent"})
-            )
-            for name, folder in folders.items():
-                shutil.copytree(folder, building / "skills" / name, ignore=shutil.ignore_patterns(*SKIPPED, ".*"))
-            building.rename(target)
-        return target
-
-    def _exit_code(self, run: str) -> int | None:
-        try:
-            return int((self._logs / f"{run}.rc").read_text().strip())
-        except OSError, ValueError:
-            return None
-
     def _transcript(self, session: str) -> PlaceKey | None:
         hits = list((self._claude_dir / "projects").glob(f"*/{session}.jsonl"))
         return keyed(str(max(hits, key=lambda p: p.stat().st_mtime)), self._roots) if hits else None
-
-
-def _hidden(rel: Path) -> bool:
-    return bool(SKIPPED & set(rel.parts)) or any(x.startswith(".") for x in rel.parts)
 
 
 def read_stream(path: Path) -> tuple[Summary, tuple[Step, ...], RunTrace]:

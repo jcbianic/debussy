@@ -15,11 +15,11 @@ from dataclasses import fields, replace
 from functools import cache
 from typing import TYPE_CHECKING, Any, cast
 
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, Owner
 from debussy.kernel.caller import key as party_key
-from debussy.kernel.sqlite import Ledger
+from debussy.kernel.sqlite import PAIRS, Ledger, pairs
 from debussy.kernel.text import clipped_title
-from debussy.session.model import Event, Listed, Message, ModelUsage, Owner, Period, Run, SessionEntry, Working, cut_by_quota
+from debussy.session.model import Event, Listed, Message, ModelUsage, Period, Run, SessionEntry, Working, cut_by_quota
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -304,7 +304,6 @@ SCHEMA_V23 = """
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
 _PARTY: dict[str, type[Owner] | type[Caller]] = {"owner": Owner, "requester": Caller, "requested_by": Caller, "by": Caller, "actor": Caller}
-_PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _LIVE = "('starting', 'running')"
 _FROM = (
     " FROM sessions s"
@@ -379,8 +378,8 @@ def _where(
         terms.append("s.owner_kind=? AND s.owner_ref=?")
         args += [owner.kind, owner.ref]
     if owners:
-        terms.append(f"(s.owner_kind, s.owner_ref) IN {_PAIRS}")  # one parameter: a chain of ORs stops at 1000
-        args.append(json.dumps([[o.kind, o.ref] for o in owners]))
+        terms.append(f"(s.owner_kind, s.owner_ref) IN {PAIRS}")  # one parameter: a chain of ORs stops at 1000
+        args.append(pairs(owners))
     if roots:
         terms.append("s.owner_kind != 'session'")
     if archived is not None:
@@ -839,11 +838,11 @@ class SessionStore:
         """The runs of the sessions these owners hold and of every session below them, each with the model its session asked for."""
         rows = self._db.execute(
             "WITH RECURSIVE t(id, depth) AS (SELECT s.id, 0 FROM sessions s"
-            f" WHERE (s.owner_kind, s.owner_ref) IN {_PAIRS}"
+            f" WHERE (s.owner_kind, s.owner_ref) IN {PAIRS}"
             " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
             " SELECT r.*, s.model AS asked FROM (SELECT DISTINCT id FROM t) u JOIN sessions s ON s.id=u.id JOIN runs r ON r.session_id=s.id"
             " ORDER BY r.started_at, r.id",
-            (json.dumps([[o.kind, o.ref] for o in owners]),),
+            (pairs(owners),),
         )
         return [(_load(Run, r), r["asked"]) for r in rows]
 

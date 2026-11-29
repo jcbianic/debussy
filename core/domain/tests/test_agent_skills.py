@@ -756,7 +756,7 @@ def test_an_agent_file_that_does_not_read_gives_no_reason(world, library):
     assert world.assignments._uncallable("lead") == {}
 
 
-# ---- a skill reserved to the human (card 204, C2)
+# ---- a skill reserved to the human
 
 
 def lock(remote, name="tdd", head="disable-model-invocation: true"):
@@ -817,7 +817,7 @@ def test_no_tool_comes_before_the_lock(world, library, remote):
     assert pulled(world, library, remote, skills='skills = ["tdd"]\nallowed_tools = ["Read"]\n') == {"tdd": "no_tool"}
 
 
-# ---- the warning at install (card 204, C3)
+# ---- the warning at install
 
 
 def installing(world, library, remote, names, skills="", tools='allowed_tools = ["Read"]\n'):
@@ -856,7 +856,7 @@ def test_installing_reads_no_session(world, library, remote, monkeypatch):
     }
 
 
-# ---- the Skill tool given at install (card 208)
+# ---- the Skill tool given at install
 
 
 def tools_of(world):
@@ -887,7 +887,7 @@ def test_installing_adds_no_skill_tool_the_agent_or_the_instance_forbids_and_sti
     assert tools_of(world) == ["Read"] and done.uncallable == {"pr": "no_tool"}
 
 
-# ---- making a pulled skill callable (card 208)
+# ---- making a pulled skill callable
 
 
 def unlockable(world, library, remote, head="disable-model-invocation: true\nuser-invocable: false"):

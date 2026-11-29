@@ -8,7 +8,7 @@ import pytest
 
 from conftest import git
 from debussy.artifact import Artifacts
-from debussy.card import NewCard
+from debussy.card import Change, NewCard, Progress
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 from debussy.session import Start, Tell
@@ -41,8 +41,8 @@ def two(world, tmp_path):
         c = world.cards.create(NewCard(title="Une carte", board=board)).id
         ids.setdefault(board, []).append(c)
         (tmp_path / f"a{c}.md").write_text("x")
-        world.cards.deposit(str(c), "framing", tmp_path / f"a{c}.md", HANDLER)
-        world.cards.progress(str(c), "en cours", Caller("director"))
+        world.cards.deposit(str(c), "framing", [tmp_path / f"a{c}.md"], HANDLER)
+        world.cards.write(str(c), Progress(text="en cours"), Caller("director"))
     return world, ids
 
 
@@ -52,14 +52,14 @@ def count(w, table, where="1"):
 
 def test_a_board_says_how_many_cards_it_holds_archived_ones_too(two):
     w, ids = two
-    w.cards.archive(str(ids["doomed"][0]))
+    w.cards.set(str(ids["doomed"][0]), Change.archived())
     assert (w.cards.held("doomed"), w.cards.held("kept"), w.cards.held("nope")) == (2, 1, 0)
 
 
 def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(two):
     w, ids = two
     gone, kept = ids["doomed"], ids["kept"][0]
-    w.cards.pause(str(gone[0]), reason="un temps")
+    w.cards.set(str(gone[0]), Change.aside(reason="un temps"))
     db = w.ledger.db
     db.execute("INSERT INTO card_told (card_id, kind, key) VALUES (?, 'line', '[\"framing\", \"\"]')", (gone[1],))
     db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (?, 'gardien')", (gone[1],))

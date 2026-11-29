@@ -5,7 +5,7 @@ computed once in the brick, whatever the search of the board's page. Through the
 
 from conftest import seen_of
 from debussy.board import SetCapacity, SetPause
-from debussy.card import Decide, NewCard, Split, SubCard, Write
+from debussy.card import Change, Decide, NewCard, Split, SubCard, Write
 from debussy.cycle import DIRECTOR_WORDS
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import Start, Tell
@@ -46,7 +46,7 @@ def test_a_board_without_limit_shows_what_waits_by_every_reason_a_search_changes
     framing = [new(world) for _ in range(4)]
     placed, first, second = (new(world) for _ in range(3))
     for c in (placed, first, second):
-        world.cards.set_state(str(c), "landing")
+        world.cards.set(str(c), Change.to_state("landing"))
     world.paused = False
     for name in "abcd":  # Session's capacity is full: the next handler is held by a soft gate
         world.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
@@ -72,7 +72,7 @@ def test_a_full_board_queues_its_cards_by_rank_first_and_a_paused_board_or_state
     running, next_, after = new(world), new(world), new(world)
     assert reasons(world) == {next_: ("capacity", 1), after: ("capacity", 2)}
     assert [w.card for w in world.cards.waiting("wait").cards] == [next_, after]
-    world.cards.set_state(str(running), "done")
+    world.cards.set(str(running), Change.to_state("done"))
     world.boards.set_pause("wait", SetPause(paused=True))
     assert reasons(world) == {next_: ("paused", 1), after: ("paused", 2)}  # the board is paused: none starts
 
@@ -82,7 +82,7 @@ def test_a_paused_state_queues_the_cards_that_enter_it(world):
     a, b = new(world), new(world)
     world.boards.set_pause("wait", SetPause(paused=True, state="landing"))
     for c in (a, b):
-        world.cards.set_state(str(c), "landing")
+        world.cards.set(str(c), Change.to_state("landing"))
     assert reasons(world) == {a: ("paused", 1), b: ("paused", 2)}
 
 
@@ -145,7 +145,7 @@ def answer(w, c, q):
 def verdict(w, c, tmp_path):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    w.cards.deposit(str(c), "framing", f, HANDLER)  # only the first card has an handler that deposits
+    w.cards.deposit(str(c), "framing", [f], HANDLER)  # only the first card has an handler that deposits
 
 
 def tick(w, minutes):
@@ -189,7 +189,7 @@ def test_a_card_that_is_answered_or_given_its_verdict_leaves_the_line(world, tmp
     assert [w.reason for w in world.cards.waiting("wait").cards] == ["asks"]  # it asks: never said to await
     answer(world, c, q)
     assert [w.reason for w in world.cards.waiting("wait").cards] == ["awaits"]
-    world.cards.decide(str(c), Decide(seen=seen_of(world.cards, str(c)), decision="framing", option="go"))
+    world.cards.write(str(c), Decide(seen=seen_of(world.cards, str(c)), decision="framing", option="go"))
     assert world.cards.waiting("wait").cards == []
 
 
@@ -235,7 +235,7 @@ def test_what_waits_and_what_awaits_the_director_place_the_live_cards_alone(worl
     world.paused = True
     live = new(world)
     for _ in range(3):
-        world.cards.set_state(str(new(world)), "done")
+        world.cards.set(str(new(world)), Change.to_state("done"))
     placed: list[int] = []
     activity = journal.activity
 
@@ -257,7 +257,7 @@ def test_what_waits_is_every_card_in_progress_even_when_many_newer_ones_have_end
     world.paused = True  # no handler starts: every live card waits its start
     old = [new(world) for _ in range(3)]
     for _ in range(12):
-        world.cards.set_state(str(new(world)), "done")
+        world.cards.set(str(new(world)), Change.to_state("done"))
     shown = {p.card.id for col in world.cards.on_board("wait").columns for s in col.states if s.state != "done" for p in s.cards}
     assert shown == set(old)
     assert {x.card for x in world.cards.waiting("wait").cards} == set(old)

@@ -87,7 +87,7 @@ from debussy.agent import (
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
-from debussy.board.files import FOLDER, LIMIT, SUFFIX, BoardFiles, declared
+from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.rules import Rules, cycles
 from debussy.board.store import BoardStore
@@ -144,7 +144,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
-from debussy.library import SHORT, Declared, Upstream
+from debussy.library import SHORT, Declared, Offer, Upstream
 from debussy.library import Line as Pulled
 
 
@@ -259,7 +259,7 @@ class Boards:
         lib = self._library()
         found = []
         for o in lib.offered():
-            made = self._pulled(lib, o.source, o.path)
+            made = o.pulled
             found.append(
                 BoardOffer(
                     word=o.name,
@@ -298,14 +298,14 @@ class Boards:
         lib = self._library()
         lib.director(caller)
         lib.writable()
-        commit, path, text, shown = self._load(word, source)
+        offer, commit, text, shown = self._load(word, source)
         if (given := version or versions.get(source, "")) and not commit.startswith(given):
             raise _moved(source, given, commit[:SHORT])
         tree = [n for n in shown.dependencies if n.answer == "à tirer"]
         for n in tree:
             if (given := versions.get(n.source, "")) and given[:SHORT] != n.version:
                 raise _moved(n.source, given[:SHORT], n.version)
-        if made := self._pulled(lib, source, path):
+        if made := offer.pulled:
             raise refused("EXISTS", f"le board {made.name} ({FOLDER}/{made.name}{SUFFIX}) vient déjà de ce fichier : le fichier fait foi")
         unknown = [n for n in shown.dependencies if n.kind == "agent" and n.answer == "inconnu"]
         if lacking := [n for n in unknown if not self._two(n.word)]:
@@ -327,7 +327,7 @@ class Boards:
         files = self._folder()
         id = self._ids.emit("board", avoid=set(files.ids()))
         files.write(id, text)
-        lib.edit(lambda refs, lines: (refs, [*lines, Pulled(id, source, path, commit)]))
+        lib.record(Pulled(id, source, offer.path, commit))
         return BoardOffer(word=word, source=source, state="pulled", board=id)
 
     def _library(self) -> Declared:
@@ -335,24 +335,20 @@ class Boards:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque d'où tirer un board")
         return self._lib
 
-    def _pulled(self, lib: Declared, source: str, path: str) -> Pulled | None:
-        return next((p for p in lib.lines() if p.source == source and p.path == path), None)
-
-    def _load(self, word: str, source: str) -> tuple[str, str, str, BoardPreview]:
-        """(version, path, text, screen) of the board `word` of `source` at the version its copy holds."""
-        lib = self._library()
-        found = {o.name: o for o in lib.offered(source=source)}
-        if word not in found:
-            raise not_found("NO_BOARD", f"{source} n'offre pas de board {word!r} ; elle offre : {', '.join(found) or 'aucun'}")
-        path = found[word].path
-        version, data = lib.blob(source, path, LIMIT)
+    def _load(self, word: str, source: str) -> tuple[Offer, str, str, BoardPreview]:
+        """(offer, version, text, screen) of the board `word` of `source` at the version its copy holds."""
+        offer, version, data = self._library().take(
+            word,
+            source,
+            lambda has: not_found("NO_BOARD", f"{source} n'offre pas de board {word!r} ; elle offre : {', '.join(has) or 'aucun'}"),
+        )
         try:
             text = data.decode()
         except UnicodeDecodeError:
-            raise invalid("DEFINITION", f"{source} : {path} n'est pas du texte UTF-8") from None
+            raise invalid("DEFINITION", f"{source} : {offer.path} n'est pas du texte UTF-8") from None
         x = grammar.parse(text, template=True)  # the agents are answered apart, in the screen; its slots are named at the pull
         shown = screens.screen(word, source, version[:SHORT], text, x, self._answer, self._skill_answers(), self._face)
-        return version, path, text, shown
+        return offer, version, text, shown
 
     def _answer(self, agent: str) -> Dependency:
         """What the instance answers for an agent a post takes (ADR 0093, D5 c): `instance` (an agent of its own serves the word),

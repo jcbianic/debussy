@@ -16,9 +16,9 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.agent.model import AssignmentEntry, Beneath, Listed, Owner
-from debussy.kernel.caller import Caller, CallerKind
-from debussy.kernel.sqlite import Ledger
+from debussy.agent.model import AssignmentEntry, Beneath, Listed
+from debussy.kernel.caller import Caller, CallerKind, Owner
+from debussy.kernel.sqlite import PAIRS, Ledger, pairs
 
 # The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a new
 # constant here and a new entry at the end of that tuple, never an edit of an old one.
@@ -167,7 +167,6 @@ def _listed(source: str) -> str:
 
 _LISTED = _listed("assignments")
 
-_PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"  # the owners: a JSON list of [kind, ref]
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
 # The tree of each assignment given (a JSON list of ids): its delegations at any depth (`d`), then their sessions and every sub-session
 # below them (`t`), each row keeping the assignment it was reached from (`root`). `d` is MATERIALIZED and carries its reference already as
@@ -441,8 +440,8 @@ class AssignmentStore:
         """The assignments these owners hold, newest first as `listed` orders them, as `(id, role, born_at)` and nothing else: what a
         cost reads of the delegations given, with none of the session counts and names `listed` works out for each."""
         rows = self._db.execute(
-            f"SELECT id, role, born_at FROM assignments WHERE (owner_kind, owner_ref) IN {_PAIRS} ORDER BY born_at DESC, id DESC",
-            (json.dumps([[o.kind, o.ref] for o in owners]),),
+            f"SELECT id, role, born_at FROM assignments WHERE (owner_kind, owner_ref) IN {PAIRS} ORDER BY born_at DESC, id DESC",
+            (pairs(owners),),
         )
         return [(int(r[0]), r[1], r[2]) for r in rows]
 
@@ -507,8 +506,8 @@ class AssignmentStore:
             terms.append("x.owner_kind = ? AND x.owner_ref = ?")
             args += [owner.kind, owner.ref]
         if owners:
-            terms.append(f"(x.owner_kind, x.owner_ref) IN {_PAIRS}")  # one parameter: a chain of ORs stops at 1000
-            args.append(json.dumps([[o.kind, o.ref] for o in owners]))
+            terms.append(f"(x.owner_kind, x.owner_ref) IN {PAIRS}")  # one parameter: a chain of ORs stops at 1000
+            args.append(pairs(owners))
         if role:
             terms.append("x.role = ?")
             args.append(role)
@@ -519,7 +518,7 @@ class AssignmentStore:
             args.append(given_by)
         if born_of:
             terms.append(
-                f"(x.agent, x.args) IN {_PAIRS}"
+                f"(x.agent, x.args) IN {PAIRS}"
             )  # the `(agent, args)` a version is made of (one version may have several spellings)
             args.append(json.dumps([list(pair) for pair in born_of]))
         if archived is not None:

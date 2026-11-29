@@ -4,10 +4,10 @@ import sqlite3
 
 import pytest
 
-from debussy.kernel.caller import Caller, engine
+from debussy.kernel.caller import Caller, Owner, engine
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session.model import Event, Message, Owner, Run, SessionEntry
+from debussy.session.model import Event, Message, Run, SessionEntry
 from debussy.session.store import SessionStore
 
 

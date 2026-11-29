@@ -6,7 +6,7 @@ in-memory ledger."""
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard, Write
+from debussy.card import Change, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
 BOARD = """
@@ -52,7 +52,7 @@ def play(w, role, owner, name):
 
 def steward(w, card):
     """The stage steward of landing, born by the card's entering it, as the caller its session is."""
-    w.cards.set_state(card, "landing")
+    w.cards.set(card, Change.to_state("landing"))
     w.cards.sweep()
     return Caller("session", w.assignments.get(POST).assignment.current.id)
 

@@ -1,31 +1,17 @@
 """_supervise: the small process that runs one harness's CLI (`claude -p`, `vibe -p`) and writes its exit code, once, when it ends.
 
-An adapter starts it by its path (`SUPERVISOR`: `python _supervise.py <config json>`), in its own process group, so it imports nothing of
-Debussy: a run's start pays for the standard library only. A run whose supervisor is gone and whose `.rc` is missing is a lost one.
-`alive(pid)`: whether a process of that pid is there, which an adapter asks of a run it did not start."""
+`local.py` starts it by its path (`SUPERVISOR`: `python _supervise.py <config json>`), in its own process group, so it imports nothing of
+Debussy: a run's start pays for the standard library only. A run whose supervisor is gone and whose `.rc` is missing is a lost one."""
 
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 SUPERVISOR = Path(__file__)
-
-
-def alive(pid: int | None) -> bool:
-    if not pid:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def supervise(cfg: dict[str, Any]) -> int:

@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.errors import DomainError
 
 LIVRAISON = '[board]\nname = "Livraison"\n[[types]]\nid = "carte"\n[[states]]\nid = "todo"\n'
@@ -47,12 +47,12 @@ def test_it_is_told_once_per_entry_however_many_passes(post):
 def test_a_reopened_request_is_told_again_and_a_move_elsewhere_is_not_told(post):
     n = str(request(post))
     post.cards.sweep()
-    post.cards.set_state(n, "en-cours")
+    post.cards.set(n, Change.to_state("en-cours"))
     post.cards.sweep()
-    post.cards.set_state(n, "sans-suite")
+    post.cards.set(n, Change.to_state("sans-suite"))
     post.cards.sweep()
     assert len(steward_said(post)) == 1
-    post.cards.set_state(n, "cadrage")  # reopened
+    post.cards.set(n, Change.to_state("cadrage"))  # reopened
     post.cards.sweep()
     post.cards.sweep()
     assert len(steward_said(post)) == 2
@@ -98,9 +98,9 @@ def test_a_request_is_not_told_by_a_board_whose_definition_is_unreadable(post):
 
 def test_a_request_put_aside_entering_cadrage_wakes_no_post_until_it_resumes(post):
     n = request(post)
-    post.cards.pause(str(n))
+    post.cards.set(str(n), Change.aside())
     post.cards.sweep()
     assert steward_said(post) == []
-    post.cards.resume(str(n))
+    post.cards.set(str(n), Change.aside(on=False))
     post.cards.sweep()
     assert f"La requête {n}" in steward_said(post)[0]

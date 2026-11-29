@@ -4,7 +4,7 @@ finished or archived. Through the interface, on an in-memory ledger."""
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card.prune import droppable
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, director
@@ -50,7 +50,7 @@ def kind_of(act):
 def put(w, n, type, name):
     f = w.folder.parent / name
     f.write_bytes(b"x")
-    return w.cards.deposit(n, type, f, DIRECTOR).id
+    return w.cards.deposit(n, type, [f], DIRECTOR)[0].id
 
 
 @pytest.fixture
@@ -64,7 +64,7 @@ def done(world):
     }
     for i in (1, 2):
         world.cards.deposit(n, "pr", url=f"https://github.com/acme/p/pull/{i}")
-    world.cards.set_state(n, "done")
+    world.cards.set(n, Change.to_state("done"))
     world.cards.recap(n, "Le récap.")
     return n
 
@@ -128,7 +128,7 @@ def test_pruning_again_drops_nothing_and_writes_nothing(world, done):
 def test_a_card_with_nothing_to_drop_writes_no_line(world):
     world.define("prunes", BOARD)
     n = str(world.cards.create(NewCard(title="Une seule")).id)
-    world.cards.archive(n)
+    world.cards.set(n, Change.archived())
     world.cards.recap(n, "Le récap.")
     assert world.cards.prune(n).dropped == [] and not [e for e in world.cards.get(n).journal if e.kind == "pruned"]
 
@@ -136,16 +136,16 @@ def test_a_card_with_nothing_to_drop_writes_no_line(world):
 def test_it_is_refused_without_a_recap_on_a_card_at_work_and_for_an_unknown_card(world, done):
     n = str(world.cards.create(NewCard(title="Autre", board="prunes")).id)
     assert kind_of(lambda: world.cards.prune(n)) == (Kind.REFUSED, "NOT_FINISHED")
-    world.cards.set_state(n, "done")
+    world.cards.set(n, Change.to_state("done"))
     assert kind_of(lambda: world.cards.prune(n)) == (Kind.REFUSED, "NO_RECAP")
     assert kind_of(lambda: world.cards.prune("99")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert files(world, done) == ["a.md", "b.md", "c.md", "d.md"]  # nothing dropped by the refusals
 
 
 def test_an_archived_card_with_a_recap_may_be_pruned_and_unarchiving_does_not_bring_the_files_back(world, done):
-    world.cards.archive(done)
+    world.cards.set(done, Change.archived())
     world.cards.prune(done)
-    world.cards.unarchive(done)
+    world.cards.set(done, Change.archived(on=False))
     assert files(world, done) == ["c.md", "d.md"]
     assert world.cards.get(done).groups  # the card still reads
 

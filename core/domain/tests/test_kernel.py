@@ -11,12 +11,12 @@ from types import ModuleType
 import pytest
 
 from debussy import schema
-from debussy.kernel.caller import DIRECTOR, Caller, director, engine, is_director, key, shown
+from debussy.kernel.caller import DIRECTOR, OF_THE_DIRECTOR, Caller, Owner, director, engine, is_director, key, pair, shown
 from debussy.kernel.clock import instant, now, seconds, shifted, stamp
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.settings import Settings, checkout
-from debussy.kernel.sqlite import Ledger, _statements
+from debussy.kernel.sqlite import PAIRS, Ledger, _statements, pairs
 from debussy.kernel.text import TITLE_MAX, opening_title
 
 
@@ -40,6 +40,26 @@ def test_the_director_is_recognised_by_its_predicate_whoever_it_is():
 def test_a_login_outside_its_form_is_refused(login):
     with pytest.raises(ValueError, match="login"):
         director(login)
+
+
+def test_an_owner_is_the_director_s_unless_said_and_its_text_is_cut_in_two():
+    assert Owner() == OF_THE_DIRECTOR == Owner("director", "")
+    assert pair("ticket:12") == ("ticket", "12")
+    assert pair("card:7:left") == ("card", "7:left")  # cut at the first colon: the ref is its owner's, never read
+
+
+@pytest.mark.parametrize("text", ["", "director", "ticket:", ":12", "Ticket:12", "ticket:1 2"])
+def test_a_text_that_is_not_a_kind_and_a_ref_is_no_owner_to_cut(text):
+    with pytest.raises(ValueError, match="an owner is"):
+        pair(text)
+
+
+def test_many_parties_are_bound_as_one_parameter():
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE t (owner_kind TEXT, owner_ref TEXT, n INTEGER)")
+    db.executemany("INSERT INTO t VALUES (?, ?, ?)", [("ticket", "12", 1), ("ticket", "13", 2), ("director", "", 3)])
+    found = db.execute(f"SELECT n FROM t WHERE (owner_kind, owner_ref) IN {PAIRS} ORDER BY n", (pairs([Owner("ticket", "12"), Owner()]),))
+    assert [r[0] for r in found] == [1, 3]
 
 
 def test_an_error_carries_its_kind_its_code_and_one_line():

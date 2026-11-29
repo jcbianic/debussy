@@ -4,7 +4,7 @@
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import NewCard, Progress
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
@@ -85,8 +85,8 @@ def test_what_its_handler_delegates_to_an_agent_is_one_more_agent(card, world):
 
 def test_a_steward_that_wrote_on_the_card_is_an_agent_of_it_with_its_sessions_counted(card, world):
     steward = play(world, "steward", "board:ag", "steward-ag")
-    world.cards.progress(card, "Je veille.", steward)
-    world.cards.progress(card, "Toujours.", steward)
+    world.cards.write(card, Progress(text="Je veille."), steward)
+    world.cards.write(card, Progress(text="Toujours."), steward)
     got = {a.id: a for a in world.cards.get(card).agents}
     assert list(got) == ["card-handler", "steward"]
     assert (got["steward"].interventions, got["steward"].session) == (1, steward.ref)  # one session, whatever its lines
@@ -98,7 +98,7 @@ def test_its_handler_leads_the_agents_even_when_another_came_before(world):
     steward = play(world, "steward", "board:ag", "steward-ag")
     world.at = "2026-11-08T10:00:00Z"
     card = str(world.cards.create(NewCard(title="Tard", board="ag")).id)
-    world.cards.progress(card, "Je veille.", steward)
+    world.cards.write(card, Progress(text="Je veille."), steward)
     assert [a.id for a in world.cards.get(card).agents] == ["card-handler", "steward"]
 
 
@@ -116,7 +116,7 @@ def test_an_agent_lists_its_sessions_on_the_card_from_the_newest_to_the_oldest(c
 
 def test_a_session_of_no_agent_given_to_the_card_is_listed_last_as_without_agent(card, world):
     loose = world.sessions.tell(Tell(name="seule", text="x", start=Start(cwd="/w")))
-    world.cards.progress(card, "Moi.", Caller("session", loose.session))
+    world.cards.write(card, Progress(text="Moi."), Caller("session", loose.session))
     got = world.cards.get(card).agents
     assert [a.id for a in got] == ["card-handler", ""]
     assert (got[-1].name, got[-1].has_face, got[-1].interventions, [s.id for s in got[-1].sessions]) == (

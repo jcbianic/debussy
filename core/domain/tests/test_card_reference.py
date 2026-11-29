@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 from debussy import git as debussy_git
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card import journal as j
 from debussy.journal import Journal
 
@@ -77,7 +77,7 @@ def touch(repo, *names):
 
 def finish(w, n, at, to="done"):
     w.at = at
-    w.cards.set_state(n, to)
+    w.cards.set(n, Change.to_state(to))
 
 
 def take(w, repo, n, report=None, *touching):

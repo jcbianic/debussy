@@ -540,6 +540,14 @@ class CardStore:
         rows = self._db.execute("SELECT * FROM cards WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
         return {r["id"]: _card(r) for r in rows}
 
+    def known(self, ids: Iterable[int]) -> dict[int, tuple[str, str, str, bool]]:
+        """Of these cards, those that exist: their title, board and state, and whether the Director put them aside; one query."""
+        sql = (
+            "SELECT id, title, board, state, EXISTS (SELECT 1 FROM card_pause WHERE card_id = cards.id) FROM cards"
+            " WHERE id IN (SELECT value FROM json_each(?))"
+        )
+        return {r[0]: (r[1], r[2], r[3], bool(r[4])) for r in self._db.execute(sql, (json.dumps(sorted(set(ids))),))}
+
 
 def _card(r: sqlite3.Row) -> CardEntry:
     return CardEntry(

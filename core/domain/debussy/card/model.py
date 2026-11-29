@@ -27,7 +27,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol, get_args
+from typing import Any, Literal, NamedTuple, Protocol, get_args
 
 from debussy.board import Posting, post_of, steward_name
 from debussy.cycle import Gap, PostView
@@ -79,6 +79,15 @@ LIFE: tuple[EntryKind, ...] = (
     "recap",
     "pruned",
 )  # lines of its life, not of its work: no intervention
+
+
+class Known(NamedTuple):
+    """What the ledger holds of a card, for a brick below that names no Card (`Cards.known`): no journal, no activity."""
+
+    title: str
+    board: str
+    state: str
+    aside: bool  # the Director put it aside (ADR 0059)
 
 
 @dataclass(frozen=True)
@@ -135,6 +144,7 @@ class Choice:
 # ---------------------------------------------------------------------------------------------------------------- the rules
 
 TEXT_MAX = 300  # a comment's text
+LINE_MAX = 4000  # a line written to a journal, or the reason one keeps: a few paragraphs at most
 ANCHOR_MAX = 2000  # the text of the line a comment is made on, kept to find it again
 DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
 # A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.
@@ -154,6 +164,13 @@ def key(text: str) -> int:
     if not text.isdigit() or text.startswith("0"):
         raise not_found("UNKNOWN", f"pas de carte {text!r} : une carte se désigne par son numéro")
     return int(text)
+
+
+def director_only(caller: Caller, act: str) -> None:
+    """An act that is the Director's: a session is refused, its own card's included. Declared, never proven (ADR 0018): it guards
+    against a mistake."""
+    if not is_director(caller):
+        raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
 
 
 ORIGINS = ("board", "agent", "card")  # the places a request is asked from, besides the instance itself (ADR 0101)
@@ -649,7 +666,7 @@ class Cloned(Protocol):
 
 
 def diff_brief(n: int) -> str:
-    """What a handler is told of the diff of its card, as data (ADR 0099, ADR 0017 A12): no command, its file has it."""
+    """What a handler is told of the diff of its card, as data (ADR 0103, ADR 0017 A12): no command, its file has it."""
     return (
         f"Debussy lit la diff de la carte, dans chaque dépôt, sur la tête et la base que la carte déclare pour ce dépôt, "
         f"sinon sur la tête et la base de la PR déposée pour ce dépôt, sinon sur `card-{n}` contre la branche par défaut du dépôt distant."

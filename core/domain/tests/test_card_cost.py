@@ -5,7 +5,7 @@ interface, on an in-memory ledger; the handler is the session `card-<n>`, the de
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard, Split, SubCard
+from debussy.card import Change, NewCard, Split, SubCard
 from debussy.card import model as d
 from debussy.session import Start, Tell
 
@@ -178,7 +178,7 @@ def test_a_card_costs_the_same_in_its_activity_its_stats_and_its_cost(world, car
     assert total == pytest.approx(7.75)
     assert world.cards.get(str(card)).activity.cost_usd == pytest.approx(total)
     assert world.cards.on_board("costs").columns[0].states[0].cards[0].activity.cost_usd == pytest.approx(total)
-    world.cards.set_state(str(card), "done")
+    world.cards.set(str(card), Change.to_state("done"))
     assert world.cards.stats("costs").budget_per_card_usd == pytest.approx(total)
 
 

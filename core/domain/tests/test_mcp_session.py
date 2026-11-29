@@ -109,7 +109,8 @@ def test_restricted_tools_gain_the_servers_given_never_widened(tmp_path):
     assert tools(Kit(agent="lead", mcp=two)) is None  # no restriction written: none added
 
 
-def test_a_secret_value_reaches_neither_the_ledger_nor_the_run_environment(tmp_path):
+def test_a_secret_value_reaches_neither_the_ledger_nor_the_run_environment(tmp_path, monkeypatch):
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)  # the machine's own, which a run inherits, is not the instance's secret
     (tmp_path / "instance").mkdir()
     (tmp_path / "instance" / ".env.local").write_text(f"GITHUB_TOKEN={SECRET}\n")
     kit = Kit(agent="lead", mcp={"github": GITHUB})

@@ -4,7 +4,7 @@ its state since its birth; at the N-th, at rest, the pass relieves it as it does
 import pytest
 
 from debussy.board import grammar
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.errors import DomainError
 
 BOARD = """
@@ -39,7 +39,7 @@ def landing(world, n):
 def land(w):
     """A new card entered in the state, the pass run."""
     c = w.cards.create(NewCard(title="Une carte", board="tempo")).id
-    w.cards.set_state(str(c), "landing")
+    w.cards.set(str(c), Change.to_state("landing"))
     return c
 
 

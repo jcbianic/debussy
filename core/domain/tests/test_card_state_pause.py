@@ -5,7 +5,7 @@ interface, on an in-memory ledger."""
 import pytest
 
 from debussy.board import SetCapacity, SetPause
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.errors import DomainError, Kind
 
 LANDING = """
@@ -37,7 +37,7 @@ def land(world):
 
 def new(w, to="landing"):
     c = w.cards.create(NewCard(title="Une carte", board="land")).id
-    w.cards.set_state(str(c), to)
+    w.cards.set(str(c), Change.to_state(to))
     return c
 
 

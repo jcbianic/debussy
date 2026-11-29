@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 import typer
 
 from debussy.agent import Learning
+from debussy.card import Learn
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -36,5 +37,5 @@ def learn(
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --name <id>")
     debussy = wiring.debussy()
-    card = debussy.cards.learn(name.strip(), Learning(among=among, last=last), caller_of(debussy))
+    card = debussy.cards.create(Learn(name.strip(), Learning(among=among, last=last)), caller_of(debussy))
     output(card, as_json, lambda c: f"learning card {c.id} « {c.title} » on {c.board_name}")

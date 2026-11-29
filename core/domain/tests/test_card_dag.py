@@ -7,7 +7,7 @@ import pytest
 
 from debussy.artifact import Artifact
 from debussy.artifact.model import Deposit, dag
-from debussy.card import Answer, Comment, NewCard
+from debussy.card import Answer, Answers, Comment, NewCard
 from debussy.card import journal as j
 from debussy.card.model import Reply
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -73,7 +73,7 @@ def auto(world):
 def put(w, type, tmp_path, name, body="x", mode="text"):
     f = tmp_path / name
     f.write_bytes(body if mode == "bytes" else body.encode())
-    return w.cards.deposit("1", type, f, HANDLER)
+    return w.cards.deposit("1", type, [f], HANDLER)[0]
 
 
 def test_a_dag_is_deposited_and_read_as_boxes_each_in_its_state(auto, tmp_path):
@@ -121,7 +121,7 @@ def test_a_dag_is_one_file(auto, tmp_path):
     files = [tmp_path / "a.toml", tmp_path / "b.toml"]
     for f in files:
         f.write_text(V1)
-    assert kind_of(lambda: auto.cards.deposit_set("1", "plan", files, HANDLER)) == (Kind.INVALID, "DAG")
+    assert kind_of(lambda: auto.cards.deposit("1", "plan", files, HANDLER)) == (Kind.INVALID, "DAG")
 
 
 def test_only_the_last_dag_of_a_type_has_its_boxes_in_the_view(auto, tmp_path):
@@ -193,14 +193,16 @@ def mail(w):
 def a_done(auto, tmp_path):
     """V1 deposited, box `a` sent whole: the place of V1."""
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2", "y")], DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2", "y")]), DIRECTOR)
     return place
 
 
 def test_a_whole_box_sent_is_done_with_one_message_that_names_it_its_answers_and_what_it_unblocks(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     before = len(mail(auto))
-    told = auto.cards.answer("1", [ans(place, "q1", "x", "Surtout ça."), ans(place, "q2", "y")], DIRECTOR, "Allons-y.")
+    told = auto.cards.write(
+        "1", Answers(answers=[ans(place, "q1", "x", "Surtout ça."), ans(place, "q2", "y")], closing="Allons-y."), DIRECTOR
+    )
     assert told.count == 2
     sent = mail(auto)[before:]
     assert len(sent) == 1
@@ -215,13 +217,13 @@ def test_a_whole_box_sent_is_done_with_one_message_that_names_it_its_answers_and
 
 def test_the_message_says_what_a_box_unblocks_by_comparing_the_states_before_and_after(auto, tmp_path):
     place = a_done(auto, tmp_path)
-    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     assert "\nDébloque : `c` (en pointillé, à remplir)" in mail(auto)[-1]
 
 
 def test_a_box_sent_again_says_it_is_resent(auto, tmp_path):
     place = a_done(auto, tmp_path)
-    auto.cards.answer("1", [ans(place, "q1", "y"), ans(place, "q2")], DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1", "y"), ans(place, "q2")]), DIRECTOR)
     assert mail(auto)[-1].startswith("Boîte traitée, `a` « Périmètre » (renvoyée)\n")
     assert box(auto, "a").questions[0].answer.option == "y"
 
@@ -234,17 +236,17 @@ def test_the_message_names_no_command(auto, tmp_path):
 def test_three_answers_out_of_five_are_refused_with_the_count(auto, tmp_path):
     five = "[[nodes]]\nid = 'a'\nlabel = 'A'\nneeds = []\n" + "".join(Q.format(f"q{i}", f"Question {i} ?") for i in range(1, 6))
     place = put(auto, "plan", tmp_path, "dag.toml", five).id
-    kind, code = kind_of(lambda: auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2"), ans(place, "q3")], DIRECTOR))
+    kind, code = kind_of(lambda: auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2"), ans(place, "q3")]), DIRECTOR))
     assert (kind, code) == (Kind.INVALID, "BOX")
     with pytest.raises(DomainError) as e:
-        auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2"), ans(place, "q3")], DIRECTOR)
+        auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2"), ans(place, "q3")]), DIRECTOR)
     assert "la boîte `a` attend 5 réponses, l'envoi en porte 3" in e.value.why
     assert [x.kind for x in auto.cards.get("1").journal].count("reply") == 0  # all or none
 
 
 def test_a_note_alone_is_an_answer(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    auto.cards.answer("1", [ans(place, "q1", "", "Ni l'un ni l'autre."), ans(place, "q2", "x")], DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1", "", "Ni l'un ni l'autre."), ans(place, "q2", "x")]), DIRECTOR)
     assert box(auto, "a").state == "done"
     assert "- Quelle cible ? : Ni l'un ni l'autre." in mail(auto)[-1]
 
@@ -252,31 +254,31 @@ def test_a_note_alone_is_an_answer(auto, tmp_path):
 def test_two_boxes_in_one_send_are_refused(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     with pytest.raises(DomainError) as e:
-        auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2"), ans(place, "q3")], DIRECTOR)
+        auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2"), ans(place, "q3")]), DIRECTOR)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BOX")
     assert "un envoi porte sur une seule boîte : `a` et `b`" in e.value.why
 
 
 def test_a_session_cannot_send_a_box(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    kind, code = kind_of(lambda: auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], HANDLER))
+    kind, code = kind_of(lambda: auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), HANDLER))
     assert (kind, code) == (Kind.REFUSED, "DIRECTOR_ONLY")
 
 
 def test_a_blocked_box_and_a_dashed_box_are_not_sent(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     with pytest.raises(DomainError) as e:
-        auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+        auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "BLOCKED") and "envoyez d'abord `a`" in e.value.why
     assert box(auto, "c").state == "dashed"  # it asks nothing, so nothing of it can be answered
-    assert kind_of(lambda: auto.cards.answer("1", ans(place, "zz"), DIRECTOR)) == (Kind.INVALID, "QUESTION")
+    assert kind_of(lambda: auto.cards.write("1", ans(place, "zz"), DIRECTOR)) == (Kind.INVALID, "QUESTION")
 
 
 def test_a_box_rewritten_since_is_refused(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     put(auto, "plan", tmp_path, "dag.toml", V1.replace("Quel délai ?", "Quel délai, enfin ?"))
     with pytest.raises(DomainError) as e:
-        auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+        auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "STALE") and "réécrite depuis, relisez-la" in e.value.why
     assert [x for x in auto.cards.get("1").journal if x.kind == "reply"] == []
 
@@ -285,15 +287,15 @@ def test_a_box_removed_since_is_refused_as_rewritten(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     put(auto, "plan", tmp_path, "dag.toml", V1.split("[[nodes]]\nid = 'b'")[0])  # b and c are gone, neither was done
     with pytest.raises(DomainError) as e:
-        auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+        auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "STALE")
 
 
 def test_a_box_unchanged_after_a_redeposit_is_sent_on_the_current_version(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
     v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("À préciser.", "Les routes.").replace("Données", "Les données")).id
-    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)  # `b` is the box the Director saw on the first version
+    auto.cards.write("1", ans(place, "q3"), DIRECTOR)  # `b` is the box the Director saw on the first version
     replies = [x for x in auto.cards.get("1").journal if x.kind == "reply"]
     assert len(replies) == 3
     assert box(auto, "b").state == "done" and box(auto, "c").state == "dashed"
@@ -302,9 +304,9 @@ def test_a_box_unchanged_after_a_redeposit_is_sent_on_the_current_version(auto, 
 
 def test_the_last_answer_to_a_box_written_on_the_current_version_counts_for_its_state(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
     v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("Périmètre", "Cadre")).id
-    auto.cards.answer("1", [ans(v2, "q1", "y"), ans(v2, "q2")], DIRECTOR)  # a resend, on the current version
+    auto.cards.write("1", Answers(answers=[ans(v2, "q1", "y"), ans(v2, "q2")]), DIRECTOR)  # a resend, on the current version
     assert box(auto, "a").questions[0].answer.option == "y"
 
 
@@ -349,8 +351,8 @@ def test_a_question_added_or_removed_on_a_done_box_reopens_it_too(auto, tmp_path
 
 def test_every_box_at_fault_is_named(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
-    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
+    auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     both = V1.replace("Quel délai ?", "Quel délai, enfin ?").replace("Quel stockage ?", "Quel stockage, enfin ?")
     with pytest.raises(DomainError) as e:
         redeposit(auto, tmp_path, both)
@@ -401,7 +403,7 @@ def test_a_send_landing_just_before_the_deposit_is_seen_by_the_check(auto, tmp_p
     @contextmanager
     def prepare(*a, **k):
         with real(*a, **k) as ready:  # the file is checked with the lock released: the Director sends `a` meanwhile
-            auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+            auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
             yield ready
 
     monkeypatch.setattr(auto.cards._artifacts, "prepare", prepare)
@@ -416,13 +418,13 @@ def test_the_verdict_waits_until_every_box_is_done_dashed_ones_included_then_for
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     assert auto.cards.get("1").groups  # dag deposited
     assert open_types(auto) == ["plan"]
-    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
-    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
+    auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     assert open_types(auto) == ["plan"]  # c is dashed: not done
     v2 = V1.replace("needs = ['a', 'b']\ncontext = 'À préciser.'\n", "needs = ['a', 'b']\n") + Q.format("q4", "Quelle API ?")
     place2 = put(auto, "plan", tmp_path, "dag.toml", v2).id
     assert open_types(auto) == ["plan"]
-    auto.cards.answer("1", ans(place2, "q4"), DIRECTOR)
+    auto.cards.write("1", ans(place2, "q4"), DIRECTOR)
     assert open_types(auto) == []  # every box done...
     assert interactive_at(auto) > place2  # ...and the verdict only on the pieces deposited after the last send
 
@@ -454,8 +456,8 @@ def test_the_card_waits_for_the_director_only_with_a_box_ready_or_reopened_else_
     rest(auto)
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     assert waits(auto) == "director"  # `a` is ready
-    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
-    auto.cards.answer("1", ans(place, "q3"), DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
+    auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     rest(auto)
     assert waits(auto) != "director"  # only `c`, dashed, is left: the agent's
 
@@ -464,7 +466,7 @@ def test_the_shelf_counts_the_boxes_ready_or_reopened_as_open(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     shelf = lambda: next(t for g in auto.cards.get("1").groups for t in g.types if t.type == "plan")  # noqa: E731
     assert shelf().open == 1
-    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
     assert shelf().open == 1  # `b` is ready now
 
 
@@ -475,7 +477,7 @@ def test_a_box_sent_is_followed_from_sent_to_working_to_taken_with_the_version_t
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     rest(auto)
     assert (box(auto, "a").progress, box(auto, "a").taken) == ("", 0)
-    auto.cards.answer("1", [ans(place, "q1"), ans(place, "q2")], DIRECTOR)
+    auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
     assert (box(auto, "a").progress, box(auto, "b").progress) == ("working", "")  # the handler was woken: a run is going
     rest(auto)
     assert (box(auto, "a").progress, box(auto, "a").taken) == ("sent", 0)
@@ -490,7 +492,7 @@ def test_a_box_sent_is_followed_from_sent_to_working_to_taken_with_the_version_t
 def test_a_comment_on_a_blocked_box_is_told_to_the_handler_and_changes_no_state(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     before = [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes]
-    told = auto.cards.comment("1", Comment(artifact=place, box="b", text="Pense au cache."), DIRECTOR)
+    told = auto.cards.write("1", Comment(artifact=place, box="b", text="Pense au cache."), DIRECTOR)
     assert told.count == 1
     assert mail(auto)[-1] == "Commentaire, boîte `b` « Données » : Pense au cache."
     assert [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes] == before
@@ -500,9 +502,9 @@ def test_a_comment_on_a_blocked_box_is_told_to_the_handler_and_changes_no_state(
 
 def test_the_comments_of_a_box_come_from_every_version(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    auto.cards.comment("1", Comment(artifact=place, box="b", text="Un."), DIRECTOR)
+    auto.cards.write("1", Comment(artifact=place, box="b", text="Un."), DIRECTOR)
     v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("Périmètre", "Cadre")).id
-    auto.cards.comment("1", Comment(artifact=v2, box="b", text="Deux."), DIRECTOR)
+    auto.cards.write("1", Comment(artifact=v2, box="b", text="Deux."), DIRECTOR)
     assert [c.text for c in box(auto, "b").comments] == ["Un.", "Deux."]
     assert box(auto, "a").comments == []
 
@@ -510,8 +512,8 @@ def test_the_comments_of_a_box_come_from_every_version(auto, tmp_path):
 def test_a_box_comment_is_refused_on_another_artifact_an_unknown_box_a_line_or_a_verdict(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     note = put(auto, "notes", tmp_path, "n.md", "x").id
-    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=note, box="b", text="x"), DIRECTOR))[0] == Kind.INVALID
-    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="zz", text="x"), DIRECTOR))[0] == Kind.INVALID
-    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text="x", line=3), DIRECTOR))[0] == Kind.INVALID
-    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text="x", mark="conform"), DIRECTOR))[0] == Kind.INVALID
-    assert kind_of(lambda: auto.cards.comment("1", Comment(artifact=place, box="b", text=" "), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.write("1", Comment(artifact=note, box="b", text="x"), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.write("1", Comment(artifact=place, box="zz", text="x"), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.write("1", Comment(artifact=place, box="b", text="x", line=3), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.write("1", Comment(artifact=place, box="b", text="x", mark="conform"), DIRECTOR))[0] == Kind.INVALID
+    assert kind_of(lambda: auto.cards.write("1", Comment(artifact=place, box="b", text=" "), DIRECTOR))[0] == Kind.INVALID

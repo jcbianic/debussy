@@ -585,7 +585,7 @@ _Avoid_: Checkout, workspace, worktree
 **Copy**:
 A repository the core keeps on its machine to read, never to work in: one folder per `owner/name` under `<runtime>/copies/`, in lower
 case. One word for the Library's **sources** (ADR 0093) and the seat's **read copy** of a board's repositories, to read a card's diff
-(card 226, ADR 0099 D4, D6). Neither a **clone** nor a worktree. French: *copie*.
+(card 226, ADR 0103 D4, D6). Neither a **clone** nor a worktree. French: *copie*.
 _Avoid_: Mirror, cache, read clone
 
 **Worksite**:

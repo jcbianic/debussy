@@ -94,8 +94,10 @@ says why for each entry, and only shrinks.
   the view shows. `test_every_file_of_a_brick_is_an_adapter_or_pure`, `lint-imports`.
 - **An interface is what its callers use.** Every name a package exports and every public verb of its service has a user in production
   code outside it; what only the tests use is in `FOR_TESTS` or `VERBS_FOR_TESTS`. `test_every_name_and_verb_of_an_interface_has_a_user_outside`.
-- **An interface grows by decision, never by drift.** Each interface's size is pinned in `INTERFACE`: lower the pin when it shrinks,
-  raise it only in a commit that says why it must grow. `test_an_interface_grows_only_by_decision`.
+- **An interface grows by decision, never by drift.** Each interface's size, the names its package exports and its verbs (the public
+  methods of every class a caller reaches: one it exports, one such a class holds in a public attribute or returns, and so on; views and
+  Protocols aside), is pinned in `INTERFACE`: lower the pin when it shrinks, raise it only in a commit that says why it must grow.
+  `test_an_interface_grows_only_by_decision`.
 - **Tests for everything.** A change to a brick, the kernel, an edge or the console comes with its tests, in its package, through its
   interface: a test imports a package, never its files, but those in `REACHED_BY_TESTS` (`test_a_test_reaches_a_brick_through_its_package`).
   Write the test first when you can (`/tdd`). A console presenter's test sits beside it (`Columns.test.ts`) and mounts it with

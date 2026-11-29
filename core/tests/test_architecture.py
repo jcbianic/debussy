@@ -9,9 +9,11 @@ from __future__ import annotations
 import ast
 import functools
 import importlib
+import inspect
 import os
 import re
 import sys
+import textwrap
 import tomllib
 import typing
 from dataclasses import dataclass
@@ -93,10 +95,10 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # What touches the outside (the ledger, a file, a process, the network) or wires it, in each brick and module: its adapters. Every
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
-    "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "_supervise", "fake"},
+    "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "local", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "folder", "library", "avatars", "context", "documents", "personas", "connectors"},
     "board": {"service", "store", "files"},
-    "card": {"service", "store", "pass_"},
+    "card": {"service", "store", "pass_", "servers"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
@@ -380,7 +382,7 @@ def test_the_words_a_brick_below_knows_in_advance_are_the_brick_aboves():
     from debussy.session import Effort
 
     assert set(CORE_KINDS) == set(ENTRY_KINDS)
-    assert (agent_model.NAME.pattern, agent_model.KIND.pattern) == (session_model.NAME.pattern, session_model.KIND.pattern)
+    assert agent_model.NAME.pattern == session_model.NAME.pattern  # a kind's word is the kernel's, once (`kernel.caller.KIND`)
     assert {"", *agent_roles.EFFORTS} == set(typing.get_args(Effort.__value__))
 
 
@@ -420,9 +422,7 @@ FOR_TESTS["worksite"] = set()
 FOR_TESTS["library"] = set()
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
-VERBS_FOR_TESTS = {
-    "card": {"deposit"},
-}  # one file deposited; the CLI deposits a set (deposit_set): one verb with the Card rework
+VERBS_FOR_TESTS: dict[str, set[str]] = {}  # none left: `deposit` is the CLI's verb since it deposits a set
 
 
 def exported(module: str) -> list[str]:
@@ -469,6 +469,12 @@ def interface_unused(exports: list[str], used: set[str], verbs: list[str], calle
 
 
 def service_verbs(module: str) -> list[str]:
+    """The verbs the usage guard holds: those of the largest class of `service.py`, which is less than `INTERFACE` counts (`verbs`).
+    It is not widened with the count because 14 of the verbs now counted have no caller in production outside their package, and
+    neither an exception nor a deletion belongs to the change that corrects a measurement. They await a decision (make them private,
+    or give them a user), after which this function goes and the guard reads `verbs`: agent, Library's install, installed, isolation,
+    locked, needs, pin and Templates' issue, origins, refusal; runtime, Cycle.ask; cycle, Cycle.owed, Watch.stalls and the properties
+    Facts.children_at_work and Waiting.directors."""
     if not (DOMAIN / module / "service.py").is_file():
         return []  # a module of rules alone, no service (yet)
     tree = ast.parse((DOMAIN / module / "service.py").read_text(encoding="utf-8"))
@@ -504,12 +510,19 @@ def test_the_interface_guard_bites():
 
 
 # An interface grows by decision, never by drift: a deep module keeps a small one. Each brick's and module's interface is counted, the
-# names its package exports (`__all__`) and the public verbs of its service, and pinned here. A count that moves fails: lower the pin
-# when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
+# names its package exports (`__all__`) and its verbs, and pinned here. A count that moves fails: lower the pin when the interface
+# shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
+# A verb is a public method (a property too) of a class a caller outside can get hold of: a class the package exports (FOR_TESTS aside),
+# and any class of the package that such a class holds in a public attribute or returns from a verb, and so on. A view (pydantic: data
+# handed over, its methods build it) and a Protocol (a port: what the package asks, not what it offers) are walked through, not
+# counted; a function the package exports is a name, not a verb. So a service cut in two, or moved out of `service.py`, counts the same.
+# (`verbs`, below; `test_the_size_guard_bites` proves it. Until the pins were made honest, only the largest class of `service.py` was
+# counted: where a comment says "counted since the honest pins", the number rose by measurement, the interface did not grow.)
 INTERFACE = {
+    # counted since the honest pins, a measurement corrected, not growth: + 2, SessionState's `live` and `of`, the value `states` returns
     "session": (
         57,
-        30,
+        32,
     ),  # card 221 (221-4): + bearer, the one verb that checks a run's token, by its hash and under the lock, for the gateway (`POST /cli`), the only verifier of a token; the `Bearer` it answers is nested, no name exported; card 221 (221-2): + SCHEMA_V23, the migration `schema.py` imports for runs.token_hash, the SHA-256 of the token a run is born with (the verbs and the views stay); card 227 (T7a-1): + SCHEMA_V22, the migration `schema.py` imports for sessions.hold_code, hold_why and hold_at, the last verdict of the gates over a message that waits, which Card reads (through SessionState and SessionView) to say why a card is queued; card 196 (T3): + HarnessView, harnesses: each harness a session may run on with the model it gets when none is named, which Agent reads to say what an agent's sessions run on (the instance's for Claude Code, none for Vibe: that default is never given to another CLI); card 199 (199-5): + SCHEMA_V21, the migration `schema.py` imports for runs.instructions, runs.resumed and instructions (the verbs and the views stay: InForceView is nested in Detail); + ServerSeen, SCHEMA_V20 and servers_seen: what the ended runs of a role said of each MCP server, kept at the end of each run in run_servers, which Agent reads to say the state of an agent's connectors (ADR 0098, card 185, T2); + McpServer: the local MCP server a Kit gives an agent, by name (ADR 0098, card 185), which Agent builds from the instance's mcp.toml and Claude's adapter writes in a config file; + runs_of: the runs of each root's whole tree in one read, which Card's board stats use instead of a `tree` per root, a read that took the ledger's lock thousands of times and read messages and labels it threw away (card 149); + SessionState and states: what works and what waits among many sessions, by id, in one read, which Agent's `reach` reads below a card instead of the full views of `find` (card 150, T2); + recast: every session of a role takes another, in its caller's transaction, which Agent uses to merge two agents (card 121); + SCHEMA_V19 and skill_calls: the skills the runs of all sessions or of a role called, each ended run's stream read once and kept in the table run_skills, which Agent reads for an agent's skill usage instead of reading every stream again (card 113); + SCHEMA_V18: sessions.harness and native, the harness a session runs on and the id it gave the session, which the Session tables keep (card 101, ADR 0090); + Kit, SCHEMA_V17: what a session is given to run on, in no harness's words, which Agent works out and hands to Start and LaunchTerms, and which each harness's adapter translates, so that Agent composes no command line any more (card 101, ADR 0090);; + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
@@ -536,21 +549,26 @@ INTERFACE = {
     # card 114 (ticket 1): + AgentRecruit: where a team lists an agent that holds no post there, which Board says and Agent folds into its places
     # card 117 (ticket 1): + archive: an assignment's sessions and its delegations' archived at rest, no run stopped (the end of a steward's rotation)
     # card 121 (ticket 2): + merge, AgentMerge: an agent merged into another, the Director's `agent merge` (its user comes with the CLI, ticket 5)
+    # counted since the honest pins, a measurement corrected, not growth: + 66: the verbs of the services Assignments exposes as attributes (skills 21, personas 15, templates 14, avatars 7, documents 4) and of the values its verbs return (Reach 4, Reached 1); Assignments itself still has 48
     "agent": (
         72,
-        48,
+        114,
     ),  # card 206 (T1): + known: whether the instance knows an agent (a file, or an assignment that plays it), which Card asks to check the origin `agent:<id>` of a request, as `learning_brief` judges it (ADR 0101); card 196 (T4): + AgentEdited: what the edit answers, the agent and the keys a switch of harness removed (the nested views AgentKey, AgentHarness and AgentUnheld stay inside); card 196 (T3): + AgentEdit, edit: the Director sets an agent's model and effort in its file (one key each, no version made), which the gateway's PATCH /agents/{id} answers and the page of the agent reads back in `AgentDetail.settings`; card 204 (C3): + install_skills: an install says which skills just installed cannot be called; card 193 (T1): + Instructions, instructions and set_instructions: the text of an agent's instructions with the fingerprint of its file, and the Director's write of that key alone, which the gateway answers (the console's tab, T2); card 194 (T1): + AgentDelegations, SCHEMA_V14 and delegations: an agent's delegations counted by partner, one read of the ledger, which the gateway's GET /agents/{id}/delegations answers, and the index assignments_role it reads by (the partner of a line is a nested view, DelegationPartner); card 185 (T3b): + connector_troubles, ConnectorTroubles, ConnectorTrouble and AgentLink: what is wrong with the connectors of every agent, which the instance's attention says in a line a kind of problem (the views are the attention's own fields, AgentLink names the agents they cite); card 185 (T2): + AgentConnectors, the state of an agent's MCP connectors that the CLI's `agent show` prints and `AgentDetail` carries (a view: its rule is model.connectors); card 168 (T3): - propose, - decide, - AgentProposal, + SCHEMA_V13: the hr path and its proposals go, `agent_proposals` is dropped; card 168 (T2): - learn, + learning_brief: the pin does not move (the request that opens a learning is Card's); card 167 (T4, ADR 0096): + Migrated, what `debussy instance personas migrate` says of each agent it moved to the distribution (a view: `Personas.migrate` is a verb of the attribute `personas`, not of Assignments); card 167 (T3, ADR 0096): + PersonaView, NewPersona (what the gateway answers and takes for /personas) and cast (the Director has a persona play an agent: PUT /agents/{id}/persona, `agent cast`); card 167 (T2, ADR 0096): + Miscast and miscast: what is wrong in the cast (an orphan line, an unknown word, a double, a file that does not read), which the instance's attention says;  # + AgentAssignments and agent_assignments: a page of an agent's assignments or delegations, newest first, which the gateway's route GET /agents/{id}/assignments and the CLI's `agent assignments` answer, so that the agent's page no longer carries every delegation it gave and received (card 152, F5); + session_ids: the ids of the sessions an owner reaches, as reach reads them and nothing of them, which Card's stats read before the runs of all of them instead of every session's state (card 150, T4); + Reach and reach: what works for an owner through its assignments and the delegations below, at any depth, in a constant number of reads, which Card reads for its board's column and its pass instead of `owned_by` level by level (card 150, T2); + SCHEMA_V12: assignments.outcome, the migration of the outcome of a conversation (card 125, ADR 0092); + close: a conversation closed by its outcome, done or dropped, which the gateway answers (card 125, ADR 0092); + AgentView, exported for the gateway's route PUT /agents/{id}/title, which answers it; + set_title: the Director writes an agent's persona title and description in its file, from its fiche (card 124, T3); + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside; card 197: - compared, AgentComparisons, PostComparison, ComparedAgent, ComparedVersion, Tallied, PostHolder: a post has one agent; card 185 (T3b): + connector_troubles, ConnectorTroubles, ConnectorTrouble and AgentLink: what is wrong with the connectors of every agent, which the instance's attention says in a line a kind of problem (the views are the attention's own fields, AgentLink names the agents they cite); card 185 (T2): + AgentConnectors, the state of an agent's MCP connectors that the CLI's `agent show` prints and `AgentDetail` carries (a view: its rule is model.connectors); card 168 (T3): - propose, - decide, - AgentProposal, + SCHEMA_V13: the hr path and its proposals go, `agent_proposals` is dropped; card 168 (T2): - learn, + learning_brief: the pin does not move (the request that opens a learning is Card's); card 167 (T4, ADR 0096): + Migrated, what `debussy instance personas migrate` says of each agent it moved to the distribution (a view: `Personas.migrate` is a verb of the attribute `personas`, not of Assignments); card 167 (T3, ADR 0096): + PersonaView, NewPersona (what the gateway answers and takes for /personas) and cast (the Director has a persona play an agent: PUT /agents/{id}/persona, `agent cast`); card 167 (T2, ADR 0096): + Miscast and miscast: what is wrong in the cast (an orphan line, an unknown word, a double, a file that does not read), which the instance's attention says;  # + AgentAssignments and agent_assignments: a page of an agent's assignments or delegations, newest first, which the gateway's route GET /agents/{id}/assignments and the CLI's `agent assignments` answer, so that the agent's page no longer carries every delegation it gave and received (card 152, F5); + session_ids: the ids of the sessions an owner reaches, as reach reads them and nothing of them, which Card's stats read before the runs of all of them instead of every session's state (card 150, T4); + Reach and reach: what works for an owner through its assignments and the delegations below, at any depth, in a constant number of reads, which Card reads for its board's column and its pass instead of `owned_by` level by level (card 150, T2); + SCHEMA_V12: assignments.outcome, the migration of the outcome of a conversation (card 125, ADR 0092); + close: a conversation closed by its outcome, done or dropped, which the gateway answers (card 125, ADR 0092); + AgentView, exported for the gateway's route PUT /agents/{id}/title, which answers it; + set_title: the Director writes an agent's persona title and description in its file, from its fiche (card 124, T3); + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     # card 117 (ticket 2): + end_rotation: a task steward's rotation ended, its assignment archived and a line `rotation` in the board's journal, which Card's pass asks of Board, the owner of the stewards' assignments
+    # counted since the honest pins, a measurement corrected, not growth: + 5: `Rules.of`, and the 4 verbs of Posts, which the exported Rules holds as `cards` and Card calls
     "board": (
         73,
-        56,
+        61,
     ),  # card 205 (T4a): + BoardConversation, conversations: the conversations with the steward and the recruits of every working board, each with its board, from the ledger alone, which the Instance's `conversations` composes with the Director's and the Instance Steward's for the Home's one read (no relief of a stage or a task steward, none for a post's board); card 205 (T2): + working: the boards that do work (no post's board, not the instance's own) with their pause and problem, from the ledger alone, which Card's `lines` reads for the Home's one call (`list` reads files and agents, so it cannot be polled); card 168 (T1): + own: the id of the instance's own board, the one whose file says self, which Upkeep names in a discussion and Card asks to find where a learning is born;  # card 127 (ticket 8): + BoardOffer, BoardPreview, offered, preview, pull: Board declares the kind `board` of the library (ADR 0093, D5): what a source offers, the screen of trust and the pull, which the gateway serves and the console (ticket 9) draws; card 116 (ticket 1): + NewIncident, incident: a session writes a snag of the frame in a board's journal (ADR 0065, D7); card 114 (ticket 1): + recruited: where each team lists an agent that holds no post there, from the ledger alone (Agent reads it, so it never asks Agent for its agents); card 87 (87b-1): + THREADS: what a thread a board gives its agents says, read by Agent for a session's label, which no brick above Agent may compose; + named: the names of the boards among the owners of assignments, read from the ledger alone, which Agent's port `places` asks and the console polls through `/assignments` (card 89); + team: the agents a delegation born under a board is bounded to, for Agent's port (card 42, ADR 0079); + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0079); - POSTE_INSTANCE: the transition of the posts' composed ids is over (card 58, PR 5c); + rekey (ADR 0076, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0076); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0079); + steward_name, post_of: the names of a steward's assignments, composed and cut by Board alone, so that its pass relieves a task steward as it does a stage steward, Card reading them from Board (card 80, T1); + relieve: a steward relieved now by the Director, whatever its threshold, which Card's relieve_steward asks of Board, the owner of the stewards' assignments (card 80, T4)
+    # counted since the honest pins, a measurement corrected, not growth: + 11 on the 54 of Cards: `running` and `since`, the properties of the
+    # exported Job; the 4 verbs of Servers, which Cards holds as `servers` (read, switch, live, halt); the 5 constructors of the exported Change
+    # (to_state, to_type, titled, archived, aside), which a caller of `set` has to know
     "card": (
-        85,
-        78,
-    ),  # card 222 (b): + SCHEMA_V24, cards.director: a card's Director, fixed at birth (ADR 0102), a migration having to be exported; card 205 (T2): + BoardLines, lines (its line view, BoardLine, stays nested): every working board on one line (awaiting, running, queued, failed, delivered over 7 days), which the gateway's GET /cards/stats answers in one call for the Home, instead of a read per board; card 206 (T1): + request, NewRequest, Requested, SCHEMA_V23: a request for an evolution, a card of the instance's own board asked from a place that `cards.asked_from` keeps (ADR 0101); card 189 (T2): + Branch, branch: la tête et la base que la carte déclare par dépôt, une ligne `branch` de son journal (ADR 0099); card 182 (T3): + ServersView, servers, halt: the servers that live in the instance, each with its card (what the ceiling counts and the console lists when a launch is refused), and every server stopped when the gateway goes down (ADR 0097); card 182 (T1): + ServerView, serve, server, stop_server: the server of a card (ADR 0097): the Director launches, reads and stops a dev server on the card's worktree, for an artifact of the form `server`; the three verbs are the gateway's and the view is what it answers, the process being the Chantier's; card 168 (T2): + SCHEMA_V22, learn: an agent made to learn is a card of the instance's own board, born by Card (which names Agent's `learning_brief` and Board's `own`) and kept by `cards.learns` (ADR 0042, D8); card 171 (T2): + AgentWork, agent_work: what an agent does on a board (its cards, its sessions, those elsewhere), which the gateway serves on GET /boards/{id}/recruits/{agent}/work and the board's header reads (Board names no Card, so not Board's `served`); card 145: + entered: how many cards entered a state since an instant, which build.py hands to Board so that its pass relieves a stage steward after N cards (steward_relieve_after, ADR 0042 D5 amended); card 129, T3 (ADR 0094, D6): + quota_queued: how many cards wait in line for the closed quota, which build.py hands to the instance's attention; card 129, T2 (ADR 0094, D5): + aside: whether an owner is a card the Director put aside, which build.py hands to Agent so that Session does not re-arm a session of a card put aside after a quota cut; + stays, BoardStays: a board's stays state by state over 30 days, net and raw, read from its journals alone and on demand, which `stats` could not carry (it is polled) and no existing verb said (card 111, ADR 0078 D11); + search, FoundCards: the cards of every board by number, title or brief, one query of the ledger and no activity, for the console's mentions `#` and its palette, which `GET /cards?q=` could not serve at each keystroke (it reads each board's journal) (card 99); + SCHEMA_V21, attachment: the files a card is created with, kept in its media and served by name (card 94, ADR 0080); + named: the title of each card among the owners it is asked, for Agent's port `places`, which build.py hands (card 89); - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)  # card 187 (T3): + recipe, produce: a recipe is submitted by the CLI, which alone talks to the queue, then deposited by Card, which alone checks (its job, its tree, its commit)
+        91,
+        65,
+    ),  # the births of a card become one verb (58 -> 54 verbs, 88 -> 90 names): - arm, learn, request, run_routine; `create` now takes a birth of any kind, a type per way of being born (`NewCard`, `Arm`, `NewRequest`, exported already, and + Learn, + RoutineRun: the two births that were said with bare arguments, an agent's id beside Agent's `Learning`, a board's id and a routine's; the CLI's `learning` and `board routine run` and the gateway's two routes build them, so they are exported). They were one tail five times (the card written in one transaction, its files kept, its journal opened, its handler started) behind five heads: `Cards.create(birth, caller)` does the tail once, each birth keeping its own rule, and `births.py` (pure) says who may ask one and the entry each makes of what was read first. `split` stays a verb: it acts on a card that exists, under the ownership rule, and writes on the parent card and each sub-card in one transaction. Counted with `cards.servers` (4 verbs), the brick's verbs are 58, from 62; comments, reviews and answers join the one verb of a card's lines (61 -> 58 verbs, 86 -> 88 names): - comment, review, answer; + Comments, + Review: a send of several comments, a review of several lines of the diff, each a type as `Answers` already is, because a send is what is all or none, what its kind bounds (COMMENT_MAX, REVIEW_MAX) and what an empty one is refused as, in its kind's own words: a bare list could not say its kind. The CLI's --batch and the gateway's list bodies build them. Counted with `cards.servers` (4 verbs), the brick's verbs are 62, from 65; the lines written to a card's journal go through one verb (65 -> 61 verbs, 85 -> 86 names): - decide, demand, progress, branch; `write` now takes a line of any kind, a type per kind (`Write`, `Decide`, `Ask`, `Branch`, exported already, and + Progress, the one kind that had no request model: the CLI's `card progress` builds it). They were one act five times (the caller's own card, one transaction, the files kept, the journal's line, one message to the handler or to whom asked, an answer with what the telling came to): `Cards.write(key, lines, caller)` does it once, each kind keeping its own rule, and `lines.py` (pure) says who may write a kind and the words it is written and told in. Counted with the class a public attribute holds (`cards.servers`, 4 verbs), the brick's verbs are 65, from 69; the changes of a card's record become one verb (71 -> 65 verbs, 84 -> 85 names): - set_state, set_type, rename, archive, unarchive, pause, resume; + set, + Change. They were one act seven times (the caller's own card, one transaction, the change's own rule, one line of the journal, what follows with the lock released): `Cards.set(key, change, caller)` does it once, and `Change` (change.py, pure; five constructors: to_state, to_type, titled, archived, aside) says which field and its value, which the CLI's seven commands and the gateway's six routes each build: the one way to say a change, so it is exported. Counted with the class a public attribute holds (`cards.servers`, 4 verbs), the brick's verbs are 69, from 75; the servers of a card leave `Cards` (76 -> 71 verbs): - serve, server, stop_server, servers, halt. They are Card's rules (a type's declaration, the last deposit, the worktree's folder and its drift, the Director's right, the card a server serves) over the Chantier's process, so they stay in the brick, behind `Cards.servers` (servers.py, `Servers`: read, switch, live, halt), which the gateway alone calls: 4 verbs for 5, launching and stopping being one act. Counted with the class a public attribute holds, the brick's verbs are 75; the duplicates go (78 -> 76 verbs, no new concept): - deposit_set: `deposit` takes the files of one version (a link, a server: none) and answers its artifacts, the one verb of the CLI and the tests; - named, aside, + known: the one light read of the cards among some owners (title, board, state, aside), which `build.py` hands Agent, Session's rank and a delegation's bound instead of two reads and the page (`get`) or the list; its tuple (`model.Known`) is not exported, nobody names it; card 222 (b): + SCHEMA_V24, cards.director: a card's Director, fixed at birth (ADR 0102), a migration having to be exported; card 205 (T2): + BoardLines, lines (its line view, BoardLine, stays nested): every working board on one line (awaiting, running, queued, failed, delivered over 7 days), which the gateway's GET /cards/stats answers in one call for the Home, instead of a read per board; card 206 (T1): + request, NewRequest, Requested, SCHEMA_V23: a request for an evolution, a card of the instance's own board asked from a place that `cards.asked_from` keeps (ADR 0101); card 189 (T2): + Branch, branch: la tête et la base que la carte déclare par dépôt, une ligne `branch` de son journal (ADR 0102); card 182 (T3): + ServersView, servers, halt: the servers that live in the instance, each with its card (what the ceiling counts and the console lists when a launch is refused), and every server stopped when the gateway goes down (ADR 0097); card 182 (T1): + ServerView, serve, server, stop_server: the server of a card (ADR 0097): the Director launches, reads and stops a dev server on the card's worktree, for an artifact of the form `server`; the three verbs are the gateway's and the view is what it answers, the process being the Chantier's; card 168 (T2): + SCHEMA_V22, learn: an agent made to learn is a card of the instance's own board, born by Card (which names Agent's `learning_brief` and Board's `own`) and kept by `cards.learns` (ADR 0042, D8); card 171 (T2): + AgentWork, agent_work: what an agent does on a board (its cards, its sessions, those elsewhere), which the gateway serves on GET /boards/{id}/recruits/{agent}/work and the board's header reads (Board names no Card, so not Board's `served`); card 145: + entered: how many cards entered a state since an instant, which build.py hands to Board so that its pass relieves a stage steward after N cards (steward_relieve_after, ADR 0042 D5 amended); card 129, T3 (ADR 0094, D6): + quota_queued: how many cards wait in line for the closed quota, which build.py hands to the instance's attention; card 129, T2 (ADR 0094, D5): + aside: whether an owner is a card the Director put aside, which build.py hands to Agent so that Session does not re-arm a session of a card put aside after a quota cut; + stays, BoardStays: a board's stays state by state over 30 days, net and raw, read from its journals alone and on demand, which `stats` could not carry (it is polled) and no existing verb said (card 111, ADR 0078 D11); + search, FoundCards: the cards of every board by number, title or brief, one query of the ledger and no activity, for the console's mentions `#` and its palette, which `GET /cards?q=` could not serve at each keystroke (it reads each board's journal) (card 99); + SCHEMA_V21, attachment: the files a card is created with, kept in its media and served by name (card 94, ADR 0080); + named: the title of each card among the owners it is asked, for Agent's port `places`, which build.py hands (card 89); - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)  # card 187 (T3): + recipe, produce: a recipe is submitted by the CLI, which alone talks to the queue, then deposited by Card, which alone checks (its job, its tree, its commit)
     "host": (
         10,
         3,
@@ -567,13 +585,15 @@ INTERFACE = {
         16,
         26,
     ),  # card 205 (T4a): + Conversations, conversations: the conversations the Director may take up in one read, theirs with any agent, the working boards' and the Instance Steward's subjects and discussions (its commits left out), open or closed for under 7 days, which the gateway serves on GET /instance/conversations for the Home; carte 193 (T3): + commit: the Instance Steward asked to commit a file the Director wrote, which build.py hands to Agent as a port; + styles, preview_style, pull_style, StyleView: the kind `style` of the library, data only, on the mechanism the palettes share (ADR 0093, D12, card 166, T7a); + palettes, preview_palette, pull_palette, PaletteView: the kind `palette` of the library, data only, the Director's pull (ADR 0093, D3, card 127, T4a); + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+    # counted since the honest pins, a measurement corrected, not growth: + 7: the exported Cycle, the half `debussy start` runs (ask, take, advance, pin_failed, fail, settle, phase), a second class the count did not see
     "runtime": (
         11,
-        9,
+        16,
     ),  # - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
+    # counted since the honest pins, a measurement corrected, not growth: + 4: ArtifactType's `answered` and `reference`, `Deposit.every_question`, `Question.option`
     "artifact": (
         29,
-        8,
+        12,
     ),  # + Zone: un endroit d'une capture en proportions, défini une fois ici comme Mark, que Comment et CommentView de Card utilisent (carte 184); + Mark: the Director's appreciation of a capture, `conform` or `adjust`, defined once here, which Card's `Comment` and the CLI's `--mark` use (card 164); + link_kind: a link's source read from its address, which Card combines with the module Git's `is_pull` (card 133); + address: the normalized address that identifies a link, so another address is another item and the card service reads it (card 110); + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
     "ids": (
         5,
@@ -583,22 +603,25 @@ INTERFACE = {
         17,
         8,
     ),  # + SCHEMA_V3: journal_kind, the lines of some kinds read by an index, a migration having to be exported (card 116, ticket 2; ADR 0070, D3); + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
+    # counted since the honest pins, a measurement corrected, not growth: + 3 (the module has no `service.py`): `Gh.issues`, `Gh.pull`, `BranchChanges.branch`
     "git": (
-        31,
-        0,
-    ),  # card 227 (T7b-1): + unpushed: whether a clone holds work no remote has (a local branch's commit, a stash, a linked worktree), which Worksite reads before it removes a work folder, and no agent can say in Debussy's place; card 226 (T6a-3): + refresh: a whole copy's origin fetched and pruned, which the seat keeps to read a card's branch when its laptop is shut (ADR 0099 D6); `clone` gains `whole` and grows no name; carte 193 (T3): + committed: whether a file is clean and its last commit, which build.py hands to Agent; card 189 (T3): + pulled: le dépôt et le numéro d'une PR lus dans son adresse, que Card rattache à un dépôt du board avant d'interroger GitHub (ADR 0099); card 189 (T1): + Ref: the head and the base asked of a clone, which Card names for each repository (ADR 0099); card 182 (T2): + drift, Drift: how far a worktree is from the commit deposited, a light read that Card shows beside a server (ADR 0097); + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); - run, PULL: the dev mode is gone (card 190); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+        32,
+        3,
+    ),  # card 227 (T7b-1) left the guard `test_the_core_runs_git_only_in_its_module` red on next (a `.git` read in Worksite): + is_repository: whether a folder holds a repository of its own, which Worksite now asks of the module Git instead of reading `.git` itself; card 227 (T7b-1): + unpushed: whether a clone holds work no remote has (a local branch's commit, a stash, a linked worktree), which Worksite reads before it removes a work folder, and no agent can say in Debussy's place; card 226 (T6a-3): + refresh: a whole copy's origin fetched and pruned, which the seat keeps to read a card's branch when its laptop is shut (ADR 0099 D6); `clone` gains `whole` and grows no name; carte 193 (T3): + committed: whether a file is clean and its last commit, which build.py hands to Agent; card 189 (T3): + pulled: le dépôt et le numéro d'une PR lus dans son adresse, que Card rattache à un dépôt du board avant d'interroger GitHub (ADR 0099); card 189 (T1): + Ref: the head and the base asked of a clone, which Card names for each repository (ADR 0099); card 182 (T2): + drift, Drift: how far a worktree is from the commit deposited, a light read that Card shows beside a server (ADR 0097); + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); - run, PULL: the dev mode is gone (card 190); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+    # counted since the honest pins, a measurement corrected, not growth: + 84 (the module has no `service.py`, so it was pinned at zero): CycleRules 34, which Cycles holds as `cards` and Card calls, the exported Cycle 28, CardType 6, Watch 3, Cycles 2, Gap 2, Waiting 2, and one each for Activity, Decision, Facts, Sort, Targets, Works and Wanted
     "cycle": (
         50,
-        0,
+        84,
     ),  # card 197: - HolderView, Draw, weighted: a post has one agent; + StageShape, DecisionShape, PieceView: the shape of a type's course (cycle/course.py), which `CycleRules.course` answers and Card fills for a card's page, so that no `Condition` leaves the module and Card does not redo the cycle's rule (card 105, T5; ADR 0025, D4 bis); + Gap: a figure read against its target, which Card shows in its views (ADR 0078, card 83, T2; Targets came with 45, Gap had no user before); + Targets: a board's indicative figures, which Board's grammar builds and Card will set a card's against (ADR 0078, card 83); + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
     # card 187 (T4): + Tested, the condition `{ tested = true }` that Board's grammar reads and builds
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
     # card 84: + Sort, a state's sort, which Board's grammar reads and builds
     # card 49: + DIRECTOR_WORDS, one definition of what waits for the Director, used by Card
+    # counted since the honest pins, a measurement corrected, not growth: + 2: `declare` and `offers` of Upstream, the class `wire` returns (Declared, the larger, has the 22)
     "library": (
         10,
-        22,
-    ),  # card 204: + Declared.local, the file of a line read from its kept folder or its source's copy at its version, never downloaded (Agent reads a skill's lock); card 203 (T2): + Declared.stale and Declared.keep: the line of a name whose source moved (REFUSED CURRENT otherwise) and its version taken, which every kind uses instead of its own; (T1): + Offer, Declared.offered: what the plugged sources offer of a kind, in order, which each kind reads instead of walking the sources; + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
+        24,
+    ),  # one pull from a source, once (the pin does not move): + take, read, record, renew: an offer found and read at its source's version, the lines of what was pulled, the line whose source moved taken there, which Agent's kinds, Board and the instance's copied kinds each wrote out; - blob (read, at the kind's limit), - stale and - keep (renew, with or without a write), - Declared.offers (a pass-through to Upstream.offers); Offer says the line `pulled` from it; card 204: + Declared.local, the file of a line read from its kept folder or its source's copy at its version, never downloaded (Agent reads a skill's lock); card 203 (T2): + Declared.stale and Declared.keep: the line of a name whose source moved (REFUSED CURRENT otherwise) and its version taken, which every kind uses instead of its own; (T1): + Offer, Declared.offered: what the plugged sources offer of a kind, in order, which each kind reads instead of walking the sources; + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
     "worksite": (
         3,
         11,
@@ -621,8 +644,78 @@ def size_moved(sizes: dict[str, tuple[int, int]], pinned: dict[str, tuple[int, i
     return found
 
 
+def classes_named(text: str, scope: dict[str, Any]) -> list[type]:
+    """The classes an annotation or an expression names, read in the names of its module (what does not resolve there names none)."""
+
+    def value(node: ast.AST) -> Any:
+        if isinstance(node, ast.Attribute):
+            return getattr(value(node.value), node.attr, None)
+        return scope.get(node.id) if isinstance(node, ast.Name) else None
+
+    try:
+        nodes = list(ast.walk(ast.parse(text.strip(), mode="eval")))
+    except SyntaxError:
+        return []
+    quoted = [c for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str) for c in classes_named(n.value, scope)]
+    return [v for v in map(value, nodes) if isinstance(v, type)] + quoted
+
+
+def public_methods(cls: type) -> dict[str, Any]:
+    """The public methods of a class, properties among them: its own and those it inherits, the standard library's aside."""
+    found: dict[str, Any] = {}
+    for c in cls.__mro__:
+        if c.__module__.partition(".")[0] not in sys.stdlib_module_names:
+            for name, v in list(vars(c).items()):
+                function = getattr(v, "__func__", None) or getattr(v, "fget", None) or getattr(v, "func", None) or v
+                if not name.startswith("_") and inspect.isfunction(function):
+                    found.setdefault(name, function)
+    return found
+
+
+def held(cls: type) -> list[type]:
+    """The classes a class holds in its public attributes: those its body annotates, and for each `self.x = …` of its methods, those the
+    value names, those the annotations of the parameters it reads name, and those its own annotation names."""
+    [body] = ast.parse(textwrap.dedent(inspect.getsource(cls))).body
+    assert isinstance(body, ast.ClassDef)
+    texts = [ast.unparse(n.annotation) for n in body.body if isinstance(n, ast.AnnAssign) and not ast.unparse(n.target).startswith("_")]
+    for method in (n for n in body.body if isinstance(n, ast.FunctionDef)):
+        given = {a.arg: ast.unparse(a.annotation) for a in [*method.args.args, *method.args.kwonlyargs] if a.annotation}
+        for n in ast.walk(method):
+            if not isinstance(n, (ast.Assign, ast.AnnAssign)) or n.value is None:
+                continue
+            for t in n.targets if isinstance(n, ast.Assign) else [n.target]:
+                into = t.elts if isinstance(t, ast.Tuple) else [t]
+                each = isinstance(n.value, ast.Tuple) and len(n.value.elts) == len(into)  # `self.a, self._b = a, b`: each its own
+                values = n.value.elts if isinstance(n.value, ast.Tuple) and each else [n.value] * len(into)
+                for target, value in zip(into, values, strict=True):
+                    if isinstance(target, ast.Attribute) and ast.unparse(target.value) == "self" and not target.attr.startswith("_"):
+                        texts += [ast.unparse(value), *(given[x.id] for x in ast.walk(value) if isinstance(x, ast.Name) and x.id in given)]
+                        texts += [ast.unparse(n.annotation)] if isinstance(n, ast.AnnAssign) else []
+    return [c for text in texts for c in classes_named(text, vars(sys.modules[cls.__module__]))]
+
+
+def verbs_from(start: list[Any], package: str) -> list[str]:
+    """Every verb a caller reaches from `start`, as `Class.verb`: the public methods of the classes of `package` among `start`, of
+    those they hold in a public attribute or return from a verb, and so on; a view and a Protocol are walked through, never counted."""
+    todo, seen = list(start), dict[type, None]()
+    while todo:
+        c = todo.pop(0)
+        if isinstance(c, type) and c not in seen and f"{c.__module__}.".startswith(f"{package}."):
+            seen[c] = None
+            returned = [(f.__annotations__.get("return"), vars(sys.modules[f.__module__])) for f in public_methods(c).values()]
+            todo += [*held(c), *(x for text, scope in returned if isinstance(text, str) for x in classes_named(text, scope))]
+    counted = [c for c in seen if not issubclass(c, BaseModel) and not getattr(c, "_is_protocol", False)]
+    return [f"{c.__name__}.{verb}" for c in counted for verb in public_methods(c)]
+
+
+@functools.cache
+def verbs(module: str) -> list[str]:
+    package = importlib.import_module(f"debussy.{module}")
+    return verbs_from([getattr(package, name) for name in exported(module) if name not in FOR_TESTS[module]], package.__name__)
+
+
 def test_an_interface_grows_only_by_decision():
-    found = size_moved({m: (len(exported(m)), len(service_verbs(m))) for m in [*bricks(), *MODULES]}, INTERFACE)
+    found = size_moved({m: (len(exported(m)), len(verbs(m))) for m in [*bricks(), *MODULES]}, INTERFACE)
     assert not found, "\n".join(found)
 
 
@@ -633,6 +726,43 @@ def test_the_size_guard_bites():
     ]
     assert size_moved({"host": (8, 2)}, {"host": (8, 3)}) == ["debussy.host: 8 names and 2 verbs, (8, 3) pinned: it shrank, lower its pin"]
     assert size_moved({"new": (1, 1)}, {}) == ["debussy.new: its interface's size is not pinned (INTERFACE)"]
+    # a verb counts wherever it lives: on what a service holds, on what a verb returns; not on a view, a port or a private attribute
+    assert verbs_from([_Service, _Port, len], __name__) == ["_Service.find", "_Sub.read", "_Sub.size", "_Handle.close"]
+
+
+class _Sub:
+    def read(self) -> None: ...
+
+    @property
+    def size(self) -> int:
+        return 0
+
+    def _inside(self) -> None: ...
+
+
+class _Handle:
+    def close(self) -> None: ...
+
+
+class _Shown(BaseModel):
+    def handle(self) -> _Handle | None:  # a view is walked through: what it gives is reached, its own methods are not counted
+        return None
+
+
+class _Port(typing.Protocol):
+    def ask(self) -> None: ...
+
+
+class _Private:
+    def never(self) -> None: ...
+
+
+class _Service:
+    def __init__(self, sub: _Sub | None = None) -> None:
+        self.sub, self._kept = sub or _Sub(), _Private()
+
+    def find(self) -> _Shown | None:
+        return None
 
 
 # A brick or a module is tested through its package, as its callers use it: a test that reaches a file behind it breaks with the
@@ -1180,16 +1310,16 @@ def test_the_gateway_passes_its_caller_to_every_verb_that_takes_one(world):
 def test_the_gateway_caller_guard_bites(world):
     source = (
         "def a(id, who: Who):\n"
-        "    return bricks().cards.rename(id, 'T', who)\n"  # passed, by position
+        "    return bricks().cards.set(id, 'T', who)\n"  # passed, by position
         "def b(id, who: Who):\n"
-        "    return bricks().cards.rename(id, 'T', caller=who)\n"  # passed, by name
+        "    return bricks().cards.set(id, 'T', caller=who)\n"  # passed, by name
         "def c(id):\n"
-        "    return bricks().cards.rename(id, 'T', DIRECTOR)\n"  # the anonymous one
+        "    return bricks().cards.set(id, 'T', DIRECTOR)\n"  # the anonymous one
         "def d(id):\n"
-        "    return bricks().cards.rename(id, 'T')\n"  # forgotten
+        "    return bricks().cards.set(id, 'T')\n"  # forgotten
         "def e(id, who: Who):\n"
         "    cards = bricks().cards\n"
-        "    return cards.pause(id, 'x')\n"  # forgotten, through a name
+        "    return cards.set(id, 'x')\n"  # forgotten, through a name
         "def f(id):\n"
         "    return bricks().cards.get(id)\n"  # a read: takes no caller
     )

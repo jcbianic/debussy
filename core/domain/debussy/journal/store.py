@@ -16,8 +16,8 @@ from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any
 
-from debussy.journal.model import Entry, owner_of
-from debussy.kernel.caller import Caller, is_director
+from debussy.journal.model import Entry
+from debussy.kernel.caller import Caller, is_director, pair
 from debussy.kernel.sqlite import Ledger
 
 # The module's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`, never edited once shipped. A
@@ -55,7 +55,7 @@ def _owned(owners: Iterable[str]) -> tuple[str, list[Any]]:
     """The lines of these owners, as a term of a query and its arguments: by kind, then the refs of that kind (its index's order)."""
     refs: dict[str, set[str]] = {}
     for o in owners:
-        kind, ref = owner_of(o)
+        kind, ref = pair(o)
         refs.setdefault(kind, set()).add(ref)
     if not refs:
         return "0", []  # none named is none, not all
@@ -79,7 +79,7 @@ class JournalStore:
         cur = self._db.execute(
             "INSERT INTO journal (owner_kind, owner_ref, at, actor_kind, actor_ref, kind, text, data, state)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (*owner_of(e.owner), e.at, e.actor.kind, e.actor.ref, e.kind, e.text, json.dumps(e.data, ensure_ascii=False), e.state),
+            (*pair(e.owner), e.at, e.actor.kind, e.actor.ref, e.kind, e.text, json.dumps(e.data, ensure_ascii=False), e.state),
         )
         return replace(e, id=int(cur.lastrowid or 0))
 
@@ -87,7 +87,7 @@ class JournalStore:
         """Every line of these owners removed (how many): announced to the trigger by a row each, taken back at once."""
         gone = 0
         for o in owners:
-            kind, ref = owner_of(o)
+            kind, ref = pair(o)
             self._db.execute("INSERT OR IGNORE INTO journal_purged (owner_kind, owner_ref) VALUES (?, ?)", (kind, ref))
             gone += self._db.execute("DELETE FROM journal WHERE owner_kind = ? AND owner_ref = ?", (kind, ref)).rowcount
             self._db.execute("DELETE FROM journal_purged WHERE owner_kind = ? AND owner_ref = ?", (kind, ref))

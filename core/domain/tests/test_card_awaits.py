@@ -4,7 +4,7 @@ The reference is the former algorithm, written here; the cards are made through 
 import pytest
 
 from conftest import seen_of
-from debussy.card import Answer, Decide, NewCard, Write
+from debussy.card import Answer, Answers, Decide, NewCard, Write
 from debussy.card import journal as j
 from debussy.cycle import Facts
 from debussy.journal import Entry
@@ -95,7 +95,7 @@ def put(w, type, tmp_path, body="x", **kw):
     ext = "html" if type == "maquette" else "toml" if type in ("questions", "plan") else "md"
     f = tmp_path / f"{type}-{len(list(tmp_path.iterdir()))}.{ext}"
     f.write_text(body)
-    return w.cards.deposit("1", type, f, HANDLER, **kw)
+    return w.cards.deposit("1", type, [f], HANDLER, **kw)[0]
 
 
 def same(w):
@@ -126,9 +126,9 @@ def test_a_questionnaire_answered_in_part_then_whole_with_a_conditional_question
     put(card, "framing", tmp_path)
     q = put(card, "questions", tmp_path, QUESTIONS)
     same(card)
-    card.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
+    card.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
     same(card)
-    card.cards.answer("1", Answer(artifact=q.id, question="why", option="x"), DIRECTOR)
+    card.cards.write("1", Answer(artifact=q.id, question="why", option="x"), DIRECTOR)
     put(card, "framing", tmp_path)
     same(card)
 
@@ -137,7 +137,7 @@ def test_a_dag_with_a_box_undone_then_done(card, tmp_path):
     put(card, "framing", tmp_path)
     p = put(card, "plan", tmp_path, DAG)
     same(card)
-    card.cards.answer("1", [Answer(artifact=p.id, question="q1", option="x")], DIRECTOR)
+    card.cards.write("1", Answers(answers=[Answer(artifact=p.id, question="q1", option="x")]), DIRECTOR)
     put(card, "framing", tmp_path)
     same(card)
 
@@ -159,7 +159,7 @@ def test_an_answer_line_with_no_interactive_deposit_held_still_makes_the_framing
 
 def test_a_decision_followed_by_its_pieces_deposited_again(card, tmp_path):
     put(card, "framing", tmp_path)
-    card.cards.decide("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go"))
+    card.cards.write("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go"))
     put(card, "framing", tmp_path)
     same(card)
 

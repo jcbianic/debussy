@@ -5,7 +5,7 @@ on an in-memory ledger shared with `Sessions`, `Assignments` and `Boards`."""
 import pytest
 
 from conftest import seen_of
-from debussy.card import Answer, Answers, Comment, Decide, NewCard, Write
+from debussy.card import Answer, Answers, Change, Comment, Decide, NewCard, Write
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 from debussy.session import Attachment
@@ -62,7 +62,7 @@ def card(world, tmp_path):
     c = world.cards.create(NewCard(title="Une carte", board="p"))
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    world.cards.deposit(str(c.id), "framing", f)
+    world.cards.deposit(str(c.id), "framing", [f])
     world.deposits = set((world.media / str(c.id)).iterdir())  # the artifact's file is the card's too: not an attachment
     return world
 
@@ -91,7 +91,7 @@ def refusal(fn):
 
 def test_a_decision_with_a_picture_tells_the_handler_its_path_and_the_journal_names_it(card):
     before = len(mail(card))
-    card.cards.decide(
+    card.cards.write(
         "1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="revise", note="Voir la capture", files=files("a.png"))
     )
     (path,) = kept(card)
@@ -116,7 +116,7 @@ def test_a_line_without_files_names_none(card):
 def put_plan(w, tmp_path):
     f = tmp_path / "dag.toml"
     f.write_text(DAG)
-    place = w.cards.deposit("1", "plan", f, HANDLER).id
+    place = w.cards.deposit("1", "plan", [f], HANDLER)[0].id
     w.deposits = set((w.media / "1").iterdir())
     return place
 
@@ -124,7 +124,7 @@ def put_plan(w, tmp_path):
 def test_the_files_of_a_box_sent_ride_the_closing_line_and_its_message(card, tmp_path):
     place = put_plan(card, tmp_path)
     before = len(mail(card))
-    card.cards.answer("1", [Answer(artifact=place, question="q1", option="x")], closing="", files=files("a.png"))
+    card.cards.write("1", Answers(answers=[Answer(artifact=place, question="q1", option="x")], closing="", files=files("a.png")))
     (path,) = kept(card)
     closing = line(card, "closing")  # a send with files writes the line even with no word
     assert [f.name for f in closing.files] == [path.name]
@@ -141,7 +141,7 @@ def test_answers_carry_files_by_the_gateway_model(card, tmp_path):
 def test_the_files_of_a_box_comment_go_in_its_message_and_its_line(card, tmp_path):
     place = put_plan(card, tmp_path)
     before = len(mail(card))
-    card.cards.comment("1", Comment(artifact=place, box="a", text="Pense au cache.", files=files("a.png")))
+    card.cards.write("1", Comment(artifact=place, box="a", text="Pense au cache.", files=files("a.png")))
     (path,) = kept(card)
     assert [f.name for f in line(card, "comment").files] == [path.name]
     sent = mail(card)[before:]
@@ -149,12 +149,12 @@ def test_the_files_of_a_box_comment_go_in_its_message_and_its_line(card, tmp_pat
 
 
 def test_a_decision_on_a_card_put_aside_keeps_the_paths_in_the_held_message(card):
-    card.cards.pause("1")
+    card.cards.set("1", Change.aside())
     told = len(mail(card))
-    card.cards.decide("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go", files=files("a.png")))
+    card.cards.write("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go", files=files("a.png")))
     (path,) = kept(card)
     assert len(mail(card)) == told
-    card.cards.resume("1")
+    card.cards.set("1", Change.aside(on=False))
     assert f"- {path} (" in mail(card)[-1]
 
 
@@ -162,7 +162,7 @@ def test_a_refused_send_writes_no_line_and_keeps_no_file(card, tmp_path):
     n = len(card.journal.page("card:1").lines)
     assert (
         refusal(
-            lambda: card.cards.decide(
+            lambda: card.cards.write(
                 "1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="inconnue", files=files("a.png"))
             )
         )
@@ -170,8 +170,11 @@ def test_a_refused_send_writes_no_line_and_keeps_no_file(card, tmp_path):
     )
     place = put_plan(card, tmp_path)
     n = len(card.journal.page("card:1").lines)
-    assert refusal(lambda: card.cards.answer("1", [Answer(artifact=place, question="zz", option="x")], files=files("a.png"))) == "QUESTION"
-    assert refusal(lambda: card.cards.comment("1", Comment(artifact=place, box="zz", text="x", files=files("a.png")))) == "COMMENT_BOX"
+    assert (
+        refusal(lambda: card.cards.write("1", Answers(answers=[Answer(artifact=place, question="zz", option="x")], files=files("a.png"))))
+        == "QUESTION"
+    )
+    assert refusal(lambda: card.cards.write("1", Comment(artifact=place, box="zz", text="x", files=files("a.png")))) == "COMMENT_BOX"
     assert len(card.journal.page("card:1").lines) == n and kept(card) == []
 
 
@@ -186,7 +189,7 @@ def test_a_refused_send_writes_no_line_and_keeps_no_file(card, tmp_path):
 def test_files_over_the_bounds_are_refused_before_anything_is_written(card, sent):
     n = len(card.journal.page("card:1").lines)
     assert (
-        refusal(lambda: card.cards.decide("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go", files=sent)))
+        refusal(lambda: card.cards.write("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go", files=sent)))
         == "FILES"
     )
     assert refusal(lambda: card.cards.write("1", Write(kind="note", text="x", files=sent))) == "FILES"

@@ -7,7 +7,7 @@ import pytest
 
 from conftest import seen_of
 from debussy.board import grammar
-from debussy.card import Decide, NewCard, Write
+from debussy.card import Change, Decide, NewCard, Progress, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -29,13 +29,13 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     def deposit(type):
         f = tmp_path / f"{type}.md"
         f.write_text(type)
-        world.cards.deposit(c, type, f, HANDLER)
+        world.cards.deposit(c, type, [f], HANDLER)
 
     def move(to):
-        return world.cards.set_state(c, to, HANDLER).state
+        return world.cards.set(c, Change.to_state(to), HANDLER).state
 
     def decide(decision, option, note=""):
-        world.cards.decide(c, Decide(seen=seen_of(world.cards, c), decision=decision, option=option, note=note), DIRECTOR)
+        world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision=decision, option=option, note=note), DIRECTOR)
 
     deposit("framing")
     assert [x.id for x in world.cards.get(c).awaited] == ["framing"]
@@ -98,7 +98,7 @@ def test_the_handler_of_the_example_board_asks_the_director_by_a_question_in_the
     """A card of the `self` board that asks waits for the Director (`debussy card awaiting`) until he answers: a `progress` alone says nothing."""
     world.define("self", EXAMPLE.read_text())
     c = str(world.cards.create(NewCard(title="Une idée", board="self")).id)
-    world.cards.progress(c, "J'attends le feu vert.", HANDLER)
+    world.cards.write(c, Progress(text="J'attends le feu vert."), HANDLER)
     assert world.cards.get(c).activity.word not in ("asks", "awaits")
     asked = world.cards.write(c, Write(kind="question", text="Conflit de fond : lequel garder ?"), HANDLER).entry
     assert world.cards.get(c).activity.word == "asks"
@@ -115,17 +115,17 @@ def test_the_example_board_keeps_a_card_out_of_a_step_until_what_the_director_de
     def deposit(type):
         f = tmp_path / f"{type}.md"
         f.write_text(type)
-        world.cards.deposit(c, type, f, HANDLER)
+        world.cards.deposit(c, type, [f], HANDLER)
 
     deposit("framing")
-    world.cards.decide(c, Decide(seen=seen_of(world.cards, c), decision="framing", option="go"), DIRECTOR)
-    world.cards.set_state(c, "build", HANDLER)
+    world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="framing", option="go"), DIRECTOR)
+    world.cards.set(c, Change.to_state("build"), HANDLER)
     deposit("demo")
     with pytest.raises(DomainError) as e:
-        world.cards.set_state(c, "validation", HANDLER)
+        world.cards.set(c, Change.to_state("validation"), HANDLER)
     assert "les artefacts demandés" in e.value.why
     deposit("postmortem")
-    assert world.cards.set_state(c, "validation", HANDLER).state == "validation"
+    assert world.cards.set(c, Change.to_state("validation"), HANDLER).state == "validation"
 
 
 class Sized:
@@ -142,13 +142,13 @@ class Sized:
     def deposit(self, type, card=""):
         f = self.tmp / f"{type}.md"
         f.write_text(type)
-        self.world.cards.deposit(card or self.c, type, f, DIRECTOR)
+        self.world.cards.deposit(card or self.c, type, [f], DIRECTOR)
 
     def move(self, to, card=""):
-        return self.world.cards.set_state(card or self.c, to, DIRECTOR).state
+        return self.world.cards.set(card or self.c, Change.to_state(to), DIRECTOR).state
 
     def decide(self, decision, option):
-        self.world.cards.decide(self.c, Decide(seen=seen_of(self.world.cards, self.c), decision=decision, option=option), DIRECTOR)
+        self.world.cards.write(self.c, Decide(seen=seen_of(self.world.cards, self.c), decision=decision, option=option), DIRECTOR)
 
     def awaited(self):
         return [x.id for x in self.world.cards.get(self.c).awaited]
@@ -180,7 +180,7 @@ def test_a_small_card_that_becomes_medium_in_validation_is_framed_and_given_its_
     s.move("build")
     s.deposit("demo")
     s.move("validation")
-    assert world.cards.set_type(s.c, "m", DIRECTOR).type == "m"
+    assert world.cards.set(s.c, Change.to_type("m"), DIRECTOR).type == "m"
     s.refused("build")  # a medium card builds on a framing verdict, which this one never had
     assert s.move("framing") == "framing"
     s.deposit("framing")
@@ -237,7 +237,7 @@ def test_the_default_board_shelves_a_notion_page_under_links_and_nothing_under_t
     assert (empty.label, empty.form, empty.count) == ("Liens", "link", 0)
     assert empty.description == "Pages Notion, artefacts Claude, toute référence utile à la carte."
     page = "https://www.notion.so/acme/Feuille-de-route-2b41"
-    a = world.cards.deposit(c, "link", caller=HANDLER, url=page, title="Feuille de route")
+    a = world.cards.deposit(c, "link", caller=HANDLER, url=page, title="Feuille de route")[0]
     held = shelf()
     assert held[("Références", "link")].count == 1 and held[("Livraison", "pr")].count == 0
     assert [(x.id, x.kind) for x in world.cards.links(c).links] == [(a.id, "notion")]

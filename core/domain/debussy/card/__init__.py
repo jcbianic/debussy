@@ -8,11 +8,11 @@ another brick, an extension):
     from debussy.card import Cards, NewCard
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
-    cards.demand("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
+    cards.write("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
                                                                        # decision may carry it (`Decide.ask`), a new card too (`NewCard.ask`): the board judges the entry
-    cards.learn("lead", Learning(among="all"), caller)               # an agent made to learn: a card of the instance's own board, `learning_brief` its brief,
+    cards.create(Learn("lead", Learning(among="all")), caller)              # an agent made to learn: a card of the instance's own board, `learning_brief` its brief,
                                                                        # the agent kept (`learns`, ADR 0042, D8); one open at a time, refused without a board `self`
-    cards.arm(Arm(board="self", group="backlog", issue=12), caller)    # a card armed from an issue: its title and text, the issue kept
+    cards.create(Arm(board="self", group="backlog", issue=12), caller) # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all); ids=[3, 5]: only those numbers
     cards.search("#99", limit=8)                   # what a palette or a mention proposes: the cards of every board by number, title or brief (case and accents ignored), the exact number first, the archived last; the ledger alone
     cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, none cut)
@@ -25,18 +25,19 @@ another brick, an extension):
     cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
-    cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
+    cards.set("12", Change.to_state("building"), caller)    # one field of its record changed, the journal says who and why: its state, a word its board admits (any, on no board);
+    cards.set("12", Change.to_type("fix")); cards.set("12", Change.titled("Le tableau"))    # its type, one whose path holds its state; its title, one line;
+    cards.set("12", Change.archived(reason="en double"), caller)    # archived: out of the lists and off its board, kept (`on=False`: back, at its state);
+    cards.set("12", Change.aside(reason="le temps de réfléchir"))   # put aside by the Director alone, soft (`on=False`: back by its number, ADR 0059)
     cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 20 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
-    cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
-    cards.serve("12", "app"); cards.server("12", "app"); cards.stop_server("12", "app")    # a card's server launched, read, stopped: the Director's (ADR 0097)
-    cards.pause("12", caller, "le temps de réfléchir"); cards.resume("12", caller)    # put aside by the Director alone, soft; back by its number (ADR 0059)
-    cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why
-    cards.deposit("12", "demo", Path("demo.gif"), caller)    # an artifact of a type its board declares, kept in the media
-    cards.decide("12", Decide(decision="validation", option="fix", seen=41), caller)   # in the journal, told to its handler; STALE if a line changed its gate after 41
-    cards.deposit_set("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
-    cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
-    cards.review("12", [ReviewComment(path="a.py", line=3, text="Pourquoi ?")], caller)   # comments on lines of the diff, told in one message
-    cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
+    cards.servers.switch("12", "app", True); cards.servers.read("12", "app")    # a card's server launched (False: stopped), the Director's; read (ADR 0097)
+    cards.servers.live(); cards.servers.halt()     # the servers that live in the instance, each with its card; all of them told to end (the gateway going down)
+    cards.deposit("12", "demo", [Path("demo.gif")], caller)    # an artifact of a type its board declares, kept in the media: its files, or a link's `url`, a server's `commit`
+    cards.write("12", Decide(decision="validation", option="fix", seen=41), caller)   # in the journal, told to its handler; STALE if a line changed its gate after 41
+    cards.deposit("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
+    cards.write("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
+    cards.write("12", Review(comments=[ReviewComment(path="a.py", line=3, text="Pourquoi ?")]), caller)   # comments on lines of the diff, told in one message
+    cards.write("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.deposited("12", "plan")                  # the last version of a type as it was deposited: its files' text, a link's address
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its handler
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its handler
@@ -49,8 +50,8 @@ another brick, an extension):
     cards.stewards("self")                          # what watches a board: its task stewards and stage stewards, each with its post, its cards told and to tell, the next due (card 56)
     cards.stewards("self")                         # what watches a board: each steward, its cost, its keepers and the cards each keeps, the try n of N (ADR 0046, D6; card 80)
     cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
-    cards.run_routine("self", "hygiene", caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
-    cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
+    cards.create(RoutineRun("self", "hygiene"), caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
+    cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`
     cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
     cards.recap("12", "Ce qui a été fait…", caller)    # a finished card's recap: those words, then the figures Debussy computes, kept in the runtime
     cards.recap_of("12")                           # the last recap written, or None
@@ -65,20 +66,23 @@ another brick, an extension):
     DEBUSSY_GH                          the `gh` executable that reads a board's issues and a link's pull request on GitHub, through the
                                         module Git, logged in on this machine (default: gh)
 
-Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: its kinds of line, written
+Behind it, the brick's own files: model.py (the words and the rules, pure), change.py (what `Cards.set` is asked: a field of a card's record and its value, pure), births.py (what `Cards.create` is asked: the birth of a card, a type per way of being born, and the entry each one's rule makes, pure), lines.py (what `Cards.write` is asked: a line of a card's journal, a type per kind, who may write it and the words it is written and told in, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
 card keeps of itself, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
 the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s.
 
 `boxes.py`: what a card says of the boxes of a dag it holds (ADR 0025, D2 quater): their states from its deposits and its
     answers, what may be sent and rewritten, how a box sent is followed, and the one message the handler is told.
-`branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0099).
+`branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0103).
 `measure.py`: what a card's tree measures, as the core computes it (ADR 0070): the kind of each file (source, test, or not
     measured), the lines of each kind and what the card added and removed in each.
 `pass_.py`: The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who
     waits and what is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a
     routine's state and the cards the due ones open (`routine`, `open_due`), a card's handler started (`start`) and how it is
     addressed (`handler`, `address`, `repositories_brief`).
+`servers.py`: the servers of the cards (`Servers`, what `Cards.servers` is; ADR 0097): what Card knows of a server (its type's
+    declaration, its last deposit, its folder in the card's worktree, the drift from the deposit, the Director's right, the card
+    each one serves), the process being the module Chantier's.
 `prune.py`: which files of a card's earlier versions can go, and which stay (pure; ADR 0055).
 `stats.py`: what a board has cost and delivered, pure.
 """
@@ -90,6 +94,8 @@ from collections.abc import Callable, Sequence
 
 from debussy.agent import Assignments
 from debussy.board import Boards
+from debussy.card.births import Learn, RoutineRun
+from debussy.card.change import Change
 from debussy.card.model import DENIED, ENTRY_KINDS, Job
 from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
@@ -146,17 +152,20 @@ from debussy.card.views import (
     CardView,
     Comment,
     Commented,
+    Comments,
     Decide,
     Decided,
     Deposited,
     FoundCards,
     NewCard,
     NewRequest,
+    Progress,
     Pruned,
     QualityTrend,
     RecapView,
     Released,
     Requested,
+    Review,
     ReviewComment,
     Reviewed,
     Routines,
@@ -281,22 +290,28 @@ __all__ = [
     "CardView",
     "Cards",
     "CardsOnBoard",
+    "Change",
     "Comment",
     "Commented",
+    "Comments",
     "Decide",
     "Decided",
     "Deposited",
     "FoundCards",
     "Job",
+    "Learn",
     "NewCard",
     "NewRequest",
+    "Progress",
     "Pruned",
     "QualityTrend",
     "RecapView",
     "Released",
     "Requested",
+    "Review",
     "ReviewComment",
     "Reviewed",
+    "RoutineRun",
     "RoutineState",
     "Routines",
     "ServerView",

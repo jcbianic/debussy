@@ -4,7 +4,7 @@ holds elsewhere. Through the interface, on an in-memory ledger."""
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 
@@ -78,8 +78,8 @@ def test_the_cards_are_those_of_served_and_an_end_state_an_archive_or_an_archive
     a, b, c = make(world, "A"), make(world, "B"), make(world, "C")
     for n in (a, b, c):
         delegate(world, f"card:{n}", "reviewer", f"revue-{n}")
-    world.cards.set_state(str(b), "done")
-    world.cards.archive(str(c))
+    world.cards.set(str(b), Change.to_state("done"))
+    world.cards.set(str(c), Change.archived())
     work = world.cards.agent_work("ms", "reviewer")
     assert [x.id for x in work.cards] == [a] == world.cards.served("ms")["reviewer"][0]
     world.sessions.archive(f"revue-{a}")
@@ -90,7 +90,7 @@ def test_the_cards_are_those_of_served_and_an_end_state_an_archive_or_an_archive
 
 def test_a_stage_steward_is_a_post_line_and_a_conversation_comes_last(world):
     n = make(world)
-    world.cards.set_state(str(n), "staging")
+    world.cards.set(str(n), Change.to_state("staging"))
     world.assignments.converse(
         "promoter",
         "Bonjour",
@@ -104,7 +104,7 @@ def test_a_stage_steward_is_a_post_line_and_a_conversation_comes_last(world):
 
 def test_a_delegation_below_a_post_takes_the_posts_label(world):
     n = make(world)
-    world.cards.set_state(str(n), "staging")
+    world.cards.set(str(n), Change.to_state("staging"))
     key = world.assignments.owned("board:ms").assignments[0].key
     delegate(world, key, "reviewer", "sous-releve")
     [line] = world.cards.agent_work("ms", "reviewer").sessions

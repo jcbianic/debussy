@@ -57,7 +57,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from debussy.kernel.caller import DIRECTOR, Bearer, Caller, engine, shown
+from debussy.kernel.caller import DIRECTOR, Bearer, Caller, Owner, engine, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -73,7 +73,6 @@ from debussy.session.model import (
     CapSource,
     Event,
     Message,
-    Owner,
     Period,
     Run,
     SessionEntry,

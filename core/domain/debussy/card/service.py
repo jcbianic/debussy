@@ -1,47 +1,48 @@
 """service: `Cards`, the deep module of the Card brick. Everything else (the ledger, the journal, the assignments a card owns) sits behind
 its verbs:
 
-  create(req, caller)           a new card: its title, brief, board and first state; the journal's first line says who created it;
-                                its board's handler started for it, if the board gives one
-  learn(agent, req, caller)     an agent made to learn: a card of the instance's own board, `learning_brief` its brief, the agent kept on it;
-                                one open per agent (ADR 0042, D8)
-  arm(req, caller)              a new card armed from an issue of one of its board's groups: its title and text the issue's, which
-                                it keeps; an issue arms one card not archived at most
+  create(birth, caller)         a card born, a type per way of being born (`births.py`), each with its own rule and all with one tail:
+                                the card written in one transaction, the journal's first line saying who created it, its board's
+                                handler started for it, if the board gives one:
+                                  NewCard     created by hand: its title, brief, board and first state
+                                  Learn       an agent made to learn: a card of the instance's own board, `learning_brief` its brief,
+                                              the agent kept on it; one open per agent (ADR 0042, D8)
+                                  Arm         armed from an issue of one of its board's groups: its title and text the issue's,
+                                              which it keeps; an issue arms one card not archived at most
+                                  NewRequest  a request for an evolution, a card of the instance's own board (ADR 0101)
+                                  RoutineRun  a routine's card opened now, whatever holds it back: the caller's
   armable(board, group)         the issues of one of a board's groups, read on GitHub now, each with the card armed from it
   deposited(key, type)          the last version of a type of artifact as it was deposited: the text of each file, a link's address (card 55)
   get(key)                      a card, archived or not: its journal, its assignments' sessions and its handler's, its artifacts and
                                 decisions, and on a board the states it may be moved to and the decisions it awaits
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
-  set_state(key, to, caller)    the card's state becomes `to` (a word its board admits), and the journal says so; the same word again
-                                changes nothing; refused on an archived card
-  set_type(key, to, caller)     the card's type becomes `to`, one its board declares whose path holds the card's state (framing chooses
-                                it, ADR 0030); the journal says so and its handler is told; the same type again changes nothing
+  set(key, change, caller)      one field of the card's record changed (`Change`), and the journal says who and why; the same value
+                                again changes nothing. Its state: a word its board admits, refused on an archived card. Its type: one
+                                its board declares whose path holds the card's state (framing chooses it, ADR 0030), its handler told.
+                                Its title: one line, its handler told. Archived: out of the default lists and off its board, kept with
+                                its journal, nothing stopped but its servers, its assignments its own; back, at its state (a stray if
+                                its board no longer declares it). Aside, the Director's alone (ADR 0059): nothing started or told for
+                                it, a run under way finishes, what is told meanwhile kept; back, its handler told it in one message
   split(key, req, caller)       the card cut into 2 to 20 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its handler's alone, once, while it is at its birth state
   measure(key, tree, caller, report, timings)    the card's tree (a `Tree`, read where the tests ran) measured: a line `measured` of its journal, with the named numbers of
                                 the repository's report kept as they are; told to no one (ADR 0070)
-  archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
-                                stopped, its assignments stay its own
-  pause(key, caller, reason)    the card put aside, the Director's alone (ADR 0059): nothing started or told for it, a run under way
-                                finishes, what is told meanwhile is kept; the journal says who and why
-  resume(key, caller)           back at work: its handler told what was kept, in one message; its turn is by its number
-  unarchive(key, caller, reason)  back in the lists and on its board (at its state: a stray if its board no longer declares it), its
-                                state free to change again; the journal says who and why
   deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
                                 board declares: a file is kept in the media, a link's address stays in its journal line
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
-  decide(key, req, caller)      a decision its board declares taken on the card, written in the journal and told to its handler
-  comment(key, req, caller)     a comment on a capture deposited on the card, written in the journal and told to its handler
-  review(key, req, caller)      comments on lines of the card's branch diff, a line of the journal each, all or none, told to its
-                                handler in one message; it moves nothing
-  answer(key, req, caller)      an answer, or a batch of them, to questions of a questionnaire deposited on the card, a line each in the
-                                journal, told to its handler in one message; it moves nothing
   artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
-  write(key, req, caller)       a line of a kind its type declares written to its journal, told to its handler; a line of a kind
-                                that answers another names the line it answers (`to`)
+  write(key, lines, caller)     a line written to its journal, a type per kind (`lines.py`), every kind through one pipeline: who
+                                may write it, the caller's own card, one transaction, one message. `Write`: a line of a kind its type
+                                declares, told to its handler, or to whom asked when it answers a line (`to`). `Decide`: a decision
+                                its board declares, the Director's alone, told to its handler. `Ask`: what the Director asks for a
+                                step ahead, told to its handler. `Progress`: where the card is, the core's kind `progress`, the last
+                                one shown with its activity. `Branch`: the head and the base its diff is read on in a repository.
+                                `Comment` (`Comments`, several): a comment on an artifact deposited on the card. `ReviewComment`
+                                (`Review`): comments on lines of the card's branch diff. `Answer` (`Answers`, with a closing
+                                word): answers to questions of a questionnaire deposited on it. A send of several is a line each,
+                                all or none, told to its handler in one message; it moves nothing
   tell(key, text, caller)       a message to its handler, started on it if it has none (and its type gives one)
   relaunch(key, caller)         its handler asked, in the brick's words, where the card is; started if it has none
-  progress(key, text, caller)   where the card is, a line of the core's kind `progress`: the last one is shown with its activity
   on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
                                 and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
   counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
@@ -52,7 +53,6 @@ its verbs:
                                 drawing, its assignments, the cards told and to tell, the next due (card 56); reads no card's activity without a [watch]
   routines(board)               the routines a board declares, each where it is: when it last opened a card and when it is due, and
                                 what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
-  run_routine(board, id, caller)  a routine's card opened now, whatever holds it back: the caller's, the Director's by default
   switch(board, id, on, caller) a routine switched off or on again on this machine (the ledger's, never the board's file)
   switch_steward(board, post, on, caller)  a steward's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
                                 told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
@@ -67,6 +67,8 @@ its verbs:
                                 last lines, as a person reads them
   works(agent)                  the work of each handler post an agent holds (ADR 0042, D9): a card type of a board,
                                 and each card of that type with its outcome and the Director's interventions
+  servers                       the servers of the cards, an interface of its own (`Servers`, servers.py: `read`, `switch`, `live`,
+                                `halt`; ADR 0097); `Cards` itself only ends a card's servers, at a decision, an archiving, a purge
 
 A session whose home is a card (`home`) writes on that card alone: any other write verb is refused (`NOT_YOURS`, ADR 0047); reading,
 creating a card and the engine's own writes are free.
@@ -99,29 +101,35 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, cast
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, Learning, OwnerWork, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, link_kind, versions
-from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostWork
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, versions
+from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, post_of, steward_name
+from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
+from debussy.card import change as ch
 from debussy.card import journal as j
+from debussy.card import lines as ln
 from debussy.card import measure as ms
 from debussy.card import model as d
 from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
+from debussy.card.births import Learn, RoutineRun
+from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Lent, Reply, task_outcome
+from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, MAX_DELEGATION_DEPTH, Pass
+from debussy.card.servers import Servers
 from debussy.card.store import CardStore
 from debussy.card.views import (
     AgentWork,
-    Answer,
     Answered,
     AnsweredCard,
     AnswerReceipt,
+    Answers,
     Arm,
     ArmableIssue,
     ArmableIssues,
@@ -133,6 +141,7 @@ from debussy.card.views import (
     BoardLines,
     BoardStats,
     BoardStays,
+    Born,
     Branch,
     Branched,
     CardActivity,
@@ -152,8 +161,8 @@ from debussy.card.views import (
     CardSplit,
     CardView,
     ColumnDrain,
-    Comment,
     Commented,
+    Comments,
     CostFamily,
     CostModel,
     CostPart,
@@ -162,7 +171,6 @@ from debussy.card.views import (
     Decided,
     Deposited,
     DepositedFile,
-    DriftView,
     FoundCard,
     FoundCards,
     GapView,
@@ -171,11 +179,11 @@ from debussy.card.views import (
     JournalLine,
     Keeper,
     LinkState,
-    LiveServer,
     NewCard,
     NewRequest,
     PlacedCard,
     Produced,
+    Progress,
     Pruned,
     QualityTrend,
     RecapView,
@@ -183,12 +191,10 @@ from debussy.card.views import (
     Released,
     Relief,
     Requested,
-    ReviewComment,
+    Review,
     Reviewed,
     Routines,
     RoutineState,
-    ServersView,
-    ServerView,
     SessionHome,
     Split,
     SplitGroup,
@@ -208,6 +214,7 @@ from debussy.card.views import (
     WorkCard,
     WorkSession,
     Write,
+    Writes,
     Written,
 )
 from debussy.cycle import (
@@ -221,7 +228,7 @@ from debussy.cycle import (
     Sort,
     WaitingView,
 )
-from debussy.git import Gh, Issue, Pull, is_pull, locate
+from debussy.git import Gh, Issue, Pull, is_pull
 from debussy.git import Tree as GitTree
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, is_director, shown
@@ -229,11 +236,10 @@ from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
+from debussy.kernel.text import checked_text, checked_title, clipped_title
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, TreeNode, check_files, with_files
-from debussy.worksite import Changes, Server, Worksites
+from debussy.worksite import Changes, Worksites
 
-TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
 RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
 
@@ -241,9 +247,42 @@ RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's 
 class _Passed(Exception):
     """A line that changed the gate of a decision since it was read (`Cards.decide` turns it into STALE once the lock is released)."""
 
-    def __init__(self, line: Entry) -> None:
+    def __init__(self, line: Entry, seen: int) -> None:
         super().__init__()
-        self.line = line
+        self.line, self.seen = line, seen
+
+
+@dataclass(frozen=True)
+class _Made:
+    """A change made to a card's record (`Cards.set`), as its rule hands it back once the field is written: when, the line its journal
+    takes (its kind, its text, its data), and what follows with the lock released, given the card as it is then."""
+
+    at: str
+    kind: str
+    text: str = ""
+    data: dict[str, str] | None = None
+    then: Callable[[CardEntry], object] | None = None
+
+
+@dataclass(frozen=True)
+class _Pen:
+    """What `Cards.write` hands a kind's rule in its transaction: `put`, the one write to the card's journal (the entry comes back
+    placed, so a rule that writes two reads the first), and `keep`, the files a line carries kept by the card (their names, ADR 0080)."""
+
+    put: Callable[[Entry], Entry]
+    keep: Callable[[Sequence[Attachment]], builtins.list[str]]
+
+
+@dataclass(frozen=True)
+class _Penned:
+    """What a kind's rule hands back once its lines are in the journal: `view`, the answer `Cards.write` gives, built with the lock
+    released from what the telling came to (`told`, `why`); `said`, what is told (empty: no one) and `route`, to whom (none: the card's
+    handler); `then`, what follows first with the lock released."""
+
+    view: Callable[[str, str], object]
+    said: str = ""
+    route: d.Route | None = None
+    then: Callable[[], object] | None = None
 
 
 @dataclass(frozen=True)
@@ -388,82 +427,74 @@ class Cards:
             media=media,
             worksite=self._worksite,
         )
+        self._kinds: dict[type, tuple[Callable[[str, Any], object] | None, Callable[[CardEntry, Any, Caller, _Pen, Any], _Penned]]] = {
+            Write: (lambda key, line: self._asker(key, line.to), self._written),  # read first: whom the line it answers asked
+            Decide: (None, self._decided),
+            Ask: (None, self._demanded),
+            Progress: (None, self._progressed),
+            Branch: (None, self._branched),
+            Comments: (lambda key, line: {r.artifact: self._source(key, r.artifact) for r in line.comments if r.line}, self._commented),
+            Review: (self._diff_of, self._reviewed),  # read first: the diff of the card's branch, and each comment's place in it
+            Answers: (None, self._replied),
+        }  # each kind of line `write` takes: what it reads first with the lock released, and its rule in the transaction
+        self._births: dict[type, Callable[[Any, Caller], bi.Newborn]] = {
+            NewCard: bi.plain,
+            Arm: self._armed,
+            Learn: self._learning,
+            NewRequest: self._requested,
+            RoutineRun: self._of_routine,
+        }  # each birth `create` takes: what it reads first with the lock released, and the entry its rule makes of it
+        self.servers = Servers(  # the servers of the cards, an interface of its own (ADR 0097): the gateway's alone
+            self._lock,
+            self._worksite,
+            cycle_for=cycle_for,
+            card=lambda key, live: self._live(key) if live else self._need(key),
+            held=self._held,
+            work=self._work_folder,
+            at=self._at,
+        )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
 
-    def create(self, req: NewCard, caller: Caller = DIRECTOR) -> CardView:
-        title = checked_title(req.title)
-        derived = not title
-        if derived and not (title := opening_title(req.brief, at=d.PROVISIONAL_MAX)):
-            raise invalid("TITLE", "une carte se crée avec un titre ou une demande")
-        board = checked_id(req.board) if req.board.strip() else ""
-        state = checked_state(req.state) if req.state.strip() else ""
-        if req.type.strip() and not board:
-            raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
-        check_files([len(f.data) for f in req.files])  # refused before anything is written
-        return self._add(
-            CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller),
-            req.type,
-            caller,
-            req.ask,
-            provisional=derived,
-            files=req.files,
-        )
+    def create[R](self, birth: Born[R], caller: Caller = DIRECTOR) -> R:
+        """A card born, each way of being born a type of its own (`births.py`: `NewCard`, `Arm`, `Learn`, `NewRequest`,
+        `RoutineRun`) and every one the same way: who may ask it (`births.permitted`: a learning is the Director's), what its kind
+        reads first, the lock released, and the entry its rule makes of it (`_births`: it refuses, or hands a `Newborn`); in ONE
+        transaction the card written on its board, of its type, at its birth state, its files kept and its journal opened (`_born`);
+        then, the lock released, its handler started, if its type gives one (`_hand`), and the birth's own answer: the card, and for
+        a request the session of its handler with it."""
+        bi.permitted(birth, caller)
+        card = self._add(self._births[type(birth)](birth, caller), caller)
+        return cast(R, Requested(card=card, session=self._handler_session(card.id)) if isinstance(birth, NewRequest) else card)
 
-    def arm(self, req: Arm, caller: Caller = DIRECTOR) -> CardView:
-        """A card armed from an issue of one of its board's groups, read on GitHub now with the lock released (`_issues`): the
-        issue must be in the group now and arm no other card not archived. Its title (one line, clipped) and its text become the card's,
-        which keeps the issue it comes from; the card is then born as any card of its board, its handler started."""
+    def _armed(self, req: Arm, caller: Caller) -> bi.Newborn:
+        """Read first for a card armed from an issue: its board's group and that group's issues, on GitHub now (`_issues`)."""
         board = checked_id(req.board)
-        source, issues = self._issues(board, req.group, fresh=True)
-        found = next((i for i in issues if i.number == req.issue), None)
-        if found is None:
-            g = source.group
-            raise refused(
-                "NOT_IN_GROUP",
-                f"l'issue #{req.issue} de {source.repository} n'est pas dans le groupe « {g.label} » ({g.criteria}) : fermée, réassignée ?",
-            )
-        ref = d.issue_ref(source.repository, found.number)
-        title = clipped_title(found.title) or ref
-        return self._add(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref), req.type, caller)
+        return bi.armed(req, board, *self._issues(board, req.group, fresh=True), caller)
 
-    def learn(self, agent: str, req: Learning, caller: Caller = DIRECTOR) -> CardView:
-        """The agent `agent` made to learn from the assignments `req` chooses (ADR 0042, D8): a card of the instance's own board
-        (`Boards.own`), at the type it is born in, asked by the Director, its brief `Assignments.learning_brief` (data only), its handler
-        started, the agent kept on it (`learns`) and the card asked from it (`agent:<id>`, as `request` does: ADR 0101). The Director's act alone; refused without a board `self` (NO_SELF_BOARD) and while a
-        card of that agent's learning is open (LEARNING); the refusals of `learning_brief` pass as they are (UNKNOWN, NOTHING)."""
-        if not is_director(caller):
-            raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
+    def _learning(self, req: Learn, caller: Caller) -> bi.Newborn:
+        """Read first for a learning: the instance's own board (NO_SELF_BOARD), the brief Agent composes from the assignments chosen
+        (its refusals pass as they are: UNKNOWN, NOTHING) and the agent's name. A card of that agent's learning still open is refused
+        in the transaction (LEARNING, `_born`)."""
         board = self._self_board("un apprentissage")
-        brief = self._agents.learning_brief(agent, req)
-        title = clipped_title(f"Apprendre : {self._agents.agent_names([agent])[agent]}")
-        return self._add(
-            CardEntry(title, "", brief=brief, board=board, requester=caller, learns=agent, asked_from=f"agent:{agent}"), "", caller
-        )
+        brief = self._agents.learning_brief(req.agent, req.learning)
+        return bi.learning(req, board, brief, self._agents.agent_names([req.agent])[req.agent], caller)
 
-    def request(self, req: NewRequest, caller: Caller = DIRECTOR) -> Requested:
-        """A request for an evolution (ADR 0101): a card of the instance's own board (`Boards.own`), at the type it is born in, its text
-        its brief (its title provisional, from the text), its files kept, where it was asked from kept on it and in the line `created` of
-        its journal, its handler started. Open to any caller (creating a card is free, ADR 0047, D4)."""
-        brief = req.text.strip()
-        if not brief:
-            raise invalid("TEXT", "une demande d'évolution se dit en quelques mots : son texte est vide")
-        kind, ref = d.asked_from(req.asked_from)
+    def _requested(self, req: NewRequest, caller: Caller) -> bi.Newborn:
+        """Read first for a request for an evolution: the instance's own board (NO_SELF_BOARD), and that the place it is asked from
+        exists (ORIGIN)."""
+        kind, ref = bi.origin(req)
         board = self._self_board("une demande d'évolution")
         self._origin_exists(kind, ref, req.asked_from)
-        card = self._add(
-            CardEntry(
-                opening_title(brief, at=d.PROVISIONAL_MAX), "", brief=brief, board=board, requester=caller, asked_from=req.asked_from
-            ),
-            "",
-            caller,
-            provisional=True,
-            files=req.files,
-        )
-        return Requested(card=card, session=self._handler_session(card.id))
+        return bi.requested(req, board, caller)
+
+    def _of_routine(self, req: RoutineRun, caller: Caller) -> bi.Newborn:
+        """Read first for a routine's card opened now: the routine its board declares under that id (ROUTINE)."""
+        board = checked_id(req.board)
+        return bi.of_routine(board, self._declared(self._boards.rules(board), req.routine), caller)
 
     def _self_board(self, what: str) -> str:
-        """The instance's own board, or refused (NO_SELF_BOARD) when it has none: what `learn` and `request` share."""
+        """The instance's own board, or refused (NO_SELF_BOARD) when it has none: what a learning and a request share."""
         if not (board := self._boards.own()):
             raise refused(
                 "NO_SELF_BOARD",
@@ -498,47 +529,109 @@ class Cards:
         handler = self._pass.handler(card)
         return handler.current.id if handler and handler.current else ""
 
-    def set_state(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
+    def set(self, key: str, change: Change, caller: Caller = DIRECTOR) -> CardView:
+        """One field of the card's record changed (`change.py`: its state, its type, its title, archived, put aside), every change
+        the same way: who may ask it (`change.permitted`), the caller's own card (`_own`), its value (`change.checked`); in ONE
+        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_archived`, `_aside`: it refuses, or
+        finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
+        follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
+        ch.permitted(change, caller)
         self._own(key, caller)
-        state = checked_state(to)
+        change = ch.checked(change)
+        rule = {"state": self._to_state, "type": self._to_type, "title": self._titled, "archived": self._archived, "aside": self._aside}
         with self._lock, self._store.transaction():
+            made = rule[change.field](self._need(key), change, caller)
             c = self._need(key)
-            if c.archived_at is not None:
-                raise refused("ARCHIVED", f"carte {c.id} archivée : son état ne change plus")
-            if c.state != state:
-                if c.board:
-                    kids = self._store.sub_states([c.id]).get(c.id, [])
-                    self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id), kids=kids), state)
-                at = self._clock()
-                self._store.set_state(c.id, state, at)
-                self._journals.write(Entry(d.owner(c.id), at, caller, "state", state, state=state))
-            moved = self._need(key)
-        if c.board and c.state != state:
-            self._pass.announce(c.board, caller)
-            self._pass.stage(c.board, caller, ARCHIVED_PER_PASS)
-            self._pass.wakes(c.board, caller)
-            if c.parent:
-                self._pass.reunions(c.board, caller)  # the last sub-card to end tells its parent card's handler
-        return self._view(moved)
-
-    def set_type(self, key: str, to: str, caller: Caller = DIRECTOR) -> CardView:
-        """The card's type becomes `to`: one its board declares whose path holds the card's state, any for a card off its type (its
-        board's rules, `retype`). What it carries already stays (never rewritten); its new type says what may be added. Told to its
-        handler, unless it changed it itself."""
-        self._own(key, caller)
-        to = checked_state(to)
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'a pas de type")
-            if (c.type or self._cycle_for(c.board).cards.type().id) == to:
-                return self._view(c)
-            t = self._cycle_for(c.board).cards.retype(self._facts(c, *self._journal(c.id)), to)
-            at = self._clock()
-            self._retype(c, t.id, at, caller)
-            c = self._need(key)
-        self._pass.tell_handler(c, f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`).", caller)
+            if made is not None:
+                self._journals.write(Entry(d.owner(c.id), made.at, caller, made.kind, made.text, data=made.data or {}, state=c.state))
+        if made is not None and made.then is not None:
+            made.then(c)
         return self._view(c)
+
+    def _to_state(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card's state becomes a word its board admits, from where the card is (any well-formed word on no board); refused on an
+        archived card. Then the board's pass: who is announced, the stage's steward, who is woken, a parent card's reunion."""
+        if c.archived_at is not None:
+            raise refused("ARCHIVED", f"carte {c.id} archivée : son état ne change plus")
+        if c.state == change.to:
+            return None
+        if c.board:
+            kids = self._store.sub_states([c.id]).get(c.id, [])
+            self._cycle_for(c.board).cards.admit(self._facts(c, *self._journal(c.id), kids=kids), change.to)
+        at = self._clock()
+        self._store.set_state(c.id, change.to, at)
+
+        def moved(now: CardEntry) -> None:
+            self._pass.announce(now.board, caller)
+            self._pass.stage(now.board, caller, ARCHIVED_PER_PASS)
+            self._pass.wakes(now.board, caller)
+            if now.parent:
+                self._pass.reunions(now.board, caller)  # the last sub-card to end tells its parent card's handler
+
+        return _Made(at, "state", change.to, then=moved if c.board else None)
+
+    def _to_type(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card's type becomes one its board declares whose path holds the card's state, any for a card off its type (its board's
+        rules, `retype`). What it carries already stays (never rewritten); its new type says what may be added. Told to its handler,
+        unless it changed it itself."""
+        self._unarchived(c)
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'a pas de type")
+        if (c.type or self._cycle_for(c.board).cards.type().id) == change.to:
+            return None
+        t = self._cycle_for(c.board).cards.retype(self._facts(c, *self._journal(c.id)), change.to)
+        at = self._clock()
+        self._store.set_type(c.id, t.id, at)
+        told = f"Ta carte {c.id} « {c.title} » est désormais une carte « {t.label} » (`{t.id}`)."
+        return _Made(at, "type", t.id, then=lambda now: self._tells(now, told, caller))
+
+    def _titled(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card's title becomes one line (as at its creation); the journal keeps the old one in its `renamed` line, and its
+        `created` line is never rewritten. The title is a label: nothing is derived from it. A title the Director gave is his alone
+        to change. Told to its handler, unless it renamed it."""
+        self._unarchived(c)
+        if not is_director(caller) and j.directors_title(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id))):
+            raise refused("DIRECTOR_TITLE", "le Directeur a donné ce titre : lui seul le change")
+        if c.title == change.to:
+            return None
+        at = self._clock()
+        self._store.set_title(c.id, change.to, at)
+        told = f"Ta carte {c.id} a été renommée : « {c.title} » devient « {change.to} »."
+        return _Made(at, "renamed", change.to, {"from": c.title}, then=lambda now: self._tells(now, told, caller))
+
+    def _archived(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """Archived: out of the default lists and off its board; the card and its journal are kept. Idempotent: the first archiving
+        stays, with its reason. Its assignments and their sessions stay its own and run on; its servers (ADR 0097) are stopped once
+        the archiving is made, the lock released. Back: in the lists and on its board, at the state it was archived at (a stray if
+        its board no longer declares it), its state free to change again; a card not archived is left as it is."""
+        if change.on == (c.archived_at is not None):
+            return None
+        at = self._clock()
+        self._store.archive(c.id, at if change.on else None, at)
+        if not change.on:
+            return _Made(at, "unarchived", change.reason)
+        return _Made(at, "archived", change.reason, then=lambda now: self._worksite.stop(str(now.id), why="archive"))
+
+    def _aside(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """Put aside by the Director (ADR 0059): no run starts for the card and Card tells its handler nothing until it is back (what
+        it is told is kept); a run under way finishes, nothing is killed, and Session, which knows no card, holds nothing back. It
+        holds no place of its board, and is neither asked of the Director nor late. Back at work: its handler is told, in one
+        message, what was said to it meanwhile, and a card that waited for a place takes its turn by its number, never the place it
+        had. Idempotent: a card already put aside keeps its first pause. Refused on an archived card."""
+        self._unarchived(c)
+        if change.on == (c.id in self._store.paused([c.id])):
+            return None
+        if change.on:
+            at = self._clock()
+            self._store.set_pause(c.id, at, change.reason)
+            return _Made(at, "paused", change.reason)
+        held = self._store.clear_pause(c.id)
+        return _Made(self._clock(), "resumed", then=lambda now: self._tells(now, d.resumed(now, held), caller))
+
+    def _tells(self, c: CardEntry, text: str, caller: Caller) -> None:
+        """What follows a change, told to the card's handler; nothing to say, nothing told."""
+        if text:
+            self._pass.tell_handler(c, text, caller)
 
     def _retype(self, c: CardEntry, to: str, at: str, caller: Caller) -> None:
         """The card's type is `to`, and its journal says `type`: the one write of a change of type, in the caller's transaction."""
@@ -609,53 +702,6 @@ class Cards:
             if cycles is not None:
                 self._hand(c, rules, cycles, caller)
         return [self._card(c, self._names([caller])) for c, _ in born]
-
-    def rename(self, key: str, title: str, caller: Caller = DIRECTOR) -> CardView:
-        """The card's title becomes `title`, one line (as at its creation); the journal keeps the old one in its `renamed` line, and its
-        `created` line is never rewritten. The title is a label: nothing is derived from it. Told to its handler, unless it renamed it."""
-        self._own(key, caller)
-        title = checked_title(title, required=True)
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if not is_director(caller) and j.directors_title(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id))):
-                raise refused("DIRECTOR_TITLE", "le Directeur a donné ce titre : lui seul le change")
-            if c.title == title:
-                return self._view(c)
-            at = self._clock()
-            self._store.set_title(c.id, title, at)
-            self._journals.write(Entry(d.owner(c.id), at, caller, "renamed", title, data={"from": c.title}, state=c.state))
-            old, c = c.title, self._need(key)
-        self._pass.tell_handler(c, f"Ta carte {c.id} a été renommée : « {old} » devient « {c.title} ».", caller)
-        return self._view(c)
-
-    def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
-        """Out of the default lists and off its board; the card and its journal are kept, and the journal says who archived it and why.
-        Idempotent: the first archiving stays. Its assignments and their sessions stay its own and run on; its servers (ADR 0097) are
-        stopped, `archive`, once the archiving is made, the lock released."""
-        self._own(key, caller)
-        with self._lock, self._store.transaction():
-            c = self._need(key)
-            fresh = c.archived_at is None
-            if fresh:
-                at = self._clock()
-                self._store.archive(c.id, at, at)
-                self._journals.write(Entry(d.owner(c.id), at, caller, "archived", reason.strip(), state=c.state))
-            view = self._view(self._need(key))
-        if fresh:
-            self._worksite.stop(str(c.id), why="archive")
-        return view
-
-    def unarchive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
-        """Back in the default lists and on its board, at the state it was archived at (a stray if its board no longer declares it), and
-        its state may change again; the journal says who brought it back and why. Idempotent: a card not archived is left as it is."""
-        self._own(key, caller)
-        with self._lock, self._store.transaction():
-            c = self._need(key)
-            if c.archived_at is not None:
-                at = self._clock()
-                self._store.archive(c.id, None, at)
-                self._journals.write(Entry(d.owner(c.id), at, caller, "unarchived", reason.strip(), state=c.state))
-            return self._view(self._need(key))
 
     def _walk(self, board: str, *, with_board: bool = False) -> tuple[builtins.list[CardEntry], dict[str, Any]]:
         """The one walk of the registry `served` and `agent_work` share: the board's cards neither archived nor at an end state, and what
@@ -731,22 +777,18 @@ class Cards:
         elsewhere = sum(1 for s in mine if s.owner.startswith("assignment:") and s.owner not in here)
         return AgentWork(board=board, agent=agent, cards=cards, sessions=sessions, elsewhere=elsewhere)
 
-    def named(self, owners: Sequence[str]) -> dict[str, str]:
-        """The title of each card among these owners (`card:<n>`), read at once; any other owner, or a card there is none of, is left out.
-        What Agent shows of the owner of an assignment (card 89)."""
+    def known(self, owners: Sequence[str]) -> dict[str, Known]:
+        """What the ledger holds of each card among these owners (`card:<n>`), read at once: its title, its board, its state, and whether
+        the Director put it aside (ADR 0059); any other owner, or a card there is none of, is left out; an archived card is read too. The one
+        light read of a card for the bricks below, which the composition root hands them: the name Agent shows of an assignment's
+        owner (card 89), the launch it leaves alone after a quota cut (ADR 0094, D5), the place Session ranks a wait by (ADR 0038),
+        the board a delegation is bounded to (ADR 0079). One query, no journal."""
         numbers = {o: int(ref) for o in owners if o.startswith("card:") and (ref := o.partition(":")[2]).isdigit()}
+        if not numbers:
+            return {}
         with self._lock:
-            found = self._store.cards(numbers.values()) if numbers else {}
-        return {o: found[n].title for o, n in numbers.items() if n in found}
-
-    def aside(self, owner: str) -> bool:
-        """Whether `owner` (`card:<n>`) is a card the Director put aside (ADR 0059); any other owner is not. What Agent says of an
-        assignment's launch, so that Session does not resume a session of a card put aside after a quota cut (ADR 0094, D5)."""
-        kind, _, ref = owner.partition(":")
-        if kind != "card" or not ref.isdigit():
-            return False
-        with self._lock:
-            return int(ref) in self._store.paused([int(ref)])
+            found = self._store.known(numbers.values())
+        return {o: Known(*found[n]) for o, n in numbers.items() if n in found}
 
     def held(self, board: str) -> int:
         """How many cards the board has, archived ones too: what goes with it when it is deleted."""
@@ -783,22 +825,17 @@ class Cards:
             kept += self._worksite.clear(str(i))
         return len(ids), kept
 
-    def serve(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
-        """The server of the artifact `type` launched on the card's worksite (ADR 0097), the Director's alone: the command its board
-        declares (`run`, in its `cwd` of the repository's work folder) at a port the OS gives, on 127.0.0.1. Refused on a card that is
-        archived, on no board, or whose `type` is no server of its type; `NOT_DEPOSITED` until the agent has deposited it; not found without
-        a worksite or a folder (`SERVER_CWD`). One that is `starting` or `up` is given back, never a second. The module Chantier is
-        called with the lock released."""
-        self._director(caller, "lancer un serveur")
-        c, a, deposited = self._server_of(key, type)
-        if deposited is None:
-            raise refused(
-                "NOT_DEPOSITED",
-                f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur",
-            )
-        return self._server_view(
-            a, deposited, self._worksite.serve(str(c.id), a.id, a.run, self._at(c, a), within=a.ready or None), self._drift(c, a, deposited)
-        )
+    def _work_folder(self, c: CardEntry, a: ArtifactTypeView) -> tuple[str, Path | None]:
+        """The home of card `c`'s worksite (empty: it has none) and, in it, the work folder of the repository of artifact type `a`, the
+        tree's root (None: no worksite, or a repository the board declares no more). The one place a type's work folder is looked up.
+        Called with the lock released."""
+        ids = [r.id for r in self._boards.repositories(c.board)]
+        place = self._worksite.open(str(c.id), ids)
+        if place is None:
+            return "", None
+        if a.repository and a.repository not in ids:
+            return place.home, None
+        return place.home, Path(place.works[ids.index(a.repository) if a.repository else 0])
 
     def _at(self, c: CardEntry, a: ArtifactTypeView) -> str:
         """Where a server of type `a` runs, relative to the card's folder: its repository's work folder (`work` for one with no id) and its
@@ -815,148 +852,15 @@ class Cards:
         """Where the command of artifact type `a` runs on card `c`: the home of its worksite, the work folder of the type's repository (the
         tree's root) and its `cwd` in it. Not found: `WORKSITE` with no worksite, `code` when the repository is gone from the board or the
         folder is not there (a server's `SERVER_CWD`, a recipe's `RECIPE_CWD`). Called with the lock released."""
-        ids = [r.id for r in self._boards.repositories(c.board)]
-        place = self._worksite.open(str(c.id), ids)
-        if place is None:
+        home, work = self._work_folder(c, a)
+        if not home:
             raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, rien n'y tourne")
-        if a.repository and a.repository not in ids:
+        if work is None:
             raise not_found(code, f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
-        work = Path(place.works[ids.index(a.repository) if a.repository else 0])
         folder = work / a.cwd if a.cwd else work
         if not folder.is_dir():
             raise not_found(code, f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
-        return place.home, work, folder
-
-    def server(self, key: str, type: str) -> ServerView:
-        """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition
-        (up, failed, lost) is written as it is read; `off` when it was never launched. Reads the disk and the port: never with the lock."""
-        c, a, deposited = self._server_of(key, type, live=False)
-        return self._server_view(a, deposited, self._worksite.server(str(c.id), a.id), self._drift(c, a, deposited))
-
-    def stop_server(self, key: str, type: str, caller: Caller = DIRECTOR) -> ServerView:
-        """The server of the artifact `type` told to end (the group, then killed after a grace), the Director's alone: `off`, `manual`.
-        A server that is not running stays as it is."""
-        self._director(caller, "arrêter un serveur")
-        c, a, deposited = self._server_of(key, type, live=False)
-        found = self._worksite.stop(str(c.id), a.id)
-        return self._server_view(a, deposited, next((s for s in found if s.name == a.id), Server(a.id)), self._drift(c, a, deposited))
-
-    def servers(self) -> ServersView:
-        """The servers that live in the instance, the oldest first, each with its card's number and title and its type's label: what
-        the ceiling counts and what a refusal `SERVERS` is read against. Reads the disk and the ports: never with the lock."""
-        return self._named_servers(self._worksite.servers())
-
-    def halt(self) -> ServersView:
-        """Every server of the instance told to end, `stop` (the gateway going down: `debussy stop`, a restart, an update); the servers
-        that were stopped, as they are. What a gateway that fell leaves is the pass's."""
-        live = {(key, s.name) for key, s in self._worksite.servers()}
-        stopped = [(k, s) for k in dict.fromkeys(k for k, _ in live) for s in self._worksite.stop(k, why="stop") if (k, s.name) in live]
-        return self._named_servers(stopped)
-
-    def _named_servers(self, found: builtins.list[tuple[str, Server]]) -> ServersView:
-        """Servers of the Chantier with the card each serves, read under the lock (a card gone, a type no longer declared, is named by
-        what is left: the number, the type's id)."""
-        out = []
-        for key, s in found:
-            with self._lock:
-                c = self._store.card(d.key(key))
-                label = s.name
-                if c is not None and c.board:
-                    with suppress(DomainError):
-                        label = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), s.name).label
-            out.append(
-                LiveServer(
-                    card=int(key),
-                    title=c.title if c else "",
-                    type=s.name,
-                    label=label,
-                    state=s.state,
-                    port=s.port,
-                    started_at=s.started_at,
-                    until=s.until,
-                    why=s.why,
-                )
-            )
-        return ServersView(servers=out)
-
-    def _server_of(self, key: str, type: str, live: bool = True) -> tuple[CardEntry, ArtifactTypeView, Artifact | None]:
-        """The card, its artifact type `type` (of the form `server`), and the last deposit of it (None: none), read under the lock."""
-        with self._lock:
-            c = self._live(key) if live else self._need(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de serveur (son board en déclare les types)")
-            a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
-            if a.form != "server":
-                raise invalid("SERVER", f"« {a.label} » n'est pas un serveur : le board le déclare de la forme {a.form}")
-            held = [x for _, x in sorted(self._held(c.id).items()) if x.deposit.type == a.id]
-        return c, a, held[-1] if held else None
-
-    def _drift(self, c: CardEntry, a: ArtifactTypeView, deposited: Artifact | None) -> DriftView | None:
-        """How far the card's worktree (the repository's work folder, its root, not the `cwd`) is from the commit deposited; None with no
-        deposit, no worksite or no worktree there. Read by the module Git: never with the lock."""
-        if deposited is None or not deposited.deposit.commit:
-            return None
-        ids = [r.id for r in self._boards.repositories(c.board)]
-        place = self._worksite.open(str(c.id), ids)
-        if place is None or (a.repository and a.repository not in ids):
-            return None
-        d = self._worksite.drift(Path(place.works[ids.index(a.repository) if a.repository else 0]), deposited.deposit.commit)
-        if d is None:
-            return None
-        return DriftView(gap=d.gap, ahead=d.ahead, modified=d.modified, deposited=deposited.deposit.commit[:7], head=d.head)
-
-    @staticmethod
-    def _server_view(a: ArtifactTypeView, deposited: Artifact | None, s: Server, drift: DriftView | None = None) -> ServerView:
-        d = deposited.deposit if deposited else None
-        return ServerView(
-            name=s.name,
-            state=s.state,
-            port=s.port,
-            started_at=s.started_at,
-            up_at=s.up_at,
-            until=s.until,
-            why=s.why,
-            code=s.code,
-            tail=list(s.tail),
-            commit=d.commit if d else "",
-            path=d.path if d else "",
-            run=list(a.run),
-            cwd=a.cwd,
-            within=s.within,
-            drift=drift,
-        )
-
-    def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
-        """The card put aside by the Director (ADR 0059), and the journal says why: no run starts for it and Card tells its handler
-        nothing until `resume` (what it is told is kept and told then, in one message); a run under way finishes, nothing is killed, and
-        Session, which knows no card, holds nothing back. It holds no place of its board, and is neither asked of the Director nor late.
-        The Director's alone; idempotent: a card already put aside keeps its first pause. Refused on an archived card."""
-        self._director(caller, "mettre une carte en pause")
-        why = reason.strip()
-        if len(why) > TEXT_MAX:
-            raise invalid("TEXT", f"une raison de pause : {TEXT_MAX} caractères au plus")
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if c.id not in self._store.paused([c.id]):
-                at = self._clock()
-                self._store.set_pause(c.id, at, why)
-                self._journals.write(Entry(d.owner(c.id), at, caller, "paused", why, state=c.state))
-            return self._view(c)
-
-    def resume(self, key: str, caller: Caller = DIRECTOR) -> CardView:
-        """The card back at work: its handler is told, in one message, what was said to it while it was put aside, and a card that
-        waited for a place takes its turn by its number, never the place it had. The Director's alone; idempotent. Refused on an
-        archived card."""
-        self._director(caller, "reprendre une carte")
-        held: builtins.list[str] = []
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if c.id in self._store.paused([c.id]):
-                held = self._store.clear_pause(c.id)
-                self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "resumed", "", state=c.state))
-        if text := d.resumed(c, held):
-            self._pass.tell_handler(c, text, caller)
-        return self._view(c)
+        return home, work, folder
 
     def relieve(self, key: str, why: str, caller: Caller = DIRECTOR) -> Told:
         """The card's handler relieved by the Director (ADR 0042, D5): a new one is born of its type's handler as its board
@@ -968,8 +872,8 @@ class Cards:
         one when a delegation ends): the Director stops it first."""
         self._director(caller, "relever le handler d'une carte")
         reason = why.strip()
-        if len(reason) > TEXT_MAX:
-            raise invalid("TEXT", f"une raison de relève : {TEXT_MAX} caractères au plus")
+        if len(reason) > d.LINE_MAX:
+            raise invalid("TEXT", f"une raison de relève : {d.LINE_MAX} caractères au plus")
         with self._lock:
             c = self._live(key)
             aside = c.id in self._store.paused([c.id])
@@ -1069,25 +973,7 @@ class Cards:
         self,
         key: str,
         type: str,
-        file: Path | None = None,
-        caller: Caller = DIRECTOR,
-        *,
-        url: str = "",
-        title: str = "",
-        interactive: bool = False,
-        commit: str = "",
-        path: str = "",
-    ) -> ArtifactView:
-        """One file, one link or one server, deposited: a version of its type (see `deposit_set`)."""
-        return self.deposit_set(
-            key, type, [file] if file else [], caller, url=url, title=title, interactive=interactive, commit=commit, path=path
-        )[0]
-
-    def deposit_set(
-        self,
-        key: str,
-        type: str,
-        files: Sequence[Path],
+        files: Sequence[Path] = (),
         caller: Caller = DIRECTOR,
         *,
         url: str = "",
@@ -1128,7 +1014,7 @@ class Cards:
         self, key: str, a: ArtifactTypeView, ready: Sequence[tuple[str, Any]], caller: Caller, made: Mapping[str, str] = {}
     ) -> builtins.list[ArtifactView]:
         """What a deposit prepared (`ready`) writes, in one transaction: a line of the journal and a row of the table each, or none. The one
-        write of a deposit, by hand (`deposit_set`) or by a recipe (`produce`, whose `made` the lines carry)."""
+        write of a deposit, by hand (`deposit`) or by a recipe (`produce`, whose `made` the lines carry)."""
         added = []
         with self._lock, self._store.transaction():
             c = self._live(key)
@@ -1220,118 +1106,6 @@ class Cards:
             )
         return a.interactive == "always" or flag
 
-    def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
-        """Comments on artifacts deposited on the card, written in the journal, a line each, all or none, then told to its handler
-        in one message that sums them up, unless it commented itself. On a capture (`line` 0): a text, a mark `mark` (`conform` or `adjust`), or both
-        (the Director alone marks; the last mark of a key and config holds for the capture's commit, and a batch holds one at most for each). `line` 0 on any other artifact but a questionnaire (a link, an image, a prototype, a dag, a file): a text on the artifact as a whole, no mark. On a line of the text of a file (`line` from 1, `end_line` the last of a range: its form
-        `file`, its text as `source` numbers it, read with the lock released): a text, and the first line's text is kept with it. A batch is `COMMENT_MAX` at most. A comment moves nothing."""
-        self._own(key, caller)
-        batch = [req] if isinstance(req, Comment) else list(req)
-        if not batch:
-            raise invalid("COMMENT", "un envoi de retours en porte au moins un")
-        if len(batch) > d.COMMENT_MAX:
-            raise invalid("COMMENT", f"un envoi de retours : {d.COMMENT_MAX} commentaires au plus, pas {len(batch)}")
-        for r in batch:
-            if len(r.text.strip()) > d.TEXT_MAX:
-                raise invalid("TEXT", f"un commentaire : {d.TEXT_MAX} caractères au plus")
-            if not r.text.strip() and not r.mark:
-                raise invalid("COMMENT", "un retour porte un texte, une appréciation, ou les deux")
-            if r.mark and not is_director(caller):
-                raise refused("NOT_YOURS", "seul le Directeur donne une appréciation sur une clé et sa config")
-            if r.mark and r.line:
-                raise invalid("COMMENT", "on n'apprécie pas une ligne : une appréciation porte sur une capture")
-            if r.zone and (r.mark or r.line or r.end_line or r.box or not r.text.strip()):
-                raise invalid("COMMENT", "le commentaire d'une zone est un texte : ni appréciation, ni ligne, ni boîte")
-            if r.box and (r.mark or r.line or r.end_line or not r.text.strip()):
-                raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni appréciation, ni ligne")
-            if (r.end_line is not None and r.end_line < r.line) or (r.end_line is not None and not r.line):
-                raise invalid("COMMENT_LINE", "une plage va d'une ligne de départ (à partir de 1) à une ligne de fin qui ne la précède pas")
-        marked = [r.artifact for r in batch if r.mark]
-        if len(marked) != len(set(marked)):  # the capture of one place is one key and config at one commit
-            raise invalid("COMMENT", "un envoi porte une appréciation au plus pour une même capture")
-        sources = {r.artifact: self._source(key, r.artifact) for r in batch if r.line}  # read with the lock released
-        with self._lock, self._store.transaction(), self._keeping() as keep:
-            c = self._live(key)
-            said: list[str] = []
-            spoken: list[str] = []  # each of `said`, then where its files are
-            entries = []
-            held = self._held(c.id)
-            boxed = 0
-            adjusted = False
-            for r in batch:
-                a = held.get(r.artifact)
-                text = r.text.strip()
-                names = keep(c.id, r.files)
-                if r.box:
-                    node = next((n for n in a.deposit.nodes if n.id == r.box), None) if a else None
-                    if node is None:
-                        raise invalid("COMMENT_BOX", f"carte {c.id} : pas de boîte {r.box!r} dans l'artefact {r.artifact} (un DAG)")
-                    said.append(f"Commentaire, boîte `{node.id}` « {node.label} » : {text}")
-                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, box=node.id, files=names))
-                    spoken.append(self._with_paths(c, said[-1], names))
-                    boxed += 1
-                    continue
-                if r.line:
-                    lines = sources[r.artifact]
-                    end = r.end_line or r.line
-                    if end > len(lines):
-                        raise invalid(
-                            "COMMENT_LINE", f"carte {c.id} : l'artefact {r.artifact} n'a pas de ligne {end} ({len(lines)} lignes)"
-                        )
-                    anchor = lines[r.line - 1][: d.TEXT_MAX]
-                    name = a.name if a else ""
-                    said.append(j.line_said(name, r.line, anchor, text, end))
-                    entries.append(
-                        j.commented(
-                            c.id, self._clock(), caller, text, r.artifact, None, c.state, r.line, anchor, files=names, end=end, name=name
-                        )
-                    )
-                    spoken.append(self._with_paths(c, said[-1], names))
-                    continue
-                if a is None:
-                    raise not_found("CAPTURE", f"carte {c.id} : pas d'artefact à la ligne {r.artifact}")
-                x = a.deposit.shot
-                if r.zone and x is None:
-                    raise invalid(
-                        "COMMENT_FORM", f"carte {c.id} : l'artefact {r.artifact} n'est pas une capture, il n'a pas de zone à commenter"
-                    )
-                if x is None:  # line 0 on anything but a capture: the artifact as a whole, a text and no verdict
-                    if r.mark:
-                        raise invalid("COMMENT", "une appréciation porte sur une capture : on n'apprécie pas un autre artefact")
-                    if self._form(c, a.deposit.type) == "questionnaire":
-                        raise invalid(
-                            "COMMENT_FORM",
-                            f"carte {c.id} : l'artefact {r.artifact} est un questionnaire : on y répond, on ne le commente pas",
-                        )
-                    name = a.name
-                    said.append(j.whole_said(name, a.deposit.url, text))
-                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, files=names, name=name))
-                    spoken.append(self._with_paths(c, said[-1], names))
-                    continue
-                if r.zone:  # a place on a capture: side and commit read from the capture, its path told beside the place
-                    where = (x.key, x.config, a.deposit.commit, x.side, r.zone, text)
-                    said.append(j.zone_said(*where))
-                    line = j.zone_said(*where, quote=False)
-                    entries.append(
-                        j.commented(c.id, self._clock(), caller, text, r.artifact, None, c.state, files=names, zone=r.zone, said=line)
-                    )
-                    shot_path = self._artifacts.path(f"card:{c.id}", a)
-                    spoken.append(self._with_paths(c, f"{said[-1]}\n  capture : {shot_path}", names))
-                    continue
-                said.append(j.mark_said(x.key, x.config, a.deposit.commit, r.mark, x.expect, text))
-                adjusted = adjusted or r.mark == "adjust"
-                entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, r.mark, c.state, files=names))
-                spoken.append(self._with_paths(c, said[-1], names))
-            for e in entries:
-                self._journals.write(e)
-        body = "Retour :\n" + "\n".join(f"- {t}" for t in spoken)
-        if adjusted:
-            body += "\n\n" + j.ADJUST_NOTE
-        if boxed == len(said):  # boxes only: each line already says whose it is and where
-            body = "\n".join(spoken)
-        told, why = self._pass.tell_handler(c, body, caller)
-        return Commented(text="\n".join(said), count=len(said), told=told, why=why)
-
     def source(self, key: str, n: str) -> ArtifactSource:
         """The text of the file of the artifact at line `n` of the card's journal, line by line (what a comment's `line` counts), read
         with the lock released. Only a file of the form `file` has one, and only a text."""
@@ -1351,74 +1125,6 @@ class Cards:
             return j.source_lines(Path(f.path).read_text(encoding="utf-8"))
         except UnicodeDecodeError:
             raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas du texte") from None
-
-    def review(self, key: str, req: ReviewComment | Sequence[ReviewComment], caller: Caller = DIRECTOR) -> Reviewed:
-        """Comments on lines of the card's diff (ADR 0053), a line of the journal each (the core's kind `comment`), all or none, then told to
-        its handler in one message grouped by file, unless it reviewed itself. Each file and line must be in the diff of the card's
-        branch as read now (`git`, with the lock released); a review moves nothing: no gate, no change of the card's activity."""
-        self._own(key, caller)
-        batch = [req] if isinstance(req, ReviewComment) else list(req)
-        if not batch:
-            raise invalid("REVIEW", "un lot de revue porte au moins un commentaire")
-        if len(batch) > d.REVIEW_MAX:
-            raise invalid("REVIEW", f"un lot de revue : {d.REVIEW_MAX} commentaires au plus, pas {len(batch)}")
-        with self._lock:
-            c = self._live(key)
-            journal, held = self._journal(c.id)
-        wants, changes = self._branch(c, journal, held)
-        branch, files, commit = changes.branch, changes.files, changes.commit
-        if not branch:
-            raise invalid("DIFF_FILE", f"carte {c.id} : {self._nothing(wants, changes) or 'pas de branche'}, rien à relire")
-        found = []  # each comment with its place in the diff, and where it stands in the batch
-        for n, x in enumerate(batch, 1):
-            text = x.text.strip()
-            if not text or len(text) > d.TEXT_MAX:
-                raise invalid("TEXT", f"commentaire {n} : un texte de 1 à {d.TEXT_MAX} caractères")
-            if x.path not in {f.path for f in files}:
-                lacking = f" ({gap})" if (gap := self._nothing(wants, changes)) else ""
-                raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}{lacking}")
-            end = x.end_line or x.line
-            if (at := locate(files, x.path, x.side, x.line, end)) is None:
-                what = f"de ligne {x.line}" if end == x.line else f"les lignes {x.line} à {end}"
-                raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas {what} ({x.side}) dans le diff de la branche")
-            found.append((at, j.Spot(x.path, x.line, x.side, j.anchor(r.text for r in at[1]), commit, end), text, x.files))
-        spoken: list[tuple[tuple[int, int], j.Spot, str]] = []  # each comment with its files' paths, in the diff's order
-        with self._lock, self._store.transaction(), self._keeping() as keep:
-            c = self._live(key)
-            for at, spot, text, sent in found:
-                names = keep(c.id, sent)
-                self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state, names))
-                spoken.append((at[0], spot, self._with_paths(c, text, names)))
-        spoken.sort(key=lambda f: f[0])  # by place, the diff's order
-        message = j.review_message(branch, commit, [(spot, text) for _, spot, text in spoken])
-        told, why = self._pass.tell_handler(c, message, caller)
-        return Reviewed(count=len(found), told=told, why=why)
-
-    def branch(self, key: str, req: Branch, caller: Caller = DIRECTOR) -> Branched:
-        """The card declares the head and the base its diff is read on in one repository (ADR 0099): a line `branch` of its journal, the
-        last of a repository winning whole (no base: the default one). Names are exact branch names, checked as names only; a head that is
-        not pushed yet is no refusal. The answer says how the repository is read now, git asked with the lock released."""
-        self._own(key, caller)
-        head = d.checked_ref(req.head)
-        base = d.checked_ref(req.base) if req.base.strip() else ""
-        if base == head:
-            raise invalid("BRANCH", "la base et la tête sont la même branche : il n'y aurait rien à comparer")
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sans board, elle n'a pas de dépôt")
-            repositories = self._boards.repositories(c.board)
-            ids = [r.id for r in repositories]
-            repo = req.repository.strip() or next((r.id for r in repositories if r.default), "")
-            if repo not in ids:
-                raise invalid(
-                    "REPOSITORY", f"carte {c.id} : pas de dépôt {repo!r} sur son board ; ses dépôts : {', '.join(ids) or 'aucun'}"
-                )
-            e = self._journals.write(j.branch_declared(c.id, self._clock(), caller, repo, head, base, c.state))
-            journal, held = self._journal(c.id)
-        wants, changes = self._branch(c, journal, held, only=repo)
-        line = j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
-        return Branched(line=line, source=bs.said(wants[0], changes.reads[0], changes.copied[0]))
 
     def _branch(
         self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], only: str | None = None
@@ -1480,48 +1186,78 @@ class Cards:
             links.append(LinkState(id=n, kind=kind, state=p.state if p else "", title=p.title if p else ""))
         return CardLinks(links=links)
 
-    def decide(self, key: str, req: Decide, caller: Caller = DIRECTOR) -> Decided:
-        """A decision the Director takes on the card, if its board's rules allow it, written in the journal; then told to its
-        handler. A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes it, and a
-        refused message leaves the decision taken. It is taken on a reading (`req.seen`): a line that changed its gate since (`journal.GATE`)
-        refuses it, STALE, before the board is asked (ADR 0102)."""
+    def write[R](self, key: str, lines: Writes[R], caller: Caller = DIRECTOR) -> R:
+        """A line written to the card's journal, each kind a type of its own (`lines.py`: `Write`, `Decide`, `Ask`, `Progress`,
+        `Branch`, and `Comment`, `ReviewComment`, `Answer`, one or a send of several) and every kind the same way: who may write it
+        (`lines.permitted`: the Director's kinds refused first), the caller's own card (`_own`), the line as it is kept
+        (`lines.checked`), what its kind reads first, the lock released (`_kinds`); in ONE transaction the card read, not archived,
+        the kind's own rule (`_written`, `_decided`, `_demanded`, `_progressed`, `_branched`, `_commented`, `_reviewed`, `_replied`:
+        it refuses, or writes through the pen, which keeps its files too) all or none; then, the lock released, what
+        follows, ONE message to whom the line is for (its handler, or whom it answers; a kind that says nothing tells no one), and the
+        kind's own answer, with what the telling came to."""
+        ln.permitted(lines, caller)
         self._own(key, caller)
-        if not is_director(caller):
-            raise refused("DIRECTOR_ONLY", "une décision est prise par le Directeur seul : une session la demande")
+        line = ln.checked(ln.sent(lines), caller)
+        first, rule = self._kinds[type(line)]
+        read = first(key, line) if first is not None else None
         try:
-            return self._decided(key, req, caller)
+            with self._lock, self._store.transaction(), self._keeping() as keep:
+                c = self._live(key)
+                penned = rule(c, line, caller, _Pen(self._journals.write, partial(keep, c.id)), read)
         except _Passed as late:  # raised with the lock released: the names of the sessions are read apart
-            raise self._stale(late.line, req.seen) from None
+            raise self._stale(late.line, late.seen) from None
+        if penned.then is not None:
+            penned.then()
+        told, why = self._pass.tell_asker(c, penned.route or d.Route(), penned.said, caller) if penned.said else ("", "")
+        return cast(R, penned.view(told, why))
 
-    def _decided(self, key: str, req: Decide, caller: Caller) -> Decided:
-        """`decide`'s transaction and the telling that follows it."""
-        with self._lock, self._store.transaction(), self._keeping() as keep:
-            c = self._live(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
-            journal, held = self._journal(c.id)
-            if req.seen > max((e.id or 0 for e in journal), default=0):
-                raise invalid(
-                    "SEEN", f"carte {c.id} : la ligne {req.seen} n'existe pas encore dans son journal : lis la carte avant de décider"
-                )
-            if j.gate(journal) > req.seen:
-                raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)))
-            facts = self._facts(c, journal, held)
-            ok = self._cycle_for(c.board).cards.allow(facts, req.decision, req.option, req.note)
-            note = req.note.strip()
-            choice = Choice(ok.decision, ok.option, note, ok.green)
-            names = keep(c.id, req.files)
-            e = self._journals.write(
-                j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, req.seen, names)
+    def _written(self, c: CardEntry, line: Write, caller: Caller, pen: _Pen, route: d.Route) -> _Penned:
+        """A line of a kind the card's type declares and lets this caller write (its board's rules, `allow_write`); the core's own
+        kinds have their types. Told to its handler, unless it wrote it itself, or it answers a line: then told to whom asked
+        (`route`, read first: `_asker`), the line keeping its decision (`for`)."""
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
+        cycles = self._cycle_for(c.board)
+        before = self._facts(c, *self._journal(c.id))
+        k = cycles.cards.allow_write(before, line.kind, caller.kind, line.to)
+        names = pen.keep(line.files)
+        kept = {"for": route.key} if route.key else {}
+        e = pen.put(j.written(c.id, self._clock(), caller, k.id, line.text, line.to, c.state, kept, names))
+        after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
+        body = d.line_told(k.label, line.to, line.text) + (f"\n{after}" if after else "")
+        return _Penned(
+            lambda told, why: Written(entry=self._line(c, e, caller, {c.board: cycles}), told=told, why=why),
+            self._with_paths(c, body, names),
+            route,
+        )
+
+    def _decided(self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """A decision the Director takes on the card, if its board's rules allow it, and the demand asked with it, written after it.
+        A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes its handler, and a
+        refused message leaves the decision taken. Any decision ends the card's servers: starting one again costs nothing. It is
+        taken on a reading (`line.seen`): a line that changed its gate since (`journal.GATE`) refuses it, STALE, before the board is
+        asked (ADR 0102); the refusal is made of `_Passed`, which `write` turns into it once the lock is released."""
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
+        journal, held = self._journal(c.id)
+        if line.seen > max((e.id or 0 for e in journal), default=0):
+            raise invalid(
+                "SEEN", f"carte {c.id} : la ligne {line.seen} n'existe pas encore dans son journal : lis la carte avant de décider"
             )
-            asked = self._ask(c, req.ask, caller) if req.ask is not None else None
-        self._worksite.stop(str(c.id), why="verdict")  # any decision ends the card's servers: starting one again costs nothing
+        if j.gate(journal) > line.seen:
+            raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)), line.seen)
+        ok = self._cycle_for(c.board).cards.allow(self._facts(c, journal, held), line.decision, line.option, line.note)
+        note = line.note.strip()
+        names = pen.keep(line.files)
+        choice = Choice(ok.decision, ok.option, note, ok.green)
+        e = pen.put(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, line.seen, names))
+        asked = self._ask(c, line.ask, caller, pen.put) if line.ask is not None else None
         taken = j.taken(e, self._names([caller]))
-        text = f"Décision, {taken.text}" + (" (verte)" if ok.green else "") + "."
-        text += f"\nNote : {note}" if note else ""
-        text += f"\nDemande, {asked.text}." if asked else ""
-        told, why = self._pass.tell_handler(c, self._with_paths(c, text, names), caller)
-        return Decided(taken=taken, told=told, why=why)
+        return _Penned(
+            lambda told, why: Decided(taken=taken, told=told, why=why),
+            self._with_paths(c, ln.decision_told(taken.text, ok.green, note, asked.text if asked else ""), names),
+            then=lambda: self._worksite.stop(str(c.id), why="verdict"),
+        )
 
     def _stale(self, line: Entry, seen: int) -> DomainError:
         """The refusal of a decision taken on a reading that `line` outdates: who wrote it, what, and the places (the CLI prints it)."""
@@ -1529,57 +1265,143 @@ class Cards:
         what = f"a décidé « {line.text} »" if line.kind == "decision" else f"a écrit « {line.text} » ({line.kind})"
         return refused("STALE", f"{who} {what} (ligne {line.id}) depuis votre lecture (ligne {seen}) : relisez la carte")
 
-    def demand(self, key: str, req: Ask, caller: Caller = DIRECTOR) -> Written:
+    def _demanded(self, c: CardEntry, line: Ask, caller: Caller, pen: _Pen, _: None) -> _Penned:
         """What the Director asks for a step ahead of the card (the next one by default): artifacts of its type, each required or
-        optional, written in the journal as a line of the core's kind `demand` (the Director alone, and refused by its board when the step
-        or a type is not one it serves). The board then keeps the card out of the step until the required ones are deposited after the
-        demand. Told to its handler."""
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            e = self._ask(c, req, caller)
-            words = self._words([c])
-        told, why = self._pass.tell_handler(c, f"Demande, {e.text}.", caller)
-        return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
+        optional, a line of the core's kind `demand` (refused by its board when the step or a type is not one it serves). The board
+        then keeps the card out of the step until the required ones are deposited after the demand. Told to its handler."""
+        e = self._ask(c, line, caller, pen.put)
+        return _Penned(lambda told, why: Written(entry=self._line(c, e, caller), told=told, why=why), ln.demand_told(e.text))
 
-    def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:
-        """A demand written to the card's journal, in the caller's transaction: the Director's only, on a card of a board, judged by the
-        board's rules on the card's facts (the step, the types)."""
-        if not is_director(caller):
-            raise refused("DIRECTOR_ONLY", "une demande d'artefacts se pose par le Directeur seul")
+    def _ask(self, c: CardEntry, req: Ask, caller: Caller, put: Callable[[Entry], Entry]) -> Entry:
+        """A demand written to the card's journal (`put`), in the caller's transaction: the Director's only, on a card of a board,
+        judged by the board's rules on the card's facts (the step, the types)."""
+        ln.permitted(req, caller)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de demande (son board en déclare les types d'artefact)")
         cycle = self._cycle_for(c.board).cards
         facts = self._facts(c, *self._journal(c.id))
         step = cycle.demand(facts, req.to.strip(), req.required, req.optional)
         labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
-        words = [f"« {labels[a]} » (obligatoire)" for a in step.required] + [f"« {labels[a]} » (facultatif)" for a in step.optional]
-        text = "\n".join([f"pour « {step.label} » : {', '.join(words)}", *step.briefs])
-        return self._journals.write(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
+        text = ln.demand_text(step.label, step.required, step.optional, labels, step.briefs)
+        return put(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
 
-    def write(self, key: str, req: Write, caller: Caller = DIRECTOR) -> Written:
-        """A line written to the card's journal, of a kind its type declares and lets this caller write (its board's rules,
-        `allow_write`); the core's own kinds are its verbs'. Told to its handler, unless it wrote it itself (as a decision), or it
-        answers a line: then told to whom asked (`_asker`), the line keeping its decision (`for`)."""
-        self._own(key, caller)
-        text = req.text.strip()
-        if not text or len(text) > TEXT_MAX:
-            raise invalid("TEXT", f"une ligne de journal : un texte de 1 à {TEXT_MAX} caractères")
-        route = self._asker(key, req.to)
-        with self._lock, self._store.transaction(), self._keeping() as keep:
+    def _progressed(self, c: CardEntry, line: Progress, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """Where the card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with
+        its activity. Told to no one."""
+        e = pen.put(Entry(d.owner(c.id), self._clock(), caller, "progress", line.text, state=c.state))
+        return _Penned(lambda told, why: self._line(c, e, caller))
+
+    def _branched(self, c: CardEntry, line: Branch, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """The card declares the head and the base its diff is read on in one repository (ADR 0103): a line `branch` of its journal,
+        the last of a repository winning whole (no base: the default one). Names are exact branch names, checked as names only; a
+        head that is not pushed yet is no refusal. Told to no one; the answer says how the repository is read now, git asked with
+        the lock released."""
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sans board, elle n'a pas de dépôt")
+        repositories = self._boards.repositories(c.board)
+        ids = [r.id for r in repositories]
+        repo = line.repository or next((r.id for r in repositories if r.default), "")
+        if repo not in ids:
+            raise invalid("REPOSITORY", f"carte {c.id} : pas de dépôt {repo!r} sur son board ; ses dépôts : {', '.join(ids) or 'aucun'}")
+        e = pen.put(j.branch_declared(c.id, self._clock(), caller, repo, line.head, line.base, c.state))
+        journal, held = self._journal(c.id)
+
+        def read(told: str, why: str) -> Branched:
+            wants, changes = self._branch(c, journal, held, only=repo)
+            return Branched(line=self._line(c, e, caller), source=bs.said(wants[0], changes.reads[0], changes.copied[0]))
+
+        return _Penned(read)
+
+    def _commented(self, c: CardEntry, line: Comments, caller: Caller, pen: _Pen, sources: Mapping[int, Sequence[str]]) -> _Penned:
+        """Comments on artifacts deposited on the card, a line each, all or none, told to its handler in one message that sums them
+        up, unless it commented itself. What each is made on, and what it may be there, is `lines.remark`'s: a capture (a text, the
+        Director's mark, or both; the last mark of a key and config holds for the capture's commit), a zone of one, any other
+        artifact but a questionnaire as a whole, a line or a range of a file's text (`sources`: its lines, read first with the lock
+        released, as `source` numbers them; the first line's text is kept), a box of a dag. A comment moves nothing."""
+        held = self._held(c.id)
+        made: list[ln.Remark] = []
+        spoken: list[str] = []  # what each says, then where its files are
+        for r in line.comments:
+            a = held.get(r.artifact)
+            names = pen.keep(r.files)
+            stamp = ln.Stamp(c.id, self._clock(), caller, c.state)
+            made.append(ln.remark(stamp, r, a, sources.get(r.artifact, ()), partial(self._form, c), names))
+            said = made[-1].said
+            if a is not None and made[-1].on == "zone":  # the capture's path told beside the place
+                said += f"\n  capture : {self._artifacts.path(f'card:{c.id}', a)}"
+            spoken.append(self._with_paths(c, said, names))
+        for m in made:
+            pen.put(m.entry)
+        body = ln.comments_told(spoken, all(m.on == "box" for m in made), any(r.mark == "adjust" for r in line.comments))
+        text = "\n".join(m.said for m in made)
+        return _Penned(lambda told, why: Commented(text=text, count=len(made), told=told, why=why), body)
+
+    def _diff_of(self, key: str, line: Review) -> tuple[str, str, builtins.list[ln.Spotted]]:
+        """What a review reads first, the lock released: the diff of the card's branch as git says it now (its branch, its last
+        commit), and each comment at its place in it (`lines.spotted`), or refused."""
+        with self._lock:
             c = self._live(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
-            cycles = self._cycle_for(c.board)
-            before = self._facts(c, *self._journal(c.id))
-            k = cycles.cards.allow_write(before, req.kind, caller.kind, req.to)
-            names = keep(c.id, req.files)
-            kept = {"for": route.key} if route.key else {}
-            e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, kept, names))
-            after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
-        body = d.line_told(k.label, req.to, text) + (f"\n{after}" if after else "")
-        told, why = self._pass.tell_asker(c, route, self._with_paths(c, body, names), caller)
-        words = self._words([c], {c.board: cycles})
-        return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
+            journal, held = self._journal(c.id)
+        wants, changes = self._branch(c, journal, held)
+        gap = self._nothing(wants, changes)
+        return changes.branch, changes.commit, ln.spotted(c.id, line.comments, changes.branch, changes.files, changes.commit, gap)
+
+    def _reviewed(self, c: CardEntry, line: Review, caller: Caller, pen: _Pen, read: tuple[str, str, Sequence[ln.Spotted]]) -> _Penned:
+        """Comments on lines of the card's diff (ADR 0053), a line of the journal each (the core's kind `comment`), all or none,
+        told to its handler in one message grouped by file, unless it reviewed itself. Each file and line is in the diff of the
+        card's branch as read first (`_diff_of`); a review moves nothing: no gate, no change of the card's activity."""
+        branch, commit, found = read
+        spoken = []  # each comment with its files' paths, at its place in the diff
+        for f in found:
+            names = pen.keep(f.files)
+            pen.put(j.diff_commented(c.id, self._clock(), caller, f.text, f.spot, c.state, names))
+            spoken.append((f.place, f.spot, self._with_paths(c, f.text, names)))
+        spoken.sort(key=lambda x: x[0])  # by place, the diff's order
+        message = j.review_message(branch, commit, [(spot, text) for _, spot, text in spoken])
+        return _Penned(lambda told, why: Reviewed(count=len(found), told=told, why=why), message)
+
+    def _replied(self, c: CardEntry, line: Answers, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
+        answer, valid for any question), a line each, all or none, told to its handler in one message, unless it answered itself.
+        A closing word (not blank) is written after them, a line of its own, and ends that message; the send's files are kept by
+        the card and carried by the closing line, which a send with files writes even with no word (ADR 0080). The last answer to
+        a question counts; an answer moves nothing."""
+        batch = line.answers
+        journal, held = self._journal(c.id)
+        sent = None
+        if any((x := held.get(a.artifact)) and x.deposit.nodes for a in batch):  # a box of a dag: the whole box, one, the Director's
+            sent = boxes.sendable(
+                held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], is_director(caller)
+            )
+            batch = [a.model_copy(update={"artifact": sent.place}) for a in batch]  # written on the version now current
+        chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
+        for a in batch:  # the send's own answers say which questions are asked
+            chosen[a.artifact][a.question] = a.option
+        said: builtins.list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
+        entries = []
+        for a in batch:
+            said.append(ln.answered(c.id, a, chosen[a.artifact], held))
+            reply = Reply(a.artifact, a.question, a.option, a.note.strip())
+            entries.append(j.answer(c.id, self._clock(), caller, said[-1][0], reply, c.state))
+        word = line.closing.strip()
+        names = pen.keep(line.files)
+        if word or names:
+            entries.append(j.closing(c.id, self._clock(), caller, word, c.state, names))
+        for e in entries:
+            pen.put(e)
+        due = self._after_answers(c)
+        box = ""
+        if sent:
+            box = boxes.message(sent, said, word, j.box_states(journal, held, sent.type), j.box_states(*self._journal(c.id), sent.type))
+        text = "\n".join(t for t, _ in said)
+        return _Penned(
+            lambda told, why: Answered(text=text, count=len(said), told=told, why=why),
+            self._with_paths(c, ln.answers_told(said, word, due, box), names),
+        )
+
+    def _line(self, c: CardEntry, e: Entry, caller: Caller, known: Mapping[str, Cycles] | None = None) -> JournalLine:
+        """A line just written to the card's journal, as a person reads it (`journal.read`), in its board's words (`known`: read already)."""
+        return j.read([e], {c.id: c}, self._names([caller]), self._words([c], known))[0]
 
     def _asker(self, key: str, line: int) -> d.Route:
         """To whom the answer to the line `line` of the card's journal goes (`model.answer_route`); the handler for no line. Read before
@@ -1598,63 +1420,6 @@ class Cards:
         reach = {s.id for s in self._reach(c.id).sessions}
         return d.answer_route(author.ref, reach, (a.key, a.name, a.owner, a.thread), c.board)
 
-    def answer(
-        self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR, closing: str = "", files: Sequence[Attachment] = ()
-    ) -> Answered:
-        """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
-        answer, valid for any question), written in the journal, a line each, all or none, then told to its handler in one
-        message, unless it answered itself. A `closing` word (not blank) is written after them, a line of its own, and ends that message.
-        `files`: one list for the whole send, kept by the card and carried by the closing line, which a send with files writes even with no
-        word, told with the message (ADR 0080). The last answer to a question counts; an answer moves nothing."""
-        self._own(key, caller)
-        batch = [req] if isinstance(req, Answer) else list(req)
-        if not batch:
-            raise invalid("ANSWER", "un envoi de réponses en porte au moins une")
-        with self._lock, self._store.transaction(), self._keeping() as keep:
-            c = self._live(key)
-            said: list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
-            entries = []
-            journal, held = self._journal(c.id)
-            sent = None
-            if any((x := held.get(a.artifact)) and x.deposit.nodes for a in batch):  # a box of a dag: the whole box, one, the Director's
-                sent = boxes.sendable(
-                    held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], is_director(caller)
-                )
-                batch = [a.model_copy(update={"artifact": sent.place}) for a in batch]  # written on the version now current
-            chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
-            for a in batch:  # the batch's own answers say which questions are asked
-                chosen[a.artifact][a.question] = a.option
-            for a in batch:
-                text, note = self._answered(c, a, chosen[a.artifact], held)
-                said.append((text, note))
-                entries.append(
-                    j.answer(c.id, self._clock(), caller, text, Reply(a.artifact, a.question, a.option, a.note.strip()), c.state)
-                )
-            word = closing.strip()
-            names = keep(c.id, files)
-            if word or names:
-                entries.append(j.closing(c.id, self._clock(), caller, word, c.state, names))
-            for e in entries:
-                self._journals.write(e)
-            due = self._after_answers(c)
-            if sent:
-                after = j.box_states(*self._journal(c.id), sent.type)
-        texts = [t for t, _ in said]
-        if sent:
-            before = j.box_states(journal, held, sent.type)
-            body = boxes.message(sent, said, word, before, after)
-        elif len(said) == 1:
-            body = f"Réponse, {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
-        else:
-            lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
-            body = "Réponses :\n" + "\n".join(lines)
-        if due:
-            body += f"\n{due}"
-        if word and not sent:
-            body += f"\nMessage du Directeur : {word}"
-        told, why = self._pass.tell_handler(c, self._with_paths(c, body, names), caller)
-        return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
-
     def _after_answers(self, c: CardEntry) -> str:
         """What the card's decisions will be taken on, read after an answer was written (the lock held): for each decision it is due
         whose pieces are all deposited, hence before the answers, the line that says they will be taken on those pieces deposited after
@@ -1671,26 +1436,6 @@ class Cards:
                 what = pieces[0] if len(pieces) == 1 else f"{', '.join(pieces[:-1])} et {pieces[-1]}"
                 lines.append(f"Le « {x.label} » se prendra sur {what} déposé{'s' if len(pieces) > 1 else ''} après ces réponses.")
         return "\n".join(lines)
-
-    def _answered(self, c: CardEntry, req: Answer, chosen: dict[str, str], held: Mapping[int, Artifact]) -> tuple[str, str]:
-        """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty).
-        A question whose condition is not met, given the answers `chosen` (the batch's with the earlier ones), is refused."""
-        note = req.note.strip()
-        questions = x.deposit.every_question if (x := held.get(req.artifact)) else ()
-        if not questions:
-            raise not_found("QUESTIONNAIRE", f"carte {c.id} : pas de questionnaire à la ligne {req.artifact}")
-        q = next((x for x in questions if x.id == req.question), None)
-        if q is None:
-            raise invalid("QUESTION", f"le questionnaire n'a pas de question {req.question!r} : {', '.join(x.id for x in questions)}")
-        if q.id not in {x.id for x in applicable(questions, chosen)}:
-            parent, option = q.after or ("", "")
-            raise invalid("QUESTION", f"la question « {q.text} » n'est posée que si « {parent} » a pour réponse {option!r}")
-        label = q.option(req.option) if req.option else ""
-        if label is None:
-            raise invalid("OPTION", f"la question « {q.text} » n'a pas d'option {req.option!r} : {', '.join(o for o, _ in q.options)}")
-        if not label and not note:
-            raise invalid("ANSWER", "une réponse choisit une option, écrit une note, ou les deux")
-        return f"{q.text} : {label or note}", note if label else ""
 
     def attachment(self, key: str, name: str) -> Path:
         """Where a file the card carries is, for the gateway to serve (its brief's, or one of its journal's lines'); not found for any
@@ -1804,16 +1549,6 @@ class Cards:
             c = self._need(key)
         o = self._pass.handler(c.id)
         return self._tell(key, d.relaunched(c) if o is not None and o.current is not None else "", caller)
-
-    def progress(self, key: str, text: str, caller: Caller = DIRECTOR) -> JournalLine:
-        """Where the card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with its
-        activity. Refused on an archived card."""
-        self._own(key, caller)
-        said = d.checked_progress(text)
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            e = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "progress", said, state=c.state))
-        return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
 
     def measure(
         self,
@@ -2469,7 +2204,7 @@ class Cards:
         jobs = self._jobs(known)  # the queue, read with the lock released
         agent_names = self._agents.agent_names({s.role for o in owners for s in [*owned[o], *delegated[o]] if s.role})  # once
         costs = self._costs(cards, {c.id: self._own_cost(owned[d.owner(c.id)], delegated[d.owner(c.id)]) for c in cards})
-        turns, lines, turn, paused = self._line(board, cycles, cards, [*line.values()], reach, aside, whole)
+        turns, lines, turn, paused = self._queues(board, cycles, cards, [*line.values()], reach, aside, whole)
         spoke = self._spoke(cards, facts, rules) if rules.cards.watched else {}
         now = self._clock()
         doing = {
@@ -2505,7 +2240,7 @@ class Cards:
         }
         return _ActivityRead(doing, facts, weighed, awaited, asked, spoke, lines if whole else None, turns if whole else None)
 
-    def _line(
+    def _queues(
         self,
         board: str,
         cycles: Cycles | None,
@@ -2952,15 +2687,15 @@ class Cards:
     def relieve_steward(self, board: str, post: str, why: str, name: str = "", caller: Caller = DIRECTOR) -> Told:
         """A steward relieved by the Director (card 80, ADR 0042, D5): `post` (`watch`, `stage:<state>`), the task steward `name` (the first
         by default; a stage steward has one), passes the hand to a new one as the board's file gives it now, told the data of the cards it
-        kept (`d.relief_text`) and why in the board's journal. The Director's alone, a reason required (`why`, TEXT_MAX at most). Refused
+        kept (`d.relief_text`) and why in the board's journal. The Director's alone, a reason required (`why`, d.LINE_MAX at most). Refused
         while its post is switched off (`OFF`: switch it on first) or while it, or a session below it, works (`WORKING`); not found when
         the post is unknown or no steward of it is born."""
         self._director(caller, "relever un steward")
         board, reason = checked_id(board), why.strip()
         if not reason:
             raise invalid("WHY", "une relève se motive : dis pourquoi")
-        if len(reason) > TEXT_MAX:
-            raise invalid("TEXT", f"une raison de relève : {TEXT_MAX} caractères au plus")
+        if len(reason) > d.LINE_MAX:
+            raise invalid("TEXT", f"une raison de relève : {d.LINE_MAX} caractères au plus")
         found = next((m for m in self.stewards(board).stewards if m.id == post), None)
         if found is None:
             raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
@@ -2978,13 +2713,6 @@ class Cards:
         return self._boards.relieve(
             board, keeper.name, reason, d.relief_text(board, keeper.name, cards, self._board_names([board])[board]), caller
         )
-
-    def run_routine(self, board: str, id: str, caller: Caller = DIRECTOR) -> CardView:
-        """The routine's card opened now, written as the caller's (the Director's by default): nothing holds it back, neither its
-        interval, its card in flight, the quota, the places, the switch nor the pause (a card born in the pause waits for it to end).
-        The interval counts from it."""
-        board = checked_id(board)
-        return self._open(board, self._declared(self._boards.rules(board), id), caller)
 
     def switch(self, board: str, id: str, on: bool, caller: Caller = DIRECTOR) -> RoutineState:
         """The routine switched on or off on this machine: off, the pass opens none of its cards (the Director may still run it). The
@@ -3310,7 +3038,9 @@ class Cards:
         ]
         return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored, stewards)
 
-    def _parties(self, c: CardEntry, reach: _Reach) -> tuple[builtins.list[rel.Member], builtins.list[rel.Member], set[str], Words]:
+    def _parties(
+        self, c: CardEntry, reach: _Reach
+    ) -> tuple[builtins.list[rel.Member], builtins.list[rel.Member], builtins.set[str], Words]:
         """What `relations` and `instruments` read of the parties: the card's missions with their runs, messages and persona, the stewards
         of its board that exchanged with them (`_stewards`), the sessions given by hand (`ignored`: no party's) and the board's words."""
         cycles = self._cycles(c)
@@ -3352,7 +3082,7 @@ class Cards:
         self,
         c: CardEntry,
         words: Words,
-        told: set[str],
+        told: builtins.set[str],
         heard: Mapping[str, builtins.list[rel.Said]],
     ) -> builtins.list[rel.Member]:
         """The stewards of the card's board (a stage's, a task's, the archivist: an assignment of the board whose thread has a post) that
@@ -3687,22 +3417,15 @@ class Cards:
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
 
-    def _add(
-        self,
-        c: CardEntry,
-        type: str,
-        caller: Caller,
-        ask: Ask | None = None,
-        provisional: bool = False,
-        files: Sequence[Attachment] = (),
-    ) -> CardView:
-        """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one. Its Director is
-        born with it (`d.born_director`)."""
-        c = replace(
-            c, director=d.born_director(caller, self._home_director(caller), None, c.routine)
+    def _add(self, new: bi.Newborn, caller: Caller) -> CardView:
+        """`new` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one: the tail
+        every birth shares, `create`'s and the pass's (a routine's card it opens by itself). Its Director is born with it
+        (`d.born_director`)."""
+        entry = replace(
+            new.entry, director=d.born_director(caller, self._home_director(caller), None, new.entry.routine)
         )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
-            c, cycles = self._born(c, type, caller, ask, provisional=provisional, files=files)
+            c, cycles = self._born(entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files)
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
         return self._card(c, self._names([caller]))
@@ -3746,7 +3469,7 @@ class Cards:
         if c.state:
             self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
         if ask is not None:
-            self._ask(c, ask, caller)
+            self._ask(c, ask, caller, self._journals.write)
         return c, cycles
 
     @staticmethod
@@ -3758,8 +3481,8 @@ class Cards:
         return r
 
     def _open(self, board: str, r: RoutineView, caller: Caller) -> CardView:
-        """A routine's card, born as any card of its board, of the routine's type, title and brief."""
-        return self._add(CardEntry(r.title, "", brief=r.brief, board=board, requester=caller, routine=r.id), r.type, caller)
+        """A routine's card, born as any card of its board, of the routine's type, title and brief: what the pass opens."""
+        return self._add(bi.of_routine(board, r, caller), caller)
 
     def _hand(self, c: CardEntry, rules: Rules, cycles: Cycles, caller: Caller) -> None:
         """The handler of a new card born, an agent the card owns, if its board's rules give one, and its first session started on
@@ -3950,8 +3673,7 @@ class Cards:
     def _director(caller: Caller, act: str) -> None:
         """Putting a card aside, and taking it back, is the Director's: a session is refused, its own card's included. Declared, never
         proven (ADR 0018): it guards against a mistake."""
-        if not is_director(caller):
-            raise refused("DIRECTOR_ONLY", f"{act} : le Directeur seul le décide")
+        d.director_only(caller, act)
 
     def _splitter(self, m: CardEntry, caller: Caller) -> None:
         """Cutting a card is the Director's and its own handler's: a session of no card (a steward), another caller, is refused."""
@@ -3960,7 +3682,10 @@ class Cards:
         raise refused("NOT_YOURS", f"carte {m.id} : seuls le Directeur et le handler de la carte la découpent")
 
     def _live(self, key: str) -> CardEntry:
-        c = self._need(key)
+        return self._unarchived(self._need(key))
+
+    @staticmethod
+    def _unarchived(c: CardEntry) -> CardEntry:
         if c.archived_at is not None:
             raise refused("ARCHIVED", f"carte {c.id} archivée : plus rien ne s'y dépose ni ne s'y décide")
         return c

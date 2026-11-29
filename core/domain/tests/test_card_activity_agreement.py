@@ -5,7 +5,7 @@ on an in-memory ledger."""
 import pytest
 
 from debussy.board import SetCapacity
-from debussy.card import NewCard, Split, SubCard
+from debussy.card import Change, NewCard, Split, SubCard
 
 BOARD = """
 [board]
@@ -66,7 +66,7 @@ def test_a_card_in_line_at_its_state_says_the_same_rank_on_its_page_and_on_its_b
     a = new(agree, "A", "work")
     b, c = new(agree, "B", "other"), new(agree, "C", "other")
     for x in (a, b, c):
-        agree.cards.set_state(str(x), "landing")
+        agree.cards.set(str(x), Change.to_state("landing"))
     on_page = said(agree.cards.get(str(c)).activity)
     assert on_page == ("queued", 2)
     assert said(placed(agree.cards.on_board("agree", agent="other-handler"))[c].activity) == on_page
@@ -129,10 +129,10 @@ def mixed(world, tmp_path):
     cards = {"works": n("Travaille"), "awaits": n("Attend"), "placed": n("Placée"), "lined": n("Alignée"), "aside": n("Écartée")}
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    world.cards.deposit(str(cards["awaits"]), "framing", f)
+    world.cards.deposit(str(cards["awaits"]), "framing", [f])
     for name in ("placed", "lined"):
-        world.cards.set_state(str(cards[name]), "landing")
-    world.cards.pause(str(cards["aside"]))
+        world.cards.set(str(cards[name]), Change.to_state("landing"))
+    world.cards.set(str(cards["aside"]), Change.aside())
     cards["queued"] = n("En file")
     world.cards_by = cards
     return world
@@ -183,7 +183,7 @@ def test_an_archived_card_and_a_card_on_no_board_show_their_activity_as_before(a
     agree.boards.set_capacity("agree", SetCapacity(value=1))
     first, second, third = new(agree, "Alpha"), new(agree, "Beta"), new(agree, "Gamma")
     assert said(agree.cards.get(str(third)).activity) == ("queued", 2)
-    agree.cards.archive(str(second))  # an archived card is in no line: the ones behind it move up
+    agree.cards.set(str(second), Change.archived())  # an archived card is in no line: the ones behind it move up
     gone = agree.cards.get(str(second)).activity
     assert (gone.turn, gone.paused) == (0, False)
     assert said(agree.cards.get(str(third)).activity) == ("queued", 1)

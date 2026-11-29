@@ -3,7 +3,7 @@ of whoever it was told to starts (`read`), taken up when that one writes on the 
 neither, the recipient being out of a run. The recipient is the holder of the post now, after a relief. A question of the handler has no
 receipt. Through `Cards`, on an in-memory ledger."""
 
-from debussy.card import NewCard, Write
+from debussy.card import Change, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
 from debussy.session import Start, Tell
@@ -52,7 +52,7 @@ def asked(world):
     """A card in landing, its steward at rest after a question; returns the card, the steward as a caller, the question's place."""
     world.define("ac", BOARD)
     card = str(world.cards.create(NewCard(title="Une carte", board="ac")).id)
-    world.cards.set_state(card, "landing")
+    world.cards.set(card, Change.to_state("landing"))
     world.cards.sweep()
     lander = Caller("session", world.assignments.get(POST).assignment.current.id)
     line = world.cards.write(card, Write(kind="question", text="Une page ou deux ?"), lander).entry.id
@@ -156,5 +156,5 @@ def test_what_awaits_the_director_lists_the_receipt_until_it_ends_or_its_card_is
     assert world.cards.awaiting("ac").answered == [] and receipts(world, card) == []
     world.at = shifted(resumed.at, 10)
     assert len(world.cards.awaiting("ac").answered) == 1
-    world.cards.archive(card)
+    world.cards.set(card, Change.archived())
     assert world.cards.awaiting("ac").answered == []

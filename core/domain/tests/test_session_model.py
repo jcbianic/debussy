@@ -2,7 +2,7 @@
 
 import pytest
 
-from debussy.kernel.caller import DIRECTOR, Caller, Party, engine, key, shown
+from debussy.kernel.caller import DIRECTOR, Caller, Owner, Party, engine, key, shown
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import gates as g
 from debussy.session import model as d
@@ -46,11 +46,11 @@ def test_run_live_and_session_archived():
 @pytest.mark.parametrize(
     ("text", "owner"),
     [
-        ("director", d.Owner()),
-        ("external", d.Owner("external")),
-        ("ticket:12", d.Owner("ticket", "12")),  # something of another brick: kept as given, never read
-        ("batch-2:self", d.Owner("batch-2", "self")),
-        ("session:alpha", d.Owner("session", "alpha")),
+        ("director", Owner()),
+        ("external", Owner("external")),
+        ("ticket:12", Owner("ticket", "12")),  # something of another brick: kept as given, never read
+        ("batch-2:self", Owner("batch-2", "self")),
+        ("session:alpha", Owner("session", "alpha")),
     ],
 )
 def test_parse_owner(text, owner):
@@ -66,19 +66,19 @@ def test_parse_owner_refuses_what_is_not_an_owner(text):
 
 
 def test_the_default_owner_follows_the_caller():
-    assert d.default_owner(DIRECTOR) == d.Owner("director")
-    assert d.default_owner(Caller("session", "s9")) == d.Owner("session", "s9")
-    assert d.default_owner(engine("schedule")) == d.Owner("external")
+    assert d.default_owner(DIRECTOR) == Owner("director")
+    assert d.default_owner(Caller("session", "s9")) == Owner("session", "s9")
+    assert d.default_owner(engine("schedule")) == Owner("external")
 
 
 def test_a_party_has_one_key_and_is_shown_by_its_name_when_it_is_a_session():
     parties: list[Party] = [
         DIRECTOR,
-        d.Owner("external"),
-        d.Owner("ticket", "12"),
+        Owner("external"),
+        Owner("ticket", "12"),
         engine("sweep"),
         Caller("session", "s9"),
-        d.Owner("session", "s9"),
+        Owner("session", "s9"),
     ]
     assert [key(p) for p in parties] == ["director", "external", "ticket:12", "engine:sweep", "s9", "s9"]
     names = {"s9": "alpha"}

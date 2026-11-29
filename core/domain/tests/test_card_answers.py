@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from conftest import seen_of
-from debussy.card import Decide, NewCard, Write
+from debussy.card import Change, Decide, NewCard, Write
 from debussy.card import journal as j
 from debussy.cycle import WaitingView
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -113,7 +113,7 @@ def tick(w, minutes):
 def deposit(w, c, tmp_path):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    return w.cards.deposit(c, "framing", f, HANDLER)
+    return w.cards.deposit(c, "framing", [f], HANDLER)[0]
 
 
 # ---- what waits
@@ -178,7 +178,7 @@ def test_a_waiting_line_counts_next_to_the_decisions_since_the_earliest_of_them(
     first = deposit(ask, c, tmp_path)
     assert q.at < first.at
     assert (ask.cards.get(c).activity.word, ask.cards.get(c).activity.since) == ("asks", q.at)
-    ask.cards.decide(
+    ask.cards.write(
         c, Decide(seen=seen_of(ask.cards, c), decision="framing", option="go")
     )  # the decision is taken: the question still waits
     a = placed(ask, c).activity
@@ -234,7 +234,7 @@ def test_the_boards_threshold_makes_a_waiting_line_late(ask):
 def test_an_archived_card_awaits_nothing(ask):
     c = new(ask)
     put(ask, c)
-    ask.cards.archive(c)
+    ask.cards.set(c, Change.archived())
     assert ask.cards.get(c).waiting == [] and ask.cards.get(c).activity.word != "awaits"
     assert kind_of(lambda: put(ask, c, "x", kind="answer", caller=DIRECTOR, to=1)) == (Kind.REFUSED, "ARCHIVED")
 
