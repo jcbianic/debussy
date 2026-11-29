@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copiedKey, paletteMatch, paletteTitle, palettesOrdered, palettesTally, type PaletteOffer } from "./palettes.ts";
+import { copiedKey, paletteMatch, paletteTitle, palettesOrdered, palettesTally, paletteSwatch, SWATCH_TOKENS, type PaletteOffer } from "./palettes.ts";
 
 const offer = (word: string, state: PaletteOffer["state"], name = "") => ({ word, state, name }) as PaletteOffer;
 
@@ -29,4 +29,11 @@ test("a palette offered answers a term in its word, its name and its source, and
   assert.deepEqual(palettesTally(offers, "dawn"), { "y/t": 1 });
   for (const q of ["", "crepuscule", "y/t", "zzz"]) for (const source of ["x/s", "y/t", "z/u"])
     assert.equal(palettesTally(offers, q)[source] ?? 0, offers.filter((o) => paletteMatch(o, { source, q })).length);
+});
+
+test("a palette's swatch is one chip per token and per mode, the ground first, a missing colour left out", () => {
+  const p = { light: { ground: "#fff", ink: "#111", accent: "#c30" }, dark: { ground: "#000", ink: "#eee", accent: "#f96", ok: "#6c9", warn: "#fc6" } } as unknown as PaletteOffer;
+  assert.equal(SWATCH_TOKENS[0], "ground");
+  assert.deepEqual(paletteSwatch(p, "light"), [["ground", "#fff"], ["ink", "#111"], ["accent", "#c30"]]);
+  assert.deepEqual(paletteSwatch(p, "dark").map(([k]) => k), [...SWATCH_TOKENS]);
 });

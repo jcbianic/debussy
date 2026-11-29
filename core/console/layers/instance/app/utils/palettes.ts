@@ -26,3 +26,10 @@ export const paletteMatch = (o: Pick<PaletteOffer, "source"> & Partial<Pick<Pale
 
 /** What the palettes of the view Skins hold, by source, of what answers the term `q`. */
 export const palettesTally = (offers: readonly (Pick<PaletteOffer, "source"> & Partial<Pick<PaletteOffer, "word" | "name">>)[], q = ""): Tally => tallyBy(offers.filter((o) => paletteMatch(o, { source: "", q })), (o) => o.source);
+
+/** The tokens a card's swatch shows of a palette in a mode: the ground it sits on, then the dots on it. */
+export const SWATCH_TOKENS = ["ground", "ink", "accent", "ok", "warn"] as const;
+
+/** The swatch of a palette in a mode: each token of `SWATCH_TOKENS` the palette gives, with its colour, the ground first. */
+export const paletteSwatch = (p: Pick<PaletteOffer, "light" | "dark">, mode: "light" | "dark"): [string, string][] =>
+  SWATCH_TOKENS.filter((k) => p[mode][k]).map((k): [string, string] => [k, p[mode][k]!]);

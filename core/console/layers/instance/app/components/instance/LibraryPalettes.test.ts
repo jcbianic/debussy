@@ -5,9 +5,9 @@ import type { PaletteOffer } from "../../utils/palettes.ts";
 import LibraryPalettes from "./LibraryPalettes.vue";
 
 const offers = [
-  { word: "aurore", state: "pulled", name: "Aurore", source: "acme/looks", update: "def5678", problem: "" },
-  { word: "brume", state: "to_pull", name: "", source: "acme/looks", update: "", problem: "" },
-  { word: "cassee", state: "pulled", name: "", source: "acme/looks", update: "", problem: "le fichier manque" },
+  { word: "aurore", state: "pulled", name: "Aurore", source: "acme/looks", update: "def5678", problem: "", light: { ground: "#f4efe6", ink: "#1d1a17", accent: "#b4441c" }, dark: { ground: "#17140f", ink: "#efe6d6", accent: "#ff8a5c", ok: "#6fd39f" } },
+  { word: "brume", state: "to_pull", name: "", source: "acme/looks", update: "", problem: "", light: {}, dark: {} },
+  { word: "cassee", state: "pulled", name: "", source: "acme/looks", update: "", problem: "le fichier manque", light: {}, dark: {} },
 ] as PaletteOffer[];
 
 test("each palette shows its name, its source and its state, those to pull first", async () => {
@@ -38,4 +38,16 @@ test("a click on the name of a source asks to filter by it", async () => {
   assert.ok(by.length, "the name of a source is a button");
   by[0]!.dispatchEvent(new Event("click", { bubbles: true }));
   assert.deepEqual(emitted.source, [["acme/looks"]]);
+});
+
+test("each palette shows its swatch, light then dark, a chip per token, the colours bound as custom properties", async () => {
+  const { findAll, find } = await mount(LibraryPalettes, { offers });
+  const aurore = findAll("[data-test=library-palette]")[1]!;
+  const modes = aurore.querySelectorAll("[data-test=library-palette-mode]");
+  assert.deepEqual([...modes].map((m) => m.getAttribute("data-mode")), ["light", "dark"]);
+  assert.equal(modes[0]!.querySelectorAll("[data-token]").length, 3);
+  assert.equal(modes[1]!.querySelectorAll("[data-token]").length, 4);
+  assert.equal((modes[1] as HTMLElement).style.getPropertyValue("--swatch-ground"), "#17140f");
+  assert.equal((modes[0] as HTMLElement).style.getPropertyValue("--swatch-accent"), "#b4441c");
+  assert.equal(find("[data-test=library-palette-mode]")!.getAttribute("data-mode"), "light");
 });

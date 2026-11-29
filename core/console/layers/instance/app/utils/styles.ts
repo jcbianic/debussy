@@ -21,3 +21,9 @@ export const stylesTally = (offers: readonly (Pick<StyleOffer, "source"> & Parti
 
 /** Whether a style offered shows under the filter (as a palette). */
 export const styleMatch: (s: Pick<StyleOffer, "source"> & Partial<Pick<StyleOffer, "word" | "name">>, filter: LibraryFilter) => boolean = paletteMatch;
+
+/** The custom properties a style's sample is drawn with: the radius it sets (the panel's own, else the same); what it leaves to its base is left out. */
+export const styleSample = (s: Pick<StyleOffer, "values">): Record<string, string> => {
+  const radius = s.values.radius, panel = s.values["panel-radius"] ?? radius;
+  return { ...(radius === undefined ? {} : { "--sample-radius": `${radius}px` }), ...(panel === undefined ? {} : { "--sample-panel-radius": `${panel}px` }) };
+};
