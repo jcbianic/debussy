@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ADVICE, WAITING, journalLine } from "../../test/fixtures.ts";
+import { ADVICE, GROUPS, QUESTIONS, QUESTIONS_DONE, WAITING, journalLine } from "../../test/fixtures.ts";
 import type { CardDetail } from "./cards.ts";
 import { cardTalkAsks, cardTalkTarget } from "./cardTalk.ts";
 
 const line = journalLine;
 const asked = (id: number, at: string) => line(id, { kind: "question", label: "Question au Directeur", text: "Une page ou deux ?", at });
 const answer = (id: number, to: number, at: string, text = "Une seule.") => line(id, { kind: "answer", label: "Réponse du Directeur", actor: "director", actor_name: "Directeur", text, to, at });
-const detail = (more: Partial<Pick<CardDetail, "waiting" | "journal">> = {}) => ({ waiting: [], journal: [], ...more });
+const detail = (more: Partial<Pick<CardDetail, "waiting" | "journal" | "groups">> = {}) => ({ waiting: [], journal: [], groups: [], ...more });
+const groupOf = (shelf: typeof QUESTIONS) => [{ ...GROUPS[0]!, types: [shelf] }];
 
 test("the lines that wait are the asks of the tail, by place", () => {
   const asks = cardTalkAsks(detail({ waiting: [{ ...WAITING, id: 20 }, WAITING, ADVICE] }), null);
@@ -61,4 +62,21 @@ test("a line a session answers is never a target, nor one answered", () => {
   assert.equal(cardTalkTarget(asks, null, false)?.id, 14);
   assert.equal(cardTalkTarget(asks, 16, false)?.id, 14, "choosing a line a session answers changes nothing");
   assert.equal(cardTalkTarget(asks.filter((a) => a.id !== 14), null, false), null);
+});
+
+test("an open questionnaire is an ask of the tail, at the time of its last deposit", () => {
+  const asks = cardTalkAsks(detail({ groups: groupOf(QUESTIONS) }), null);
+  assert.equal(asks.length, 1);
+  assert.deepEqual([asks[0]!.id, asks[0]!.state, asks[0]!.at], [12, "pending", "2026-11-09T10:00:00Z"]);
+  assert.equal(asks[0]!.questionnaire?.questions.length, 2);
+  assert.equal(asks[0]!.line, null, "the field never answers it as a line");
+  assert.equal(cardTalkTarget(asks, null, false), null);
+});
+
+test("a questionnaire answered follows the exit rule of an ask answered", () => {
+  const answered = { ...QUESTIONS_DONE, versions: [{ ...QUESTIONS_DONE.versions[0]!, deposits: [{ ...QUESTIONS_DONE.versions[0]!.deposits[0]!, questions: QUESTIONS_DONE.versions[0]!.deposits[0]!.questions.map((q) => ({ ...q, answer: { ...q.answer!, at: "2026-11-09T10:30:00Z" } })) }] }] };
+  const groups = groupOf(answered);
+  assert.deepEqual(cardTalkAsks(detail({ groups }), null).map((a) => a.state), ["done"]);
+  assert.equal(cardTalkAsks(detail({ groups }), "2026-11-09T10:20:00Z").length, 1, "no run since the answer");
+  assert.equal(cardTalkAsks(detail({ groups }), "2026-11-09T10:40:00Z").length, 0, "a run carries it");
 });
