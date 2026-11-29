@@ -80,7 +80,7 @@ def test_a_gate_may_be_held_by_two_hands():
 def test_a_demand_of_the_director_makes_the_handler_hold_the_gate_for_the_artifacts_still_missing():
     from debussy.cycle import model as c
 
-    text = GATED.replace('from = ["build"]\nwhen = [{ artifact = "demo" }]', 'from = ["build"]\ndemandable = ["idea"]')
+    text = GATED.replace('from = ["build"]\nwhen = [{ artifact = "demo" }]', 'from = ["build"]\ndemandable = ["demo"]')
     facts = Facts("build", {"demo": 4}, demands={"review": c.Demand(place=5, required=("demo",))})
     (hold,) = held(facts, text)["review"].holds
     assert (hold.who, hold.what) == ("handler", "les artefacts demandés : « La démo »")
