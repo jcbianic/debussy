@@ -6,7 +6,7 @@
 
 const { t } = useI18n();
 const tongue = useTongue();
-definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { param: "name" }] });
+definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { param: "name", verbatim: true }] });
 const route = useRoute();
 const name = computed(() => String(route.params.name));
 const skill = useSkill(name);

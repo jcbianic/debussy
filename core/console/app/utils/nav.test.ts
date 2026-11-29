@@ -81,6 +81,11 @@ test("the header's trail starts from the home, and each step starts with a capit
   assert.deepEqual(shapeCrumbs([], FR_TONGUE), []);
 });
 
+test("a crumb that is a name (a skill's) is shown verbatim, not capitalised", () => {
+  const [crumb] = resolveCrumbs([{ param: "name", verbatim: true }], { name: "tdd" }, {}, FR_TONGUE);
+  assert.deepEqual(shapeCrumbs([crumb!], FR_TONGUE).at(-1), { label: "tdd", verbatim: true });
+});
+
 test("the home is said in the reader's language, and a trail that is only the home is not given it twice", () => {
   const english = tongueOf("en");
   assert.deepEqual(shapeCrumbs([{ label: "debussy", to: "/boards/debussy" }], english), [{ label: "Home", to: "/", home: true }, { label: "Debussy", to: "/boards/debussy" }]);
