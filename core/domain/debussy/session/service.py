@@ -516,7 +516,7 @@ class Sessions:
                 session=r["session"],
                 n=r["n"],
                 at=r["at"],
-                admission=r["admission"],
+                verdict=r["verdict"],
                 status=r["status"],
                 latest=bool(r["latest"]),
             )
