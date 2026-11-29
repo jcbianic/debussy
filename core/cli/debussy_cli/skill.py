@@ -5,9 +5,7 @@ options, calls `Assignments.skills`, prints.
                                                          version and its update; those installed on the agent marked
     debussy agent skill show --skill NAME [--json]       a skill to read: its SKILL.md, its files, what its update changes
     debussy agent skill usage --id AGENT [--json]        what it did with them over all its sessions: calls, last use, never used
-    debussy agent skill add --id AGENT --skill NAME…     skills installed on an agent, written in its file; one a library offers is
-                                                         pulled first; a name no library holds is refused (1), nothing is written
-    debussy agent skill remove --id AGENT --skill NAME…  skills uninstalled
+    debussy agent edit --id AGENT --add-skill NAME…      skills installed on an agent, or uninstalled (--remove-skill): agent.py
     debussy skills pull --skill NAME…                    skills of the libraries pulled: pinned at their version in library.toml
     debussy skills upgrade [--skill NAME…]               skills pulled moved to their update (each that has one, by default)
     debussy skills unlock --skill NAME                   a skill made callable by the model: its disable-model-invocation line removed (made own first)
@@ -92,25 +90,6 @@ def usage_line(u: SkillUsage) -> str:
     use = "never used" if u.never_used else f"{u.calls} call(s), last {u.last_used or '-'}"
     why = f"  not callable: {REASONS[u.uncallable].format(name=u.name)}" if u.uncallable else ""
     return f"{u.name:<24} {use}" + ("" if u.installed else "  (not installed)") + ("" if u.in_catalogue else "  (in no library)") + why
-
-
-@agent_skill.command()
-@guarded
-def add(id: Id, skill: Names) -> None:
-    """Install skills on an agent: its file's `skills`, written; one a library offers is pulled first. Refused when no library holds a name."""
-    d = wiring.debussy()
-    done = d.assignments.install_skills(id, skill, caller_of(d))
-    typer.echo(f"{id}: " + ", ".join(done.skills))
-    for name, why in done.uncallable.items():
-        typer.echo(f"{id}: {name} not callable: {REASONS[why].format(name=name)}", err=True)
-
-
-@agent_skill.command()
-@guarded
-def remove(id: Id, skill: Names) -> None:
-    """Uninstall skills from an agent."""
-    d = wiring.debussy()
-    typer.echo(f"{id}: " + (", ".join(d.assignments.skills.uninstall(id, skill, caller_of(d))) or "no skill"))
 
 
 @skills.command()

@@ -57,8 +57,8 @@ export function useLibrary() {
     plug: (source: string) => act(() => api.plug(source)),
     unplug: (source: string) => act(() => api.unplug(source)),
     check: () => act(() => api.refreshSources()),
-    install: (agent: string, name: string) => act(() => api.install(agent, [name])),
-    uninstall: (agent: string, name: string) => act(() => api.uninstall(agent, [name])),
+    install: (agent: string, name: string) => act(() => api.edit(agent, { install: [name] })),
+    uninstall: (agent: string, name: string) => act(() => api.edit(agent, { uninstall: [name] })),
     pull: (names: string[]) => act(() => api.pull(names)),
     pullAvatars: (names: string[]) => act(() => api.pullAvatars(names)),
     /** A persona is pulled with its avatar, at one version; nothing of the cast is written. */

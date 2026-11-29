@@ -4,7 +4,7 @@ persona of the day is read at each display and each launch, and the former `[per
 
 import hashlib
 
-from debussy.agent import AssignmentTell, Birth, NewAgent
+from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.kernel.caller import DIRECTOR
 
 FARRENC = 'name = "Farrenc"\nface = "avatars/farrenc.png"\npersonality = "Rigoureuse."\n'
@@ -17,7 +17,7 @@ def root(world):
 
 def agent(world, text="", name="x"):
     id = world.assignments.create(NewAgent(name=name), DIRECTOR).id
-    world.assignments.cast(id, "", DIRECTOR)
+    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)
     (root(world) / "agents" / f"{id}.toml").write_text(text)
     return id
 

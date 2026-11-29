@@ -206,3 +206,29 @@ def test_a_mission_in_progress_keeps_its_harness_and_its_relief_is_born_on_vibe(
 def test_only_the_director_switches_and_the_file_stays_as_it_was(world, full):
     assert code(lambda: world.assignments.edit("lead", AgentEdit(harness="vibe"), SESSION)) == ("REFUSED", "DIRECTOR")
     assert full.read_text() == BOTH
+
+
+def test_one_edit_writes_its_title_its_model_and_its_instructions_and_answers_their_new_fingerprint(world, lead):
+    fp = world.assignments.instructions("lead").fingerprint
+    done = world.assignments.edit("lead", AgentEdit(title="Cheffe", model="opus", instructions="Tu tranches.", fingerprint=fp), DIRECTOR)
+    text = lead.read_text()
+    assert 'title = "Cheffe"' in text and 'model = "opus"' in text and "Tu tranches." in text and "# keep" in text
+    assert done.agent.title == "Cheffe" and done.instructions is not None and done.instructions.text == "Tu tranches."
+    assert done.instructions.fingerprint == world.assignments.instructions("lead").fingerprint != fp  # the file as it is now
+    assert done.skills is None and done.dropped == []
+
+
+def test_a_stale_fingerprint_refuses_the_whole_edit_before_anything_is_written(world, lead):
+    stale = world.assignments.instructions("lead").fingerprint
+    lead.write_text(FILE + "# moved\n")
+    kept = lead.read_bytes()
+    assert code(lambda: world.assignments.edit("lead", AgentEdit(title="T", instructions="x", fingerprint=stale), DIRECTOR)) == (
+        "REFUSED",
+        "CHANGED",
+    )
+    assert lead.read_bytes() == kept
+
+
+def test_an_edit_that_asks_nothing_writes_nothing_and_answers_the_agent(world, lead):
+    done = world.assignments.edit("lead", AgentEdit(), DIRECTOR)
+    assert lead.read_text() == FILE and done.agent.id == "lead" and (done.instructions, done.skills) == (None, None)

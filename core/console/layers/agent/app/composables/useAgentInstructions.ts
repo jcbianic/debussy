@@ -44,7 +44,7 @@ export function useAgentInstructions(id: Ref<string>, refresh: () => Promise<unk
     if (!text.dirty.value || busy.value) return false;
     busy.value = true; failure.value = "";
     try {
-      read.data.value = await api.editInstructions(id.value, text.draft.value, fingerprint.value, message.value.trim());
+      read.data.value = (await api.edit(id.value, { instructions: text.draft.value, fingerprint: fingerprint.value, message: message.value.trim() })).instructions;
     } catch (e) {
       if ((e as { statusCode?: number }).statusCode === 409) {
         try { conflict.value = await api.instructions(id.value); } catch (r) { failure.value = errorText(r, tongue.value); }
@@ -61,9 +61,9 @@ export function useAgentInstructions(id: Ref<string>, refresh: () => Promise<unk
   async function retry(): Promise<boolean> {
     const now = read.data.value;
     if (!now || busy.value) return false;
-    const done = await guarded(() => api.editInstructions(id.value, now.text, now.fingerprint, message.value.trim() || subject()));
+    const done = await guarded(() => api.edit(id.value, { instructions: now.text, fingerprint: now.fingerprint, message: message.value.trim() || subject() }));
     if (!done) return false;
-    read.data.value = done;
+    read.data.value = done.instructions;
     return true;
   }
   /** Goes on from the file as it is now, with the draft as it is. */

@@ -1,15 +1,15 @@
 """How a person reads a session (card 87, 87b-1): `<agent> · <what it holds> · <where>`, worked out by Agent from what its assignment
 kept (its agent, its thread, its owner), served by Session in `names` and `SessionView.label`. The name stays the address."""
 
-from debussy.agent import AssignmentTell, Birth, NewAgent
+from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Start, Tell
 
 
 def agent(world, persona):
     id = world.assignments.create(NewAgent(name="x"), DIRECTOR).id
-    world.assignments.cast(id, "", DIRECTOR)
-    world.assignments.cast(id, world.assignments.personas.write("", persona, "", "", DIRECTOR).word, DIRECTOR)
+    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)
+    world.assignments.edit(id, AgentEdit(persona=world.assignments.personas.write("", persona, "", "", DIRECTOR).word), DIRECTOR)
     return id
 
 

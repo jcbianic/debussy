@@ -1292,7 +1292,7 @@ class Cards:
         return _Penned(lambda told, why: self._line(c, e, caller))
 
     def _branched(self, c: CardEntry, line: Branch, caller: Caller, pen: _Pen, _: None) -> _Penned:
-        """The card declares the head and the base its diff is read on in one repository (ADR 0103): a line `branch` of its journal,
+        """The card declares the head and the base its diff is read on in one repository (ADR 0105): a line `branch` of its journal,
         the last of a repository winning whole (no base: the default one). Names are exact branch names, checked as names only; a
         head that is not pushed yet is no refusal. Told to no one; the answer says how the repository is read now, git asked with
         the lock released."""

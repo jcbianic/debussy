@@ -24,7 +24,7 @@ export function useSkill(name: Ref<string>) {
     own: () => act(() => api.ownSkill(name.value)),
     edit: (text: string) => act(() => api.editSkill(name.value, text)),
     drop: () => run(() => api.drop([name.value])),
-    install: (agent: string) => act(() => api.install(agent, [name.value])),
-    uninstall: (agent: string) => act(() => api.uninstall(agent, [name.value])),
+    install: (agent: string) => act(() => api.edit(agent, { install: [name.value] })),
+    uninstall: (agent: string) => act(() => api.edit(agent, { uninstall: [name.value] })),
   };
 }

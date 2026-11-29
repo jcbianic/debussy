@@ -9,9 +9,10 @@
     debussy agent create --name N [--json]
         an agent born by its name: the system emits its id and writes `agents/<id>.toml` with its persona's name alone (not committed);
         none is typed, two agents may bear the same name. Prints `created <id> « <name> »`: the id is what every other command asks for
-    debussy agent cast --id ID (--persona WORD | --none) [--json]
-        the Director has a persona play an agent, or none (`--none`): one line of `cast.toml`, never the agent's file nor a persona's.
-        Refused (3) when another agent plays the persona, and inside a session
+    debussy agent edit --id ID [--persona WORD | --no-persona] [--add-skill NAME…] [--remove-skill NAME…] [--json]
+        the Director changes an agent: the persona that plays it, or none (one line of `cast.toml`, never the agent's file nor a
+        persona's), the skills installed on it (written in its file; one a library offers is pulled first, a name no library holds is
+        refused (1), nothing written). Refused (3) when another agent plays the persona, and inside a session
     debussy agent personas [--json]
         the personas of the instance: the word `--persona` takes, the name, and the agent that plays it
     debussy agent show --name ID [--json]
@@ -56,6 +57,8 @@ from debussy.agent import (
     AgentCosts,
     AgentCreated,
     AgentDetail,
+    AgentEdit,
+    AgentEdited,
     AgentListing,
     AgentMerge,
     AssignmentDetail,
@@ -209,27 +212,46 @@ def merge_agent(
         raise invalid("YES", f"fusionner {id} dans {into} est sans retour : relancez avec --yes")
 
 
-@agents.command("cast")
+@agents.command("edit")
 @guarded
-def cast_agent(
+def edit_agent(
     id: AgentId = "",
     persona: Annotated[str, typer.Option("--persona", help="The word of the persona that plays it (`agent personas`).")] = "",
-    none: Annotated[bool, typer.Option("--none", help="No persona: the agent is shown by its title.")] = False,
+    no_persona: Annotated[bool, typer.Option("--no-persona", help="No persona: the agent is shown by its title.")] = False,
+    add: Annotated[list[str], typer.Option("--add-skill", help="A skill to install on it; repeat it for several.")] = [],  # noqa: B006
+    remove: Annotated[list[str], typer.Option("--remove-skill", help="A skill to uninstall; repeat it for several.")] = [],  # noqa: B006
     as_json: Json = False,
 ) -> None:
-    """Have a persona play an agent, or none: one line of `cast.toml` is written, never the agent's file nor a persona's. The next launch
-    and every display take it. Refused (3) when another agent plays that persona (it is named), and for a session; 1 for an unknown persona."""
+    """Change an agent (`Assignments.edit`): the persona that plays it (one line of `cast.toml`), the skills installed on it (its file's
+    `skills`; one a library offers is pulled first). The next launch and every display take it. Refused (3) when another agent plays that
+    persona (it is named), and for a session; 1 for an unknown persona or a skill no library holds."""
     debussy = wiring.debussy()
-    if not id.strip() or bool(persona) == none:
-        raise invalid("PERSONA", "donnez l'agent (--id) et une persona (--persona <mot>) ou aucune (--none)")
-    view = debussy.assignments.cast(id, persona, caller_of(debussy))
-    output(view, as_json, lambda v: f"{v.id} « {v.shown} »" + (f" plays {v.persona}" if v.persona else " has no persona"))
+    if persona and no_persona:
+        raise invalid("PERSONA", "une persona (--persona <mot>) ou aucune (--no-persona), pas les deux")
+    if not id.strip() or not (persona or no_persona or add or remove):
+        raise invalid("EDIT", "donnez l'agent (--id) et ce qui change : --persona, --no-persona, --add-skill, --remove-skill")
+    req = AgentEdit(install=add, uninstall=remove)
+    if persona or no_persona:
+        req.persona = persona
+    done = debussy.assignments.edit(id, req, caller_of(debussy))
+    output(done, as_json, lambda e: edit_text(e, req.persona is not None))
+    for name, why in done.uncallable.items():
+        typer.echo(f"{id}: {name} not callable: {skill.REASONS[why].format(name=name)}", err=True)
+
+
+def edit_text(e: AgentEdited, cast: bool) -> str:
+    """What an edit says: who plays the agent when it was cast, its skills when they changed."""
+    v = e.agent
+    lines = [f"{v.id} « {v.shown} »" + (f" plays {v.persona}" if v.persona else " has no persona")] if cast else []
+    if e.skills is not None:
+        lines.append(f"{v.id}: " + (", ".join(e.skills) or "no skill"))
+    return "\n".join(lines)
 
 
 @agents.command("personas")
 @guarded
 def personas_agent(as_json: Json = False) -> None:
-    """The personas of the instance, each with the word `agent cast --persona` takes and the agent that plays it, if any."""
+    """The personas of the instance, each with the word `agent edit --persona` takes and the agent that plays it, if any."""
     found = wiring.debussy().assignments.personas.list()
     if as_json:
         typer.echo(json.dumps([p.model_dump() for p in found], indent=2, ensure_ascii=False))

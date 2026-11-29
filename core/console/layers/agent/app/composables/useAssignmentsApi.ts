@@ -1,9 +1,9 @@
 // The gateway's relay for the Agent brick: a function per route, no rule. The shapes are in utils/assignments.ts. Only the brick's other
 // composables call it; the pages go through them.
-import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
+import type { LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
 import type { Instructions } from "../utils/agentInstructions";
-import type { PersonaView, AgentAssignments, AgentCosts, AgentDetail, AgentEdited, AgentView, AgentListing, AgentTalk, AssignmentListing, Learning } from "../utils/assignments";
+import type { PersonaView, AgentAssignments, AgentCosts, AgentDetail, AgentEdit, AgentEdited, AgentListing, AgentTalk, AssignmentListing, Learning } from "../utils/assignments";
 import type { AgentDelegations } from "../utils/agentDelegations";
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
@@ -26,22 +26,20 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   /** Every skill (the instance's, pulled, offered by a library), those installed on `agent` marked; one skill to read (its SKILL.md, its files, its update). */
   catalogue: (agent: string) => gateway<LibrarySkill[]>("/api/skills", { query: { agent } }),
   skill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
-  /** Skills installed on an agent (one a library offers pulled first), or uninstalled (404: a name no library holds): its file is written. */
   /** A conversation's session retitled by the Director (its title is his: the agent does not overwrite it). */
   annotate: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
-  /** The Director writes the agent's role and description (an empty one removes its key); the agent as it is now, 422 when its file cannot be edited so. */
-  /** The harness, the model and the effort of an agent, set in its file: a field left out is not touched, an empty one is « the default »; the agent and what a switch of harness dropped (409 HARNESS: it cannot launch). */
-  edit: (id: string, body: { harness?: string; model?: string; effort?: string }) => gateway<AgentEdited>(`/api/agents/${encodeURIComponent(id)}`, { method: "PATCH", body }),
-  setTitle: (id: string, title: string, description: string) => gateway<AgentView>(`/api/agents/${encodeURIComponent(id)}/title`, { method: "PUT", body: { title, description } }),
-  /** The personas of the instance, each with who plays it; one agent cast (409 HELD: another plays it; an empty word: none), a persona written, renamed (409 EXISTS) or removed (409 HELD). */
+  /** The one write of an agent, the Director's: a field left out is not touched, an empty one is « the default ». Its harness, model and effort
+   *  (409 HARNESS: it cannot launch), its role and description, its instructions under the fingerprint they were read with (409 CHANGED: the
+   *  file moved since), the skills it installs and uninstalls (404: a name no library holds), the persona that plays it ("": none; 409 HELD:
+   *  another plays it). The agent as it is now, what a switch of harness dropped, its instructions and skills when written; 422 when its file
+   *  cannot be edited so. */
+  edit: (id: string, body: AgentEdit) => gateway<AgentEdited>(`/api/agents/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+  /** The personas of the instance, each with who plays it; a persona written, renamed (409 EXISTS) or removed (409 HELD). */
   personas: () => gateway<PersonaView[]>("/api/personas"),
-  cast: (id: string, persona: string) => gateway<AgentView>(`/api/agents/${encodeURIComponent(id)}/persona`, { method: "PUT", body: { persona } }),
   createPersona: (body: { name: string; face: string; personality: string }) => gateway<PersonaView>("/api/personas", { method: "POST", body }),
   writePersona: (word: string, body: { name: string; face: string; personality: string }) => gateway<PersonaView>(`/api/personas/${encodeURIComponent(word)}`, { method: "PUT", body }),
   renamePersona: (word: string, to: string) => gateway<PersonaView>(`/api/personas/${encodeURIComponent(word)}/rename`, { method: "POST", body: { to } }),
   dropPersona: (word: string) => gateway<unknown>(`/api/personas/${encodeURIComponent(word)}`, { method: "DELETE" }),
-  install: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills`, { method: "POST", body: { skills } }),
-  uninstall: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills/remove`, { method: "POST", body: { skills } }),
   /** The libraries plugged in, one plugged in (422: a folder, or one with no skill), unplugged (409: an agent installs one of its skills), their copies read again. */
   sources: () => gateway<SkillSource[]>("/api/skills/sources"),
   sourcesUsage: () => gateway<SkillSource[]>("/api/skills/sources/usage"),
@@ -73,7 +71,6 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   editSkill: (name: string, text: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`, { method: "PUT", body: { text } }),
   /** The text of an agent's instructions with the fingerprint of its file; the Director's write, which gives the fingerprint back (409: the file moved since). */
   instructions: (id: string) => gateway<Instructions>(`/api/agents/${encodeURIComponent(id)}/instructions`),
-  editInstructions: (id: string, text: string, fingerprint: string, message = "") => gateway<Instructions>(`/api/agents/${encodeURIComponent(id)}/instructions`, { method: "PUT", body: { text, fingerprint, message } }),
   /** The paths an agent keeps and the Markdown documents under them (files are read: on demand, while its tab is shown); one document's text; the Director's edit. */
   documents: (id: string) => gateway<DocumentList>(`/api/agents/${encodeURIComponent(id)}/documents`),
   document: (id: string, path: string) => gateway<DocumentRead>(`/api/agents/${encodeURIComponent(id)}/documents/read`, { query: { path } }),

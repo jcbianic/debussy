@@ -7,13 +7,13 @@ import subprocess
 import pytest
 
 from debussy import git
-from debussy.agent import AssignmentTell, Birth, Library, NewAgent
+from debussy.agent import AgentEdit, AssignmentTell, Birth, Library, NewAgent
 from debussy.kernel.caller import DIRECTOR
 
 
 def agent(world, text):
     id = world.assignments.create(NewAgent(name="tmp"), DIRECTOR).id
-    world.assignments.cast(id, "", DIRECTOR)
+    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)
     world.assignments.personas.drop("tmp", DIRECTOR)
     (world.folder.parent / "agents" / f"{id}.toml").write_text(text)
     return id

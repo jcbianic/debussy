@@ -18,8 +18,6 @@ GET  /agents/{id}/costs?since=&until=&version=              what a session of it
                                                             empty: from the first session); the console reads it when its window changes
 GET  /agents/{id}/skills/usage                              what it did with its skills over all its sessions: calls, last use, never used
                                                             (reads their streams: the console reads it when its tab is shown, never polled)
-POST /agents/{id}/skills                                    skills installed on it (the Director's: its file written), one a library offers pulled
-                                                            first, a name no library holds being 404, and the answer's `uncallable` saying which of them its sessions cannot call; POST /agents/{id}/skills/remove uninstalls them
 GET  /skills/sources                                        the libraries of skills the instance plugs in; POST /skills/sources plugs one in (422 for a
                                                             folder or one with no skill), POST /skills/sources/remove unplugs it (409 while an agent
                                                             installs one of its skills), POST /skills/sources/update reads their copies again;
@@ -32,9 +30,6 @@ POST /skills/pull, /skills/upgrade, /skills/drop            `{skills}` pulled, m
                                                             (409 while an agent installs one); each answers the names it acted on
 POST /skills/write; POST /skills/{name}/own; POST /skills/{name}/unlock (callable by the model); PUT /skills/{name}    a skill of the instance written from nothing, a pulled one made its own,
                                                             the `SKILL.md` of one of its own edited; each answers the skill as it is now
-PUT  /agents/{id}/persona                                   `{persona}` (a word, "" for none): the Director has a persona play the agent, one line of `cast.toml`
-                                                            written, never a file of the agent or a persona; the agent's view; 404 NO_PERSONA or NO_FILE,
-                                                            409 HELD (another agent plays it, named)
 GET  /personas; POST /personas                              the instance's personas, each with who plays it (`PersonaView`); one created from `{name, face,
                                                             personality}`, its word drawn from the name (201, 422)
 PUT  /personas/{word}; DELETE /personas/{word}              one rewritten (404 for an unknown word); one removed (204; 409 HELD while an agent plays it)
@@ -66,12 +61,15 @@ POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
                                                             console reads it when its tab is shown, never polled
 GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
-PATCH /agents/{id}                                          the Director sets its harness, its model and its effort, `{harness?, model?, effort?}`: a field left out is not touched, "" is the default (an `AgentEdited`: the agent and what a switch of harness dropped; 409 HARNESS while the harness cannot launch)
-PUT  /agents/{id}/title                                     the Director writes its persona's title and description, `{title, description}`, an empty one removing
-                                                            its key (404 for an agent with no file, 422 for a value or a file that cannot be edited so)
+PATCH /agents/{id}                                          the one write of an agent, the Director's (`AgentEdit`): a field left out is not touched, "" is the default.
+                                                            `{harness?, model?, effort?}` (409 HARNESS while the harness cannot launch), `{title?, description?}`,
+                                                            `{instructions?, fingerprint, message?}` (then the Instance Steward commits the file; 409 CHANGED when the
+                                                            file is not the one the fingerprint names, nothing written), `{install?, uninstall?}` (skills: one a library
+                                                            offers pulled first, 404 for a name no library holds), `{persona?}` (a word, "" for none: one line of
+                                                            `cast.toml`; 404 NO_PERSONA, 409 HELD). An `AgentEdited`: the agent, what a switch of harness dropped, its
+                                                            instructions and its skills when they were written, the skills just installed it cannot call; 404 no file,
+                                                            422 a value or a file that cannot be edited so
 GET  /agents/{id}/instructions                              `{text, fingerprint, commit}`: the text of its instructions, the sha256 of its whole file and where its commit stands (`commit: {state, hash, why}`: `written`, `committing`, `committed`, `failed`; 404 no file)
-PUT  /agents/{id}/instructions                              the Director writes `{text, fingerprint, message}`, then the Instance Steward commits the file (`message` optional): the key alone, 409 CHANGED when the file is not the one the
-                                                            fingerprint names (nothing written; the console reads `GET` again), 422 a file that cannot be edited so
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): what it opens is another brick's (`learning_router`);
@@ -107,14 +105,12 @@ from debussy.agent import (
     AgentListing,
     AgentPersona,
     AgentPreview,
-    AgentView,
     AssignmentDetail,
     AssignmentListing,
     AssignmentView,
     AvatarView,
     DocumentList,
     DocumentRead,
-    Installed,
     Instructions,
     LibrarySkill,
     NewPersona,
@@ -142,21 +138,6 @@ class Talk(BaseModel):
 
 class Closing(BaseModel):
     outcome: str
-
-
-class Title(BaseModel):
-    title: str
-    description: str
-
-
-class InstructionsEdit(BaseModel):
-    text: str
-    fingerprint: str  # the file's, as `GET` gave it: a file changed since is refused (409 CHANGED)
-    message: str = ""  # the commit's message; empty: `agent(<id>) : instructions`
-
-
-class Casting(BaseModel):
-    persona: str  # a word, or "" for none
 
 
 class Renaming(BaseModel):
@@ -258,14 +239,6 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def agent_skill_usage(id: str) -> list[SkillUsage]:
         return bricks().assignments.skill_usage(id)
 
-    @r.post("/agents/{id}/skills", response_model=Installed)
-    def install_skills(id: str, body: Names, who: Who) -> Installed:
-        return bricks().assignments.install_skills(id, body.skills, who)
-
-    @r.post("/agents/{id}/skills/remove", response_model=Installed)
-    def uninstall_skills(id: str, body: Names, who: Who) -> Installed:
-        return Installed(agent=id, skills=bricks().assignments.skills.uninstall(id, body.skills, who))
-
     @r.get("/skills/sources", response_model=list[SkillSource])
     def skill_sources() -> list[SkillSource]:
         return bricks().assignments.skills.sources()
@@ -342,25 +315,13 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def edit_agent_document(id: str, body: Edit, who: Who) -> DocumentRead:
         return bricks().assignments.documents.write(id, body.path, body.text, who)
 
-    @r.put("/agents/{id}/title", response_model=AgentView)
-    def set_agent_title(id: str, body: Title, who: Who) -> AgentView:
-        return bricks().assignments.set_title(id, body.title, body.description, who)
-
     @r.get("/agents/{id}/instructions", response_model=Instructions)
     def agent_instructions(id: str) -> Instructions:
         return bricks().assignments.instructions(id)
 
-    @r.put("/agents/{id}/instructions", response_model=Instructions)
-    def set_agent_instructions(id: str, body: InstructionsEdit, who: Who) -> Instructions:
-        return bricks().assignments.set_instructions(id, body.text, body.fingerprint, who, body.message)
-
     @r.patch("/agents/{id}", response_model=AgentEdited)
     def edit_agent(id: str, body: AgentEdit, who: Who) -> AgentEdited:
         return bricks().assignments.edit(id, body, who)
-
-    @r.put("/agents/{id}/persona", response_model=AgentView)
-    def cast_agent(id: str, body: Casting, who: Who) -> AgentView:
-        return bricks().assignments.cast(id, body.persona, who)
 
     @r.get("/personas", response_model=list[PersonaView])
     def list_personas() -> list[PersonaView]:

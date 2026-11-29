@@ -1,4 +1,4 @@
-"""After the Director writes an agent's instructions, the Instance Steward commits the file: `set_instructions` asks it through the
+"""After the Director writes an agent's instructions, the Instance Steward commits the file: `edit` asks it through the
 port `commit`, and `instructions` tells where it stands, read again from the repository and from the steward's thread `commit:<id>`: never
 stored, so a restart or a commit made by hand says the truth."""
 
@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from debussy.agent import Birth
+from debussy.agent import AgentEdit, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, refused
 
@@ -47,7 +47,9 @@ class Steward:
 
 def put(world, text="nouveau", message="", **kw):
     a = world.assignments
-    return a.set_instructions("t", text, a.instructions("t").fingerprint, DIRECTOR, message, **kw)
+    return a.edit(
+        "t", AgentEdit(instructions=text, fingerprint=a.instructions("t").fingerprint, message=message), DIRECTOR, **kw
+    ).instructions
 
 
 def ends(world, run):
@@ -142,5 +144,7 @@ def test_a_retry_on_a_file_already_committed_asks_nobody(world, repo):
 def test_a_write_the_director_does_not_make_asks_nobody(world, repo):
     steward = Steward(world)
     with pytest.raises(DomainError):
-        world.assignments.set_instructions("t", "x", world.assignments.instructions("t").fingerprint, Caller("session", "s1"))
+        world.assignments.edit(
+            "t", AgentEdit(instructions="x", fingerprint=world.assignments.instructions("t").fingerprint), Caller("session", "s1")
+        )
     assert steward.told == []

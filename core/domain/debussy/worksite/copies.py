@@ -1,4 +1,4 @@
-"""copies: the seat's copies of the repositories it reads (ADR 0103 D6, amended), one per `owner/name` under `<root>`, whole (every
+"""copies: the seat's copies of the repositories it reads (ADR 0105 D6, amended), one per `owner/name` under `<root>`, whole (every
 branch, no working tree), shared by every owner that names the repository, and never an owner's clone. An adapter: a folder, a lock, a
 thread, and the module Git, which alone runs `git`.
 

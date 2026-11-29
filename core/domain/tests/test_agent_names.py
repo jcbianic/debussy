@@ -8,7 +8,7 @@ import pytest
 
 from conftest import touching
 from debussy import git
-from debussy.agent import Library, NewAgent
+from debussy.agent import AgentEdit, Library, NewAgent
 from debussy.agent.templates import Templates
 from debussy.ids import Ids
 from debussy.kernel.caller import DIRECTOR
@@ -17,7 +17,7 @@ from debussy.kernel.caller import DIRECTOR
 def born(world, text):
     """An agent of the instance, at an emitted id, whose file says `text`."""
     id = world.assignments.create(NewAgent(name="x"), DIRECTOR).id
-    world.assignments.cast(id, "", DIRECTOR)  # born cast; the file's own block is what these tests read
+    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)  # born cast; the file's own block is what these tests read
     write(world, id, text)
     return id
 

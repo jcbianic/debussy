@@ -1,6 +1,6 @@
 """The one door that writes the keys of an agent's file (`Folder.write`, `identity.with_keys`): several keys in one write, under the
 agents' lock, by a temporary file and a `replace`, and a file the grammar refuses never reaches the disk. Reached through the package:
-the title (`Assignments.set_title`) and the skills (`Library.install`) are its two callers."""
+the title (`Assignments.edit`) and the skills (`Library.install`) are its two callers."""
 
 import fcntl
 import os
@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from debussy.agent import Library
+from debussy.agent import AgentEdit, Library
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 
@@ -44,7 +44,7 @@ def test_the_title_and_the_description_are_written_in_one_replace(world, lead, m
         real(a, b)
 
     monkeypatch.setattr(os, "replace", replace)
-    world.assignments.set_title("lead", "Cheffe", "Elle mène.", DIRECTOR)
+    world.assignments.edit("lead", AgentEdit(title="Cheffe", description="Elle mène."), DIRECTOR)
     assert replaced == [lead] and 'title = "Cheffe"' in lead.read_text() and 'description = "Elle mène."' in lead.read_text()
 
 
@@ -62,7 +62,7 @@ def test_the_agents_lock_is_held_while_the_file_is_replaced(world, lead, monkeyp
         real(a, b)
 
     monkeypatch.setattr(os, "replace", replace)
-    world.assignments.set_title("lead", "T", "", DIRECTOR)
+    world.assignments.edit("lead", AgentEdit(title="T", description=""), DIRECTOR)
     assert held == [True]
 
 
@@ -89,7 +89,7 @@ def test_a_write_that_fails_before_its_replace_leaves_the_file_byte_for_byte_and
 
     monkeypatch.setattr(os, "replace", boom)
     with pytest.raises(OSError, match="disk gone"):
-        world.assignments.set_title("lead", "T", "d", DIRECTOR)
+        world.assignments.edit("lead", AgentEdit(title="T", description="d"), DIRECTOR)
     assert lead.read_bytes() == FILE.encode() and sorted(p.name for p in lead.parent.iterdir()) == ["lead.toml"]
 
 
@@ -103,7 +103,7 @@ def test_a_file_the_grammar_refuses_is_never_written(skills, lead):
 
 def test_a_write_is_read_back_at_once(world, lead):
     assert world.assignments.agents().agents[0].title == ""
-    world.assignments.set_title("lead", "Cheffe", "", DIRECTOR)
+    world.assignments.edit("lead", AgentEdit(title="Cheffe", description=""), DIRECTOR)
     assert world.assignments.agents().agents[0].title == "Cheffe"
 
 
@@ -120,5 +120,5 @@ def test_a_new_key_goes_after_the_last_line_before_the_first_table_and_a_line_is
 
 def test_a_value_the_grammar_refuses_is_refused_before_anything_is_written(world, lead):
     with pytest.raises(DomainError) as e:
-        world.assignments.set_title("lead", "x" * 200, "", DIRECTOR)
+        world.assignments.edit("lead", AgentEdit(title="x" * 200, description=""), DIRECTOR)
     assert e.value.code == "BAD_AGENT" and lead.read_text() == FILE

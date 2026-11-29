@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from typer.testing import CliRunner
 
-from debussy.agent import Assignments, AssignmentTell, Birth
+from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.instance import read
 from debussy.kernel.settings import Settings
@@ -453,23 +453,23 @@ def test_list_prints_the_title_of_the_card_an_agent_works_for(world, monkeypatch
     assert "for Repenser l'onglet" in line and "card:1" not in line
 
 
-def test_cast_has_a_persona_play_an_agent_and_personas_lists_who_holds_what(world, monkeypatch):
+def test_edit_has_a_persona_play_an_agent_and_personas_lists_who_holds_what(world, monkeypatch):
     from debussy.agent import NewAgent
     from debussy.kernel.caller import DIRECTOR
 
     monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
     a = world.assignments.create(NewAgent(name="Alpha"), DIRECTOR).id
     b = world.assignments.create(NewAgent(name="Beta"), DIRECTOR).id
-    world.assignments.cast(b, "", DIRECTOR)
+    world.assignments.edit(b, AgentEdit(persona=""), DIRECTOR)
     r = agent(world, monkeypatch, "personas", "--json", noun="agent")
     assert r.exit_code == 0 and {p["word"]: p["agent"] for p in json.loads(r.output)} == {"alpha": a, "beta": ""}
     assert "played by Alpha" in agent(world, monkeypatch, "personas", noun="agent").output
-    held = agent(world, monkeypatch, "cast", "--id", b, "--persona", "alpha", noun="agent")
+    held = agent(world, monkeypatch, "edit", "--id", b, "--persona", "alpha", noun="agent")
     assert held.exit_code == 3  # HELD
-    ok = agent(world, monkeypatch, "cast", "--id", b, "--persona", "beta", "--json", noun="agent")
+    ok = agent(world, monkeypatch, "edit", "--id", b, "--persona", "beta", "--json", noun="agent")
     assert ok.exit_code == 0, ok.output[:200]
-    assert json.loads(ok.output)["persona"] == "beta"
-    none = agent(world, monkeypatch, "cast", "--id", b, "--none", noun="agent")
+    assert json.loads(ok.output)["agent"]["persona"] == "beta"
+    none = agent(world, monkeypatch, "edit", "--id", b, "--no-persona", noun="agent")
     assert none.exit_code == 0 and "no persona" in none.output
-    assert agent(world, monkeypatch, "cast", "--id", b, "--persona", "ghost", noun="agent").exit_code == 1
-    assert agent(world, monkeypatch, "cast", "--id", b, noun="agent").exit_code == 2
+    assert agent(world, monkeypatch, "edit", "--id", b, "--persona", "ghost", noun="agent").exit_code == 1
+    assert agent(world, monkeypatch, "edit", "--id", b, noun="agent").exit_code == 2

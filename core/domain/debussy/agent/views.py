@@ -313,7 +313,7 @@ class Commit(View):
 
 class Instructions(View):
     """What the Director edits of an agent's file: the text of its `instructions`, and the fingerprint (sha256 of the whole file) that a write
-    must give back, so that a file changed meanwhile is refused (`Assignments.set_instructions`: CHANGED)."""
+    must give back, so that a file changed meanwhile is refused (`Assignments.edit`: CHANGED)."""
 
     text: str
     fingerprint: str
@@ -735,12 +735,20 @@ class ConnectorTroubles(View):
 
 
 class AgentEdit(BaseModel):
-    """What the Director sets of an agent's settings: a field left out is not touched (read by `model_fields_set`), an empty one is « the
-    default » and removes its key from the file."""
+    """What the Director changes of an agent, in one request (`Assignments.edit`): a field left out is not touched (read by
+    `model_fields_set`), an empty one is « the default » and removes its key from the file."""
 
     harness: str | None = None  # `claude` or "" (Claude Code, which removes the key) or `vibe`; asking the one in place writes nothing
     model: str | None = None
     effort: str | None = None
+    title: str | None = None  # what it is shown by under its persona, and what it does: "" removes the key
+    description: str | None = None
+    persona: str | None = None  # the word of the persona that plays it (one line of `cast.toml`), "" for none
+    instructions: str | None = None  # its instructions' text, written if the file is still the one `fingerprint` names
+    fingerprint: str = ""  # the file's, as `Assignments.instructions` gave it: a file changed since is refused (CHANGED)
+    message: str = ""  # the commit's message of the instructions; empty: `agent(<id>) : instructions`
+    install: list[str] = []  # skills installed on it; one a library offers is pulled first
+    uninstall: list[str] = []  # skills uninstalled from it
 
 
 class AgentKey(View):
@@ -791,11 +799,15 @@ class AgentSettings(View):
 
 
 class AgentEdited(View):
-    """What an edit answers: the agent as `agents` lists it, and the keys it removed (`dropped`: the model and the effort a switch of
-    harness took away, as the file had them)."""
+    """What an edit answers: the agent as `agents` lists it, the keys it removed (`dropped`: the model and the effort a switch of harness
+    took away, as the file had them), its instructions when it wrote them (their new fingerprint, their commit), and its skills when it
+    installed or uninstalled some, with why those just installed cannot be called (`uncallable`: announced, never refused)."""
 
     agent: AgentView
     dropped: list[AgentKey] = []
+    instructions: Instructions | None = None
+    skills: list[str] | None = None  # the skills installed on it after the edit, in its file's order
+    uncallable: dict[str, Literal["no_tool", "human_only"]] = {}
 
 
 class AgentDetail(View):
@@ -1046,12 +1058,3 @@ class SkillUsage(View):
     last_used: str
     never_used: bool
     uncallable: Literal["", "no_tool", "human_only"] = ""
-
-
-class Installed(View):
-    """The skills installed on an agent after an install or an uninstall, in its file's order; they take effect for the sessions born after."""
-
-    agent: str
-    skills: list[str]
-    uncallable: dict[str, Literal["no_tool", "human_only"]] = {}
-    """After an install: why a skill just installed cannot be called by the agent's sessions, by name (as `SkillUsage.uncallable`); announced, never refused."""
