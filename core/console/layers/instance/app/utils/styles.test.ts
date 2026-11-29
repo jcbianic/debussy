@@ -32,8 +32,8 @@ test("a style offered answers a term as a palette does, and the tally says as ma
 });
 
 test("a style's sample takes the radius it sets, the panel's own radius else the same, and nothing it leaves to its base", () => {
-  assert.deepEqual(styleSample(offer("a", "to_pull", { values: { radius: 4 } })), { "--sample-radius": "4px", "--sample-panel-radius": "4px" });
-  assert.deepEqual(styleSample(offer("a", "to_pull", { values: { radius: 4, "panel-radius": 12 } })), { "--sample-radius": "4px", "--sample-panel-radius": "12px" });
-  assert.deepEqual(styleSample(offer("a", "to_pull", { values: { "panel-radius": 12 } })), { "--sample-panel-radius": "12px" });
+  assert.deepEqual(styleSample(offer("a", "to_pull", { values: { radius: 4 } })), { "--sk-sample-radius": "4px", "--sk-sample-panel-radius": "4px" });
+  assert.deepEqual(styleSample(offer("a", "to_pull", { values: { radius: 4, "panel-radius": 12 } })), { "--sk-sample-radius": "4px", "--sk-sample-panel-radius": "12px" });
+  assert.deepEqual(styleSample(offer("a", "to_pull", { values: { "panel-radius": 12 } })), { "--sk-sample-panel-radius": "12px" });
   assert.deepEqual(styleSample(offer("a", "to_pull")), {});
 });

@@ -47,7 +47,7 @@ test("each palette shows its swatch, light then dark, a chip per token, the colo
   assert.deepEqual([...modes].map((m) => m.getAttribute("data-mode")), ["light", "dark"]);
   assert.equal(modes[0]!.querySelectorAll("[data-token]").length, 3);
   assert.equal(modes[1]!.querySelectorAll("[data-token]").length, 4);
-  assert.equal((modes[1] as HTMLElement).style.getPropertyValue("--swatch-ground"), "#17140f");
-  assert.equal((modes[0] as HTMLElement).style.getPropertyValue("--swatch-accent"), "#b4441c");
+  assert.equal((modes[1] as HTMLElement).style.getPropertyValue("--sk-swatch-ground"), "#17140f");
+  assert.equal((modes[0] as HTMLElement).style.getPropertyValue("--sk-swatch-accent"), "#b4441c");
   assert.equal(find("[data-test=library-palette-mode]")!.getAttribute("data-mode"), "light");
 });

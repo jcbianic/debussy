@@ -25,5 +25,5 @@ export const styleMatch: (s: Pick<StyleOffer, "source"> & Partial<Pick<StyleOffe
 /** The custom properties a style's sample is drawn with: the radius it sets (the panel's own, else the same); what it leaves to its base is left out. */
 export const styleSample = (s: Pick<StyleOffer, "values">): Record<string, string> => {
   const radius = s.values.radius, panel = s.values["panel-radius"] ?? radius;
-  return { ...(radius === undefined ? {} : { "--sample-radius": `${radius}px` }), ...(panel === undefined ? {} : { "--sample-panel-radius": `${panel}px` }) };
+  return { ...(radius === undefined ? {} : { "--sk-sample-radius": `${radius}px` }), ...(panel === undefined ? {} : { "--sk-sample-panel-radius": `${panel}px` }) };
 };
