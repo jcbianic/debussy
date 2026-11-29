@@ -139,6 +139,6 @@ def test_a_delegation_held_by_a_gate_still_has_the_end_of_its_run_told(line):
     line.sessions.sweep()
     line.paused = False
     assert line.sessions.get(held.session).session.status == "held"
-    assert line.assignments.report() == 1  # a delegation held by a gate works on nothing: satie's end is told to ravel
+    assert line.assignments.report() == 1  # a delegation held by a barrier works on nothing: satie's end is told to ravel
     last = line.sessions.get(ravel.session).messages[-1]  # ravel's wake is held by the same full machine: the word waits there
     assert (last.sender, last.sender_name) == (satie.session, "satie · pour ravel") and "a fini son run 1" in last.body

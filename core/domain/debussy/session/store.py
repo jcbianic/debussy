@@ -226,7 +226,7 @@ SCHEMA_V14 = """
 """
 
 # 85. the reads that scanned tables which only grow: the live runs (`_LIVE`, the capacity, at each launch and in the pass), a period's
-# spend (the budget's gate) and a session's messages. `runs_live` holds the few live runs alone; its WHERE is `_LIVE`'s, word for word.
+# spend (the budget's barrier) and a session's messages. `runs_live` holds the few live runs alone; its WHERE is `_LIVE`'s, word for word.
 SCHEMA_V15 = """
     CREATE INDEX runs_live ON runs(status) WHERE status IN ('starting', 'running');
     CREATE INDEX runs_started ON runs(started_at, cost_usd);
@@ -285,8 +285,8 @@ SCHEMA_V21 = """
     CREATE TABLE instructions (digest TEXT PRIMARY KEY, persona TEXT NOT NULL, text TEXT NOT NULL);
 """
 
-# 107. what holds a session now: `sessions.hold_code`, `hold_why` and `hold_at`, the last verdict of the gates over a message that waits, written when it
-# changes and effaced at the launch, so that a read does not weigh the gates again.
+# 107. what holds a session now: `sessions.hold_code`, `hold_why` and `hold_at`, the last admission of the barriers over a message that waits, written when it
+# changes and effaced at the launch, so that a read does not weigh the barriers again.
 SCHEMA_V22 = """
     ALTER TABLE sessions ADD COLUMN hold_code TEXT NOT NULL DEFAULT '';
     ALTER TABLE sessions ADD COLUMN hold_why TEXT NOT NULL DEFAULT '';
@@ -540,8 +540,8 @@ class SessionStore:
         self._db.execute(*_insert("sessions", _row(s), upsert=True))
 
     def hold(self, s: SessionEntry, code: str, why: str, at: str) -> SessionEntry:
-        """What holds `s` now (`gates.Held`; empty: nothing), written only when it is not what its row says: a pass that finds the same
-        verdict again, same code and same why, writes nothing and keeps its date (`at` is when this wording began: a why that changes, as a spend or a
+        """What holds `s` now (`barriers.Held`; empty: nothing), written only when it is not what its row says: a pass that finds the same
+        admission again, same code and same why, writes nothing and keeps its date (`at` is when this wording began: a why that changes, as a spend or a
         reading does, dates it anew). The entry as it is now."""
         if (s.hold_code, s.hold_why) == (code, why):
             return s

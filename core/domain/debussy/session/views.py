@@ -342,9 +342,9 @@ class SessionState:
     said: str = ""  # the last sentence of its last run, one line of 200 characters at most
     awaits: bool = False  # it spoke last (`model.awaits`, as `SessionView.awaits`)
     heard: str = ""  # who sent the last message delivered to it (`director`, a session's id, `engine`…): whom it speaks to when it awaits
-    held: str = ""  # the gate that holds its messages now (`gates.Held.code`: CAPACITY, BUDGET, PACE), empty when none does
+    held: str = ""  # the barrier that holds its messages now (`barriers.Held.code`: CAPACITY, BUDGET, PACE), empty when none does
     held_why: str = ""  # its reason, in words
-    held_at: str = ""  # the stamp the gate gave its verdict, when it has one (empty when nothing holds it)
+    held_at: str = ""  # the stamp the barrier gave its admission, when it has one (empty when nothing holds it)
 
     @property
     def live(self) -> bool:
@@ -408,7 +408,7 @@ class SessionView(View):
     pending: int = 0
     awaits: bool = False  # it spoke last: its run ended on something said and nothing is left for it to read (`model.awaits`)
     pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
-    held: str = ""  # the gate that holds its messages now (CAPACITY, BUDGET, PACE), empty when none does (`SessionState.held`)
+    held: str = ""  # the barrier that holds its messages now (CAPACITY, BUDGET, PACE), empty when none does (`SessionState.held`)
     held_why: str = ""
     held_at: str = ""
     sub_sessions: int = 0  # its sub-sessions not archived
@@ -614,23 +614,23 @@ class Capacity(View):
     budget_usd: float | None = None  # the budget over `period`, none when none is set
     period: d.Period = "day"
     spent: float = 0.0  # what the runs started within `period` cost: those that ended (a run says its cost at its end); 0 with no budget
-    budget_held: bool = False  # the BUDGET gate holds what would start
-    pace_held: str = ""  # why the PACE gate holds what would start, as the brick above said it ("" it holds nothing)
+    budget_held: bool = False  # the BUDGET barrier holds what would start
+    pace_held: str = ""  # why the PACE barrier holds what would start, as the brick above said it ("" it holds nothing)
     budget_recomputed: bool = (
         False  # the budget still counts costs that the migration recomputed without the sessions' cumulative (SCHEMA_V11)
     )
 
 
 class Ceilings(View):
-    """The ceilings on this machine's runs: the cap that governs the CAPACITY gate, where it comes from (`ledger`: the Director set it;
-    `env`: `DEBUSSY_CAP`; `default`: 4), the budget that governs the BUDGET gate, and the bounds a caller may set them within, so the
+    """The ceilings on this machine's runs: the cap that governs the CAPACITY barrier, where it comes from (`ledger`: the Director set it;
+    `env`: `DEBUSSY_CAP`; `default`: 4), the budget that governs the BUDGET barrier, and the bounds a caller may set them within, so the
     console never copies them."""
 
     cap: int
     cap_source: d.CapSource
     cap_min: int = d.CAP_MIN
     cap_max: int = d.CAP_MAX
-    budget_usd: float | None = None  # dollars over `period` that the BUDGET gate lets the runs cost; none: no budget
+    budget_usd: float | None = None  # dollars over `period` that the BUDGET barrier lets the runs cost; none: no budget
     period: d.Period = "day"  # the sliding window of the budget: 24 h, 7 d, 30 d
     spent: float = 0.0  # what the runs started within `period` cost (0 with no budget)
     budget_min: float = d.BUDGET_MIN

@@ -62,7 +62,7 @@ def test_a_reached_budget_waits_for_the_director(world, demo, tmp_path):
     [a] = [a for a in k.state().attention if a.kind == "budget"]
     assert (a.tone, a.act) == ("warn", "")
     world.sessions.set_ceilings(SetCeilings(no_budget=True), DIRECTOR)
-    assert "budget" not in kinds(k)  # the gate opened: the line goes
+    assert "budget" not in kinds(k)  # the barrier opened: the line goes
 
 
 def test_a_pace_that_holds_waits_for_the_director_after_the_budget_with_its_reason(world, demo, tmp_path):
@@ -79,7 +79,7 @@ def test_a_pace_that_holds_waits_for_the_director_after_the_budget_with_its_reas
     assert a.why == "rythme dépassé : 7 j à 62 % pour une cible de 43 % : en attente"
     assert k.state().pace_held == a.why
     world.accounts.set_pace("burn", "seven_day")
-    assert "pace" not in kinds(k)  # the gate opened: the line goes
+    assert "pace" not in kinds(k)  # the barrier opened: the line goes
 
 
 def test_the_pace_line_comes_right_after_the_budget_line():

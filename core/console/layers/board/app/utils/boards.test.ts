@@ -185,18 +185,18 @@ const wc = (card: number, reason: string, since = "") => ({ card, title: `Carte 
 const read = (cards: BoardWaiting[], paused = false) => ({ board: "flux", cards, paused });
 
 test("what waits is folded in the order the Director reads it: what waits for him first, then what the machine holds, the brick's order kept in each; a group with none is left out", () => {
-  const fold = boardWaitingFold(read([wc(9, "awaits"), wc(8, "asks"), wc(7, "asks"), wc(1, "gate"), wc(2, "capacity"), wc(3, "start"), wc(4, "capacity"), wc(5, "paused")]), false, FR_TONGUE);
+  const fold = boardWaitingFold(read([wc(9, "awaits"), wc(8, "asks"), wc(7, "asks"), wc(1, "barrier"), wc(2, "capacity"), wc(3, "start"), wc(4, "capacity"), wc(5, "paused")]), false, FR_TONGUE);
   assert.deepEqual(fold.yours.map((g) => [g.reason, g.label, g.cards.map((c) => c.card)]), [["asks", "Répondre", [8, 7]], ["awaits", "Trancher", [9]]]);
   assert.deepEqual(fold.held.map((g) => [g.reason, g.label, g.cards.map((c) => c.card)]), [
     ["capacity", "Board plein", [2, 4]],
     ["start", "Démarrage à venir", [3]],
     ["paused", "En pause", [5]],
-    ["gate", "Retenue par une gate", [1]],
+    ["barrier", "Retenue par une barrier", [1]],
   ]);
   assert.deepEqual(fold.yours.map((g) => g.icon), ["i-lucide-message-circle-reply", "i-lucide-gavel"]);
   assert.deepEqual([fold.read, fold.paused, fold.count, fold.heldCount], ["ok", false, 3, 5]);   // the count is what waits for him, never what the machine holds
   assert.deepEqual(boardWaitingFold(read([]), false, FR_TONGUE).yours, []);
-  assert.deepEqual(boardWaitingFold(read([wc(1, "gate")]), false, FR_TONGUE).yours, []);
+  assert.deepEqual(boardWaitingFold(read([wc(1, "barrier")]), false, FR_TONGUE).yours, []);
 });
 
 test("a fold says whether it is still read, failed to be, or read, and whether the board is paused (the brick says it)", () => {

@@ -6,7 +6,7 @@
     INVALID     the request is malformed or incomplete: a missing option, a word out of its grammar, a    CLI exit 2   HTTP 422
                 state its board does not declare, a definition that does not read (a board's TOML,
                 debussy.toml); fixing what was written fixes it, whatever the state
-    REFUSED     a well-formed request that the current state or the caller's rights forbid: a hard gate   CLI exit 3   HTTP 409
+    REFUSED     a well-formed request that the current state or the caller's rights forbid: a hard barrier   CLI exit 3   HTTP 409
                 (PAUSE), a right (NOT_YOURS), a conflict with what is there (EXISTS, CREATING,
                 HAS_SESSIONS, a move its board does not allow from where the card is); the same request
                 may pass later, or for another caller

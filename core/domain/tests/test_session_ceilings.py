@@ -1,5 +1,5 @@
 """The ceilings of the Session brick: the cap on the runs of this machine is a value of the ledger, read at each decision of the
-CAPACITY gate and set by the Director without a restart (ADR 0049). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
+CAPACITY barrier and set by the Director without a restart (ADR 0049). Through `Sessions`, on a FakeAgent and an in-memory ledger."""
 
 import sqlite3
 
@@ -45,7 +45,7 @@ def test_a_cap_set_applies_to_the_next_decision_without_a_restart(world):
     set_ = small.sessions.set_ceilings(SetCeilings(cap=2), DIRECTOR)
     assert (set_.cap, set_.cap_source) == (2, "ledger") and small.sessions.capacity().cap == 2
     small.sessions.sweep()
-    assert small.sessions.get("b").session.status == "starting"  # the pass delivered it: the gate read the ledger's cap
+    assert small.sessions.get("b").session.status == "starting"  # the pass delivered it: the barrier read the ledger's cap
 
 
 def test_the_pass_reads_an_owner_s_word_only_for_the_sessions_the_cap_lets_through(world):

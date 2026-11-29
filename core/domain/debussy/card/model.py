@@ -383,7 +383,7 @@ def in_order(jobs: Iterable[Job]) -> list[Job]:
 @dataclass(frozen=True)
 class Turns:
     """A board's capacity held against its cards: how many may work at once (`capacity`, 0: no limit), the cards whose handler
-    works (`active`: a run, a gate, a sub-session or a message to read; a card whose handler rests holds no place, even awaiting the Director) and those that need theirs
+    works (`active`: a run, a barrier, a sub-session or a message to read; a card whose handler rests holds no place, even awaiting the Director) and those that need theirs
     started (`waiting`), both by card number, oldest first. A card waits its turn, in the order of their numbers: `starts` are the
     waiting ones a free place is left for, `queue` the others, whose place is their `rank`. A board `paused` (ADR 0048) leaves no
     place: the cards at work finish, those that wait queue, and its capacity, whatever it is, is untouched."""

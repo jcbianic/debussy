@@ -27,7 +27,7 @@ class Login(View):
 
 class Expected(View):
     """The account this instance expects Claude Code to be logged in to, and the one Claude Code was last seen logged in to: they
-    differ when it is logged in to another. A warning, never a gate: the sessions still run (ADR 0020, D9)."""
+    differ when it is logged in to another. A warning, never a barrier: the sessions still run (ADR 0020, D9)."""
 
     email: str = ""  # the expected account's email; "" none is expected
     seen: str = ""  # the email Claude Code was last seen logged in to; "" logged out, or never asked
@@ -190,7 +190,7 @@ PACE_KINDS = ("five_hour", "seven_day")
 
 class Pacing(View):
     """The pace the Director asks of the quota (`Pace` is a window's state): the mode, the window it follows, when it was set (None:
-    never, so burn on the seven-day window), and what it holds back (`held`, "" nothing: filled by the gate)."""
+    never, so burn on the seven-day window), and what it holds back (`held`, "" nothing: filled by the barrier)."""
 
     mode: str = "burn"
     kind: str = "seven_day"

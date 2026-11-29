@@ -1,5 +1,5 @@
 """service: `Sessions`, the deep module of the Session brick. Its verbs for callers, one pass for the engine; everything else (the
-ledger, the gates, the runner, the batching of messages, the roll-up, the links of a tree) sits behind them.
+ledger, the barriers, the runner, the batching of messages, the roll-up, the links of a tree) sits behind them.
 
   tell(req, caller)          one act: start, resume, queue or hold, as the session's state asks; to a name, or to the session an
                              owner holds in a role (started by the tell if none, its start options and instructions used then only)
@@ -30,9 +30,9 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
                              a run missing a tool its owner expects is failed and killed (`LaunchTerms.expects`)
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
-message is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a
+message is read by the next run, in order), `held` (a soft barrier holds it: kept, the pass delivers it). A hard barrier refuses (a
 `refused` DomainError) and writes nothing but a line of the trail. Every act writes exactly one line (`_act`), the pass's
-delivery of a run included, with the engine as its actor. The rules are `model` and `gates`, pure; this module reads what
+delivery of a run included, with the engine as its actor. The rules are `model` and `barriers`, pure; this module reads what
 they need and writes what they decide, in ONE transaction (BEGIN IMMEDIATE), so two processes (the gateway, a CLI inside a session)
 never decide on the same state. A run's process is launched after the commit, and its failure is written in a second one.
 Reads (`get`, `trace`, `list`, `tree`, `names`) never write, except `get(wait_s=…)`, which settles the session's runs while it waits.
@@ -66,7 +66,7 @@ from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title
 from debussy.runners import HUB, Runners
-from debussy.session import gates, tree
+from debussy.session import barriers, tree
 from debussy.session import model as d
 from debussy.session import trace as tr
 from debussy.session.model import (
@@ -312,16 +312,16 @@ class Sessions:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         for s in waiting:
-            with self._lock:  # the gates read a session's runner alone: once closed, no word is worth reading after
-                verdict = gates.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner))
-                s = self._keep_hold(s, verdict)
-                if not isinstance(verdict, gates.Go):
+            with self._lock:  # the barriers read a session's runner alone: once closed, no word is worth reading after
+                admission = barriers.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner))
+                s = self._keep_hold(s, admission)
+                if not isinstance(admission, barriers.Go):
                     continue
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
             if r is not None and r.paused:
                 continue  # its owner is put aside: nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
-                go = isinstance(gates.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner)), gates.Go)
+                go = isinstance(barriers.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner)), barriers.Go)
                 if go and s.id in cut:
                     go = self._rearm(s)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
@@ -335,10 +335,10 @@ class Sessions:
                 delivered += 1
         return Swept(settled=settled, delivered=delivered)
 
-    def _keep_hold(self, s: SessionEntry, verdict: gates.Verdict) -> SessionEntry:
-        """Inside the lock: what holds `s` says its row, written when it changes (a gate that lets it go, or none of the soft ones: nothing
-        holds it). A pass that finds the same verdict writes nothing, and opens no transaction."""
-        code, why = (verdict.code, verdict.why) if isinstance(verdict, gates.Held) else ("", "")
+    def _keep_hold(self, s: SessionEntry, admission: barriers.Admission) -> SessionEntry:
+        """Inside the lock: what holds `s` says its row, written when it changes (a barrier that lets it go, or none of the soft ones: nothing
+        holds it). A pass that finds the same admission writes nothing, and opens no transaction."""
+        code, why = (admission.code, admission.why) if isinstance(admission, barriers.Held) else ("", "")
         if (s.hold_code, s.hold_why) != (code, why):
             with self._store.transaction():
                 return self._store.hold(s, code, why, self._clock() if code else "")  # dated when it is written, by the clock
@@ -516,7 +516,7 @@ class Sessions:
                 session=r["session"],
                 n=r["n"],
                 at=r["at"],
-                verdict=r["verdict"],
+                admission=r["admission"],
                 status=r["status"],
                 latest=bool(r["latest"]),
             )
@@ -641,7 +641,7 @@ class Sessions:
                 budget_usd=usd,
                 period=period,
                 spent=spent,
-                budget_held=gates.budget_reached(usd, spent),
+                budget_held=barriers.budget_reached(usd, spent),
                 pace_held=pace,
                 budget_recomputed=self._budget_recomputed(usd, period),
             )
@@ -791,11 +791,11 @@ class Sessions:
         if not instructions.strip() and not req.files:
             checked_text(req.text)  # a text may be blank only when the tell starts a session with instructions
         body = d.SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
-        verdict = gates.admit(self._facts(paused, pace, runner=s.runner if s is not None else runner))
-        if isinstance(verdict, gates.Refused):
+        admission = barriers.admit(self._facts(paused, pace, runner=s.runner if s is not None else runner))
+        if isinstance(admission, barriers.Refused):
             raise _Refusal(
-                refused(verdict.code, verdict.why),
-                Event(at, caller, "tell", s.id if s else "", outcome="refused", detail=f"{verdict.code} {name}"),
+                refused(admission.code, admission.why),
+                Event(at, caller, "tell", s.id if s else "", outcome="refused", detail=f"{admission.code} {name}"),
             )
         created = s is None
         if s is None:
@@ -822,11 +822,11 @@ class Sessions:
         live = next((r for r in self._store.runs(s.id) if r.live), None)
         due = not created and live is None and terms is not None and d.renews(s.context, terms.at)
         if terms is not None and terms.paused:
-            if not isinstance(verdict, gates.Held):
-                verdict = gates.Held("ASIDE", "propriétaire mis de côté : le message attend sa reprise")
+            if not isinstance(admission, barriers.Held):
+                admission = barriers.Held("ASIDE", "propriétaire mis de côté : le message attend sa reprise")
         elif due and terms is not None and terms.hold:
-            verdict = gates.Held("RELIEF", "contexte plein : la session attend sa relève")
-        elif due and terms is not None and not isinstance(verdict, gates.Held):
+            admission = barriers.Held("RELIEF", "contexte plein : la session attend sa relève")
+        elif due and terms is not None and not isinstance(admission, barriers.Held):
             s = self._succeed(s, terms, caller, at)
             created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files] + [self._media.keep(s.id, p) for p in carried]
@@ -834,11 +834,11 @@ class Sessions:
         if live is not None:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
-        if isinstance(verdict, gates.Held):
-            if verdict.code in gates.CODES:  # the soft gates; a word of its owner (ASIDE, RELIEF) is not one
-                self._store.hold(s, verdict.code, verdict.why, at)  # why it waits, for a brick above that shows it
+        if isinstance(admission, barriers.Held):
+            if admission.code in barriers.CODES:  # the soft barriers; a word of its owner (ASIDE, RELIEF) is not one
+                self._store.hold(s, admission.code, admission.why, at)  # why it waits, for a brick above that shows it
             self._act("tell", caller, s.id, at=at)
-            return Told(outcome="held", session=s.id, name=s.name, why=verdict.why), None
+            return Told(outcome="held", session=s.id, name=s.name, why=admission.why), None
         launching = self._prepare(s, caller, terms)
         assert launching is not None  # a message was just added and no run is live
         run = launching.run
@@ -1147,7 +1147,7 @@ class Sessions:
         return Ceilings(runner=runner, cap=cap, cap_source=source, budget_usd=usd, period=period, spent=spent, set_by=set_by, set_at=set_at)
 
     def _current_cap(self, runner: str = HUB) -> tuple[int, CapSource]:
-        """The cap the CAPACITY gate reads at each decision for a runner, and where it comes from: the ledger's, else (the Hub's alone)
+        """The cap the CAPACITY barrier reads at each decision for a runner, and where it comes from: the ledger's, else (the Hub's alone)
         the environment's, else 4."""
         if (set_ := self._store.ceiling_cap(runner)) is not None:
             return set_, "ledger"
@@ -1192,10 +1192,10 @@ class Sessions:
         at = self._store.recomputed_at(now)
         return budget is not None and at is not None and at > _before(now, PERIODS[period][0])
 
-    def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None, runner: str = "") -> gates.Facts:
-        """What the gates read, in the lock: `runner` is the one whose runs the cap counts ('' the hub's); `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
+    def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None, runner: str = "") -> barriers.Facts:
+        """What the barriers read, in the lock: `runner` is the one whose runs the cap counts ('' the hub's); `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
         usd, period, spent = budget or self._budget(runner)
-        return gates.Facts(
+        return barriers.Facts(
             paused=paused,
             running=self._store.count_live_runs(runner),
             cap=self._current_cap(runner)[0],

@@ -1,5 +1,5 @@
 """A run the quota cut is a wait, not a failure (ADR 0094, D4, D5): the session is `held`, its owner is told nothing, and the pass
-re-arms it with a note once the gate is open, within CAPACITY, unless its owner is put aside. Any other failure stays a failure."""
+re-arms it with a note once the barrier is open, within CAPACITY, unless its owner is put aside. Any other failure stays a failure."""
 
 import json
 from pathlib import Path
@@ -40,7 +40,7 @@ def start(q, name, owner="", role="r"):
 
 def cut(q, name, owner="", *windows):
     """A session whose first run the quota cut: failed, with a refused window on its last reading."""
-    why, q.why = q.why, ""  # it started while the gate was open
+    why, q.why = q.why, ""  # it started while the barrier was open
     run = start(q, name, owner).run
     q.why = why
     q.agent.rate_limits(run, *(windows or (REJECTED,)))
@@ -138,7 +138,7 @@ def test_a_session_of_a_card_put_aside_is_not_re_armed_until_it_is_resumed(q):
     q.why = "quota atteint"
     cut(q, "a", owner="ticket:7")
     q.aside.add("ticket:7")
-    q.why = ""  # the hour came, or a forced probe reopened the gate
+    q.why = ""  # the hour came, or a forced probe reopened the barrier
     q.sessions.sweep()
     assert (q.sessions.get("a").session.status, notes(q, "a")) == ("held", [])
     q.aside.clear()  # « reprendre »

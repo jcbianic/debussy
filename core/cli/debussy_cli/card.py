@@ -711,7 +711,7 @@ def trend(board: Board = "", as_json: Json = False) -> None:
 def waiting(board: Board = "", as_json: Json = False) -> None:
     """The cards of a board that wait, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first,
     `late` when it has waited as long as the board's threshold; none on a paused board), then what the machine holds (`capacity`, `start`,
-    `state`, `paused`, `gate`): those in the board's queue first, by rank, then the oldest."""
+    `state`, `paused`, `barrier`): those in the board's queue first, by rank, then the oldest."""
     if not board:
         raise invalid("BOARD", "give --board")
 
@@ -1006,7 +1006,7 @@ def decide(
     option: Annotated[str, typer.Option("--option", help="The option chosen.")] = "",
     note: Annotated[str, typer.Option("--note", help="A note, for the handler (some options ask for one).")] = "",
     seen: Annotated[
-        int, typer.Option("--seen", help="The `seen` of `card show` when you read the card: refused (3) if a line changed its gate since.")
+        int, typer.Option("--seen", help="The `seen` of `card show` when you read the card: refused (3) if a line changed its barrier since.")
     ] = 0,
     ask: AskTypes = None,
     to: AskFor = "",

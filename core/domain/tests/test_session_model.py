@@ -1,10 +1,10 @@
-"""The Session brick's pure rules: names, owners, the target of a tell, archiving, the roll-up, a run's end; and the gates."""
+"""The Session brick's pure rules: names, owners, the target of a tell, archiving, the roll-up, a run's end; and the barriers."""
 
 import pytest
 
 from debussy.kernel.caller import DIRECTOR, Caller, Owner, Party, engine, key, shown
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import gates as g
+from debussy.session import barriers as g
 from debussy.session import model as d
 
 
@@ -150,7 +150,7 @@ def test_settled(alive, rc, error, want):
     assert d.settled(alive, rc, error) == want
 
 
-# ---- gates
+# ---- barriers
 
 
 def test_admit_goes_when_nothing_objects():

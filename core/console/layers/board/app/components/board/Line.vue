@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What waits on a board, in the order the Director reads it: first what waits for him (the cards that ask him an answer, then those that await his verdict,
 // each a whole link to its card with how long it has waited), then, below a rule, what the machine holds, by reason (its board is full, its start is to come,
-// its state is full or paused, a gate holds it), each card a link with its place in line and since when. The brick listed and ordered them (`fold`); this draws them.
+// its state is full or paused, a barrier holds it), each card a link with its place in line and since when. The brick listed and ordered them (`fold`); this draws them.
 // A read that failed is said, never turned into « Rien ne vous attend. ». Presenter: it takes the fold, it draws it.
 import type { BoardWaiting, BoardWaitingFold } from "../../utils/boards";
 

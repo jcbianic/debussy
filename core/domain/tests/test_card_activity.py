@@ -230,7 +230,7 @@ def cut_by_quota(w, name="card-1"):
 
 def test_a_card_whose_handler_the_quota_cut_is_queued_not_failed_and_nobody_is_told(act):
     c = new(act)
-    act.paused = True  # a gate holds what would start, as a closed quota does
+    act.paused = True  # a barrier holds what would start, as a closed quota does
     cut_by_quota(act)
     d = act.cards.get(c)
     assert d.handler is not None and d.handler.status == "held"
@@ -243,7 +243,7 @@ def test_the_cards_waiting_in_line_for_the_quota_are_counted_and_not_those_put_a
     one, two = new(act), new(act)
     assert act.cards.quota_queued() == 0
     act.cards.set(two, Change.aside(), DIRECTOR)
-    act.paused = True  # a gate holds what would start, as a closed quota does
+    act.paused = True  # a barrier holds what would start, as a closed quota does
     cut_by_quota(act)
     assert act.cards.get(one).activity.word == "queued"
     assert act.cards.quota_queued() == 1  # `two` reads `paused`: it stays aside, and is not counted
@@ -259,7 +259,7 @@ def test_a_card_whose_handler_failed_for_another_reason_stays_failed_without_a_q
 def test_a_card_put_aside_after_a_quota_cut_stays_so_when_the_gate_opens_and_resumes_after(act):
     c = new(act)
     act.cards.set(c, Change.aside(), DIRECTOR)  # a run under way finishes, nothing is killed
-    cut_by_quota(act)  # the sweep that settles it finds the gate open: the card is aside, nothing is re-armed
+    cut_by_quota(act)  # the sweep that settles it finds the barrier open: the card is aside, nothing is re-armed
     assert len(act.sessions.get("card-1").runs) == 1
     assert act.cards.get(c).activity.word == "paused"
     act.cards.set(c, Change.aside(on=False), DIRECTOR)
@@ -1294,7 +1294,7 @@ def test_the_board_reads_the_names_of_its_agents_at_work_once_whatever_its_cards
     assert reads() == 1  # once for the page, not once a card
 
 
-# ---- why a card is queued (card 227, T7a-1): the gate that holds its handler, in its words, never « session X »
+# ---- why a card is queued (card 227, T7a-1): the barrier that holds its handler, in its words, never « session X »
 
 
 def _capacity(w):

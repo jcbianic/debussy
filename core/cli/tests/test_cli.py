@@ -91,7 +91,7 @@ def test_exit_codes(world, cli):
     cli("session", "tell", "--name", "alpha", "x", "--cwd", "/w")
     assert cli("session", "tell", "--name", "alpha", "x", "--cwd", "/w").exit_code == 3  # it exists
     world.paused = True
-    assert cli("session", "tell", "--name", "alpha", "y").exit_code == 3  # refused by a hard gate
+    assert cli("session", "tell", "--name", "alpha", "y").exit_code == 3  # refused by a hard barrier
 
 
 def test_a_rejected_request_is_exit_2_not_a_traceback(cli):
