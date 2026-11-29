@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from debussy.card import Branch, Change, NewCard, ReviewComment
+from debussy.card import Branch, Change, NewCard, ReviewComment, Split, SubCard
+from debussy.card.branches import wanted
 from debussy.git import Pull
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -413,3 +414,52 @@ def test_a_parent_card_that_declares_no_head_changes_nothing_for_its_sub_cards()
     clones = [("", True, "/r")]
     assert wanted(7, clones, {}, {}, {}) == wanted(7, clones, {}, {}, None) == wanted(7, clones)
     assert wanted(7, clones, {}, {}, {"": ("", "next")}) == wanted(7, clones)  # a base without a head is no branch to start from
+
+
+def halved(w, head="epic", base=""):
+    """A parent card that declared `head` (and `base`), cut into two sub-cards: the numbers of the parent card and of the first one."""
+    w.define("act", ACT)
+    m = str(w.cards.create(NewCard(title="Mère", board="act")).id)
+    if head:
+        w.cards.branch(m, Branch(head=head, base=base))
+    w.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    return m, str(int(m) + 1)
+
+
+def test_a_sub_card_s_diff_reads_against_its_parent_card_s_branch(world):
+    stacked(world.folder.parent)
+    _, a = halved(world)
+    world.cards.branch(a, Branch(head="fix/x"))
+    [s] = world.cards.diff(a).sources
+    assert (s.source, s.base, s.head) == ("declared", "epic", "fix/x")  # the strongest of the head and the base is the head's
+    assert paths(world, a) == ["b.py"]
+
+
+def test_a_missing_parent_branch_says_missing_base_from_parent_and_reads_no_other_base(world):
+    based(world.folder.parent)
+    _, a = halved(world, head="card-9")
+    [s] = world.cards.diff(a).sources
+    assert (s.missing, s.missing_from, s.base) == ("base", "parent", "card-9") and all("card-9" in x for x in s.looked)
+    assert world.cards.diff(a).files == []
+
+
+def test_a_parent_card_s_diff_against_its_destination_shows_the_whole_assembled(world):
+    stacked(world.folder.parent)
+    m, _ = halved(world, head="fix/x", base="main")
+    assert paths(world, m) == ["a.py", "b.py"]
+
+
+def test_the_parent_card_s_head_is_read_from_its_journal_without_asking_github(world):
+    stacked(world.folder.parent)
+    _, a = halved(world)
+    world.cards.branch(a, Branch(head="fix/x"))
+    world.pulls_read.clear()
+    assert paths(world, a) == ["b.py"] and world.pulls_read == []
+
+
+def test_a_sub_card_of_a_parent_card_that_declared_nothing_reads_as_before(world):
+    stacked(world.folder.parent)
+    _, a = halved(world, head="")
+    world.cards.branch(a, Branch(head="fix/x"))
+    [s] = world.cards.diff(a).sources
+    assert (s.source, s.base, s.missing) == ("declared", "origin/HEAD", "")
