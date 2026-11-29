@@ -473,17 +473,15 @@
       "calledFull": "appelé {n} fois sans être installé"
     },
     "libraryAvatars": {
-      "crumb": "Fil d'Ariane",
-      "collections": "Collections",
-      "open": "Ouvrir la collection {name}",
       "count": "{n} avatar | {n} avatars",
       "loose": "Hors collection",
-      "allPulled": "tous déjà tirés",
       "pullCollection": "Tirer la collection ({n})",
-      "pulled": "Tiré",
-      "offered": "À tirer",
+      "pulled": "tiré",
       "moved": "a changé dans sa source",
-      "none": "Aucun avatar : branchez une source qui en offre."
+      "none": "Aucun avatar : branchez une source qui en offre.",
+      "pull": "Tirer",
+      "pullOne": "Tirer {name}",
+      "own": "de l'instance"
     },
     "libraryAgents": {
       "pulled": "Tiré",

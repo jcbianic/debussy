@@ -44,6 +44,8 @@ export function libraryRedirect<Q extends Record<string, unknown>>(params: { nam
 /** Where an avatar's image is served: the instance's once pulled, its source's while offered (the gateway reads it in the source's copy). */
 export const avatarImage = (a: Pick<AvatarView, "name" | "state">): string =>
   `/api/avatars/${encodeURIComponent(a.name)}${a.state === "pulled" ? "" : "/upstream"}`;
+/** An avatar as a person reads it: its file's name, without its folder nor its extension (the whole name stays in the tooltip). */
+export const avatarLabel = (name: string): string => (name.split("/").pop() ?? name).replace(/\.[^.]+$/, "");
 /** The avatars `source` offers and the instance has not pulled: what the box « Brancher une source » proposes. */
 export const avatarsOffered = (avatars: readonly AvatarView[], source: string): AvatarView[] =>
   avatars.filter((a) => a.state === "offered" && a.source === source);

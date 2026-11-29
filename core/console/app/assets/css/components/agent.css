@@ -187,27 +187,19 @@
 .skills-row__main .agent-skill-name { align-self: flex-start; text-align: left; overflow-wrap: anywhere; }
 .skills-row__desc { display: -webkit-box; overflow: hidden; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .skills-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--sk-ink2); font-size: 12px; }
-.library-avatars { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
-.library-collections { margin-bottom: 24px; }
-.library-collection { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); min-width: 0; }
-.library-collection__open { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; cursor: pointer; border-radius: var(--sk-radius); }
-.library-collection__open:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
-.library-collection__stack { display: flex; justify-content: center; padding-left: 10px; }
-.library-collection__thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 2px solid var(--sk-raised); margin-left: -10px; }
-.library-collection__crumb { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.library-collection__loose { margin-bottom: 12px; }
-.library-collection__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
-.library-collection__title { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.library-avatar { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); text-align: center; min-width: 0; }
-.library-avatar > b { max-width: 100%; overflow-wrap: anywhere; }
+.library-group { margin-bottom: 20px; }
+.library-avatars { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); gap: 10px; }
+.library-avatar { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); min-width: 0; position: relative; }
+.library-avatar__image { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 1px solid var(--sk-line); }
+.library-avatar__name { max-width: 100%; font: 500 12.5px/1.25 var(--sk-font-mono); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-avatar__moved { position: absolute; top: 8px; right: 8px; color: var(--sk-warn); }
+.library-avatar > .btn, .library-avatar > button, .library-avatar__pulled { margin-top: auto; height: 28px; }
+.library-avatar__pulled { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ok); font-size: 12.5px; font-weight: 600; }
 .avatar-change { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
 .avatar-change__one { display: grid; gap: 4px; margin: 0; justify-items: center; }
 .avatar-change__one img { width: 112px; height: 112px; object-fit: cover; border-radius: 50%; background: var(--sk-raised); border: 1px solid var(--sk-line); }
 .avatar-change__one figcaption { color: var(--sk-ink2); font-size: 12px; }
 .avatar-change__acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.library-avatar .skills-row__meta { justify-content: center; }
-.library-avatar__source { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
-.library-avatar__image { width: 112px; height: 112px; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 1px solid var(--sk-line); }
 .library-persona__text { max-width: 100%; text-align: left; font-size: 12px; color: var(--sk-ink2); }
 .library-persona__text p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .library-avatar__thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 50%; border: 1px solid var(--sk-line); margin-right: 6px; vertical-align: middle; }

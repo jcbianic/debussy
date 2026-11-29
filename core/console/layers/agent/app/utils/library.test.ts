@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentsOffered, updateMatch, avatarMatch, personaMatch, templateMatch, avatarImage, avatarsTally, personasTally, templatesTally, updatesTally, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
+import { agentsOffered, updateMatch, avatarMatch, personaMatch, templateMatch, avatarImage, avatarLabel, avatarsTally, personasTally, templatesTally, updatesTally, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
 import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -135,4 +135,11 @@ test("the updates answer a term by the name of the element", () => {
   assert.deepEqual(tally("farrenc"), { a: 1, b: 1 });
   assert.deepEqual(tally("tdd"), { a: 1 });
   assert.deepEqual(tally("zzz"), {});
+});
+
+test("an avatar is read by its name alone: without its folder nor its extension", () => {
+  assert.equal(avatarLabel("bach.png"), "bach");
+  assert.equal(avatarLabel("composers/chopin.png"), "chopin");
+  assert.equal(avatarLabel("robot.v2.jpg"), "robot.v2");
+  assert.equal(avatarLabel("noext"), "noext");
 });
