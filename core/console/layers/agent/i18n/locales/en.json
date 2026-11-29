@@ -552,7 +552,7 @@
       "own": "The instance's",
       "offered": "To pull",
       "moved": "changed in its source",
-      "personality": "Personality",
+      "noPersonality": "No personality written.",
       "none": "No persona: plug a source that offers some."
     },
     "connector": {
