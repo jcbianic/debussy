@@ -55,18 +55,18 @@ FORBIDDEN = ("ta carte", TITLE, "Relis-la", "debussy card show")
 def test_no_message_the_handler_gets_of_the_director_carries_the_relay(world, tmp_path):
     world.define("retour", BOARD)
     world.cards.create(NewCard(title=TITLE, board="retour"))
-    deposit = lambda type, name, body: world.cards.deposit("1", type, _file(tmp_path, name, body), HANDLER)  # noqa: E731
+    deposit = lambda type, name, body: world.cards.deposit("1", type, [_file(tmp_path, name, body)], HANDLER)[0]  # noqa: E731
     framing = deposit("framing", "cadrage.md", "un\ndeux\n")
     plan = deposit("plan", "dag.toml", DAG)
     mails = lambda: [m.body for m in world.sessions.get("card-1").messages]  # noqa: E731
     before = len(mails())
 
-    world.cards.decide("1", Decide(seen=seen_of(world.cards, "1"), decision="framing", option="revise", note="Encore."), DIRECTOR)
-    world.cards.demand("1", Ask(required=["framing"]), DIRECTOR)
+    world.cards.write("1", Decide(seen=seen_of(world.cards, "1"), decision="framing", option="revise", note="Encore."), DIRECTOR)
+    world.cards.write("1", Ask(required=["framing"]), DIRECTOR)
     world.cards.write("1", Write(kind="line", text="Une ligne."), DIRECTOR)
-    world.cards.answer("1", Answer(artifact=plan.id, question="q1", option="x"), DIRECTOR)
-    world.cards.comment("1", Comment(artifact=framing.id, line=2, text="Pourquoi ?"), DIRECTOR)
-    world.cards.comment("1", Comment(artifact=plan.id, box="a", text="Pense au cache."), DIRECTOR)
+    world.cards.write("1", Answer(artifact=plan.id, question="q1", option="x"), DIRECTOR)
+    world.cards.write("1", Comment(artifact=framing.id, line=2, text="Pourquoi ?"), DIRECTOR)
+    world.cards.write("1", Comment(artifact=plan.id, box="a", text="Pense au cache."), DIRECTOR)
 
     heard = mails()[before:]
     assert len(heard) >= 6

@@ -6,7 +6,7 @@ brick and show what it returns; they hold no rule. How to run Debussy and its ch
 
     domain/      `debussy`: the bricks and their kernel, no CLI and no HTTP
       debussy/kernel/      caller, errors (DomainError: not found | invalid | refused), clock, sqlite (Ledger), settings (home, instance, runtime, PAUSE, env), instance (debussy.toml)
-      debussy/session/     the Session brick: model, gates, tree, trace (pure) · store, runner + _supervise, workspace, fake (adapters) · service (`Sessions`) · views · `wire`
+      debussy/session/     the Session brick: model, gates, tree, trace (pure) · store, runner + local + _supervise, workspace, fake (adapters) · service (`Sessions`) · views · `wire`
       debussy/board/       the Board brick: model (pure: the grammar of boards/<id>.toml, the entry rules) · store, files · service (`Boards`) · views · `wire`
       debussy/card/        the Card brick: model (pure) · store · service (`Cards`, asking its board) · views · `wire`
       debussy/schema.py    the one ledger (runtime/debussy.sqlite): its migrations, in order, across bricks

@@ -5,7 +5,7 @@ place frees (the engine's pass, `Cards.sweep`, tells it once). Through the inter
 import pytest
 
 from debussy.board import SetCapacity
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.errors import DomainError, Kind
 
 LANDING = """
@@ -54,8 +54,8 @@ def said(w, c):
 
 def test_a_state_without_capacity_lets_every_card_in_and_tells_none(land):
     a, b = new(land), new(land)
-    land.cards.set_state(str(a), "landing")
-    land.cards.set_state(str(b), "landing")
+    land.cards.set(str(a), Change.to_state("landing"))
+    land.cards.set(str(b), Change.to_state("landing"))
     assert word(land, b)[1] == 0
     assert not any("en file" in m for m in said(land, b))
 
@@ -64,7 +64,7 @@ def test_the_second_card_to_a_full_state_enters_it_in_line_and_is_told_its_rank(
     line(land, 1)
     a, b, c = new(land), new(land), new(land)
     for x in (a, b, c):
-        land.cards.set_state(str(x), "landing")
+        land.cards.set(str(x), Change.to_state("landing"))
     assert [land.cards.get(str(x)).card.state for x in (a, b, c)] == ["landing"] * 3  # nothing is refused
     assert [word(land, x)[1] for x in (a, b, c)] == [0, 1, 2]
     assert word(land, b)[0] == "queued" and word(land, c)[0] == "queued"
@@ -77,16 +77,16 @@ def test_a_freed_place_goes_once_to_the_oldest_in_line_by_the_pass(land):
     line(land, 1)
     a, b, c = new(land), new(land), new(land)
     for x in (a, b, c):
-        land.cards.set_state(str(x), "landing")
+        land.cards.set(str(x), Change.to_state("landing"))
     land.cards.sweep()
     assert not any("À toi" in m for m in said(land, b))  # the place is still taken
-    land.cards.set_state(str(a), "done")
+    land.cards.set(str(a), Change.to_state("done"))
     land.cards.sweep()
     assert "À toi" in said(land, b)[-1] and word(land, b)[1] == 0 and word(land, c)[1] == 1
     n = len(said(land, b))
     land.cards.sweep()
     assert len(said(land, b)) == n  # told once, never again
-    land.cards.archive(str(b))  # an archived card frees its place too
+    land.cards.set(str(b), Change.archived())  # an archived card frees its place too
     land.cards.sweep()
     assert "À toi" in said(land, c)[-1]
 
@@ -95,17 +95,17 @@ def test_a_card_that_leaves_the_state_and_comes_back_goes_to_the_end_of_the_line
     line(land, 1)
     a, b = new(land), new(land)
     for x in (a, b):
-        land.cards.set_state(str(x), "landing")
-    land.cards.set_state(str(a), "build")
+        land.cards.set(str(x), Change.to_state("landing"))
+    land.cards.set(str(a), Change.to_state("build"))
     assert word(land, b)[1] == 0
-    land.cards.set_state(str(a), "landing")
+    land.cards.set(str(a), Change.to_state("landing"))
     assert word(land, a)[1] == 1  # b took the place when a left it
 
 
 def test_lowering_the_capacity_interrupts_nobody_and_lifting_it_frees_the_line(land):
     a, b, c = new(land), new(land), new(land)
     for x in (a, b, c):
-        land.cards.set_state(str(x), "landing")
+        land.cards.set(str(x), Change.to_state("landing"))
     line(land, 1)
     assert [word(land, x)[1] for x in (a, b, c)] == [0, 1, 2]  # the first holds its place; the others wait
     line(land, 0)
@@ -128,9 +128,9 @@ def test_a_card_put_aside_leaves_its_state_s_only_place_to_the_next_at_the_next_
     line(land, 1)
     a, b = new(land), new(land)
     for x in (a, b):
-        land.cards.set_state(str(x), "landing")
+        land.cards.set(str(x), Change.to_state("landing"))
     assert word(land, b)[1] == 1
-    land.cards.pause(str(a))
+    land.cards.set(str(a), Change.aside())
     land.cards.sweep()
     assert word(land, b)[1] == 0 and "À toi" in said(land, b)[-1]
     assert land.cards.get(str(a)).activity.turn == 0  # a card put aside waits for no place
@@ -140,11 +140,11 @@ def test_a_card_resumed_at_a_full_state_queues_behind_the_one_that_took_its_plac
     line(land, 1)
     a, b, c = new(land), new(land), new(land)
     for x in (a, b):
-        land.cards.set_state(str(x), "landing")
-    land.cards.pause(str(a))
+        land.cards.set(str(x), Change.to_state("landing"))
+    land.cards.set(str(a), Change.aside())
     land.cards.sweep()
-    land.cards.set_state(str(c), "landing")
-    land.cards.resume(str(a))
+    land.cards.set(str(c), Change.to_state("landing"))
+    land.cards.set(str(a), Change.aside(on=False))
     land.cards.sweep()
     assert [word(land, x)[1] for x in (a, b, c)] == [2, 0, 1]  # b keeps the place it took; a, resumed after c entered, is behind c
 

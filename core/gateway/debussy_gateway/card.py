@@ -105,17 +105,21 @@ from debussy.card import (
     CardRelations,
     CardsOnBoard,
     CardView,
+    Change,
     Comment,
     Commented,
+    Comments,
     Decide,
     Decided,
     FoundCards,
+    Learn,
     NewCard,
     NewRequest,
     Pruned,
     QualityTrend,
     RecapView,
     Requested,
+    Review,
     ReviewComment,
     Reviewed,
     ServersView,
@@ -209,7 +213,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/servers", response_model=ServersView)  # before `/{id}`
     def card_servers() -> ServersView:
-        return bricks().cards.servers()
+        return bricks().cards.servers.live()
 
     @r.post("", response_model=CardView, status_code=201)
     def create_card(body: NewCard, who: Who) -> CardView:
@@ -217,11 +221,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/requests", response_model=Requested, status_code=201)
     def request_card(body: NewRequest, who: Who) -> Requested:
-        return bricks().cards.request(body, who)
+        return bricks().cards.create(body, who)
 
     @r.post("/arm", response_model=CardView, status_code=201)
     def arm_card(body: Arm, who: Who) -> CardView:
-        return bricks().cards.arm(body, who)
+        return bricks().cards.create(body, who)
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
     def cards_on_board(board: str, query: str = "", agent: str = "") -> CardsOnBoard:
@@ -297,31 +301,31 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/title", response_model=CardView)
     def rename_card(id: str, body: Title, who: Who) -> CardView:
-        return bricks().cards.rename(id, body.title, who)
+        return bricks().cards.set(id, Change.titled(body.title), who)
 
     @r.post("/{id}/type", response_model=CardView)
     def set_card_type(id: str, body: To, who: Who) -> CardView:
-        return bricks().cards.set_type(id, body.to, who)
+        return bricks().cards.set(id, Change.to_type(body.to), who)
 
     @r.post("/{id}/archive", response_model=CardView)
     def archive_card(id: str, who: Who, body: CardWhy | None = None) -> CardView:
-        return bricks().cards.archive(id, who, body.reason if body else "")
+        return bricks().cards.set(id, Change.archived(reason=body.reason if body else ""), who)
 
     @r.post("/{id}/pause", response_model=CardView)
     def pause_card(id: str, who: Who, body: CardWhy | None = None) -> CardView:
-        return bricks().cards.pause(id, who, body.reason if body else "")
+        return bricks().cards.set(id, Change.aside(reason=body.reason if body else ""), who)
 
     @r.get("/{id}/servers/{type}", response_model=ServerView)
     def card_server(id: str, type: str) -> ServerView:
-        return bricks().cards.server(id, type)
+        return bricks().cards.servers.read(id, type)
 
     @r.post("/{id}/servers/{type}", response_model=ServerView)
     def serve_card(id: str, type: str, who: Who) -> ServerView:
-        return bricks().cards.serve(id, type, who)
+        return bricks().cards.servers.switch(id, type, True, who)
 
     @r.delete("/{id}/servers/{type}", response_model=ServerView)
     def stop_card_server(id: str, type: str, who: Who) -> ServerView:
-        return bricks().cards.stop_server(id, type, who)
+        return bricks().cards.servers.switch(id, type, False, who)
 
     @r.post("/{id}/relieve", response_model=Told)
     def relieve_card(id: str, who: Who, body: CardWhy | None = None) -> Told:
@@ -329,33 +333,31 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/resume", response_model=CardView)
     def resume_card(id: str, who: Who) -> CardView:
-        return bricks().cards.resume(id, who)
+        return bricks().cards.set(id, Change.aside(on=False), who)
 
     @r.post("/{id}/unarchive", response_model=CardView)
     def unarchive_card(id: str, who: Who, body: CardWhy | None = None) -> CardView:
-        return bricks().cards.unarchive(id, who, body.reason if body else "")
+        return bricks().cards.set(id, Change.archived(on=False, reason=body.reason if body else ""), who)
 
     @r.post("/{id}/decisions", response_model=Decided)
     def decide_card(id: str, body: Decide, who: Who) -> Decided:
-        return bricks().cards.decide(id, body, who)
+        return bricks().cards.write(id, body, who)
 
     @r.post("/{id}/demand", response_model=Written)
     def demand_card(id: str, body: Ask, who: Who) -> Written:
-        return bricks().cards.demand(id, body, who)
+        return bricks().cards.write(id, body, who)
 
     @r.post("/{id}/answers", response_model=Answered)
     def answer_card(id: str, body: Answer | list[Answer] | Answers, who: Who) -> Answered:
-        if isinstance(body, Answers):
-            return bricks().cards.answer(id, body.answers, who, body.closing, body.files)
-        return bricks().cards.answer(id, body, who)
+        return bricks().cards.write(id, Answers(answers=body) if isinstance(body, list) else body, who)
 
     @r.post("/{id}/comments", response_model=Commented)
     def comment_card(id: str, body: Comment | list[Comment], who: Who) -> Commented:
-        return bricks().cards.comment(id, body, who)
+        return bricks().cards.write(id, Comments(comments=body) if isinstance(body, list) else body, who)
 
     @r.post("/{id}/review", response_model=Reviewed)
     def review_card(id: str, body: ReviewComment | list[ReviewComment], who: Who) -> Reviewed:
-        return bricks().cards.review(id, body, who)
+        return bricks().cards.write(id, Review(comments=body) if isinstance(body, list) else body, who)
 
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:
@@ -407,6 +409,6 @@ def learning_router(bricks: Callable[[], Debussy]) -> APIRouter:
     def learn(id: str, body: Learning, who: Who) -> CardView:
         """A card of the instance's own board, born to make the agent learn from the assignments the body chooses: 404 an unknown agent;
         409 nothing to read, no own board (NO_SELF_BOARD) or one of this agent's learning still open (LEARNING)."""
-        return bricks().cards.learn(id, body, who)
+        return bricks().cards.create(Learn(id, body), who)
 
     return r

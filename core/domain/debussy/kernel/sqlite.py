@@ -33,16 +33,26 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import dataclasses
+import json
 import sqlite3
 import threading
 import time
 import weakref
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any, cast
 
+from debussy.kernel.caller import Party
 from debussy.kernel.errors import refused
+
+# Many parties in one parameter (a chain of ORs stops at 1000): `(x_kind, x_ref) IN {PAIRS}`, bound to `pairs(parties)`.
+PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))"
+
+
+def pairs(parties: Iterable[Party]) -> str:
+    """What `PAIRS` is bound to: the parties as a JSON list of `[kind, ref]`."""
+    return json.dumps([[p.kind, p.ref] for p in parties])
 
 
 @dataclasses.dataclass

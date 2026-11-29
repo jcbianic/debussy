@@ -14,7 +14,7 @@ import sqlite3
 from collections.abc import Iterable, Sequence
 
 from debussy.artifact.model import Artifact, content, held
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import Caller, pair
 from debussy.kernel.sqlite import Ledger
 
 # The module's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`, never edited once shipped.
@@ -32,11 +32,6 @@ SCHEMA_V1 = """
 """
 
 
-def owner_of(owner: str) -> tuple[str, str]:
-    kind, _, ref = owner.partition(":")
-    return kind, ref
-
-
 class ArtifactStore:
     def __init__(self, ledger: Ledger):
         self._ledger = ledger
@@ -51,7 +46,7 @@ class ArtifactStore:
             "INSERT INTO artifacts (owner_kind, owner_ref, place, at, actor_kind, actor_ref, type, name, file, url, token, interactive,"
             " content, commit_sha, commit_at, pruned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                *owner_of(owner),
+                *pair(owner),
                 a.place,
                 a.at,
                 a.actor.kind,
@@ -70,17 +65,17 @@ class ArtifactStore:
         )
 
     def prune(self, owner: str, places: Sequence[int], at: int) -> None:
-        kind, ref = owner_of(owner)
+        kind, ref = pair(owner)
         self._db.executemany(
             "UPDATE artifacts SET pruned = ? WHERE owner_kind = ? AND owner_ref = ? AND place = ?", [(at, kind, ref, n) for n in places]
         )
 
     def purge(self, owners: Iterable[str]) -> int:
         """Every row of these owners removed (how many)."""
-        return sum(self._db.execute("DELETE FROM artifacts WHERE owner_kind = ? AND owner_ref = ?", owner_of(o)).rowcount for o in owners)
+        return sum(self._db.execute("DELETE FROM artifacts WHERE owner_kind = ? AND owner_ref = ?", pair(o)).rowcount for o in owners)
 
     def of(self, owner: str) -> dict[int, Artifact]:
-        rows = self._db.execute("SELECT * FROM artifacts WHERE owner_kind = ? AND owner_ref = ? ORDER BY place", owner_of(owner)).fetchall()
+        rows = self._db.execute("SELECT * FROM artifacts WHERE owner_kind = ? AND owner_ref = ? ORDER BY place", pair(owner)).fetchall()
         return {r["place"]: _artifact(r) for r in rows}
 
     def of_each(self, owners: Iterable[str]) -> dict[str, dict[int, Artifact]]:

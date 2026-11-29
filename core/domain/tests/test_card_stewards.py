@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 
 from conftest import World
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import instant, stamp
 from debussy.kernel.errors import DomainError
@@ -128,7 +128,7 @@ def test_the_next_due_card_is_told_at_the_announced_instant(world):
 def test_a_stage_steward_with_steward_after_announces_state_at_plus_after(world):
     world.define("veille", HEAD + STATES)
     c = world.cards.create(NewCard(title="Une", board="veille")).id
-    world.cards.set_state(str(c), "landing")
+    world.cards.set(str(c), Change.to_state("landing"))
     m = post(world, "veille", "stage:landing")
     (x,) = m.cards
     assert (m.kind, m.state, m.after, m.archiving, m.status) == ("stage", "landing", 240, False, "unborn")
@@ -171,7 +171,7 @@ def test_a_stewards_sessions_are_its_assignments_by_the_one_name_rule(world):
     stop(world)
     world.cards.sweep()
     c = world.cards.create(NewCard(title="Une", board="veille")).id
-    world.cards.set_state(str(c), "landing")
+    world.cards.set(str(c), Change.to_state("landing"))
     world.at = moved(world.at, 5 * 3600)
     world.cards.sweep()
     out = world.cards.stewards("veille")
@@ -191,7 +191,7 @@ def landed(w):
     """A card entering `landing`: its stage steward is born and told by the engine, then ends its run on a sentence."""
     w.define("veille", HEAD + STATES)
     c = str(w.cards.create(NewCard(title="Une", board="veille")).id)
-    w.cards.set_state(c, "landing")
+    w.cards.set(c, Change.to_state("landing"))
     w.at = moved(w.at, 5 * 3600)
     w.cards.sweep()
     return c, w.cards.stewards("veille").stewards[0].agents[0].current.id

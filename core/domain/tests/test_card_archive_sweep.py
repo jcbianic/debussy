@@ -4,7 +4,7 @@ the interface, on an in-memory ledger."""
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.instance import Archive
 
 BOARD = """
@@ -50,7 +50,7 @@ def archiving(world):
 
 def finish(w, board="alpha", state="done"):
     n = w.cards.create(NewCard(title="Une carte", board=board)).id
-    w.cards.set_state(str(n), state)
+    w.cards.set(str(n), Change.to_state(state))
     return n
 
 
@@ -124,7 +124,7 @@ def test_every_board_has_it_the_cards_of_another_board_too(archiving):
 
 def test_a_card_in_progress_is_never_told(archiving):
     n = archiving.cards.create(NewCard(title="En cours", board="alpha")).id
-    archiving.cards.set_state(str(n), "build")
+    archiving.cards.set(str(n), Change.to_state("build"))
     archiving.at = DAY.format(30)
     archiving.cards.sweep()
     assert not told(archiving)
@@ -133,8 +133,8 @@ def test_a_card_in_progress_is_never_told(archiving):
 def test_a_card_that_leaves_and_comes_back_starts_its_delay_again(archiving):
     c = finish(archiving)
     archiving.at = DAY.format(5)
-    archiving.cards.set_state(str(c), "build")
-    archiving.cards.set_state(str(c), "done")
+    archiving.cards.set(str(c), Change.to_state("build"))
+    archiving.cards.set(str(c), Change.to_state("done"))
     archiving.at = DAY.format(9)
     archiving.cards.sweep()
     assert not told(archiving)  # four days since it came back
@@ -188,7 +188,7 @@ def test_the_cap_is_a_pass_s_across_boards(archiving):
 
 def test_an_archived_card_is_never_told_again(archiving):
     c = finish(archiving)
-    archiving.cards.archive(str(c))
+    archiving.cards.set(str(c), Change.archived())
     archiving.at = DAY.format(20)
     archiving.cards.sweep()
     assert not told(archiving)

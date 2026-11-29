@@ -203,7 +203,7 @@ export const CARD_DIFF_TAB = "diff";
 /** What a card's sessions changed: the files, each with its diff, the oldest session first. */
 export type CardDiff = Schemas["CardDiff"];
 export type CardChange = Schemas["CardChange"];
-/** What the diff of one repository was read on, and what is missing there (the brick says it, ADR 0099). */
+/** What the diff of one repository was read on, and what is missing there (the brick says it, ADR 0103). */
 export type CardDiffSource = Schemas["DiffSource"];
 export type CardDiffRow = Schemas["DiffRow"];
 export type CardDiffComment = Schemas["DiffComment"];

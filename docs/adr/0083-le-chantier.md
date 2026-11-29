@@ -37,7 +37,7 @@ et de rien d'autre. Pas de table : ce qu'il tient est sur le disque, ou lu à la
   racine que lui donne son appelant (`<runtime>/cards` pour Card : rien ne bouge sur le disque). Ce qu'il en dit à l'agent est une
   donnée (les chemins, le clone de chaque dépôt), jamais une consigne (ADR 0017 A12) ; le worktree reste l'affaire de l'agent (ADR 0063).
 - *Ce que ses branches ont changé.* Le diff de la branche qu'on lui nomme, lu dans le clone de chaque dépôt, les fichiers des dépôts
-  connectés préfixés par leur id (ADR 0056). *Amendé par l'ADR 0099 : la tête et la base qu'on lui nomme, clone par clone, avec ce qui manque.*
+  connectés préfixés par leur id (ADR 0056). *Amendé par l'ADR 0103 : la tête et la base qu'on lui nomme, clone par clone, avec ce qui manque.*
 - *Ce que git dit d'un de ses arbres* (son commit, s'il est sale, sa base, ce qu'il a changé), que l'owner mesure. Ce que la mesure
   calcule et compare reste à Card (`card/measure.py`) : elle se compare aux cartes du board finies en succès, une lecture de cartes, qui
   partira avec le board ; et la ligne `measured` est une ligne de son journal.

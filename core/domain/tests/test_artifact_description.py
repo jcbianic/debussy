@@ -5,7 +5,7 @@ handler where it needs it (a demand, a refused entry, `board show --card-type`) 
 import pytest
 
 from debussy.board import grammar, prompts
-from debussy.card import Ask, NewCard
+from debussy.card import Ask, Change, NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -85,7 +85,7 @@ def new(w):
 
 def test_a_demand_tells_the_handler_the_description_and_the_journal_keeps_it(world_):
     c = new(world_)
-    w = world_.cards.demand(c, Ask(required=["framing"], optional=["proto", "plain"]))
+    w = world_.cards.write(c, Ask(required=["framing"], optional=["proto", "plain"]))
     told = world_.sessions.get("card-1").messages[-1].body
     for text in (w.entry.text, told):
         assert "« Le cadrage » (obligatoire), « Le prototype » (facultatif), « Sans mot » (facultatif)" in text
@@ -95,14 +95,14 @@ def test_a_demand_tells_the_handler_the_description_and_the_journal_keeps_it(wor
 
 def test_a_demand_of_types_without_description_says_what_it_always_said(world_):
     c = new(world_)
-    w = world_.cards.demand(c, Ask(optional=["plain"]))
+    w = world_.cards.write(c, Ask(optional=["plain"]))
     assert w.entry.text == "pour « build » : « Sans mot » (facultatif)"
 
 
 def test_a_refused_entry_says_what_the_missing_artifact_must_hold(world_):
     c = new(world_)
     with pytest.raises(DomainError) as e:
-        world_.cards.set_state(c, "build")
+        world_.cards.set(c, Change.to_state("build"))
     assert e.value.kind == Kind.REFUSED and e.value.code == "CONDITION"
     assert e.value.why == f"pour entrer dans build, il faut un artefact « Le cadrage »\n« Le cadrage » : {FRAMING}"
 
@@ -111,16 +111,16 @@ def test_a_refused_entry_for_a_demand_says_what_each_missing_artifact_must_hold(
     c = new(world_)
     f = tmp_path / "framing.txt"
     f.write_text("x")
-    world_.cards.deposit(c, "framing", f, HANDLER)
-    world_.cards.demand(c, Ask(required=["proto"]))
+    world_.cards.deposit(c, "framing", [f], HANDLER)
+    world_.cards.write(c, Ask(required=["proto"]))
     with pytest.raises(DomainError) as e:
-        world_.cards.set_state(c, "build")
+        world_.cards.set(c, Change.to_state("build"))
     assert e.value.why == "pour entrer dans build, il faut les artefacts demandés : « Le prototype »\n« Le prototype » : Une page."
 
 
 def test_card_show_carries_the_description_on_the_shelf_and_in_the_demands(world_):
     c = new(world_)
-    world_.cards.demand(c, Ask(required=["framing"], optional=["plain"]))
+    world_.cards.write(c, Ask(required=["framing"], optional=["plain"]))
     d = world_.cards.get(c)
     shelves = {t.type: t.description for g in d.groups for t in g.types}
     assert shelves.get("framing") == FRAMING and shelves.get("plain") == ""

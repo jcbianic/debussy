@@ -103,9 +103,9 @@ test("a screen with a command the CLI lacks blocks the pull; one whose commands 
 
 test("the screen's pins are the skills shown to pin, at the version shown, and no other", () => {
   const needed = [
-    { name: "tdd", state: "to_pin", source: "acme/s", version: "abc1234" },
-    { name: "pr", state: "here", source: "", version: "" },
-    { name: "ci", state: "unknown", source: "", version: "" },
+    { name: "tdd", state: "to_pin", source: "acme/s", version: "abc1234", sources: [] },
+    { name: "pr", state: "here", source: "", version: "", sources: [] },
+    { name: "ci", state: "unknown", source: "", version: "", sources: [] },
   ];
   assert.deepEqual(screenPins({ skills_needed: needed }), { tdd: "abc1234" });
   assert.deepEqual(screenPins({ skills_needed: [] }), {});

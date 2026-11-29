@@ -1,7 +1,7 @@
 """The end states of a board's page (card 158): the cards in progress are all read, each end state gives the first `ENDED_SHOWN` of its
 order and its total (not archived, under the same search and agent). Through the interface, on an in-memory ledger."""
 
-from debussy.card import Cards, NewCard
+from debussy.card import Cards, Change, NewCard
 
 SHOWN = Cards.ENDED_SHOWN
 
@@ -46,7 +46,7 @@ def ended(w, count):
     made = [new(w) for _ in range(count)]
     order = sorted(made, key=lambda n: (n * 5) % count if count % 5 else n * 3 % count)
     for c in order:
-        w.cards.set_state(str(c), "done")
+        w.cards.set(str(c), Change.to_state("done"))
         tick(w)
     return order
 
@@ -77,7 +77,7 @@ def test_a_card_that_enters_is_first_the_eleventh_leaves_and_the_total_grows(wor
     before = at(world.cards.on_board("fins"), "done")
     assert before.total == 11 and order[0] not in [p.card.id for p in before.cards]
     late = new(world)
-    world.cards.set_state(str(late), "done")
+    world.cards.set(str(late), Change.to_state("done"))
     after = at(world.cards.on_board("fins"), "done")
     assert after.total == 12 and next(p.card.id for p in after.cards) == late
     assert order[1] not in [p.card.id for p in after.cards]
@@ -96,7 +96,7 @@ def test_the_cards_in_progress_are_all_read_however_many_ended_cards_are_newer(w
 def test_a_card_archived_is_neither_counted_nor_shown(world):
     define(world)
     order = ended(world, 12)
-    world.cards.archive(str(order[-1]))
+    world.cards.set(str(order[-1]), Change.archived())
     done = at(world.cards.on_board("fins"), "done")
     assert done.total == 11 and order[-1] not in [p.card.id for p in done.cards]
     assert [p.card.id for p in done.cards] == list(reversed(order[:-1]))[:SHOWN]
@@ -106,7 +106,7 @@ def test_the_search_and_the_agent_narrow_the_total_and_the_cards_shown(world):
     define(world)
     made = [new(world, f"Alpha {i}" if i % 2 else f"Beta {i}") for i in range(13)]
     for c in made:
-        world.cards.set_state(str(c), "done")
+        world.cards.set(str(c), Change.to_state("done"))
         tick(world)
     live = new(world, "Alpha vivante")
     done = at(world.cards.on_board("fins", query="Alpha"), "done")
@@ -145,7 +145,7 @@ def test_the_list_of_an_end_state_follows_its_order_and_says_where_it_is(world):
 def test_the_list_of_an_end_state_has_the_total_of_its_column_under_the_same_search_and_agent(world):
     define(world)
     for title in ("alpha", "beta", "alpha deux"):
-        world.cards.set_state(str(world.cards.create(NewCard(title=title, board="fins")).id), "done")
+        world.cards.set(str(world.cards.create(NewCard(title=title, board="fins")).id), Change.to_state("done"))
     done = at(world.cards.on_board("fins", query="alpha"), "done")
     assert done.total == 2
     assert world.cards.list(board="fins", state="done", query="alpha").total == done.total

@@ -29,6 +29,8 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
     root(folder)                              the root of the tree a folder is in: where `debussy test` runs
     tree(root)                                what `debussy test` measures of that tree (`Tree`): its commit, whether it is dirty, its base, what
                                               it changed against it and the lines of each tracked file; None when git says nothing
+    is_repository(root)                       whether a folder holds a repository of its own (a tree's root), which a work folder is asked before
+                                              its work is looked for
     unpushed(root)                            whether the repository holds work no remote has beyond its HEAD: a commit of a local branch on no
                                               remote, a stash, a linked worktree (nested too) modified or on no remote; False when git says nothing
     drift(root, commit)                       how far a worktree is from the commit deposited (`Drift`: its HEAD, the commits ahead of it, None
@@ -50,7 +52,7 @@ from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
 from debussy.git.repository import blob, changes, clone, committed, export, fetch, head, refresh, revision, root, tags, update
-from debussy.git.tree import Drift, Tree, drift, tree, unpushed
+from debussy.git.tree import Drift, Tree, drift, is_repository, tree, unpushed
 
 __all__ = [
     "GH",
@@ -74,6 +76,7 @@ __all__ = [
     "fetch",
     "head",
     "is_pull",
+    "is_repository",
     "locate",
     "publish_pin",
     "pulled",

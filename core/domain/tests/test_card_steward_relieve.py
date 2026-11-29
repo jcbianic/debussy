@@ -5,7 +5,7 @@ and to anyone but the Director. Through the interface, on an in-memory ledger.""
 import pytest
 
 from conftest import World
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -104,7 +104,7 @@ def test_the_relief_writes_the_handover_and_the_reason_in_the_boards_journal(wor
 
 def test_a_stage_steward_is_relieved_by_its_post(world):
     c = str(world.cards.create(NewCard(title="Une", board="veille")).id)
-    world.cards.set_state(c, "landing")
+    world.cards.set(c, Change.to_state("landing"))
     world.cards.sweep()
     rest(world, "stage-veille-landing")
     world.cards.relieve_steward("veille", "stage:landing", "x", "", DIRECTOR)

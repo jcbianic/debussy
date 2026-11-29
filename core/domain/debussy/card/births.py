@@ -1,0 +1,126 @@
+"""births: what `Cards.create` is asked, the birth of a card, one type per way of being born (`views.Born`). Pure.
+
+    NewCard(title="Le tableau", board="self")        a card created by hand: its title or its brief, its board, its type, its files
+    Arm(board="self", group="backlog", issue=12)     a card armed from an issue of one of its board's groups
+    Learn("lead", Learning(among="all"))             an agent made to learn: a card of the instance's own board (ADR 0042, D8)
+    NewRequest(text="…", asked_from="board:self")    a request for an evolution: a card of the instance's own board (ADR 0101)
+    RoutineRun("self", "hygiene")                    a routine's card opened now, whatever holds the routine back (ADR 0041)
+
+The five share a tail and not a head: each has its own rule, held here, and all end as a `Newborn`, the entry `Cards.create` writes
+in one transaction before it starts its handler. `permitted(birth, caller)` says who may ask one (a learning is the Director's
+alone); then each birth's rule makes its entry from what the service read first, the lock released: `plain` (nothing read),
+`armed` (its group's issues on GitHub now), `learning` (the instance's own board, the brief Agent composes, the agent's name),
+`origin` then `requested` (the place a request is asked from, its form; the own board), `of_routine` (the routine its board
+declares). The reads and the write are the service's. A split is no birth of this kind: it acts on a card that exists, is its
+own handler's or the Director's, and writes on the parent card and each sub-card in one transaction (`Cards.split`)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from debussy.agent import Learning
+from debussy.board import IssueSource, RoutineView, checked_id, checked_state
+from debussy.card import model as d
+from debussy.card.model import CardEntry
+from debussy.card.views import Arm, Ask, Born, CardView, NewCard, NewRequest
+from debussy.git import Issue
+from debussy.kernel.caller import Caller, is_director
+from debussy.kernel.errors import invalid, refused
+from debussy.kernel.text import checked_title, clipped_title, opening_title
+from debussy.session import Attachment, check_files
+
+
+@dataclass(frozen=True)
+class Learn(Born[CardView]):
+    """An agent (its id) made to learn from the assignments `learning` chooses (ADR 0042, D8): the Director's act alone."""
+
+    agent: str
+    learning: Learning = field(default_factory=Learning)
+
+
+@dataclass(frozen=True)
+class RoutineRun(Born[CardView]):
+    """The card of a routine its board declares (`routine`, its id), opened now (ADR 0041): nothing holds it back, neither its
+    interval, its card in flight, the quota, the places, the switch nor the pause. The interval counts from it."""
+
+    board: str
+    routine: str
+
+
+@dataclass(frozen=True)
+class Newborn:
+    """A card about to be born, what every birth comes to: its entry (no number yet), the type asked of its board (empty: its
+    first), what the Director asks for its next step, whether its title is derived from its brief, the files kept with its brief."""
+
+    entry: CardEntry
+    type: str = ""
+    ask: Ask | None = None
+    provisional: bool = False
+    files: Sequence[Attachment] = ()
+
+
+def permitted(birth: Born[object], caller: Caller) -> None:
+    """Making an agent learn is the Director's; every other birth is free to any caller (creating a card is free: ADR 0047, D4)."""
+    if isinstance(birth, Learn) and not is_director(caller):
+        raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
+
+
+def plain(req: NewCard, caller: Caller) -> Newborn:
+    """A card created by hand: a title, or one derived from its brief (provisional); a well-formed board and state; a type only on a
+    board; files within Session's bounds, refused before anything is written."""
+    title = checked_title(req.title)
+    derived = not title
+    if derived and not (title := opening_title(req.brief, at=d.PROVISIONAL_MAX)):
+        raise invalid("TITLE", "une carte se crée avec un titre ou une demande")
+    board = checked_id(req.board) if req.board.strip() else ""
+    state = checked_state(req.state) if req.state.strip() else ""
+    if req.type.strip() and not board:
+        raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
+    check_files([len(f.data) for f in req.files])
+    entry = CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller)
+    return Newborn(entry, req.type, req.ask, derived, req.files)
+
+
+def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], caller: Caller) -> Newborn:
+    """A card armed from an issue: the issue must be in its group now (`issues`, just read on GitHub); its title (one line, clipped)
+    and its text become the card's, which keeps the issue it comes from."""
+    found = next((i for i in issues if i.number == req.issue), None)
+    if found is None:
+        g = source.group
+        raise refused(
+            "NOT_IN_GROUP",
+            f"l'issue #{req.issue} de {source.repository} n'est pas dans le groupe « {g.label} » ({g.criteria}) : fermée, réassignée ?",
+        )
+    ref = d.issue_ref(source.repository, found.number)
+    title = clipped_title(found.title) or ref
+    return Newborn(CardEntry(title, "", brief=found.body.strip(), board=board, requester=caller, issue=ref), req.type)
+
+
+def learning(req: Learn, board: str, brief: str, name: str, caller: Caller) -> Newborn:
+    """A learning's card: on the instance's own board, its brief Agent's (`brief`, data only), titled with the agent's `name`, the
+    agent kept on it (`learns`) and the card asked from it (`agent:<id>`, as a request is: ADR 0101)."""
+    title = clipped_title(f"Apprendre : {name}")
+    return Newborn(CardEntry(title, "", brief=brief, board=board, requester=caller, learns=req.agent, asked_from=f"agent:{req.agent}"))
+
+
+def origin(req: NewRequest) -> tuple[str, str]:
+    """A request as it may be made, before anything is read: a text, and the place it is asked from read into its kind and its
+    reference (its form only: that the place exists is for the brick that knows it)."""
+    if not req.text.strip():
+        raise invalid("TEXT", "une demande d'évolution se dit en quelques mots : son texte est vide")
+    return d.asked_from(req.asked_from)
+
+
+def requested(req: NewRequest, board: str, caller: Caller) -> Newborn:
+    """A request's card: on the instance's own board, its text its brief, its title provisional, from the text, its files kept, where
+    it was asked from kept on it."""
+    brief = req.text.strip()
+    title = opening_title(brief, at=d.PROVISIONAL_MAX)
+    entry = CardEntry(title, "", brief=brief, board=board, requester=caller, asked_from=req.asked_from)
+    return Newborn(entry, provisional=True, files=req.files)
+
+
+def of_routine(board: str, r: RoutineView, caller: Caller) -> Newborn:
+    """A routine's card: born as any card of its board, of the routine's type, title and brief, the routine kept on it."""
+    return Newborn(CardEntry(r.title, "", brief=r.brief, board=board, requester=caller, routine=r.id), r.type)

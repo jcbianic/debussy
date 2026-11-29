@@ -2,7 +2,7 @@
 the target each has, the gap of those that have one; and, by type, a board's medians beside its targets. Through the interface, on
 an in-memory ledger, the clock held still by the test. The lead and the stay of a card under way are read at the moment of the read."""
 
-from debussy.card import NewCard, Split, SubCard
+from debussy.card import Change, NewCard, Split, SubCard
 from debussy.kernel.caller import Caller
 from debussy.queue import SetQueueCeilings
 
@@ -67,7 +67,7 @@ def test_a_card_shows_each_target_that_applies_with_its_value(world):
     world.define("gaps", BOARD + TARGETS)
     n = born(world, at(10), cost=3.0)
     world.at = at(10, 10)
-    world.cards.set_state(str(n), "build")
+    world.cards.set(str(n), Change.to_state("build"))
     got = gaps(world, n, at(11, 30))
     assert list(got) == [("cost", ""), ("lead", ""), ("stay", "build")]
     cost, lead, stay = got.values()
@@ -88,11 +88,11 @@ def test_the_stay_is_the_time_in_the_state_less_the_directors_wait_and_the_pause
     world.define("gaps", BOARD + "[targets]\nstay = { build = '1h' }\n")
     n = born(world, at(10))
     world.at = at(10, 10)
-    world.cards.set_state(str(n), "build")
+    world.cards.set(str(n), Change.to_state("build"))
     world.at = at(10, 20)
-    world.cards.pause(str(n))
+    world.cards.set(str(n), Change.aside())
     world.at = at(11)
-    world.cards.resume(str(n))
+    world.cards.set(str(n), Change.aside(on=False))
     stay = gaps(world, n, at(11, 30))[("stay", "build")]
     assert (stay.value, stay.over) == (40 * 60, False)  # 80 min in the state, 40 of them put aside: the card is not late
     stay = gaps(world, n, at(12, 30))[("stay", "build")]
@@ -107,16 +107,16 @@ def test_the_stay_does_not_move_a_second_with_five_parts(world):
     world.queue.set_ceilings(SetQueueCeilings(cap=1))
     world.at = at(10)
     n = world.cards.create(NewCard(title="Une carte", board="gaps", type="work")).id  # its handler runs from now on, never ends
-    world.cards.set_state(str(n), "build")
+    world.cards.set(str(n), Change.to_state("build"))
     handler = Caller("session", world.sessions.get(f"card-{n}").session.id)
     world.at = at(10, 10)
     world.queue.submit(["debussy", "test"], "/w", handler)  # in the foreground: the handler waits on it, from 10:10
     world.at = at(10, 20)
     world.queue.submit(["debussy", "run", "slow"], "/w", handler, detached=True)  # waits in line behind the first (a cap of one)
     world.at = at(10, 30)
-    world.cards.pause(str(n))  # the Director's wait: 10:30 to 11:00
+    world.cards.set(str(n), Change.aside())  # the Director's wait: 10:30 to 11:00
     world.at = at(11)
-    world.cards.resume(str(n))
+    world.cards.set(str(n), Change.aside(on=False))
     stay = gaps(world, n, at(12))[("stay", "build")]
     assert stay.value == (120 - 30) * 60  # 2 h in the state, 30 min of them the Director's: whatever ran, queued or idled
     assert stay.over is True
@@ -126,7 +126,7 @@ def test_the_stay_of_a_card_not_over_its_target_reads_no_timeline_and_is_the_raw
     world.define("gaps", BOARD + "[targets]\nstay = { build = '1h' }\n")
     n = born(world, at(10))
     world.at = at(10, 10)
-    world.cards.set_state(str(n), "build")
+    world.cards.set(str(n), Change.to_state("build"))
     stay = gaps(world, n, at(10, 40))[("stay", "build")]
     assert (stay.value, stay.over) == (30 * 60, False)
 
@@ -135,7 +135,7 @@ def test_a_finished_card_s_lead_is_frozen_at_its_success(world):
     world.define("gaps", BOARD + TARGETS)
     n = born(world, at(10), cost=1.0)
     world.at = at(10, 40)
-    world.cards.set_state(str(n), "done")
+    world.cards.set(str(n), Change.to_state("done"))
     first = gaps(world, n, at(11))
     later = gaps(world, n, at(15))
     assert first[("lead", "")].value == later[("lead", "")].value == 2400
@@ -146,7 +146,7 @@ def test_a_card_that_failed_has_a_cost_and_no_lead(world):
     world.define("gaps", BOARD + TARGETS)
     n = born(world, at(10), cost=5.0)
     world.at = at(10, 20)
-    world.cards.set_state(str(n), "dropped")
+    world.cards.set(str(n), Change.to_state("dropped"))
     got = gaps(world, n, at(12))
     assert [(g.measure, g.over) for g in got.values()] == [("cost", True)]
 
@@ -178,7 +178,7 @@ def test_the_board_s_stats_give_each_type_its_medians_beside_its_targets(world):
     for hour, cost, to in ((10, 1.0, "done"), (11, 5.0, "done"), (12, 9.0, "dropped")):
         n = born(world, at(hour), cost=cost)
         world.at = at(hour, 20 + hour - 10)  # 20, 21, 22 minutes later
-        world.cards.set_state(str(n), to)
+        world.cards.set(str(n), Change.to_state(to))
     born(world, at(13), cost=40.0)  # under way: in no median
     world.at = at(14)
     by = world.cards.stats("gaps").by_type
@@ -193,7 +193,7 @@ def test_a_type_that_delivered_nothing_has_a_cost_median_and_no_lead_median(worl
     world.define("gaps", BOARD + TARGETS)
     n = born(world, at(10), cost=3.0)
     world.at = at(10, 30)
-    world.cards.set_state(str(n), "dropped")
+    world.cards.set(str(n), Change.to_state("dropped"))
     row = world.cards.stats("gaps").by_type[0]
     assert (row.cost_median_usd, row.lead_median_s, row.lead_target_s) == (3.0, None, 3600)
 
@@ -202,7 +202,7 @@ def test_the_medians_look_at_the_last_30_days_only(world):
     world.define("gaps", BOARD + TARGETS)
     n = born(world, at(10), cost=3.0)
     world.at = at(11)
-    world.cards.set_state(str(n), "done")
+    world.cards.set(str(n), Change.to_state("done"))
     world.at = "2026-12-30T12:00:00Z"
     row = world.cards.stats("gaps").by_type[0]
     assert (row.cards, row.cost_median_usd, row.lead_median_s) == (0, None, None)

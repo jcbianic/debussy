@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from conftest import seen_of
-from debussy.card import Answer, Ask, Decide, NewCard, Write
+from debussy.card import Answer, Ask, Change, Decide, NewCard, Progress, Write
 from debussy.card.model import owner
 from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind
@@ -89,7 +89,7 @@ def stale(world, tmp_path):
 def put(w, tmp_path, type, name, body="x"):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit("1", type, f, HANDLER)
+    return w.cards.deposit("1", type, [f], HANDLER)[0]
 
 
 def code(fn):
@@ -99,7 +99,7 @@ def code(fn):
 
 
 def go(w, seen, caller=DIRECTOR, option="go", **kw):
-    return w.cards.decide("1", Decide(decision="framing", option=option, seen=seen, **kw), caller)
+    return w.cards.write("1", Decide(decision="framing", option=option, seen=seen, **kw), caller)
 
 
 def test_a_decision_without_seen_is_not_a_decision():
@@ -150,7 +150,7 @@ def test_the_decision_after_a_fresh_reading_goes_on_being_judged_by_the_board(st
 
 
 def passed_state(w, tmp_path):
-    w.cards.set_state("1", "build", HANDLER)
+    w.cards.set("1", Change.to_state("build"), HANDLER)
 
 
 def passed_artifact(w, tmp_path):
@@ -158,12 +158,12 @@ def passed_artifact(w, tmp_path):
 
 
 def passed_demand(w, tmp_path):
-    w.cards.demand("1", Ask(required=["shots"], to="build"))
+    w.cards.write("1", Ask(required=["shots"], to="build"))
 
 
 def passed_reply(w, tmp_path):
     q = put(w, tmp_path, "questions", "q.toml", QUESTIONS)
-    w.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    w.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
 
 
 def passed_answer(w, tmp_path):
@@ -181,7 +181,7 @@ def test_a_line_that_changes_the_gate_after_seen_refuses_the_decision(stale, tmp
 def test_a_state_line_alone_after_seen_refuses_the_decision(stale):
     go(stale, seen_of(stale.cards, 1))  # the green verdict lets the card enter build; the reading below is taken after it
     seen = seen_of(stale.cards, 1)
-    stale.cards.set_state("1", "build", HANDLER)
+    stale.cards.set("1", Change.to_state("build"), HANDLER)
     assert [x.kind for x in stale.cards.get("1").journal if x.id > seen] == ["state"]  # the state is the only line that passed
     assert code(lambda: go(stale, seen)) == (Kind.REFUSED, "STALE")
 
@@ -198,7 +198,7 @@ def test_a_decision_read_beyond_the_journal_is_invalid(stale):
 
 
 def said_progress(w, tmp_path):
-    w.cards.progress("1", "Je lis le cadrage.", HANDLER)
+    w.cards.write("1", Progress(text="Je lis le cadrage."), HANDLER)
 
 
 def said_question(w, tmp_path):

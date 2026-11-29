@@ -1,7 +1,7 @@
 """Who asks, and what (card 188): the card on its board, and the card the Director is awaited on (`awaiting`), carry each question he may
 answer with its author and its whole text, whoever wrote it: a stage steward or the card's handler. Through `Cards`, on an in-memory ledger."""
 
-from debussy.card import NewCard, Write
+from debussy.card import Change, NewCard, Write
 from debussy.kernel.caller import Caller
 
 BOARD = """
@@ -41,7 +41,7 @@ def placed(w, card):
 def test_the_question_of_a_stage_steward_says_who_asked_and_what_in_full(world):
     world.define("qu", BOARD)
     card = str(world.cards.create(NewCard(title="Une carte", board="qu")).id)
-    world.cards.set_state(card, "landing")
+    world.cards.set(card, Change.to_state("landing"))
     world.cards.sweep()
     lander = Caller("session", world.assignments.get("stage-qu-landing").assignment.current.id)
     line = world.cards.write(card, Write(kind="question", text=LONG), lander).entry

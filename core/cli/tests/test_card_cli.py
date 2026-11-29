@@ -7,7 +7,7 @@ from conftest import card_branch, git
 from debussy import git as debussy_git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
-from debussy.card import TimelineRow, TimeSplit
+from debussy.card import Change, TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.director import Credentials
@@ -711,7 +711,7 @@ def test_a_line_of_a_file_is_commented(world, tmp_path, cli):
     cli("card", "create", "--title", "T", "--board", "auto")
     f = tmp_path / "notes.md"
     f.write_text("un\ndeux\n")
-    n = str(world.cards.deposit("1", "demo", f).id)
+    n = str(world.cards.deposit("1", "demo", [f])[0].id)
     r = cli("card", "comment", "--id", "1", "--artifact", n, "--line", "2", "Pourquoi", "?")
     assert r.exit_code == 0 and r.output.startswith("commented notes.md ligne 2 (« deux ») : « Pourquoi ? »")
     assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "3", "x").exit_code == 2  # past the file
@@ -1238,7 +1238,7 @@ def test_a_box_of_a_dag_is_commented_with_box(world, tmp_path, cli):
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     f = tmp_path / "plan.toml"
     f.write_text(PLAN)
-    n = str(world.cards.deposit("1", "plan", f, Caller("session", handler["DEBUSSY_SESSION_ID"])).id)
+    n = str(world.cards.deposit("1", "plan", [f], Caller("session", handler["DEBUSSY_SESSION_ID"]))[0].id)
     r = cli("card", "comment", "--id", "1", "--artifact", n, "--box", "b", "Pense", "au", "cache.")
     assert r.exit_code == 0 and "boîte `b` « Données »" in r.output and "Pense au cache." in r.output
     assert cli("card", "comment", "--id", "1", "--artifact", n, "--box", "zz", "x").exit_code == 2  # no such box
@@ -1461,7 +1461,7 @@ def test_relations_shows_a_steward_with_its_post_state_runs_and_cost_and_no_off_
     world.define("steward", STEWARDED)
     world.at = "2026-11-08T10:00:00Z"
     cli("card", "create", "--title", "T", "--board", "steward")
-    world.cards.set_state("1", "landing")
+    world.cards.set("1", Change.to_state("landing"))
     world.cards.sweep()
     handler = world.cards.get("1").handler.id
     post = world.assignments.get("stage-steward-landing").assignment
@@ -1483,7 +1483,7 @@ def test_instruments_tell_a_stewards_tools_and_its_shared_runs_on_the_board(worl
     world.define("steward", STEWARDED)
     world.at = "2026-11-08T10:00:00Z"
     cli("card", "create", "--title", "T", "--board", "steward")
-    world.cards.set_state("1", "landing")
+    world.cards.set("1", Change.to_state("landing"))
     world.cards.sweep()
     handler = world.cards.get("1").handler.id
     post = world.assignments.get("stage-steward-landing").assignment
@@ -1536,7 +1536,7 @@ def test_a_server_is_deposited_with_a_commit_and_a_path_and_no_file_or_address(w
     deposit = lambda *a: cli("card", "artifact", "--id", "1", "--type", "app", *a)  # noqa: E731
     r = deposit("--commit", "0123abc", "--path", "/panier")
     assert r.exit_code == 0 and "deposited" in r.output and "app" in r.output
-    assert world.cards.server("1", "app").commit == "0123abc" and world.cards.server("1", "app").path == "/panier"
+    assert world.cards.servers.read("1", "app").commit == "0123abc" and world.cards.servers.read("1", "app").path == "/panier"
     assert json.loads(deposit("--commit", "0123abd", "--json").output)["path"] == ""
     f = tmp_path / "x.html"
     f.write_text("x")
@@ -1628,7 +1628,7 @@ def test_the_cards_are_listed_by_origin_and_openness(world, cli):
     cli("card", "request", "Un", "--from", "board:garden")
     cli("card", "request", "Deux", "--from", "board:garden")
     cli("card", "request", "Trois", "--from", "instance")
-    world.cards.set_state("2", "done")
+    world.cards.set("2", Change.to_state("done"))
     listed = lambda *a: [x["id"] for x in json.loads(cli("card", "list", *a, "--json").output)["cards"]]  # noqa: E731
     assert listed("--from", "board:garden") == [2, 1] and listed("--from", "board:garden", "--open") == [1]
     assert listed("--from", "instance") == [3] and listed("--open") == [3, 1]

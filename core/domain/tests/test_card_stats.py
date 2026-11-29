@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from debussy.board import SetCapacity, SetPause
-from debussy.card import BoardLines, BoardStats, NewCard, Write
+from debussy.card import BoardLines, BoardStats, Change, NewCard, Write
 from debussy.kernel.caller import Caller
 from debussy.kernel.views import View
 from debussy.session import LaunchTerms, SetCeilings, Start, Tell
@@ -49,7 +49,7 @@ def card(w, born, ended=None, to="done", cost=0.0) -> int:
     w.sessions.sweep()
     if ended:
         w.at = ended
-        w.cards.set_state(str(n), to)
+        w.cards.set(str(n), Change.to_state(to))
     return n
 
 
@@ -112,8 +112,8 @@ def test_a_card_archived_before_its_end_is_in_no_count_and_one_archived_after_st
     world.define("stats", STATS)
     gone = card(world, at(10))
     kept = card(world, at(10), at(11))
-    world.cards.archive(str(gone))
-    world.cards.archive(str(kept))
+    world.cards.set(str(gone), Change.archived())
+    world.cards.set(str(kept), Change.archived())
     s = stats(world)
     assert (s.delivered, s.running) == (1, 0)
 
@@ -232,7 +232,7 @@ def test_a_board_with_no_card_has_a_line_of_zeros_and_each_card_is_counted_by_wh
     world.boards.set_capacity("lines", SetCapacity(value=1))
     queued = make(world)
     ended = make(world)
-    world.cards.set_state(str(ended), "done")
+    world.cards.set(str(ended), Change.to_state("done"))
     line = lines(world)["lines"]
     assert (line.awaiting, line.running, line.queued, line.failed) == (2, 1, 1, 1)
     assert line.awaiting == world.cards.awaiting().boards["lines"].total
@@ -243,11 +243,11 @@ def test_a_card_is_delivered_for_seven_days_after_it_reached_a_success_state_arc
     world.define("lines", LINES)
     inside, outside, failed = (make(world) for _ in range(3))
     world.at = "2026-11-13T11:00:00Z"  # 7 d 1 h before now
-    world.cards.set_state(str(outside), "done")
+    world.cards.set(str(outside), Change.to_state("done"))
     world.at = "2026-11-13T13:00:00Z"  # 6 d 23 h before now
-    world.cards.set_state(str(inside), "done")
-    world.cards.set_state(str(failed), "dropped")
-    world.cards.archive(str(inside))
+    world.cards.set(str(inside), Change.to_state("done"))
+    world.cards.set(str(failed), Change.to_state("dropped"))
+    world.cards.set(str(inside), Change.archived())
     assert lines(world)["lines"].delivered_7d == 1
 
 

@@ -10,7 +10,11 @@ rests on the caller (`NOT_YOURS`, `DIRECTOR_ONLY`) guards an honest party agains
 right is written or shown as a security boundary.
 
 A **party** is anyone a brick shows: a caller, a session's owner, a message's sender. Every brick renders one the same way, `key` (what a
-link follows and a filter matches) and `shown` (what a person reads)."""
+link follows and a filter matches) and `shown` (what a person reads).
+
+An **owner** is who something of a brick is for, as one text, `<kind>:<ref>` (`ticket:12`): `Owner` is its two halves, `pair` cuts the
+text of one that always has both. The brick that keeps an owner says which kinds it takes (its own `parse_owner`); the shape is here,
+once, because the brick that is given another's owner keeps it and never reads into it (ADR 0016)."""
 
 from __future__ import annotations
 
@@ -55,6 +59,30 @@ class Bearer:
 
 def engine(entry: str) -> Caller:
     return Caller("engine", entry)
+
+
+KIND = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a kind's word: an owner's, and the words the bricks shape alike (a role, a template)
+OWNED = re.compile(r"[a-z][a-z0-9_-]*:\S+")  # an owner that always has both halves: `<kind>:<ref>`
+
+
+@dataclass(frozen=True)
+class Owner:
+    """Who something is for, fixed at its birth: the Director (`ref` empty), or `<kind>:<ref>`, something the brick that keeps it knows
+    (a session's id, an assignment's) or something of another brick, kept as it was given."""
+
+    kind: str = "director"
+    ref: str = ""
+
+
+OF_THE_DIRECTOR = Owner()
+
+
+def pair(owner: str) -> tuple[str, str]:
+    """An owner's kind and ref, the two columns a table keeps it in; anything but `<kind>:<ref>` is a mistake of its caller."""
+    if not OWNED.fullmatch(owner):
+        raise ValueError(f"an owner is `<kind>:<ref>`, not {owner!r}")
+    kind, _, ref = owner.partition(":")
+    return kind, ref
 
 
 class Party(Protocol):

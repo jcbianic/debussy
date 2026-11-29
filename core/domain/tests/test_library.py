@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from debussy.kernel.caller import Caller
-from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.library import Line, Offer, Upstream
 
 
@@ -161,9 +161,11 @@ def _git(where: Path, *args: str) -> str:
 
 
 def _pulled(tmp: Path):
-    """A kind `persona` with one line pulled at the first commit of a source whose copy then moves on."""
+    """A kind `persona` (the files of `x/`, 8 bytes at most) with one line pulled at the first commit of a source whose copy then moves on."""
     up = _up(tmp)
-    kind = _open(up, "persona")
+    kind = up.declare(
+        "persona", check=lambda n: n, only="Directeur", offered=lambda r: {f.name: f for f in sorted((r / "x").iterdir())}, limit=8
+    )
     copy = kind.copy("o/r")
     copy.mkdir(parents=True)
     _git(copy, "init", "-q")
@@ -182,30 +184,73 @@ def _refusal(act) -> tuple[Kind, str]:
     return e.value.kind, e.value.code
 
 
-def test_stale_refuses_a_session_an_unknown_name_and_a_line_nothing_moved_under(tmp_path: Path) -> None:
-    kind, copy = _pulled(tmp_path)
+def test_renew_refuses_a_session_an_unknown_name_and_a_line_nothing_moved_under(tmp_path: Path) -> None:
+    kind, _ = _pulled(tmp_path)
     director, session = Caller("director"), Caller("session", "s")
-    assert _refusal(lambda: kind.stale("a", session)) == (Kind.REFUSED, "DIRECTOR")
-    assert _refusal(lambda: kind.stale("b", director)) == (Kind.NOT_FOUND, "NO_PERSONA")
-    assert _refusal(lambda: kind.stale("a", director)) == (Kind.REFUSED, "CURRENT")
-    (copy / "x" / "a").write_text("2")
-    _git(copy, "commit", "-qam", "two")
-    assert kind.stale("a", director).name == "a"
+    assert _refusal(lambda: kind.renew("a", session)) == (Kind.REFUSED, "DIRECTOR")
+    assert _refusal(lambda: kind.renew("b", director)) == (Kind.NOT_FOUND, "NO_PERSONA")
+    assert _refusal(lambda: kind.renew("a", director)) == (Kind.REFUSED, "CURRENT")
 
 
-def test_keep_places_the_line_at_the_version_held_and_the_signal_goes_out(tmp_path: Path) -> None:
+def test_renew_places_the_line_at_the_version_held_and_the_signal_goes_out(tmp_path: Path) -> None:
     kind, copy = _pulled(tmp_path)
     director = Caller("director")
     (copy / "x" / "a").write_text("2")
     _git(copy, "commit", "-qam", "two")
-    kind.keep("a", director)
+    assert kind.renew("a", director).version == _git(copy, "rev-parse", "HEAD")
     assert [p.version for p in kind.lines()] == [_git(copy, "rev-parse", "HEAD")]
-    assert _refusal(lambda: kind.keep("a", director)) == (Kind.REFUSED, "CURRENT")
+    assert _refusal(lambda: kind.renew("a", director)) == (Kind.REFUSED, "CURRENT")
 
 
-def test_stale_without_an_instance_is_refused(tmp_path: Path) -> None:
+def test_renew_hands_the_source_s_file_to_write_before_the_line_moves(tmp_path: Path) -> None:
+    kind, copy = _pulled(tmp_path)
+    first = kind.lines()[0].version
+    (copy / "x" / "a").write_text("2")
+    _git(copy, "commit", "-qam", "two")
+    head = _git(copy, "rev-parse", "HEAD")
+    seen: list[tuple[str, bytes, str]] = []
+    kind.renew("a", Caller("director"), lambda line, data: seen.append((line.version, data, kind.lines()[0].version)))
+    assert seen == [(head, b"2", first)]  # the file as the source holds it, the lockfile not yet moved
+    assert [p.version for p in kind.lines()] == [head]
+
+
+def test_renew_without_an_instance_is_refused(tmp_path: Path) -> None:
     kind = Upstream(None, tmp_path / "runtime").declare("persona", check=lambda n: n, only="Directeur")
-    assert _refusal(lambda: kind.stale("a", Caller("director"))) == (Kind.REFUSED, "NO_INSTANCE")
+    assert _refusal(lambda: kind.renew("a", Caller("director"))) == (Kind.REFUSED, "NO_INSTANCE")
+
+
+def test_take_finds_an_offer_reads_it_at_the_copy_s_version_and_record_adds_its_line(tmp_path: Path) -> None:
+    kind, copy = _pulled(tmp_path)
+    (copy / "x" / "b").write_text("new")
+    _git(copy, "add", ".")
+    _git(copy, "commit", "-qm", "two")
+    head = _git(copy, "rev-parse", "HEAD")
+    (copy / "x" / "a").write_text("not committed")  # the copy is read at its version, not as its folder stands
+
+    def missing(has: list[str]) -> DomainError:
+        return not_found("NO_WIDGET", ",".join(has))
+
+    offer, version, data = kind.take("a", "o/r", missing)
+    assert (offer.path, version, data) == ("x/a", head, b"1") and offer.pulled == kind.lines()[0]
+    offer, version, data = kind.take("b", None, missing)  # no source named: the first plugged that offers it
+    assert (offer.source, offer.pulled, data) == ("o/r", None, b"new")
+    kind.record(Line("b", offer.source, offer.path, version))
+    assert [(p.name, p.path, p.version) for p in kind.lines()][1] == ("b", "x/b", head)
+    assert kind.take("b", "o/r", missing)[0].pulled == kind.lines()[1]
+    with pytest.raises(DomainError) as e:
+        kind.take("c", "o/r", missing)
+    assert (e.value.code, e.value.why) == ("NO_WIDGET", "a,b")  # the kind's own refusal, given what is offered
+    assert _refusal(lambda: kind.take("a", "o/z", missing)) == (Kind.NOT_FOUND, "NO_SOURCE")
+    assert _refusal(lambda: kind.take("a", "", missing)) == (Kind.INVALID, "BAD_SOURCE")  # an empty source is none, not the first
+
+
+def test_read_is_bounded_by_the_kind_s_limit_and_says_a_copy_that_cannot_answer(tmp_path: Path) -> None:
+    kind, copy = _pulled(tmp_path)
+    assert kind.read(kind.lines()[0]) == (_git(copy, "rev-parse", "HEAD"), b"1")  # a line is read as an offer is
+    (copy / "x" / "a").write_text("123456789")
+    _git(copy, "commit", "-qam", "big")
+    assert _refusal(lambda: kind.read(kind.lines()[0])) == (Kind.INVALID, "TOO_BIG")
+    assert _refusal(lambda: kind.read(Line("z", "o/none", "x/z", "a" * 40))) == (Kind.NOT_FOUND, "UPSTREAM")
 
 
 def test_a_line_s_file_is_read_from_its_kept_folder_then_its_source_s_copy_at_its_version_never_fetched(tmp_path: Path) -> None:

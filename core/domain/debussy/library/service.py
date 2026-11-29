@@ -4,15 +4,30 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
 
     Upstream(file, home, fetch=, refresh=)    over the lockfile (None: no instance) and the runtime folder `library/` that keeps the copies (`sources/`)
                                     and the downloads (`pulled/`): one for the instance, shared by every kind
-    .declare(kind, check=, only=, offered=, looks_for=)   the upstream of one kind: the `kind` of the lines it writes, the rule
+    .declare(kind, check=, only=, offered=, files=, looks_for=, limit=)   the upstream of one kind: the `kind` of the lines it writes, the rule
                                     `check` gives a name and what is said (`only`) to whoever is not the Director; `offered(root)`
-                                    the items a source's folder holds of that kind and `looks_for` how a refusal names them; it has the verbs below
+                                    the items a source's folder holds of that kind (or `files`, a folder and the pattern of a word, for
+                                    a kind of one `<folder>/<word>.toml` each), `looks_for` how a refusal names them and `limit` the
+                                    most a file of it weighs; it has the verbs below
+    Upstream.offers(ref)            what a source's copy offers, `{kind: n}` for each kind declared with `offered` (0 when none)
+
+One pull from a source is written once, here; a kind keeps its decoding, where its file goes and what its refusals say:
+
     .offered(first=False, source="")    the `Offer`s of the sources plugged, in order (`first`: a name an earlier source offered is not taken
-                                    again; `source`: that one alone, NOT_FOUND (NO_SOURCE) when it is not plugged)
-    .stale(name, caller)            the Line of `name` whose source's copy holds another version of its path: REFUSED (DIRECTOR),
-                                    REFUSED (NO_INSTANCE), NOT_FOUND (NO_<KIND>), REFUSED (CURRENT) when nothing moved
-    .keep(name, caller)             `stale`, then the line placed at the version the source's copy holds (the file left as it is)
-    .offers(ref)                    what a source's copy offers, `{kind: n}` for each kind declared with `offered` (0 when none)
+                                    again; `source`: that one alone, NOT_FOUND (NO_SOURCE) when it is not plugged); each says the line
+                                    already `pulled` from its path
+    .take(name, source, missing)    the offer of `name` in `source` (None: in the first plugged source that offers it) and its file as
+                                    `read`: (offer, version, bytes); `missing(names)`, given what is offered, is raised when it is not
+    .read(item)                     the file of an offer, or of a line, in its source's copy at the version that copy holds, as
+                                    (version, bytes); INVALID (TOO_BIG) over the kind's `limit`; NOT_FOUND (UPSTREAM) when the copy cannot say
+    .record(*lines)                 the lines of what was just pulled, added in one write of the lockfile
+    .renew(name, caller, write=None)    the line of `name` moved to the version its source's copy holds, and returned so: REFUSED
+                                    (DIRECTOR), REFUSED (NO_INSTANCE), NOT_FOUND (NO_<KIND>), REFUSED (CURRENT) when that copy holds no
+                                    other version of its path. `write(line, bytes)` is handed the source's file first, to put in the
+                                    instance; without it the file is left as it is (the version the Director last saw)
+
+What a kind composes besides:
+
     .director(caller)               REFUSED (DIRECTOR) unless the Director
     .writable()                     REFUSED (NO_INSTANCE) when there is no lockfile to write; its path otherwise
     .refs(); .lines(); .edit(change)    the sources plugged, in order, and the lines pulled; the one write of the lockfile, under a lock
@@ -28,8 +43,6 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
                                     downloaded; None when nothing says it
     .moved(line)                    the version the source holds when the line's path differs there, as shown; empty otherwise
     .changes(line)                  the files that differ between the line's version and the source's
-    .blob(ref, path, limit)         a file of a source's copy at the version it holds, as (version, bytes); INVALID (TOO_BIG) over `limit`;
-                                    NOT_FOUND (UPSTREAM) when the copy cannot say
 
 Each kind is declared by its owner: `Library` (`agent/library.py`), `Avatars`, `Personas` and `Templates` (Agent's), `Boards` (`board/files.py`)
 and `Copied` (`instance/copied.py`). `build.py` builds the instance's `Upstream` with `wire(settings)` and hands it to Agent, Board and the instance module."""
@@ -39,9 +52,11 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import os
+import re
 import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 from debussy import git
@@ -52,6 +67,7 @@ from debussy.library.model import Line, Source, is_folder, parse_source, slug
 
 SHORT = 7  # a version as shown
 Change = Callable[[list[str], list[Line]], tuple[list[str], list[Line]]]  # the sources and lines now -> the sources and lines to keep
+LOCAL_LIMIT = 65536  # the most `Declared.local` reads of a file, and a kind's `limit` when it says none
 
 
 def _within(copy: Path, folder: str) -> Path | None:
@@ -61,15 +77,22 @@ def _within(copy: Path, folder: str) -> Path | None:
     return root if root.is_dir() and root.resolve().is_relative_to(copy.resolve()) else None
 
 
+def _files(root: Path, folder: str, word: re.Pattern[str]) -> dict[str, Path]:
+    """The files `<folder>/<word>.toml` a source's folder holds, by word (pure reading of a folder)."""
+    here = root / folder
+    return {f.stem: f for f in sorted(here.glob("*.toml")) if f.is_file() and word.fullmatch(f.stem)} if here.is_dir() else {}
+
+
 @dataclass(frozen=True)
 class Offer:
     """An item a plugged source offers: its `name` (the last segment of the key the kind gave: an instance is flat), the `source` ref,
-    its `path` in the source's copy (posix) and the `file` itself (absolute)."""
+    its `path` in the source's copy (posix), the `file` itself (absolute) and the line already `pulled` from that path of that source."""
 
     name: str
     source: str
     path: str
     file: Path
+    pulled: Line | None = None
 
 
 class Upstream:
@@ -105,11 +128,15 @@ class Upstream:
         check: Callable[[str], str],
         only: str,
         offered: Callable[[Path], Mapping[str, Path]] | None = None,
+        files: tuple[str, re.Pattern[str]] | None = None,
         looks_for: str = "",
+        limit: int = LOCAL_LIMIT,
     ) -> Declared:
+        if files is not None:
+            offered = partial(_files, folder=files[0], word=files[1])
         if offered is not None:
             self._offered[kind] = (offered, looks_for or kind)
-        return Declared(self, kind, check, only)
+        return Declared(self, kind, check, only, limit)
 
     def offers(self, ref: str) -> dict[str, int]:
         """What the copy of `ref` offers, by kind declared with `offered`; empty when it holds no folder to read."""
@@ -134,14 +161,11 @@ class Upstream:
         return invalid("EMPTY_SOURCE", f"{source.ref} ne contient {looks} : une bibliothèque vide est refusée")
 
 
-LOCAL_LIMIT = 65536  # the most `Declared.local` reads of a file
-
-
 class Declared:
     """What the upstream does for one kind: its lines in the lockfile and its rule for a name."""
 
-    def __init__(self, up: Upstream, kind: str, check: Callable[[str], str], only: str):
-        self._up, self._file, self._kind, self._check, self._only = up, up.file, kind, check, only
+    def __init__(self, up: Upstream, kind: str, check: Callable[[str], str], only: str, limit: int):
+        self._up, self._file, self._kind, self._check, self._only, self._limit = up, up.file, kind, check, only, limit
         self._fetch, self._refresh = up.fetch, up.refresh
         self._home = up.home
         self._pulled = up.home / "pulled"
@@ -188,6 +212,10 @@ class Declared:
             tmp.write_text(text)
             os.replace(tmp, file)
             file.with_name(lockfile.LEGACY).unlink(missing_ok=True)  # migrated
+
+    def record(self, *lines: Line) -> None:
+        """The lines of what was just pulled, added to the lockfile: the last step of a pull, once its files are written."""
+        self.edit(lambda refs, now: (refs, [*now, *lines]))
 
     # ------------------------------------------------------------------------------------------------------------------ the sources
 
@@ -265,16 +293,16 @@ class Declared:
     def root(self, ref: str) -> Path | None:
         return self._up._root(ref)
 
-    def offers(self, ref: str) -> dict[str, int]:
-        return self._up.offers(ref)
-
     def offered(self, *, first: bool = False, source: str = "") -> list[Offer]:
         """What the plugged sources offer of this kind, in their order; a source with no copy or no folder offers nothing. With `first`, a
         name an earlier source offered is not taken again (within one source, everything stays). With `source`, that source alone."""
         if self._kind not in self._up._offered:
             return []
         found = self._up._offered[self._kind][0]
-        refs = self.refs()
+        refs, lines = self._read()
+        made: dict[tuple[str, str], Line] = {}
+        for p in lines:
+            made.setdefault((p.source, p.path), p)
         if source:
             self._plugged(source, refs)
             refs = [source]
@@ -284,12 +312,33 @@ class Declared:
             if (root := self.root(ref)) is None:
                 continue
             copy = self.copy(ref)
-            here = [Offer(k.rsplit("/", 1)[-1], ref, f.relative_to(copy).as_posix(), f) for k, f in found(root).items()]
+            paths = {k: f.relative_to(copy).as_posix() for k, f in found(root).items()}
+            here = [Offer(k.rsplit("/", 1)[-1], ref, paths[k], f, made.get((ref, paths[k]))) for k, f in found(root).items()]
             out.extend(o for o in here if not first or o.name not in seen)
             seen.update(o.name for o in here)
         return out
 
-    def stale(self, name: str, caller: Caller) -> Line:
+    def take(self, name: str, source: str | None, missing: Callable[[list[str]], DomainError]) -> tuple[Offer, str, bytes]:
+        """The offer of `name` in `source` (None: in the first plugged source that offers it), and its file read at the version the
+        copy holds: the first steps of a pull, and all of a preview. `missing`, given the names offered, says the kind's refusal."""
+        found: dict[str, Offer] = {}
+        for o in self.offered(first=source is None, source=source or ""):
+            found.setdefault(o.name, o)
+        if name not in found:
+            raise missing(list(found))
+        if source is not None:
+            parse_source(source)  # an empty one names no source: INVALID (BAD_SOURCE), whatever the others offer
+        version, data = self.read(found[name])
+        return found[name], version, data
+
+    def read(self, item: Offer | Line) -> tuple[str, bytes]:
+        version = self.head(item.source)
+        data = git.blob(self.copy(item.source), version, item.path, self._limit) if version else None
+        if version is None or data is None:
+            raise not_found("UPSTREAM", f"{item.path} ne se lit pas dans la copie de {item.source} : « Vérifier » la refait")
+        return version, data
+
+    def _stale(self, name: str, caller: Caller) -> Line:
         """The line of `name` when its source's copy holds another version of its path; only the Director chooses."""
         self.director(caller)
         self.writable()
@@ -300,11 +349,18 @@ class Declared:
             raise refused("CURRENT", f"{name} : la source ne tient pas d'autre version que celle de l'instance")
         return line
 
-    def keep(self, name: str, caller: Caller) -> None:
-        """The line of `name` placed at the version its source holds now, the file untouched: the signal goes out."""
-        line = self.stale(name, caller)
-        version = self.head(line.source) or line.version
-        self.edit(lambda refs, lines: (refs, [replace(p, version=version) if p.name == line.name else p for p in lines]))
+    def renew(self, name: str, caller: Caller, write: Callable[[Line, bytes], object] | None = None) -> Line:
+        """The line of `name` placed at the version its source holds now: the signal goes out. `write` is handed the line so placed and
+        the source's file, before the lockfile says it; without it the file is untouched."""
+        line = self._stale(name, caller)
+        if write is None:
+            new = replace(line, version=self.head(line.source) or line.version)
+        else:
+            version, data = self.read(line)
+            new = replace(line, version=version)
+            write(new, data)
+        self.edit(lambda refs, lines: (refs, [replace(p, version=new.version) if p.name == name else p for p in lines]))
+        return new
 
     def head(self, ref: str) -> str | None:
         return git.revision(self.copy(ref))
@@ -367,10 +423,3 @@ class Declared:
     def changes(self, line: Line) -> list[str]:
         copy = self.copy(line.source)
         return git.changes(copy, line.version, git.revision(copy) or "", line.path)
-
-    def blob(self, ref: str, path: str, limit: int) -> tuple[str, bytes]:
-        version = self.head(ref)
-        data = git.blob(self.copy(ref), version, path, limit) if version else None
-        if version is None or data is None:
-            raise not_found("UPSTREAM", f"{path} ne se lit pas dans la copie de {ref} : « Vérifier » la refait")
-        return version, data

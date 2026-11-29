@@ -438,7 +438,7 @@ class World:
             recruits=lambda: self.boards.recruited(),
             works=lambda id: self.cards.works(id),
             reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
-            places=lambda owners: {**self.boards.named(owners), **self.cards.named(owners)},
+            places=lambda owners: {**self.boards.named(owners), **{o: k.title for o, k in self.cards.known(owners).items()}},
             team=lambda owner: self.team(owner),
             threads=THREADS,
             paused=lambda owner: self.aside(owner),
@@ -452,8 +452,8 @@ class World:
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
-        self.aside: Callable[[str], bool] = lambda owner: self.cards.aside(
-            owner
+        self.aside: Callable[[str], bool] = lambda owner: any(
+            k.aside for k in self.cards.known([owner]).values()
         )  # whether an owner is put aside: Card's, a test may hand a made-up port
         self.team: Callable[[str], Any] = lambda owner: (
             None
@@ -608,7 +608,7 @@ class World:
         sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2)
         for verb in ("open", "serve", "server", "stop", "servers", "sweep"):
             setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
-        self.cards._worksite = sites
+        self.cards._worksite = self.cards.servers._worksite = sites
         self._sites = (sites, root)
         return sites
 

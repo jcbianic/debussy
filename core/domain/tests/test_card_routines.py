@@ -5,7 +5,7 @@ the interface, on an in-memory ledger and a clock a test sets (`world.at`)."""
 import pytest
 
 from debussy.board import SetCapacity, SetPause
-from debussy.card import NewCard
+from debussy.card import Change, NewCard, RoutineRun
 from debussy.card.store import CardStore
 from debussy.kernel.caller import director
 from debussy.kernel.errors import DomainError, Kind, refused
@@ -59,7 +59,7 @@ def state(w, id="architecture"):
 
 
 def finish(w, card):
-    w.cards.set_state(str(card), "done")
+    w.cards.set(str(card), Change.to_state("done"))
 
 
 def test_the_pass_opens_the_card_of_a_routine_that_never_ran_and_the_card_keeps_its_routine(hyg):
@@ -195,7 +195,7 @@ def test_the_director_runs_a_routine_now_whatever_holds_it_back_and_is_the_autho
     hyg.quota = "bad"
     hyg.paused = True
     hyg.cards.switch("hyg", "architecture", False)
-    card = hyg.cards.run_routine("hyg", "architecture")
+    card = hyg.cards.create(RoutineRun("hyg", "architecture"))
     assert (card.id, card.routine, card.requester) == (first + 1, "architecture", "director")
     journal = hyg.cards.get(str(card.id)).journal[0]
     assert (journal.actor, journal.text) == ("director", "née de la routine architecture")
@@ -203,13 +203,13 @@ def test_the_director_runs_a_routine_now_whatever_holds_it_back_and_is_the_autho
 
 
 def test_the_card_of_a_routine_a_named_director_runs_is_born_shared(hyg):
-    card = hyg.cards.run_routine("hyg", "architecture", director("alice"))
+    card = hyg.cards.create(RoutineRun("hyg", "architecture"), director("alice"))
     assert (hyg.cards.get(str(card.id)).card.director, card.routine) == ("", "architecture")
 
 
 def test_running_a_routine_that_is_not_declared_is_refused(hyg):
     with pytest.raises(DomainError) as e:
-        hyg.cards.run_routine("hyg", "nowhere")
+        hyg.cards.create(RoutineRun("hyg", "nowhere"))
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "ROUTINE")
     with pytest.raises(DomainError) as e:
         hyg.cards.switch("hyg", "nowhere", False)
@@ -238,7 +238,7 @@ def test_a_routines_state_says_what_it_declares_and_when_it_ran_last(hyg):
 
 def test_an_archived_card_is_no_longer_in_flight_but_the_interval_still_counts_from_it(hyg):
     (first,) = opened(hyg)
-    hyg.cards.archive(str(first))
+    hyg.cards.set(str(first), Change.archived())
     assert opened(hyg) == [] and state(hyg).held == "waiting"
     hyg.at = at(30)
     assert len(opened(hyg)) == 1

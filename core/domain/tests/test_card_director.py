@@ -60,7 +60,7 @@ def put_to_the_director(w, id: int, tmp_path, by: Caller) -> None:
     """The card's handler deposits its framing: the card awaits the Director's verdict."""
     f = tmp_path / f"cadrage-{id}.md"
     f.write_text("le cadrage")
-    w.cards.deposit(str(id), "framing", f, by)
+    w.cards.deposit(str(id), "framing", [f], by)
 
 
 def awaiting(w, caller: Caller) -> list[int]:

@@ -46,12 +46,12 @@ from typing import Protocol
 from debussy.agent import learning
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wrong
-from debussy.agent.model import KIND, checked_role
+from debussy.agent.model import checked_role
 from debussy.agent.views import AgentPost, AgentPreview, Citation, SkillNeed, TemplateView, Unfilled
 from debussy.ids import Ids, is_issued
-from debussy.kernel.caller import Caller, is_director
+from debussy.kernel.caller import KIND, Caller, is_director
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.library import FILE, SHORT, Declared, Line, Upstream
+from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
 
 PACKAGE = Path(__file__).parent / "templates"
 FOLDER = "agents"  # in a source: `agents/<word>.toml`
@@ -75,20 +75,15 @@ def remember(runtime: Path, known: Mapping[str, Sequence[str]]) -> None:
     (runtime / COMMANDS).write_text(json.dumps(known, indent=1, sort_keys=True))
 
 
-def offers(root: Path) -> dict[str, Path]:
-    """The templates a source's folder offers in `agents/`, by word (pure reading of a folder)."""
-    here = root / FOLDER
-    return {f.stem: f for f in sorted(here.glob("*.toml")) if f.is_file() and KIND.fullmatch(f.stem)} if here.is_dir() else {}
-
-
 def declared(up: Upstream) -> Declared:
     """The kind `agent` declared on `up`: what a source offers of it is counted there, whoever asks."""
     return up.declare(
         "agent",
         check=checked_role,
         only="seul le Directeur tire un template d'agent (ADR 0032, D6 bis)",
-        offered=offers,
+        files=(FOLDER, KIND),
         looks_for="agent (agents/)",
+        limit=LIMIT,
     )
 
 
@@ -150,9 +145,9 @@ class Templates:
         remember(self._runtime, known)
 
     def preview(self, word: str, source: str) -> AgentPreview:
-        _, text, agent, path = self._load(word, source)
-        if made := self._from(source, path):
-            raise self._exists(made)
+        offer, _, text, agent = self._load(word, source)
+        if offer.pulled:
+            raise self._exists(offer.pulled)
         face = (agent.persona.face if agent.persona is not None else "") or ""
         missing = bool(face) and not self._has(face)
         name = face.removeprefix("avatars/")
@@ -265,7 +260,7 @@ class Templates:
         """`word` of `source` written as a new agent, the file as the preview shows it, and its line `[[agent]]` written; the skills `pins`
         names pinned before, all the checks being done first."""
         self._up.writable()
-        version, text, _, path = self._load(word, source)
+        offer, version, text, _ = self._load(word, source)
         if bad := [c for c in self._marked([(word, w, o) for w, o in cited(text)]) if c.wrong]:
             raise invalid("BAD_COMMAND", f"{len(bad)} commande(s) citée(s) par {word} n'existent pas dans cette CLI : rien n'est tiré")
         if shown and not version.startswith(shown):
@@ -273,25 +268,26 @@ class Templates:
                 "MOVED",
                 f"{source} est passée de {shown} à {version[:SHORT]} depuis l'écran : ce qui a été montré n'est plus ce que la source tient, rien n'est tiré",
             )
-        if made := self._from(source, path):
-            raise self._exists(made)
+        if offer.pulled:
+            raise self._exists(offer.pulled)
         assert self._agents is not None
         if pins and self._library is not None:
             self._library.pin(pins, caller)  # its own checks come before its one write; this agent's are done above
         agent = self.issue()
         self._agents.mkdir(parents=True, exist_ok=True)
         (self._agents / f"{agent}.toml").write_text(text)
-        self._up.edit(lambda refs, lines: (refs, [*lines, Line(agent, source, path, version)]))
+        self._up.record(Line(agent, source, offer.path, version))
         return TemplateView(id=word, state="pulled", agent=agent, source=source)
 
-    def _load(self, word: str, source: str) -> tuple[str, str, Agent, str]:
-        """The file `agents/<word>.toml` of `source` at the version its copy holds: (version, text, the agent it declares, its path in
-        the repository). NOT_FOUND for a source not plugged and a template it does not offer; INVALID for a file that does not read."""
-        offered = {o.name: o for o in self._up.offered(source=source)}
-        if word not in offered:
-            raise not_found("NO_TEMPLATE", f"{source} n'offre pas de template {word!r} ; elle offre : {', '.join(offered) or 'aucun'}")
-        path = offered[word].path
-        version, data = self._up.blob(source, path, LIMIT)
+    def _load(self, word: str, source: str) -> tuple[Offer, str, str, Agent]:
+        """The file `agents/<word>.toml` of `source` at the version its copy holds: (its offer, version, text, the agent it declares).
+        NOT_FOUND for a source not plugged and a template it does not offer; INVALID for a file that does not read."""
+        offer, version, data = self._up.take(
+            word,
+            source,
+            lambda has: not_found("NO_TEMPLATE", f"{source} n'offre pas de template {word!r} ; elle offre : {', '.join(has) or 'aucun'}"),
+        )
+        path = offer.path
         try:
             text = data.decode()
             table = tomllib.loads(text)
@@ -302,7 +298,7 @@ class Templates:
                 "BAD_AGENT",
                 f"{path} porte une ligne `template` : un agent tiré d'un dépôt n'en a pas, sa provenance est sa ligne de library.toml (ADR 0088, D7)",
             )
-        return version, text, parse(word, table, f"{source}:{path}"), path
+        return offer, version, text, parse(word, table, f"{source}:{path}")
 
     def _marked(self, found: Sequence[tuple[str, builtins.list[str], builtins.list[str]]]) -> builtins.list[Citation]:
         """The commands cited (agent, words, options), each with why the CLI lacks it; unverified when no list of its commands is known."""
@@ -315,10 +311,6 @@ class Templates:
             for a, w, o in found
         ]
 
-    def _from(self, source: str, path: str) -> Line | None:
-        """The line of the agent already pulled from `path` of `source`."""
-        return next((p for p in self._up.lines() if p.source == source and p.path == path), None)
-
     def _exists(self, made: Line) -> DomainError:
         return refused(
             "EXISTS",
@@ -328,7 +320,7 @@ class Templates:
     def _offered(self) -> builtins.list[TemplateView]:
         found = []
         for o in self._up.offered():
-            made = self._from(o.source, o.path)
+            made = o.pulled
             found.append(
                 TemplateView(
                     id=o.name,

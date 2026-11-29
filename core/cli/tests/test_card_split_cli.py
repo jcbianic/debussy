@@ -2,6 +2,7 @@
 
 import json
 
+from debussy.card import Change
 from debussy.card.store import CardStore
 
 BOARD = """
@@ -76,7 +77,7 @@ def test_show_tells_the_mother_her_sub_cards_and_each_sub_card_its_mother(world,
     world.define("cut", BOARD)
     cli("card", "create", "--title", "Regrouper", "--board", "cut")
     cli("card", "split", "--id", "1", "--title", "Lien", "--title", "Rendu", "--title", "Cycle")
-    world.cards.set_state("2", "build")
+    world.cards.set("2", Change.to_state("build"))
     mother = cli("card", "show", "--id", "1").output.splitlines()
     i = mother.index("Sub-cards: 0 of 3 ended")
     assert [x.split()[:3] for x in mother[i + 1 : i + 4]] == [["2", "«", "Lien"], ["3", "«", "Rendu"], ["4", "«", "Cycle"]]

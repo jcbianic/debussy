@@ -15,9 +15,9 @@ const catalogue = [
   { name: "review", description: "Review a diff", source: "acme/s", path: "review", folder: "", state: "library", version: "", update: "", origin: "", agents: [], installed: false },
 ] as LibrarySkill[];
 const props = { usage, catalogue, detail: null, open: "" };
-const names = (root: Element | null) => [...root!.querySelectorAll("[data-test=skill-card]")].map((c) => c.querySelector(".agent-skill-name")!.textContent!.trim());
+const names = (root: Element | null) => [...root!.querySelectorAll("[data-test=skill-tile]")].map((c) => c.querySelector(".agent-skill-name")!.textContent!.trim());
 
-test("two groups, installed then to install, each with its cards", async () => {
+test("two groups, installed then to install, each with its tiles", async () => {
   const { find, findAll } = await mount(Skills, props);
   assert.deepEqual(findAll("h3").map((h) => h.textContent!.replace(/\s+/g, " ").trim()), ["Installés 2", "À installer 2"]);
   assert.deepEqual(names(find("[data-test=agent-skills-installed]")), ["pr", "tdd"]);
@@ -27,19 +27,19 @@ test("two groups, installed then to install, each with its cards", async () => {
 
 test("an installed skill the agent cannot call says why; one it can says nothing", async () => {
   await mount(Skills, props);
-  const card = (n: string) => [...document.querySelectorAll("[data-test=skill-card]")].find((c) => c.querySelector(".agent-skill-name")?.textContent?.trim() === n)!;
-  assert.equal(card("tdd").querySelector("[data-test=agent-skill-uncallable]"), null);
-  assert.match(card("pr").querySelector("[data-test=agent-skill-uncallable]")!.textContent!, /non appelable : outil Skill absent/);
+  const tile = (n: string) => [...document.querySelectorAll("[data-test=skill-tile]")].find((c) => c.querySelector(".agent-skill-name")?.textContent?.trim() === n)!;
+  assert.equal(tile("tdd").querySelector("[data-test=agent-skill-uncallable]"), null);
+  assert.match(tile("pr").querySelector("[data-test=agent-skill-uncallable]")!.textContent!, /non appelable : outil Skill absent/);
 });
 
 test("a pulled skill reserved to the human offers « Rendre appelable », which emits its name; no other uncallable one does", async () => {
   const human = [{ ...usage[0], uncallable: "human_only" }, { ...usage[1], uncallable: "human_only" }] as SkillUsage[];
   const { findAll, emitted } = await mount(Skills, { ...props, usage: human });
-  const card = (n: string) => findAll("[data-test=skill-card]").find((c) => c.querySelector(".agent-skill-name")?.textContent?.trim() === n)!;
-  assert.match(card("tdd").textContent!, /réservé à l'humain.*rendez-le appelable/);
-  (card("tdd").querySelector("[data-test=agent-skill-unlock]") as HTMLButtonElement).click();
+  const tile = (n: string) => findAll("[data-test=skill-tile]").find((c) => c.querySelector(".agent-skill-name")?.textContent?.trim() === n)!;
+  assert.match(tile("tdd").textContent!, /réservé à l'humain.*rendez-le appelable/);
+  (tile("tdd").querySelector("[data-test=agent-skill-unlock]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.unlock, [["tdd"]]);
-  assert.equal(card("pr").querySelector("[data-test=agent-skill-unlock]"), null); // in no catalogue: nothing to adopt
+  assert.equal(tile("pr").querySelector("[data-test=agent-skill-unlock]"), null); // in no catalogue: nothing to adopt
   const none = await mount(Skills, props); // no_tool: the remedy is the agent's tools, not the skill
   assert.equal(none.find("[data-test=agent-skill-unlock]"), null);
 });
@@ -52,23 +52,23 @@ test("the uncallable messages say the remedy", async () => {
 
 test("a skill says its use, never used when it is; pr is no longer in the catalogue, with no opener", async () => {
   const { find } = await mount(Skills, props);
-  const card = (n: string) => find(`[data-test=agent-skills-installed] [data-skill=${n}]`)?.closest("[data-test=skill-card]") ?? [...document.querySelectorAll("[data-test=skill-card]")].find((c) => c.textContent!.includes(n))!;
-  assert.match(card("tdd").textContent!, /3 appels · dernier 2026-11-16/);
-  assert.match(card("pr").textContent!, /plus au catalogue/);
+  const tile = (n: string) => find(`[data-test=agent-skills-installed] [data-skill=${n}]`)?.closest("[data-test=skill-tile]") ?? [...document.querySelectorAll("[data-test=skill-tile]")].find((c) => c.textContent!.includes(n))!;
+  assert.match(tile("tdd").textContent!, /3 appels · dernier 2026-11-16/);
+  assert.match(tile("pr").textContent!, /plus au catalogue/);
   assert.equal(find("button[data-skill=pr]"), null);
-  assert.match(card("verify").textContent!, /appelé, pas installé/);
-  assert.equal(card("verify").querySelector("button"), null);
+  assert.match(tile("verify").textContent!, /appelé, pas installé/);
+  assert.equal(tile("verify").querySelector("button"), null);
 });
 
 test("a skill installed and never used says so", async () => {
   const { find } = await mount(Skills, { ...props, usage: [{ ...usage[0], never_used: true, calls: 0 }] as SkillUsage[] });
-  assert.match(find("[data-skill=tdd]")!.closest("[data-test=skill-card]")!.textContent!, /jamais utilisé/);
+  assert.match(find("[data-skill=tdd]")!.closest("[data-test=skill-tile]")!.textContent!, /jamais utilisé/);
 });
 
 test("install and uninstall emit with the name and do not open; the name opens", async () => {
   const { find, emitted } = await mount(Skills, props);
-  (find("[data-skill=tdd]")!.closest("[data-test=skill-card]")!.querySelector("[data-test=agent-skill-remove]") as HTMLButtonElement).click();
-  const review = find("[data-skill=review]")!.closest("[data-test=skill-card]")!;
+  (find("[data-skill=tdd]")!.closest("[data-test=skill-tile]")!.querySelector("[data-test=agent-skill-remove]") as HTMLButtonElement).click();
+  const review = find("[data-skill=review]")!.closest("[data-test=skill-tile]")!;
   const install = review.querySelector("[data-test=agent-skill-install]") as HTMLButtonElement;
   assert.match(install.getAttribute("aria-label")!, /Tirer et installer review/);
   install.click();
@@ -123,8 +123,8 @@ test("a reading that failed is told in the dialog, and Réessayer asks the same 
   assert.deepEqual(emitted.explore, [["review"]]);
 });
 
-test("closing the dialog gives the focus back to the card, even when the skill changed group", async () => {
-  document.body.replaceChildren();   // the earlier tests' mounts stay in the document, and the focus looks the card up there
+test("closing the dialog gives the focus back to the tile, even when the skill changed group", async () => {
+  document.body.replaceChildren();   // the earlier tests' mounts stay in the document, and the focus looks the tile up there
   const { find, set } = await mount(Skills, { ...props, open: "review", detail });
   assert.equal(find("[data-skill=review]")!.closest("[data-test=agent-skills-available]") !== null, true);
   await set({ open: "", usage: [...usage, { name: "review", installed: true, in_catalogue: true, calls: 0, last_used: "", never_used: true }], catalogue: [catalogue[0], { ...catalogue[1], installed: true }] });

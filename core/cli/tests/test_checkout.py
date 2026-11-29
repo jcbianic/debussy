@@ -9,7 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from debussy import git as debussy_git
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card import journal as j
 from debussy.journal import Journal
 from debussy.kernel.work import CONTEXT, Work
@@ -464,7 +464,7 @@ def test_a_measure_that_cannot_be_taken_is_said_and_the_tests_still_pass(world, 
     r = cli("test", env=work)  # the repository has no commit: git says nothing of its tree
     assert r.exit_code == 0 and "all 2 steps passed" in r.output and "the tree was not measured" in r.output
     assert measures(world) == []
-    world.cards.archive("1")
+    world.cards.set("1", Change.archived())
     committed(repo)
     r = cli("test", env=work)
     assert r.exit_code == 0 and "the tree was not measured" in r.output and measures(world) == []

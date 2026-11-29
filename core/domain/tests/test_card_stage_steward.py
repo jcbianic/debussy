@@ -3,7 +3,7 @@ state. A message, never a barrier; one the pause refused is told by the engine's
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.kernel.errors import DomainError
 
 TEMPO = """
@@ -49,7 +49,7 @@ def said(w):
 def test_a_card_entering_the_state_births_its_steward_and_tells_it_the_card(tempo):
     c = new(tempo)
     assert promoter(tempo) == []  # the state is not entered yet
-    tempo.cards.set_state(str(c), "staging")
+    tempo.cards.set(str(c), Change.to_state("staging"))
     (a,) = promoter(tempo)
     assert (a.name, a.owner) == ("stage-tempo-staging", "board:tempo")
     assert f"carte {c}" in said(tempo)[-1] and "build" in said(tempo)[-1]
@@ -57,22 +57,22 @@ def test_a_card_entering_the_state_births_its_steward_and_tells_it_the_card(temp
 
 def test_the_next_card_wakes_the_same_steward_and_names_the_cards_already_there(tempo):
     a, b = new(tempo), new(tempo)
-    tempo.cards.set_state(str(a), "staging")
-    tempo.cards.set_state(str(b), "staging")
+    tempo.cards.set(str(a), Change.to_state("staging"))
+    tempo.cards.set(str(b), Change.to_state("staging"))
     assert len(promoter(tempo)) == 1
     assert f"carte {b}" in said(tempo)[-1] and f"{a}" in said(tempo)[-1]
 
 
 def test_a_state_without_a_steward_tells_no_one(tempo):
     c = new(tempo)
-    tempo.cards.set_state(str(c), "prod")
+    tempo.cards.set(str(c), Change.to_state("prod"))
     assert promoter(tempo) == []
 
 
 def test_the_pass_tells_once_a_card_the_pause_refused(tempo):
     c = new(tempo)
     tempo.paused = True
-    tempo.cards.set_state(str(c), "staging")  # nothing is refused to the card
+    tempo.cards.set(str(c), Change.to_state("staging"))  # nothing is refused to the card
     assert tempo.cards.get(str(c)).card.state == "staging" and not any(a.current for a in promoter(tempo))
     tempo.cards.sweep()
     assert not any(a.current for a in promoter(tempo))  # still paused: nothing told
@@ -86,10 +86,10 @@ def test_the_pass_tells_once_a_card_the_pause_refused(tempo):
 
 def test_a_card_that_comes_back_to_the_state_is_told_again(tempo):
     c = new(tempo)
-    tempo.cards.set_state(str(c), "staging")
-    tempo.cards.set_state(str(c), "build")
+    tempo.cards.set(str(c), Change.to_state("staging"))
+    tempo.cards.set(str(c), Change.to_state("build"))
     n = len(said(tempo))
-    tempo.cards.set_state(str(c), "staging")
+    tempo.cards.set(str(c), Change.to_state("staging"))
     assert len(said(tempo)) == n + 1
 
 
@@ -112,7 +112,7 @@ def slow(world):
 def test_a_steward_with_a_delay_is_told_a_card_only_once_it_has_stayed_that_long(slow):
     c = new(slow)
     slow.at = DAY.format(1)
-    slow.cards.set_state(str(c), "staging")
+    slow.cards.set(str(c), Change.to_state("staging"))
     assert promoter(slow) == []  # entering tells nothing
     slow.at = DAY.format(7)
     slow.cards.sweep()
@@ -128,10 +128,10 @@ def test_a_steward_with_a_delay_is_told_a_card_only_once_it_has_stayed_that_long
 def test_a_card_that_leaves_and_comes_back_starts_its_delay_again(slow):
     c = new(slow)
     slow.at = DAY.format(1)
-    slow.cards.set_state(str(c), "staging")
+    slow.cards.set(str(c), Change.to_state("staging"))
     slow.at = DAY.format(6)
-    slow.cards.set_state(str(c), "build")
-    slow.cards.set_state(str(c), "staging")
+    slow.cards.set(str(c), Change.to_state("build"))
+    slow.cards.set(str(c), Change.to_state("staging"))
     slow.at = DAY.format(9)  # eight days after the first entry, three after the second
     slow.cards.sweep()
     assert promoter(slow) == []
@@ -150,13 +150,13 @@ def test_a_delay_without_a_steward_or_out_of_range_does_not_read(world):
 
 def test_a_stage_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next_card_goes_to_its_relief(tempo):
     a, b = new(tempo), new(tempo)
-    tempo.cards.set_state(str(a), "staging")
+    tempo.cards.set(str(a), Change.to_state("staging"))
     (first,) = promoter(tempo)
     run = tempo.sessions.get(first.current.id).runs[-1].id
     tempo.agent.usage(run, used=150_000, window=200_000)  # 75 %: past the instance's 70
     tempo.agent.finish(run, result="La PR de promotion est ouverte.")
     tempo.sessions.sweep()
-    tempo.cards.set_state(str(b), "staging")  # told while it is full: held for its relief
+    tempo.cards.set(str(b), Change.to_state("staging"))  # told while it is full: held for its relief
     assert len(tempo.agent.launches) == 1  # the first stage steward's run, nothing more: the second card waits for its relief
     tempo.debussy.sweep()
 
@@ -170,14 +170,14 @@ def test_a_stage_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next
 
 def test_a_stage_steward_keeps_its_thread_and_its_relief_is_found_by_it_whatever_its_assignment_is_called(tempo):
     a, b = new(tempo), new(tempo)
-    tempo.cards.set_state(str(a), "staging")
+    tempo.cards.set(str(a), Change.to_state("staging"))
     (first,) = promoter(tempo)
     assert first.thread == "stage:staging"
     run = tempo.sessions.get(first.current.id).runs[-1].id
     tempo.agent.usage(run, used=150_000, window=200_000)
     tempo.agent.finish(run, result="Fait.")
     tempo.sessions.sweep()
-    tempo.cards.set_state(str(b), "staging")  # held for its relief
+    tempo.cards.set(str(b), Change.to_state("staging"))  # held for its relief
     tempo.ledger.db.execute("UPDATE assignments SET name = 'renamed' WHERE role = 'promoter'")
     tempo.debussy.sweep()
     found = tempo.assignments.list(owner="board:tempo", archived=None).assignments
@@ -239,7 +239,7 @@ def minutes(w, n):
 def test_a_card_told_to_its_stage_steward_is_handed_and_says_who_has_it(world):
     c = hand(world)
     assert seen(world, c).word == "idle"
-    world.cards.set_state(c, "landing")
+    world.cards.set(c, Change.to_state("landing"))
     a = seen(world, c)
     assert (a.word, a.kept_by, a.waits_for) == ("handed", "stage-flux-landing", "stage")
     assert "landing" in a.waits_on
@@ -247,7 +247,7 @@ def test_a_card_told_to_its_stage_steward_is_handed_and_says_who_has_it(world):
 
 def test_a_handed_card_is_not_stalled_nor_unsaid_and_wakes_no_task_steward(world):
     c = hand(world)
-    world.cards.set_state(c, "landing")
+    world.cards.set(c, Change.to_state("landing"))
     minutes(world, 5)
     assert not seen(world, c).stalled
     guard = next(m for m in world.cards.stewards("flux").stewards if m.id == "watch")  # the guard's cards not told yet: none
@@ -258,14 +258,14 @@ def test_a_handed_card_is_not_stalled_nor_unsaid_and_wakes_no_task_steward(world
 
 def test_a_card_is_idle_until_the_stage_steward_is_told(world):
     c = hand(world, HANDED.replace('steward = "lander"', 'steward = "lander"\nsteward_after = "7d"'))
-    world.cards.set_state(c, "landing")
+    world.cards.set(c, Change.to_state("landing"))
     a = seen(world, c)
     assert (a.word, a.kept_by) == ("idle", "")  # the delay has not passed: nothing was said
 
 
 def test_a_stage_steward_switched_off_after_it_was_told_no_longer_has_the_card(world):
     c = hand(world)
-    world.cards.set_state(c, "landing")
+    world.cards.set(c, Change.to_state("landing"))
     world.cards.switch_steward("flux", "stage:landing", False)
     a = seen(world, c)
     assert (a.word, a.kept_by) == ("idle", "")
@@ -273,18 +273,18 @@ def test_a_stage_steward_switched_off_after_it_was_told_no_longer_has_the_card(w
 
 def test_a_card_that_changes_state_is_not_handed_until_the_new_steward_is_told(world):
     c = hand(world, HANDED.replace('id = "done"', 'id = "review"\nsteward = "reviewer"\nsteward_after = "7d"\n\n[[states]]\nid = "done"'))
-    world.cards.set_state(c, "landing")
+    world.cards.set(c, Change.to_state("landing"))
     assert seen(world, c).word == "handed"
-    world.cards.set_state(c, "review")
+    world.cards.set(c, Change.to_state("review"))
     assert seen(world, c).word == "idle"
 
 
 def test_a_card_put_aside_that_enters_a_stewarded_state_summons_no_one_until_it_resumes(tempo):
     c = new(tempo)
-    tempo.cards.pause(str(c))
-    tempo.cards.set_state(str(c), "staging")  # a run under way may move it
+    tempo.cards.set(str(c), Change.aside())
+    tempo.cards.set(str(c), Change.to_state("staging"))  # a run under way may move it
     tempo.cards.sweep()
     assert not any(a.current for a in promoter(tempo))
-    tempo.cards.resume(str(c))
+    tempo.cards.set(str(c), Change.aside(on=False))
     tempo.cards.sweep()
     assert f"carte {c}" in said(tempo)[-1]

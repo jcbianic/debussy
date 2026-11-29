@@ -6,7 +6,7 @@ import pytest
 
 from conftest import card_branch
 from debussy import git as debussy_git
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card.recap import Figures, render
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -123,8 +123,8 @@ def done(world):
     for type, name in (("framing", "a.md"), ("framing", "b.md"), ("demo", "c.gif")):
         f = world.folder.parent / name
         f.write_bytes(b"x")
-        world.cards.deposit(str(n), type, f, DIRECTOR)
-    world.cards.set_state(str(n), "done", DIRECTOR)
+        world.cards.deposit(str(n), type, [f], DIRECTOR)
+    world.cards.set(str(n), Change.to_state("done"), DIRECTOR)
     return str(n)
 
 
@@ -169,7 +169,7 @@ def test_the_last_recap_is_the_one_that_stands_each_one_a_line_of_the_journal(wo
 
 
 def test_an_archived_card_keeps_its_recap_and_may_be_given_one(world, done):
-    world.cards.archive(done, DIRECTOR, "fini")
+    world.cards.set(done, Change.archived(reason="fini"), DIRECTOR)
     world.cards.recap(done, "Après coup.")
     assert world.cards.recap_of(done).text.startswith("Après coup.")
 
@@ -198,7 +198,7 @@ def test_a_blank_recap_a_card_still_at_work_and_an_unknown_card_are_refused(worl
 def test_a_card_on_no_board_has_no_end_so_no_recap_until_it_is_archived(world):
     world.cards.create(NewCard(title="Libre"))
     assert kind_of(lambda: world.cards.recap("1", "x")) == (Kind.REFUSED, "NOT_FINISHED")
-    world.cards.archive("1", DIRECTOR)
+    world.cards.set("1", Change.archived(), DIRECTOR)
     assert world.cards.recap("1", "x").card == 1
 
 

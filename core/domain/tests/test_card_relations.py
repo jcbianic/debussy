@@ -7,7 +7,7 @@ import pytest
 
 from conftest import seen_of, touching
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import Decide, NewCard
+from debussy.card import Change, Decide, NewCard, Progress
 from debussy.card import relations as rel
 from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind
@@ -138,7 +138,7 @@ def test_the_director_is_above_and_a_line_of_the_journal_the_handler_signed_goes
     world.cards.tell(str(card), "Où en es-tu ?")
     at(world, "10:02:00")
     me = world.sessions.get(f"card-{card}").session.id
-    world.cards.progress(str(card), "Plan validé", Caller("session", me))
+    world.cards.write(str(card), Progress(text="Plan validé"), Caller("session", me))
     got = world.cards.relations(str(card))
     [_, asked, wrote] = got.messages
     assert (asked.kind, asked.sender, asked.to_name, asked.text) == (
@@ -159,7 +159,7 @@ def test_the_director_is_above_and_a_line_of_the_journal_the_handler_signed_goes
 
 
 def test_a_line_the_director_or_the_engine_wrote_is_no_message(world, card):
-    world.cards.progress(str(card), "Une ligne du moteur", Caller("engine", "sweep"))
+    world.cards.write(str(card), Progress(text="Une ligne du moteur"), Caller("engine", "sweep"))
     assert [m for m in world.cards.relations(str(card)).messages if m.kind == "journal"] == []
 
 
@@ -419,7 +419,7 @@ id = "framing\"""",
 def deposit(world, card, type, tmp_path, name, who):
     f = tmp_path / name
     f.write_text("x")
-    return world.cards.deposit(str(card), type, f, Caller("session", who))
+    return world.cards.deposit(str(card), type, [f], Caller("session", who))[0]
 
 
 def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_and_a_delegate_deposits_for_its_own_party(world, tmp_path):
@@ -431,7 +431,7 @@ def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_a
     deposit(world, card, "spec", tmp_path, "a.md", me)
     deposit(world, card, "code", tmp_path, "b.md", me)
     at(world, "10:02:00")
-    world.cards.decide(
+    world.cards.write(
         str(card),
         Decide(seen=seen_of(world.cards, str(card)), decision="framing", option="revise", note="Reprends."),
         Caller("director", ""),
@@ -439,7 +439,7 @@ def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_a
     at(world, "10:03:00")
     helper = delegate(world, card, "aide", "developer")
     deposit(world, card, "spec", tmp_path, "c.md", helper.session)
-    world.cards.progress(str(card), "Dit par le délégué", Caller("session", helper.session))
+    world.cards.write(str(card), Progress(text="Dit par le délégué"), Caller("session", helper.session))
     got = world.cards.relations(str(card))
     [handler, aide] = [p for p in got.parties if p.kind == "assignment"]
     assert [(a.type, a.label, a.version, len(a.deposits)) for a in handler.artifacts] == [("spec", "Spec", 1, 1), ("code", "Code", 1, 1)]
@@ -808,7 +808,7 @@ def test_a_sub_session_is_no_party_and_what_it_said_counts_for_no_party(world, c
     aide = sub(world, me, "aide", "developer", text="Aide.")
     at(world, "10:02:00")
     say(world, f"card-{card}", "Voici.", aide.session)
-    world.cards.progress(str(card), "Fait", Caller("session", aide.session))
+    world.cards.write(str(card), Progress(text="Fait"), Caller("session", aide.session))
     got = world.cards.relations(str(card))
     assert [p.kind for p in got.parties] == ["director", "assignment"]
     assert all(m.sender != aide.session and not m.sender.startswith("session:") for m in got.messages)
@@ -872,7 +872,7 @@ def landing(world):
     world.at = "2026-11-08T10:00:00Z"
     card = world.cards.create(NewCard(title="Une carte", board="stewarded")).id
     at(world, "10:01:00")
-    world.cards.set_state(str(card), "landing")
+    world.cards.set(str(card), Change.to_state("landing"))
     world.cards.sweep()
     return card
 
@@ -903,7 +903,7 @@ def test_a_steward_s_run_shared_with_another_card_out_of_the_window_stays_shared
     world.define("stewarded", STEWARDED)
     world.at = "2026-11-08T09:00:00Z"
     first = world.cards.create(NewCard(title="Avant", board="stewarded")).id
-    world.cards.set_state(str(first), "landing")
+    world.cards.set(str(first), Change.to_state("landing"))
     world.cards.sweep()
     mine = lander(world)
     at(world, "09:02:00")

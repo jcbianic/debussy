@@ -4,7 +4,7 @@ an in-memory ledger, the clock held still by the test. The days are those of Nov
 
 import pytest
 
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 from debussy.card.timeline import Split
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
@@ -67,7 +67,7 @@ def born(w, when, type="plain") -> int:
 
 def move(w, n, to, when):
     w.at = when
-    w.cards.set_state(str(n), to)
+    w.cards.set(str(n), Change.to_state(to))
 
 
 def stays(w, now=NOW):
@@ -136,9 +136,9 @@ def test_the_net_stay_leaves_out_the_directors_wait_and_the_pause(world):
     n = born(world, at(10, 10), "work")
     move(world, n, "build", at(10, 10, 10))
     world.at = at(10, 10, 20)
-    world.cards.pause(str(n))
+    world.cards.set(str(n), Change.aside())
     world.at = at(10, 11)
-    world.cards.resume(str(n))  # 40 minutes aside
+    world.cards.set(str(n), Change.aside(on=False))  # 40 minutes aside
     move(world, n, "landing", at(10, 12))  # 110 minutes in build
     row = stays(world)["build"]
     assert row.raw_median_s == 110 * 60
@@ -151,9 +151,9 @@ def test_the_net_stay_of_a_card_is_the_one_its_gap_reads(world):
     n = born(world, at(10, 10))
     move(world, n, "build", at(10, 10, 10))
     world.at = at(10, 10, 20)
-    world.cards.pause(str(n))
+    world.cards.set(str(n), Change.aside())
     world.at = at(10, 11)
-    world.cards.resume(str(n))
+    world.cards.set(str(n), Change.aside(on=False))
     world.at = at(10, 12)
     x = next(g for g in world.cards.get(str(n)).targets if g.measure == "stay")
     assert x.over  # 110 min in the state, 40 aside: 70 min, above 1 h
@@ -206,9 +206,9 @@ def test_the_directors_share_is_the_sum_of_waits_over_the_raw_time(world):
         move(world, n, "build", at(day, 10))
         if aside:
             world.at = at(day, 10, 10)
-            world.cards.pause(str(n))
+            world.cards.set(str(n), Change.aside())
             world.at = at(day, 10, 10 + aside)
-            world.cards.resume(str(n))
+            world.cards.set(str(n), Change.aside(on=False))
         move(world, n, "landing", at(day, 11))
     row = stays(world)["build"]
     assert row.wait_share == pytest.approx(30 / 120)
@@ -276,7 +276,7 @@ def test_a_card_archived_in_an_end_state_counts_its_closed_entries(world):
     move(world, n, "build", at(10, 10))
     move(world, n, "done", at(10, 11))
     world.at = at(10, 12)
-    world.cards.archive(str(n), reason="fini")
+    world.cards.set(str(n), Change.archived(reason="fini"))
     assert stays(world)["build"].entries == 1
 
 

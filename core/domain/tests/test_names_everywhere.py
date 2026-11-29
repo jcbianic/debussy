@@ -4,7 +4,7 @@ and renaming changes the name alone. The board and the agent are named by the vi
 from pydantic import BaseModel
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import Change, NewCard
 
 TWO = '[board]\nname = "Deux"\nsteward = "ravel"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
 CARD = '[[types]]\nid = "carte"\nhandler = "lucie"\n[watch]\nsteward = "faure"\nstalled = "30m"\n'
@@ -83,5 +83,5 @@ def test_a_card_and_a_board_name_their_assignments_in_list_get_and_the_agents_pa
         return listed
 
     assert seen() == {"on-card": ("card:1", "Première"), "on-board": ("board:b", "Deux")}
-    world.cards.rename("1", "Seconde")
+    world.cards.set("1", Change.titled("Seconde"))
     assert seen() == {"on-card": ("card:1", "Seconde"), "on-board": ("board:b", "Deux")}

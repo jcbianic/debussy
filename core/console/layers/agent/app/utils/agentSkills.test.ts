@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  agentSkillCards, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUncallable, skillUpdate, skillUpdates, skillUse, skillsFiltered,
+  agentSkillTiles, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUncallable, skillUpdate, skillUpdates, skillUse, skillsFiltered,
   skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
@@ -39,38 +39,38 @@ test("a skill's use says never used, or its calls and the day of the last one", 
 const use = (name: string, more: Partial<SkillUsage> = {}) =>
   ({ name, installed: false, in_catalogue: false, calls: 0, last_used: "", never_used: true, ...more }) as SkillUsage;
 
-test("an installed skill of the catalogue is one card with its use, in the installed group", () => {
-  const cards = agentSkillCards([skill("tdd", "pulled", { installed: true })], [use("tdd", { installed: true, in_catalogue: true, calls: 3, never_used: false })]);
-  assert.equal(cards.length, 1);
-  assert.deepEqual([cards[0]!.name, cards[0]!.installed, cards[0]!.problem, cards[0]!.use?.calls], ["tdd", true, "", 3]);
-  assert.deepEqual(agentSkillGroups(cards).installed.map((c) => c.name), ["tdd"]);
+test("an installed skill of the catalogue is one tile with its use, in the installed group", () => {
+  const tiles = agentSkillTiles([skill("tdd", "pulled", { installed: true })], [use("tdd", { installed: true, in_catalogue: true, calls: 3, never_used: false })]);
+  assert.equal(tiles.length, 1);
+  assert.deepEqual([tiles[0]!.name, tiles[0]!.installed, tiles[0]!.problem, tiles[0]!.use?.calls], ["tdd", true, "", 3]);
+  assert.deepEqual(agentSkillGroups(tiles).installed.map((c) => c.name), ["tdd"]);
 });
 
 test("an installed skill no source holds has no skill line and is gone, still installed", () => {
-  const [c] = agentSkillCards([], [use("pr", { installed: true })]);
+  const [c] = agentSkillTiles([], [use("pr", { installed: true })]);
   assert.deepEqual([c!.skill, c!.problem, c!.installed], [null, "gone", true]);
   assert.deepEqual(agentSkillGroups([c!]).installed.map((x) => x.name), ["pr"]);
 });
 
 test("a skill called without being installed is available, called, and keeps its use; the catalogue line decides, not in_catalogue", () => {
-  const [c] = agentSkillCards([skill("review", "library")], [use("review", { calls: 2, never_used: false, in_catalogue: false })]);
+  const [c] = agentSkillTiles([skill("review", "library")], [use("review", { calls: 2, never_used: false, in_catalogue: false })]);
   assert.deepEqual([c!.problem, c!.use?.calls, c!.skill?.name], ["called", 2, "review"]);
   assert.deepEqual(agentSkillGroups([c!]).available.map((x) => x.name), ["review"]);
-  const [lone] = agentSkillCards([], [use("verify", { calls: 1, never_used: false })]);
+  const [lone] = agentSkillTiles([], [use("verify", { calls: 1, never_used: false })]);
   assert.deepEqual([lone!.skill, lone!.problem], [null, "called"]);
   assert.deepEqual(agentSkillGroups([lone!]).available.map((x) => x.name), ["verify"]);
 });
 
-test("a skill never called and not installed has no use; a name in both the usage and the catalogue is one card; cards are sorted by name", () => {
-  const cards = agentSkillCards([skill("zed", "library"), skill("tdd", "pulled", { installed: true })], [use("zed"), use("tdd", { installed: true }), use("alpha", { installed: true })]);
-  assert.deepEqual(cards.map((c) => c.name), ["alpha", "tdd", "zed"]);
-  assert.equal(cards[2]!.use, null);
+test("a skill never called and not installed has no use; a name in both the usage and the catalogue is one tile; tiles are sorted by name", () => {
+  const tiles = agentSkillTiles([skill("zed", "library"), skill("tdd", "pulled", { installed: true })], [use("zed"), use("tdd", { installed: true }), use("alpha", { installed: true })]);
+  assert.deepEqual(tiles.map((c) => c.name), ["alpha", "tdd", "zed"]);
+  assert.equal(tiles[2]!.use, null);
 });
 
 test("the folder is said only when the source holds two folders or more", () => {
-  const one = agentSkillCards([skill("a", "library", { folder: "x" }), skill("b", "library", { folder: "x" })], []);
+  const one = agentSkillTiles([skill("a", "library", { folder: "x" }), skill("b", "library", { folder: "x" })], []);
   assert.deepEqual(one.map((c) => c.folder), ["", ""]);
-  const two = agentSkillCards([skill("a", "library", { folder: "x" }), skill("b", "library", { folder: "y" }), skill("c", "library", { source: "other", folder: "z" })], []);
+  const two = agentSkillTiles([skill("a", "library", { folder: "x" }), skill("b", "library", { folder: "y" }), skill("c", "library", { source: "other", folder: "z" })], []);
   assert.deepEqual(two.map((c) => c.folder), ["x", "y", ""]);
 });
 
@@ -238,7 +238,7 @@ test("the agents to install on are narrowed by a word of their name, never of th
 });
 
 const own = (name: string, more: Partial<LibrarySkill> = {}) => skill(name, "own", { source: "skills/", ...more });
-const FIND = agentSkillCards(
+const FIND = agentSkillTiles(
   [own("tdd", { description: "Test first", installed: true }), skill("review", "library", { description: "Review a TEST diff" }), skill("plan", "library", { source: "zed/lib", description: "Plan" }), skill("idle", "library", { source: "ann/lib", description: "Nothing" })],
   [use("pr", { installed: true }), use("verify", { calls: 1, never_used: false })],
 );
@@ -257,7 +257,7 @@ test("a source keeps the lines of that exact source, and combines with the text"
   assert.deepEqual(found("test", "acme/s"), [[], ["review"]]);
 });
 
-test("a card with no catalogue line passes with all alone, its name searchable", () => {
+test("a tile with no catalogue line passes with all alone, its name searchable", () => {
   assert.deepEqual(found("verify", "all"), [[], ["verify"]]);
   assert.deepEqual(found("", "skills/"), [["tdd"], []]);
   assert.deepEqual(found("pr", "acme/s"), [[], []]);

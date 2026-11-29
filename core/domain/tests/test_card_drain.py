@@ -8,7 +8,7 @@ import time
 import pytest
 
 from debussy.board import SetCapacity
-from debussy.card import NewCard, Split, SubCard
+from debussy.card import Change, NewCard, Split, SubCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import shifted
 from debussy.session import Start, Tell
@@ -78,7 +78,7 @@ def born(w, when) -> int:
 
 def move(w, n, to, when):
     w.at = when
-    w.cards.set_state(str(n), to)
+    w.cards.set(str(n), Change.to_state(to))
 
 
 def drains(w, now=NOW):
@@ -153,12 +153,12 @@ def test_the_last_phase_of_a_card_is_never_an_exit_open_or_archived(w):
     n = in_build(w, at(3))
     m = in_build(w, at(3, 1), at(4), to="done")
     w.at = at(5)
-    w.cards.archive(str(m), reason="fini")
+    w.cards.set(str(m), Change.archived(reason="fini"))
     got = drains(w)["build"]
     assert got.exits == 1  # m left build for done: that is an exit; n, still in build, none
     assert got.cards == 1
     w.at = at(6)
-    w.cards.archive(str(n), reason="fini")
+    w.cards.set(str(n), Change.archived(reason="fini"))
     assert drains(w)["build"].exits == 1
 
 

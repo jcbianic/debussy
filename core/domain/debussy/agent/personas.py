@@ -43,9 +43,8 @@ from typing import Any
 
 from debussy.agent import avatars
 from debussy.agent.identity import Agent, Persona, persona_of, without_persona
-from debussy.agent.model import KIND
 from debussy.agent.views import Migrated, Miscast, PersonaView
-from debussy.kernel.caller import Caller, is_director
+from debussy.kernel.caller import KIND, Caller, is_director
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.library import FILE, SHORT, Declared, Line, Offer, Upstream
 
@@ -117,20 +116,15 @@ def checked(word: str) -> str:
     return word
 
 
-def offers(root: Path) -> dict[str, Path]:
-    """The files a source's folder offers in `personas/`, by word (pure reading of a folder)."""
-    here = root / FOLDER
-    return {f.stem: f for f in sorted(here.glob("*.toml")) if f.is_file() and KIND.fullmatch(f.stem)} if here.is_dir() else {}
-
-
 def declared(up: Upstream) -> Declared:
     """The kind `persona` declared on `up`: what a source offers of it is counted there, whoever asks."""
     return up.declare(
         "persona",
         check=checked,
         only="seul le Directeur tire une persona dans l'instance (ADR 0096)",
-        offered=offers,
+        files=(FOLDER, KIND),
         looks_for="persona (personas/)",
+        limit=LIMIT,
     )
 
 
@@ -339,7 +333,7 @@ class Personas:
         for w in wanted:
             o = offered[w]
             ref = o.source
-            at, data = self._up.blob(ref, o.path, LIMIT)
+            at, data = self._up.read(o)
             if version and not at.startswith(version):
                 raise refused(
                     "MOVED",
@@ -353,9 +347,9 @@ class Personas:
             written = self._write_all(files, faces)
         at_of = {p.source: p.version for p in lines}
         new = [Line(n, o.source, o.path, at_of[o.source]) for n, (o, _) in faces.items() if n in written]
-        self._up.edit(lambda refs, now: (refs, [*now, *lines]))
+        self._up.record(*lines)
         if new:
-            self._avatars.edit(lambda refs, now: (refs, [*now, *new]))
+            self._avatars.record(*new)
         return wanted
 
     def updates(self) -> _Views:
@@ -365,32 +359,32 @@ class Personas:
         """The file of `word` as its source holds it (to set beside the instance's); the first source that offers it when it is not pulled."""
         line = next((p for p in self._lines() if p.name == word), None)
         if line is not None:
-            return self._up.blob(line.source, line.path, LIMIT)[1].decode(errors="replace")
-        o = self._offered().get(word)
-        if o is None:
-            raise not_found("NO_PERSONA", f"{word} : aucune source n'offre cette persona")
-        return self._up.blob(o.source, o.path, LIMIT)[1].decode(errors="replace")
+            return self._up.read(line)[1].decode(errors="replace")
+        missing = not_found("NO_PERSONA", f"{word} : aucune source n'offre cette persona")
+        return self._up.take(word, None, lambda _: missing)[2].decode(errors="replace")
 
     def replace(self, word: str, caller: Caller) -> str:
         """The file of `word` written over by its source's, the avatar its new face names pulled at that version when the instance lacks it,
         and the line moved. REFUSED `CURRENT` when the source holds no other file, NOT_FOUND `NO_PERSONA` for a word not pulled. The cast is
         not read."""
-        line = self._up.stale(word, caller)
-        version, data = self._up.blob(line.source, line.path, LIMIT)
-        face = self._face(line.source, word, data)
-        image = self._image(face) if face else None
-        with self._locked():
-            self._replace(self._writable() / FOLDER / f"{word}.toml", data.decode())
-            written = self._write_all({}, {face.name: (face, image)} if face and image is not None else {})
-        self._up.edit(lambda refs, now: (refs, [replace(p, version=version) if p.name == word else p for p in now]))
-        if written:
-            assert face is not None
-            self._avatars.edit(lambda refs, now: (refs, [*now, Line(face.name, face.source, face.path, version)]))
+        faces: list[Offer] = []  # the avatar written with the file, to say in its own line
+
+        def write(line: Line, data: bytes) -> None:
+            face = self._face(line.source, word, data)
+            image = self._image(face) if face else None
+            with self._locked():
+                self._replace(self._writable() / FOLDER / f"{word}.toml", data.decode())
+                if face and self._write_all({}, {face.name: (face, image)} if image is not None else {}):
+                    faces.append(face)
+
+        version = self._up.renew(word, caller, write).version
+        if faces:
+            self._avatars.record(*(Line(face.name, face.source, face.path, version) for face in faces))
         return word
 
     def keep(self, word: str, caller: Caller) -> str:
         """The line of `word` moved to its source's version and the file left as it is: the version the Director last saw."""
-        self._up.keep(word, caller)
+        self._up.renew(word, caller)
         return word
 
     def _lines(self) -> _Lines:
@@ -432,7 +426,7 @@ class Personas:
         """The image of the avatar `face` at the source's version, None when the instance has the file (it is kept as it is)."""
         if (self._writable() / avatars.FOLDER / face.name).exists():
             return None
-        return self._avatars.blob(face.source, face.path, avatars.LIMIT)[1]
+        return self._avatars.read(face)[1]
 
     def _write_all(self, files: dict[str, bytes], faces: _Faces) -> set[str]:
         """The persona files and the avatars written (an image of None is kept); the avatars written. The caller holds the lock."""

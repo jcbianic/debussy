@@ -1,0 +1,123 @@
+"""servers: `Servers`, the servers of the cards (ADR 0097), what `Cards.servers` is. Card's part of a server is a rule, not a process:
+which artifact type of the card's type is a server and what its board declares of it, its last deposit (the commit one looks at), the
+folder of the card's worktree it runs in, how far that folder is from the deposit, that the Director alone launches and stops, and the
+card each server of the instance serves. The process, its port, its record and the ceiling are the module Chantier's, called with the
+ledger's lock released: it reads the disk and the ports.
+
+    read(key, type)                 the server of an artifact type of a card, as it is now (a free read; `off` when never launched)
+    switch(key, type, on, caller)   launched (`on`) or told to end, the Director's alone; as it is after
+    live()                          the servers that live in the instance, the oldest first, each with its card
+    halt()                          every server of the instance told to end (`stop`): the gateway going down"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from debussy.artifact import Artifact
+from debussy.card import model as d
+from debussy.card.model import CardEntry
+from debussy.card.views import DriftView, LiveServer, ServersView, ServerView
+from debussy.cycle import ArtifactTypeView, Cycles, Facts
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, invalid, refused
+from debussy.worksite import Server, Worksites
+
+
+class Servers:
+    def __init__(
+        self,
+        lock: Any,
+        worksite: Worksites,
+        *,
+        cycle_for: Callable[[str], Cycles],
+        card: Callable[[str, bool], CardEntry],
+        held: Callable[[int], Mapping[int, Artifact]],
+        work: Callable[[CardEntry, ArtifactTypeView], tuple[str, Path | None]],
+        at: Callable[[CardEntry, ArtifactTypeView], str],
+    ):
+        """What `Cards` hands it of a card, the first two read under the lock, the last two with it released: `card`, the card of a key
+        (refused when archived, if asked live); `held`, its deposits by place; `work`, the work folder of an artifact type's repository
+        (None: none); `at`, where a server's command runs, relative to the card's folder (not found when the worksite or the repository is gone)."""
+        self._lock, self._worksite, self._cycle_for = lock, worksite, cycle_for
+        self._card, self._held, self._work, self._at = card, held, work, at
+
+    def read(self, key: str, type: str) -> ServerView:
+        """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition
+        (up, failed, lost) is written as it is read; `off` when it was never launched. With what its board declares, its last deposit
+        and the drift of the worktree from it, whatever the state."""
+        c, a, deposited = self._declared(key, type, live=False)
+        return self._view(c, a, deposited, self._worksite.server(str(c.id), a.id))
+
+    def switch(self, key: str, type: str, on: bool, caller: Caller = DIRECTOR) -> ServerView:
+        """The server of the artifact `type` launched on the card's worksite (`on`), or told to end, the Director's alone. Launched: the
+        command its board declares, in its `cwd` of the repository's work folder, at a port the OS gives, on 127.0.0.1; refused on a
+        card that is archived; `NOT_DEPOSITED` until the agent has deposited it; not found without a worksite or a folder
+        (`SERVER_CWD`); one that is `starting` or `up` is given back, never a second. Told to end (the group, then killed after a
+        grace): `off`, `manual`; a server that is not running stays as it is. Either way refused on a card on no board or whose `type`
+        is no server of its type."""
+        d.director_only(caller, "lancer un serveur" if on else "arrêter un serveur")
+        c, a, deposited = self._declared(key, type, live=on)
+        if not on:
+            found = self._worksite.stop(str(c.id), a.id)
+            return self._view(c, a, deposited, next((s for s in found if s.name == a.id), Server(a.id)))
+        if deposited is None:
+            raise refused(
+                "NOT_DEPOSITED",
+                f"« {a.label} » n'est pas déposé : l'agent dépose « prêt à regarder » (un commit) avant qu'on lance le serveur",
+            )
+        return self._view(c, a, deposited, self._worksite.serve(str(c.id), a.id, a.run, self._at(c, a), within=a.ready or None))
+
+    def live(self) -> ServersView:
+        """The servers that live in the instance, the oldest first, each with its card's number and title and its type's label: what
+        the ceiling counts and what a refusal `SERVERS` is read against."""
+        return self._named(self._worksite.servers())
+
+    def halt(self) -> ServersView:
+        """Every server of the instance told to end, `stop` (the gateway going down: `debussy stop`, a restart, an update); the servers
+        that were stopped, as they are. What a gateway that fell leaves is the pass's."""
+        live = {(key, s.name) for key, s in self._worksite.servers()}
+        keys = dict.fromkeys(k for k, _ in live)
+        return self._named([(k, s) for k in keys for s in self._worksite.stop(k, why="stop") if (k, s.name) in live])
+
+    def _declared(self, key: str, type: str, live: bool) -> tuple[CardEntry, ArtifactTypeView, Artifact | None]:
+        """The card, its artifact type `type` (of the form `server`), and the last deposit of it (None: none), read under the lock."""
+        with self._lock:
+            c = self._card(key, live)
+            if not c.board:
+                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de serveur (son board en déclare les types)")
+            a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
+            if a.form != "server":
+                raise invalid("SERVER", f"« {a.label} » n'est pas un serveur : le board le déclare de la forme {a.form}")
+            held = [x for _, x in sorted(self._held(c.id).items()) if x.deposit.type == a.id]
+        return c, a, held[-1] if held else None
+
+    def _view(self, c: CardEntry, a: ArtifactTypeView, deposited: Artifact | None, s: Server) -> ServerView:
+        """The server as the Chantier reads it, with what Card knows of it: its deposit, its declaration, its drift."""
+        commit = deposited.deposit.commit if deposited else ""
+        path = deposited.deposit.path if deposited else ""
+        return ServerView(**asdict(s), commit=commit, path=path, run=list(a.run), cwd=a.cwd, drift=self._drift(c, a, commit))
+
+    def _drift(self, c: CardEntry, a: ArtifactTypeView, commit: str) -> DriftView | None:
+        """How far the card's worktree (the repository's work folder, its root, not the `cwd`) is from the `commit` deposited; None
+        with no deposit, no worksite or no worktree there. Read by the module Git: never with the lock."""
+        work = self._work(c, a)[1] if commit else None
+        found = self._worksite.drift(work, commit) if work else None
+        return DriftView(**asdict(found), deposited=commit[:7]) if found else None
+
+    def _named(self, found: Sequence[tuple[str, Server]]) -> ServersView:
+        """Servers of the Chantier with the card each serves, read under the lock (a card gone, a type no longer declared, is named by
+        what is left: the number, the type's id)."""
+        out = []
+        for key, s in found:
+            title, label = "", s.name
+            with self._lock, suppress(DomainError):
+                c = self._card(key, False)
+                title = c.title
+                if c.board:
+                    label = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), s.name).label
+            out.append(LiveServer.model_validate({**asdict(s), "card": int(key), "title": title, "type": s.name, "label": label}))
+        return ServersView(servers=out)

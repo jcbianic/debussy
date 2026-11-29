@@ -115,7 +115,7 @@ def test_an_owner_s_folder_goes_with_all_it_holds_and_another_s_stays(tmp_path):
     Worksites(None).clear("12")
 
 
-# The copy of the seat (ADR 0099 D6): a key at an atelier is read on a whole copy the seat keeps of its repository, never on a clone.
+# The copy of the seat (ADR 0103 D6): a key at an atelier is read on a whole copy the seat keeps of its repository, never on a clone.
 
 
 def a_remote(tmp_path: Path, name: str = "origin", branch: str = "") -> Path:

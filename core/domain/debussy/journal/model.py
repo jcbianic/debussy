@@ -9,12 +9,9 @@ removed."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 
 from debussy.kernel.caller import DIRECTOR, Caller, director, is_director
-
-OWNER = re.compile(r"[a-z][a-z0-9_-]*:\S+")  # an owner: `<kind>:<ref>`
 
 
 @dataclass(frozen=True)
@@ -31,14 +28,6 @@ class Entry:
     id: int | None = None
     data: dict[str, str] = field(default_factory=dict)
     state: str = ""
-
-
-def owner_of(owner: str) -> tuple[str, str]:
-    """An owner's kind and ref; anything but `<kind>:<ref>` is a mistake of its caller."""
-    if not OWNER.fullmatch(owner):
-        raise ValueError(f"an owner is `<kind>:<ref>`, not {owner!r}")
-    kind, _, ref = owner.partition(":")
-    return kind, ref
 
 
 def actor_of(text: str) -> Caller:

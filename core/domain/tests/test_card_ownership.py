@@ -1,13 +1,31 @@
 """A card's own (ADR 0047): a session whose home is a card writes on that card alone; the Director, the engine and a session of no card
 write on any. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
 
+from typing import get_args, get_origin, get_type_hints
+
 import pytest
 
 from conftest import seen_of
 from debussy import git as debussy_git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
-from debussy.card import Answer, Branch, Comment, Decide, NewCard, ReviewComment, Write
+from debussy.card import (
+    Answer,
+    Answers,
+    Ask,
+    Branch,
+    Cards,
+    Change,
+    Comment,
+    Comments,
+    Decide,
+    NewCard,
+    Progress,
+    Review,
+    ReviewComment,
+    RoutineRun,
+    Write,
+)
 from debussy.card.model import own_card
 from debussy.kernel.caller import DIRECTOR, Caller, director, engine
 from debussy.kernel.errors import DomainError, Kind
@@ -114,25 +132,53 @@ def two(world, tmp_path):
     return world
 
 
+# A change of each field `Cards.set` takes, both ways for a flag: `test_every_field_a_change_names_is_among_the_writes` wants them all.
+CHANGES = {
+    "state": Change.to_state("build"),
+    "type": Change.to_type("fix"),
+    "title": Change.titled("Autre titre"),
+    "archived": Change.archived(),
+    "back in the lists": Change.archived(on=False),
+    "aside": Change.aside(),
+    "back at work": Change.aside(on=False),
+}
+
+# A line of each kind `Cards.write` takes: `test_every_kind_of_line_is_among_the_writes` wants them all.
+LINES = {
+    "decide": Decide(seen=1, decision="framing", option="go"),
+    "demand": Ask(required=["demo"]),
+    "write": Write(kind="question", text="Et ?"),
+    "progress": Progress(text="En route"),
+    "branch": Branch(head="fix/x"),
+    "answer": Answer(artifact=1, question="q", option="a"),
+    "answer batch": Answers(answers=[Answer(artifact=1, question="q", option="a")], closing="Merci"),
+    "comment": Comment(artifact=1, text="Vu"),
+    "comment line": Comment(artifact=1, line=1, text="Vu"),
+    "comment batch": Comments(comments=[Comment(artifact=1, text="Vu"), Comment(artifact=1, mark="conform")]),
+    "review": ReviewComment(path="a.py", line=1, text="Vu"),
+    "review batch": Review(comments=[ReviewComment(path="a.py", line=1, text="Vu")]),
+}
+
+# The Director's alone: refused to every session before its card is asked, its own's included
+DIRECTORS = {"set aside", "set back at work", "decide", "demand"}
+
+
+def changing(change):
+    return lambda w, k, c: w.cards.set(k, change, c)
+
+
+def writing(line):
+    """A write of `line`; a decision is taken on a reading of the card, as the Director who has just read it takes it."""
+    return lambda w, k, c: w.cards.write(k, line.model_copy(update={"seen": seen_of(w.cards, k)}) if isinstance(line, Decide) else line, c)
+
+
 WRITES = {
-    "state": lambda w, k, c: w.cards.set_state(k, "build", c),
-    "type": lambda w, k, c: w.cards.set_type(k, "fix", c),
-    "rename": lambda w, k, c: w.cards.rename(k, "Autre titre", c),
-    "archive": lambda w, k, c: w.cards.archive(k, c),
-    "unarchive": lambda w, k, c: w.cards.unarchive(k, c),
-    "deposit": lambda w, k, c: w.cards.deposit_set(k, "framing", [w.file], c),
-    "decide": lambda w, k, c: w.cards.decide(k, Decide(seen=seen_of(w.cards, k), decision="framing", option="go"), c),
-    "write": lambda w, k, c: w.cards.write(k, Write(kind="question", text="Et ?"), c),
-    "answer": lambda w, k, c: w.cards.answer(k, Answer(artifact=1, question="q", option="a"), c),
-    "comment": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, text="Vu"), c),
-    "comment line": lambda w, k, c: w.cards.comment(k, Comment(artifact=1, line=1, text="Vu"), c),
-    "review": lambda w, k, c: w.cards.review(k, ReviewComment(path="a.py", line=1, text="Vu"), c),
-    "comment batch": lambda w, k, c: w.cards.comment(k, [Comment(artifact=1, text="Vu"), Comment(artifact=1, mark="conform")], c),
+    **{f"set {name}": changing(change) for name, change in CHANGES.items()},
+    "deposit": lambda w, k, c: w.cards.deposit(k, "framing", [w.file], c),
+    **{name: writing(line) for name, line in LINES.items()},
     "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
     "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
-    "progress": lambda w, k, c: w.cards.progress(k, "En route", c),
     "measure": lambda w, k, c: w.cards.measure(k, debussy_git.Tree("abc1234", False, "", (), {}), c),
-    "branch": lambda w, k, c: w.cards.branch(k, Branch(head="fix/x"), c),
     "recipe": lambda w, k, c: w.cards.recipe(k, "framing", c),
     "produce": lambda w, k, c: w.cards.produce(k, "framing", 1, c),
 }
@@ -159,12 +205,21 @@ def test_a_session_of_no_card_is_not_held_to_one():
     own_card(0, 2)
 
 
+def test_every_field_a_change_names_is_among_the_writes():
+    assert {c.field for c in CHANGES.values()} == set(get_args(get_type_hints(Change)["field"]))  # a new change is guarded as it is born
+
+
+def test_every_kind_of_line_is_among_the_writes():
+    kinds = get_origin(get_type_hints(Cards.write)["lines"]).__subclasses__()  # each type that says it is a line (`Writes`)
+    assert {type(line) for line in LINES.values()} == set(kinds)  # a new kind is guarded as it is born
+
+
 @pytest.mark.parametrize("verb", WRITES)
 def test_every_write_is_refused_to_the_handler_of_another_card_and_leaves_the_journal_as_it_was(two, verb):
     mine = session_of(two, 1)
     before = two.journal.page("card:2").model_dump()
     e = refusal(lambda: WRITES[verb](two, "2", mine))
-    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
+    assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR_ONLY" if verb in DIRECTORS else "NOT_YOURS")
     assert two.journal.page("card:2").model_dump() == before  # no trace of the attempt (the refusal is the caller's alone)
 
 
@@ -173,7 +228,7 @@ def test_a_write_on_its_own_card_is_not_refused_as_not_its_own_whatever_else_it_
     assert not held_to_its_card(two, "1", session_of(two, 1), verb)
 
 
-@pytest.mark.parametrize("verb", ["progress", "archive", "unarchive", "tell", "relaunch"])
+@pytest.mark.parametrize("verb", ["progress", "set archived", "set back in the lists", "tell", "relaunch"])
 def test_a_write_on_its_own_card_succeeds(two, verb):
     WRITES[verb](two, "1", session_of(two, 1))
 
@@ -250,7 +305,9 @@ def test_an_handler_creates_a_card_arms_and_runs_routines_without_being_held_to_
     mine = session_of(two, 1)
     made = two.cards.create(NewCard(title="Fille", board="auto"), mine)
     assert made.requester == mine.ref
-    assert refusal(lambda: two.cards.run_routine("auto", "nope", mine)).kind == Kind.NOT_FOUND  # an unknown routine, not a stranger's card
+    assert (
+        refusal(lambda: two.cards.create(RoutineRun("auto", "nope"), mine)).kind == Kind.NOT_FOUND
+    )  # an unknown routine, not a stranger's card
     assert refusal(lambda: two.cards.switch("auto", "nope", True, mine)).kind == Kind.NOT_FOUND
 
 
@@ -264,9 +321,9 @@ def test_moving_a_card_out_of_a_full_state_still_tells_the_next_one_in_line_its_
     world.define("land", LANDING)
     world.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
     a, b = (world.cards.create(NewCard(title="C", board="land")).id for _ in range(2))
-    world.cards.set_state(str(a), "landing")
-    world.cards.set_state(str(b), "landing")  # in line behind a
-    world.cards.set_state(str(a), "done", session_of(world, a))  # a's own handler frees the place
+    world.cards.set(str(a), Change.to_state("landing"))
+    world.cards.set(str(b), Change.to_state("landing"))  # in line behind a
+    world.cards.set(str(a), Change.to_state("done"), session_of(world, a))  # a's own handler frees the place
     world.cards.sweep()
     assert "À toi" in world.sessions.get(f"card-{b}").messages[-1].body
 
@@ -288,7 +345,10 @@ def test_a_conversation_of_a_board_writes_on_no_card_not_even_one_of_its_board(t
     before = two.journal.page("card:1").model_dump()
     assert two.cards.home(talk.ref).board == "auto" and two.cards.home(talk.ref).card == 0  # what it reads of its home is as ever
     for card in ("1", "2"):
-        assert refused_as_read_only(two, card, talk, verb)
+        if verb in DIRECTORS:  # refused all the same, a session before it is a conversation
+            assert refusal(lambda card=card: WRITES[verb](two, card, talk)).code == "DIRECTOR_ONLY"
+        else:
+            assert refused_as_read_only(two, card, talk, verb)
     assert two.journal.page("card:1").model_dump() == before
 
 
@@ -344,7 +404,7 @@ def provisional_card(w):
 def test_the_handler_replaces_a_provisional_title_once_and_the_card_is_no_longer_provisional(two):
     c = provisional_card(two)
     assert two.cards.get(c).title_provisional
-    two.cards.rename(c, "Liste des sessions", session_of(two, c))
+    two.cards.set(c, Change.titled("Liste des sessions"), session_of(two, c))
     d = two.cards.get(c)
     assert (d.card.title, d.title_provisional) == ("Liste des sessions", False)
     [renamed] = [e for e in d.journal if e.kind == "renamed"]
@@ -360,33 +420,33 @@ def test_the_placed_card_says_it_is_provisional_until_it_is_renamed(two):
         return cards[0].title_provisional
 
     assert placed() is True
-    two.cards.rename(c, "Liste des sessions", session_of(two, c))
+    two.cards.set(c, Change.titled("Liste des sessions"), session_of(two, c))
     assert placed() is False
 
 
 def test_nobody_but_the_director_changes_the_title_the_director_gave_at_creation(two):
     before = [(e.kind, e.text) for e in two.cards.get("1").journal]
     with pytest.raises(DomainError) as e:
-        two.cards.rename("1", "Autre", session_of(two, "1"))
+        two.cards.set("1", Change.titled("Autre"), session_of(two, "1"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_TITLE")
     assert [(x.kind, x.text) for x in two.cards.get("1").journal] == before
     assert two.cards.get("1").card.title == "Une"
-    two.cards.rename("1", "Autre")  # the Director may
+    two.cards.set("1", Change.titled("Autre"))  # the Director may
 
 
 def test_nobody_but_the_director_changes_a_title_the_director_wrote_by_hand(two):
     c = provisional_card(two)
-    two.cards.rename(c, "Mon titre")
+    two.cards.set(c, Change.titled("Mon titre"))
     with pytest.raises(DomainError) as e:
-        two.cards.rename(c, "Autre", session_of(two, c))
+        two.cards.set(c, Change.titled("Autre"), session_of(two, c))
     assert e.value.code == "DIRECTOR_TITLE"
     assert two.cards.get(c).card.title == "Mon titre"
 
 
 def test_a_card_titled_by_a_session_stays_renamable_by_it(two):
     c = provisional_card(two)
-    two.cards.rename(c, "Premier", session_of(two, c))
-    two.cards.rename(c, "Second", session_of(two, c))
+    two.cards.set(c, Change.titled("Premier"), session_of(two, c))
+    two.cards.set(c, Change.titled("Second"), session_of(two, c))
     assert two.cards.get(c).card.title == "Second"
 
 
@@ -402,8 +462,8 @@ def test_a_card_renamed_by_the_director_while_it_waited_is_not_said_provisional_
     world.boards.set_capacity("auto", SetCapacity(value=1))
     first = world.cards.create(NewCard(title="Première", board="auto"))
     c = world.cards.create(NewCard(title="", brief="Une demande", board="auto"))  # in line behind the first
-    world.cards.rename(str(c.id), "Donné par le Directeur")
-    world.cards.archive(str(first.id))
+    world.cards.set(str(c.id), Change.titled("Donné par le Directeur"))
+    world.cards.set(str(first.id), Change.archived())
     world.cards.sweep()
     assert "provisoire" not in world.sessions.get(f"card-{c.id}").messages[0].body
 
@@ -415,14 +475,14 @@ def test_an_handler_renaming_tells_nobody_and_changes_nothing_it_awaits(two):
         return [(s.id, len(two.sessions.get(s.id).messages)) for s in two.cards.get(c).sessions]
 
     before, awaited = sessions(), two.cards.get(c).awaited
-    two.cards.rename(c, "Liste des sessions", session_of(two, c))
+    two.cards.set(c, Change.titled("Liste des sessions"), session_of(two, c))
     assert sessions() == before and two.cards.get(c).awaited == awaited
 
 
 def test_nobody_but_a_director_changes_the_title_a_named_director_gave(two):
     c = provisional_card(two)
-    two.cards.rename(c, "Le titre d'alice", director("alice"))
+    two.cards.set(c, Change.titled("Le titre d'alice"), director("alice"))
     with pytest.raises(DomainError) as e:
-        two.cards.rename(c, "Autre", session_of(two, c))
+        two.cards.set(c, Change.titled("Autre"), session_of(two, c))
     assert e.value.code == "DIRECTOR_TITLE"
     assert two.cards.get(c).card.title == "Le titre d'alice"

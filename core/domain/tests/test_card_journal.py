@@ -10,7 +10,7 @@ from conftest import seen_of
 from debussy import card as card_brick
 from debussy.artifact import Artifact
 from debussy.artifact.model import Deposit
-from debussy.card import Decide, NewCard, Write
+from debussy.card import Change, Decide, NewCard, Write
 from debussy.card import journal as j
 from debussy.card.model import CardEntry, Choice
 from debussy.journal import Entry, Journal
@@ -115,11 +115,11 @@ def card_ids(page):
 
 def test_each_line_says_its_card_the_state_it_was_at_and_who_wrote_it(ship, tmp_path):
     c = new(ship, "Le tableau")
-    ship.cards.set_state(c, "build", BOB)
+    ship.cards.set(c, Change.to_state("build"), BOB)
     f = tmp_path / "demo.gif"
     f.write_text("gif")
-    ship.cards.deposit(c, "demo", f, BOB)
-    ship.cards.decide(c, Decide(seen=seen_of(ship.cards, c), decision="validation", option="fix", note="Le bouton manque."), DIRECTOR)
+    ship.cards.deposit(c, "demo", [f], BOB)
+    ship.cards.write(c, Decide(seen=seen_of(ship.cards, c), decision="validation", option="fix", note="Le bouton manque."), DIRECTOR)
     d = ship.cards.get(c)
     assert [(x.kind, x.state, x.state_label) for x in d.journal] == [
         ("created", "", ""),
@@ -154,8 +154,8 @@ def test_a_word_its_board_no_longer_declares_is_shown_as_it_is(ship):
 
 def test_archiving_and_unarchiving_keep_the_state_the_card_was_at(ship):
     c = new(ship, "Rangée")
-    ship.cards.archive(c, DIRECTOR, "en double")
-    ship.cards.unarchive(c, DIRECTOR, "pas en double")
+    ship.cards.set(c, Change.archived(reason="en double"), DIRECTOR)
+    ship.cards.set(c, Change.archived(on=False, reason="pas en double"), DIRECTOR)
     assert [(x.kind, x.text, x.state) for x in ship.cards.get(c).journal][-2:] == [
         ("archived", "en double", "todo"),
         ("unarchived", "pas en double", "todo"),
@@ -169,9 +169,9 @@ def test_a_journal_is_read_at_every_scope(ship):
     a, b = new(ship, "A"), new(ship, "B")
     ship.add_board("other", "x")
     o = new(ship, "O", board="other")
-    ship.cards.set_state(a, "build")
-    ship.cards.set_state(b, "build")
-    ship.cards.set_state(b, "todo")
+    ship.cards.set(a, Change.to_state("build"))
+    ship.cards.set(b, Change.to_state("build"))
+    ship.cards.set(b, Change.to_state("todo"))
     page = ship.journal.page(f"card:{a}")
     assert lines(page) == [(1, "created", "A", ""), (1, "state", "todo", "todo"), (1, "state", "build", "build")]
     assert {x.parent for x in page.lines} == {"board:ship"}  # a card's line falls under its board
@@ -186,7 +186,7 @@ def test_a_journal_is_read_at_every_scope(ship):
 def test_a_board_scope_holds_the_lines_of_its_cards_and_its_own_in_the_order_of_their_places(ship):
     c = new(ship, "A")
     ship.boards.note("ship", "à noter", BOB)
-    ship.cards.set_state(c, "build")
+    ship.cards.set(c, Change.to_state("build"))
     owners = [(x.owner, x.kind) for x in ship.journal.page("board:ship").lines]
     assert owners[1:] == [("card:1", "created"), ("card:1", "state"), ("board:ship", "note"), ("card:1", "state")]
     assert [(x.owner, x.kind) for x in ship.journal.page("board:ship", actor="id-0001").lines] == [("board:ship", "note")]
@@ -196,14 +196,14 @@ def test_a_board_scope_holds_the_lines_of_its_cards_and_its_own_in_the_order_of_
 
 def test_an_archived_cards_lines_stay_in_its_boards_journal(ship):
     c = new(ship, "Rangée")
-    ship.cards.archive(c, DIRECTOR, "en double")
+    ship.cards.set(c, Change.archived(reason="en double"), DIRECTOR)
     assert lines(ship.journal.page("board:ship"))[-1] == (1, "archived", "en double", "todo")
 
 
 def test_a_journal_keeps_only_the_lines_a_party_wrote(ship):
     c = new(ship, "A")
-    ship.cards.set_state(c, "build", BOB)
-    ship.cards.set_state(c, "todo", engine("sweep"))
+    ship.cards.set(c, Change.to_state("build"), BOB)
+    ship.cards.set(c, Change.to_state("todo"), engine("sweep"))
     card = f"card:{c}"
     assert [x.kind for x in ship.journal.page(card, actor="director").lines] == ["created", "state"]
     assert [(x.actor, x.text) for x in ship.journal.page(card, actor="id-0001").lines] == [("id-0001", "build")]
@@ -221,7 +221,7 @@ def test_a_journal_is_refused_on_what_does_not_exist(ship):
 
 def test_a_board_whose_definition_does_not_read_still_has_its_journal_read(ship):
     c = new(ship, "A")
-    ship.cards.set_state(c, "build")
+    ship.cards.set(c, Change.to_state("build"))
     ship.outdate("ship", "[board\n")
     page = ship.journal.page("board:ship")
     assert [(x.state, x.state_label) for x in page.lines if x.kind == "state"] == [("todo", "todo"), ("build", "build")]
@@ -282,8 +282,8 @@ def test_a_deposit_is_a_trace_and_an_archive_holds(ship, tmp_path):
     c = new(ship, "A")
     f = tmp_path / "demo.gif"
     f.write_text("gif")
-    ship.cards.deposit(c, "demo", f, BOB)
-    ship.cards.archive(c, DIRECTOR, "x")
+    ship.cards.deposit(c, "demo", [f], BOB)
+    ship.cards.set(c, Change.archived(reason="x"), DIRECTOR)
     got = {x.kind: (x.role, x.weight) for x in ship.journal.page(f"card:{c}").lines}
     assert (got["artifact"], got["archived"]) == (("attaches", "trace"), ("holds", "fact"))
 
@@ -307,7 +307,7 @@ def test_a_kind_its_type_declares_asks_answers_or_says(declared):
 
 def test_a_line_says_the_rank_of_its_state_among_its_boards_and_the_end_it_leads_to(ship):
     c = new(ship, "A")
-    ship.cards.set_state(c, "build")
+    ship.cards.set(c, Change.to_state("build"))
     created, todo, build = ship.journal.page(f"card:{c}").lines
     assert [(x.state, x.state_rank, x.state_ranks, x.state_end) for x in (created, todo, build)] == [
         ("", -1, 3, ""),
@@ -320,7 +320,7 @@ def test_a_line_says_the_rank_of_its_state_among_its_boards_and_the_end_it_leads
 
 def test_the_state_of_a_final_state_says_how_the_card_ended(ship):
     c = new(ship, "A")
-    ship.cards.set_state(c, "build")
+    ship.cards.set(c, Change.to_state("build"))
     with ship.ledger.lock, ship.ledger.transaction():
         Journal(ship.ledger).write(
             Entry(f"card:{c}", "2026-11-08T11:00:00Z", DIRECTOR, "comment", "ok", data={"artifact": "1"}, state="done")
@@ -336,7 +336,7 @@ def test_a_deposit_says_its_file_and_whether_it_is_an_image(ship, tmp_path):
     for name in ("demo.gif", "demo.md"):
         f = tmp_path / name
         f.write_text("x")
-        ship.cards.deposit(c, "demo", f, BOB)
+        ship.cards.deposit(c, "demo", [f], BOB)
     gif, md = [x for x in ship.journal.page(f"card:{c}").lines if x.kind == "artifact"]
     assert (gif.file.name, gif.file.label, gif.file.image, gif.label) == ("demo.gif", "La démo", True, "La démo")
     assert (md.file.name, md.file.image) == ("demo.md", False)
@@ -526,7 +526,7 @@ def frame(w, c, tmp_path, hm, day=DAY):
     at(w, hm, day)
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    w.cards.deposit(c, "framing", f, FIRST)
+    w.cards.deposit(c, "framing", [f], FIRST)
 
 
 def waits(digest, owner):
@@ -538,7 +538,7 @@ def test_the_digests_decision_waits_are_the_timelines_framing_included(asked, tm
     c = new(asked, "A", "ask")
     frame(asked, c, tmp_path, "10:10")
     at(asked, "10:40")
-    asked.cards.decide(c, Decide(seen=seen_of(asked.cards, c), decision="framing", option="go"))
+    asked.cards.write(c, Decide(seen=seen_of(asked.cards, c), decision="framing", option="go"))
     at(asked, "11:00")
     said = waits(asked.journal.digest(f"card:{c}", days=1), f"card:{c}")
     rows = [r for p in asked.cards.timeline(c).phases for r in p.rows if r.kind == "wait"]
@@ -586,7 +586,7 @@ def test_an_archived_card_has_no_open_wait_and_its_last_one_ends_when_it_was_arc
     c = new(asked, "A", "ask")
     frame(asked, c, tmp_path, "10:10")
     at(asked, "10:30")
-    asked.cards.archive(c)
+    asked.cards.set(c, Change.archived())
     at(asked, "11:00")
     digest = asked.journal.digest("*", days=1)
     assert waits(digest, f"card:{c}") == [(f"{DAY}T10:10:00Z", f"{DAY}T10:30:00Z", False, ["Verdict de cadrage"])]
