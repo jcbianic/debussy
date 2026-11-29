@@ -60,7 +60,7 @@ before(async () => {
   const adopted = spawnSync("uv", ["run", "python", "-c", "import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
     + "Ids(open_ledger(Settings.from_env().ledger)).adopt([sys.argv[1]], 'board')", BOARD], { cwd: core, env, encoding: "utf8" });
   assert.equal(adopted.status, 0, adopted.stderr);
-  const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ name: "jc", password: "un mot de passe" }) });
+  const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   for (let i = 0; i < 100 && (await gateway(`/boards/${BOARD}`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: `Une carte ${WITNESS}`, board: BOARD, brief: "Livre." }) });
