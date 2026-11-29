@@ -292,7 +292,7 @@ def test_pull_pins_the_skills_shown_and_plugs_no_source(instance):
     assert after["source"] == sources  # no source plugged, none added
     [line] = after["skill"]
     assert (line["name"], line["source"], line["version"][: len(shown.version)]) == ("tdd", "acme/templates", shown.version)
-    assert [(n.name, n.state) for n in instance.assignments.skills.needs(["tdd", "pr"])] == [("tdd", "here"), ("pr", "unknown")]
+    assert [(n.name, n.state) for n in instance.assignments.skills._needs(["tdd", "pr"])] == [("tdd", "here"), ("pr", "unknown")]
 
 
 def test_pull_is_refused_when_a_skill_source_moved_since_the_screen(instance, remote):
@@ -413,7 +413,7 @@ def test_a_command_the_cli_lacks_is_marked_wrong_in_the_preview_and_the_files_ci
     ]
     (agents_of(instance) / "lead.toml").write_text('instructions = "`debussy session sho` puis `debussy session show --id 3`"\n')
     assert [c.wrong for c in t.cited()] == []  # `lead` is no agent the registry emitted: not read
-    id = t.issue()
+    id = t._issue()
     (agents_of(instance) / f"{id}.toml").write_text('instructions = "`debussy session sho` puis `debussy session show --id 3`"\n')
     assert [(c.command, c.wrong) for c in t.cited()] == [
         ("debussy session sho", "no command `debussy session sho`"),
@@ -528,12 +528,12 @@ def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both
     ],
 )
 def test_a_missing_skill_is_to_plug_where_a_block_is_unsatisfied(instance, requires, state, sources):
-    [pr] = instance.assignments.skills.needs(["pr"], requires)
+    [pr] = instance.assignments.skills._needs(["pr"], requires)
     assert (pr.state, pr.sources) == (state, sources)
 
 
 def test_a_skill_a_plugged_source_offers_is_to_pin_whatever_requires_says(instance):
-    tdd, pr = instance.assignments.skills.needs(["tdd", "pr"], (("c/z",),))
+    tdd, pr = instance.assignments.skills._needs(["tdd", "pr"], (("c/z",),))
     assert (tdd.state, tdd.sources) == ("to_pin", [])
     assert (pr.state, pr.sources) == ("to_plug", ["c/z"])
 

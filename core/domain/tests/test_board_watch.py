@@ -115,7 +115,7 @@ def test_a_watch_says_the_instant_a_card_will_be_stalled_and_stalls_on_it():
     assert w.stalls_at("idle", since, "2026-11-19T10:05:00Z") == ""  # a line since the stop explains it
     assert w.stalls_at("handed", since, "") == ""  # a stage steward has it: not a stop
     for now, at in (("2026-11-19T10:14:59Z", False), ("2026-11-19T10:15:00Z", True), ("2026-11-19T10:16:00Z", True)):
-        assert w.stalls("idle", since, "", now) is at
+        assert w._stalls("idle", since, "", now) is at
 
 
 def test_silent_is_a_second_threshold_off_unless_the_board_says_it():
@@ -172,7 +172,7 @@ def test_a_card_with_a_sub_card_at_work_is_not_stalled_and_one_whose_sub_cards_e
         return f, cards.doing(f, [], [], resting, at={}, entered=since, now=now), cards.stalls_at(f, "idle", since, "")
 
     f, doing, at = seen((2, "success"), (3, ""))
-    assert f.children_at_work == (3,) and at == "" and not doing.stalled
+    assert f._children_at_work == (3,) and at == "" and not doing.stalled
     f, doing, at = seen((2, "success"), (3, "failure"))
-    assert f.children_at_work == () and at == "2026-11-19T10:30:00Z" and doing.stalled
+    assert f._children_at_work == () and at == "2026-11-19T10:30:00Z" and doing.stalled
     assert seen()[2] == "2026-11-19T10:30:00Z"  # a card with no sub-card is a candidate as before

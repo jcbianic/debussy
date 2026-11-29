@@ -148,9 +148,9 @@ def test_a_library_counts_what_it_offers_what_was_pulled_from_it_and_what_an_age
     assert funnel(library) == {"acme/skills": (2, 0, 0)}
     library.pull(["tdd", "pr"], DIRECTOR)
     agent_file(world)
-    library.install("lead", ["tdd"], DIRECTOR)
+    library._install("lead", ["tdd"], DIRECTOR)
     assert funnel(library) == {"acme/skills": (2, 2, 1)}
-    library.uninstall("lead", ["tdd"], DIRECTOR)
+    library._uninstall("lead", ["tdd"], DIRECTOR)
     assert funnel(library) == {"acme/skills": (2, 2, 0)}
 
 
@@ -159,8 +159,8 @@ def test_a_skill_installed_on_two_agents_is_adopted_once(world, library):
     library.pull(["tdd"], DIRECTOR)
     agent_file(world, id="lead")
     agent_file(world, id="other")
-    library.install("lead", ["tdd"], DIRECTOR)
-    library.install("other", ["tdd"], DIRECTOR)
+    library._install("lead", ["tdd"], DIRECTOR)
+    library._install("other", ["tdd"], DIRECTOR)
     assert funnel(library) == {"acme/skills": (2, 1, 1)}
 
 
@@ -169,9 +169,9 @@ def test_a_skill_made_own_counts_in_its_library_until_it_is_unplugged(world, lib
     library.pull(["tdd"], DIRECTOR)
     library.own("tdd", DIRECTOR)
     agent_file(world)
-    library.install("lead", ["tdd"], DIRECTOR)
+    library._install("lead", ["tdd"], DIRECTOR)
     assert funnel(library) == {"acme/skills": (2, 1, 1)}
-    library.uninstall("lead", ["tdd"], DIRECTOR)
+    library._uninstall("lead", ["tdd"], DIRECTOR)
     library.remove("acme/skills", DIRECTOR)
     assert funnel(library) == {}  # its pin stays in skills.toml, its line is gone
     assert toml(world)["skill"][0]["own"] is True
@@ -181,7 +181,7 @@ def test_a_library_at_fault_offers_nothing_known_but_keeps_its_pulled_and_adopte
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     agent_file(world)
-    library.install("lead", ["tdd"], DIRECTOR)
+    library._install("lead", ["tdd"], DIRECTOR)
     shutil.rmtree(library._up.copy("acme/skills"))  # the copy is not made on this machine
     (shown,) = library.sources()
     assert (shown.available, shown.pulled, shown.adopted) == (None, 1, 1) and "Vérifier" in shown.problem
@@ -205,8 +205,8 @@ def test_used_counts_the_adopted_skills_a_session_called_once_whatever_the_agent
     library.pull(["tdd", "pr"], DIRECTOR)
     agent_file(world, id="lead")
     agent_file(world, id="other")
-    library.install("lead", ["tdd"], DIRECTOR)
-    library.install("other", ["tdd"], DIRECTOR)
+    library._install("lead", ["tdd"], DIRECTOR)
+    library._install("other", ["tdd"], DIRECTOR)
     assert funnel(library) == {"acme/skills": (2, 2, 1)}
     assert [s.used for s in library.sources()] == [None]  # not read in this answer
     assert used(library, "tdd") == {"acme/skills": (2, 2, 1, 1)}
@@ -217,9 +217,9 @@ def test_a_skill_called_then_uninstalled_is_used_no_more(world, library):
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     agent_file(world)
-    library.install("lead", ["tdd"], DIRECTOR)
+    library._install("lead", ["tdd"], DIRECTOR)
     assert used(library, "tdd") == {"acme/skills": (2, 1, 1, 1)}
-    library.uninstall("lead", ["tdd"], DIRECTOR)
+    library._uninstall("lead", ["tdd"], DIRECTOR)
     assert used(library, "tdd") == {"acme/skills": (2, 1, 0, 0)}
 
 
@@ -227,7 +227,7 @@ def test_a_call_to_a_skill_outside_the_catalogue_counts_nowhere(world, library):
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     agent_file(world)
-    library.install("lead", ["tdd"], DIRECTOR)
+    library._install("lead", ["tdd"], DIRECTOR)
     assert used(library, "verify", "tdd") == {"acme/skills": (2, 1, 1, 1)}
     assert used(library, "verify") == {"acme/skills": (2, 1, 1, 0)}
 
@@ -236,7 +236,7 @@ def test_a_library_at_fault_keeps_its_used(world, library):
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     agent_file(world)
-    library.install("lead", ["tdd"], DIRECTOR)
+    library._install("lead", ["tdd"], DIRECTOR)
     shutil.rmtree(library._up.copy("acme/skills"))
     assert used(library, "tdd") == {"acme/skills": (None, 1, 1, 1)}
 
@@ -523,7 +523,7 @@ def test_a_skill_an_agent_installs_is_neither_dropped_nor_its_library_unplugged(
     assert refusal(lambda: library.drop(["tdd"], DIRECTOR)) == (Kind.REFUSED, "INSTALLED")
     assert refusal(lambda: library.remove("acme/skills", DIRECTOR)) == (Kind.REFUSED, "IN_USE")
     assert library.drop(["pr"], DIRECTOR) == ["pr"] and [p["name"] for p in toml(world)["skill"]] == ["tdd"]
-    library.uninstall("lead", ["tdd"], DIRECTOR)
+    library._uninstall("lead", ["tdd"], DIRECTOR)
     library.remove("acme/skills", DIRECTOR)
     assert toml(world) == {} and library.catalogue() == []
 
@@ -536,25 +536,25 @@ def test_skills_are_installed_in_the_agents_file_a_librarys_pulled_first_an_unkn
     library.add("acme/skills", DIRECTOR)
     file = world.folder.parent / "agents" / "lead.toml"
     before = file.read_text()
-    assert refusal(lambda: library.install("lead", ["tdd", "ghost"], DIRECTOR)) == (Kind.NOT_FOUND, "NO_SKILL")
+    assert refusal(lambda: library._install("lead", ["tdd", "ghost"], DIRECTOR)) == (Kind.NOT_FOUND, "NO_SKILL")
     assert file.read_text() == before and "skill" not in toml(world)
-    assert library.install("lead", ["tdd"], DIRECTOR) == ["tdd"]
+    assert library._install("lead", ["tdd"], DIRECTOR) == ["tdd"]
     assert by_name(library, "lead")["tdd"].state == "pulled" and by_name(library, "lead")["tdd"].installed
-    assert library.install("lead", ["pr", "tdd"], DIRECTOR) == ["tdd", "pr"]
-    assert library.installed("lead") == ["tdd", "pr"] and file.read_text() == before.replace(
+    assert library._install("lead", ["pr", "tdd"], DIRECTOR) == ["tdd", "pr"]
+    assert library._installed("lead") == ["tdd", "pr"] and file.read_text() == before.replace(
         "\n[persona]", '\nskills = ["tdd", "pr"]\n[persona]'
     )
-    assert library.uninstall("lead", ["tdd"], DIRECTOR) == ["pr"]
-    assert refusal(lambda: library.uninstall("lead", ["tdd"], DIRECTOR)) == (Kind.NOT_FOUND, "NOT_INSTALLED")
-    assert refusal(lambda: library.install("lead", ["tdd"], SESSION)) == (Kind.REFUSED, "DIRECTOR")
-    assert refusal(lambda: library.install("ravel", ["tdd"], DIRECTOR)) == (Kind.NOT_FOUND, "NO_FILE")
+    assert library._uninstall("lead", ["tdd"], DIRECTOR) == ["pr"]
+    assert refusal(lambda: library._uninstall("lead", ["tdd"], DIRECTOR)) == (Kind.NOT_FOUND, "NOT_INSTALLED")
+    assert refusal(lambda: library._install("lead", ["tdd"], SESSION)) == (Kind.REFUSED, "DIRECTOR")
+    assert refusal(lambda: library._install("ravel", ["tdd"], DIRECTOR)) == (Kind.NOT_FOUND, "NO_FILE")
 
 
 def test_an_existing_skills_line_is_replaced_where_it_is(world, library):
     agent_file(world, 'skills = ["tdd"]  # mine\ninstructions = "x"\n')
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
-    library.install("lead", ["pr"], DIRECTOR)
+    library._install("lead", ["pr"], DIRECTOR)
     assert (world.folder.parent / "agents" / "lead.toml").read_text() == 'skills = ["tdd", "pr"]\ninstructions = "x"\n'
 
 
@@ -562,7 +562,7 @@ def test_without_an_instance_nothing_is_written(tmp_path):
     bare = Library(None, tmp_path / "rt")
     assert bare.sources() == [] and bare.catalogue() == [] and installable(bare) == set()
     assert refusal(lambda: bare.add("acme/skills", DIRECTOR)) == (Kind.REFUSED, "NO_INSTANCE")
-    assert refusal(lambda: bare.installed("lead")) == (Kind.NOT_FOUND, "NO_FILE")
+    assert refusal(lambda: bare._installed("lead")) == (Kind.NOT_FOUND, "NO_FILE")
     assert refusal(lambda: bare.show("tdd")) == (Kind.NOT_FOUND, "NO_SKILL")
 
 
@@ -620,7 +620,7 @@ def test_isolation_says_an_installed_skill_with_no_folder_is_missing(world, libr
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     role = parse_agent("lead", {"skills": ["tdd", "pr", "gone"]}, "lead")
-    got = library.isolation(role, "")
+    got = library._isolation(role, "")
     assert list(got.folders) == ["tdd"]
     assert got.missing == ("pr", "gone")  # `pr` is offered, not pinned; `gone` is offered by none: neither is dropped in silence
 
@@ -837,7 +837,7 @@ def installing(world, library, remote, names, skills="", tools='allowed_tools = 
 def test_installing_a_skill_the_agent_cannot_call_installs_it_and_says_why(world, library, remote):
     done = installing(world, library, remote, ["tdd"], tools='allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     assert done.skills == ["tdd"] and done.uncallable == {"tdd": "no_tool"}
-    assert world.assignments.skills.installed("lead") == ["tdd"]
+    assert world.assignments.skills._installed("lead") == ["tdd"]
     locked = installing(world, library, remote, ["tdd"], tools='allowed_tools = ["Read", "Skill"]\n')
     assert locked.uncallable == {"tdd": "human_only"}
 

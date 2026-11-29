@@ -786,7 +786,7 @@ class Assignments:
         found = [self._agent_answer(w) for w in dict.fromkeys(agents)]
         pulled = [a.grants for a in found if a.grants is not None]
         need: dict[str, SkillNeed] = {}
-        for n in [*self.skills.needs(list(skills)), *(n for g in pulled for n in g.skills_needed)]:
+        for n in [*self.skills._needs(list(skills)), *(n for g in pulled for n in g.skills_needed)]:
             need[n.name] = _kept(need.get(n.name), n)
         return Answers(agents=found, skills=list(need.values()), faces=self._face_answers(pulled))
 
@@ -859,11 +859,11 @@ class Assignments:
             raise invalid("NAME", f"un agent se crée par son nom : un texte d'une ligne, {identity.NAME_MAX} caractères au plus")
         if self._agents is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
-        id = self.templates.issue()  # the id is the registry's, never the caller's
+        id = self.templates._issue()  # the id is the registry's, never the caller's
         self._agents.mkdir(parents=True, exist_ok=True)
         (self._agents / f"{id}.toml").write_text("")
         persona = self.personas.write("", name, "", "", DIRECTOR)  # part of the birth, whoever asks
-        self.personas.cast(id, persona.word, DIRECTOR)
+        self.personas._put(id, persona.word, DIRECTOR)
         return AgentCreated(id=id, name=name)
 
     def agents(self) -> AgentListing:
@@ -944,13 +944,13 @@ class Assignments:
             self._folder.write(id, keys)
         skills, uncallable = None, {}
         if req.install:
-            skills = self.skills.install(id, req.install, caller, self._denied)
+            skills = self.skills._install(id, req.install, caller, self._denied)
             why = self._uncallable(id)
             uncallable = {n: why[n] for n in dict.fromkeys(req.install) if n in why}
         if req.uninstall:
-            skills = self.skills.uninstall(id, req.uninstall, caller)
+            skills = self.skills._uninstall(id, req.uninstall, caller)
         if req.persona is not None:
-            self.personas.cast(id, req.persona, caller)
+            self.personas._put(id, req.persona, caller)
         if instructions is not None and (keys or skills is not None):
             instructions = self.instructions(id)  # the file moved after them: its fingerprint now
         return AgentEdited(
@@ -1017,7 +1017,7 @@ class Assignments:
     def _missing(self, agent: Agent | None) -> list[str]:
         """The skills `agent` installs that the instance does not hold (`Library.needs`: not `here`). Read for an agent's page alone,
         with the lock released: a listing, which the console polls, touches no file."""
-        return [n.name for n in self.skills.needs(agent.skills or ()) if n.state != "here"] if agent is not None else []
+        return [n.name for n in self.skills._needs(agent.skills or ()) if n.state != "here"] if agent is not None else []
 
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with the posts it holds (as the bricks above say them), its versions (`model.numbered`), newest
@@ -1275,7 +1275,7 @@ class Assignments:
         by Session (`skill_calls`); those of its live runs at each read, with the lock released."""
         d.checked_agent(id)
         calls = [(k.name, k.calls, k.last) for k in self._sessions.skill_calls(role=id)]
-        installed = self.skills.installed(id) if self._file(id) else []
+        installed = self.skills._installed(id) if self._file(id) else []
         known = self.skills._installable()
         why = self._uncallable(id)
         return [
@@ -1304,7 +1304,7 @@ class Assignments:
             return {}
         if not agent.has_tool("Skill", self._denied):
             return dict.fromkeys(agent.skills, "no_tool")
-        return dict.fromkeys(self.skills.locked(agent.skills), "human_only")
+        return dict.fromkeys(self.skills._locked(agent.skills), "human_only")
 
     def library_usage(self) -> list[SkillSource]:
         """The libraries, each with how many of its adopted skills a session called (`used`). The first time it reads the streams of the
@@ -1628,7 +1628,7 @@ class Assignments:
             self.personas.stamp(),
         )  # taken before the files are read: a change during the read is seen at the next call
         agents: dict[str, Agent] = {}
-        origins = self.templates.origins()  # the `template` line, else the file a source pulled it from: read once
+        origins = self.templates._origins()  # the `template` line, else the file a source pulled it from: read once
         for id in files:
             try:
                 agents[id] = self._read(id) or Agent(id)
@@ -1677,7 +1677,7 @@ class Assignments:
         form of an emitted one that nothing emitted (ADR 0076: a hand cannot make an agent)."""
         if self._agents is None:
             return None
-        if why := self.templates.refusal(id):
+        if why := self.templates._refusal(id):
             if (self._agents / f"{id}.toml").is_file():
                 raise invalid("NOT_EMITTED", why)
             return None
@@ -1747,7 +1747,7 @@ class Assignments:
         if not self._isolated:
             return role.kit(self._denied, reads, persona).model_copy(update={"mcp": servers})
         where = cwd or (str(self._agents.parent) if self._agents is not None else "")
-        isolation = self.skills.isolation(role, where)
+        isolation = self.skills._isolation(role, where)
         return (
             replace(role, skills=None)
             .kit(self._denied, reads, persona)

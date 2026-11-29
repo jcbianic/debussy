@@ -71,7 +71,7 @@ def test_concurrent_writers_lose_no_key(skills, lead):
 
     def install(name):
         try:
-            skills.install("lead", [name], DIRECTOR)
+            skills._install("lead", [name], DIRECTOR)
         except Exception as e:  # pragma: no cover - the failure is the assertion below
             errors.append(e)
 
@@ -80,7 +80,7 @@ def test_concurrent_writers_lose_no_key(skills, lead):
         t.start()
     for t in threads:
         t.join()
-    assert not errors and sorted(skills.installed("lead")) == sorted(skills.names)
+    assert not errors and sorted(skills._installed("lead")) == sorted(skills.names)
 
 
 def test_a_write_that_fails_before_its_replace_leaves_the_file_byte_for_byte_and_no_temporary_file(world, lead, monkeypatch):
@@ -97,7 +97,7 @@ def test_a_file_the_grammar_refuses_is_never_written(skills, lead):
     text = FILE.replace('model = "opus"', 'effort = "ultra"')
     lead.write_text(text)
     with pytest.raises(DomainError) as e:
-        skills.install("lead", ["s1"], DIRECTOR)
+        skills._install("lead", ["s1"], DIRECTOR)
     assert e.value.code == "BAD_AGENT" and lead.read_text() == text and sorted(p.name for p in lead.parent.iterdir()) == ["lead.toml"]
 
 
@@ -109,12 +109,12 @@ def test_a_write_is_read_back_at_once(world, lead):
 
 def test_a_new_key_goes_after_the_last_line_before_the_first_table_and_a_line_is_replaced_whole(skills, lead):
     lead.write_text('instructions = "x"\nskills = ["s0"]  # mine\n\n[persona]\n')
-    skills.install("lead", ["s1"], DIRECTOR)
+    skills._install("lead", ["s1"], DIRECTOR)
     assert lead.read_text() == 'instructions = "x"\nskills = ["s0", "s1"]\n\n[persona]\n'
-    skills.uninstall("lead", ["s0", "s1"], DIRECTOR)
+    skills._uninstall("lead", ["s0", "s1"], DIRECTOR)
     assert lead.read_text() == 'instructions = "x"\nskills = []\n\n[persona]\n'
     lead.write_text('instructions = "x"\n\n[persona]\n')
-    skills.install("lead", ["s2"], DIRECTOR)
+    skills._install("lead", ["s2"], DIRECTOR)
     assert lead.read_text() == 'instructions = "x"\nskills = ["s2"]\n\n[persona]\n'
 
 

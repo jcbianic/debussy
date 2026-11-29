@@ -150,7 +150,7 @@ class Cycle:
             labels = ", ".join(f"« {a.label} »" for x in lacking(t, f, to) if (a := t.artifact(x)) is not None)
             return f"les artefacts demandés : {labels}"
         if isinstance(c, ChildrenEnded):
-            at_work = ", ".join(str(n) for n in f.children_at_work)
+            at_work = ", ".join(str(n) for n in f._children_at_work)
             return f"que toutes ses sous-cartes soient terminées : {at_work} {'est' if ',' not in at_work else 'sont'} en cours"
         return self.describe(c)
 
@@ -273,7 +273,7 @@ class Cycle:
                 found.append((s, ""))
         return tuple(found)
 
-    def owed(self, f: Facts) -> tuple[Owed, ...]:
+    def _owed(self, f: Facts) -> tuple[Owed, ...]:
         """What the card's handler must deposit, when that is all that holds the card (the Director owes nothing): the artifacts the
         card still lacks to enter the next state of its path (a deposit, what was demanded), and the pieces of the decisions that are due
         (`due`), each with why: absent, or deposited before the last answer (`Owed.stale`). Empty: nothing is owed, or the Director holds

@@ -57,8 +57,7 @@ Its interface is this package, and nothing else may be imported from outside the
                                   cites a command the CLI lacks)
     assignments.skills                the libraries of skills the instance plugs in, the skills it pulls from them or owns, and what an agent
                                   has installed (ADR 0066, ADR 0077): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
-                                  `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`,
-                                  `.installed(id)`, `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
+                                  `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`, `.uninstall`; a session of an agent runs on those alone
 
     assignments.avatars               the avatars the libraries offer in `avatars/` and the instance pulls (ADR 0088): `.list()` (`AvatarView`),
                                   `.pull(names, caller)` (`avatars/<name>`, the Director's, no .svg, 2 MiB at most, nothing written over),

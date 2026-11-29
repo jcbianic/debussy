@@ -450,7 +450,7 @@ def asked_restart(tmp_path, then=None):
     def wait(until):
         if then:
             then()
-        Cycle(tmp_path / "runtime", clock=lambda: "now").ask("restart")
+        Cycle(tmp_path / "runtime", clock=lambda: "now")._ask("restart")
         assert until()
         return stack.RESTART
 
@@ -548,7 +548,7 @@ def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(tmp
 
 def test_a_restart_asked_of_a_start_that_is_gone_is_dropped_once_up(tmp_path, start_cmd, FakeStack):
     cycle = Cycle(tmp_path / "runtime", clock=lambda: "yesterday")
-    cycle.ask("restart")
+    cycle._ask("restart")
     assert cycle.phase().state == "asked"  # nobody runs: it stays asked
     assert start_cmd(FakeStack()).exit_code == 0 and cycle.phase().state == "nothing"
 
@@ -961,7 +961,7 @@ def installed_update(tmp_path):
     """A `wait` that asks an update of the installed Debussy (its state in `tmp_path/state`) and sees it asked."""
 
     def wait(until):
-        Cycle(tmp_path / "state", clock=lambda: "now").ask("update")
+        Cycle(tmp_path / "state", clock=lambda: "now")._ask("update")
         assert until()
         return stack.RESTART
 
@@ -1173,7 +1173,7 @@ class Reexec(Exception):
 def test_once_up_after_an_update_the_steward_is_asked_to_check_the_boards(world, monkeypatch, tmp_path, start_cmd, FakeStack):
     monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
     cycle = Cycle(tmp_path / "runtime", clock=lambda: "now")
-    cycle.ask("update")
+    cycle._ask("update")
     cycle.take()  # what the former code did before it ran this one
     r = start_cmd(FakeStack())
     assert r.exit_code == 0 and "the update is checked by session " in r.output, r.output
@@ -1195,7 +1195,7 @@ def test_a_check_that_cannot_start_never_stops_debussy(world, monkeypatch, tmp_p
 
     monkeypatch.setattr(wiring, "debussy", lambda s=None: Bare if s is None else world.debussy_for(s))
     cycle = Cycle(tmp_path / "runtime", clock=lambda: "now")
-    cycle.ask("update")
+    cycle._ask("update")
     cycle.take()
     r = start_cmd(FakeStack())
     assert r.exit_code == 0 and "VERIFY: " in r.output and "debussy is up" in r.output

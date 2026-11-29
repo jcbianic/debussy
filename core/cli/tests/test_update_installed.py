@@ -72,7 +72,7 @@ def asked(tmp_path, target=NEXT):
     """A `wait` that asks an update of the version `target`, as the console does, and sees it asked."""
 
     def wait(until):
-        Cycle(tmp_path / "state", clock=lambda: "now").ask("update", target)
+        Cycle(tmp_path / "state", clock=lambda: "now")._ask("update", target)
         assert until()
         return stack.RESTART
 
@@ -178,7 +178,7 @@ def test_a_pin_that_cannot_be_moved_leaves_everything_as_it_was(wheel, runtime, 
 
 def test_up_on_the_new_version_the_pin_is_published_and_the_cycle_says_so(wheel, runtime, tmp_path, installed_verb, FakeStack):
     cycle = Cycle(tmp_path / "state", clock=lambda: "now")
-    cycle.ask("update", debussy_version())  # what the former code did before it ran this one: the target is the version that runs
+    cycle._ask("update", debussy_version())  # what the former code did before it ran this one: the target is the version that runs
     cycle.take()
     r = installed_verb(FakeStack(), "start")
     assert r.exit_code == 0 and f"pin of debussy {debussy_version()}: pushed" in r.output, r.output
@@ -190,7 +190,7 @@ def test_up_on_the_new_version_the_pin_is_published_and_the_cycle_says_so(wheel,
 def test_a_pin_that_cannot_be_pushed_is_said_and_debussy_runs_all_the_same(wheel, runtime, tmp_path, installed_verb, FakeStack):
     runtime.refuse_publish = refused("PIN_NOT_PUSHED", "le distant a avancé : rien n'est fusionné")
     cycle = Cycle(tmp_path / "state", clock=lambda: "now")
-    cycle.ask("update", debussy_version())
+    cycle._ask("update", debussy_version())
     cycle.take()
     r = installed_verb(FakeStack(), "start")
     assert r.exit_code == 0 and "PIN: PIN_NOT_PUSHED: le distant a avancé" in r.output and "debussy is up" in r.output
@@ -202,14 +202,14 @@ def test_nothing_is_published_when_the_new_code_is_not_the_one_asked_for_or_the_
     wheel, runtime, tmp_path, installed_verb, FakeStack
 ):
     cycle = Cycle(tmp_path / "state", clock=lambda: "now")
-    cycle.ask("update", "0.0.1")  # the code that came up is not the version asked
+    cycle._ask("update", "0.0.1")  # the code that came up is not the version asked
     cycle.take()
     installed_verb(FakeStack(), "start")
-    cycle.ask("update", debussy_version())
+    cycle._ask("update", debussy_version())
     cycle.take()
     cycle.fail("a step failed")
     installed_verb(FakeStack(), "start")
-    cycle.ask("restart")
+    cycle._ask("restart")
     cycle.take()
     installed_verb(FakeStack(), "start")
     assert runtime.log == []

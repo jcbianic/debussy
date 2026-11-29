@@ -29,7 +29,7 @@ def test_nothing_asked_nothing_taken(cycle):
 
 
 def test_a_restart_goes_asked_going_done(cycle):
-    assert cycle.ask("restart") == "t1"
+    assert cycle._ask("restart") == "t1"
     assert cycle.phase() == Phase(state="asked", kind="restart", asked_at="t1")
     assert cycle.take() == "restart"
     assert cycle.phase() == Phase(state="going", kind="restart", asked_at="t1")
@@ -40,7 +40,7 @@ def test_a_restart_goes_asked_going_done(cycle):
 
 
 def test_take_opens_the_record_and_removes_the_request_together(cycle, tmp_path):
-    cycle.ask("update")
+    cycle._ask("update")
     assert (tmp_path / "state" / "UPDATE").read_text() == "t1"
     cycle.take()
     assert not (tmp_path / "state" / "UPDATE").exists() and (tmp_path / "state" / "RESTARTED").is_file()
@@ -48,7 +48,7 @@ def test_take_opens_the_record_and_removes_the_request_together(cycle, tmp_path)
 
 
 def test_an_update_stays_going_until_it_is_settled(cycle):
-    cycle.ask("update")
+    cycle._ask("update")
     cycle.take()
     for _ in range(3):  # the gateway answers on and on while it pulls, syncs and builds: still going
         assert (cycle.phase().state, cycle.phase().kind) == ("going", "update")
@@ -57,7 +57,7 @@ def test_an_update_stays_going_until_it_is_settled(cycle):
 
 
 def test_a_step_that_failed_is_failed_once_settled(cycle):
-    cycle.ask("update")
+    cycle._ask("update")
     cycle.take()
     cycle.fail("git pull --ff-only: not a fast-forward")
     assert cycle.phase().state == "going" and cycle.phase().why  # until everything is up again
@@ -69,28 +69,28 @@ def test_a_step_that_failed_is_failed_once_settled(cycle):
 
 
 def test_a_restart_asked_of_a_start_that_is_not_running_stays_asked(cycle, tmp_path):
-    cycle.ask("restart")
+    cycle._ask("restart")
     assert cycle.phase().state == "asked"
     assert Cycle(tmp_path / "state").phase().state == "asked"  # a start that comes later finds it
 
 
 def test_a_start_that_comes_up_drops_a_restart_asked_of_one_that_was_gone(cycle):
-    cycle.ask("restart")
+    cycle._ask("restart")
     cycle.settle("0.1.0")
     assert cycle.phase().state == "nothing"
 
 
 def test_an_update_is_taken_before_a_restart(cycle):
-    cycle.ask("restart")
-    cycle.ask("update")
+    cycle._ask("restart")
+    cycle._ask("update")
     assert cycle.phase().kind == "update" and cycle.take() == "update" and cycle.phase().state == "asked"
     assert cycle.take() == "restart"
 
 
 def test_a_new_request_shows_over_a_record_left_going(cycle):
-    cycle.ask("restart")
+    cycle._ask("restart")
     cycle.take()  # a start killed here leaves it going for good
-    cycle.ask("update")
+    cycle._ask("update")
     assert (cycle.phase().state, cycle.phase().kind) == ("asked", "update")
 
 
@@ -106,10 +106,10 @@ def test_the_record_of_the_former_code_is_read_as_it_was_written(cycle, tmp_path
 
 def test_settle_says_which_cycle_went_through(cycle):
     assert cycle.settle("0.1.0") is None  # nothing taken
-    cycle.ask("update")
+    cycle._ask("update")
     cycle.take()
     assert cycle.settle("0.2.0") == "update"
-    cycle.ask("restart")
+    cycle._ask("restart")
     cycle.take()
     cycle.fail("BAD_INSTANCE")
     assert cycle.settle("0.2.0") is None  # a step failed: it did not go through
@@ -119,7 +119,7 @@ def test_settle_says_which_cycle_went_through(cycle):
 
 
 def test_an_update_asked_with_a_version_keeps_it_through_the_record(cycle, tmp_path):
-    cycle.ask("update", "0.4.0")
+    cycle._ask("update", "0.4.0")
     assert cycle.phase() == Phase(state="asked", kind="update", asked_at="t1", target="0.4.0")
     assert (tmp_path / "state" / "UPDATE").read_text().splitlines() == ["t1", "0.4.0"]  # the time first: the former code reads it
     assert cycle.take() == "update"
@@ -127,7 +127,7 @@ def test_an_update_asked_with_a_version_keeps_it_through_the_record(cycle, tmp_p
 
 
 def test_an_update_goes_through_its_stages_then_settles_with_none(cycle):
-    cycle.ask("update", "0.4.0")
+    cycle._ask("update", "0.4.0")
     cycle.take()
     for stage in ("ready", "switching", "pinning"):
         cycle.advance(stage)
@@ -139,13 +139,13 @@ def test_an_update_goes_through_its_stages_then_settles_with_none(cycle):
 def test_a_restart_has_no_stage_and_a_stage_asked_of_no_cycle_changes_nothing(cycle):
     cycle.advance("ready")
     assert cycle.phase() == Phase()
-    cycle.ask("restart")
+    cycle._ask("restart")
     cycle.take()
     assert cycle.phase().stage == ""
 
 
 def test_a_failed_step_ends_the_stages_and_a_settled_cycle_keeps_its_last(cycle):
-    cycle.ask("update", "0.4.0")
+    cycle._ask("update", "0.4.0")
     cycle.take()
     cycle.fail("uv sync: no such tag")
     assert cycle.phase().stage == ""
@@ -157,7 +157,7 @@ def test_a_failed_step_ends_the_stages_and_a_settled_cycle_keeps_its_last(cycle)
 
 
 def test_a_pin_that_could_not_be_pushed_is_said_on_a_cycle_that_went_through(cycle):
-    cycle.ask("update", "0.4.0")
+    cycle._ask("update", "0.4.0")
     cycle.take()
     cycle.pin_failed("le distant a avancé")
     cycle.settle("0.4.0")

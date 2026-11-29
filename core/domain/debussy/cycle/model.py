@@ -155,7 +155,7 @@ class Facts:
     )
 
     @property
-    def children_at_work(self) -> tuple[int, ...]:
+    def _children_at_work(self) -> tuple[int, ...]:
         """The numbers of its sub-cards, not archived, that have no outcome yet: the one definition of a parent card still waiting."""
         return tuple(n for n, outcome in self.children if not outcome)
 
@@ -294,7 +294,7 @@ class Watch:
             return ""
         return shifted(since, self.stalled * 60)
 
-    def stalls(self, word: str, since: str, spoke: str, now: str, active: int = 0) -> bool:
+    def _stalls(self, word: str, since: str, spoke: str, now: str, active: int = 0) -> bool:
         """Whether a card doing `word` since `since` is stalled at `now`: its instant (`stalls_at`) has come. `active`: what still works
         for the card (runs, delegations, waits, jobs): above 0, it is never stalled, whatever the word (`failed` comes before `running`)."""
         at = self.stalls_at(word, since, spoke)
@@ -398,7 +398,7 @@ class Waiting:
     answering: tuple[JournalKind, ...]
 
     @property
-    def directors(self) -> tuple[JournalKind, ...]:
+    def _directors(self) -> tuple[JournalKind, ...]:
         """The kinds the Director may write to answer it: when there is one, the line waits for him."""
         return tuple(k for k in self.answering if may_write(k, "director"))
 
@@ -632,7 +632,7 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
         case Demanded():
             return not lacking(t, f, to)
         case ChildrenEnded():
-            return not f.children_at_work
+            return not f._children_at_work
         case Tested():
             return f.tested > max((x.id for x in f.lines if x.kind == "state"), default=0)
 

@@ -472,29 +472,23 @@ def production_outside(module: str) -> list[str]:
     return [p.read_text(encoding="utf-8") for p in files if (DOMAIN / module) not in p.parents and "__pycache__" not in p.parts]
 
 
-def interface_unused(exports: list[str], used: set[str], verbs: list[str], called: str, kept: set[str], kept_verbs: set[str]) -> list[str]:
-    """What an interface offers that nothing outside uses (`exports` against `used`, `verbs` against the `.verb(` of `called`), but what
-    is `kept` for the tests; and what is kept but used, or no longer offered."""
+def interface_unused(
+    exports: list[str],
+    used: set[str],
+    verbs: list[str],
+    called: str,
+    kept: set[str],
+    kept_verbs: set[str],
+    properties: frozenset[str] = frozenset(),
+) -> list[str]:
+    """What an interface offers that nothing outside uses (`exports` against `used`, `verbs` against what `called` does with them: a
+    method is called, `.verb(`, a property is read, `.verb`), but what is `kept` for the tests; and what is kept but used, or no longer offered."""
     names = [x for x in exports if not x.startswith("SCHEMA_") and x != "wire"]
     found = [f"{x}: exported, used by nothing outside" for x in names if x not in used and x not in kept]
     found += [f"{x}: kept for the tests, but used outside or not exported" for x in sorted(kept) if x in used or x not in names]
-    idle = {v for v in verbs if not re.search(rf"\.{v}\(", called)}
+    idle = {v for v in verbs if not re.search(rf"\.{v}\b" if v in properties else rf"\.{v}\(", called)}
     found += [f"{v}(): a verb nothing outside calls" for v in sorted(idle - kept_verbs)]
     return found + [f"{v}(): kept for the tests, but called outside or gone" for v in sorted(kept_verbs - idle)]
-
-
-def service_verbs(module: str) -> list[str]:
-    """The verbs the usage guard holds: those of the largest class of `service.py`, which is less than `INTERFACE` counts (`verbs`).
-    It is not widened with the count because 14 of the verbs now counted have no caller in production outside their package, and
-    neither an exception nor a deletion belongs to the change that corrects a measurement. They await a decision (make them private,
-    or give them a user), after which this function goes and the guard reads `verbs`: agent, Library's install, installed, isolation,
-    locked, needs, pin and Templates' issue, origins, refusal; runtime, Cycle.ask; cycle, Cycle.owed, Watch.stalls and the properties
-    Facts.children_at_work and Waiting.directors."""
-    if not (DOMAIN / module / "service.py").is_file():
-        return []  # a module of rules alone, no service (yet)
-    tree = ast.parse((DOMAIN / module / "service.py").read_text(encoding="utf-8"))
-    service = max((c for c in tree.body if isinstance(c, ast.ClassDef)), key=lambda c: len(c.body))
-    return [m.name for m in service.body if isinstance(m, ast.FunctionDef) and not m.name.startswith("_")]
 
 
 def test_every_name_and_verb_of_an_interface_has_a_user_outside():
@@ -503,10 +497,33 @@ def test_every_name_and_verb_of_an_interface_has_a_user_outside():
         sources = production_outside(module)
         used = set().union(*(names_used(module, s) for s in sources))
         unused = interface_unused(
-            exported(module), used, service_verbs(module), "\n".join(sources), FOR_TESTS[module], VERBS_FOR_TESTS.get(module, set())
+            exported(module),
+            used,
+            sorted({v.partition(".")[2] for v in verbs(module)}),
+            "\n".join(sources),
+            FOR_TESTS[module],
+            VERBS_FOR_TESTS.get(module, set()),
+            properties(module),
         )
         found += [f"debussy.{module}: {x}" for x in unused]
     assert not found, "\n".join(found)
+
+
+def test_the_usage_guard_reads_every_verb_the_pin_counts(monkeypatch):
+    """A public verb added to `Personas`, which Assignments holds and no production code outside Agent calls, fails the guard."""
+    from debussy.agent.personas import Personas
+
+    monkeypatch.setattr(Personas, "invented", lambda self: None, raising=False)
+    verbs.cache_clear()
+    try:
+        assert "Personas.invented" in verbs("agent")
+        unused = interface_unused(
+            exported("agent"), set(exported("agent")), [v.partition(".")[2] for v in verbs("agent")], "", set(), set()
+        )
+        assert "invented(): a verb nothing outside calls" in unused
+    finally:
+        monkeypatch.undo()
+        verbs.cache_clear()
 
 
 def test_the_interface_guard_bites():
@@ -517,6 +534,11 @@ def test_the_interface_guard_bites():
     ]
     assert interface_unused(["Host", "Reading"], {"Host"}, ["now", "sample"], "h.now()", {"Reading"}, set()) == [
         "sample(): a verb nothing outside calls"
+    ]
+    # a property is used by its read, a method by its call; a verb nobody touches fails, `Personas` is not exempt
+    assert interface_unused(["Host"], {"Host"}, ["now", "weighed"], "h.now()\nx = h.weighed", set(), set(), frozenset({"weighed"})) == []
+    assert interface_unused(["Host"], {"Host"}, ["now", "weighed"], "h.now()", set(), set(), frozenset({"weighed"})) == [
+        "weighed(): a verb nothing outside calls"
     ]
     assert interface_unused(["Host"], {"Host"}, ["now"], "h.now()", {"Gone"}, {"now"}) == [
         "Gone: kept for the tests, but used outside or not exported",
@@ -568,9 +590,12 @@ INTERFACE = {
     # card 235 (T2): + Answers, answers: what the instance has of the words a board asks, one rule for an agent, a skill and a face, which Board
     # translates instead of recomposing it; - resolve (the relay; no caller outside Agent); - Library.installable, Templates.adopted, words, resolve
     # (private: Board was their only caller). 72 -> 73 names, 114 -> 110 verbs
+    # card 235 (T3): the usage guard reads `verbs`, and nine verbs of Library and Templates that no production code outside Agent uses are
+    # private: - Library.install, installed, isolation, locked, needs, pin; Templates.issue, origins, refusal. 110 -> 101 verbs
+    # card 235 (T3, after edit): Library.uninstall and Personas.cast, called by Assignments.edit alone, are private too (97 -> 95 verbs)
     "agent": (
         71,
-        106,
+        95,
     ),  # the one write of an agent (`edit`, ADR 0105 D1): - set_title, set_instructions, cast, install_skills, their routes and `agent cast`, `agent skill add|remove` folded into AgentEdit, - Installed and AgentView (nested in AgentEdited); card 206 (T1): + known: whether the instance knows an agent (a file, or an assignment that plays it), which Card asks to check the origin `agent:<id>` of a request, as `learning_brief` judges it (ADR 0101); card 196 (T4): + AgentEdited: what the edit answers, the agent and the keys a switch of harness removed (the nested views AgentKey, AgentHarness and AgentUnheld stay inside); card 196 (T3): + AgentEdit, edit: the Director sets an agent's model and effort in its file (one key each, no version made), which the gateway's PATCH /agents/{id} answers and the page of the agent reads back in `AgentDetail.settings`; card 204 (C3): + install_skills: an install says which skills just installed cannot be called; card 193 (T1): + Instructions, instructions and set_instructions: the text of an agent's instructions with the fingerprint of its file, and the Director's write of that key alone, which the gateway answers (the console's tab, T2); card 194 (T1): + AgentDelegations, SCHEMA_V14 and delegations: an agent's delegations counted by partner, one read of the ledger, which the gateway's GET /agents/{id}/delegations answers, and the index assignments_role it reads by (the partner of a line is a nested view, DelegationPartner); card 185 (T3b): + connector_troubles, ConnectorTroubles, ConnectorTrouble and AgentLink: what is wrong with the connectors of every agent, which the instance's attention says in a line a kind of problem (the views are the attention's own fields, AgentLink names the agents they cite); card 185 (T2): + AgentConnectors, the state of an agent's MCP connectors that the CLI's `agent show` prints and `AgentDetail` carries (a view: its rule is model.connectors); card 168 (T3): - propose, - decide, - AgentProposal, + SCHEMA_V13: the hr path and its proposals go, `agent_proposals` is dropped; card 168 (T2): - learn, + learning_brief: the pin does not move (the request that opens a learning is Card's); card 167 (T4, ADR 0096): + Migrated, what `debussy instance personas migrate` says of each agent it moved to the distribution (a view: `Personas.migrate` is a verb of the attribute `personas`, not of Assignments); card 167 (T3, ADR 0096): + PersonaView, NewPersona (what the gateway answers and takes for /personas) and cast (the Director has a persona play an agent: PUT /agents/{id}/persona, `agent cast`); card 167 (T2, ADR 0096): + Miscast and miscast: what is wrong in the cast (an orphan line, an unknown word, a double, a file that does not read), which the instance's attention says;  # + AgentAssignments and agent_assignments: a page of an agent's assignments or delegations, newest first, which the gateway's route GET /agents/{id}/assignments and the CLI's `agent assignments` answer, so that the agent's page no longer carries every delegation it gave and received (card 152, F5); + session_ids: the ids of the sessions an owner reaches, as reach reads them and nothing of them, which Card's stats read before the runs of all of them instead of every session's state (card 150, T4); + Reach and reach: what works for an owner through its assignments and the delegations below, at any depth, in a constant number of reads, which Card reads for its board's column and its pass instead of `owned_by` level by level (card 150, T2); + SCHEMA_V12: assignments.outcome, the migration of the outcome of a conversation (card 125, ADR 0092); + close: a conversation closed by its outcome, done or dropped, which the gateway answers (card 125, ADR 0092); + AgentView, exported for the gateway's route PUT /agents/{id}/title, which answers it; + set_title: the Director writes an agent's persona title and description in its file, from its fiche (card 124, T3); + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside; card 197: - compared, AgentComparisons, PostComparison, ComparedAgent, ComparedVersion, Tallied, PostHolder: a post has one agent; card 185 (T3b): + connector_troubles, ConnectorTroubles, ConnectorTrouble and AgentLink: what is wrong with the connectors of every agent, which the instance's attention says in a line a kind of problem (the views are the attention's own fields, AgentLink names the agents they cite); card 185 (T2): + AgentConnectors, the state of an agent's MCP connectors that the CLI's `agent show` prints and `AgentDetail` carries (a view: its rule is model.connectors); card 168 (T3): - propose, - decide, - AgentProposal, + SCHEMA_V13: the hr path and its proposals go, `agent_proposals` is dropped; card 168 (T2): - learn, + learning_brief: the pin does not move (the request that opens a learning is Card's); card 167 (T4, ADR 0096): + Migrated, what `debussy instance personas migrate` says of each agent it moved to the distribution (a view: `Personas.migrate` is a verb of the attribute `personas`, not of Assignments); card 167 (T3, ADR 0096): + PersonaView, NewPersona (what the gateway answers and takes for /personas) and cast (the Director has a persona play an agent: PUT /agents/{id}/persona, `agent cast`); card 167 (T2, ADR 0096): + Miscast and miscast: what is wrong in the cast (an orphan line, an unknown word, a double, a file that does not read), which the instance's attention says;  # + AgentAssignments and agent_assignments: a page of an agent's assignments or delegations, newest first, which the gateway's route GET /agents/{id}/assignments and the CLI's `agent assignments` answer, so that the agent's page no longer carries every delegation it gave and received (card 152, F5); + session_ids: the ids of the sessions an owner reaches, as reach reads them and nothing of them, which Card's stats read before the runs of all of them instead of every session's state (card 150, T4); + Reach and reach: what works for an owner through its assignments and the delegations below, at any depth, in a constant number of reads, which Card reads for its board's column and its pass instead of `owned_by` level by level (card 150, T2); + SCHEMA_V12: assignments.outcome, the migration of the outcome of a conversation (card 125, ADR 0092); + close: a conversation closed by its outcome, done or dropped, which the gateway answers (card 125, ADR 0092); + AgentView, exported for the gateway's route PUT /agents/{id}/title, which answers it; + set_title: the Director writes an agent's persona title and description in its file, from its fiche (card 124, T3); + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
@@ -604,9 +629,10 @@ INTERFACE = {
         26,
     ),  # card 205 (T4a): + Conversations, conversations: the conversations the Director may take up in one read, theirs with any agent, the working boards' and the Instance Steward's subjects and discussions (its commits left out), open or closed for under 7 days, which the gateway serves on GET /instance/conversations for the Home; carte 193 (T3): + commit: the Instance Steward asked to commit a file the Director wrote, which build.py hands to Agent as a port; + styles, preview_style, pull_style, StyleView: the kind `style` of the library, data only, on the mechanism the palettes share (ADR 0093, D12, card 166, T7a); + palettes, preview_palette, pull_palette, PaletteView: the kind `palette` of the library, data only, the Director's pull (ADR 0093, D3, card 127, T4a); + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     # counted since the honest pins, a measurement corrected, not growth: + 7: the exported Cycle, the half `debussy start` runs (ask, take, advance, pin_failed, fail, settle, phase), a second class the count did not see
+    # card 235 (T3): - Cycle.ask: private, the runtime alone asks (restart, update). 16 -> 15 verbs
     "runtime": (
         11,
-        16,
+        15,
     ),  # - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
     # counted since the honest pins, a measurement corrected, not growth: + 4: ArtifactType's `answered` and `reference`, `Deposit.every_question`, `Question.option`
     "artifact": (
@@ -627,9 +653,10 @@ INTERFACE = {
         3,
     ),  # card 227 (T7b-1) left the guard `test_the_core_runs_git_only_in_its_module` red on next (a `.git` read in Worksite): + is_repository: whether a folder holds a repository of its own, which Worksite now asks of the module Git instead of reading `.git` itself; card 227 (T7b-1): + unpushed: whether a clone holds work no remote has (a local branch's commit, a stash, a linked worktree), which Worksite reads before it removes a work folder, and no agent can say in Debussy's place; card 226 (T6a-3): + refresh: a whole copy's origin fetched and pruned, which the seat keeps to read a card's branch when its laptop is shut (ADR 0099 D6); `clone` gains `whole` and grows no name; carte 193 (T3): + committed: whether a file is clean and its last commit, which build.py hands to Agent; card 189 (T3): + pulled: le dépôt et le numéro d'une PR lus dans son adresse, que Card rattache à un dépôt du board avant d'interroger GitHub (ADR 0099); card 189 (T1): + Ref: the head and the base asked of a clone, which Card names for each repository (ADR 0099); card 182 (T2): + drift, Drift: how far a worktree is from the commit deposited, a light read that Card shows beside a server (ADR 0097); + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); - run, PULL: the dev mode is gone (card 190); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     # counted since the honest pins, a measurement corrected, not growth: + 84 (the module has no `service.py`, so it was pinned at zero): CycleRules 34, which Cycles holds as `cards` and Card calls, the exported Cycle 28, CardType 6, Watch 3, Cycles 2, Gap 2, Waiting 2, and one each for Activity, Decision, Facts, Sort, Targets, Works and Wanted
+    # card 235 (T3): - Cycle.owed, Watch.stalls and the properties Facts.children_at_work, Waiting.directors: private, read inside the module alone. 84 -> 80 verbs
     "cycle": (
         50,
-        84,
+        80,
     ),  # card 197: - HolderView, Draw, weighted: a post has one agent; + StageShape, DecisionShape, PieceView: the shape of a type's course (cycle/course.py), which `CycleRules.course` answers and Card fills for a card's page, so that no `Condition` leaves the module and Card does not redo the cycle's rule (card 105, T5; ADR 0025, D4 bis); + Gap: a figure read against its target, which Card shows in its views (ADR 0078, card 83, T2; Targets came with 45, Gap had no user before); + Targets: a board's indicative figures, which Board's grammar builds and Card will set a card's against (ADR 0078, card 83); + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
     # card 187 (T4): + Tested, the condition `{ tested = true }` that Board's grammar reads and builds
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
@@ -717,9 +744,9 @@ def held(cls: type) -> list[type]:
     return [c for text in texts for c in classes_named(text, vars(sys.modules[cls.__module__]))]
 
 
-def verbs_from(start: list[Any], package: str) -> list[str]:
-    """Every verb a caller reaches from `start`, as `Class.verb`: the public methods of the classes of `package` among `start`, of
-    those they hold in a public attribute or return from a verb, and so on; a view and a Protocol are walked through, never counted."""
+def counted_classes(start: list[Any], package: str) -> list[type]:
+    """The classes whose verbs a caller reaches from `start`: those of `package` among `start`, those they hold in a public attribute or
+    return from a verb, and so on; a view and a Protocol are walked through, never counted."""
     todo, seen = list(start), dict[type, None]()
     while todo:
         c = todo.pop(0)
@@ -727,14 +754,25 @@ def verbs_from(start: list[Any], package: str) -> list[str]:
             seen[c] = None
             returned = [(f.__annotations__.get("return"), vars(sys.modules[f.__module__])) for f in public_methods(c).values()]
             todo += [*held(c), *(x for text, scope in returned if isinstance(text, str) for x in classes_named(text, scope))]
-    counted = [c for c in seen if not issubclass(c, BaseModel) and not getattr(c, "_is_protocol", False)]
-    return [f"{c.__name__}.{verb}" for c in counted for verb in public_methods(c)]
+    return [c for c in seen if not issubclass(c, BaseModel) and not getattr(c, "_is_protocol", False)]
+
+
+def verbs_from(start: list[Any], package: str) -> list[str]:
+    """Every verb a caller reaches from `start`, as `Class.verb`: the public methods of `counted_classes`."""
+    return [f"{c.__name__}.{verb}" for c in counted_classes(start, package) for verb in public_methods(c)]
 
 
 @functools.cache
 def verbs(module: str) -> list[str]:
     package = importlib.import_module(f"debussy.{module}")
     return verbs_from([getattr(package, name) for name in exported(module) if name not in FOR_TESTS[module]], package.__name__)
+
+
+def properties(module: str) -> frozenset[str]:
+    """The verbs of `module`'s interface that are properties: the usage guard looks for their read, not their call."""
+    package = importlib.import_module(f"debussy.{module}")
+    classes = counted_classes([getattr(package, name) for name in exported(module) if name not in FOR_TESTS[module]], package.__name__)
+    return frozenset(name for c in classes for name in public_methods(c) if any(isinstance(vars(k).get(name), property) for k in c.__mro__))
 
 
 def test_an_interface_grows_only_by_decision():
