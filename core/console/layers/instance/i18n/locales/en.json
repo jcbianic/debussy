@@ -261,6 +261,8 @@
       "pulled": "Pulled",
       "offered": "To pull",
       "moved": "the source moved",
+      "panel": "Panel",
+      "button": "Button",
       "on": "on {base}",
       "open": "See and pull",
       "none": "No style: plug a source that offers some.",
