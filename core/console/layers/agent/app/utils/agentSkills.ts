@@ -161,6 +161,12 @@ const sharedPrefix = (folders: readonly string[]): number => {
   return n;
 };
 
+/** A folder's label: its path without the shared segments, and without a leading `skills/` (the place every library keeps its skills, never worth saying) unless nothing else is left. */
+const labelOf = (folder: string, cut: number): string => {
+  const parts = folder.split("/").slice(cut);
+  return (parts[0] === "skills" && parts.length > 1 ? parts.slice(1) : parts).join("/");
+};
+
 /** A section's skills by folder: the labels are decided on `whole`, the library unfiltered, so they do not move while the Director types. */
 function foldersOf(whole: readonly LibrarySkill[], shown: readonly LibrarySkill[]): SkillsFolder[] {
   const distinct = [...new Set(whole.map((s) => s.folder))];
@@ -169,7 +175,7 @@ function foldersOf(whole: readonly LibrarySkill[], shown: readonly LibrarySkill[
   const groups = new Map<string, LibrarySkill[]>();
   for (const s of shown) groups.set(s.folder, [...(groups.get(s.folder) ?? []), s]);
   return [...groups.entries()].sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)))
-    .map(([folder, skills]) => ({ label: named ? folder.split("/").slice(cut).join("/") : "", folder, skills: skills.sort(byName),
+    .map(([folder, skills]) => ({ label: named ? labelOf(folder, cut) : "", folder, skills: skills.sort(byName),
       pulled: skills.filter((s) => s.state === "pulled").length, updates: skills.filter((s) => !!s.update).length }));
 }
 
