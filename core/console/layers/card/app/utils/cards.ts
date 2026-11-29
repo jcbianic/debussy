@@ -631,6 +631,7 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.course.previous", label: tk("card.commands.coursePrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
   { id: "card.course.next", label: tk("card.commands.courseNext"), icon: "i-lucide-chevron-down", keys: ["]"] },
   { id: "card.forYou.next", label: tk("card.forYou.next"), icon: "i-lucide-arrow-right-to-line", keys: ["n"] },
+  { id: "card.split.parent", label: tk("card.commands.splitParent"), icon: "i-lucide-corner-left-up", keys: ["shift+u"] },
   { id: "card.pause", label: tk("card.commands.pause"), icon: "i-lucide-circle-pause", keys: ["shift+p"] },
   CARD_QUESTION_CONTEXT,
   CARD_DAG_BACK,
@@ -655,10 +656,10 @@ export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "n
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
  *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »), `back`, given only with a box open
  *  (otherwise Échap is left to the page), `next`, given only when another box waits, and `decide`, given only when a decision awaits. */
-export const cardActs = (diff?: { step?: (by: number) => void; seen?: () => void; hunk?: (by: 1 | -1) => void; note?: (by: 1 | -1) => void }, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void, decide?: () => void, course?: (by: number) => void, forYou?: () => void) => ({
+export const cardActs = (diff?: { step?: (by: number) => void; seen?: () => void; hunk?: (by: 1 | -1) => void; note?: (by: 1 | -1) => void }, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void, decide?: () => void, course?: (by: number) => void, forYou?: () => void, parent?: () => void) => ({
   "card.diff.next": diff?.step && (() => diff.step!(1)), "card.diff.previous": diff?.step && (() => diff.step!(-1)), "card.diff.hunkNext": diff?.hunk && (() => diff.hunk!(1)), "card.diff.hunkPrevious": diff?.hunk && (() => diff.hunk!(-1)), "card.diff.noteNext": diff?.note && (() => diff.note!(1)), "card.diff.notePrevious": diff?.note && (() => diff.note!(-1)), "card.diff.seen": diff?.seen, "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next, "card.decide": decide,
   "card.course.previous": course && (() => course(-1)), "card.course.next": course && (() => course(1)),
-  "card.forYou.next": forYou,
+  "card.forYou.next": forYou, "card.split.parent": parent,
 });
 
 /** What a wider context is kept open by: the deposit and the question, so that two versions of one questionnaire never share a state. */

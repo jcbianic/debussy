@@ -54,6 +54,11 @@ export function useCardPage(id: Ref<string>) {
   watch(verdict.open, (o) => { if (o) card.catchUp(); });
   const pausing = useCardPause(id, card.refresh);
   const relieving = useCardRelief(id, card.refresh);
+  /** The page of the parent card: given on a sub-card alone (not on the parent card, nor on a card out of any split). */
+  const motherPage = () => {
+    const split = data.value?.split;
+    return split && split.parent !== data.value!.card.id ? () => void navigateTo(cardPath({ id: split.parent })) : undefined;
+  };
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());
   // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between, `v` and the hunks (`J`, `K`); the open artifact's page; unfolding or folding the verdict band, when a decision awaits; putting the card aside or back; unfolding the wider contexts of a questionnaire.
   useCommands(() => ({
@@ -67,6 +72,7 @@ export function useCardPage(id: Ref<string>) {
       data.value?.awaited.length && !data.value.card.archived_at && !cardAnswerAwaited(data.value.groups).length ? verdict.toggle : undefined,   // `d`: only where the band is drawn
       (by) => { const to = cardCourseStep(cardCourseRows(data.value ?? { course: [], groups: [] }), tab.value, by); if (to) void setTab(to); },   // `[` and `]`: along the frieze
       forYouNext(() => tab.value, (to) => void setTab(to)),   // `n`: the next entry of « À toi »
+      motherPage(),   // `U`: from a sub-card, its parent card's page
     ),
     ...dag.acts(),
   }));

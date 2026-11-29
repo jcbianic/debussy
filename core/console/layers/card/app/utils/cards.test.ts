@@ -1337,3 +1337,11 @@ test("m and M go to the next and the previous comment of the Diff: declared on t
   acts["card.diff.notePrevious"]?.();
   assert.deepEqual(moves, [1, -1]);
 });
+
+test("the parent card's command has an act only when one is given, and a default key that the shell does not hold", () => {
+  assert.equal(cardActs()["card.split.parent"], undefined);
+  const up = () => {};
+  assert.equal(cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, up)["card.split.parent"], up);
+  const command = CARD_COMMANDS.list.find((c) => c.id === "card.split.parent");
+  assert.deepEqual(command?.keys, ["shift+u"]);
+});
