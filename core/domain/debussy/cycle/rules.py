@@ -21,8 +21,9 @@ from debussy.cycle.views import (
     ColumnView,
     DecisionView,
     DemandedView,
-    JournalKindView,
     GateView,
+    HoldView,
+    JournalKindView,
     MoveView,
     RetypeView,
     StageShape,
@@ -94,7 +95,15 @@ class CycleRules:
 
     def gates(self, facts: d.Facts) -> list[GateView]:
         """The gate of each state ahead of the card: open, or who holds it and what is missing (`judge.Cycle.gates`)."""
-        return [GateView.of(g) for g in self._cycle.gates(facts)]
+        return [
+            GateView(
+                state=g.state.id,
+                label=g.state.label,
+                open=not g.holds,
+                holds=[HoldView(who=h.who, what=h.what, briefs=list(h.briefs)) for h in g.holds],  # type: ignore[arg-type]
+            )
+            for g in self._cycle.gates(facts)
+        ]
 
     def awaited(self, facts: d.Facts) -> list[DecisionView]:
         """The decisions the card awaits (`judge.Cycle.awaited`), each on its pieces: what it covers on this card (`model.pieces`)."""

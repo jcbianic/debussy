@@ -1631,6 +1631,7 @@ class Cards:
             ask_steps=cycle_rules.ask_steps(facts) if cycle_rules else [],
             demands=cycle_rules.demands(facts) if cycle_rules else [],
             moves=cycle_rules.moves(facts) if cycle_rules else [],
+            gates=cycle_rules.gates(facts) if cycle_rules else [],
             awaited=j.awaiting(awaited, journal, held, w, names, now),
             ahead=j.awaiting(ahead, journal, held, w, names, now),
             waiting=j.waiting(asked, journal, names),

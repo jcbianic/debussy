@@ -5,10 +5,80 @@ import pytest
 from debussy.board import grammar
 from debussy.cycle import Cycles, Facts
 from debussy.kernel.errors import DomainError
-from domain.tests.test_board_model import GATED
+
+# A board with decisions: a card is framed, a decision on its framing lets it be built, a demo and its validation deliver it.
+GATED = """
+[board]
+name = "Auto"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+label = "Idée"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [
+  { id = "go", label = "Go", green = true },
+  { id = "revise", label = "Réviser le cadrage", note = true },
+]
+
+[[types.decisions]]
+id = "validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+from = ["framing", "review"]
+when = { decision = "framing" }
+
+[[states]]
+id = "review"
+from = ["build"]
+when = [{ artifact = "demo" }]
+
+[[states]]
+id = "delivered"
+from = ["review"]
+when = { decision = "validation" }
+
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
+
+[[types.journal]]
+id = "phase"
+
+[[types]]
+id = "fix"
+label = "Correction"
+"""
 
 KIDS = GATED.replace('when = { decision = "validation" }', 'when = [{ decision = "validation" }, { children = "ended" }]')
-UNSAID = GATED.replace('[[types.artifacts]]\nid = "demo"\nlabel = "La démo"', '[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\ndescription = "Ce que le Directeur verra."')
+UNSAID = GATED.replace(
+    '[[types.artifacts]]\nid = "demo"\nlabel = "La démo"',
+    '[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\ndescription = "Ce que le Directeur verra."',
+)
 
 
 def rules(text=GATED):

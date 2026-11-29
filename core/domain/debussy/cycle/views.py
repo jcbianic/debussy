@@ -82,15 +82,6 @@ class GateView(View):
     open: bool
     holds: list[HoldView] = []
 
-    @classmethod
-    def of(cls, g: judge.Gate) -> GateView:
-        return cls(
-            state=g.state.id,
-            label=g.state.label,
-            open=not g.holds,
-            holds=[HoldView(who=h.who, what=h.what, briefs=list(h.briefs)) for h in g.holds],  # type: ignore[arg-type]
-        )
-
 
 class StepView(View):
     """A state of a card's board, as a step a demand may aim at: its id, its label and the artifact types that may be demanded for it."""
