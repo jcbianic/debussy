@@ -14,14 +14,13 @@ export type AgentPreview = Schemas["AgentPreview"];
 /** A source as the Director wrote it, trimmed; empty when there is nothing to plug. */
 export const toSourceRequest = (text: string): string => text.trim();
 
-/** A source in a line: where it is read from, the version its copy is at, and what it offers beyond skills (their figures are beside it),
- * none at zero (« 2 avatars · 1 agent · 2 palettes »); or what is wrong with it. A kind of another layer is said by the message its page declares
- * (`units`), and one no page declares is not said. */
-export function sourceLine(s: Pick<SkillSource, "source" | "commit" | "offers" | "problem">, { t }: Tongue, units: KindCounts = {}): string {
-  if (s.problem) return `${s.source} · ${s.problem}`;
+/** The columns of the table of sources beyond skills (their funnel is the table's own): each kind one of the sources offers, headed by its plural
+ * noun (the message that counts it, said for two, without its number). A kind of another layer is said by the message its page declares (`units`),
+ * and one no page declares has no column. */
+export function sourceKinds(sources: readonly Pick<SkillSource, "offers">[], { t }: Tongue, units: KindCounts = {}): { kind: string; label: string }[] {
   const said: KindCounts = { avatar: (n) => t("agent.library.avatars", { n }), agent: (n) => t("agent.library.agents", { n }), persona: (n) => t("agent.library.personas", { n }), ...units };
-  const offers = Object.entries(s.offers).flatMap(([kind, n]) => (kind !== "skill" && n > 0 && said[kind] ? [said[kind](n)] : []));
-  return [`${s.source} · @${s.commit}`, ...offers].join(" · ");
+  const kinds = new Set(sources.flatMap((s) => Object.entries(s.offers).flatMap(([kind, n]) => (kind !== "skill" && n > 0 && said[kind] ? [kind] : []))));
+  return [...kinds].map((kind) => ({ kind, label: said[kind]!(2).replace(/^\d+\s*/, "") }));
 }
 
 /** The avatars pulled whose source holds another image: their choice, replace or keep, is the tab Updates'. */

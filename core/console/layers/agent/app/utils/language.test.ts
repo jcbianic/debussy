@@ -6,7 +6,7 @@ import { tongueOf } from "../../../../test/i18n.ts";
 import { COST_WINDOWS, agentTabs, costBars, costDays, costWindows, learningAmong, runBars } from "./assignments.ts";
 import { askLabel, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
 import { skillAgents, skillState, skillUpdate, skillUse } from "./agentSkills.ts";
-import { sourceLine } from "./library.ts";
+import { sourceKinds } from "./library.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -18,12 +18,10 @@ test("a skill's use counts its calls, each word agreeing with its number, at 0, 
   assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC", en), "never used");
 });
 
-test("a source says its version and what it offers beyond skills, each word agreeing with its number, none at zero", () => {
-  const line = (tongue: typeof fr, n: { avatars: number; agents: number }) => sourceLine({ source: "acme/s", commit: "a1b2c3d", offers: { avatar: n.avatars, agent: n.agents }, problem: "" }, tongue);
-  const counts = [[1, 1], [2, 2], [0, 1], [0, 0]].map(([avatars, agents]) => ({ avatars: avatars!, agents: agents! }));
-  assert.deepEqual(counts.map((n) => line(fr, n)), ["acme/s · @a1b2c3d · 1 avatar · 1 agent", "acme/s · @a1b2c3d · 2 avatars · 2 agents", "acme/s · @a1b2c3d · 1 agent", "acme/s · @a1b2c3d"]);
-  assert.deepEqual(counts.map((n) => line(en, n)), ["acme/s · @a1b2c3d · 1 avatar · 1 agent", "acme/s · @a1b2c3d · 2 avatars · 2 agents", "acme/s · @a1b2c3d · 1 agent", "acme/s · @a1b2c3d"]);
-  assert.equal(sourceLine({ source: "acme/s", commit: "", offers: {}, problem: "unreachable" }, en), "acme/s · unreachable");
+test("a source's column is headed by its plural noun, in each language", () => {
+  const offers = [{ source: "acme/s", commit: "a1b2c3d", offers: { avatar: 1, agent: 2 }, problem: "" }];
+  assert.deepEqual(sourceKinds(offers, fr).map((c) => c.label), ["avatars", "agents"]);
+  assert.deepEqual(sourceKinds(offers, en).map((c) => c.label), ["avatars", "agents"]);
 });
 
 test("a skill's state, its update, its agents are said in English, and in French", () => {
