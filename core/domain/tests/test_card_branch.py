@@ -384,3 +384,32 @@ def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_d
         time.sleep(0.05)
     s = world.cards.diff(c).sources[0]
     assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")
+
+
+# T3 of card 231: a sub-card's base is the head its parent card declared (ADR 0102), the pure rule first.
+
+
+def test_a_sub_card_s_base_is_its_parent_card_s_declared_head_when_it_declares_none_and_has_no_pull():
+    [w] = wanted(7, [("", True, "/r")], {}, {}, {"": ("card-3", "next")})
+    assert (w.base.name, w.base_from) == ("card-3", "parent")
+    assert (w.head.name, w.head_from) == ("card-7", "default")  # the sub-card's own head never follows its parent card's
+
+
+def test_its_own_declaration_and_its_pull_request_win_over_its_parent_card():
+    parent = {"": ("card-3", "next")}
+    [w] = wanted(7, [("", True, "/r")], {"": ("fix", "mine")}, {}, parent)
+    assert (w.base.name, w.base_from) == ("mine", "declared")
+    pulls = {"": ("u", Pull("open", "t", "fix", "epic"))}
+    [w] = wanted(7, [("", True, "/r")], {}, pulls, parent)
+    assert (w.base.name, w.base_from) == ("epic", "pull")
+
+
+def test_the_parent_card_s_head_is_taken_repository_by_repository():
+    ws = wanted(7, [("app", True, "/a"), ("api", False, "/b")], {}, {}, {"api": ("card-3", "")})
+    assert [(w.base.name, w.base_from) for w in ws] == [("", "default"), ("card-3", "parent")]
+
+
+def test_a_parent_card_that_declares_no_head_changes_nothing_for_its_sub_cards():
+    clones = [("", True, "/r")]
+    assert wanted(7, clones, {}, {}, {}) == wanted(7, clones, {}, {}, None) == wanted(7, clones)
+    assert wanted(7, clones, {}, {}, {"": ("", "next")}) == wanted(7, clones)  # a base without a head is no branch to start from

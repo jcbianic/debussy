@@ -1150,7 +1150,11 @@ class Cards:
             for repo, _, _ in clones
             if (url := tied.get(repo))
         }
-        wants = bs.wanted(c.id, clones, declared, pulls)
+        lent: dict[str, tuple[str, str]] = {}  # what the parent card declared, read in her journal: GitHub is not asked (ADR 0102)
+        if c.parent:
+            with self._lock:  # `_branch` runs with the lock released
+                lent = j.declared(self._journals.of(d.owner(c.parent)))
+        wants = bs.wanted(c.id, clones, declared, pulls, lent)
         found = self._worksite.changes(str(c.id), [(w.prefix, names.get(w.repository, ""), Path(w.clone), w.head, w.base) for w in wants])
         return wants, found
 
