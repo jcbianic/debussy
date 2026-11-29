@@ -38,6 +38,7 @@ whose grammar is this module's:
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds
     label = "À faire"                   # optional (default: the id)
+    start = true                        # optional: a card is born in this state (default: the first); one state at most carries it
 
     [[states]]
     id = "review"
@@ -85,8 +86,6 @@ whose grammar is this module's:
                                         # prototype (one self-contained HTML page the console plays in an isolated frame),
                                         # dag (a TOML of [[nodes]], boxes joined by their needs, each with its [[nodes.questions]]; always
                                         # interactive), link (an https address, a PR, a ticket) or server (see below); see the Card brick
-    optional = false                    # optional: true: a card may never carry it, and no entry may ask for it (a decision's `on` may
-                                        # name it: it covers it when deposited, and ignores it when not)
     description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
                                         # handler reads it under the artifact in `board show --card-type`, with a demand and
                                         # with the refusal of an entry that asks for it; `card show` prints it
@@ -96,6 +95,8 @@ whose grammar is this module's:
                                         # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
                                         # verdict (its `on`) are deposited again after it
+    recipe = "apercu"                   # optional: the id of a [[recipes]] table of the board: the command that produces this artifact (form = "captures"
+                                        # or "file", with `{out}`) or serves it (form = "server", see below)
     skill = "demo"                      # optional: the recipe, the name of the skill (installed on the agent, ADR 0066) that knows how to
                                         # produce and deposit this type; the handler reads it under the artifact in `board show --card-type`
     axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
@@ -164,6 +165,8 @@ whose grammar is this module's:
     silent = "45m"                      # optional: how long a card at work may go without a line in its journal, of anyone, before it is
                                         # told (1m to 7d; no key: the board does not watch for it; there is no 0)
     pool = 5                            # optional: the cards each task steward keeps at most (1 to 20; default 5)
+    tries = 3                           # optional: the times a stopped card is told to a task steward for one entry in a state, before the
+                                        # Director is asked (1 to 5; default 2)
 
     [split]                             # optional: the type of the board's parent cards (ADR 0069): a card that is split becomes one, in the
                                         # same operation, if its state is on that type's path; no `[split]`: a split leaves the card's type
@@ -569,8 +572,62 @@ label = "Carte"
 
 
 FLAT_KEYS = ("run", "cwd", "repository")  # a server's former keys (ADR 0097), now its recipe's (ADR 0099)
-SERVER_KEYS = (*FLAT_KEYS, "recipe")  # an artifact's keys that only the form `server` takes
-RECIPE_KEYS = {"id", "label", "run", "cwd", "repository", "ready", "skill"}
+
+KEYS: dict[
+    str, frozenset[str]
+] = {  # the keys each table of a board's file reads, by the table's pattern: the one place the grammar says them
+    "": frozenset(
+        {
+            "board",
+            "states",
+            "columns",
+            "types",
+            "activity",
+            "routines",
+            "presets",
+            "watch",
+            "split",
+            "targets",
+            "test",
+            "repositories",
+            "recipes",
+        }
+    ),
+    "board": frozenset({"name", "description", "icon", "color", "self", STEWARD, "recruits", "model", "for"}),
+    "states": frozenset(
+        {"id", "label", "from", "when", "start", "end", "fold", STEWARD, STEWARD_AFTER, RELIEVE_AFTER, "demandable", "sort"}
+    ),
+    "states.sort": frozenset({"activity", "by"}),  # written in a line: `sort = { … }`
+    "columns": frozenset({"id", "label", "states", "drain"}),
+    "types": frozenset({"id", "label", "artifacts", "decisions", "journal", HANDLER_KEY, "states", "from"}),
+    "types.artifacts": frozenset(
+        {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill", "recipe"}
+    ),
+    "types.decisions": frozenset({"id", "label", "on", "options"}),
+    "types.decisions.options": frozenset({"id", "label", "green", "note"}),  # written in a line, in a list
+    "types.journal": frozenset({"id", "label", "by", "answers"}),
+    "post": frozenset({"agents", "threshold", "brief"}),  # the long form of a post, written in a line
+    "activity": frozenset({"first", "late"}),
+    "watch": frozenset({STEWARD, "pool", "stalled", "silent", "tries"}),
+    "split": frozenset({"parent"}),
+    "targets": frozenset({"cost", "lead", "stay", "usual"}),
+    "test": frozenset({"id", "run", "cwd", "heavy"}),
+    "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when"}),
+    "routines.when": frozenset({"quota", "places"}),
+    "presets": frozenset({"id", "label", "capacity", "states", "paused"}),
+    "presets.paused": frozenset({"states"}),
+    "repositories": frozenset({"id", "repository", "role", "default"}),
+    "recipes": frozenset({"id", "label", "run", "cwd", "repository", "ready", "skill"}),
+}
+FORMER_KEYS: dict[str, frozenset[str]] = {  # the former forms, still read for a version and said (`Definition.former`): not the docstring's
+    "board": frozenset({FORMER_MASTER, "repository"}),
+    "states": frozenset({FORMER_MASTER, FORMER_MASTER_AFTER}),
+    "types": frozenset({FORMER_ORCHESTRATOR}),
+    "types.artifacts": frozenset(FLAT_KEYS),
+    "types.decisions": frozenset({"by"}),
+    "watch": frozenset({FORMER_MASTER}),
+}
+CORE_KEYS: dict[str, frozenset[str]] = {"board": frozenset({"for"})}  # read, but written by the core alone: not the docstring's either
 RECIPE_FORMS = ("server", "captures", "file")  # the forms that cite a recipe: the first launches it, the others give it `{out}`
 READY_MAX = 30  # minutes: the longest a recipe's server may take to answer
 
@@ -610,25 +667,7 @@ class _Reader:
             )
         if "master" in data:  # its inline instructions, before ADR 0032
             raise self.bad("master", NAME_AN_AGENT.format(key=STEWARD) + ", dans [board]")
-        self.keys(
-            data,
-            "",
-            {
-                "board",
-                "states",
-                "columns",
-                "types",
-                "activity",
-                "routines",
-                "presets",
-                "watch",
-                "split",
-                "targets",
-                "test",
-                "repositories",
-                "recipes",
-            },
-        )
+        self.keys(data, "", "")
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
         requests_for = ""
@@ -637,7 +676,7 @@ class _Reader:
             data, head = self.modeled(data, head)
         elif "for" in head:
             raise self.bad("board.for", f'ne se dit que dans un board qui prend le modèle {poste.NAME} (`model = "{poste.NAME}"`)')
-        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", STEWARD, FORMER_MASTER, "recruits"})
+        self.keys(head, "board", "board")
         steward = self.former_key(head, "board", STEWARD, FORMER_MASTER)
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
@@ -699,7 +738,7 @@ class _Reader:
         found = []
         for i, x in enumerate(self.tables(value, "recipes")):
             at = f"recipes[{i}]"
-            self.keys(x, at, RECIPE_KEYS)
+            self.keys(x, at, "recipes")
             id = self.word(x.get("id"), f"{at}.id")
             ready = self.minutes(x["ready"], f"{at}.ready", '"3m"', most=READY_MAX) * 60 if "ready" in x else 0
             found.append(
@@ -763,7 +802,7 @@ class _Reader:
         return found
 
     def connected(self, x: dict[str, Any], at: str) -> Repository:
-        self.keys(x, at, {"id", "repository", "role", "default"})
+        self.keys(x, at, "repositories")
         repository = self.repository(x.get("repository"), f"{at}.repository")
         if not repository and not self.template:  # a slot, `repository = ""`, named at the pull (the key absent is refused above)
             raise self.bad(
@@ -819,7 +858,7 @@ class _Reader:
     def split(self, value: Any, types: list[str]) -> str:
         """The board's `[split]` (ADR 0069): `parent`, required, the type a split gives its card, one the board declares."""
         s = self.table(value, "split")
-        self.keys(s, "split", {"parent"})
+        self.keys(s, "split", "split")
         if "parent" not in s:
             raise self.bad("split.parent", 'le type que prend une carte qu\'on découpe : parent = "large" (un type du board)')
         parent = s["parent"]
@@ -828,7 +867,7 @@ class _Reader:
         return parent
 
     def card_type(self, x: dict[str, Any], at: str) -> CardType:
-        self.keys(x, at, {"id", "label", "artifacts", "decisions", "journal", HANDLER_KEY, FORMER_ORCHESTRATOR, "states", "from"})
+        self.keys(x, at, "types")
         if HANDLER_KEY in x and FORMER_ORCHESTRATOR in x:  # both: which is meant? the new key wins, and the file says so (ADR 0073)
             raise self.bad(
                 at,
@@ -891,7 +930,7 @@ class _Reader:
         return x
 
     def kind(self, k: dict[str, Any], at: str) -> JournalKind:
-        self.keys(k, at, {"id", "label", "by", "answers"})
+        self.keys(k, at, "types.journal")
         id = self.word(k.get("id"), f"{at}.id")
         if id in CORE_KINDS:
             raise self.bad(f"{at}.id", f"{id} est un genre du core ({', '.join(CORE_KINDS)}) : choisissez-en un autre")
@@ -915,26 +954,7 @@ class _Reader:
                 raise self.bad(where, f"{k.answers!r} n'est pas un genre de ce type de carte ([[types.journal]])")
 
     def state(self, s: dict[str, Any], at: str) -> State:
-        self.keys(
-            s,
-            at,
-            {
-                "id",
-                "label",
-                "from",
-                "when",
-                "start",
-                "end",
-                "fold",
-                STEWARD,
-                STEWARD_AFTER,
-                RELIEVE_AFTER,
-                FORMER_MASTER,
-                FORMER_MASTER_AFTER,
-                "demandable",
-                "sort",
-            },
-        )
+        self.keys(s, at, "states")
         key = self.former_key(s, at, STEWARD, FORMER_MASTER)
         delay = self.former_key(s, at, STEWARD_AFTER, FORMER_MASTER_AFTER)
         id = s["id"]
@@ -988,7 +1008,7 @@ class _Reader:
 
     def _sort(self, value: Any, at: str) -> Sort:
         t = self.table(value, at)
-        self.keys(t, at, {"activity", "by"})
+        self.keys(t, at, "states.sort")
         words = [self.word(w, f"{at}.activity[{i}]") for i, w in enumerate(self.items(t.get("activity", []), f"{at}.activity"))]
         if unknown := next((w for w in words if w not in Sort.WORDS), None):
             raise self.bad(f"{at}.activity", f"{unknown!r} n'est pas un mot d'activité (connus : {', '.join(Sort.WORDS)})")
@@ -1055,7 +1075,7 @@ class _Reader:
         return Decided(self.ref(c["decision"], f"{at}.decision", self.decision_ids, what))
 
     def decision(self, x: dict[str, Any], at: str, artifacts: set[str]) -> Decision:
-        self.keys(x, at, {"id", "label", "on", "by", "options"})
+        self.keys(x, at, "types.decisions")
         id = self.word(x.get("id"), f"{at}.id")
         on = tuple(
             self.ref(a, f"{at}.on", artifacts, "un type d'artefact de ce type de carte ([[types.artifacts]])")
@@ -1073,7 +1093,7 @@ class _Reader:
         return Decision(id, self.label(x.get("label"), id, f"{at}.label"), options, on)
 
     def option(self, o: dict[str, Any], at: str) -> Option:
-        self.keys(o, at, {"id", "label", "green", "note"})
+        self.keys(o, at, "types.decisions.options")
         id = self.word(o.get("id"), f"{at}.id")
         return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
 
@@ -1085,7 +1105,7 @@ class _Reader:
                 raise self.bad(
                     at, "la forme longue d'un poste nomme ses agents : { agents = <un poste>, threshold = <en %>, brief = <texte> }"
                 )
-            self.keys(value, at, {"agents", "threshold", "brief"})
+            self.keys(value, at, "post")
             brief = value.get("brief", "")
             if "brief" in value and (not isinstance(brief, str) or not brief.strip()):
                 raise self.bad(f"{at}.brief", "un texte non vide est attendu : le travail à faire à ce poste")
@@ -1109,7 +1129,7 @@ class _Reader:
 
     def activity(self, value: Any) -> Activity:
         a = self.table(value, "activity")
-        self.keys(a, "activity", {"first", "late"})
+        self.keys(a, "activity", "activity")
         first = a.get("first", AWAITS)
         if first not in (AWAITS, FAILED):
             raise self.bad("activity.first", f"{AWAITS} ou {FAILED}, pas {first!r}")
@@ -1122,7 +1142,7 @@ class _Reader:
         """The board's watch (ADR 0046): its task stewards' post and its threshold, both required, its pool, and `silent`, a second threshold
         for a card at work that says nothing, which it may leave out (ADR 0046, D2 bis)."""
         w = self.table(value, "watch")
-        self.keys(w, "watch", {STEWARD, FORMER_MASTER, "pool", "stalled", "silent", "tries"})
+        self.keys(w, "watch", "watch")
         key = self.former_key(w, "watch", STEWARD, FORMER_MASTER)
         if key not in w:
             raise self.bad(f"watch.{key}", NAME_AN_AGENT.format(key=STEWARD) + ", dans [watch]")
@@ -1146,7 +1166,7 @@ class _Reader:
         """The board's targets (ADR 0078): a cost and a lead by type, a stay by state, each one indicative. A type or a state the board
         does not declare is refused, and so is a stay at an end state, where a card is done."""
         t = self.table(value, "targets")
-        self.keys(t, "targets", {"cost", "lead", "stay", "usual"})
+        self.keys(t, "targets", "targets")
         types = {x.id for x in cards.types}
         states = {x.id: x for x in cards.states}
 
@@ -1223,7 +1243,7 @@ class _Reader:
         return found
 
     def test_step(self, x: dict[str, Any], at: str) -> TestStep:
-        self.keys(x, at, {"id", "run", "cwd", "heavy", "report"})
+        self.keys(x, at, "test")
         id = self.word(x.get("id"), f"{at}.id")
         argv = self.argv(x.get("run"), f"{at}.run", "une étape")
         if argv[:2] == ("debussy", "run"):
@@ -1266,12 +1286,12 @@ class _Reader:
         return found
 
     def routine(self, x: dict[str, Any], at: str, types: set[str]) -> Routine:
-        self.keys(x, at, {"id", "label", "every", "type", "title", "brief", "when"})
+        self.keys(x, at, "routines")
         id = self.word(x.get("id"), f"{at}.id")
         minutes = self.minutes(x.get("every"), f"{at}.every")
         type = self.ref(x["type"], f"{at}.type", types, "un type de carte du board ([[types]])") if "type" in x else ""
         when = self.table(x.get("when", {}), f"{at}.when")
-        self.keys(when, f"{at}.when", {"quota", "places"})
+        self.keys(when, f"{at}.when", "routines.when")
         quota = self.among(when["quota"], f"{at}.when.quota", ROUTINE_QUOTAS, "un niveau du quota") if "quota" in when else ""
         places = when.get("places", 0)
         if "places" in when and (not isinstance(places, int) or isinstance(places, bool) or not 1 <= places <= CAPACITY_MAX):
@@ -1293,7 +1313,7 @@ class _Reader:
         return found
 
     def preset(self, x: dict[str, Any], at: str, cards: Cycle) -> Preset:
-        self.keys(x, at, {"id", "label", "capacity", "states", "paused"})
+        self.keys(x, at, "presets")
         id = self.word(x.get("id"), f"{at}.id")
         known = {s.id for s in cards.states}
         capacity = self.capacity(x["capacity"], f"{at}.capacity") if "capacity" in x else None
@@ -1304,7 +1324,7 @@ class _Reader:
         paused = None
         if "paused" in x:
             held = self.table(x["paused"], f"{at}.paused")
-            self.keys(held, f"{at}.paused", {"states"})
+            self.keys(held, f"{at}.paused", "presets.paused")
             working = {s.id for s in cards.states if not s.end}
             paused = tuple(
                 self.ref(s, f"{at}.paused.states", working, "un état où l'on travaille : un état final n'a pas de pause")
@@ -1324,7 +1344,7 @@ class _Reader:
         seen: dict[str, str] = {}
         for i, c in enumerate(self.tables(value, "columns")):
             at = f"columns[{i}]"
-            self.keys(c, at, {"id", "label", "states", "drain"})
+            self.keys(c, at, "columns")
             id = self.word(c.get("id"), f"{at}.id")
             held = tuple(
                 self.ref(x, f"{at}.states", self.state_ids, "un état du board") for x in self.items(c.get("states"), f"{at}.states")
@@ -1340,9 +1360,7 @@ class _Reader:
         return tuple(cols)
 
     def artifact(self, a: dict[str, Any], at: str) -> ArtifactType:
-        self.keys(
-            a, at, {"id", "label", "group", "form", "optional", "interactive", "description", "axes", "default", "skill", *SERVER_KEYS}
-        )
+        self.keys(a, at, "types.artifacts")
         id = self.word(a.get("id"), f"{at}.id")
         group = self.label(a["group"], "", f"{at}.group") if "group" in a else ""
         form = a.get("form", "file")
@@ -1474,7 +1492,9 @@ class _Reader:
             return old
         return new
 
-    def keys(self, t: dict[str, Any], at: str, known: set[str]) -> None:
+    def keys(self, t: dict[str, Any], at: str, table: str) -> None:
+        """Refuses the first key of `t` (at `at`) that the grammar's `table` (a pattern of `KEYS`) does not read, former forms included."""
+        known = KEYS[table] | FORMER_KEYS.get(table, frozenset())
         if unknown := sorted(set(t) - known):
             raise self.bad(f"{at}.{unknown[0]}" if at else unknown[0], f"clé inconnue (connues : {', '.join(sorted(known))})")
 
