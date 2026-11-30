@@ -98,6 +98,8 @@ from debussy.board import (
     Recruit,
     Recruitable,
     Removal,
+    Routines,
+    RoutineState,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -106,7 +108,7 @@ from debussy.board import (
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import AgentWork, CardView, RoutineRun, Routines, RoutineState, Stewards
+from debussy.card import AgentWork, CardView, RoutineRun, Stewards
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
 
@@ -235,7 +237,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:
-        return bricks().cards.routines(id)
+        return bricks().boards.routines(id)
 
     @r.post("/{id}/routines/{routine}/run", response_model=CardView, status_code=201)
     def run_routine(id: str, routine: str, who: Who) -> CardView:
@@ -243,7 +245,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.put("/{id}/routines/{routine}", response_model=RoutineState)
     def switch_routine(id: str, routine: str, body: Switch, who: Who) -> RoutineState:
-        return bricks().cards.switch(id, routine, body.on, who)
+        return bricks().boards.switch_routine(id, routine, body.on, who)
 
     @r.put("/{id}/capacity", response_model=CapacityView)
     def set_capacity(id: str, body: SetCapacity, who: Who) -> CapacityView:

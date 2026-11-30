@@ -138,6 +138,15 @@ SCHEMA_V15 = """
       WHERE role IN ('board-master', 'stage-master', 'task-master', 'instance-master');
 """
 
+# The routines a board has switched off on this machine, since when (ADR 0041, D5): a routine with no row is on. Board runs its routines
+# (ADR 0065, D5), so the switch is its own: the rows Card kept in `card_off` (`routine:<id>`) are taken over, and leave it. The
+# stewards' switches stay Card's until their pass moves up too.
+SCHEMA_V16 = """
+    CREATE TABLE board_routine_off (board TEXT NOT NULL, routine TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, routine));
+    INSERT INTO board_routine_off (board, routine, since) SELECT board, substr(what, 9), since FROM card_off WHERE what LIKE 'routine:%';
+    DELETE FROM card_off WHERE what LIKE 'routine:%';
+"""
+
 # What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
 
@@ -214,6 +223,17 @@ class BoardStore:
             )
         else:
             self._db.execute("DELETE FROM board_queue_share WHERE board=?", (id,))
+
+    def routines_off(self, id: str) -> set[str]:
+        """The routines of the board switched off on this machine, by id."""
+        return {str(r[0]) for r in self._db.execute("SELECT routine FROM board_routine_off WHERE board=?", (id,))}
+
+    def set_routine_off(self, id: str, routine: str, since: str) -> None:
+        """The routine switched off since `since`; an empty `since` switches it back on. One already off keeps its time."""
+        if since:
+            self._db.execute("INSERT OR IGNORE INTO board_routine_off (board, routine, since) VALUES (?, ?, ?)", (id, routine, since))
+        else:
+            self._db.execute("DELETE FROM board_routine_off WHERE board=? AND routine=?", (id, routine))
 
     def board_paused(self, id: str) -> str:
         """Since when the board is paused (a time of the clock), or "" when it is not."""
@@ -294,6 +314,7 @@ class BoardStore:
             "board_pause",
             "board_preset",
             "board_issue_groups",
+            "board_routine_off",
         ):
             self._db.execute(f"DELETE FROM {table} WHERE board=?", (id,))
         self._db.execute("DELETE FROM boards WHERE id=?", (id,))

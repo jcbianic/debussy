@@ -126,9 +126,10 @@ def test_a_boards_view_and_its_rules_carry_its_routines(world):
     assert world.boards.get("plain").board.routines == [] and world.boards.rules("plain").routines == []
 
 
-def test_the_boards_that_declare_routines_are_found_from_the_ledger_alone(world):
+def test_the_pass_opens_the_routines_of_the_boards_that_read_and_passes_over_the_others(world):
     world.define("hyg", BOARD + ROUTINE)
     world.define("plain", BOARD)
     world.define("old", BOARD + ROUTINE)
     world.outdate("old", "not a board")  # adopted under a grammar no longer read: left out
-    assert world.boards.routined() == ["hyg"]  # `old` no longer reads
+    world.boards.sweep()
+    assert {c.board for c in world.cards.list().cards} == {"hyg"}  # `plain` declares none, `old` no longer reads

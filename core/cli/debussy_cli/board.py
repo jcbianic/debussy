@@ -106,11 +106,13 @@ from debussy.board import (
     QueueShareView,
     Recruit,
     Removal,
+    Routines,
+    RoutineState,
     SetCapacity,
     SetPause,
     SetQueueShare,
 )
-from debussy.card import RoutineRun, Routines, RoutineState, StateLineView, Stewards, TurnsView
+from debussy.card import RoutineRun, StateLineView, Stewards, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import Former
@@ -784,7 +786,7 @@ def steward_relieve(
 @guarded
 def routines(id: Id = "", as_json: Json = False) -> None:
     """Say a board's routines, each where it is: its last card, when it is due, what holds it back."""
-    output(wiring.debussy().cards.routines(_needed(id)), as_json, routines_text)
+    output(wiring.debussy().boards.routines(_needed(id)), as_json, routines_text)
 
 
 @routine_app.command("run")
@@ -801,7 +803,7 @@ def routine_run(id: Id = "", routine: Routine = "", as_json: Json = False) -> No
 def routine_on(id: Id = "", routine: Routine = "", as_json: Json = False) -> None:
     """Switch a routine on again, on this machine."""
     debussy = wiring.debussy()
-    output(debussy.cards.switch(_needed(id), _routine(routine), True, caller_of(debussy)), as_json, routine_text)
+    output(debussy.boards.switch_routine(_needed(id), _routine(routine), True, caller_of(debussy)), as_json, routine_text)
 
 
 @routine_app.command("off")
@@ -809,7 +811,7 @@ def routine_on(id: Id = "", routine: Routine = "", as_json: Json = False) -> Non
 def routine_off(id: Id = "", routine: Routine = "", as_json: Json = False) -> None:
     """Switch a routine off, on this machine: the pass opens none of its cards until it is switched on."""
     debussy = wiring.debussy()
-    output(debussy.cards.switch(_needed(id), _routine(routine), False, caller_of(debussy)), as_json, routine_text)
+    output(debussy.boards.switch_routine(_needed(id), _routine(routine), False, caller_of(debussy)), as_json, routine_text)
 
 
 Group = Annotated[str, typer.Option("--group", help="The issue group, by id (a word).")]

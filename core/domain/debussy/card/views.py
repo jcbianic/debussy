@@ -36,21 +36,6 @@ from debussy.kernel.views import View
 from debussy.session import Attachment, SessionView
 
 
-class RoutineView(View):
-    """A routine a board declares (ADR 0041): a card it opens by itself, `every` minutes apart, of `type` (empty: the board's first),
-    with its `title` and `brief`, when the account's `quota` is at worst that level and at least `places` places are left (empty, 0:
-    no condition). Built by Board from its file."""
-
-    id: str
-    label: str
-    every: int
-    title: str
-    type: str = ""
-    brief: str = ""
-    quota: str = ""
-    places: int = 0
-
-
 class IssueGroupView(View):
     """An issue group of a board, as its ledger keeps it: its filters (`state`: open, closed, all; `assignee`: a login or @me, empty:
     anyone; `milestone`: a title, empty: any), and those filters in words (`criteria`). Built by Board, which keeps the groups."""
@@ -1395,33 +1380,25 @@ class TurnsView(View):
 
 
 class Released(View):
-    """What the engine's pass did for the cards in line and the routines: the cards it started, and those a routine opened, by number."""
+    """What the engine's pass did for the cards in line: the cards it started, by number."""
 
     started: list[int] = []
-    opened: list[int] = []
 
 
-class RoutineState(View):
-    """A routine of a board and where it is (ADR 0041): what it declares (`routine`), whether it is on (the switch of this machine), the
-    card it last opened (`card`, 0: none) and when (`last_at`), when it is due next (`next_at`, empty: now), and what holds it back now
-    (`held`: empty nothing, else `off`, `paused`, `running` its card is not done, `waiting` its interval, `quota`, `places`; `why`
-    says it in words)."""
+class OpenedCard(View):
+    """The newest card a routine opened: its number, when it was opened, and whether it still works (neither archived nor at an end state)."""
 
-    routine: RoutineView
-    on: bool = True
-    card: int = 0
-    last_at: str = ""
-    next_at: str = ""
-    held: Literal["", "off", "paused", "running", "waiting", "quota", "places"] = ""
-    why: str = ""
+    card: int
+    at: str
+    live: bool = False
 
 
-class Routines(View):
-    """The routines a board declares, each where it is: what the board's page shows of them. Read with the account's quota, so apart
-    from the cards the console polls (`CardsOnBoard`)."""
+class RoutineCards(View):
+    """What a board's routines read of its cards (`Cards.routined`): the places its cards hold or wait for, and each routine's newest card."""
 
     board: str
-    routines: list[RoutineState] = []
+    taken: int = 0
+    last: dict[str, OpenedCard] = {}
 
 
 class WatchedCard(View):

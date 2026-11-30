@@ -47,13 +47,11 @@ its verbs:
                                 and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
   counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
-                                place (its capacity, `Boards.capacity`; none: no limit; none at all while it is paused, `Boards.paused`); then the card of each routine of the boards
-                                that is due opened (ADR 0041)
+                                place (its capacity, `Boards.capacity`; none: no limit; none at all while it is paused, `Boards.paused`); the routines are opened by Board's own pass
   stewards(board)                what watches a board: each task steward and stage steward (the archivist among them), its post read without
                                 drawing, its assignments, the cards told and to tell, the next due (card 56); reads no card's activity without a [watch]
-  routines(board)               the routines a board declares, each where it is: when it last opened a card and when it is due, and
-                                what holds it back (the switch, the pause, its card in flight, its interval, the quota, the places)
-  switch(board, id, on, caller) a routine switched off or on again on this machine (the ledger's, never the board's file)
+  routined(board)               what a board's routines read of its cards: the places taken, each routine's newest card and whether it
+                                still works; Board runs the routines and asks it (ADR 0065, D5)
   switch_steward(board, post, on, caller)  a steward's post (`watch`, `stage:<state>`) switched off or on again on this machine: off, it is
                                 told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
   cost(key)                     what it cost and how that splits: by who worked (its handler, each agent it delegated to), by model
@@ -118,7 +116,7 @@ from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.births import Learn, RoutineRun
 from debussy.card.board import Board as Boards
-from debussy.card.board import Rules, checked_id, post_of, steward_name
+from debussy.card.board import Routine, Rules, checked_id, post_of, steward_name
 from debussy.card.board import Source as IssueSource
 from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
@@ -184,6 +182,7 @@ from debussy.card.views import (
     LinkState,
     NewCard,
     NewRequest,
+    OpenedCard,
     PlacedCard,
     Produced,
     Progress,
@@ -196,9 +195,7 @@ from debussy.card.views import (
     Requested,
     Review,
     Reviewed,
-    Routines,
-    RoutineState,
-    RoutineView,
+    RoutineCards,
     SessionHome,
     Split,
     SplitGroup,
@@ -378,8 +375,6 @@ class Cards:
         cycle_for: Callable[[str], Cycles],
         media: Path,
         clock: Callable[[], str] = now,
-        paused: Callable[[], bool] = lambda: False,
-        quota: Callable[[str], bool] = lambda worst: True,
         wake: Awake = lambda board, state: None,
         jobs: Callable[[], Sequence[Job]] = lambda: (),
         history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
@@ -393,8 +388,7 @@ class Cards:
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
-        its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
-        composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
+        its recaps'); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
         (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
@@ -408,7 +402,6 @@ class Cards:
             folders, pulls or gh.pull, env, copies=copies, where=where, copy_url=copy_url
         )  # where each card works (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
-        self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
         self._artifacts = Artifacts(ledger, media=media)
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `card:<n>` (ADR 0062)
@@ -423,10 +416,7 @@ class Cards:
             wake=wake,
             stalled=self._stalled,
             gaps=self._live_gaps,
-            open=self._open,
             clock=clock,
-            paused=paused,
-            quota=quota,
             media=media,
             worksite=self._worksite,
         )
@@ -2447,12 +2437,19 @@ class Cards:
         self._worksite.sweep(time.time())
         return released
 
-    def routines(self, board: str) -> Routines:
-        """The routines a board declares, each where it is (`RoutineState`), in the board's order: the quota is read, so this is a read
-        of its own, not the console's poll of the cards."""
+    def routined(self, board: str) -> RoutineCards:
+        """What a board's routines read of its cards (ADR 0041), the ledger alone: the places its cards hold or wait for (`taken`: those
+        at work and those in line), and the newest card each routine opened, archived ones too, with whether it still works (`live`:
+        neither archived nor at an end state). Board, which runs the routines, asks it (ADR 0065, D5)."""
         board = checked_id(board)
-        rules, cycles = self._boards.rules(board), self._cycle_for(board)
-        return Routines(board=board, routines=[self._pass.routine(board, r, cycles) for r in rules.routines])
+        turns, live = self._pass.line(board, self._cycle_for(board))
+        with self._lock:
+            last = self._store.last_routines(board)
+        return RoutineCards(
+            board=board,
+            taken=len(turns.active) + len(turns.waiting),
+            last={r: OpenedCard(card=c.id, at=c.created_at, live=c.id in live) for r, c in last.items() if c.id is not None},
+        )
 
     def stewards(self, board: str) -> Stewards:
         """What watches a board (card 56): each steward it declares, the guard's task stewards (`watch`) then each state's stage steward
@@ -2706,15 +2703,6 @@ class Cards:
         return self._boards.relieve(
             board, keeper.name, reason, d.relief_text(board, keeper.name, cards, self._board_names([board])[board]), caller
         )
-
-    def switch(self, board: str, id: str, on: bool, caller: Caller = DIRECTOR) -> RoutineState:
-        """The routine switched on or off on this machine: off, the pass opens none of its cards (the Director may still run it). The
-        board's file is not touched: a change of interval is a decision of design, this is for stopping one for a while."""
-        board = checked_id(board)
-        r = self._declared(self._boards.rules(board), id)
-        with self._lock:
-            self._store.set_off(board, f"routine:{r.id}", None if on else self._clock())
-        return self._pass.routine(board, r, self._cycle_for(board))
 
     def counts(self, caller: Caller = DIRECTOR) -> CardCounts:
         """How many cards not archived each board has, by state, and how many of them await the Director, the caller's (`awaiting`): cheap,
@@ -3483,16 +3471,12 @@ class Cards:
         return c, cycles
 
     @staticmethod
-    def _declared(rules: Rules, id: str) -> RoutineView:
+    def _declared(rules: Rules, id: str) -> Routine:
         """The routine the board declares under `id`, or refused."""
         if (r := next((x for x in rules.routines if x.id == id), None)) is None:
             known = ", ".join(x.id for x in rules.routines) or "aucune"
             raise not_found("ROUTINE", f"le board n'a pas de routine {id!r} : {known}")
         return r
-
-    def _open(self, board: str, r: RoutineView, caller: Caller) -> CardView:
-        """A routine's card, born as any card of its board, of the routine's type, title and brief: what the pass opens."""
-        return self._add(bi.of_routine(board, r, caller), caller)
 
     def _hand(self, c: CardEntry, rules: Rules, cycles: Cycles, caller: Caller) -> None:
         """The handler of a new card born, an agent the card owns, if its board's rules give one, and its first session started on

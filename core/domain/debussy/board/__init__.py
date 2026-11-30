@@ -36,7 +36,9 @@ another brick, an extension):
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal, a session's (never the Director's)
     boards.designate("livraison", "/srv/livraison", caller)    # where its default repository's clone is on this machine
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
-    boards.routined()                            # the boards whose active definition declares routines (ADR 0041): the cards they open by themselves
+    boards.routines("livraison")                 # (`Routines`) its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
+    boards.switch_routine("livraison", "hygiene", False, caller)    # a routine switched off on this machine (the ledger's, never the board's file)
+    boards.sweep()                               # (`Opened`) its pass over the routines: each one due opens its card, through Card (ADR 0065, D5)
     boards.own()                                 # the id of the instance's own board, the one whose file says `self = true`, "" when none does (card 168)
     rules = boards.rules("livraison")            # what is its own, its active definition read once (`Rules`): its name, its icon, its routines
     rules.cards.handler("idea"); rules.cards.stage("review"); rules.cards.watch()    # (`Posts`) what its posts give: a handler,
@@ -64,7 +66,7 @@ another brick, an extension):
                                          hands to Agent for a session's label (card 87)
     wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Card (ADR 0065, D1): it
                                          names no Session (its agents' sessions, their names and what they said are read through Agent)
-    SCHEMA_V1…SCHEMA_V15                its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V16                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (its words that are not its cycle's, pure), definition.py and grammar.py (its file, read
 into a definition and the module Cycle's values), records.py (what the ledger keeps of a
@@ -118,6 +120,7 @@ from debussy.board.store import (
     SCHEMA_V13,
     SCHEMA_V14,
     SCHEMA_V15,
+    SCHEMA_V16,
 )
 from debussy.board.views import (
     CAPACITY_MAX,
@@ -144,12 +147,15 @@ from debussy.board.views import (
     NewIncident,
     NewRecruit,
     NewType,
+    Opened,
     PauseView,
     PresetView,
     QueueShareView,
     Recruit,
     Recruitable,
     Removal,
+    Routines,
+    RoutineState,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -158,7 +164,7 @@ from debussy.board.views import (
     TestStepView,
     WorkflowText,
 )
-from debussy.card import IssueGroupView
+from debussy.card import Cards, IssueGroupView
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Group
 from debussy.kernel.instance import read as read_instance
@@ -180,6 +186,8 @@ def wire(
     settings: Settings,
     assignments: Assignments,
     *,
+    cards: Callable[[], Cards] | None = None,
+    quota: Callable[[str], bool] = lambda worst: True,
     held: Callable[[str], int] = lambda id: 0,
     purge: Callable[[str], Sequence[str]] = lambda id: (),
     served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
@@ -188,12 +196,23 @@ def wire(
 ) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
-    edited. On a ledger created now, the boards already in the folder, at the form of an emitted id, are adopted. `held` and `purge`: what goes with a board that is deleted, its cards, which Board does not name: how many
+    edited. On a ledger created now, the boards already in the folder, at the form of an emitted id, are adopted. `cards`: the Card brick, below (ADR 0065, D1), handed late (it is wired after Board), and `quota`: whether the account's quota is at worst a level (`Accounts.within`), both what a board's routines ask; Debussy's pause is the settings'. `held` and `purge`: what goes with a board that is deleted, its cards, which Board does not name: how many
     there are, and how they go (the composition root's); `served`: what each agent serves on a board, the cards it serves and whether it is at
     work, also Card's; `entered`: how many cards entered a state of a board since an instant, Card's too (a stage steward's relief by the count)."""
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, assignments, None, held=held, purge=purge, served=served, entered=entered)
+        return Boards(
+            ledger,
+            assignments,
+            None,
+            cards=cards,
+            paused=settings.paused,
+            quota=quota,
+            held=held,
+            purge=purge,
+            served=served,
+            entered=entered,
+        )
     return Boards(
         ledger,
         assignments,
@@ -204,6 +223,9 @@ def wire(
         clones_at=settings.runtime / "clones",
         groups=lambda: _groups_of(inst.folder),
         archive=lambda: inst.archive,
+        cards=cards,
+        paused=settings.paused,
+        quota=quota,
         held=held,
         purge=purge,
         served=served,
@@ -235,6 +257,7 @@ __all__ = [
     "SCHEMA_V13",
     "SCHEMA_V14",
     "SCHEMA_V15",
+    "SCHEMA_V16",
     "STEWARD_ROLE",
     "THREADS",
     "ApplyPreset",
@@ -263,12 +286,15 @@ __all__ = [
     "NewIncident",
     "NewRecruit",
     "NewType",
+    "Opened",
     "PauseView",
     "PresetView",
     "QueueShareView",
     "Recruit",
     "Recruitable",
     "Removal",
+    "RoutineState",
+    "Routines",
     "SetCapacity",
     "SetPause",
     "SetQueueShare",

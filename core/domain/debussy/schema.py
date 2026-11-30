@@ -199,6 +199,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V24,  # 109. cards.director: the login of a card's Director, fixed at birth, empty for a shared card (ADR 0102, card 222)
     runners.SCHEMA_V1,  # 110. runners: the places where runs happen, the Hub's own first (shared work, ADR 0106, card 248)
     session.SCHEMA_V24,  # 111. sessions.runner: the runner a session is born at, fixed at its birth, `''` the Hub's; the index counts a runner's sessions (ADR 0106, card 248)
+    board.SCHEMA_V16,  # 112. board_routine_off: the routines a board switched off, Board's since it runs them (ADR 0065, D5); the `routine:` rows of card_off taken over
 )
 
 

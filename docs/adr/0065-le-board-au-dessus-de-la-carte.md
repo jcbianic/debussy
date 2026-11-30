@@ -100,6 +100,14 @@ Board les lit ; ils remonteront avec la passe (tranche 7). Rien ne change à l'e
 demande à ses cartes (`held`, `purge`, `served`, `entered`), jusqu'à ce qu'il les lise lui-même, tranche 7. Le port ne fait que
 rétrécir : chaque verbe en sort quand ce qui l'appelle passe à Board (D5) ou disparaît avec le jugement de la carte (D2).
 
+*Tranche 7, première partie, faite le 2026-11-30 (D5) : les routines.* Board fait tourner ses routines : `Boards.routines`,
+`Boards.switch_routine` et sa passe, `Boards.sweep`, que le moteur appelle après celle de Card (l'étape `routines`). Ce qu'une routine lit
+des cartes de son board est une lecture de Card, `Cards.routined` (les places prises, la dernière carte de chaque routine), et sa
+carte naît par le verbe de Card. L'interrupteur d'une routine est une table de Board (`board_routine_off`), qui reprend les lignes
+`routine:` de `card_off`. Le quota et la pause de Debussy, que seules les routines demandaient, ne sont plus passés à Card. Les
+commandes et les routes n'ont pas changé : elles étaient déjà celles du board. Reste de la tranche 7 : les stewards, puis la file
+(capacité, pauses, démarrage des handlers) et les lectures de la page d'un board.
+
 ## Ce qui reste ouvert
 
 - **La forme d'un dépôt.** Card vérifie aujourd'hui un dépôt selon la forme que le type de carte déclare (un questionnaire, des

@@ -101,7 +101,9 @@ class Debussy:
 
     def sweep(
         self,
-    ) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept | dict[str, LedgerTime]]:
+    ) -> dict[
+        str, session.Swept | int | board.Synced | board.Opened | card.Released | Sampled | QuotaSampled | Swept | dict[str, LedgerTime]
+    ]:
         """The engine's pass over every brick, in order. Idempotent. Each agent brick gives Session, at the wiring, what its sessions are told at each launch
         (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told).
         `lock` says what each step took of the ledger's lock."""
@@ -120,6 +122,7 @@ class Debussy:
             "assignments": step("assignments", self.assignments.report),
             "boards": step("boards", self.boards.sync),
             "cards": step("cards", self.cards.sweep),
+            "routines": step("routines", self.boards.sweep),
             "host": step("host", self.host.sample),
             "queue": step("queue", self.queue.sweep),
             "jobs": step("jobs", lambda: self.queue.report(self._told)),
@@ -299,6 +302,8 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         ledger,
         s,
         assignments,
+        cards=lambda: cards,
+        quota=lambda worst: accounts.within(worst),
         held=lambda id: cards.held(id),
         purge=lambda id: cards.purge(id),
         served=lambda id: cards.served(id),
@@ -328,11 +333,10 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         assignments,
         boards,
         cycle_for=lambda b: boards.cycles(b),
-        quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
         jobs=lambda: card_jobs(line)(),
         history=lambda owners: card_history(line)(owners),
-    )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
+    )  # a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
     journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
     machine = host.wire(ledger, s)
     line = queue.wire(

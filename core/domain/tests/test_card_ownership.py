@@ -311,7 +311,7 @@ def test_an_handler_creates_a_card_arms_and_runs_routines_without_being_held_to_
     assert (
         refusal(lambda: two.cards.create(RoutineRun("auto", "nope"), mine)).kind == Kind.NOT_FOUND
     )  # an unknown routine, not a stranger's card
-    assert refusal(lambda: two.cards.switch("auto", "nope", True, mine)).kind == Kind.NOT_FOUND
+    assert refusal(lambda: two.boards.switch_routine("auto", "nope", True, mine)).kind == Kind.NOT_FOUND
 
 
 def test_an_handler_tells_its_own_card_and_not_another(two):

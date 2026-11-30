@@ -49,8 +49,8 @@ another brick, an extension):
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
     cards.stewards("self")                          # what watches a board: its task stewards and stage stewards, each with its post, its cards told and to tell, the next due (card 56)
     cards.stewards("self")                         # what watches a board: each steward, its cost, its keepers and the cards each keeps, the try n of N (ADR 0046, D6; card 80)
-    cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
-    cards.create(RoutineRun("self", "hygiene"), caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
+    cards.routined("self")                         # what a board's routines read of its cards: the places taken, each routine's newest card (Board runs them, ADR 0065 D5)
+    cards.create(RoutineRun("self", "hygiene"), caller)    # a routine's card opened now
     cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`
     cards.write("12", Measure(tree, report, timings), caller)    # its tree measured, a line of the core's kind `measured` (ADR 0070)
     cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
@@ -172,9 +172,6 @@ from debussy.card.views import (
     Review,
     ReviewComment,
     Reviewed,
-    Routines,
-    RoutineState,
-    RoutineView,
     ServersView,
     ServerView,
     SessionHome,
@@ -207,15 +204,12 @@ def wire(
     boards: Board,
     *,
     cycle_for: Callable[[str], Cycles],
-    quota: Callable[[str], bool] = lambda worst: True,
     wake: Callable[[str, str], Callable[[str, Caller], bool] | None] = lambda board, state: None,
     jobs: Callable[[], Sequence[Job]] = lambda: (),
     history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
 ) -> Cards:
     """The brick on the ledger, its handler an agent of the Agent brick, its boards read through the Board brick, the
-    names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `quota`: whether the account's quota is
-    at worst a level, what a board's routines ask (the composition root hands `Accounts.within`: Card names no Account). Debussy's pause
-    is the settings'. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
+    names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
     none). `cycle_for`: the cycles of a board, what its cards are judged by (the composition root hands `Boards.cycles`: ADR 0065,
     D10). `jobs`: the live jobs of the queue (the composition root hands `card_jobs`: Card names no Queue), each a wait of the card its
     session belongs to. `history`: every job these sessions asked, live or ended (the composition root hands `card_history`), the
@@ -228,8 +222,6 @@ def wire(
         boards,
         cycle_for=cycle_for,
         media=settings.runtime / "media" / "cards",
-        paused=settings.paused,
-        quota=quota,
         wake=wake,
         jobs=jobs,
         history=history,
@@ -322,9 +314,6 @@ __all__ = [
     "ReviewComment",
     "Reviewed",
     "RoutineRun",
-    "RoutineState",
-    "RoutineView",
-    "Routines",
     "ServerView",
     "ServersView",
     "SessionHome",

@@ -21,10 +21,10 @@ from dataclasses import dataclass, field
 
 from debussy.agent import Learning
 from debussy.card import model as d
+from debussy.card.board import Routine, checked_id, checked_state
 from debussy.card.board import Source as IssueSource
-from debussy.card.board import checked_id, checked_state
 from debussy.card.model import CardEntry
-from debussy.card.views import Arm, Ask, Born, CardView, NewCard, NewRequest, RoutineView
+from debussy.card.views import Arm, Ask, Born, CardView, NewCard, NewRequest
 from debussy.git import Issue
 from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.errors import invalid, refused
@@ -122,6 +122,6 @@ def requested(req: NewRequest, board: str, caller: Caller) -> Newborn:
     return Newborn(entry, provisional=True, files=req.files)
 
 
-def of_routine(board: str, r: RoutineView, caller: Caller) -> Newborn:
+def of_routine(board: str, r: Routine, caller: Caller) -> Newborn:
     """A routine's card: born as any card of its board, of the routine's type, title and brief, the routine kept on it."""
     return Newborn(CardEntry(r.title, "", brief=r.brief, board=board, requester=caller, routine=r.id), r.type)

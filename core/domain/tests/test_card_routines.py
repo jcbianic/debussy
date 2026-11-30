@@ -51,11 +51,11 @@ def hyg(world):
 
 
 def opened(w):
-    return w.cards.sweep().opened
+    return w.boards.sweep().opened
 
 
 def state(w, id="architecture"):
-    return next(r for r in w.cards.routines("hyg").routines if r.routine.id == id)
+    return next(r for r in w.boards.routines("hyg").routines if r.routine.id == id)
 
 
 def finish(w, card):
@@ -175,18 +175,18 @@ def test_nothing_opens_while_the_board_is_paused_and_the_routine_goes_on_when_it
 
 
 def test_a_routine_switched_off_opens_nothing_until_it_is_switched_on_again(hyg):
-    s = hyg.cards.switch("hyg", "architecture", False)
+    s = hyg.boards.switch_routine("hyg", "architecture", False)
     assert (s.on, s.held, s.why) == (False, "off", "coupée sur cette machine")
     assert opened(hyg) == [] and state(hyg).on is False
-    assert hyg.cards.switch("hyg", "architecture", False).on is False  # again: nothing changes
-    assert hyg.cards.switch("hyg", "architecture", True).on is True
+    assert hyg.boards.switch_routine("hyg", "architecture", False).on is False  # again: nothing changes
+    assert hyg.boards.switch_routine("hyg", "architecture", True).on is True
     assert len(opened(hyg)) == 1
 
 
 def test_the_switch_is_kept_by_the_ledger_for_each_routine_of_each_board(hyg):
     hyg.define("autre", HYGIENE)
-    hyg.cards.switch("hyg", "architecture", False)
-    other = next(r for r in hyg.cards.routines("autre").routines if r.routine.id == "architecture")
+    hyg.boards.switch_routine("hyg", "architecture", False)
+    other = next(r for r in hyg.boards.routines("autre").routines if r.routine.id == "architecture")
     assert other.on is True
 
 
@@ -194,7 +194,7 @@ def test_the_director_runs_a_routine_now_whatever_holds_it_back_and_is_the_autho
     (first,) = opened(hyg)
     hyg.quota = "bad"
     hyg.paused = True
-    hyg.cards.switch("hyg", "architecture", False)
+    hyg.boards.switch_routine("hyg", "architecture", False)
     card = hyg.cards.create(RoutineRun("hyg", "architecture"))
     assert (card.id, card.routine, card.requester) == (first + 1, "architecture", "director")
     journal = hyg.cards.get(str(card.id)).journal[0]
@@ -212,10 +212,10 @@ def test_running_a_routine_that_is_not_declared_is_refused(hyg):
         hyg.cards.create(RoutineRun("hyg", "nowhere"))
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "ROUTINE")
     with pytest.raises(DomainError) as e:
-        hyg.cards.switch("hyg", "nowhere", False)
+        hyg.boards.switch_routine("hyg", "nowhere", False)
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "ROUTINE")
     with pytest.raises(DomainError) as e:
-        hyg.cards.routines("nowhere")
+        hyg.boards.routines("nowhere")
     assert e.value.kind is Kind.NOT_FOUND
 
 
@@ -250,7 +250,7 @@ def test_two_routines_of_one_board_that_ask_the_last_place_do_not_both_open(hyg)
     hyg.boards.set_capacity("deux", SetCapacity(value=1))
     opened(hyg)
     assert hyg.cards.list(board="deux").total == 1
-    assert {r.routine.id: r.held for r in hyg.cards.routines("deux").routines} == {"architecture": "running", "second": "places"}
+    assert {r.routine.id: r.held for r in hyg.boards.routines("deux").routines} == {"architecture": "running", "second": "places"}
 
 
 def test_a_failing_routine_does_not_stop_the_pass(hyg, monkeypatch):
@@ -258,7 +258,7 @@ def test_a_failing_routine_does_not_stop_the_pass(hyg, monkeypatch):
         raise refused("X", "non")
 
     monkeypatch.setattr(hyg.cards, "_add", refuse)
-    assert hyg.cards.sweep().opened == []
+    assert hyg.boards.sweep().opened == []
 
 
 def test_a_board_that_no_longer_reads_opens_nothing_and_the_others_go_on(hyg):
@@ -268,8 +268,9 @@ def test_a_board_that_no_longer_reads_opens_nothing_and_the_others_go_on(hyg):
     assert hyg.cards.list(board="autre").total == 1
 
 
-def test_the_pass_that_released_the_line_reports_what_it_started_and_what_it_opened(hyg):
-    assert hyg.cards.sweep().model_dump() == {"started": [], "opened": [1]}
+def test_the_boards_pass_reports_what_its_routines_opened_and_cards_pass_what_it_started(hyg):
+    assert hyg.boards.sweep().model_dump() == {"opened": [1]}
+    assert hyg.cards.sweep().model_dump() == {"started": []}
 
 
 def test_a_ledger_from_before_routines_keeps_its_cards_and_they_have_none(tmp_path):
@@ -289,6 +290,9 @@ def test_a_routine_switched_off_before_the_migration_still_is(tmp_path):
         old.db.execute("INSERT INTO card_routine_off (board, routine, since) VALUES ('hyg', 'architecture', '2026-11-01T08:00:00Z')")
     old.db.close()
     ledger = open_ledger(path, migrate=True)
-    assert CardStore(ledger).off("hyg") == {"routine:architecture": "2026-11-01T08:00:00Z"}
+    assert CardStore(ledger).off("hyg") == {}  # the switch is Board's since it runs the routines (ADR 0065, D5): the row left Card's table
+    assert [tuple(r) for r in ledger.db.execute("SELECT board, routine, since FROM board_routine_off")] == [
+        ("hyg", "architecture", "2026-11-01T08:00:00Z")
+    ]
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "card_off" in tables and "card_routine_off" not in tables
