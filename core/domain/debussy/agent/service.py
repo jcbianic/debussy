@@ -260,6 +260,7 @@ class Assignments:
         if agents is not None and agents.is_dir():
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
         self._folder = Folder(agents, home)  # the instance's files, read again only when they change
+        self._harnesses = tuple(sessions.harnesses())  # what Session's harnesses are, read once, at the wiring (`_runs_on`)
         self.templates = Templates(
             agents,
             self._ids,
@@ -987,24 +988,25 @@ class Assignments:
             mine = self._folder.read(id, lambda p, text: identity.parse(id, tomllib.loads(text), str(p)))
         except DomainError, tomllib.TOMLDecodeError:
             mine = None  # a file the grammar refuses: `Folder.write` says so, BAD_AGENT
-        current = (mine.harness if mine else None) or "claude"
+        held = self._runs_on()
+        current = self._on(mine).harness
         target = current
         dropped: list[AgentKey] = []
         if req.harness is not None:
-            target = req.harness or "claude"
-            if target not in identity.HARNESSES:
-                raise invalid("BAD_AGENT", f"harnais parmi {', '.join(identity.HARNESSES)}, pas {target!r}")
+            target = req.harness or held[0].harness
+            if target not in [h.harness for h in held]:
+                raise invalid("BAD_AGENT", f"harnais parmi {', '.join(h.harness for h in held)}, pas {target!r}")
             if target != current:
-                why = next((h.why for h in self._sessions.harnesses() if h.harness == target), "")
+                why = next(h.why for h in self._sessions.harnesses() if h.harness == target)
                 if why:
                     raise refused("HARNESS", why)
-                keys["harness"] = None if target == "claude" else target
+                keys["harness"] = None if target == held[0].harness else target
                 for k in ("model", "effort"):
                     if k not in keys:
                         keys[k] = None
                         if mine is not None and getattr(mine, k):
                             dropped.append(AgentKey(key=k, value=getattr(mine, k)))
-        if target != "claude" and any(keys.get(k) for k in ("model", "effort")):
+        if not next(h.models for h in held if h.harness == target) and any(keys.get(k) for k in ("model", "effort")):
             raise refused("HARNESS", f"{id} tourne sur {target} : son modèle et son effort restent ceux du harnais")
         return keys, dropped
 
@@ -1074,22 +1076,33 @@ class Assignments:
         """Each harness `agent` may be switched to: why it cannot launch, what the switch removes of its file and what that harness does
         not hold of it. The harness it is on drops and loses nothing."""
         mine = agent or Agent("")
-        on = mine.harness or "claude"
+        on = self._on(mine).harness
         return [
             AgentHarness(
                 harness=h.harness,
                 why=h.why,
                 drops=[AgentKey(key=k, value=v) for k in ("model", "effort") if (v := getattr(mine, k))] if h.harness != on else [],
-                unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(mine, h.harness, relief)] if h.harness != on else [],
+                unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(mine, h.unheld, relief)] if h.harness != on else [],
             )
             for h in self._sessions.harnesses()
         ]
 
+    def _runs_on(self) -> Sequence[HarnessView]:
+        """The harnesses Session runs, as their adapters say them, the default first: read once, at the wiring (they are wired for the
+        process's life). What is read of them here is what a harness is, never whether it can launch now (`why`, asked of
+        `Sessions.harnesses` each time)."""
+        return self._harnesses
+
+    def _on(self, agent: Agent | None) -> HarnessView:
+        """The harness `agent` runs on: the one its file names, the default when it names none (ADR 0090, D5)."""
+        held = self._runs_on()
+        named = agent.harness if agent else None
+        return next((h for h in held if h.harness == named), held[0]) if named else held[0]
+
     def _harness_model(self, agent: Agent | None) -> str:
-        """What the harness of `agent` gives its sessions when its file names no model (`Sessions.harnesses`)."""
-        harness = (agent.harness if agent else None) or "claude"
-        held: Sequence[HarnessView] = self._sessions.harnesses()
-        return next((h.model for h in held if h.harness == harness), "")
+        """What the harness of `agent` gives its sessions when its file names no model (`Sessions.harnesses`, asked now)."""
+        on = self._on(agent).harness
+        return next(h.model for h in self._sessions.harnesses() if h.harness == on)
 
     def _connectors_of(self, id: str, mine: Agent | None, error: str, unreadable: str) -> AgentConnectors:
         """The state of `id`'s connectors (`model.connectors`): what Session kept of its runs, the servers `mcp.toml` defines now. A read of
@@ -1098,8 +1111,8 @@ class Assignments:
         names = self._sessions.names({x.session for x in seen})
         defined, _ = self._connectors.read()
         declared = mine.mcp if mine is not None and not error else None
-        harness = (mine.harness if mine is not None and not error else None) or "claude"
-        return AgentConnectors.of(d.connectors(declared, set(defined), unreadable, harness, seen), names)
+        on = self._on(mine if not error else None)
+        return AgentConnectors.of(d.connectors(declared, set(defined), unreadable, on.harness, seen, "connector" in on.unheld), names)
 
     def connector_troubles(self) -> ConnectorTroubles:
         """What is wrong with the connectors of the instance's agents, `model.connectors` applied to each agent it declares (`model.troubles`):
@@ -1110,7 +1123,8 @@ class Assignments:
         for id, (mine, error) in known.declared.items():
             if mine is not None and not error:
                 seen = self._sessions.servers_seen(role=id)
-                states[id] = d.connectors(mine.mcp, set(defined), unreadable, mine.harness or "claude", seen)
+                on = self._on(mine)
+                states[id] = d.connectors(mine.mcp, set(defined), unreadable, on.harness, seen, "connector" in on.unheld)
         found = d.troubles(states, unreadable)
 
         def links(ids: Iterable[str]) -> list[AgentLink]:
@@ -1587,7 +1601,7 @@ class Assignments:
         """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
         ids, keepers = sorted({*self._files(), *played}), self._keepers()
         declared = {id: self._declarations(id, keepers) for id in ids}
-        return _Organisation(declared, self.agent_names(ids), self._personas(), self._connectors.read()[1])
+        return _Organisation(declared, self.agent_names(ids), self._personas(), self._connectors.read()[1], self._runs_on()[0].harness)
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
@@ -1678,7 +1692,10 @@ class Assignments:
         d.checked_role(id)
         if (self._agents.parent / FORMER / f"{id}.toml").is_file():
             raise invalid("BAD_AGENT", f"{FORMER}/{id}.toml ne se lit plus : l'agent s'écrit {AGENTS}/{id}.toml")
-        return self._folder.read(id, _declared_by)
+        mine = self._folder.read(id, _declared_by)
+        if mine is not None and mine.harness and mine.harness not in (known := [h.harness for h in self._runs_on()]):
+            raise invalid("BAD_AGENT", f"{self._agents / f'{id}.toml'}.harness : parmi {', '.join(known)}, pas {mine.harness!r}")
+        return mine
 
     def _keepers(self) -> dict[str, Agent]:
         """The agents of the instance that keep documents (`owns`), each as its file declares it; a file that does not read keeps none
@@ -1886,8 +1903,10 @@ class _Organisation:
         names: Mapping[str, str],
         personas: _Personas | None = None,
         mcp_problem: str = "",
+        harness: str = "",
     ):
         self.declared = declared
+        self.harness = harness  # the one of an agent whose file names none
         self.mcp_problem = mcp_problem  # why `mcp.toml` defines nothing, shown on the agents that name servers
         self.personas = personas or _Personas()
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
@@ -1908,6 +1927,7 @@ class _Organisation:
             self.mcp_problem,
             self.personas.persona.get(id),
             self.personas.cast.get(id, ""),
+            self.harness,
         )
 
 

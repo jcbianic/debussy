@@ -16,8 +16,8 @@ def lines(c):
     return [(x.server, x.state) for x in c.lines]
 
 
-def strict(names, *rows, defined=None, unreadable="", harness="claude"):
-    return d.connectors(tuple(names), set(names if defined is None else defined), unreadable, harness, list(rows))
+def strict(names, *rows, defined=None, unreadable="", harness="claude", unread=False):
+    return d.connectors(tuple(names), set(names if defined is None else defined), unreadable, harness, list(rows), unread)
 
 
 def test_the_latest_run_that_judges_wins():
@@ -75,10 +75,11 @@ def test_without_key_called_or_failed_are_shown_the_rest_counted():
     assert c.to_define == []
 
 
-def test_vibe_reads_nothing():
-    c = strict(["github"], seen("github", verdict="failed"), harness="vibe")
-    assert lines(c) == [("github", "unread")] and c.problems == 0 and c.leaks == []
-    assert d.connectors(None, set(), "", "vibe", [seen("x", given=None, ok=1, verdict="connected")]).lines == []
+def test_a_harness_that_reads_nothing_of_the_connectors_is_judged_on_none():
+    c = strict(["github"], seen("github", verdict="failed"), harness="zed", unread=True)
+    assert lines(c) == [("github", "unread")] and c.problems == 0 and c.leaks == [] and c.unread
+    assert d.connectors(None, set(), "", "zed", [seen("x", given=None, ok=1, verdict="connected")], True).lines == []
+    assert strict(["github"], seen("github", verdict="failed"), harness="zed").problems == 1  # by what it holds, never by its name
 
 
 def test_the_worst_comes_first():

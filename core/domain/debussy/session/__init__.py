@@ -161,7 +161,7 @@ def wire(
     vibe = VibeLocal(settings.logs, work=work, vibe=env.get("DEBUSSY_VIBE", "vibe"), vibe_dir=settings.vibe_dir, roots=roots)
     return Sessions(
         ledger,
-        Harnesses({"claude": claude, "vibe": vibe}),
+        Harnesses([claude, vibe]),  # the first is the harness of a session that names none
         media=settings.runtime / "media" / "sessions",
         roots=roots,
         model=env.get("DEBUSSY_MODEL", "sonnet"),

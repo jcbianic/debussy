@@ -213,12 +213,12 @@ def test_what_a_kept_path_cannot_be_is_refused():
         assert why({"owns": bad}).startswith("agents/lead.toml.owns")
 
 
-def test_a_role_declares_the_harness_it_runs_on_claude_or_vibe():
+def test_a_role_declares_the_harness_it_runs_on_by_its_name():
     assert parse_agent("lead", {"harness": "vibe"}, "x").harness == "vibe"
-    assert parse_agent("lead", {"harness": "claude"}, "x").harness == "claude"
-    assert parse_agent("lead", {}, "x").harness is None  # unwritten: Claude Code
-    assert why({"harness": "gemini"}).startswith("agents/lead.toml.harness : parmi claude, vibe")
-    assert why({"harness": 3}).startswith("agents/lead.toml.harness : parmi claude, vibe")
+    assert parse_agent("lead", {"harness": "zed"}, "x").harness == "zed"  # which ones exist is Session's to say, not the grammar's
+    assert parse_agent("lead", {}, "x").harness is None  # unwritten: the default one
+    assert why({"harness": ""}).startswith("agents/lead.toml.harness : le nom d'un harnais")
+    assert why({"harness": 3}).startswith("agents/lead.toml.harness : le nom d'un harnais")
 
 
 def test_the_harness_makes_no_version_of_an_agent():

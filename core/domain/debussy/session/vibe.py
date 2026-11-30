@@ -34,7 +34,7 @@ import hashlib
 import json
 import os
 import shutil
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +42,7 @@ from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session.local import Supervised, skill_set
 from debussy.session.places import PlaceKey, keyed
-from debussy.session.runner import Events, Launch, LaunchError, Ref, at
+from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits, at
 from debussy.session.stream import Step, Summary
 from debussy.session.trace import RunTrace
 from debussy.session.vibe_stream import parse_vibe
@@ -67,6 +67,15 @@ TOOLS = {
     "Skill": "skill",
     "TodoWrite": "todo",
 }
+
+
+TRAITS = Traits(
+    "vibe",
+    "Mistral Vibe",
+    own_id=True,  # its `sessionId`, in the first event of its stream (D6)
+    models=False,  # its models are its own aliases: the instance's default, a Claude alias, is never given to it
+    unheld=("pattern", "connector", "relief"),  # a profile keeps no deny list, the kit's `mcp` is ignored, no context fill is read (D7)
+)  # `holds_birth`: not measured, held like Claude Code
 
 
 class VibeLocal:
@@ -106,7 +115,7 @@ class VibeLocal:
     # --------------------------------------------------------------- internal
 
     def _run(self, launch: Launch, *, resume: bool, native: str) -> Ref:
-        if why := self.ready("vibe"):
+        if why := self.ready(TRAITS.harness):
             raise LaunchError(why)
         exe = shutil.which(self._vibe)
         assert exe is not None
@@ -116,7 +125,7 @@ class VibeLocal:
         except OSError as e:
             raise LaunchError(str(e)) from e
         pid = self._runs.start(launch, exe=exe, args=args, env=self._env)
-        return Ref(launch.run, pid, launch.session, harness="vibe", native=native)
+        return Ref(launch.run, pid, launch.session, harness=TRAITS.harness, native=native)
 
     def _env(self, work: dict[str, str]) -> dict[str, str]:
         """The work's environment as Vibe gets it: neither the shell's key nor any `VIBE_*` of it, and the instance's folder as its home."""
@@ -130,6 +139,9 @@ class VibeLocal:
         if not self._has_key():
             return "Mistral Vibe n'est pas connecté : sa clé manque."
         return ""
+
+    def traits(self) -> Sequence[Traits]:
+        return (TRAITS,)
 
     def _has_key(self) -> bool:
         return bool(dotenv.read(self._home / ".env", KEY))

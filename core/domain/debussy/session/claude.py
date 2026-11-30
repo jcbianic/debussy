@@ -28,7 +28,7 @@ import functools
 import hashlib
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -36,12 +36,15 @@ from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session.local import Supervised, skill_set
 from debussy.session.places import PlaceKey, keyed
-from debussy.session.runner import Events, Launch, LaunchError, Ref, at
+from debussy.session.runner import Events, Launch, LaunchError, Ref, Traits, at
 from debussy.session.stream import Step, Summary, parse_stream
 from debussy.session.trace import RunTrace
 from debussy.session.views import Kit, McpServer
 
 PLUGIN = "debussy"  # the plugin's name: a skill is `debussy:<name>` for Claude Code
+
+
+TRAITS = Traits("claude", "Claude Code")  # it takes the id Debussy gives a session, and holds all a Kit declares
 
 
 class ClaudeLocal:
@@ -85,6 +88,9 @@ class ClaudeLocal:
         """Always ready: `debussy start` checks Claude Code in its preflight."""
         return ""
 
+    def traits(self) -> Sequence[Traits]:
+        return (TRAITS,)
+
     def observe(self, ref: Ref, steps: int = 0) -> Events:
         alive = self._runs.alive(ref)
         summary, all_steps, trace = read_stream(self._runs.file(ref.run, "jsonl"))
@@ -122,7 +128,7 @@ class ClaudeLocal:
         ]
         self._claude_dir.mkdir(parents=True, exist_ok=True)
         pid = self._runs.start(launch, exe=self._claude, args=args, env=lambda work: {**work, "CLAUDE_CONFIG_DIR": str(self._claude_dir)})
-        return Ref(launch.run, pid, launch.session)
+        return Ref(launch.run, pid, launch.session, harness=TRAITS.harness)
 
     def _words(self, launch: Launch) -> list[str]:
         """What the launch adds to the command line: its kit in Claude Code's words, or, for a row of before the kit, the arguments its

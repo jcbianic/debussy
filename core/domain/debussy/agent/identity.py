@@ -52,7 +52,7 @@ import json
 import re
 import tomllib
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
 from typing import Any
 
@@ -65,7 +65,6 @@ from debussy.session import Kit
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-HARNESSES = ("claude", "vibe")  # the harnesses Session knows (ADR 0090, D1); it refuses any other at a start
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 SERVER = re.compile(
     r"[a-z][a-z0-9-]{0,39}"
@@ -139,7 +138,9 @@ class Agent:
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
     effort: str | None = None
-    harness: str | None = None  # the CLI of agent its sessions run on (`HARNESSES`); None: Claude Code (ADR 0090, D5). Makes no version
+    harness: str | None = (
+        None  # the CLI of agent its sessions run on (one of `Sessions.harnesses`); None: the default one (ADR 0090, D5). Makes no version
+    )
     department: str | None = None
     requires: tuple[tuple[str, ...], ...] | None = (
         None  # where to look for its skills: blocks of sources, ANDed, each ORed. No version, no kit
@@ -367,8 +368,8 @@ def parse(id: str, table: Any, where: str) -> Agent:
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
     harness = table.get("harness")
-    if harness is not None and harness not in HARNESSES:
-        raise bad(".harness", f"parmi {', '.join(HARNESSES)}, pas {harness!r}")
+    if harness is not None and not (isinstance(harness, str) and harness.strip()):
+        raise bad(".harness", f"le nom d'un harnais est attendu, pas {harness!r}")  # which ones exist is Session's to say (`Assignments`)
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
@@ -608,16 +609,14 @@ class Unheld:
     name: str = ""
 
 
-def unheld(agent: Agent, harness: str, relief: bool = False) -> list[Unheld]:
-    """What `agent` declares that its sessions would lose on `harness` (ADR 0090, D7; `vibe.py`: a profile keeps no deny list, the kit's `mcp`
-    is ignored, no context fill is read): the patterns of its `disallowed_tools` (those that name an argument, `(`), its connectors, and the
-    relief at the threshold when its post has one (`relief`). Claude Code holds all. Pure."""
-    if harness == "claude":
-        return []
+def unheld(agent: Agent, kinds: Collection[str], relief: bool = False) -> list[Unheld]:
+    """What `agent` declares that its sessions would lose on a harness that does not hold `kinds` (ADR 0090, D7; what the harness's adapter
+    says, `HarnessView.unheld`): the patterns of its `disallowed_tools` (those that name an argument, `(`), its connectors, and the relief
+    at the threshold when its post has one (`relief`). Pure."""
     return [
-        *(Unheld("pattern", t) for t in agent.disallowed_tools or () if "(" in t),
-        *(Unheld("connector", n) for n in agent.mcp or ()),
-        *([Unheld("relief")] if relief else []),
+        *(Unheld("pattern", t) for t in agent.disallowed_tools or () if "pattern" in kinds and "(" in t),
+        *(Unheld("connector", n) for n in agent.mcp or () if "connector" in kinds),
+        *([Unheld("relief")] if relief and "relief" in kinds else []),
     ]
 
 

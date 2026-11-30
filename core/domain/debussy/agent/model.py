@@ -597,25 +597,28 @@ class Connectors:
     to_define: list[str]
     problems: int
     unreadable: str
+    unread: bool = False  # its harness reads nothing of the connectors: nothing is judged, and it has not the account's either
 
 
 def _line(x: ServerSeen, state: str) -> Connector:
     return Connector(x.server, state, x.status, x.ok, x.ko, x.session, x.n, x.at)
 
 
-def connectors(declared: Sequence[str] | None, defined: set[str], unreadable: str, harness: str, seen: Sequence[ServerSeen]) -> Connectors:
+def connectors(
+    declared: Sequence[str] | None, defined: set[str], unreadable: str, harness: str, seen: Sequence[ServerSeen], unread: bool = False
+) -> Connectors:
     """The state of an agent's connectors. `declared`: its `mcp` key (None: none); `defined`: the servers `mcp.toml` defines now;
     `unreadable`: why it defines none; `seen`: `Sessions.servers_seen` for the agent, by server and by whether its runs were given it.
 
     A run's verdict is `connected` (a call worked, or `init` said so) or `failed` (`init` said `failed` or `needs-auth`, no call worked);
     a failed call alone judges nothing. A server's state is the verdict of the last run that has one, else `unknown`; `undefined` wins
     over the history. An agent with a key counts the runs that were given the server alone, and a leak is a server seen without being
-    given in its last strict run. An agent with no key shows the servers called or failed, and counts the others as idle. Vibe reads
-    nothing: its servers are `unread`, no problem, no leak."""
+    given in its last strict run. An agent with no key shows the servers called or failed, and counts the others as idle. A harness that
+    reads nothing of them (`unread`: it does not hold the kit's connectors) has its servers `unread`, no problem, no leak."""
     names = None if declared is None else list(declared)
-    if harness == "vibe":
+    if unread:
         lines = [Connector(n, "unread") for n in names or ()]
-        return Connectors(names, harness, sorted(lines, key=lambda c: c.server), [], 0, 0, [], [], 0, unreadable if names else "")
+        return Connectors(names, harness, sorted(lines, key=lambda c: c.server), [], 0, 0, [], [], 0, unreadable if names else "", True)
     if names is not None:
         given = {x.server: x for x in seen if x.given}
         lines = []
@@ -701,7 +704,7 @@ def troubles(states: Mapping[str, Connectors], unreadable: str) -> Troubles:
         out["failed"],
         out["undeclared"],
         out["undefined"],
-        [id for id in sorted(states) if states[id].declared is None and states[id].harness != "vibe"],
+        [id for id in sorted(states) if states[id].declared is None and not states[id].unread],
         unreadable if out["undefined"] else "",
     )
 

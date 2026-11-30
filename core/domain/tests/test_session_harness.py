@@ -2,6 +2,8 @@
 its id, so Session keeps the one the harness gives (D6), resumes by it, and counts a run's cost as the run's own (D7). Through `Sessions`,
 on a FakeAgent."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from debussy import session
@@ -9,7 +11,8 @@ from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session import LaunchTerms, Start, Tell
+from debussy.session import FakeAgent, LaunchTerms, Start, Tell
+from debussy.session.runner import Traits
 
 
 def tell(w, name="s", text="go", **start):
@@ -121,3 +124,74 @@ def test_a_session_of_before_the_harness_migrates_to_claude(tmp_path):
     old.db.close()
     ledger = open_ledger(tmp_path / "old.sqlite", migrate=True)
     assert tuple(ledger.db.execute("SELECT harness, native FROM sessions").fetchone()) == ("claude", "")
+
+
+# --------------------------------------------------------------- a harness the brick never heard of
+# The rules above ask a harness's traits, never its name: one that no code names goes through them all.
+
+ZED = Traits("zed", "Zed", own_id=True, models=False, holds_birth=False, unheld=("pattern",))
+
+
+@pytest.fixture
+def zed(tmp_path):
+    agent = FakeAgent(known=[Traits("yak", "Yak"), ZED])
+    sessions = session.Sessions(open_ledger(":memory:"), agent, media=tmp_path, model="m-default")
+    return SimpleNamespace(agent=agent, sessions=sessions)
+
+
+def test_the_harnesses_are_the_runners_with_what_each_is(zed):
+    yak, shown = zed.sessions.harnesses()
+    assert (yak.harness, yak.name, yak.default, yak.models, yak.model, yak.unheld) == ("yak", "Yak", True, True, "m-default", [])
+    assert (shown.harness, shown.name, shown.default, shown.models, shown.model, shown.unheld) == (
+        "zed",
+        "Zed",
+        False,
+        False,
+        "",
+        ["pattern"],
+    )
+
+
+def test_a_session_that_names_no_harness_runs_on_the_runners_first(zed):
+    tell(zed)
+    assert view(zed).harness == "yak"
+
+
+def test_a_start_is_refused_a_harness_the_runner_does_not_run(zed):
+    with pytest.raises(DomainError) as e:
+        tell(zed, harness="claude")
+    assert e.value.code == "HARNESS" and "yak | zed" in e.value.why
+
+
+def test_a_harness_that_gives_its_own_id_resumes_by_it_whatever_its_name(zed):
+    first = tell(zed, harness="zed")
+    zed.agent.native(first.run, "z-1")
+    zed.agent.finish(first.run)
+    zed.sessions.sweep()
+    again(zed)
+    assert zed.agent.launches[-1][1] == "z-1"
+
+
+def test_a_harness_that_takes_our_id_resumes_by_the_sessions(zed):
+    first = tell(zed)
+    zed.agent.finish(first.run)
+    zed.sessions.sweep()
+    again(zed)
+    assert zed.agent.launches[-1][1] == view(zed).id
+
+
+def test_a_harness_that_does_not_hold_the_birth_applies_what_each_resume_is_given(zed):
+    def given(text):
+        kit = session.Kit(agent="lead", instructions=text)
+        zed.sessions._terms = lambda owner, role: LaunchTerms(at=0.7, kit=kit)
+        return kit
+
+    start = Start(cwd="/w", harness="zed", kit=given("un"))
+    first = zed.sessions.tell(Tell(owner="ticket:7", role="lead", name="s", text="go", start=start), DIRECTOR)
+    zed.agent.native(first.run, "z-1")
+    zed.agent.finish(first.run)
+    zed.sessions.sweep()
+    given("deux")
+    again(zed)
+    shown = zed.sessions.get("s")
+    assert [r.applied for r in shown.runs] == [True, True] and (shown.instructions.run, shown.instructions.text) == (2, "deux")

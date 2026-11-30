@@ -337,7 +337,7 @@ class AgentView(View):
     description: str = ""  # its few lines, "" when it writes none
     instructions: str = ""
     brief: str = ""  # what its session is told first, before the data of its birth
-    harness: str = "claude"  # what its sessions run on (ADR 0090, D5); its file saying none is Claude Code
+    harness: str = ""  # what its sessions run on (ADR 0090, D5); its file saying none is the default one (`Sessions.harnesses`)
     model: str = ""
     effort: str = ""
     skills: list[str] = []
@@ -367,8 +367,10 @@ class AgentView(View):
         mcp_problem: str = "",
         persona: Persona | None = None,
         cast: str = "",
+        harness: str = "",
     ) -> AgentView:
-        """The role `id` as the instance declares it (None: not declared there), played by `persona` (the day's, `cast` its word)."""
+        """The role `id` as the instance declares it (None: not declared there), played by `persona` (the day's, `cast` its word);
+        `harness`: the one of an agent whose file names none."""
         r = instance or Agent(id)
         p = persona or Persona()
         return cls(
@@ -383,7 +385,7 @@ class AgentView(View):
             description=r.description or "",
             instructions=(r.instructions or "").strip(),
             brief=(r.brief or "").strip(),
-            harness=r.harness or "claude",
+            harness=r.harness or harness,
             model=r.model or "",
             effort=r.effort or "",
             skills=list(r.skills or ()),
@@ -687,12 +689,13 @@ class ConnectorLine(View):
 
 class AgentConnectors(View):
     """The state of an agent's connectors: the servers it names (`declared`, None for none: its sessions get the account's) and its
-    `harness`; `lines`, worst first; `leaks`, the servers its last strict run saw without being given them; `seen` servers and how many were
+    `harness`, which may read nothing of them (`unread`); `lines`, worst first; `leaks`, the servers its last strict run saw without being given them; `seen` servers and how many were
     `idle` (no key); `suggested`, the servers called, which a key `mcp` could name, and those of them that `to_define` in `mcp.toml`;
     `problems`, the failed, undefined and leaked; `unreadable`, why `mcp.toml` defines nothing."""
 
     declared: list[str] | None = None
-    harness: str = "claude"
+    harness: str = ""
+    unread: bool = False  # its harness reads nothing of the connectors
     lines: list[ConnectorLine] = []
     leaks: list[ConnectorLine] = []
     seen: int = 0
@@ -738,7 +741,9 @@ class AgentEdit(BaseModel):
     """What the Director changes of an agent, in one request (`Assignments.edit`): a field left out is not touched (read by
     `model_fields_set`), an empty one is « the default » and removes its key from the file."""
 
-    harness: str | None = None  # `claude` or "" (Claude Code, which removes the key) or `vibe`; asking the one in place writes nothing
+    harness: str | None = (
+        None  # one of `Sessions.harnesses`; the default one, or "", removes the key; asking the one in place writes nothing
+    )
     model: str | None = None
     effort: str | None = None
     title: str | None = None  # what it is shown by under its persona, and what it does: "" removes the key
@@ -788,7 +793,7 @@ class AgentSettings(View):
     @classmethod
     def of(cls, agent: Agent | None, harness_model: str) -> AgentSettings:
         """The settings of `agent` (None: no file, its defaults), `harness_model` being what its harness gives when the file names no model
-        (`Session.harnesses`: the instance's for Claude Code, "" for Vibe). Pure."""
+        (`Session.harnesses`: the instance's, or "" for a harness with models of its own). Pure."""
         r = agent or Agent("")
         return cls(
             model=r.model or harness_model,

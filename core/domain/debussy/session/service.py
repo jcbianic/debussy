@@ -82,7 +82,7 @@ from debussy.session.model import (
     may_set_ceilings,
 )
 from debussy.session.places import LOCAL, PlaceKey, is_key, keyed, located
-from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
+from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref, Traits
 from debussy.session.store import SORTS, SessionStore
 from debussy.session.views import (
     Archived,
@@ -374,7 +374,7 @@ class Sessions:
             served = self._store.served(r.id for r in runs)
             messages = self._store.messages(x.entry.id)
             named = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
-            shown = d.in_force(runs, x.entry.harness)
+            shown = d.in_force(runs, self._traits(x.entry.harness).holds_birth)
             given = shown[-1] if shown else d.NOT_KEPT
             persona, text = self._store.instructions(given.digest)
         names = self._read(named)
@@ -623,8 +623,24 @@ class Sessions:
         )
 
     def harnesses(self) -> Sequence[HarnessView]:
-        """The harnesses a session may run on, each with the model it gets when none is named (the instance's for `claude`, none otherwise) and why it cannot launch, if it cannot."""
-        return [HarnessView(harness=h, model=self._model if h == "claude" else "", why=self._runner.ready(h)) for h in d.HARNESSES]
+        """The harnesses a session may run on, as the runner says them (`Traits`), the default first: each with the model its sessions get
+        when none is named (the instance's, where the harness takes Debussy's models), and why it cannot launch, if it cannot."""
+        return [
+            HarnessView(
+                harness=t.harness,
+                name=t.name,
+                default=i == 0,
+                models=t.models,
+                model=self._model if t.models else "",
+                unheld=list(t.unheld),
+                why=self._runner.ready(t.harness),
+            )
+            for i, t in enumerate(self._runner.traits())
+        ]
+
+    def _traits(self, harness: str) -> Traits:
+        """What the harness of a session is; one no adapter runs any more (a row of a harness since removed) is read with every default."""
+        return next((t for t in self._runner.traits() if t.harness == harness), Traits(harness, harness))
 
     def capacity(self, runner: str = HUB) -> Capacity:
         """The runs going at this runner (the Hub's by default), the most that may, the messages that wait for a place there, and the
@@ -780,7 +796,7 @@ class Sessions:
         at = self._clock()
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
-        harness = d.checked_harness(start.harness) if s is None and start is not None else ""
+        harness = d.checked_harness(start.harness, [t.harness for t in self._runner.traits()]) if s is None and start is not None else ""
         runner = start.runner if s is None and start is not None else ""
         if runner and self._runners is None:
             raise not_found("RUNNER", f"atelier {runner!r} inconnu")
@@ -967,7 +983,8 @@ class Sessions:
         if cwd != s.cwd:  # a row of before the keys: its key is written at its first launch, so that it stays no longer mixed
             self._store.save_session(replace(s, cwd=cwd))
         launched = any(r.pid is not None for r in runs)  # a run that failed to launch never reached its harness: this is a birth
-        resume = d.resumes(s.harness, s.native, launched)
+        own_id = self._traits(s.harness).own_id
+        resume = d.resumes(own_id, s.native, launched)
         given = kit.prompt() if kit is not None else "" if not s.launch_args else None  # None: launched by `args`, not kept
         token = secrets.token_urlsafe(32)  # the run's own, given to its work through the launch; the ledger keeps its hash
         run = replace(
@@ -1001,7 +1018,7 @@ class Sessions:
                 args=() if kit is not None else s.launch_args,
             ),
             resume=resume,
-            resume_as=s.native or s.id if s.harness != "claude" else s.id,
+            resume_as=s.native or s.id if own_id else s.id,
         )
 
     def _launch(self, x: _Launching) -> bool:

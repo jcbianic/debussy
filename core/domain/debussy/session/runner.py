@@ -10,13 +10,16 @@ The port is `AgentRunner`, four verbs and one question; one adapter per harness,
   kill(ref)          SIGTERM the run's process group
   ready(harness)     why the harness cannot launch, in one line for the Director, or "" when it can: the rule a launch is refused
                      by (`LaunchError(why)` says the same words), so the guard and the reason shown are one
+  traits()           the harnesses it runs, each with what it is (`Traits`), the one a session that names none runs on first
 
-What crosses the seam is a `Launch`, whose `kit` is in the words of no harness: each adapter translates it.
+What crosses the seam is a `Launch`, whose `kit` is in the words of no harness: each adapter translates it. What a harness is that the
+brick's rules depend on crosses it too, as `Traits`: a rule asks a trait, never a harness's name, so a new harness is a new adapter
+and nothing else (`test_a_harness_is_named_by_its_adapters_alone`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -26,6 +29,22 @@ from debussy.session.places import PlaceKey, Roots, located, well_formed
 from debussy.session.stream import Step, Summary
 from debussy.session.trace import RunTrace
 from debussy.session.views import Kit
+
+
+@dataclass(frozen=True)
+class Traits:
+    """What a harness is, said once by its adapter. `harness`: its key, the word an agent's file and the ledger keep; `name`: what a
+    person calls its CLI. `own_id`: it gives a session an id of its own, which a resume goes by (ADR 0090, D6). `models`: its models and
+    efforts are the ones Debussy names (the instance's default model, those an agent's settings offer). `holds_birth`: a resume keeps
+    the system prompt of the session's birth. `unheld`: what a Kit declares that it does not hold (D7), among `pattern` (a denied tool
+    with an argument), `connector` (the MCP servers, which it reads nothing of either) and `relief` (it reads no context fill)."""
+
+    harness: str
+    name: str
+    own_id: bool = False
+    models: bool = True
+    holds_birth: bool = True
+    unheld: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -40,7 +59,7 @@ class Launch:
     cwd: PlaceKey  # a key of place (`runtime:work/224`, `local:srv/x`, `""`), never a path: the adapter resolves it with its roots
     model: str
     effort: str = ""
-    harness: str = "claude"  # the harness the session runs on, fixed at its birth: which adapter takes the run (`Harnesses`)
+    harness: str = ""  # the harness the session runs on, fixed at its birth: which adapter takes the run (`Harnesses`)
     kit: Kit | None = None  # what the session is given to run on, in no harness's words (ADR 0090): the adapter translates it
     runner: str = ""  # the runner the session works at (ADR 0106), fixed at its birth: `''` this machine, the Hub's
     token: str = ""  # the run's own token, born at the launch and given to the work (`DEBUSSY_TOKEN`); the ledger keeps its hash only
@@ -73,7 +92,7 @@ class Ref:
     pid: int | None = None
     session: str = ""
     transcript: PlaceKey | None = None  # a key of place: the adapter that finds it keys it, the one that reads it locates it
-    harness: str = "claude"
+    harness: str = ""  # the harness of its session: which adapter reads and stops it (`Harnesses`)
     native: str = ""  # the id the harness gave the session, when the ledger knows it: where a harness that chooses its own id keeps it
     runner: str = ""  # the runner the session works at (ADR 0106): `''` this machine, the Hub's
 
@@ -111,3 +130,4 @@ class AgentRunner(Protocol):
     def observe(self, ref: Ref, steps: int = 0) -> Events: ...
     def kill(self, ref: Ref) -> None: ...
     def ready(self, harness: str) -> str: ...
+    def traits(self) -> Sequence[Traits]: ...
