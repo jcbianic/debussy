@@ -1,31 +1,27 @@
-// The page Library (ADR 0077, ADR 0088): the instance's catalogue of skills and of avatars, and its sources, read when the page is shown (the brick reads git: never polled)
-// and again after each act. The sources' usage (« Utilisés »: it reads the sessions' streams) is read on demand, `readUsage`, by the tab that
-// shows it, and again after each act once it has been. A refusal of the brick stays in `failure`.
-import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
+// The Library's views as a page draws them (ADR 0077, ADR 0088): the lists are the layout's (the layout reads them, once on each arrival on a view of
+// the Library) and taken here under their names, so a page reads nothing when it is shown; each act that went through tells `onChange`, which reads them again.
+// The sources' usage (« Utilisés »: it reads the sessions' streams) is read on demand, `readUsage`, by the view that shows it, and again after each act once it has been.
+// A refusal of the brick stays in `failure`.
+import { LIBRARY_KEYS, type AgentPreview, type AvatarView, type TemplateView } from "../utils/library";
 import type { AgentListing, PersonaView } from "../utils/assignments";
 import type { LibrarySkill, SkillDetail, SkillSource } from "../utils/agentSkills";
 
-export function useLibrary() {
+export function useLibrary(onChange: () => Promise<unknown>) {
   const api = useAssignmentsApi();
   const { busy, failure, run } = useAct();
-  const catalogue = useAsyncData<LibrarySkill[]>("skills-catalogue", () => api.catalogue(""), { server: false, lazy: true });
-  const sources = useAsyncData<SkillSource[]>("skills-sources", () => api.sources(), { server: false, lazy: true });
-
-  // The names of the agents the skills are installed on: read once, apart (a list that fails to read leaves their ids, not an empty page).
-  const agents = useAsyncData<AgentListing>("skills-agents", () => api.agents(), { server: false, lazy: true });
+  const catalogue = useNuxtData<LibrarySkill[]>(LIBRARY_KEYS.catalogue).data;
+  const sources = useNuxtData<SkillSource[]>(LIBRARY_KEYS.sources).data;
+  const agents = useNuxtData<AgentListing>(LIBRARY_KEYS.agents).data;   // the names of the agents the skills are installed on
+  const avatars = useNuxtData<AvatarView[]>(LIBRARY_KEYS.avatars).data;
+  const personas = useNuxtData<PersonaView[]>(LIBRARY_KEYS.personas).data;
+  const templates = useNuxtData<TemplateView[]>(LIBRARY_KEYS.templates).data;
 
   const usage = useAsyncData<SkillSource[]>("skills-usage", () => api.sourcesUsage(), { server: false, lazy: true, immediate: false });
   let asked = false;
   const reading = computed(() => usage.status.value === "pending");
   const readUsage = async () => { asked = true; await usage.refresh(); };
 
-  const avatars = useAsyncData<AvatarView[]>("library-avatars", () => api.avatars(), { server: false, lazy: true });
-
-  const personas = useAsyncData<PersonaView[]>("library-personas", () => api.offeredPersonas(), { server: false, lazy: true });
-
-  const templates = useAsyncData<TemplateView[]>("library-templates", () => api.templates(), { server: false, lazy: true });
-
-  const again = () => Promise.all([catalogue.refresh(), sources.refresh(), avatars.refresh(), personas.refresh(), templates.refresh(), ...(asked ? [usage.refresh()] : [])]);
+  const again = () => Promise.all([onChange(), ...(asked ? [usage.refresh()] : [])]);
   /** Returns true when the act went through. */
   async function act(fn: () => Promise<unknown>): Promise<boolean> {
     if (!(await run(fn))) return false;
@@ -49,7 +45,7 @@ export function useLibrary() {
   }
 
   return {
-    catalogue: catalogue.data, sources: sources.data, agents: agents.data, usage: usage.data, reading, readUsage, avatars: avatars.data, personas: personas.data, templates: templates.data, preview,
+    catalogue, sources, agents, usage: usage.data, reading, readUsage, avatars, personas, templates, preview,
     /** The agent the last pull made, by its id (the screen offers to cast a persona on it; nothing is cast): empty until a pull went through. */
     pulledAgent,
     pullAgent: (word: string, source: string, version: string, pins: Record<string, string> = {}) =>

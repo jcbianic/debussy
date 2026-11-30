@@ -1,83 +1,49 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentsOffered, avatarImage, avatarsOffered, avatarUpdates, libraryKind, libraryKindQuery, libraryKinds, libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
-import type { LibrarySkill, SkillSource } from "./agentSkills.ts";
+import { agentsOffered, updateMatch, avatarMatch, personaMatch, templateMatch, avatarImage, avatarLabel, avatarsTally, personasTally, templatesTally, updatesTally, upgradeNames, avatarsOffered, avatarUpdates, libraryRedirect, personaFace, personaUpdates, personasOffered, screenBlocked, screenPins, sourceKinds, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
+import type { SkillSource } from "./agentSkills.ts";
 import type { PersonaView } from "./assignments.ts";
-import type { LibraryKindLink } from "../../../../app/utils/libraryKinds.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const persona = (more: Partial<PersonaView>) => ({ word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", personality: "", agent: "", agent_name: "", state: "pulled", source: "acme/s", version: "aaaaaaa", update: "", ...more }) as PersonaView;
 const source = (more: Partial<SkillSource>) => ({ source: "acme/skills", commit: "abc1234", offers: {}, problem: "", ...more }) as SkillSource;
 
-test("a source is trimmed, and said in a line with what it offers by kind, none at zero, or its problem", () => {
+test("a source is trimmed", () => {
   assert.equal(toSourceRequest("  acme/skills \n"), "acme/skills");
-  assert.equal(sourceLine(source({ offers: { skill: 12, avatar: 2, agent: 1, persona: 3 } }), FR_TONGUE), "acme/skills · @abc1234 · 2 avatars · 1 agent · 3 personas");
-  assert.equal(sourceLine(source({ offers: { avatar: 2 } }), FR_TONGUE), "acme/skills · @abc1234 · 2 avatars");
-  assert.equal(sourceLine(source({}), FR_TONGUE), "acme/skills · @abc1234");
-  assert.equal(sourceLine(source({ commit: "", problem: "un dossier" }), FR_TONGUE), "acme/skills · un dossier");
 });
 
-test("a source writes each kind beyond skills by the message its page declares, and none a page does not declare: no raw word", () => {
+test("the columns of the sources are the kinds beyond skills that one of them offers, each headed by its plural noun, none offered at zero", () => {
+  const some = [source({ offers: { skill: 12, avatar: 2, agent: 1 } }), source({ source: "./mine", offers: { skill: 0, avatar: 0, persona: 3 } })];
+  assert.deepEqual(sourceKinds(some, FR_TONGUE), [{ kind: "avatar", label: "avatars" }, { kind: "agent", label: "agents" }, { kind: "persona", label: "personas" }]);
+  assert.deepEqual(sourceKinds([source({})], FR_TONGUE), []);
+});
+
+test("a kind of another layer is headed by the message its page declares, and one no page declares has no column: no raw word", () => {
   const units = { ticket: (n: number) => `${n} ticket${n > 1 ? "s" : ""}`, palette: (n: number) => `${n} palette${n > 1 ? "s" : ""}` };
-  const line = sourceLine(source({ offers: { skill: 4, ticket: 1, palette: 2, lot: 3 } }), FR_TONGUE, units);
-  assert.equal(line, "acme/skills · @abc1234 · 1 ticket · 2 palettes");
-  assert.doesNotMatch(line, /lot/);
-  assert.equal(sourceLine(source({ offers: { ticket: 1, lot: 3 } }), FR_TONGUE), "acme/skills · @abc1234");   // no page declares them
+  const columns = sourceKinds([source({ offers: { skill: 4, ticket: 1, palette: 2, lot: 3 } })], FR_TONGUE, units);
+  assert.deepEqual(columns, [{ kind: "ticket", label: "tickets" }, { kind: "palette", label: "palettes" }]);
+  assert.deepEqual(sourceKinds([source({ offers: { ticket: 1, lot: 3 } })], FR_TONGUE), []);
 });
 
-test("the page's tabs are read from the URL, written into it, and counted", () => {
-  assert.equal(libraryTab({}), "catalogue");
-  assert.equal(libraryTab({ tab: "updates" }), "updates");
-  assert.equal(libraryTab({ tab: "sources" }), "sources");
-  assert.equal(libraryTab({ tab: "libraries" }), "catalogue");   // the old word is the redirect's, not the page's
-  assert.equal(libraryTab({ tab: "odd" }), "catalogue");
-  assert.deepEqual(libraryTabQuery("catalogue"), {});
-  assert.deepEqual(libraryTabQuery("sources"), { tab: "sources" });
-  const skill = (state: LibrarySkill["state"], update = "") => ({ state, update }) as LibrarySkill;
+test("the avatars pulled whose source holds another image are the updates' own", () => {
   const portrait = (name: string, update = "") => ({ name, source: "acme/s", state: "pulled", version: "aaaaaaa", update }) as AvatarView;
-  const tabs = libraryTabs([skill("pulled", "x"), skill("library")], [source({})], [portrait("a.png", "bbbbbbb"), portrait("b.png")], [persona({ update: "ccccccc" })], FR_TONGUE);
-  assert.deepEqual(tabs.map((t) => [t.id, t.label]), [["catalogue", "Catalogue (2)"], ["sources", "Sources (1)"], ["updates", "Mises à jour (3)"]]);   // a skill, an avatar and a persona moved upstream
   assert.deepEqual(avatarUpdates([portrait("a.png", "bbbbbbb"), portrait("b.png")]).map((a) => a.name), ["a.png"]);
 });
 
-test("the old addresses of the page Skills lead to the new ones, the tab « libraries » becoming « sources »", () => {
-  assert.deepEqual(libraryRedirect({}, {}, ""), { path: "/library", query: {}, hash: "" });
-  assert.deepEqual(libraryRedirect({}, { tab: "libraries" }, ""), { path: "/library", query: { tab: "sources" }, hash: "" });
-  assert.deepEqual(libraryRedirect({}, { tab: "updates", x: "1" }, "#h"), { path: "/library", query: { tab: "updates", x: "1" }, hash: "#h" });
-  assert.deepEqual(libraryRedirect({ name: "a b" }, {}, ""), { path: "/library/skills/a%20b", query: {}, hash: "" });
+test("every old address of the Library leads to its view, the rest of the query and the hash kept", () => {
+  assert.deepEqual(libraryRedirect({}, {}, ""), { path: "/library/skills", query: {}, hash: "" });
+  assert.deepEqual(libraryRedirect({}, { kind: "avatars" }, ""), { path: "/library/avatars", query: {}, hash: "" });
+  assert.deepEqual(libraryRedirect({}, { kind: "agents", q: "x" }, "#h"), { path: "/library/agents", query: { q: "x" }, hash: "#h" });
+  assert.deepEqual(libraryRedirect({}, { kind: "personas", source: "a/b", x: "1" }, ""), { path: "/library/personas", query: { source: "a/b", x: "1" }, hash: "" });
+  assert.deepEqual(libraryRedirect({}, { kind: "odd" }, ""), { path: "/library/skills", query: {}, hash: "" });
+  assert.deepEqual(libraryRedirect({}, { tab: "sources" }, ""), { path: "/library/sources", query: {}, hash: "" });
+  assert.deepEqual(libraryRedirect({}, { tab: "updates", x: "1" }, "#h"), { path: "/library/updates", query: { x: "1" }, hash: "#h" });
+  assert.deepEqual(libraryRedirect({}, { tab: "libraries" }, ""), { path: "/library/sources", query: {}, hash: "" });   // the old word of /skills
+  assert.deepEqual(libraryRedirect({ name: "a b" }, { x: "1" }, ""), { path: "/library/skills/a%20b", query: { x: "1" }, hash: "" });
 });
 
 const avatar = (more: Partial<AvatarView>) => ({ name: "bach.png", source: "acme/s", state: "offered", version: "", update: "", ...more }) as AvatarView;
-
-test("the kind of the catalogue is read from the URL, skills by default, and written into it", () => {
-  assert.equal(libraryKind({}), "skills");
-  assert.equal(libraryKind({ kind: "avatars" }), "avatars");
-  assert.equal(libraryKind({ kind: "odd" }), "skills");
-  assert.deepEqual(libraryKindQuery("skills"), {});
-  assert.deepEqual(libraryKindQuery("avatars"), { kind: "avatars" });
-  const skill = (state: LibrarySkill["state"]) => ({ state }) as LibrarySkill;
-  assert.equal(libraryKind({ kind: "agents" }), "agents");
-  assert.deepEqual(libraryKindQuery("agents"), { kind: "agents" });
-  const template = (source: string) => ({ source }) as TemplateView;
-  assert.deepEqual(libraryKinds([skill("pulled"), skill("library")], [avatar({})], [template("a/b"), template("")], [persona({}), persona({ word: "clara" })], [], [], FR_TONGUE).map((k) => [k.id, k.label]), [["skills", "Skills (2)"], ["avatars", "Avatars (1)"], ["agents", "Agents (1)"], ["personas", "Personas (2)"]]);
-  assert.equal(libraryKind({ kind: "personas" }), "personas");
-  assert.deepEqual(libraryKindQuery("personas"), { kind: "personas" });
-});
-
-test("each kind a page declares is an option of the selector, after the three, counted from what the sources offer, its id the page's address", () => {
-  const links: LibraryKindLink[] = [
-    { to: "/library/tickets", label: "Tickets", kinds: { ticket: (n: number) => `${n} ticket` } },
-    { to: "/library/skins", label: "Skins", kinds: { palette: (n: number) => `${n} palette`, style: (n: number) => `${n} style` } },
-  ];
-  const sources = [source({ offers: { ticket: 1, style: 1 } }), source({ source: "acme/more", offers: { ticket: 2, palette: 1, style: 1 } })];
-  const options = libraryKinds([], [], [], [], links, sources, FR_TONGUE);
-  assert.deepEqual(options, [
-    { id: "skills", label: "Skills (0)" }, { id: "avatars", label: "Avatars (0)" }, { id: "agents", label: "Agents (0)" }, { id: "personas", label: "Personas (0)" },
-    { id: "/library/tickets", label: "Tickets (3)" }, { id: "/library/skins", label: "Skins (3)" },   // its palettes and its styles
-  ]);
-  assert.equal(libraryKinds([], [], [], [], [{ to: "/library/x", label: "X", kinds: {} }], sources, FR_TONGUE).at(-1)!.label, "X (0)");
-});
 
 test("an avatar's image is the instance's once pulled, the source's while offered; the box lists what the plugged source offers", () => {
   assert.equal(avatarImage(avatar({ state: "pulled" })), "/api/avatars/bach.png");
@@ -119,4 +85,69 @@ test("a persona's face is its avatar, the instance's once it has it, the source'
   const all = [persona({ word: "a", state: "offered" }), persona({ word: "b", state: "offered", source: "other/s" }), persona({ word: "c" })];
   assert.deepEqual(personasOffered(all, "acme/s").map((p) => p.word), ["a"]);
   assert.deepEqual(personaUpdates([persona({ update: "x" }), persona({}), persona({ state: "offered", update: "y" })]).length, 1);
+});
+
+test("each view tallies what it holds by source: the agents are the sources' templates alone, the updates what moved", () => {
+  const t = (id: string, source: string) => ({ id, source }) as TemplateView;
+  assert.deepEqual(avatarsTally([{ source: "a" }, { source: "a" }, { source: "b" }] as AvatarView[]), { a: 2, b: 1 });
+  assert.deepEqual(templatesTally([t("hr", ""), t("ravel", "a"), t("bach", "a")]), { a: 2 });
+  assert.deepEqual(personasTally([{ source: "a" }] as PersonaView[]), { a: 1 });
+  assert.deepEqual(updatesTally([{ name: "s", source: "a" }], [{ name: "f.png", source: "b" }], [{ name: "P", source: "a" }]), { a: 2, b: 1 });
+});
+
+test("an avatar, a template and a persona show under the source chosen alone, and the tally of each view says as many", () => {
+  const avatars = [{ name: "a.png", source: "x/s" }, { name: "b.png", source: "y/t" }] as AvatarView[];
+  const templates = [{ id: "hr", state: "to_pull", source: "x/s" }, { id: "ravel", state: "to_pull", source: "y/t" }, { id: "own", state: "to_pull", source: "" }] as TemplateView[];
+  const personas = [{ word: "farrenc", source: "x/s" }, { word: "own", source: "" }] as PersonaView[];
+  for (const source of ["x/s", "y/t", "z/u"]) {
+    assert.equal(avatarsTally(avatars)[source] ?? 0, avatars.filter((a) => avatarMatch(a, { source })).length);
+    assert.equal(templatesTally(templates)[source] ?? 0, agentsOffered(templates.filter((t) => templateMatch(t, { source }))).length);
+    assert.equal(personasTally(personas)[source] ?? 0, personas.filter((p) => personaMatch(p, { source })).length);
+  }
+});
+
+test("an avatar, a template and a persona answer a term in their own fields, and the tally of each view says as many", () => {
+  const avatars = [{ name: "farrenc-portrait.png", collection: "portraits", source: "x/s" }, { name: "b.png", collection: "", source: "y/t" }] as AvatarView[];
+  const templates = [{ id: "hr", agent: "Ressources", state: "to_pull", source: "x/s" }, { id: "ravel", agent: "", state: "to_pull", source: "y/t" }, { id: "own", agent: "", state: "to_pull", source: "" }] as TemplateView[];
+  const personas = [persona({ word: "farrenc", name: "Farrenc", personality: "intraitable sur la justesse", source: "x/s" }), persona({ word: "bach", name: "Bach", personality: "", source: "y/t" })];
+  assert.deepEqual(personasTally(personas, "JUSTESSE"), { "x/s": 1 });
+  assert.equal(personaMatch(personas[0]!, { source: "", q: "farrenc" }), true, "its word");
+  assert.equal(personaMatch(personas[1]!, { source: "", q: "justesse" }), false);
+  assert.deepEqual(avatarsTally(avatars, "portraits"), { "x/s": 1 }, "its collection");
+  assert.deepEqual(avatarsTally(avatars, "B.PNG"), { "y/t": 1 });
+  assert.deepEqual(templatesTally(templates, "ressources"), { "x/s": 1 }, "its agent's name");
+  assert.deepEqual(templatesTally(templates, "own"), {}, "the package's templates are not the Library's, a term does not bring them in");
+  for (const q of ["", "justesse", "portraits", "ravel", "zzz"]) for (const source of ["x/s", "y/t", "z/u"]) {
+    const filter = { source, q };
+    assert.equal(avatarsTally(avatars, q)[source] ?? 0, avatars.filter((a) => avatarMatch(a, filter)).length);
+    assert.equal(templatesTally(templates, q)[source] ?? 0, agentsOffered(templates.filter((t) => templateMatch(t, filter))).length);
+    assert.equal(personasTally(personas, q)[source] ?? 0, personas.filter((p) => personaMatch(p, filter)).length);
+  }
+});
+
+test("an element with an update shows under the source chosen and the term in its name, as the tally says", () => {
+  const items = [{ name: "tdd", source: "a" }, { name: "Farrenc", source: "b" }];
+  for (const q of ["", "farrenc", "zzz"]) for (const source of ["a", "b"])
+    assert.equal(updatesTally(items, [], [], q)[source] ?? 0, items.filter((i) => updateMatch(i, { source, q })).length);
+});
+
+test("the updates answer a term by the name of the element", () => {
+  const tally = (q: string) => updatesTally([{ name: "tdd", source: "a" }], [{ name: "farrenc.png", source: "b" }], [{ name: "Farrenc", source: "a" }], q);
+  assert.deepEqual(tally("farrenc"), { a: 1, b: 1 });
+  assert.deepEqual(tally("tdd"), { a: 1 });
+  assert.deepEqual(tally("zzz"), {});
+});
+
+test("an avatar is read by its name alone: without its folder nor its extension", () => {
+  assert.equal(avatarLabel("bach.png"), "bach");
+  assert.equal(avatarLabel("composers/chopin.png"), "chopin");
+  assert.equal(avatarLabel("robot.v2.jpg"), "robot.v2");
+  assert.equal(avatarLabel("noext"), "noext");
+});
+
+test("« update all » sends none when nothing narrows the views (the server takes none for all), the names shown when they are narrowed", () => {
+  const shown = [{ name: "tdd" }, { name: "review" }];
+  assert.deepEqual(upgradeNames(shown, false), []);
+  assert.deepEqual(upgradeNames(shown, true), ["tdd", "review"]);
+  assert.deepEqual(upgradeNames([], true), [], "nothing shown: nothing to send");
 });

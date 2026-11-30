@@ -170,6 +170,22 @@
     },
     "skip": "Skip to content",
     "observabilityTab": "Observability · {tab}",
+    "library": {
+      "views": "Views of the Library",
+      "find": "Find in the Library",
+      "source": "Source",
+      "allSources": "All sources",
+      "sourceOption": "{source} ({n})",
+      "filterBy": "Filter by {source}",
+      "filter": "Filter",
+      "search": "Search everywhere",
+      "clear": "Clear the search",
+      "found": "{n} item matches | {n} items match",
+      "nothing": "Nothing matches",
+      "emptyIn": "Nothing matches in {view}.",
+      "elsewhere": "It matches in other views:",
+      "allSourcesN": "All sources ({n})"
+    },
     "observability": {
       "title": "Observability",
       "empty": "Nothing to observe yet.",

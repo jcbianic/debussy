@@ -2,5 +2,5 @@
 // today), and its shortcut (g k). Lit on a skill's page too (`/library/skills/<name>`).
 export function useLibraryNav(): ComputedRef<NavItem> {
   const { t } = useI18n();
-  return computed(() => ({ id: "library", to: "/library", match: "/library", label: t("agent.libraryPage.title"), icon: "i-lucide-library", keys: ["g k"] }));
+  return computed(() => ({ id: "library", to: "/library/skills", match: "/library", label: t("agent.libraryPage.title"), icon: "i-lucide-library", keys: ["g k"] }));
 }

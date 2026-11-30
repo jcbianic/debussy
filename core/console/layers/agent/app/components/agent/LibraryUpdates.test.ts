@@ -15,13 +15,28 @@ const avatars = [
   { name: "liszt.jpg", source: "acme/s", state: "pulled", version: "aaaaaaa", update: "ccccccc" },
 ] as AvatarView[];
 
-test("each skill update says from which to which version and its agents; one or all are applied", async () => {
+test("each skill update says from which to which version and its agents; each is applied alone", async () => {
   const { find, emitted } = await mount(LibraryUpdates, { skills, avatars: [], agents });
   assert.match(find("[data-test=skills-pending]")!.textContent!, /tdd[\s\S]*acme\/s · abc1234 → def5678 · sur Ravel/);
   (find("[data-test=skills-upgrade]") as HTMLButtonElement).click();
-  (find("[data-test=skills-upgrade-all]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.upgrade, [[["tdd"]], [[]]]);
+  assert.deepEqual(emitted.upgrade, [[["tdd"]]]);
+  assert.equal(find("[data-test=skills-upgrade-all]"), null, "« update all » is the page's, in its toolbar");
   assert.equal(find("[data-test=library-updates-avatars]"), null);
+});
+
+test("one group a kind, each titled and counted, and only those that moved", async () => {
+  const { findAll } = await mount(LibraryUpdates, { skills, avatars, personas: characters, agents });
+  const groups = findAll("[data-test=library-updates-skills], [data-test=library-updates-avatars], [data-test=library-updates-personas]");
+  assert.deepEqual(groups.map((g) => g.querySelector(".fold__title")!.textContent), ["Skills", "Avatars", "Personas"]);
+  assert.deepEqual(groups.map((g) => g.querySelector(".fold__head .num")!.textContent), ["1", "2", "1"]);
+  assert.equal(groups.map((g) => g.querySelectorAll("li").length).join(), "1,2,1");
+});
+
+test("one size of button for every gesture, in every kind", async () => {
+  const { findAll } = await mount(LibraryUpdates, { skills, avatars, personas: characters, agents });
+  const gestures = findAll("li button, li a[size]");
+  assert.ok(gestures.length >= 8, "every gesture of the three kinds is counted");
+  assert.deepEqual([...new Set(gestures.map((b) => b.getAttribute("size")))], ["xs"]);
 });
 
 test("each avatar changed in its source shows its two images; replace and keep say which avatar", async () => {

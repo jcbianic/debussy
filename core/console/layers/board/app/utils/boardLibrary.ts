@@ -4,6 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
+import { libraryFits, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";
 
 export type BoardOffer = Schemas["BoardOffer"];
 export type BoardPreview = Schemas["BoardPreview"];
@@ -45,3 +46,12 @@ export const slotLabel = (slot: Pick<RepositorySlot, "id" | "role">): string => 
 /** The boards a source offers, to pull first, then the pulled; each by its word. */
 export const boardsOrdered = (offers: readonly BoardOffer[]): BoardOffer[] =>
   [...offers].sort((a, b) => Number(a.state === "pulled") - Number(b.state === "pulled") || a.word.localeCompare(b.word));
+
+/** What the Library's offers of boards are read under: one name, shared by the layout that reads them and the page that draws them. */
+export const BOARD_LIBRARY_KEY = "library-boards";
+
+/** Whether a board offered shows under the filter: its source is the one chosen, and the term is in its word or its source. */
+export const boardOfferMatch = (o: Pick<BoardOffer, "source"> & Partial<Pick<BoardOffer, "word">>, filter: LibraryFilter): boolean => libraryFits(filter, o.source, o.word, o.source);
+
+/** What the view Boards holds, by source, of what answers the term `q`. */
+export const boardsTally = (offers: readonly BoardOffer[], q = ""): Tally => tallyBy(offers.filter((o) => boardOfferMatch(o, { source: "", q })), (o) => o.source);

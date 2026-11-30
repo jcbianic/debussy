@@ -170,6 +170,22 @@
     },
     "skip": "Aller au contenu",
     "observabilityTab": "Observabilité · {tab}",
+    "library": {
+      "views": "Vues de la Bibliothèque",
+      "find": "Trouver dans la Bibliothèque",
+      "source": "Source",
+      "allSources": "Toutes les sources",
+      "sourceOption": "{source} ({n})",
+      "filterBy": "Filtrer par {source}",
+      "filter": "Filtrer",
+      "search": "Chercher partout",
+      "clear": "Effacer la recherche",
+      "found": "{n} élément répond | {n} éléments répondent",
+      "nothing": "Rien ne répond",
+      "emptyIn": "Rien ne répond dans {view}.",
+      "elsewhere": "Ça répond dans d'autres vues :",
+      "allSourcesN": "Toutes les sources ({n})"
+    },
     "observability": {
       "title": "Observabilité",
       "empty": "Rien à observer pour l'instant.",

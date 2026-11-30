@@ -261,6 +261,8 @@
       "pulled": "Tiré",
       "offered": "À tirer",
       "moved": "la source a bougé",
+      "panel": "Panneau",
+      "button": "Bouton",
       "on": "sur {base}",
       "open": "Voir et tirer",
       "none": "Aucun style : branchez une source qui en offre.",
@@ -272,8 +274,7 @@
     },
     "skins": {
       "kind": "Skins",
-      "parent": "Bibliothèque",
-      "back": "Retour à la Bibliothèque"
+      "parent": "Bibliothèque"
     }
   }
 }

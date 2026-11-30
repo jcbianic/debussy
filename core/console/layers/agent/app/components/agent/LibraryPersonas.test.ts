@@ -16,17 +16,22 @@ test("each persona is shown by its face (the instance's when pulled, the source'
   assert.equal(farrenc!.querySelector("img")!.getAttribute("src"), "/api/avatars/farrenc.png");
   assert.equal(clara!.querySelector("img")!.getAttribute("src"), "/api/avatars/clara.png/upstream");
   assert.equal(poulenc!.querySelector("img"), null, "no face, no image");
+  assert.equal(poulenc!.querySelector("[data-test=library-persona-initial]")!.textContent!.trim(), "P", "no face: the initial of the name");
+  assert.equal(farrenc!.querySelector("[data-test=library-persona-initial]"), null);
   assert.match(farrenc!.textContent!, /Farrenc[\s\S]*Tirée[\s\S]*acme\/s/);
   assert.match(clara!.textContent!, /Clara[\s\S]*À tirer[\s\S]*acme\/s/);
   assert.ok(poulenc!.querySelector("[data-test=library-persona-update]"), "a changed file says so, the choice being in the updates");
   assert.equal(farrenc!.querySelector("[data-test=library-persona-update]"), null);
 });
 
-test("the personality is readable before the pull, folded", async () => {
+test("the personality is always read, in a text clamped to two lines, and says when none is written", async () => {
   const { findAll } = await mount(LibraryPersonas, { personas });
-  const clara = findAll("[data-test=library-persona]")[1]!;
-  assert.match(clara.querySelector("[data-test=library-persona-personality]")!.textContent!, /Vive\./);
-  assert.equal(findAll("[data-test=library-persona]")[2]!.querySelector("[data-test=library-persona-personality]"), null);
+  const [farrenc, , poulenc] = findAll("[data-test=library-persona]");
+  const text = farrenc!.querySelector("[data-test=library-persona-personality]")!;
+  assert.match(text.textContent!, /Rigoureuse\./);
+  assert.equal(farrenc!.querySelector("details"), null, "nothing to unfold");
+  assert.match(poulenc!.querySelector("[data-test=library-persona-personality]")!.textContent!, /Pas de personnalité/);
+  assert.equal(poulenc!.querySelector("[data-test=library-persona-personality]")!.hasAttribute("data-none"), true);
 });
 
 test("only an offered persona is pulled, from here, by its word", async () => {
@@ -39,4 +44,12 @@ test("only an offered persona is pulled, from here, by its word", async () => {
 test("no persona says how to get some", async () => {
   const { find } = await mount(LibraryPersonas, { personas: [] });
   assert.match(find("[data-test=library-personas]")!.textContent!, /Aucune persona/);
+});
+
+test("a click on the name of a source asks to filter by it", async () => {
+  const { findAll, emitted } = await mount(LibraryPersonas, { personas });
+  const by = findAll("[data-test=library-by]");
+  assert.ok(by.length, "the name of a source is a button");
+  by[0]!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted.source, [["acme/s"]]);
 });

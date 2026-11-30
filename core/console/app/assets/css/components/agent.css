@@ -187,29 +187,27 @@
 .skills-row__main .agent-skill-name { align-self: flex-start; text-align: left; overflow-wrap: anywhere; }
 .skills-row__desc { display: -webkit-box; overflow: hidden; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .skills-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--sk-ink2); font-size: 12px; }
-.library-avatars { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
-.library-collections { margin-bottom: 24px; }
-.library-collection { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); min-width: 0; }
-.library-collection__open { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; cursor: pointer; border-radius: var(--sk-radius); }
-.library-collection__open:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
-.library-collection__stack { display: flex; justify-content: center; padding-left: 10px; }
-.library-collection__thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 2px solid var(--sk-raised); margin-left: -10px; }
-.library-collection__crumb { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.library-collection__loose { margin-bottom: 12px; }
-.library-collection__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
-.library-collection__title { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.library-avatar { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); text-align: center; min-width: 0; }
-.library-avatar > b { max-width: 100%; overflow-wrap: anywhere; }
+.library-group { margin-bottom: 20px; }
+.library-avatars { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); gap: 10px; }
+.library-avatar { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); min-width: 0; position: relative; }
+.library-avatar__image { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 1px solid var(--sk-line); }
+.library-avatar__name { max-width: 100%; font: 500 12.5px/1.25 var(--sk-font-mono); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-avatar__moved { position: absolute; top: 8px; right: 8px; color: var(--sk-warn); }
+.library-avatar > .btn, .library-avatar > button, .library-avatar__pulled { margin-top: auto; height: 28px; }
+.library-avatar__pulled { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ok); font-size: 12.5px; font-weight: 600; }
 .avatar-change { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
 .avatar-change__one { display: grid; gap: 4px; margin: 0; justify-items: center; }
 .avatar-change__one img { width: 112px; height: 112px; object-fit: cover; border-radius: 50%; background: var(--sk-raised); border: 1px solid var(--sk-line); }
 .avatar-change__one figcaption { color: var(--sk-ink2); font-size: 12px; }
 .avatar-change__acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.library-avatar .skills-row__meta { justify-content: center; }
-.library-avatar__source { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
-.library-avatar__image { width: 112px; height: 112px; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 1px solid var(--sk-line); }
-.library-persona__text { max-width: 100%; text-align: left; font-size: 12px; color: var(--sk-ink2); }
-.library-persona__text p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.library-people { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; }
+.library-person { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: 14px 14px 14px 16px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); min-width: 0; }
+.library-person__face { width: 48px; height: 48px; grid-row: span 2; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 1px solid var(--sk-line); }
+.library-person__face--none { display: grid; place-items: center; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 17px/1 var(--sk-font-ui); }
+.library-person__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.library-person__head > b { font-size: 15px; }
+.library-person__text { grid-column: 2 / 4; margin: 0; color: var(--sk-ink2); font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.library-person__text[data-none] { color: var(--sk-ink3); font-style: italic; }
 .library-avatar__thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 50%; border: 1px solid var(--sk-line); margin-right: 6px; vertical-align: middle; }
 .template-screen { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .template-screen__grants { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
@@ -222,6 +220,24 @@
 .skills-row__figure dt { margin: 0; }
 .skills-row__figure dd { margin: 0; color: var(--sk-ink); }
 .skills-row__acts { display: flex; flex-wrap: wrap; gap: 6px; }
+/* The catalogue's skills: one list per source, separators and fixed columns (name, state, agents, action), no card per row; a folder is a subhead. */
+.skills-list--rows { gap: 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.skills-row--cols { display: grid; grid-template-columns: minmax(0, 1fr) 150px 130px 132px; align-items: center; gap: 4px 20px; padding: 8px 16px; border: 0; border-top: 1px solid var(--sk-line); border-radius: 0; background: none; }
+.skills-row--cols:first-child { border-top: 0; }
+.skills-row--cols .skills-row__main { min-width: 0; }
+.skills-row__state, .skills-row__agents { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; color: var(--sk-ink2); font-size: 12px; }
+.skills-row--cols .skills-row__acts { justify-content: flex-end; flex-wrap: nowrap; }
+.skills-subhead { display: flex; align-items: center; gap: 6px; margin: 16px 0 6px; font: 600 12px/1.3 var(--sk-font-mono); color: var(--sk-ink); overflow-wrap: anywhere; }
+.skills-subhead:first-child { margin-top: 4px; }
+.skills-subhead__meta { margin-left: 4px; font-weight: 400; color: var(--sk-ink2); }
+@media (width <= 900px) { .skills-row--cols { grid-template-columns: minmax(0, 1fr) 120px 110px 120px; gap: 4px 14px; } }
+@media (width <= 640px) {
+  .skills-row--cols { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "main main main" "state agents acts"; row-gap: 6px; padding: 10px 14px; }
+  .skills-row--cols .skills-row__main { grid-area: main; }
+  .skills-row--cols .skills-row__state { grid-area: state; }
+  .skills-row--cols .skills-row__agents { grid-area: agents; }
+  .skills-row--cols .skills-row__acts { grid-area: acts; }
+}
 .skills-fold .fold__title { font-family: var(--sk-font-mono); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--sk-ink); overflow-wrap: anywhere; }
 .skills-fold .fold__head { flex-wrap: wrap; row-gap: 4px; line-height: 1.3; }   /* under 640px the head wraps instead of overflowing */
 .skills-folder { margin: 6px 0 2px; }
@@ -234,7 +250,7 @@
 .skills-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--sk-line); border-radius: var(--sk-radius); }
 .skill-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; }
 .skill-page__main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-@media (width <= 900px) { .skill-page { grid-template-columns: minmax(0, 1fr); } }
+@media (width <= 900px) { .skill-page { grid-template-columns: minmax(0, 1fr); } .skill-page__agents { order: -1; } }   /* the agents before the diff, on a narrow screen */
 
 .agent-evolve { display: flex; flex-direction: column; width: min(290px, calc(100vw - 24px)); padding: 6px; }
 .agent-evolve__item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
@@ -378,3 +394,17 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-confirm__list { margin: 0; padding-left: 16px; }
 .agent-confirm__none { margin: 0; color: var(--sk-ink2); }
 .agent-confirm__actions { display: flex; gap: 8px; margin-top: 6px; }
+/* The view Sources: running help, then a table headed once; the figures are right-aligned columns (card 214, T9). */
+.sources-help { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.5; }
+.sources-scroll { position: relative; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.sources-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sources-table th, .sources-table td { padding: 8px 16px; text-align: left; vertical-align: middle; white-space: nowrap; }
+.sources-table thead th { color: var(--sk-ink2); font-size: 12px; font-weight: 500; text-transform: capitalize; }
+.sources-table tbody tr { border-top: 1px solid var(--sk-line); }
+.sources-table tbody th { font-weight: 400; }
+.sources-table .sources-table__n { text-align: right; font-variant-numeric: tabular-nums; }
+.sources-table__name { white-space: normal; min-width: 180px; overflow-wrap: anywhere; }
+.sources-table .sources-table__act { text-align: right; }
+
+/* The view Updates: a group a kind, 28 px apart (card 214, T10). */
+.updates-groups { gap: 28px; }

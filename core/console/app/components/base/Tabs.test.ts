@@ -90,3 +90,16 @@ test("the fade follows the tabs: one more tab than the row holds makes one", asy
     } finally { again(); }
   } finally { undo(); }
 });
+
+test("a tab apart (Sources, Updates) is marked, for the rule before it; the others are not", async () => {
+  const { findAll } = await mount(Tabs, { tabs: [{ to: "/a", label: "Skills" }, { to: "/b", label: "Sources", apart: true }], label: "Bibliothèque" });
+  assert.deepEqual(findAll("a").map((a) => a.hasAttribute("data-apart")), [false, true]);
+});
+
+test("a query that follows in a tab's link does not make the link again: the tab is the same element", async () => {
+  const { find, set } = await mount(Tabs, { tabs: [{ to: "/library/skills", label: "Skills" }], label: "Vues" });
+  const before = find("a")!;
+  await set({ tabs: [{ to: "/library/skills?source=acme%2Fs", label: "Skills" }] });
+  assert.ok(find("a") === before);
+  assert.equal(find("a")!.getAttribute("href"), "/library/skills?source=acme%2Fs");
+});

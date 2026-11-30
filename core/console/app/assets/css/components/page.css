@@ -58,7 +58,10 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page-head__below { display: flex; flex: 1 1 100%; flex-direction: column; gap: 10px; min-width: 0; }
 .page-head__tools { padding-top: 10px; border-top: 1px solid var(--sk-line); }
 .page-head .page-head__compact { display: none; }
-.page[data-compact] .page-head[data-tools] .page-head__below { display: none; }
+.page[data-compact] .page-head[data-tools]:not([data-tools="kept"]) .page-head__below { display: none; }
+/* `keepTools` (`data-tools="kept"`): the compact header keeps its tools, under the first level, and drops all else of the second (the description). */
+.page[data-compact] .page-head[data-tools="kept"] .page-head__below { display: flex; }
+.page[data-compact] .page-head[data-tools="kept"] .page-head__below > :not(.page-head__tools) { display: none; }
 .page[data-compact] .page-head[data-tools] .page-head__actions { max-width: none; overflow: visible; }
 .page[data-compact] .page-head .page-head__compact { display: inline-flex; }
 @media (prefers-reduced-motion: reduce) { .page .page-head { transition: none; } }
@@ -117,3 +120,12 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   @starting-style { .page[data-move] > .page__rail { opacity: 0; } }
 }
 @media (prefers-reduced-motion: reduce) { @starting-style { .page[data-move] > .page__main { translate: none; } } }
+/* A header that keeps its tools (the Library's bar), on a phone: its first level shares a line (the actions beside the title when they fit), its meta is
+   left for the wider screens, and its gaps are tight: title, tabs and band under 200 px. */
+@media (max-width: 640px) {
+  .page-head[data-tools="kept"] { padding-block: 8px; gap: 6px 8px; }
+  .page-head[data-tools="kept"] .page-head__main { flex: 1 0 auto; }   /* the title stays whole: the actions go below when they do not fit beside it */
+  .page:not([data-compact]) .page-head[data-tools="kept"] .page-title { font-size: 22px; }
+  .page-head[data-tools="kept"] .page-head__main > .meta { display: none; }
+  .page-head[data-tools="kept"] .page-head__tools { padding-top: 6px; }
+}

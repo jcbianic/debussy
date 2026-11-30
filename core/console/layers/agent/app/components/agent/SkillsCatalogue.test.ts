@@ -16,11 +16,6 @@ const catalogue = [
 const sources = [{ source: "acme/s", commit: "abc1234", path: "", available: 2, problem: "" }] as SkillSource[];
 const agents = { agents: [{ id: "lead", name: "Ravel", shown: "Ravel", department: "Direction", face: "", declared_by: ["instance"] }] } as unknown as AgentListing;
 const press = async (el: Element | null | undefined, type = "click") => { el!.dispatchEvent(new Event(type)); await nextTick(); };
-const type = async (find: (s: string) => Element | null, word: string) => {
-  const search = find("[data-test=skills-search]") as HTMLInputElement;
-  search.value = word;
-  await press(search, "input");
-};
 // A head as read: the title, then each part of its meta.
 const heads = (findAll: (s: string) => Element[]) => findAll("[data-test=skills-section] > .fold__bar .fold__head")
   .map((h) => [h.querySelector(".fold__title")!, ...h.querySelectorAll(".fold__meta > *")].map((e) => e.textContent).join(" "));
@@ -70,31 +65,31 @@ test("a skill a library offers is pulled from here, the others are not", async (
   assert.deepEqual(emitted.pull, [["pr"]]);
 });
 
-test("a search crosses the sections and opens them all, the filter narrows them, and the catalogue says when nothing is left", async () => {
-  const { find, findAll } = await mount(SkillsCatalogue, { catalogue, sources });
+test("a term (the bar's) crosses the sections and opens them all, the filter narrows them, and the catalogue says when nothing is left", async () => {
+  const { find, findAll, set } = await mount(SkillsCatalogue, { catalogue, sources });
   const open = () => findAll("[data-test=skills-section] > .fold__bar .fold__head").map((h) => h.getAttribute("aria-expanded"));
   await press(findAll("[data-test=skills-section] > .fold__bar .fold__head")[1]!);
   assert.deepEqual(open(), ["true", "false"]);
-  await type(find, "td");
+  await set({ q: "td" });
   assert.equal(findAll("[data-test=skills-row]").length, 1);
   assert.deepEqual(open(), ["true"]);   // only acme/s is left, open though folded before
-  await type(find, "");
+  await set({ q: "" });
   assert.deepEqual(open(), ["true", "false"]);   // the Director's folding is kept
   await press(findAll("[data-test=skills-filter] button")[2]);
   assert.deepEqual(findAll("[data-test=skills-row]").map((r) => r.querySelector("[data-test=skills-open]")!.textContent), ["pr"]);
   assert.deepEqual(heads(findAll), ["acme/s 1 à tirer @abc1234"]);   // the counts are the result's; skills/ is not empty-stated under a filter
-  await type(find, "ghost");
+  await set({ q: "ghost" });
   assert.match(find("[data-test=skills-catalogue]")!.textContent!, /Aucun skill ne correspond/);
   assert.equal(findAll("[data-test=skills-section]").length, 0);
 });
 
 test("an instance with no skill of its own offers to write one, from skills/", async () => {
-  const { find, findAll, emitted } = await mount(SkillsCatalogue, { catalogue: catalogue.slice(1), sources });
+  const { find, findAll, emitted, set } = await mount(SkillsCatalogue, { catalogue: catalogue.slice(1), sources });
   const own = findAll("[data-test=skills-section]")[0]!;
   assert.match(own.textContent!, /Aucun skill de l'instance/);
   await press(own.querySelector("[data-test=skills-write]"));
   assert.equal(emitted.write!.length, 1);
-  await type(find, "td");
+  await set({ q: "td" });
   assert.doesNotMatch(find("[data-test=skills-catalogue]")!.textContent!, /Aucun skill de l'instance/);
 });
 
@@ -103,28 +98,16 @@ test("an empty catalogue says how to fill it", async () => {
   assert.match(find("[data-test=skills-catalogue]")!.textContent!, /branchez une source, ou écrivez-en un/);
 });
 
-test("a library of several folders folds them, closed, each with its counts; the root stays above", async () => {
+test("a library of several folders lists them open, as subheads with their counts; the root stays above", async () => {
   const folded = [
     skill("root", "library", { folder: "" }), skill("tdd", "pulled", { folder: "skills/engineering", version: "v1", update: "v2" }),
     skill("lint", "pulled", { folder: "skills/engineering", version: "v1" }), skill("pr", "library", { folder: "skills/misc" }),
   ];
   const { findAll, find } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, available: 4 }] });
-  const heads = () => findAll("[data-test=skills-folder] > .fold__bar .fold__head");
-  const said = () => heads().map((h) => [h.querySelector(".fold__title")!, h.querySelector(".fold__meta")!].map((e) => e.textContent).join(" "));
-  assert.deepEqual(said(), ["engineering 2 skills · 2 tirés · 1 mise à jour", "misc 1 skill"]);
-  assert.deepEqual(heads().map((e) => e.getAttribute("aria-expanded")), ["false", "false"]);
-  const shown = () => findAll("[data-test=skills-row]").filter((e) => !e.closest("[style*='display: none']")).length;
-  assert.equal(shown(), 1);   // the root alone: the folded folders hide their rows
-  await press(heads()[0]);
-  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "true");
-  assert.equal(shown(), 3);
-  await press(heads()[0]);
-  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "false");
-  await type(find, "lint");
-  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "true");   // a search opens what holds a result
-  assert.deepEqual(said(), ["engineering 1 skill · 1 tiré"]);
-  await type(find, "");
-  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "false");   // and the chosen fold comes back
+  const heads = findAll("[data-test=skills-folder]");
+  assert.deepEqual(heads.map((h) => [".skills-subhead__name", ".skills-subhead__meta"].map((c) => h.querySelector(c)!.textContent).join(" ")), ["engineering 2 skills · 2 tirés · 1 mise à jour", "misc 1 skill"]);
+  assert.equal(find("[data-test=skills-folder] [aria-expanded]"), null);   // no fold: nothing to open
+  assert.equal(findAll("[data-test=skills-row]").length, 4);   // every row is there, none hidden
 });
 
 test("a library of a single folder shows no label", async () => {
@@ -197,4 +180,32 @@ test("the agents' boxes are disabled while busy, the icon never", async () => {
   const row = findAll("[data-test=skills-row]")[0]!;
   assert.equal((row.querySelector("[data-test=install-agent] input") as HTMLInputElement).disabled, true);
   assert.equal((row.querySelector("[data-test=install-trigger]") as HTMLButtonElement).disabled, false);
+});
+
+test("a section of a library asks to filter by its source; none does once the catalogue is filtered, and then it holds that source alone", async () => {
+  const { findAll, emitted, set } = await mount(SkillsCatalogue, { catalogue, sources, agents });
+  const by = findAll("[data-test=library-by]");
+  assert.equal(by.length, 1, "skills/ is no source to filter by");
+  by[0]!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted.source, [["acme/s"]]);
+  await set({ source: "acme/s" });
+  assert.equal(findAll("[data-test=library-by]").length, 0);
+  assert.deepEqual(findAll("[data-test=skills-section]").map((s) => s.querySelector(".fold__title")!.textContent), ["acme/s"]);
+});
+
+test("the catalogue has no search field of its own: the bar's term is its `q`", async () => {
+  const { find } = await mount(SkillsCatalogue, { catalogue, sources });
+  assert.equal(find("[data-test=skills-search]"), null);
+  assert.ok(find("[data-test=skills-filter]"), "the filter of state stays");
+});
+
+test("a term in `q` opens every section, though the Director folded one, and gives them back when it goes", async () => {
+  const { findAll, set } = await mount(SkillsCatalogue, { catalogue, sources });
+  const open = () => findAll("[data-test=skills-section] > .fold__bar .fold__head").map((h) => h.getAttribute("aria-expanded"));
+  await press(findAll("[data-test=skills-section] > .fold__bar .fold__head")[1]!);
+  assert.deepEqual(open(), ["true", "false"]);
+  await set({ q: "skill" });
+  assert.deepEqual(open(), ["true", "true"]);
+  await set({ q: "" });
+  assert.deepEqual(open(), ["true", "false"]);
 });

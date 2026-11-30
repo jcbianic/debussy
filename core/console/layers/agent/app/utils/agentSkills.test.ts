@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agentSkillTiles, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUncallable, skillUpdate, skillUpdates, skillUse, skillsFiltered,
-  skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
+  skillMatch, skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, skillsTally, sourceMatch, sourcesTally, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -189,8 +189,9 @@ test("the prefix every folder shares is cut by segment, never by character", () 
   const cut = (...of: string[]) => folders(skillsGrouped(of.map((f, i) => at(f, `s${i}`)), A, "", "all")).map(([label]) => label);
   assert.deepEqual(cut("skills/engineering", "skills/productivity", "skills/misc", "skills/in-progress"), ["engineering", "in-progress", "misc", "productivity"]);
   assert.deepEqual(cut("eng", "engineering"), ["eng", "engineering"]);   // « eng » is no segment of « engineering »
-  assert.deepEqual(cut("skills", "skills/engineering"), ["skills", "skills/engineering"]);   // a folder is never cut to nothing
+  assert.deepEqual(cut("skills", "skills/engineering"), ["skills", "engineering"]);   // a folder is never cut to nothing
   assert.deepEqual(cut("", "skills/a", "skills/b"), ["", "a", "b"]);   // the root is not a label, and shares nothing
+  assert.deepEqual(cut("skills/engineering", "other/x", "skills/nested/y"), ["other/x", "engineering", "nested/y"]);   // a leading skills/ is never said, shared or not
 });
 
 test("a library with a single folder, the root or not, says no folder", () => {
@@ -206,7 +207,7 @@ test("the labels are decided on the whole library: a search hides a folder but m
   const all = [at("skills/engineering", "tdd"), at("skills/misc", "pr"), at("skills/misc", "lint")];
   assert.deepEqual(folders(skillsGrouped(all, A, "", "all")), [["engineering", ["tdd"]], ["misc", ["lint", "pr"]]]);
   assert.deepEqual(folders(skillsGrouped(all, A, "tdd", "all")), [["engineering", ["tdd"]]]);   // « misc » left empty: hidden; the label stays « engineering »
-  assert.deepEqual(folders(skillsGrouped(all, A, "li", "all")), [["misc", ["lint"]]]);   // not « skills/misc »: nor an empty label for one folder
+  assert.deepEqual(folders(skillsGrouped(all, A, "lint", "all")), [["misc", ["lint"]]]);   // not « skills/misc »: nor an empty label for one folder
 });
 
 test("the folders of skills/ and of an unplugged library follow the same rule", () => {
@@ -268,4 +269,52 @@ test("the sources: all, the instance's (always), then each library by name; the 
   assert.deepEqual(ids(""), [["all", 6], ["skills/", 1], ["acme/s", 1], ["ann/lib", 1], ["zed/lib", 1]]);
   assert.deepEqual(ids("test"), [["all", 2], ["skills/", 1], ["acme/s", 1], ["ann/lib", 0], ["zed/lib", 0]]);
   assert.deepEqual(agentSkillSources([], "").map((o) => [o.id, o.count]), [["all", 0], ["skills/", 0]]);
+});
+
+test("the view Skills tallies the catalogue by source, the view Sources one per source", () => {
+  assert.deepEqual(skillsTally([{ source: "a" }, { source: "a" }, { source: "" }] as LibrarySkill[]), { a: 2, "": 1 });
+  assert.deepEqual(sourcesTally([{ source: "a" }, { source: "b" }] as SkillSource[]), { a: 1, b: 1 });
+});
+
+test("a skill and a source show under the source chosen alone, and the tally of each view says as many", () => {
+  const catalogue = [{ name: "a", source: "x/s" }, { name: "b", source: "x/s" }, { name: "c", source: "y/t" }, { name: "mine", source: "" }] as LibrarySkill[];
+  const sources = [{ source: "x/s" }, { source: "y/t" }] as SkillSource[];
+  for (const source of ["x/s", "y/t", "z/u"]) {
+    assert.equal(skillsTally(catalogue)[source] ?? 0, catalogue.filter((s) => skillMatch(s, { source })).length);
+    assert.equal(sourcesTally(sources)[source] ?? 0, sources.filter((s) => sourceMatch(s, { source })).length);
+  }
+  assert.equal(catalogue.filter((s) => skillMatch(s, { source: "" })).length, 4);
+});
+
+test("grouped for a source, the catalogue holds its section alone, and no empty skills/ to write in", () => {
+  const catalogue = [{ name: "a", source: "x/s", state: "library" }, { name: "c", source: "y/t", state: "library" }] as LibrarySkill[];
+  const sources = [{ source: "x/s" }, { source: "y/t" }] as SkillSource[];
+  assert.deepEqual(skillsGrouped(catalogue, sources, "", "all", "x/s").map((s) => s.source), ["x/s"]);
+  assert.deepEqual(skillsGrouped(catalogue, sources, "", "all").map((s) => s.source), ["skills/", "x/s", "y/t"]);
+});
+
+test("a skill answers a term in its name, description, path and source, and a source plugged in its name; each tally says as many", () => {
+  const catalogue = [{ name: "tdd", description: "Écrire le test d'abord", path: "skills/tdd", source: "x/s" }, { name: "pr", description: "", path: "flow/pr", source: "y/t" }] as LibrarySkill[];
+  const sources = [{ source: "x/s" }, { source: "y/t" }] as SkillSource[];
+  assert.deepEqual(skillsTally(catalogue, "ECRIRE"), { "x/s": 1 }, "accents and case aside");
+  assert.deepEqual(skillsTally(catalogue, "flow"), { "y/t": 1 }, "its path");
+  assert.deepEqual(skillsTally(catalogue, "y/t"), { "y/t": 1 }, "its source");
+  assert.deepEqual(sourcesTally(sources, "x/s"), { "x/s": 1 });
+  for (const q of ["", "ecrire", "flow", "y/t", "zzz"]) for (const source of ["x/s", "y/t", "z/u"]) {
+    assert.equal(skillsTally(catalogue, q)[source] ?? 0, catalogue.filter((s) => skillMatch(s, { source, q })).length);
+    assert.equal(sourcesTally(sources, q)[source] ?? 0, sources.filter((s) => sourceMatch(s, { source, q })).length);
+  }
+});
+
+test("the search of an agent's skills and of the catalogue no longer tells é from e", () => {
+  const entries = agentSkillTiles([{ name: "tdd", description: "Écrire le test d'abord", source: "x/s", state: "pulled", installed: true } as LibrarySkill], []);
+  assert.deepEqual(agentSkillGroups(entries, "ECRIRE").installed.map((c) => c.name), ["tdd"]);
+  assert.deepEqual(agentSkillSources(entries, "ecrire")[0]!.count, 1);
+  assert.deepEqual(skillsFiltered([{ name: "tdd", description: "Écrire", source: "x/s", state: "pulled", path: "p" }] as LibrarySkill[], "ecrire", "all").length, 1);
+});
+
+test("a term opens nothing by itself in the sections' data: it narrows them as the filter does, by name, description and path", () => {
+  const catalogue = [{ name: "a", description: "justesse", source: "x/s", state: "library", folder: "", path: "a" }, { name: "c", description: "", source: "y/t", state: "library", folder: "", path: "c" }] as LibrarySkill[];
+  const sources = [{ source: "x/s" }, { source: "y/t" }] as SkillSource[];
+  assert.deepEqual(skillsGrouped(catalogue, sources, "JUSTESSE", "all").map((s) => s.source), ["x/s"]);
 });

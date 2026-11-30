@@ -1,23 +1,21 @@
 <script setup lang="ts">
 // The instance's catalogue of skills (ADR 0077), in sections: skills/ first, then each library as plugged, then the libraries no longer plugged
 // whose skills are still pulled. A section's head says what it holds (pulled, to pull, its version, its problem, the namesakes kept elsewhere).
-// A library of several folders folds them, closed by default, each with what it holds in its head; the root's skills and a single folder's stay a plain list. Each skill is once, with its state, its update, the agents that install it and an « Installer sur… » icon, narrowed by a word and by what the instance has; a search
+// A library of several folders lists them open, each under a subhead that says what it holds; the root's skills and a single folder's stay a plain list. Each skill is once, with its state, its update, the agents that install it and an « Installer sur… » icon, narrowed by the term of the Library's bar (`q`) and by what the instance has; a term
 // opens every section. One a library offers is pulled from here; each leads to its page. Presenter: the page acts (useLibrary).
 import type { LibrarySkill, SkillSource, SkillsFilter, SkillsFolder, SkillsSection } from "../../utils/agentSkills";
 import type { AgentListing } from "../../utils/assignments";
 
-const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; agents?: AgentListing | null; busy?: boolean }>();
-defineEmits<{ pull: [name: string]; install: [agent: string, name: string]; uninstall: [agent: string, name: string]; write: [] }>();
-const text = ref("");
+const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; source?: string; q?: string; agents?: AgentListing | null; busy?: boolean }>();   // `source` and `q`: what the views are filtered by, "" for none
+defineEmits<{ pull: [name: string]; install: [agent: string, name: string]; uninstall: [agent: string, name: string]; write: []; source: [source: string] }>();
 const filter = ref<SkillsFilter>("all");
 const { t } = useI18n();
 const FILTERS = computed(() => [{ id: "all", label: t("agent.libraryPage.filterAll") }, { id: "mine", label: t("agent.libraryPage.filterMine") }, { id: "library", label: t("agent.libraryPage.filterLibrary") }] as const);
 const candidates = computed(() => skillCandidates(props.agents));
-const sections = computed(() => skillsGrouped(props.catalogue, props.sources, text.value, filter.value));
-// Sections folded by the Director, and folders opened (a folder is closed by default), kept here (not in the URL); a search opens everything without forgetting it.
-const opened = reactive<Record<string, boolean>>({});
+const sections = computed(() => skillsGrouped(props.catalogue, props.sources, props.q ?? "", filter.value, props.source));
+// Sections folded by the Director, kept here (not in the URL); a search opens everything without forgetting it.
 const folded = reactive<Record<string, boolean>>({});
-const searching = computed(() => !!text.value.trim());
+const searching = computed(() => !!props.q?.trim());
 const key = (s: SkillsSection) => `${s.kind}:${s.source}`;
 const title = (s: SkillsSection) => (s.kind === "unplugged" ? t("agent.libraryPage.unplugged", { source: s.source }) : s.source);
 const icon = (s: SkillsSection) => (s.kind === "instance" ? "i-lucide-folder-git-2" : s.kind === "library" ? "i-lucide-library" : "i-lucide-unplug");
@@ -31,7 +29,6 @@ const folderCounts = (f: SkillsFolder) => [t("agent.libraryPage.ownSection", f.s
 <template>
   <section class="skills-section" data-test="skills-catalogue">
     <div class="skills-toolbar">
-      <UInput v-model="text" icon="i-lucide-search" :placeholder="t('agent.libraryPage.search')" :aria-label="t('agent.libraryPage.search')" data-test="skills-search" />
       <BaseSegmented v-model="filter" :options="FILTERS" :label="t('agent.libraryPage.filter')" data-test="skills-filter" />
     </div>
     <template v-if="catalogue.length && sections.length">
@@ -43,14 +40,13 @@ const folderCounts = (f: SkillsFolder) => [t("agent.libraryPage.ownSection", f.s
           <BasePill v-if="s.library?.problem" tone="bad" data-test="skills-problem">{{ s.library.problem }}</BasePill>
           <span v-if="s.elsewhere > 0">{{ t("agent.libraryPage.elsewhere", s.elsewhere) }}</span>
         </template>
+        <template v-if="!source && s.kind === 'library'" #actions>
+          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-filter" :label="t('shell.library.filter')" :title="t('shell.library.filterBy', { source: s.source })" data-test="library-by" @click="$emit('source', s.source)" />
+        </template>
         <template v-if="s.skills.length">
           <template v-for="f in s.folders" :key="f.folder">
-            <BaseFold v-if="f.label" name="skills-folder" class="skills-folder" icon="i-lucide-folder" :title="f.label" :open="searching || !!opened[`${key(s)}:${f.folder}`]"
-                      @update:open="(open: boolean) => { if (!searching) opened[`${key(s)}:${f.folder}`] = open; }">
-              <template #meta><span>{{ folderCounts(f).join(" · ") }}</span></template>
-              <AgentSkillsList :skills="f.skills" :agents="agents" :candidates="candidates" :busy="busy" @pull="(name: string) => $emit('pull', name)" @install="(a: string, n: string) => $emit('install', a, n)" @uninstall="(a: string, n: string) => $emit('uninstall', a, n)" />
-            </BaseFold>
-            <AgentSkillsList v-else :skills="f.skills" :agents="agents" :candidates="candidates" :busy="busy" @pull="(name: string) => $emit('pull', name)" @install="(a: string, n: string) => $emit('install', a, n)" @uninstall="(a: string, n: string) => $emit('uninstall', a, n)" />
+            <h3 v-if="f.label" class="skills-subhead" data-test="skills-folder"><UIcon name="i-lucide-folder" aria-hidden="true" /><span class="skills-subhead__name">{{ f.label }}</span><span class="skills-subhead__meta">{{ folderCounts(f).join(" · ") }}</span></h3>
+            <AgentSkillsList :skills="f.skills" :agents="agents" :candidates="candidates" :busy="busy" @pull="(name: string) => $emit('pull', name)" @install="(a: string, n: string) => $emit('install', a, n)" @uninstall="(a: string, n: string) => $emit('uninstall', a, n)" />
           </template>
         </template>
         <div v-else class="skills-empty">

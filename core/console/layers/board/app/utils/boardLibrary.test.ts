@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockingAgents, boardScreenBlocked, boardsOrdered, dependencyAnswerKey, dependencyTone, pullVersions, slotLabel, slotsReady, slotValid, toPull, type BoardDependency, type BoardOffer } from "./boardLibrary.ts";
+import { blockingAgents, boardOfferMatch, boardsTally, boardScreenBlocked, boardsOrdered, dependencyAnswerKey, dependencyTone, pullVersions, slotLabel, slotsReady, slotValid, toPull, type BoardDependency, type BoardOffer } from "./boardLibrary.ts";
 
 const node = (kind: BoardDependency["kind"], word: string, answer: BoardDependency["answer"]) => ({ kind, word, answer }) as BoardDependency;
 const screen = {
@@ -47,4 +47,21 @@ test("a slot takes an owner/name; the slots are ready once each is named so, and
   assert.equal(slotsReady(slots, { produit: "acme/app", docs: "acme/docs" }), true);
   assert.equal(slotsReady([], {}), true);
   assert.deepEqual(slots.map(slotLabel), ["le produit", "docs"]);
+});
+
+test("the view Boards tallies the offers by source", () => {
+  assert.deepEqual(boardsTally([{ source: "a" }, { source: "a" }, { source: "b" }] as BoardOffer[]), { a: 2, b: 1 });
+});
+
+test("a board offered shows under the source chosen alone, and the tally of the view says as many", () => {
+  const offers = [{ word: "a", source: "x/s" }, { word: "b", source: "x/s" }, { word: "c", source: "y/t" }] as BoardOffer[];
+  for (const source of ["x/s", "y/t", "z/u"]) assert.equal(boardsTally(offers)[source] ?? 0, offers.filter((o) => boardOfferMatch(o, { source })).length);
+});
+
+test("a board offered answers a term in its word and its source, and the tally of the view says as many", () => {
+  const offers = [{ word: "Édition", board: "", source: "x/s" }, { word: "c", board: "", source: "y/t" }] as BoardOffer[];
+  assert.deepEqual(boardsTally(offers, "EDITION"), { "x/s": 1 });
+  assert.deepEqual(boardsTally(offers, "y/t"), { "y/t": 1 });
+  for (const q of ["", "edition", "y/t", "zzz"]) for (const source of ["x/s", "y/t", "z/u"])
+    assert.equal(boardsTally(offers, q)[source] ?? 0, offers.filter((o) => boardOfferMatch(o, { source, q })).length);
 });
