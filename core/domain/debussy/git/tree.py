@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy.git._process import git
+from debussy.git._process import DEFAULT_BRANCHES, git
 
 BINARY_SNIFF = 8000  # a file with a NUL byte in its first bytes is binary, as git reads it
 
@@ -31,7 +31,7 @@ class Change:
 class Tree:
     commit: str  # the short id of HEAD
     dirty: bool  # the tree holds more than that commit: a change not committed, or a file not tracked (counted nowhere)
-    base: str  # the short id of the merge-base with `origin/HEAD`; empty when git cannot say (nothing to compare with)
+    base: str  # the short id of the merge-base with the remote's default branch (`DEFAULT_BRANCHES`); empty when git cannot say (nothing to compare with)
     changes: tuple[Change, ...]  # against the base, binary files left out; empty when there is no base
     lines: dict[str, int]  # the lines of each tracked file present in the tree, binary files left out
 
@@ -39,8 +39,11 @@ class Tree:
 def tree(root: Path) -> Tree | None:
     status = git("status", "--porcelain", folder=root)
     tracked = git("ls-files", "-z", folder=root)
-    merged = git("merge-base", "HEAD", "origin/HEAD", folder=root)
-    found = merged.out.strip() if merged.ok else ""
+    found = ""
+    for name in DEFAULT_BRANCHES:  # the remote's default branch, under the first name this clone has it
+        merged = git("merge-base", "HEAD", f"origin/{name}", folder=root)
+        if merged.ok and (found := merged.out.strip()):
+            break
     # the short ids of the commit and of the base, in one read: in the order asked, the base said once when it is the commit
     ids = git("log", "--no-walk=unsorted", "--format=%h", "HEAD", *([found] if found else []), "--", folder=root)
     short = ids.out.split() if ids.ok else []

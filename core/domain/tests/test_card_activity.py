@@ -714,15 +714,28 @@ def test_a_card_without_its_branch_says_the_head_is_missing_where_and_from_the_d
     assert (s.base, s.source, s.files) == ("origin/HEAD", "default", 0)
 
 
-def test_a_clone_without_origin_head_says_the_base_is_missing_and_shows_no_file(act):
+def test_a_clone_without_origin_head_is_read_against_the_default_branch_it_has_and_names_it(act):
+    c = new(act)
+    repo = act.folder.parent
+    based(repo)
+    _git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")  # a repository pushed from where it was created
+    branched(repo, c, {"new.py": "x\n"})
+    d = act.cards.diff(c)
+    [s] = d.sources
+    assert (s.missing, s.base, s.files) == ("", "origin/main", 1) and [f.path for f in d.files] == ["new.py"]
+
+
+def test_a_clone_with_no_default_branch_says_the_base_is_missing_and_shows_no_file(act):
     c = new(act)
     repo = act.folder.parent
     based(repo)
     _git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+    _git(repo, "update-ref", "-d", "refs/remotes/origin/main")
     branched(repo, c, {"new.py": "x\n"})
     d = act.cards.diff(c)
     [s] = d.sources
-    assert (s.missing, s.missing_from, s.looked) == ("base", "default", ["refs/remotes/origin/HEAD"])
+    looked = ["refs/remotes/origin/HEAD", "refs/remotes/origin/main"]
+    assert (s.missing, s.missing_from, s.looked) == ("base", "default", looked)
     assert d.files == [] and d.branch == f"card-{c}-work" and s.head == f"card-{c}-work"
 
 
@@ -747,6 +760,7 @@ def test_a_review_on_a_repository_whose_base_is_missing_is_refused_saying_which_
     repo = act.folder.parent
     based(repo)
     _git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+    _git(repo, "update-ref", "-d", "refs/remotes/origin/main")
     branched(repo, c, {"a.py": "1\n"})
     with pytest.raises(DomainError) as e:
         act.cards.write(c, rc("a.py", 1), DIRECTOR)

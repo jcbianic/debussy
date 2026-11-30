@@ -434,7 +434,7 @@
       "looked": "Looked for in: {where}",
       "fix": {
         "base": {
-          "default": "The repository's default branch (origin/HEAD) is missing in this clone.",
+          "default": "The repository's default branch is missing in this clone: neither origin/HEAD nor origin/main. Nothing is pushed there, or the branch goes by another name: the card then declares its base.",
           "declared": "It comes from the card's declaration: its handler declares it again.",
           "pull": "It comes from the PR: change its target branch, or declare the base on the card.",
           "parent": "The base comes from the parent card: its branch is not found, the parent card creates it, pushes it and declares it."

@@ -94,11 +94,18 @@ branche à la tête que sa mère a déclarée, lue dans le journal de la mère ;
   rangées sous `<copies>/.clones/`, jamais dans le `.git` du Directeur. `stale` change de sens : une base lue sur `origin/` alors que
   le fetch de cette lecture a échoué (hors ligne, distant injoignable) ; la lecture continue sur ce qu'il y a. Une copie du siège n'est
   toujours jamais `stale`. `fetched_at` reste la date de `FETCH_HEAD`, et la console la montre aussi pour un clone (« Lue il y a X »).
+- **D4 et D5, amendés le 2026-11-30** : la branche par défaut du dépôt distant se cherche à `refs/remotes/origin/HEAD`, puis à
+  `refs/remotes/origin/main` (`DEFAULT_BRANCHES`, dans le module Git ; un dépôt dont la branche porte un autre nom déclare sa base).
+  Un dépôt créé sur place
+  puis poussé (`init`, `remote add`, `push`) n'a pas de `origin/HEAD` : sa diff était vide et sa mesure sans base, alors que rien n'y
+  manquait. Ce n'est pas une base de secours au sens de D5 : c'est la même question, « quelle est la branche par défaut », posée sous
+  les noms qu'elle porte, et la ref trouvée est celle que la vue nomme (`origin/main`), jamais `origin/HEAD` à sa place. `looked` dit
+  les deux endroits. Une base déclarée ou lue dans une PR reste cherchée par son nom exact, sans repli. La mesure (`git/tree.py`) lit
+  la même liste : ce point quitte « Ce qui reste ouvert ».
 
 ## Ce qui reste ouvert
 
-- **La mesure** (`git/tree.py`) et **la référence « avant » des captures** (`artifact/service.py`) supposent toujours `origin/HEAD` ; elles
-  relèveront d'une carte à part.
+- **La référence « avant » des captures** (`artifact/service.py`) suppose toujours `origin/HEAD` ; elle relèvera d'une carte à part.
 - **Une PR venue d'un fork** (une tête dans un autre dépôt) n'est pas traitée : sa tête est introuvable, en neutre.
 - **Une PR fusionnée ou fermée** compte comme une autre ; sa tête a pu disparaître, et l'avis neutre le dit.
 
