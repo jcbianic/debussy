@@ -81,7 +81,10 @@ defineExpose({ goto });
         <BoardSettingsColumns v-if="of('columns').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('columns')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BoardSettingsFold>
-      <BoardSettingsFold v-bind="fold('types')"><BoardSettingsSection :family="of('types')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('types')">
+        <BoardSettingsTypes v-if="of('types').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('types')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+      </BoardSettingsFold>
       <BoardSettingsFold v-bind="fold('activity')">
         <BoardSettingsActivity v-if="of('activity').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('activity')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
@@ -90,14 +93,20 @@ defineExpose({ goto });
         <BoardSettingsWatch v-if="of('watch').count && detail.board.watch" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('watch')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BoardSettingsFold>
-      <BoardSettingsFold v-bind="fold('split')"><BoardSettingsSection :family="of('split')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
-      <BoardSettingsFold v-bind="fold('targets')"><BoardSettingsSection :family="of('targets')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('split')"><BoardSettingsSplit :family="of('split')" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('targets')">
+        <BoardSettingsTargets v-if="of('targets').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('targets')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+      </BoardSettingsFold>
       <BoardSettingsFold v-bind="fold('routines')">
         <BoardSettingsRoutines v-if="of('routines').count" :board="detail.board" :routines="routines" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('routines')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BoardSettingsFold>
       <BoardSettingsFold v-bind="fold('presets')"><BoardSettingsPace :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
-      <BoardSettingsFold v-bind="fold('test')"><BoardSettingsSection :family="of('test')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('test')">
+        <BoardSettingsTest v-if="of('test').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('test')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+      </BoardSettingsFold>
       <BoardSettingsFold v-bind="fold('posts')"><BoardSettingsPosts :board="detail.board" :recruits="recruits" /></BoardSettingsFold>
       <BoardSettingsFold v-bind="fold('groups')">
         <slot name="groups" />

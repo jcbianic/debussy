@@ -1174,7 +1174,48 @@
       "foldAll": "Tout replier",
       "unfoldAll": "Tout déplier",
       "lineShort": "L{line}",
-      "lineTitle": "Voir dans le fichier, ligne {line}"
+      "lineTitle": "Voir dans le fichier, ligne {line}",
+      "types": {
+        "label": "Les types de carte du board",
+        "type": "Type",
+        "path": "Chemin",
+        "handler": "Handler",
+        "artifacts": "Artefacts",
+        "decisions": "Décisions · journal",
+        "line": "Ligne",
+        "pathText": "{n} / {total} états",
+        "server": "serveur",
+        "captures": "captures",
+        "axes": "{n} axe | {n} axes",
+        "optional": "facultatif",
+        "interactive": "interactif",
+        "interactiveOptional": "interactif : au choix",
+        "on": "à {states}",
+        "none": "aucun"
+      },
+      "targets": {
+        "label": "Les cibles du board",
+        "target": "Cible",
+        "on": "Sur",
+        "value": "Valeur",
+        "cost": "Coût",
+        "lead": "Délai",
+        "stay": "Séjour",
+        "hint": "Indicatives : rien n'est refusé, la carte qui dépasse est signalée au steward du board."
+      },
+      "test": {
+        "label": "Les étapes de test du board",
+        "step": "Étape",
+        "run": "Commande",
+        "cwd": "Où",
+        "line": "Ligne",
+        "root": "racine du dépôt",
+        "heavy": "lourde : par la file"
+      },
+      "split": {
+        "parent": "Type d'une carte découpée",
+        "example": "Pour donner un type aux cartes mères, le fichier dirait :"
+      }
     }
   }
 }

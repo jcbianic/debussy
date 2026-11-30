@@ -1174,7 +1174,48 @@
       "foldAll": "Fold all",
       "unfoldAll": "Unfold all",
       "lineShort": "L{line}",
-      "lineTitle": "See in the file, line {line}"
+      "lineTitle": "See in the file, line {line}",
+      "types": {
+        "label": "The board's card types",
+        "type": "Type",
+        "path": "Path",
+        "handler": "Handler",
+        "artifacts": "Artifacts",
+        "decisions": "Decisions · journal",
+        "line": "Line",
+        "pathText": "{n} / {total} states",
+        "server": "server",
+        "captures": "captures",
+        "axes": "{n} axis | {n} axes",
+        "optional": "optional",
+        "interactive": "interactive",
+        "interactiveOptional": "interactive: optional",
+        "on": "at {states}",
+        "none": "none"
+      },
+      "targets": {
+        "label": "The board's targets",
+        "target": "Target",
+        "on": "On",
+        "value": "Value",
+        "cost": "Cost",
+        "lead": "Lead time",
+        "stay": "Stay",
+        "hint": "Indicative: nothing is refused, a card that goes over is flagged to the board's steward."
+      },
+      "test": {
+        "label": "The board's test steps",
+        "step": "Step",
+        "run": "Command",
+        "cwd": "Where",
+        "line": "Line",
+        "root": "repository's root",
+        "heavy": "heavy: through the queue"
+      },
+      "split": {
+        "parent": "Type of a split card",
+        "example": "To give the parent cards a type, the file would say:"
+      }
     }
   }
 }

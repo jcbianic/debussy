@@ -11,20 +11,16 @@ import Settings from "./Settings.vue";
 // Names in the grammar are those of the tables without their brackets (`types.artifacts`); a key's `data-key` is `<table>.<key>`.
 const PENDING: Record<string, string[]> = {
   "states": ["sort", "steward_after", "steward_relieve_after"],
-  "types": ["id", "label", "handler", "states", "from"],
-  "types.artifacts": ["id", "label", "group", "form", "description", "optional", "interactive", "recipe", "skill", "axes", "default"],
-  "types.decisions": ["id", "label", "on", "options"],
-  "types.journal": ["id", "label", "by", "answers"],
+  "types": ["from"],
+  "types.artifacts": ["description", "skill", "default"],
+  "types.journal": ["answers"],
   "watch": ["silent"],
-  "split": ["parent"],
-  "targets": ["cost", "lead", "stay"],
   "presets": ["capacity"],
   "presets.states": ["build"],
   "presets.paused": ["states"],
-  "test": ["id", "run", "cwd", "heavy"],
 };
 
-const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }, { id: "ship", label: "Livrée", sources: ["todo"], when: "artifact = pr", demandable: ["spec"], end: "success", fold: true, start: false, steward: { function: "stage-steward", agent: "w", agent_name: "W" } }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, types: [], repositories: [{ id: "app", repository: "acme/app", role: "", default: true, product: false }], recipes: [{ id: "p", label: "P", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }], capacity: 2, paused: false, preset: "calm", modified: false, routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0 }], presets: [{ id: "calm", label: "Calme" }], issues: [], tests: [], targets: [], split_parent: "", is_self: false, activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
+const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }, { id: "ship", label: "Livrée", sources: ["todo"], when: "artifact = pr", demandable: ["spec"], end: "success", fold: true, start: false, steward: { function: "stage-steward", agent: "w", agent_name: "W" } }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, types: [{ id: "t", label: "T", birth: "", handler: { function: "handler", agent: "w", agent_name: "W" }, sources: { todo: [] }, artifacts: [{ id: "a", label: "A", group: "G", form: "server", optional: true, interactive: "optional", recipe: "p", skill: "", axes: { device: ["desktop"] }, default: {}, description: "" }], decisions: [{ id: "go", label: "Go", on: ["todo"], options: [{ id: "y", label: "Oui", green: true, note: false }] }], journal: [{ id: "q", label: "Q", by: "session", answers: "" }] }], repositories: [{ id: "app", repository: "acme/app", role: "", default: true, product: false }], recipes: [{ id: "p", label: "P", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }], capacity: 2, paused: false, preset: "calm", modified: false, routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0 }], presets: [{ id: "calm", label: "Calme" }], issues: [], tests: [{ id: "unit", argv: ["pnpm", "test"], cwd: "core", heavy: true }, { id: "lint", argv: ["pnpm", "lint"], cwd: "", heavy: false }], targets: [{ measure: "cost", on: "t", value: 8 }, { measure: "lead", on: "t", value: 86400 }, { measure: "stay", on: "todo", value: 900 }], split_parent: "t", is_self: false, activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
 const detail = (board = {}) => ({ board: view(board), clones: [] }) as never;
 
 // A board with nothing but a name and a state, and a rich one (types with artifacts, repositories, recipes, routines, presets, tests: lines written by hand).
@@ -77,7 +73,7 @@ test("a key still pending that a section shows is to be removed from PENDING: th
 test("a family the file does not declare says what its default does; a declared one gives the lines of its entries", async () => {
   const { find, findAll } = await sections(RICH);
   assert.match(find("[data-test=board-settings-targets]")!.textContent!, /Aucune cible|53|ligne 53/);
-  assert.deepEqual(findAll("[data-test=board-settings-test] [data-test=board-settings-reveal]").map((b) => b.textContent), ["ligne 88", "ligne 93"]);
+  assert.deepEqual(findAll("[data-test=board-settings-test] [data-test=board-setting-reveal]").map((b) => b.textContent!.trim()), ["L88", "L93"]);
   const none = await sections(MINIMAL);
   assert.match(none.find("[data-test=board-settings-watch] [data-test=board-settings-none]")!.textContent!, /non déclaré.*Aucune veille/);
 });
@@ -85,11 +81,11 @@ test("a family the file does not declare says what its default does; a declared 
 test("a line is revealed only while the editor shows this file; a click on it says which", async () => {
   const families = boardSettings(detail(), RICH, [], []);
   const { find, set, emitted } = await mount(Settings, { detail: detail(), families, places: RICH, linked: true, recruits: [], routines: [] });
-  (find("[data-test=board-settings-test] [data-test=board-settings-reveal]") as HTMLElement).click();
+  (find("[data-test=board-settings-test] [data-test=board-setting-reveal]") as HTMLElement).click();
   assert.deepEqual(emitted.reveal, [[88]]);
   await set({ linked: false });
-  assert.equal(find("[data-test=board-settings-reveal]"), null);
-  assert.match(find("[data-test=board-settings-test]")!.textContent!, /ligne 88/);
+  assert.equal(find("[data-test=board-settings-test] [data-test=board-setting-reveal]"), null);
+  assert.match(find("[data-test=board-settings-test]")!.textContent!, /L88/);
 });
 
 test("a tile brings its section to the screen, even folded", async () => {
