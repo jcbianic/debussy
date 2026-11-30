@@ -1019,7 +1019,7 @@
       "undeclared": "not declared",
       "line": "line {line}",
       "tile": {
-        "label": "{family}: {status}, {count}"
+        "label": "{family}: {figure}, {status}"
       },
       "source": {
         "file": "file",
@@ -1125,6 +1125,46 @@
         "readyDefault": "the Chantier's delay",
         "skillDefault": "no skill",
         "seconds": "{n} s"
+      },
+      "figure": {
+        "self": "the instance's board",
+        "repositories": "repository | repositories",
+        "recipes": "recipe | recipes",
+        "states": "state | states",
+        "columns": "column | columns",
+        "types": "type | types",
+        "late": "min before late",
+        "alert": "before an alert",
+        "targets": "target | targets",
+        "routines": "routine | routines",
+        "presets": "preset | presets",
+        "test": "step | steps",
+        "agents": "agent | agents",
+        "groups": "group | groups"
+      },
+      "facts": {
+        "identity": "name, description, look",
+        "recruits": "{n} recruit with no post | {n} recruits with no post",
+        "defaultRepository": "{n} by default",
+        "clonesAbsent": "{n} clone missing | {n} clones missing",
+        "servers": "{n} server | {n} servers",
+        "start": "{n} start | {n} starts",
+        "ends": "{n} end | {n} ends",
+        "conditions": "{n} condition | {n} conditions",
+        "stewards": "{n} steward | {n} stewards",
+        "drain": "{n} drain | {n} drains",
+        "artifacts": "{n} artifact | {n} artifacts",
+        "decisions": "{n} decision | {n} decisions",
+        "journal": "{n} journal | {n} journals",
+        "first": "first: {first}",
+        "pool": "pool {n}",
+        "steward": "{name}",
+        "cost": "cost {n}",
+        "lead": "lead {n}",
+        "stay": "stay {n}",
+        "held": "{n} held back | {n} held back",
+        "preset": "active: {name}",
+        "heavy": "{n} heavy | {n} heavy"
       }
     }
   }

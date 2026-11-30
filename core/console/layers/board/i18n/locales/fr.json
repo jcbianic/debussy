@@ -1019,7 +1019,7 @@
       "undeclared": "non déclaré",
       "line": "ligne {line}",
       "tile": {
-        "label": "{family} : {status}, {count}"
+        "label": "{family} : {figure}, {status}"
       },
       "source": {
         "file": "fichier",
@@ -1125,6 +1125,46 @@
         "readyDefault": "le délai du Chantier",
         "skillDefault": "aucun skill",
         "seconds": "{n} s"
+      },
+      "figure": {
+        "self": "board de l'instance",
+        "repositories": "dépôt | dépôts",
+        "recipes": "recette | recettes",
+        "states": "état | états",
+        "columns": "colonne | colonnes",
+        "types": "type | types",
+        "late": "min avant retard",
+        "alert": "avant alerte",
+        "targets": "cible | cibles",
+        "routines": "routine | routines",
+        "presets": "preset | presets",
+        "test": "étape | étapes",
+        "agents": "agent | agents",
+        "groups": "groupe | groupes"
+      },
+      "facts": {
+        "identity": "nom, description, allure",
+        "recruits": "{n} recrue sans poste | {n} recrues sans poste",
+        "defaultRepository": "{n} par défaut",
+        "clonesAbsent": "{n} clone absent | {n} clones absents",
+        "servers": "{n} serveur | {n} serveurs",
+        "start": "{n} départ | {n} départs",
+        "ends": "{n} fin | {n} fins",
+        "conditions": "{n} condition | {n} conditions",
+        "stewards": "{n} steward | {n} stewards",
+        "drain": "{n} drain | {n} drains",
+        "artifacts": "{n} artefact | {n} artefacts",
+        "decisions": "{n} décision | {n} décisions",
+        "journal": "{n} journal | {n} journaux",
+        "first": "passe d'abord : {first}",
+        "pool": "pool {n}",
+        "steward": "{name}",
+        "cost": "coût {n}",
+        "lead": "délai {n}",
+        "stay": "séjour {n}",
+        "held": "{n} retenue | {n} retenues",
+        "preset": "actif : {name}",
+        "heavy": "{n} lourde | {n} lourdes"
       }
     }
   }
