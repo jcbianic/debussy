@@ -1,6 +1,6 @@
 # ADR 0027 — La passerelle ne répond qu'au Directeur, sa clé ou son login : un obstacle pour une session, pas une preuve
 
-**Statut** : proposé (2026-11-09, le Directeur : « que les agents ne puissent pas contacter le gateway en se faisant passer pour le
+**Statut** : accepté (2026-11-28, verdict de cadrage de la carte 223) ; proposé le 2026-11-09 (le Directeur : « que les agents ne puissent pas contacter le gateway en se faisant passer pour le
 directeur, ou en tout cas leur compliquer un peu la vie » ; « le cookie peut-être avoir une durée de vie de 24h ? après je suis ok
 pour avoir un système de login mdp » ; « si on garde l'identifiant ça permet à terme de nommer le directeur »). Amende l'ADR 0018
 dans ses conséquences (la passerelle n'est plus sans authentification) ; ses décisions D1 à D3 tiennent.

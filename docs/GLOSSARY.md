@@ -9,8 +9,14 @@ code, the commands and the console speak them. Each word is defined in a sentenc
 
 **Director**:
 A person who directs Debussy: they own the intent and take the decisions, known by their login. Debussy takes as a Director whoever
-opened the hub's door, at the console or at a terminal outside any session, proved at the door only by the Director's key, never a boundary (ADR 0018, 0027). French: *Directeur*.
+opened the hub's door, at the console or at a terminal outside any session: from the network the door **establishes** which one by
+their login; at the hub it stays declared, never proven (ADR 0018, 0027, 0107). French: *Directeur*.
 _Avoid_: User, operator, admin
+
+**Director's key**:
+A secret kept in the instance's runtime, one per hub, which signs the **badges** of every Director. Until a login exists, it opens the
+console's door too, by the link `debussy start` prints; it never opens it when the hub is exposed. French: *clé du Directeur*.
+_Avoid_: Token, password, authentication (it proves nothing)
 
 **Peer**:
 Another Director of the same instance: peers are equal, and each may take any decision, answer any question and transfer any card.
@@ -23,10 +29,23 @@ is whoever opens the door with the key, and the author of the lines from before.
 equality (ADR 0102). French: *Directeur nommé*.
 _Avoid_: User, account
 
-**Login** and **name** (of a Director):
-The *login* is the identifier, `[a-z][a-z0-9-]{0,31}`, stable: it signs the Director's acts and never changes when the name does. The
-*name* is what a person reads and may change. Until T2 the Director's login was only a name (ADR 0027); the two are split (ADR 0102).
-French: *login*, *nom*.
+**Director's login**:
+A Director's immutable identifier, `[a-z][a-z0-9-]{0,31}`, the `<login>` of `director:<login>`; it signs their acts and never changes.
+It carries a display name apart (what a person reads, which may change), a hashed password of 12 characters at least and a
+generation, which rises each time the password is set again and when the login is revoked. A login is never given again once
+revoked, so that the journal never changes author. The door is a boundary against a machine of the network that holds no secret, and
+against nothing else: neither a session of the seat nor a peer (ADR 0018 D3, ADR 0107). French: *login du Directeur*.
+_Avoid_: Account (a harness's account is another thing: the brick Account, the page *Compte*), user, profile
+
+**Badge**:
+The cookie the console's door hands out: a login, a generation and an end, signed by the key, valid 24 hours. Setting a password again
+or revoking the login closes its badges at once. French: *badge*.
+_Avoid_: Session (those are the agents'), token
+
+**Invitation**:
+The single-use link that sets a login's password, on creation or on reset: `/welcome#<secret>`, the secret in the fragment no server
+receives, valid 24 hours. Whoever holds it is as good as the password until it is used. French: *invitation*.
+_Avoid_: Signup, reset link
 
 **Core**:
 What every instance runs, whatever its context: the domain, made of bricks and modules, and the edges that serve it.
@@ -195,8 +214,8 @@ French: *demandeur*.
 _Avoid_: Owner, author
 
 **Caller**:
-Who asks for an act (a Director, a session or the engine), proved at the door, never a boundary: a right that rests on it guards an honest party
-against a mistake, never Debussy against a party that lies (ADR 0018). French: *appelant*.
+Who asks for an act (a Director, a session or the engine). From the network a Director's login establishes it; at the hub it is declared,
+never proven: a right that rests on it guards an honest party against a mistake, never Debussy against a party that lies (ADR 0018, 0107). French: *appelant*.
 _Avoid_: User, identity
 
 **Party**:
