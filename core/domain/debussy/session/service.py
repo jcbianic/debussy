@@ -307,7 +307,7 @@ class Sessions:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         for s in waiting:
-            with self._lock:  # the gates read a session's runner alone: once closed (the cap reached), no word is worth reading for those after
+            with self._lock:  # the gates read a session's runner alone: once closed, no word is worth reading after
                 verdict = gates.admit(self._facts(paused, pace, budget, s.runner))
                 s = self._keep_hold(s, verdict)
                 if not isinstance(verdict, gates.Go):
@@ -1157,9 +1157,7 @@ class Sessions:
         at = self._store.recomputed_at(now)
         return budget is not None and at is not None and at > _before(now, PERIODS[period][0])
 
-    def _facts(
-        self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None, runner: str = ""
-    ) -> gates.Facts:
+    def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None, runner: str = "") -> gates.Facts:
         """What the gates read, in the lock: `runner` is the one whose runs the cap counts ('' the hub's); `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
         usd, period, spent = budget or self._budget()
         return gates.Facts(
