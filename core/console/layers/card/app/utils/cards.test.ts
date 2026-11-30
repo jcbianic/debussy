@@ -1345,6 +1345,6 @@ test("the parent card's command has an act only when one is given, and its key i
   assert.equal(cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, up)["card.split.parent"], up);
   const parent = CARD_COMMANDS.list.find((c) => c.id === "card.split.parent")!;
   assert.deepEqual(parent.keys, ["shift+u"]);
-  const others = [...CARD_COMMANDS.list.filter((c) => c.id !== parent.id), ...Object.values(CONSOLE_COMMANDS)];
+  const others: { label: string; keys?: readonly string[] }[] = [...CARD_COMMANDS.list.filter((c) => c.id !== parent.id), ...Object.values(CONSOLE_COMMANDS)];   // widened: the console's keys are literal tuples, none of which holds "shift+u" by type
   assert.deepEqual(others.filter((c) => c.keys?.includes("shift+u")).map((c) => c.label), []);
 });
