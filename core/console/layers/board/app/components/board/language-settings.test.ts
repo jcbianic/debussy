@@ -26,8 +26,8 @@ test("the tiles, the contents and the sections say their labels, statuses and de
     const board = { post: false, problem: "", migration: "", former: [], states: [{ id: "a", label: "A", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [], state_capacity: {}, state_pause: {}, types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null };
     const families = boardSettings({ board, clones: [] } as never, { board: 1, "states[0]": 3 }, [], []);
     const { find } = await mount(Settings, { detail: { board, clones: [] }, families, places: { board: 1, "states[0]": 3 }, linked: true, recruits: [] });
-    assert.equal(find("[data-test=board-tile-states]")!.getAttribute("aria-label"), "States: set, 1");
-    assert.equal(find("[data-test=board-tile-watch]")!.getAttribute("aria-label"), "Watch: default, 0");
+    assert.equal(find("[data-test=board-tile-states]")!.getAttribute("aria-label"), "States: 1 state, set");
+    assert.equal(find("[data-test=board-tile-watch]")!.getAttribute("aria-label"), "Watch: —, default");
     assert.equal(find("[data-test=board-toc]")!.getAttribute("aria-label"), "Settings contents");
     assert.equal(text(find, "[data-test=board-settings-watch] [data-test=board-settings-none]"), "not declared No watch: nobody is told of a card that stopped.");
   });
@@ -35,8 +35,8 @@ test("the tiles, the contents and the sections say their labels, statuses and de
 
 test("the banner counts the families in English", async () => {
   await inLanguage("en", async () => {
-    const { find } = await mount(SettingsHealth, { health: health(), updated: "", busy: false, tally: { set: 4, default: 9 } });
-    assert.match(text(find, "[data-test=board-health-tally]"), /4 set, 9 by default/);
+    const { find } = await mount(SettingsHealth, { health: health(), updated: "", busy: false, tally: { families: 13, set: 4, default: 9 } });
+    assert.match(text(find, "[data-test=board-health-tally]"), /13 families · 4 set · 9 by default/);
   });
 });
 

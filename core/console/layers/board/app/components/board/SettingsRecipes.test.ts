@@ -25,15 +25,15 @@ test("each recipe says its label, its command, its folder and who cites it, as t
 test("a key the file does not write says its default: no folder, no repository, no delay, no skill", async () => {
   const { find } = await mounted();
   const r = item(find, "autre");
-  for (const key of ["cwd", "repository", "ready", "skill"]) assert.match(cell(r, key), /par défaut/, key);
-  assert.match(cell(r, "ready"), /Chantier/);
+  for (const key of ["cwd", "repository", "ready", "skill"]) assert.match(cell(r, key), /défaut/, key);
+  assert.match(r.querySelector("[data-key='recipes.ready'] [data-test=board-setting-default]")!.getAttribute("title")!, /Chantier/);
   assert.doesNotMatch(cell(r, "ready"), /\d+ s/);
 });
 
 test("the delay of a server alone is said, in seconds, on its own line", async () => {
   const { find } = await mounted({ recipes: [recipe({ id: "apercu", ready: 180 })], places: { "recipes[0].ready": 77 } });
   assert.match(cell(item(find, "apercu"), "ready"), /180 s/);
-  assert.doesNotMatch(cell(item(find, "apercu"), "ready"), /par défaut/);
+  assert.doesNotMatch(cell(item(find, "apercu"), "ready"), /défaut/);
 });
 
 test("the line of a key reveals it while the editor shows this file, and only then", async () => {

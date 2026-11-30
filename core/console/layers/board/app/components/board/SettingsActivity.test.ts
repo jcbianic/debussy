@@ -9,7 +9,7 @@ const mounted = (props = {}) => mount(SettingsActivity, { board: { activity: { f
 test("`first` and `late` are the view's values; `late` has its line, `first` is the default since the file does not write it", async () => {
   const { find, emitted } = await mounted();
   assert.match(text(find("[data-key='activity.late']")!), /20 min/);
-  assert.match(text(find("[data-key='activity.first']")!), /par défaut/);
+  assert.match(text(find("[data-key='activity.first']")!), /défaut/);
   (find("[data-key='activity.late'] [data-test=board-setting-reveal]") as HTMLElement).click();
   assert.deepEqual(emitted.reveal, [[45]]);
 });

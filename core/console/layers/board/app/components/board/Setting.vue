@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One setting of a section: its label, its value as the view says it (never a constant of the console), where it comes from (the file, this machine, the
-// instance) and, for the file's, its line: a link into the editor while the editor shows this file (`linked`), or « par défaut » with what the default does
+// instance) and, for the file's, its line: its line as a short chip (a link into the editor while the editor shows this file, `linked`), or a discreet tag « défaut » whose title says what the default does
 // when the file does not write it. A setting of this machine has no line: it leads to the board's page, where it is set. Presenter.
 defineProps<{
   label: string;
@@ -26,18 +26,13 @@ const { t } = useI18n();
     <dt>{{ label }}</dt>
     <dd>
       <span class="board-setting__value"><slot>{{ value }}</slot></span>
-      <small class="board-setting__source">
-        <span data-test="board-setting-source">{{ source === "file" ? t("board.settings.source.file") : source === "machine" ? t("board.settings.source.machine") : t("board.settings.source.instance") }}</span>
-        <template v-if="source === 'file'">
-          <template v-if="line">
-            {{ " · " }}<button v-if="linked" type="button" class="board-link num" data-test="board-setting-reveal" @click="$emit('reveal', line!)">{{ t("board.settings.line", { line }) }}</button>
-            <span v-else class="num">{{ t("board.settings.line", { line }) }}</span>
-          </template>
-          <template v-else>{{ " · " }}{{ t("board.settings.byDefault") }}<template v-if="fallback"> : {{ fallback }}</template></template>
-        </template>
-        <template v-else-if="source === 'machine' && to">
-          {{ " · " }}<NuxtLink :to="to" class="board-link" data-test="board-setting-machine">{{ action ?? t("board.settings.setOnBoard") }}</NuxtLink>
-        </template>
+      <template v-if="source === 'file'">
+        <BoardSettingsLine v-if="line" :line="line" :linked="!!linked" @reveal="(l) => $emit('reveal', l)" />
+        <span v-else class="board-tag" :title="fallback || t('board.settings.byDefault')" data-test="board-setting-default">{{ t("board.settings.defaultTag") }}</span>
+      </template>
+      <small v-else class="board-setting__source">
+        <span data-test="board-setting-source">{{ source === "machine" ? t("board.settings.source.machine") : t("board.settings.source.instance") }}</span>
+        <template v-if="source === 'machine' && to">{{ " · " }}<NuxtLink :to="to" class="board-link" data-test="board-setting-machine">{{ action ?? t("board.settings.setOnBoard") }}</NuxtLink></template>
       </small>
     </dd>
   </div>

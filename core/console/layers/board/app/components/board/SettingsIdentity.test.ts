@@ -18,7 +18,7 @@ test("the identity says each key of [board], its value read in the view, with th
 
 test("a key the file does not write is by default, with the view's own value", async () => {
   const { find } = await mount(SettingsIdentity, props({ board: board({ icon: "rocket" }) }));
-  assert.match(text(row(find, "icon")), /rocket.*par défaut/);
+  assert.match(text(row(find, "icon")), /rocket.*défaut/);
   assert.equal(row(find, "icon").querySelector("[data-test=board-setting-reveal]"), null);
 });
 

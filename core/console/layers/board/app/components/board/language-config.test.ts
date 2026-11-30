@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
 import IssueGroups from "./IssueGroups.vue";
+import SettingsRepositories from "./SettingsRepositories.vue";
 import Repository from "./Repository.vue";
 import WorkflowFacts from "./WorkflowFacts.vue";
 
@@ -22,11 +23,14 @@ test("the issue groups say their words in English: none yet, then a group with i
   });
 });
 
-test("the repository fold says the clone's state and the way to designate another path in English", async () => {
+test("the repositories' table says the clone's state, and the fold the way to designate another path, in English", async () => {
   await inLanguage("en", async () => {
-    const { find } = await mount(Repository, { clones: [{ repository: "app", path: "/srv/app", designated: true, present: false }], busy: false, failure: "", paths: {} });
-    assert.equal(text(find, "[data-test=board-clone]"), "path designated — not cloned yet");
-    assert.match(text(find, "[data-test=board-clone-block]"), /Clone.*\/srv\/app/);
+    const clones = [{ repository: "app", path: "/srv/app", designated: true, present: false }];
+    const table = await mount(SettingsRepositories, { repositories: [{ id: "app", repository: "acme/app", role: "", default: true, product: false }], clones, places: {}, linked: false });
+    assert.equal(text(table.find, "[data-test=board-clone]"), "missing");
+    assert.match(text(table.find, "[data-test=board-settings-repository-app]"), /path designated — not cloned yet.*\/srv\/app|\/srv\/app.*path designated — not cloned yet/);
+    const { find } = await mount(Repository, { clones, busy: false, failure: "", paths: {} });
+    assert.equal(text(find, "[data-test=board-clone-block] summary"), "Designate another path");
     assert.equal(find("[data-test=board-clone-designate]")!.textContent!.trim(), "Designate");
   });
 });

@@ -11,9 +11,9 @@ test("each key says the view's value; `pool` is written on its line, the others 
   const { find, emitted } = await mounted({ board: { watch: watch({ pool: 8 }) } });
   assert.match(text(find("[data-key='watch.pool']")!), /8/);
   assert.match(text(find("[data-key='watch.stalled']")!), /30 min/);
-  assert.match(text(find("[data-key='watch.stalled']")!), /par défaut/);
-  assert.match(text(find("[data-key='watch.tries']")!), /par défaut/);
-  assert.doesNotMatch(text(find("[data-key='watch.pool']")!), /par défaut/);
+  assert.match(text(find("[data-key='watch.stalled']")!), /défaut/);
+  assert.match(text(find("[data-key='watch.tries']")!), /défaut/);
+  assert.doesNotMatch(text(find("[data-key='watch.pool']")!), /défaut/);
   (find("[data-key='watch.pool'] [data-test=board-setting-reveal]") as HTMLElement).click();
   assert.deepEqual(emitted.reveal, [[48]]);
 });

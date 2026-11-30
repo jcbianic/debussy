@@ -26,7 +26,7 @@ test("a routine says its interval, its type, its title, its brief and its condit
 
 test("a routine with no condition says none of them, by default", async () => {
   const { find } = await mounted();
-  assert.match(cell(item(find, "audit"), "routines.when.quota"), /par défaut/);
+  assert.match(cell(item(find, "audit"), "routines.when.quota"), /défaut/);
 });
 
 test("the switch is this machine's, read only: « coupée sur cette machine », with a link to the board's page", async () => {
