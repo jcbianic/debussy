@@ -177,7 +177,6 @@
       "see": "Voir la définition",
       "late": "Retard",
       "lateText": "après {n} min d'attente du Directeur",
-      "recipes": "Recettes",
       "clone": "Clone",
       "cloneSee": "Voir le clone"
     },
@@ -509,10 +508,8 @@
       "briefHelp": "son chemin parmi les états du board, quand le choisir ; le Steward du board l'écrit dans son fichier"
     },
     "repository": {
-      "title": "Dépôt",
       "cloneOf": "Clone {repository}",
       "clone": "Clone",
-      "migration": "Son fichier dit encore {key} dans {table} : à migrer. Écrivez à la place :",
       "designate": "Désigner un chemin",
       "designateHelp": "absolu ; vide : dans le runtime de l'instance",
       "pathPlaceholder": "/chemin/du/clone",
@@ -905,11 +902,7 @@
       "older": "{n} relève plus ancienne | {n} relèves plus anciennes",
       "out": "{n} relève hors de la fenêtre des 20 dernières cartes | {n} relèves hors de la fenêtre des 20 dernières cartes"
     },
-    "recipes": {
-      "cwd": "dans {cwd}",
-      "ready": "délai {n} s",
-      "citedBy": "citée par {by}"
-    },
+    "recipes": {},
     "evolutions": {
       "label": "Évolutions demandées depuis ce board",
       "title": "Évolutions",
@@ -1104,8 +1097,7 @@
         "noPreset": "aucun",
         "modified": "modifié depuis",
         "presetId": "Preset",
-        "presetLabel": "Libellé",
-        "presets": "Presets du fichier"
+        "presetLabel": "Libellé"
       },
       "repositories": {
         "id": "Identifiant",
@@ -1115,8 +1107,7 @@
         "roleDefault": "aucun rôle",
         "idDefault": "l'identifiant du dépôt",
         "repositoryDefault": "le Product de l'instance",
-        "defaultDefault": "le premier dépôt",
-        "cloneHead": "Clone sur cette machine"
+        "defaultDefault": "le premier dépôt"
       },
       "recipes": {
         "id": "Identifiant",

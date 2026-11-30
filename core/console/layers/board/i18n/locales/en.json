@@ -177,7 +177,6 @@
       "see": "See the definition",
       "late": "Delay",
       "lateText": "after {n} min waiting for the Director",
-      "recipes": "Recipes",
       "clone": "Clone",
       "cloneSee": "See the clone"
     },
@@ -509,10 +508,8 @@
       "briefHelp": "its path among the board's states, when to choose it; the board's Steward writes it in its file"
     },
     "repository": {
-      "title": "Repository",
       "cloneOf": "Clone {repository}",
       "clone": "Clone",
-      "migration": "Its file still says {key} in {table}: to migrate. Write this instead:",
       "designate": "Designate a path",
       "designateHelp": "absolute; empty: in the instance's runtime",
       "pathPlaceholder": "/path/to/the/clone",
@@ -905,11 +902,7 @@
       "older": "{n} older relief | {n} older reliefs",
       "out": "{n} relief outside the window of the last 20 cards | {n} reliefs outside the window of the last 20 cards"
     },
-    "recipes": {
-      "cwd": "in {cwd}",
-      "ready": "ready within {n} s",
-      "citedBy": "cited by {by}"
-    },
+    "recipes": {},
     "evolutions": {
       "label": "Evolutions asked from this board",
       "title": "Evolutions",
@@ -1104,8 +1097,7 @@
         "noPreset": "none",
         "modified": "modified since",
         "presetId": "Preset",
-        "presetLabel": "Label",
-        "presets": "Presets of the file"
+        "presetLabel": "Label"
       },
       "repositories": {
         "id": "Id",
@@ -1115,8 +1107,7 @@
         "roleDefault": "no role",
         "idDefault": "the repository's id",
         "repositoryDefault": "the instance's Product",
-        "defaultDefault": "the first repository",
-        "cloneHead": "Clone on this machine"
+        "defaultDefault": "the first repository"
       },
       "recipes": {
         "id": "Id",

@@ -3,7 +3,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
-import type { BoardView } from "../../utils/boards.ts";
 import IssueGroups from "./IssueGroups.vue";
 import Repository from "./Repository.vue";
 import WorkflowFacts from "./WorkflowFacts.vue";
@@ -24,11 +23,10 @@ test("the issue groups say their words in English: none yet, then a group with i
 });
 
 test("the repository fold says the clone's state and the way to designate another path in English", async () => {
-  const board = { id: "flux", post: false, migration: "", repositories: [{ id: "app", repository: "acme/app", product: true, default: true, role: "" }] } as unknown as BoardView;
   await inLanguage("en", async () => {
-    const { find } = await mount(Repository, { board, clones: [{ repository: "app", path: "/srv/app", designated: true, present: false }], busy: false, failure: "", paths: {} });
+    const { find } = await mount(Repository, { clones: [{ repository: "app", path: "/srv/app", designated: true, present: false }], busy: false, failure: "", paths: {} });
     assert.equal(text(find, "[data-test=board-clone]"), "path designated — not cloned yet");
-    assert.match(text(find, "[data-test=board-repository]"), /Repository.*acme\/app \(the instance's Product\).*Clone.*\/srv\/app/);
+    assert.match(text(find, "[data-test=board-clone-block]"), /Clone.*\/srv\/app/);
     assert.equal(find("[data-test=board-clone-designate]")!.textContent!.trim(), "Designate");
   });
 });
