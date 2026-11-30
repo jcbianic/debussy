@@ -298,6 +298,17 @@
         "ranCell": "Execution"
       }
     },
+    "measured": {
+      "never": "Card not measured",
+      "neverWhy": "The measure is written when the board's suite passes whole in the card's session, through `debussy test`. Until then, nothing here proves the tests pass.",
+      "passed": "Suite green on {commit}, committed tree",
+      "passedDirty": "Suite green on {commit}, uncommitted tree",
+      "dirty": "The tree measured held more than this commit: the suite did not pass on what is committed.",
+      "noBase": "No base found in the clone: what the card changed is not counted.",
+      "unreadable": "The repository's measurement report does not read: its figures are missing.",
+      "noReport": "The board writes no measurement report: a test step that names its file (`report`) gives coverage, tests, complexity and debts.",
+      "absent": "Not measured"
+    },
     "quality": {
       "lines": "Lines",
       "concentration": "Concentration",
@@ -730,7 +741,6 @@
     "panel": {
       "diffHint": "What the card changed: a file on the left, its diff on the right.",
       "metricsHint": "The card's measure: what it changed, and where the repository stands.",
-      "noMeasure": "No measure is given for this card yet.",
       "timelineHint": "The card's journal told through time, state by state.",
       "readingTimeline": "Reading the timeline…"
     },

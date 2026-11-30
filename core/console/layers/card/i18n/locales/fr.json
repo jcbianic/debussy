@@ -298,6 +298,17 @@
         "ranCell": "Exécution"
       }
     },
+    "measured": {
+      "never": "Carte non mesurée",
+      "neverWhy": "La mesure s'écrit quand la suite du board passe en entier dans la session de la carte, par `debussy test`. Tant qu'elle manque, rien ici ne prouve que les tests passent.",
+      "passed": "Suite verte sur {commit}, arbre commité",
+      "passedDirty": "Suite verte sur {commit}, arbre non commité",
+      "dirty": "L'arbre mesuré portait plus que ce commit : la suite n'a pas passé sur ce qui est commité.",
+      "noBase": "Aucune base trouvée dans le clone : ce que la carte a changé n'est pas compté.",
+      "unreadable": "Le rapport de mesure du dépôt ne se lit pas : ses chiffres manquent.",
+      "noReport": "Le board n'écrit pas de rapport de mesure : une étape de test qui nomme son fichier (`report`) donne la couverture, les tests, la complexité et les dettes.",
+      "absent": "Non mesuré"
+    },
     "quality": {
       "lines": "Lignes",
       "concentration": "Concentration",
@@ -730,7 +741,6 @@
     "panel": {
       "diffHint": "Ce que la carte a modifié : un fichier à gauche, son diff à droite.",
       "metricsHint": "La mesure de la carte : ce qu'elle a changé, et où en est le dépôt.",
-      "noMeasure": "Aucune mesure n'est encore donnée pour cette carte.",
       "timelineHint": "Le journal de la carte raconté dans le temps, état par état.",
       "readingTimeline": "La chronologie se lit…"
     },

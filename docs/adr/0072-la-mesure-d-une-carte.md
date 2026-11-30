@@ -95,6 +95,10 @@ appli web, ses tests par `npm test`) n'avait que les lignes et la concentration,
   complexité une fois. `tests.pytest`, `.console`, `.e2e`, `complexity.python`, `.console` restent, ce sont ceux de Debussy.
   `coverage.*` et `debts.*` étaient déjà sans outil dans leur nom.
 - La base de la mesure suit la branche par défaut comme la diff (ADR 0103, amendement du même jour).
+- **La carte dit ce que vaut sa mesure** (`CardDetail.measured`) : le commit mesuré, quand, si l'arbre était commité, si une base a été
+  trouvée, et ce qu'est devenu le rapport (donné, illisible, aucun). L'onglet Métriques l'écrit en tête (« Suite verte sur 97e8d67, arbre
+  commité »), ou « Carte non mesurée » et pourquoi ; les métriques sans lecture tiennent en une ligne, « Non mesuré », au lieu de deux
+  lignes « absente » chacune. Aucun seuil, aucun score : c'est la provenance des chiffres, pas un jugement (D9 ne bouge pas).
 
 ## Amendement à l'ADR 0063, D3
 
