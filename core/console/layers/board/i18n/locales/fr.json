@@ -177,7 +177,6 @@
       "see": "Voir la définition",
       "late": "Retard",
       "lateText": "après {n} min d'attente du Directeur",
-      "posts": "Postes",
       "recipes": "Recettes",
       "clone": "Clone",
       "cloneSee": "Voir le clone"
@@ -1034,6 +1033,13 @@
         "modelDefault": "le board déclare sa propre définition",
         "stewardDefault": "le Board Steward du moteur",
         "recruitsDefault": "toute l'équipe de l'instance"
+      },
+      "posts": {
+        "board": "Board Steward",
+        "stage": "Stage Steward {name}",
+        "task": "Task Steward",
+        "handler": "Handler {name}",
+        "team": "L'équipe"
       }
     }
   }

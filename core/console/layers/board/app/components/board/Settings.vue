@@ -3,9 +3,10 @@
 // section per family, open by default so that ⌘F finds everything. A section says which tables of the grammar it shows (`data-grammar`), whether the file declares
 // any (`data-declared`), and, when it does not, what the default does; when it does, its entries, each with its line and, while the file is the one the editor shows
 // (`linked`), a link to it. The drawing and the groups of issues act, so the page lends them as slots. Presenter: it reveals a line, it does not act.
+import type { BoardDetail, BoardRecruit } from "../../utils/boards";
 import type { BoardFamily, BoardFamilyId } from "../../utils/boardSettings";
 
-const props = defineProps<{ families: BoardFamily[]; linked: boolean }>();
+const props = defineProps<{ detail: BoardDetail; families: BoardFamily[]; places: Record<string, number> | null; linked: boolean; recruits: readonly BoardRecruit[] }>();
 defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
 const label = useLabel();
@@ -33,7 +34,7 @@ defineExpose({ goto });
     </div>
     <BoardSettingsToc :families="families" @goto="goto" />
     <div class="board-settings__sections">
-      <BaseFold name="board-settings-board" v-bind="head('board')"><BoardSettingsSection :family="of('board')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
+      <BaseFold name="board-settings-board" v-bind="head('board')"><BoardSettingsIdentity :board="detail.board" :places="places" :linked="linked" :team="recruits.length" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-repositories" v-bind="head('repositories')"><BoardSettingsSection :family="of('repositories')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-recipes" v-bind="head('recipes')"><BoardSettingsSection :family="of('recipes')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-states" v-bind="head('states')">
@@ -49,7 +50,7 @@ defineExpose({ goto });
       <BaseFold name="board-settings-routines" v-bind="head('routines')"><BoardSettingsSection :family="of('routines')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-presets" v-bind="head('presets')"><BoardSettingsSection :family="of('presets')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-test" v-bind="head('test')"><BoardSettingsSection :family="of('test')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-posts" v-bind="head('posts')"><BoardSettingsSection :family="of('posts')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
+      <BaseFold name="board-settings-posts" v-bind="head('posts')"><BoardSettingsPosts :board="detail.board" :recruits="recruits" /></BaseFold>
       <BaseFold name="board-settings-groups" v-bind="head('groups')">
         <slot name="groups" />
         <BoardSettingsSection :family="of('groups')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />

@@ -9,7 +9,6 @@ import Settings from "./Settings.vue";
 // fails the second, unless it is listed in PENDING. PENDING only shrinks: a key it lists that a section shows fails the third, and is to be removed from it.
 // Names in the grammar are those of the tables without their brackets (`types.artifacts`); a key's `data-key` is `<table>.<key>`.
 const PENDING: Record<string, string[]> = {
-  "board": ["name", "description", "icon", "color", "self", "steward", "recruits", "model"],
   "states": ["id", "label", "start", "from", "when", "demandable", "end", "fold", "sort", "steward", "steward_after", "steward_relieve_after"],
   "columns": ["id", "label", "states", "drain"],
   "types": ["id", "label", "handler", "states", "from"],
@@ -42,7 +41,7 @@ const RICH = {
 };
 const sections = async (places: Record<string, number>, board = {}) => {
   const families = boardSettings(detail(board), places, [], []);
-  const m = await mount(Settings, { families, linked: true });
+  const m = await mount(Settings, { detail: detail(board), families, places, linked: true, recruits: [] });
   return { ...m, sections: m.findAll("[data-grammar]") };
 };
 const tables = (el: Element) => (el.getAttribute("data-grammar") ?? "").split(" ").filter(Boolean).map((t) => t.replace(/[[\]]/g, ""));
@@ -90,7 +89,7 @@ test("a family the file does not declare says what its default does; a declared 
 
 test("a line is revealed only while the editor shows this file; a click on it says which", async () => {
   const families = boardSettings(detail(), RICH, [], []);
-  const { find, set, emitted } = await mount(Settings, { families, linked: true });
+  const { find, set, emitted } = await mount(Settings, { detail: detail(), families, places: RICH, linked: true, recruits: [] });
   (find("[data-test=board-settings-test] [data-test=board-settings-reveal]") as HTMLElement).click();
   assert.deepEqual(emitted.reveal, [[88]]);
   await set({ linked: false });

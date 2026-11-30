@@ -64,7 +64,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     </template>
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
     <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
-    <BoardSettings v-if="!boardIsPost(data.board) && mode === 'view'" ref="settings" :families="families" :linked="c.linked.value" @reveal="c.reveal">
+    <BoardSettings v-if="!boardIsPost(data.board) && mode === 'view'" ref="settings" :detail="data" :families="families" :places="c.places.value" :recruits="team.recruits.value" :linked="c.linked.value" @reveal="c.reveal">
       <template #workflow><BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" /></template>
       <template #groups>
         <BoardIssueGroups
@@ -86,7 +86,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       </BaseFold>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
-      <BoardRail :detail="data" :recruits="team.recruits.value" here />
+      <BoardRail :detail="data" here />
       <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"

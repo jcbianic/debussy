@@ -25,7 +25,7 @@ test("the tiles, the contents and the sections say their labels, statuses and de
   await inLanguage("en", async () => {
     const board = { post: false, problem: "", migration: "", former: [], states: [{ id: "a" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null };
     const families = boardSettings({ board, clones: [] } as never, { board: 1, "states[0]": 3 }, [], []);
-    const { find } = await mount(Settings, { families, linked: true });
+    const { find } = await mount(Settings, { detail: { board, clones: [] }, families, places: { board: 1, "states[0]": 3 }, linked: true, recruits: [] });
     assert.equal(find("[data-test=board-tile-states]")!.getAttribute("aria-label"), "States: set, 1");
     assert.equal(find("[data-test=board-tile-watch]")!.getAttribute("aria-label"), "Watch: default, 0");
     assert.equal(find("[data-test=board-toc]")!.getAttribute("aria-label"), "Settings contents");
