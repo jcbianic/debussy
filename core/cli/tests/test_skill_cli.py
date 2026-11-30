@@ -85,9 +85,9 @@ def test_skills_are_pulled_upgraded_made_own_written_and_dropped(cli, world, rem
 
 def test_skills_are_installed_read_and_uninstalled_and_a_name_nobody_holds_is_refused(cli, remote, lead):
     cli("skills", "source", "add", "--source", "acme/skills")
-    r = cli("agent", "skill", "add", "--id", "lead", "--skill", "tdd", "--skill", "pr")
+    r = cli("agent", "edit", "--id", "lead", "--add-skill", "tdd", "--add-skill", "pr")
     assert r.exit_code == 0 and r.output.strip() == "lead: tdd, pr"
-    unknown = cli("agent", "skill", "add", "--id", "lead", "--skill", "ghost")
+    unknown = cli("agent", "edit", "--id", "lead", "--add-skill", "ghost")
     assert unknown.exit_code == 1 and "aucun skill de ce nom" in unknown.output and "pr, tdd" in unknown.output
     marked = cli("agent", "skill", "list", "--id", "lead").output.splitlines()
     assert [line[0] for line in marked] == ["*", "*"]
@@ -95,10 +95,10 @@ def test_skills_are_installed_read_and_uninstalled_and_a_name_nobody_holds_is_re
     assert json.loads(cli("agent", "skill", "show", "--skill", "tdd", "--json").output)["files"] == ["extra.md"]
     assert cli("agent", "skill", "show", "--skill", "ghost").exit_code == 1
     assert cli("skills", "drop", "--skill", "tdd").exit_code == 3  # installed
-    assert cli("agent", "skill", "remove", "--id", "lead", "--skill", "tdd").output.strip() == "lead: pr"
-    assert cli("agent", "skill", "remove", "--id", "lead", "--skill", "tdd").exit_code == 1
-    assert cli("agent", "skill", "remove", "--id", "lead", "--skill", "pr").output.strip() == "lead: no skill"
-    assert cli("agent", "skill", "add", "--id", "ravel", "--skill", "tdd").exit_code == 1  # no file
+    assert cli("agent", "edit", "--id", "lead", "--remove-skill", "tdd").output.strip() == "lead: pr"
+    assert cli("agent", "edit", "--id", "lead", "--remove-skill", "tdd").exit_code == 1
+    assert cli("agent", "edit", "--id", "lead", "--remove-skill", "pr").output.strip() == "lead: no skill"
+    assert cli("agent", "edit", "--id", "ravel", "--add-skill", "tdd").exit_code == 1  # no file
 
 
 def test_a_session_may_not_plug_a_library_nor_pull_nor_install_a_skill(cli, remote, lead, spawn):
@@ -107,7 +107,7 @@ def test_a_session_may_not_plug_a_library_nor_pull_nor_install_a_skill(cli, remo
     env = {"DEBUSSY_SESSION_ID": sid}
     assert cli("skills", "source", "remove", "--source", "acme/skills", env=env).exit_code == 3
     assert cli("skills", "pull", "--skill", "tdd", env=env).exit_code == 3
-    assert cli("agent", "skill", "add", "--id", "lead", "--skill", "tdd", env=env).exit_code == 3
+    assert cli("agent", "edit", "--id", "lead", "--add-skill", "tdd", env=env).exit_code == 3
 
 
 def test_the_usage_of_an_agents_skills_is_read_with_never_used_said(cli, world, remote, lead):
@@ -152,17 +152,17 @@ def test_a_skill_reserved_to_the_human_says_so_in_usage_and_show_until_its_lock_
 def test_add_warns_on_stderr_of_a_skill_the_agent_cannot_call_and_exits_0(cli, world, remote, lead):
     cli("skills", "source", "add", "--source", "acme/skills")
     agent = world.folder.parent / "agents" / "lead.toml"
-    called = cli("agent", "skill", "add", "--id", "lead", "--skill", "pr")
+    called = cli("agent", "edit", "--id", "lead", "--add-skill", "pr")
     assert called.exit_code == 0 and called.stderr == ""  # callable: nothing said
     agent.write_text('allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
-    r = cli("agent", "skill", "add", "--id", "lead", "--skill", "tdd")
+    r = cli("agent", "edit", "--id", "lead", "--add-skill", "tdd")
     assert r.exit_code == 0 and r.stdout.strip() == "lead: tdd"
     assert r.stderr.startswith("lead: tdd not callable: no Skill tool: ") and "allowed_tools" in r.stderr
     assert 'skills = ["tdd"]' in agent.read_text()
     agent.write_text('allowed_tools = ["Read"]\n')  # Skill is not forbidden: install gives it
-    assert cli("agent", "skill", "add", "--id", "lead", "--skill", "pr").stderr == ""
+    assert cli("agent", "edit", "--id", "lead", "--add-skill", "pr").stderr == ""
     assert '"Skill"' in agent.read_text()
-    assert cli("agent", "skill", "add", "--id", "lead", "--skill", "ghost").exit_code == 1
+    assert cli("agent", "edit", "--id", "lead", "--add-skill", "ghost").exit_code == 1
 
 
 def test_a_skill_reserved_to_the_human_is_made_callable_and_its_message_says_how(cli, world, remote, lead):

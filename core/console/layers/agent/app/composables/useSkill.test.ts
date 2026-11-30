@@ -32,8 +32,7 @@ test("its acts go to their routes and read it again; dropping it reads nothing a
   gateway.on("POST /api/skills/upgrade", () => ["tdd"]);
   gateway.on("POST /api/skills/tdd/own", () => detail);
   gateway.on("PUT /api/skills/tdd", () => detail);
-  gateway.on("POST /api/agents/lead/skills", () => ({ agent: "lead", skills: ["tdd"] }));
-  gateway.on("POST /api/agents/lead/skills/remove", () => ({ agent: "lead", skills: [] }));
+  gateway.on("PATCH /api/agents/lead", () => ({ agent: { id: "lead" }, skills: [] }));
   gateway.on("POST /api/skills/drop", () => ["tdd"]);
   const { result, unmount } = await mountComposable(() => useSkill(ref("tdd")));
   await settle();
@@ -41,7 +40,7 @@ test("its acts go to their routes and read it again; dropping it reads nothing a
     assert.equal(await act(), true);
   }
   assert.deepEqual(gateway.to("PUT /api/skills/tdd")[0]?.body, { text: "# ours" });
-  assert.deepEqual(gateway.to("POST /api/agents/lead/skills")[0]?.body, { skills: ["tdd"] });
+  assert.deepEqual(gateway.to("PATCH /api/agents/lead").map((c) => c.body), [{ install: ["tdd"] }, { uninstall: ["tdd"] }]);
   assert.equal(gateway.to("GET /api/skills/tdd").length, 7);
   assert.equal(await result.drop(), true);
   assert.deepEqual(gateway.to("POST /api/skills/drop")[0]?.body, { skills: ["tdd"] });

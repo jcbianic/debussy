@@ -113,7 +113,6 @@ from debussy.agent.views import (
     Delegation,
     DelegationPartner,
     DepartmentView,
-    Installed,
     Instructions,
     Learning,
     Miscast,
@@ -820,12 +819,6 @@ class Assignments:
         self.personas.cast(id, persona.word, DIRECTOR)
         return AgentCreated(id=id, name=name)
 
-    def cast(self, id: str, word: str, caller: Caller) -> AgentView:
-        """The Director has the persona `word` play the agent `id`, or none with an empty word: one line of `cast.toml`, never the agent's
-        file nor a persona's (`Personas.cast`: HELD, NO_PERSONA, NO_FILE, DIRECTOR). Answers the agent as `agents` lists it."""
-        self.personas.cast(id, word, caller)
-        return next(a for a in self.agents().agents if a.id == id)
-
     def agents(self) -> AgentListing:
         """Every agent the instance declares, or an assignment plays, by id: the instance's declaration (a file that does not read says why), with how many assignments have it and what they cost.
         Files are read, the lock is not held for it."""
@@ -842,19 +835,6 @@ class Assignments:
             departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
             places=Place.places([p.model_copy(update={"agent": named[p.agent]}) for p in posts], list(self._recruits()), self._labels),
         )
-
-    def set_title(self, id: str, title: str, description: str, caller: Caller) -> AgentView:
-        """The Director writes the title and the description of the persona of the agent `id` in its file, an empty one removing its key,
-        nothing else of the file touched (`Folder.write`, `identity.with_keys`: INVALID `BAD_AGENT` when it cannot be done so, or a value is wrong). The
-        persona is no part of what an assignment keeps: no version is made. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with
-        no file. The file is written with the lock released; answers the agent as `agents` lists it."""
-        if not is_director(caller):
-            raise refused("DIRECTOR", "seul le Directeur écrit le titre et la description d'un agent")
-        path = self._agents / f"{id}.toml" if self._agents is not None else None
-        if path is None or not path.is_file():
-            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
-        self._folder.write(id, {"title": title, "description": description})
-        return next(a for a in self.agents().agents if a.id == id)
 
     def _kept_file(self, id: str) -> tuple[Path, bytes]:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
@@ -893,19 +873,52 @@ class Assignments:
         path, raw = self._kept_file(id)
         return self._instructions(id, path, raw)
 
-    def set_instructions(self, id: str, text: str, fingerprint: str, caller: Caller, message: str = "") -> Instructions:
-        """The Director writes the instructions of the agent `id` in its file, the key alone (`identity.with_instructions`: INVALID
-        `BAD_AGENT` when it cannot be done so), if the file is still the one `fingerprint` names; REFUSED (`CHANGED`) otherwise, nothing
-        written. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with no file. The next assignment is born of the new
-        version, one under way keeps its own. The file is written with the lock released, then the Instance Steward is asked to commit it
-        (`commit`: the file's path and `message`, `agent(<id>) : instructions` by default, a fixed line added when the file held other
-        changes); a refusal of the steward leaves the file written and is said in the commit's state (`failed`). The same text again, on the
-        fingerprint now, writes nothing and asks again when the file is not committed: the retry."""
+    def edit(self, id: str, req: AgentEdit, caller: Caller) -> AgentEdited:
+        """The Director changes the agent `id`, a field of `req` left out untouched: the one write verb of an agent. Refused before anything
+        is written: DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with no file, REFUSED (`CHANGED`) for instructions whose
+        `fingerprint` no longer names the file, and the refusals of the harness (`_settings`). Then each part is written in this order,
+        each refused before it writes (a refusal stops the parts after it): its instructions (`_write_instructions`), its harness, model,
+        effort, title and description (`Folder.write`, one key each, the rest of the file as it was: INVALID `BAD_AGENT` when it cannot be
+        done so), the skills it installs and uninstalls (`Library.install`, `uninstall`: NOT_FOUND `NO_SKILL`, `NOT_INSTALLED`), and the
+        persona that plays it (`Personas.cast`: one line of `cast.toml`, HELD, NO_PERSONA). No version is made but by the instructions:
+        the next assignment is born of the new one, one under way keeps its own. Files are written with the lock released."""
         if not is_director(caller):
-            raise refused("DIRECTOR", "seul le Directeur écrit les instructions d'un agent")
+            raise refused("DIRECTOR", "seul le Directeur modifie un agent")
         path, raw = self._kept_file(id)
-        if hashlib.sha256(raw).hexdigest() != fingerprint:
+        sets = req.model_fields_set
+        if req.instructions is not None and hashlib.sha256(raw).hexdigest() != req.fingerprint:
             raise refused("CHANGED", f"{AGENTS}/{id}.toml a changé depuis que vous l'avez ouvert : rien n'a été écrit")
+        keys, dropped = self._settings(id, req)
+        keys.update({k: getattr(req, k) for k in ("title", "description") if k in sets})
+        instructions = None
+        if req.instructions is not None:
+            instructions = self._write_instructions(id, path, raw, req.instructions, req.message, caller)
+        if keys:
+            self._folder.write(id, keys)
+        skills, uncallable = None, {}
+        if req.install:
+            skills = self.skills.install(id, req.install, caller, self._denied)
+            why = self._uncallable(id)
+            uncallable = {n: why[n] for n in dict.fromkeys(req.install) if n in why}
+        if req.uninstall:
+            skills = self.skills.uninstall(id, req.uninstall, caller)
+        if req.persona is not None:
+            self.personas.cast(id, req.persona, caller)
+        if instructions is not None and (keys or skills is not None):
+            instructions = self.instructions(id)  # the file moved after them: its fingerprint now
+        return AgentEdited(
+            agent=next(a for a in self.agents().agents if a.id == id),
+            dropped=dropped,
+            instructions=instructions,
+            skills=skills,
+            uncallable=uncallable,
+        )
+
+    def _write_instructions(self, id: str, path: Path, raw: bytes, text: str, message: str, caller: Caller) -> Instructions:
+        """The instructions of `id` written in its file, the key alone (`identity.with_instructions`: INVALID `BAD_AGENT` when it cannot be
+        done so), then the Instance Steward asked to commit it (`commit`: the file's path and `message`, `agent(<id>) : instructions` by
+        default, a fixed line added when the file held other changes); a refusal of the steward leaves the file written and is said in
+        the commit's state (`failed`). The same text again writes nothing and asks again when the file is not committed: the retry."""
         rel = f"{AGENTS}/{id}.toml"
         wrote = self._instructions(id, path, raw).text != text
         message = message.strip() or f"agent({id}) : instructions"
@@ -923,18 +936,11 @@ class Assignments:
                 self._refused[id] = e.why
         return self._instructions(id, path, raw)
 
-    def edit(self, id: str, req: AgentEdit, caller: Caller) -> AgentEdited:
-        """The Director sets the harness, the model and the effort of the agent `id` in its file (`Folder.write`), a field left out untouched,
-        an empty model or effort removing its key (« the default »), the rest of the file as it was; no version is made. A switch of
-        harness removes the model and the effort in the same write, unless the request gives one (`dropped` says what went). Asking the
-        harness in place writes nothing. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with no file, INVALID `BAD_AGENT`
-        for a harness or an effort the grammar refuses or a file the edit cannot follow, REFUSED `HARNESS` for a harness that cannot launch
-        (Session's words), or for a model or an effort given to an agent that is to run on Vibe: it has no list of models yet."""
-        if not is_director(caller):
-            raise refused("DIRECTOR", "seul le Directeur règle le harnais, le modèle et l'effort d'un agent")
-        path = self._agents / f"{id}.toml" if self._agents is not None else None
-        if path is None or not path.is_file():
-            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
+    def _settings(self, id: str, req: AgentEdit) -> tuple[dict[str, str | None], list[AgentKey]]:
+        """The keys of the harness, the model and the effort `req` writes, and what a switch of harness removes (`dropped`): a switch
+        removes the model and the effort in the same write, unless the request gives one; asking the harness in place writes nothing.
+        INVALID `BAD_AGENT` for a harness the grammar refuses, REFUSED `HARNESS` for one that cannot launch (Session's words), or for a model
+        or an effort given to an agent that is to run on Vibe: it has no list of models yet."""
         keys: dict[str, str | None] = {k: getattr(req, k) for k in ("model", "effort") if k in req.model_fields_set}
         try:
             mine = self._folder.read(id, lambda p, text: identity.parse(id, tomllib.loads(text), str(p)))
@@ -959,9 +965,7 @@ class Assignments:
                             dropped.append(AgentKey(key=k, value=getattr(mine, k)))
         if target != "claude" and any(keys.get(k) for k in ("model", "effort")):
             raise refused("HARNESS", f"{id} tourne sur {target} : son modèle et son effort restent ceux du harnais")
-        if keys:
-            self._folder.write(id, keys)
-        return AgentEdited(agent=next(a for a in self.agents().agents if a.id == id), dropped=dropped)
+        return keys, dropped
 
     def _missing(self, agent: Agent | None) -> list[str]:
         """The skills `agent` installs that the instance does not hold (`Library.needs`: not `here`). Read for an agent's page alone,
@@ -1239,13 +1243,6 @@ class Assignments:
             )
             for n, c, at in words.tally(installed, calls)
         ]
-
-    def install_skills(self, id: str, names: list[str], caller: Caller) -> Installed:
-        """`names` installed on the agent `id` (`Library.install`), and, among those just named, the ones its sessions could not call
-        and why: announced, never refused. Reads the files alone, no session."""
-        done = self.skills.install(id, names, caller, self._denied)
-        why = self._uncallable(id)
-        return Installed(agent=id, skills=done, uncallable={n: why[n] for n in dict.fromkeys(names) if n in why})
 
     def _uncallable(self, id: str) -> dict[str, Literal["no_tool", "human_only"]]:
         """Why each skill installed on the agent `id` cannot be called by its sessions, by name (ADR 0066 §5, amended): `no_tool` when the

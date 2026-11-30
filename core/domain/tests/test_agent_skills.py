@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from debussy import git
-from debussy.agent import Assignments, AssignmentTell, Birth, Library, parse_agent
+from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Library, parse_agent
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Kit
@@ -826,7 +826,7 @@ def installing(world, library, remote, names, skills="", tools='allowed_tools = 
         library.add("acme/skills", DIRECTOR)
     agent_file(world, skills + tools)
     world.assignments.skills = library
-    return world.assignments.install_skills("lead", names, DIRECTOR)
+    return world.assignments.edit("lead", AgentEdit(install=names), DIRECTOR)
 
 
 def test_installing_a_skill_the_agent_cannot_call_installs_it_and_says_why(world, library, remote):

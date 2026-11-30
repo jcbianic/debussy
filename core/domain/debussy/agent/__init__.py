@@ -39,9 +39,12 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.create(NewAgent(name="Farrenc"), caller)   # an agent born by its name (ADR 0076): the system emits its id (`AgentCreated.id`,
                                   # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
-    assignments.edit("lead", AgentEdit(model="opus", effort=""), DIRECTOR)   # the Director sets its model and its effort in its file, one key each, the
-                                  # rest of the file as it was; a field left out is not touched, "" is the default and removes the key; no version is made;
-                                  # `harness` switches it (the model and the effort go in the same write, `AgentEdited.dropped`; REFUSED `HARNESS` while the harness cannot launch); a Vibe agent takes none (REFUSED `HARNESS`); read in `agent("lead").settings` (`AgentSettings`: each value and where it comes from)
+    assignments.edit("lead", AgentEdit(model="opus", effort=""), DIRECTOR)   # the one write verb of an agent, the Director's: a field left out
+                                  # is not touched, "" is the default and removes the key. Its harness, model and effort (`harness` switches it, the
+                                  # model and the effort going in the same write, `AgentEdited.dropped`), its title and description, its
+                                  # instructions (under the `fingerprint` of `assignments.instructions("lead")`, then committed by the Instance
+                                  # Steward), the skills it `install`s and `uninstall`s, the `persona` that plays it (one line of `cast.toml`);
+                                  # read back in `agent("lead")` (`AgentSettings`: each value and where it comes from)
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
                                   where an agent already comes from it), .diff(id), .cited() (each `Citation` with `wrong`: why the CLI lacks the command, read
@@ -156,7 +159,6 @@ from debussy.agent.views import (
     AgentPost,
     AgentPreview,
     AgentRecruit,
-    AgentView,
     AssignmentDetail,
     AssignmentListing,
     AssignmentTell,
@@ -166,7 +168,6 @@ from debussy.agent.views import (
     ConnectorTrouble,
     ConnectorTroubles,
     Delegation,
-    Installed,
     Instructions,
     Learning,
     LibrarySkill,
@@ -275,7 +276,6 @@ __all__ = [
     "AgentPost",
     "AgentPreview",
     "AgentRecruit",
-    "AgentView",
     "AssignmentDetail",
     "AssignmentListing",
     "AssignmentTell",
@@ -290,7 +290,6 @@ __all__ = [
     "Delegation",
     "DocumentList",
     "DocumentRead",
-    "Installed",
     "Instructions",
     "Learning",
     "Library",

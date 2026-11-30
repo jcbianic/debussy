@@ -5,7 +5,7 @@ import hashlib
 
 import pytest
 
-from debussy.agent import AssignmentTell, Birth, NewAgent
+from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -25,7 +25,7 @@ def agent(world, text="", name="x"):
 def bare(world, name):
     """An agent with an empty file and no persona (create gives one: it is taken off)."""
     id = agent(world, "", name)
-    world.assignments.cast(id, "", DIRECTOR)
+    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)
     world.assignments.personas.drop(name.lower(), DIRECTOR)
     return id
 
@@ -59,10 +59,10 @@ def test_associating_changing_and_dissociating_write_cast_alone(world):
     write(world, "Clara")
     before = prints(world)
     cast_before = (root(world) / "cast.toml").read_text() if (root(world) / "cast.toml").exists() else ""
-    view = world.assignments.cast(a, "farrenc", DIRECTOR)
+    view = world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR).agent
     assert (view.persona, view.name) == ("farrenc", "Farrenc")
-    assert world.assignments.cast(a, "clara", DIRECTOR).name == "Clara"
-    assert world.assignments.cast(a, "", DIRECTOR).persona == ""
+    assert world.assignments.edit(a, AgentEdit(persona="clara"), DIRECTOR).agent.name == "Clara"
+    assert world.assignments.edit(a, AgentEdit(persona=""), DIRECTOR).agent.persona == ""
     assert prints(world) == before
     assert (root(world) / "cast.toml").read_text() != cast_before or cast_before == ""
 
@@ -71,37 +71,37 @@ def test_cast_keeps_the_rest_of_a_hand_written_file(world):
     a, b = bare(world, "A"), bare(world, "B")
     write(world, "Farrenc")
     (root(world) / "cast.toml").write_text(f'# who plays whom\n{b} = "other"   # kept\n')
-    world.assignments.cast(a, "farrenc", DIRECTOR)
+    world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
     text = (root(world) / "cast.toml").read_text()
     assert text.startswith(f'# who plays whom\n{b} = "other"   # kept\n') and f'{a} = "farrenc"' in text
-    world.assignments.cast(a, "", DIRECTOR)
+    world.assignments.edit(a, AgentEdit(persona=""), DIRECTOR)
     assert (root(world) / "cast.toml").read_text() == f'# who plays whom\n{b} = "other"   # kept\n'
 
 
 def test_casting_a_persona_held_elsewhere_is_refused_naming_the_agent(world):
     a, b = bare(world, "Alpha"), bare(world, "Beta")
     write(world, "Farrenc")
-    world.assignments.cast(a, "farrenc", DIRECTOR)
-    kind, c, why = code(lambda: world.assignments.cast(b, "farrenc", DIRECTOR))
+    world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
+    kind, c, why = code(lambda: world.assignments.edit(b, AgentEdit(persona="farrenc"), DIRECTOR).agent)
     assert (kind, c) == ("REFUSED", "HELD") and "Farrenc" in why
-    assert world.assignments.cast(a, "farrenc", DIRECTOR).persona == "farrenc"  # its own: no refusal
+    assert world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR).agent.persona == "farrenc"  # its own: no refusal
 
 
 def test_casting_refuses_an_unknown_persona_and_an_agent_without_file(world):
     a = bare(world, "A")
-    assert code(lambda: world.assignments.cast(a, "nope", DIRECTOR))[:2] == ("NOT_FOUND", "NO_PERSONA")
-    assert code(lambda: world.assignments.cast("ghost", "", DIRECTOR))[:2] == ("NOT_FOUND", "NO_FILE")
+    assert code(lambda: world.assignments.edit(a, AgentEdit(persona="nope"), DIRECTOR).agent)[:2] == ("NOT_FOUND", "NO_PERSONA")
+    assert code(lambda: world.assignments.edit("ghost", AgentEdit(persona=""), DIRECTOR).agent)[:2] == ("NOT_FOUND", "NO_FILE")
 
 
 def test_after_a_change_the_next_launch_has_the_new_personality(world):
     a = bare(world, "A")
     write(world, "Farrenc", personality="Rigoureuse.")
     write(world, "Clara", personality="Vive.")
-    world.assignments.cast(a, "farrenc", DIRECTOR)
+    world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
     world.assignments.tell(AssignmentTell(name="n-1", text="Go.", birth=Birth(role=a, owner="ticket:1", cwd="/w")))
     key = f"assignment:{world.assignments.get('n-1').assignment.id}"
     assert "Rigoureuse." in world.assignments.terms(key, a).kit.prompt()
-    world.assignments.cast(a, "clara", DIRECTOR)
+    world.assignments.edit(a, AgentEdit(persona="clara"), DIRECTOR)
     instructions = world.assignments.terms(key, a).kit.prompt()
     assert "Vive." in instructions and "Rigoureuse." not in instructions
 
@@ -110,7 +110,7 @@ def test_renaming_is_one_act(world):
     a, b = bare(world, "A"), bare(world, "B")
     write(world, "Farrenc")
     write(world, "Clara")
-    world.assignments.cast(a, "farrenc", DIRECTOR)
+    world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
     view = world.assignments.personas.rename("farrenc", "ravel", DIRECTOR)
     assert (view.word, view.agent) == ("ravel", a)
     assert (root(world) / "personas" / "ravel.toml").is_file() and not (root(world) / "personas" / "farrenc.toml").exists()
@@ -126,7 +126,7 @@ def test_dropping_a_held_persona_is_refused_with_the_agent_s_name(world):
     a = bare(world, "Alpha")
     write(world, "Farrenc")
     write(world, "Libre")
-    world.assignments.cast(a, "farrenc", DIRECTOR)
+    world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
     kind, c, why = code(lambda: world.assignments.personas.drop("farrenc", DIRECTOR))
     assert (kind, c) == ("REFUSED", "HELD") and "Farrenc" in why and (root(world) / "personas" / "farrenc.toml").is_file()
     world.assignments.personas.drop("libre", DIRECTOR)
@@ -158,7 +158,7 @@ def test_a_session_cannot_cast_nor_write(world):
     a = bare(world, "A")
     write(world, "Farrenc")
     p = world.assignments.personas
-    assert code(lambda: world.assignments.cast(a, "farrenc", SESSION))[1] == "DIRECTOR"
+    assert code(lambda: world.assignments.edit(a, AgentEdit(persona="farrenc"), SESSION).agent)[1] == "DIRECTOR"
     assert code(lambda: p.write("", "X", "", "", SESSION))[1] == "DIRECTOR"
     assert code(lambda: p.rename("farrenc", "x", SESSION))[1] == "DIRECTOR"
     assert code(lambda: p.drop("farrenc", SESSION))[1] == "DIRECTOR"
@@ -178,6 +178,6 @@ def test_the_list_says_who_holds_each_persona(world):
     a = bare(world, "Alpha")
     write(world, "Farrenc")
     write(world, "Libre")
-    world.assignments.cast(a, "farrenc", DIRECTOR)
+    world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
     held = {p.word: (p.agent, p.agent_name) for p in world.assignments.personas.list()}
     assert held == {"farrenc": (a, "Farrenc"), "libre": ("", "")}

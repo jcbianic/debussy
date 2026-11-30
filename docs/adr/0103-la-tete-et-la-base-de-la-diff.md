@@ -1,4 +1,4 @@
-# ADR 0103 — La tête et la base de la diff d'une carte, par dépôt
+# ADR 0105 — La tête et la base de la diff d'une carte, par dépôt
 
 **Statut** : accepté (2026-11-26), le Directeur : Go du cadrage de la carte 189 ; livré en trois tranches (T1 repli lisible, T2
 déclaration, T3 PR). Cet ADR est écrit avant elles et dit déjà ce que les trois tiendront. Amende l'ADR 0053 (D1), l'ADR 0056 (D8),

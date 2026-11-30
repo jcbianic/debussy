@@ -6,7 +6,7 @@ export function useAgentTitle(id: Ref<string>, done: () => Promise<unknown>) {
 
   /** Returns true when the file is written; an empty value removes its key. */
   async function save(title: string, description: string): Promise<boolean> {
-    if (!(await run(() => api.setTitle(id.value, title.trim(), description.trim())))) return false;
+    if (!(await run(() => api.edit(id.value, { title: title.trim(), description: description.trim() })))) return false;
     await done();
     return true;
   }

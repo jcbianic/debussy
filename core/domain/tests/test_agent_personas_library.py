@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from debussy import git
-from debussy.agent import Library, NewAgent
+from debussy.agent import AgentEdit, Library, NewAgent
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -133,7 +133,7 @@ def test_an_avatar_already_in_the_instance_is_kept(instance):
 def test_replace_and_keep_leave_the_cast_alone(instance, remote):
     a = pulled(instance)
     id = a.create(NewAgent(name="x"), DIRECTOR).id
-    a.cast(id, "farrenc", DIRECTOR)
+    a.edit(id, AgentEdit(persona="farrenc"), DIRECTOR)
     cast = (root(instance) / "cast.toml").read_bytes()
     moved(remote)
     a.skills.update("", DIRECTOR)

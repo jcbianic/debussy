@@ -6,7 +6,7 @@ import os
 import time
 
 from conftest import touching
-from debussy.agent import NewAgent
+from debussy.agent import AgentEdit, NewAgent
 from debussy.ids import Ids
 from debussy.kernel.caller import DIRECTOR
 
@@ -50,7 +50,7 @@ def test_settled_files_are_read_again_neither_from_disk_nor_from_the_registry(wo
 def born(world, name):
     """An agent whose file carries the former block alone (no persona cast)."""
     id = world.assignments.create(NewAgent(name=name), DIRECTOR).id
-    world.assignments.cast(id, "", DIRECTOR)
+    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)
     (agents_of(world) / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
     return id
 

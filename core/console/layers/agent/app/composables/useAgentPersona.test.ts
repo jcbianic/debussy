@@ -7,14 +7,14 @@ import { useAgentPersona } from "./useAgentPersona.ts";
 startEach(import.meta.url);
 
 test("casting sends the word, then reads the personas and the page again; an empty word is none", async () => {
-  gateway.on("PUT /api/agents/lead/persona", () => ({ id: "lead" }));
+  gateway.on("PATCH /api/agents/lead", () => ({ id: "lead" }));
   gateway.on("GET /api/avatars", () => [{ name: "a.png", source: "s", state: "pulled", version: "v", update: "" }, { name: "b.png", source: "s", state: "offered", version: "", update: "" }]);
   gateway.on("GET /api/personas", () => [{ word: "farrenc", name: "Farrenc", face: "", personality: "", agent: "", agent_name: "" }]);
   let read = 0;
   const { result, unmount } = await mountComposable(() => useAgentPersona(ref("lead"), async () => { read++; }));
   assert.equal(await result.cast("farrenc"), true);
   assert.equal(await result.cast(""), true);
-  assert.deepEqual(gateway.to("PUT /api/agents/lead/persona").map((c) => c.body), [{ persona: "farrenc" }, { persona: "" }]);
+  assert.deepEqual(gateway.to("PATCH /api/agents/lead").map((c) => c.body), [{ persona: "farrenc" }, { persona: "" }]);
   assert.equal(read, 2);
   assert.equal(result.personas.value[0]!.word, "farrenc");
   assert.deepEqual(result.faces.value, ["avatars/a.png"]);   // pulled ones only
@@ -41,7 +41,7 @@ test("a persona is created without a word and rewritten with one, its fields tri
 });
 
 test("a refusal says why, as the brick said it, and reads nothing again", async () => {
-  gateway.on("PUT /api/agents/lead/persona", () => { throw gateway.failure(409, "Farrenc joue déjà cette persona"); });
+  gateway.on("PATCH /api/agents/lead", () => { throw gateway.failure(409, "Farrenc joue déjà cette persona"); });
   let read = 0;
   const { result, unmount } = await mountComposable(() => useAgentPersona(ref("lead"), async () => { read++; }));
   assert.equal(await result.cast("farrenc"), false);

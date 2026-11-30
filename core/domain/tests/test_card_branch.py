@@ -1,4 +1,4 @@
-"""`Cards.branch`: a card declares, per repository, the head and the base its diff is read on (ADR 0103, card 189 T2). Through the
+"""`Cards.branch`: a card declares, per repository, the head and the base its diff is read on (ADR 0105, card 189 T2). Through the
 interface, on real clones."""
 
 import os
@@ -203,7 +203,7 @@ def test_the_handler_is_told_where_its_diff_is_read_as_data_with_no_command(worl
     assert told in first.body and "debussy " not in told and "git" not in told
 
 
-# T3: the pull request deposited gives head and base (ADR 0103), GitHub faked by `world.on_pulls`.
+# T3: the pull request deposited gives head and base (ADR 0105), GitHub faked by `world.on_pulls`.
 
 HANDLER = Caller("session", "id-0001")
 BOARD = (

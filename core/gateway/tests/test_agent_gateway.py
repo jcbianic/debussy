@@ -5,7 +5,7 @@ import subprocess
 from dataclasses import replace
 
 from debussy import git
-from debussy.agent import Assignments, AssignmentTell, Birth, Delegation, Library
+from debussy.agent import AgentEdit, Assignments, AssignmentTell, Birth, Delegation, Library
 from debussy.kernel.caller import DIRECTOR, Caller
 
 
@@ -197,8 +197,9 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     assert client.get("/skills").json()[0]["state"] == "library"
     assert client.post("/skills/pull", json={"skills": ["ghost"]}).status_code == 404
     assert client.post("/skills/pull", json={"skills": ["tdd"]}).json() == ["tdd"]
-    assert client.post("/agents/lead/skills", json={"skills": ["ghost"]}).status_code == 404
-    assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {"agent": "lead", "skills": ["tdd"], "uncallable": {}}
+    assert client.patch("/agents/lead", json={"install": ["ghost"]}).status_code == 404
+    installed = client.patch("/agents/lead", json={"install": ["tdd"]}).json()
+    assert (installed["skills"], installed["uncallable"]) == (["tdd"], {})
     (funnel,) = client.get("/skills/sources").json()
     assert (funnel["available"], funnel["pulled"], funnel["adopted"], funnel["used"]) == (1, 1, 1, None)
     (read,) = client.get("/skills/sources/usage").json()
@@ -239,8 +240,8 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     written = client.post("/skills/write", json={"name": "review", "description": "Check a diff"})
     assert written.status_code == 201 and written.json()["skill"]["state"] == "own"
     assert client.post("/skills/write", json={"name": "review"}).status_code == 409
-    assert client.post("/agents/lead/skills/remove", json={"skills": ["tdd"]}).json()["skills"] == []
-    assert client.post("/agents/lead/skills/remove", json={"skills": ["tdd"]}).status_code == 404
+    assert client.patch("/agents/lead", json={"uninstall": ["tdd"]}).json()["skills"] == []
+    assert client.patch("/agents/lead", json={"uninstall": ["tdd"]}).status_code == 404
     assert client.post("/skills/drop", json={"skills": ["review", "tdd"]}).json() == ["review", "tdd"]
     assert client.post("/skills/sources/remove", json={"source": "acme/skills"}).status_code == 204
     assert client.get("/skills/sources").json() == []
@@ -530,14 +531,14 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     assert client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": again["version"]}).status_code == 409
 
 
-def test_the_title_of_an_agent_is_written_by_put_and_a_bad_one_or_an_unknown_agent_is_refused(world, client):
+def test_the_title_of_an_agent_is_written_by_patch_and_a_bad_one_or_an_unknown_agent_is_refused(world, client):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / "lead.toml").write_text('[persona]\nname = "Léa"\n')
-    ok = client.put("/agents/lead/title", json={"title": "Cheffe", "description": "Elle mène."})
-    assert ok.status_code == 200 and (ok.json()["title"], ok.json()["description"]) == ("Cheffe", "Elle mène.")
-    assert client.put("/agents/ghost/title", json={"title": "x", "description": ""}).status_code == 404
-    assert client.put("/agents/lead/title", json={"title": "", "description": "d" * 281}).status_code == 422
+    ok = client.patch("/agents/lead", json={"title": "Cheffe", "description": "Elle mène."})
+    assert ok.status_code == 200 and (ok.json()["agent"]["title"], ok.json()["agent"]["description"]) == ("Cheffe", "Elle mène.")
+    assert client.patch("/agents/ghost", json={"title": "x", "description": ""}).status_code == 404
+    assert client.patch("/agents/lead", json={"title": "", "description": "d" * 281}).status_code == 422
 
 
 def test_the_model_and_the_effort_of_an_agent_are_written_by_patch_and_read_in_its_page(world, client):
@@ -646,23 +647,23 @@ def test_the_personas_are_written_cast_renamed_and_dropped_by_their_routes(world
 
     a = world.assignments.create(NewAgent(name="Alpha"), DIRECTOR).id
     b = world.assignments.create(NewAgent(name="Beta"), DIRECTOR).id
-    world.assignments.cast(b, "", DIRECTOR)
+    world.assignments.edit(b, AgentEdit(persona=""), DIRECTOR)
     made = client.post("/personas", json={"name": "Farrenc", "personality": "Rigoureuse."})
     assert made.status_code == 201 and made.json()["word"] == "farrenc"
     assert client.post("/personas", json={"name": ""}).status_code == 422
     assert client.put("/personas/farrenc", json={"name": "Farrenc II"}).json()["name"] == "Farrenc II"
     assert client.put("/personas/ghost", json={"name": "X"}).status_code == 404
     assert {p["word"] for p in client.get("/personas").json()} >= {"alpha", "farrenc"}
-    cast = client.put(f"/agents/{b}/persona", json={"persona": "farrenc"})
-    assert cast.status_code == 200 and cast.json()["persona"] == "farrenc"
-    assert client.put(f"/agents/{a}/persona", json={"persona": "farrenc"}).status_code == 409  # held by Beta
-    assert client.put("/agents/ghost/persona", json={"persona": ""}).status_code == 404
-    assert client.put(f"/agents/{b}/persona", json={"persona": "ghost"}).status_code == 404
+    cast = client.patch(f"/agents/{b}", json={"persona": "farrenc"})
+    assert cast.status_code == 200 and cast.json()["agent"]["persona"] == "farrenc"
+    assert client.patch(f"/agents/{a}", json={"persona": "farrenc"}).status_code == 409  # held by Beta
+    assert client.patch("/agents/ghost", json={"persona": ""}).status_code == 404
+    assert client.patch(f"/agents/{b}", json={"persona": "ghost"}).status_code == 404
     assert client.post("/personas/farrenc/rename", json={"to": "alpha"}).status_code == 409
     renamed = client.post("/personas/farrenc/rename", json={"to": "ravel"})
     assert renamed.status_code == 200 and renamed.json()["agent"] == b
     assert client.delete("/personas/ravel").status_code == 409
-    assert client.put(f"/agents/{b}/persona", json={"persona": ""}).json()["persona"] == ""
+    assert client.patch(f"/agents/{b}", json={"persona": ""}).json()["agent"]["persona"] == ""
     assert client.delete("/personas/ravel").status_code == 204
 
 
@@ -698,15 +699,15 @@ def test_instructions_are_read_and_written_by_the_fingerprint_and_a_stale_one_is
     (folder / "lead.toml").write_text("instructions = '''\nTu mènes.\n'''\nmodel = \"opus\"\n")
     got = client.get("/agents/lead/instructions")
     assert got.status_code == 200 and got.json()["text"] == "Tu mènes.\n"
-    ok = client.put("/agents/lead/instructions", json={"text": "Tu tranches.", "fingerprint": got.json()["fingerprint"]})
-    assert ok.status_code == 200 and ok.json()["text"] == "Tu tranches."
+    ok = client.patch("/agents/lead", json={"instructions": "Tu tranches.", "fingerprint": got.json()["fingerprint"]})
+    assert ok.status_code == 200 and ok.json()["instructions"]["text"] == "Tu tranches."
     kept = (folder / "lead.toml").read_bytes()
-    stale = client.put("/agents/lead/instructions", json={"text": "Autre.", "fingerprint": got.json()["fingerprint"]})
+    stale = client.patch("/agents/lead", json={"instructions": "Autre.", "fingerprint": got.json()["fingerprint"]})
     assert stale.status_code == 409 and "CHANGED" in stale.text and (folder / "lead.toml").read_bytes() == kept
     assert client.get("/agents/ghost/instructions").status_code == 404
 
 
-def test_a_put_hands_the_commit_to_the_steward_with_the_message_and_the_get_says_where_it_stands(world, client):
+def test_a_patch_hands_the_commit_to_the_steward_with_the_message_and_the_get_says_where_it_stands(world, client):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / "lead.toml").write_text("instructions = 'Tu mènes.'\n")
@@ -714,10 +715,10 @@ def test_a_put_hands_the_commit_to_the_steward_with_the_message_and_the_get_says
     world.committing = lambda id, path, message, caller: asked.append((id, path, message))
     got = client.get("/agents/lead/instructions").json()
     assert got["commit"] == {"state": "written", "hash": "", "why": ""}  # nothing commits it here: not a repository
-    put = client.put(
-        "/agents/lead/instructions", json={"text": "Tu tranches.", "fingerprint": got["fingerprint"], "message": "lead : tranche"}
+    put = client.patch(
+        "/agents/lead", json={"instructions": "Tu tranches.", "fingerprint": got["fingerprint"], "message": "lead : tranche"}
     )
-    assert put.status_code == 200 and put.json()["commit"]["state"] == "written"
+    assert put.status_code == 200 and put.json()["instructions"]["commit"]["state"] == "written"
     assert asked == [
         (
             "lead",
@@ -741,11 +742,8 @@ def test_installing_a_skill_answers_those_the_agent_cannot_call(world, client, t
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     client.post("/skills/sources", json={"source": "acme/skills"})
-    assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {
-        "agent": "lead",
-        "skills": ["tdd"],
-        "uncallable": {"tdd": "no_tool"},
-    }
+    installed = client.patch("/agents/lead", json={"install": ["tdd"]}).json()
+    assert (installed["skills"], installed["uncallable"]) == (["tdd"], {"tdd": "no_tool"})
 
 
 def test_one_agent_read_says_its_harness(world, client):

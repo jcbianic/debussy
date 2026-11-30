@@ -5,7 +5,7 @@ import hashlib
 
 import pytest
 
-from debussy.agent import AssignmentTell, Birth, NewAgent
+from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -40,7 +40,7 @@ def root(world):
 def make(world, text):
     """An agent with an id the system emitted and the file `text`, nobody cast."""
     id = world.assignments.create(NewAgent(name="tmp"), DIRECTOR).id
-    world.assignments.cast(id, "", DIRECTOR)
+    world.assignments.edit(id, AgentEdit(persona=""), DIRECTOR)
     world.assignments.personas.drop("tmp", DIRECTOR)
     (root(world) / "agents" / f"{id}.toml").write_text(text)
     return id

@@ -173,17 +173,16 @@ test("the usage is read only on demand, then again after an act", async () => {
   await unmount();
 });
 
-test("installing a skill on an agent, or uninstalling it, goes to the agent's route, then the catalogue is read again", async () => {
+test("installing a skill on an agent, or uninstalling it, goes to the agent's edit, then the catalogue is read again", async () => {
   plays();
-  gateway.on("POST /api/agents/lead/skills", () => ({ agent: "lead", skills: ["tdd"] }));
-  gateway.on("POST /api/agents/lead/skills/remove", () => ({ agent: "lead", skills: [] }));
+  gateway.on("PATCH /api/agents/lead", () => ({ agent: { id: "lead" }, skills: [] }));
   const { result, unmount } = await mountComposable(() => useLibrary());
   await settle();
   assert.equal(await result.install("lead", "tdd"), true);
-  assert.deepEqual(gateway.to("POST /api/agents/lead/skills")[0]?.body, { skills: ["tdd"] });
+  assert.deepEqual(gateway.to("PATCH /api/agents/lead")[0]?.body, { install: ["tdd"] });
   assert.equal(gateway.to("GET /api/skills").length, 2);
   assert.equal(await result.uninstall("lead", "tdd"), true);
-  assert.deepEqual(gateway.to("POST /api/agents/lead/skills/remove")[0]?.body, { skills: ["tdd"] });
+  assert.deepEqual(gateway.to("PATCH /api/agents/lead")[1]?.body, { uninstall: ["tdd"] });
   assert.equal(gateway.to("GET /api/skills").length, 3);
   await unmount();
 });

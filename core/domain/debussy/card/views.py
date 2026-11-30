@@ -429,7 +429,7 @@ class Review(BaseModel, Writes["Reviewed"]):
 
 
 class Branch(BaseModel, Writes["Branched"]):
-    """What a card declares of one repository's diff (ADR 0103): the `head` it is read on, the `base` it is compared with (empty: the
+    """What a card declares of one repository's diff (ADR 0105): the `head` it is read on, the `base` it is compared with (empty: the
     repository's default branch, not declared), and the repository's id (empty: the default one). A name is a branch's exact name."""
 
     head: str
@@ -954,7 +954,7 @@ class CardChange(View):
 
 
 class DiffSource(View):
-    """What the diff of one repository was read on (ADR 0103), one per clone read, in the order of the clones. `head` and `base` are the
+    """What the diff of one repository was read on (ADR 0105), one per clone read, in the order of the clones. `head` and `base` are the
     refs compared when found, else the names asked. `source` is the strongest that gave the head or the base (`declared`, `pull`, `default`).
     `missing` names the one thing that stops the diff, the clone first, then the base, then the head (empty: nothing); `missing_from` says
     where that ref came from (empty for a clone) and `looked` where it was looked for (a clone: its path). `files`, `added` and

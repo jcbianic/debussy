@@ -9,7 +9,6 @@ export type SkillUsage = Schemas["SkillUsage"];
 export type LibrarySkill = Schemas["LibrarySkill"];
 export type SkillDetail = Schemas["SkillDetail"];
 export type SkillSource = Schemas["SkillSource"];
-export type Installed = Schemas["Installed"];
 
 /** How much an agent used a skill: « jamais utilisé », or its calls and when the last one was. */
 export const skillUse = (u: Pick<SkillUsage, "calls" | "never_used" | "last_used">, zone: string, { t }: Tongue): string =>

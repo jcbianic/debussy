@@ -11,6 +11,7 @@ export type AssignmentListing = Schemas["AssignmentListing"];
 export type AgentListing = Schemas["AgentListing"];
 export type AgentView = AgentListing["agents"][number];   // a view nested in the listing: the schema has no name of its own for it in the console's use
 export type PersonaView = Schemas["PersonaView"];
+export type AgentEdit = Schemas["AgentEdit"];   // what an edit changes: a field left out is not touched
 export type AgentEdited = Schemas["AgentEdited"];
 export type AgentDetail = Schemas["AgentDetail"];
 export type AgentPost = Schemas["AgentPost"];

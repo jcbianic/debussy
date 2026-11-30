@@ -3,6 +3,9 @@
 **Statut** : accepté (2026-11-17), carte 2 « Agent : ajout des Skills ». Le Directeur : « je ne veux pas que les agents aient accès
 aux skills du repo. Je veux qu'ils aient leurs propres skills. On "installe" depuis des listes de skills chargées dans l'instance. »
 Option A retenue après l'essai réel de Claude Code (`docs/research/skills-isolation.md`).
+**Amendé par l'ADR 0105 (D1)** : installer et désinstaller un skill sont des clés de l'édition d'un agent (`AgentEdit.install`,
+`uninstall` ; `PATCH /agents/{id}` ; `debussy agent edit --add-skill | --remove-skill`), à la place de `install_skills`,
+`POST /agents/{id}/skills[/remove]` et `agent skill add|remove`.
 
 ## Les décisions
 
