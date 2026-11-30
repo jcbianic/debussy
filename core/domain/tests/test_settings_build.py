@@ -201,13 +201,16 @@ def test_init_ledger_refuses_a_ledger_whose_files_never_got_their_ids_and_leaves
     ledger = Ledger(s.ledger, migrations)
     fill(ledger)
     ledger.db.close()
+
     def fingerprint() -> str:  # the ledger file, byte for byte (the read-only probe may leave an empty -wal and a -shm: no page of it)
         return hashlib.sha256(s.ledger.read_bytes()).hexdigest()
 
     before = fingerprint()
     with pytest.raises(DomainError) as e:
         build.init_ledger(s)
-    assert e.value.kind == "refused" and e.value.code == "LEDGER_BEFORE_IDS" and build.IDS_FROM in e.value.why and str(s.ledger) in e.value.why
+    assert (
+        e.value.kind == "refused" and e.value.code == "LEDGER_BEFORE_IDS" and build.IDS_FROM in e.value.why and str(s.ledger) in e.value.why
+    )
     assert fingerprint() == before
 
 
