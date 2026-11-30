@@ -10,7 +10,7 @@ const FR_TONGUE = tongueOf("fr");
 const NONE = { email: "", seen: "", seen_at: null, differs: false };
 const OTHER = { email: "jean@example.org", seen: "marie@example.org", seen_at: "2026-11-09T09:00:00Z", differs: true };
 const account = (o: Partial<Account>): Account =>
-  ({ logged_in: true, method: "claude.ai", provider: "firstParty", email: "", organization: "", plan: "", expires_at: "", login: null, expected: NONE, ...o });
+  ({ logged_in: true, method: "claude.ai", provider: "firstParty", email: "", organization: "", plan: "", expires_at: "", login: null, expected: NONE, setup: false, ...o });
 
 test("the verdict says who is logged in, or that no one is, and warns of another account than the expected one", () => {
   assert.deepEqual(accountVerdict(account({ email: "jean@example.org" }), FR_TONGUE), { tone: "ok", text: "Connecté : jean@example.org" });
@@ -105,7 +105,7 @@ test("the pace is said: the reason it holds, within the target, nothing in burn;
 });
 
 const key = (o: Partial<AccountKey>): AccountKey =>
-  ({ harness: "vibe", logged_in: true, method: "api_key", provider: "mistral", email: "", organization: "", plan: "", expires_at: "", hint: "abcd", source: ".env", login: null, expected: NONE, ...o });
+  ({ harness: "vibe", logged_in: true, method: "api_key", provider: "mistral", email: "", organization: "", plan: "", expires_at: "", hint: "abcd", source: ".env", login: null, expected: NONE, setup: true, ...o });
 
 test("the Mistral verdict says a key is there, by its last four characters, or that none is", () => {
   assert.deepEqual(keyVerdict(key({}), FR_TONGUE), { tone: "ok", text: "Clé …abcd" });

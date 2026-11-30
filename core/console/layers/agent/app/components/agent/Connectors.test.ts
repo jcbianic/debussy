@@ -7,7 +7,7 @@ import Connectors from "./Connectors.vue";
 const line = (server: string, state: string, more: Partial<ConnectorLine> = {}) =>
   ({ server, state, status: "", ok: 0, ko: 0, session: "", session_name: "", n: 0, at: "", ...more }) as ConnectorLine;
 const strict = {
-  declared: ["linear", "figma", "github"], harness: "claude", seen: 0, idle: 0, suggested: [], to_define: [], problems: 2, unreadable: "",
+  declared: ["linear", "figma", "github"], harness: "claude", unread: false, seen: 0, idle: 0, suggested: [], to_define: [], problems: 2, unreadable: "",
   lines: [line("linear", "failed", { status: "needs-auth", ko: 3, session: "s1", session_name: "Ravel", at: "2026-11-26T10:00:00Z" }), line("figma", "undefined"), line("github", "connected", { ok: 34, ko: 1, session: "s1", session_name: "Ravel", at: "2026-11-26T10:00:00Z" })],
   leaks: [line("gmail", "undeclared", { ok: 2, session: "s2", session_name: "Ravel", at: "2026-11-26T08:00:00Z" })],
 } as AgentConnectors;
@@ -63,7 +63,7 @@ test("a key that names nothing says so and draws no table", async () => {
 });
 
 test("on Vibe the key is ignored and the lines are dimmed, their calls unread", async () => {
-  const c = { ...strict, harness: "vibe", problems: 0, leaks: [], lines: [line("github", "unread")] } as AgentConnectors;
+  const c = { ...strict, harness: "vibe", unread: true, problems: 0, leaks: [], lines: [line("github", "unread")] } as AgentConnectors;
   const { find, findAll } = await mount(Connectors, { ...props, connectors: c });
   assert.match(find("[data-test=agent-mcp-lead]")!.textContent!, /Mistral Vibe/);
   assert.equal(findAll("[data-test=agent-mcp]")[0]!.hasAttribute("data-dim"), true);
