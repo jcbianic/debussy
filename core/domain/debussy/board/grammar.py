@@ -529,6 +529,17 @@ fold = true  # ses cartes s'affichent repliées sur une ligne par défaut (le le
 id = "carte"
 label = "Carte"
 
+# Le contrôle technique, pour un board dont les cartes changent du code : la suite du dépôt, ses étapes dans l'ordre : quand
+# elle passe, la carte est mesurée ; la dernière étape écrit le rapport de mesure (un objet JSON plat, `nom → nombre`). Un état
+# peut alors exiger des tests verts pour y entrer : `when = {{ tested = true }}`. Décommentez-les et adaptez-les au dépôt.
+# [[test]]
+# id = "tests"
+# run = "npm test"
+# [[test]]
+# id = "report"
+# run = "node tools/report.mjs report.json"
+# report = "report.json"
+
 # Les presets d'allure : un jeu nommé de réglages, que le Directeur pose d'un geste (debussy board preset). Un preset pose ce qu'il
 # nomme : la capacité du board (0 : sans limite), celle de ses états, les états en pause (les autres sont repris) ; jamais la
 # pause du board. Ils s'appliquent à cette machine : le fichier n'est pas réécrit. Décommentez-les et adaptez-les.

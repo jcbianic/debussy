@@ -10,6 +10,13 @@ Le board est un fichier du dépôt de l'instance, `boards/B.toml`, dans ton doss
 - Commite `boards/B.toml` seul, sur la branche courante ; ne touche à aucun autre fichier. Debussy l'enregistre, ou adopte le changement, à sa prochaine passe : `debussy board file --id B` dit où il en est.
 - Une fois le board écrit, réponds en quelques lignes : ses états, d'où l'on entre dans chacun.
 
+## Le contrôle technique
+Quand les cartes du board changent du code, le Directeur juge sur des faits que Debussy a mesurés, pas sur ce qu'un agent dit de ses tests. Trois choses du fichier le permettent ; pose-les dès l'écriture du board, ou propose-les au Directeur sur un board qui ne les a pas.
+- La suite du dépôt, en étapes `[[test]]`, dans l'ordre où elle doit passer. Lis ce que le dépôt lance déjà (ses manifestes, sa CI) plutôt que de l'inventer ; une étape longue est `heavy = true`. Vérifie ce qui sera lancé : `debussy test --board B --list`.
+- Son rapport de mesure : la dernière étape, qui nomme le fichier qu'elle écrit (`report = "…"`), un objet JSON plat `nom → nombre` (la grammaire donne les noms affichés). Sans lui, la couverture, les tests, la complexité et les dettes de la carte restent absents. Le script est celui du dépôt : s'il n'existe pas, dis-le au Directeur et propose une carte qui l'écrit ; ne l'écris pas toi-même et ne déclare pas une étape qui ne peut pas tourner.
+- La condition `{ tested = true }` à l'entrée de l'état où le Directeur juge le travail (une revue, une validation), à côté de ce que cet état demande déjà : la carte n'y entre qu'après une suite verte sur un arbre commité, mesurée depuis son entrée dans l'état d'avant.
+Dans le brief du handler d'un type, ne cite pas la commande du dépôt : dis que la suite passe par `debussy test`, la seule voie qui mesure la carte.
+
 ## Le board
 - Le board lui-même et son journal : `debussy board show --id B`.
 - Ce que tu constates ou décides pour le board, note-le à son journal : `debussy board note --id B "…"`.

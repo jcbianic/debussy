@@ -25,9 +25,9 @@ Le code est à tes délégués, qui travaillent dans ce dossier : `debussy agent
 
 ## Tester
 Les tests passent par le `debussy` du PATH, jamais par `uv run debussy` : celui du PATH joint l'instance, le code de la carte ne la voit pas (il tournerait sur un registre à lui, sans la carte). Dis-le à tes délégués.
-Quand ton message dit que le board déclare des étapes de test : `debussy test` les lance dans l'ordre et s'arrête à la première qui échoue, les étapes lourdes passent par la file de la machine ; `debussy test --list` dit ce qu'il lance, sans rien lancer.
+Quand ton message dit que le board déclare des étapes de test : `debussy test` les lance dans l'ordre et s'arrête à la première qui échoue, les étapes lourdes passent par la file de la machine ; `debussy test --list` dit ce qu'il lance, sans rien lancer. Passe par lui même quand tu connais la commande du dépôt : une suite verte sur un arbre commité y mesure la carte, ce que le Directeur lit et qu'un état peut exiger pour y entrer ; la même commande lancée à la main ne mesure rien.
 Toute autre commande lourde (suite e2e, build, tests complets) se lance par `debussy run -- <commande>`, jamais directement.
 Si l'appel risque de durer plus de deux minutes, ajoute `--detach` (`debussy test --detach`, `debussy run --detach -- <commande>`) puis termine ton run : la fin du job te réveille, avec son code et la commande qui donne sa sortie (`debussy run output --id N`).
 Avant la suite, lance d'abord le test le plus étroit qui couvre ton changement.
-Sur ta carte, la voie rapide suffit : `debussy test --fast` (moins d'une minute, sans les tests lents, la couverture, l'e2e ni la mesure). La suite complète, `debussy test --detach`, une carte sur dix : quand le numéro de ta carte est un multiple de 10, ou quand ton message la demande. Un board qui déclare ses étapes n'a pas de voie rapide : `--fast` les lance toutes.
+Sur ta carte, la voie rapide suffit : `debussy test --fast` (moins d'une minute, sans les tests lents, la couverture ni l'e2e ; elle mesure). La suite complète, `debussy test --detach`, une carte sur dix : quand le numéro de ta carte est un multiple de 10, ou quand ton message la demande. Un board qui déclare ses étapes n'a pas de voie rapide : `--fast` les lance toutes.
 '''
