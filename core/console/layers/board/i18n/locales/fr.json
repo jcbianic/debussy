@@ -996,9 +996,7 @@
         "label": "Les familles de réglages"
       },
       "undeclared": "non déclaré",
-      "entries": "{n} déclarée | {n} déclarées",
       "line": "ligne {line}",
-      "inFile": "dans le fichier",
       "tile": {
         "label": "{family} : {status}, {count}"
       },

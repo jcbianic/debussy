@@ -996,9 +996,7 @@
         "label": "The families of settings"
       },
       "undeclared": "not declared",
-      "entries": "{n} declared | {n} declared",
       "line": "line {line}",
-      "inFile": "in the file",
       "tile": {
         "label": "{family}: {status}, {count}"
       },
