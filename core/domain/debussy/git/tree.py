@@ -6,7 +6,9 @@ tree included, renames followed) and the lines of every tracked file. Text is re
     is_repository(root)  whether a folder holds a repository of its own
     unpushed(root)  whether the repository holds work no remote has: a local branch's commit, a stash, a linked worktree with work
     tree(root)   the tree whose root is `root`; None when git says nothing there (no repository, no commit, git that cannot run or
-                 does not answer). Raises nothing."""
+                 does not answer). Raises nothing.
+    clone_tree(root)   the shape of the clone at `root` (`Topology`): its trunk and its branches, from two reads and no fetch; never None,
+                 git that does not answer is `answered=False`."""
 
 from __future__ import annotations
 
@@ -14,7 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from debussy.git._process import git
+from debussy.git.branch import fetched
+from debussy.git.topology import FORMAT, SEP, Topology, read
 
+CLONE_TIMEOUT = 5.0  # a read of a clone's refs that takes longer is not answering
 BINARY_SNIFF = 8000  # a file with a NUL byte in its first bytes is binary, as git reads it
 
 
@@ -77,6 +82,26 @@ def drift(root: Path, commit: str) -> Drift | None:
         count = git("rev-list", "--count", f"{commit}..HEAD", folder=root)
         ahead = int(count.out.strip()) if count.ok and count.out.strip().isdigit() else None
     return Drift(head.out.strip(), ahead, len([x for x in status.out.splitlines() if x.strip()]))
+
+
+def clone_tree(root: Path) -> Topology:
+    """The shape of the clone whose root is `root`: one `for-each-ref` over its local branches and `refs/remotes/origin/HEAD` (each branch's
+    ↑ and ↓ against the trunk counted by git), then its last fetch. Without `origin/HEAD` the trunk is the branch checked out at the root,
+    asked once more. Nothing is fetched and nothing raises: git that does not answer, or is older than 2.41, is `answered=False`."""
+
+    def refs(base: str):
+        return git(
+            "--no-optional-locks", "for-each-ref", "--sort=-committerdate", f"--format={FORMAT}{SEP}%(ahead-behind:{base})",
+            "refs/heads", "refs/remotes/origin/HEAD", folder=root, timeout=CLONE_TIMEOUT,
+        )  # fmt: skip
+
+    default = refs("refs/remotes/origin/HEAD")
+    if default.ok:
+        return read(default.out, fetched(root))
+    here = git("symbolic-ref", "--quiet", "--short", "HEAD", folder=root, timeout=CLONE_TIMEOUT)
+    current = here.out.strip() if here.ok else ""
+    own = refs(f"refs/heads/{current}") if current else None
+    return read(own.out, fetched(root), trunk=current, trunk_from="head") if own is not None and own.ok else Topology()
 
 
 def is_repository(root: Path) -> bool:

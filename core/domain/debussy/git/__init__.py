@@ -33,12 +33,15 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                               its work is looked for
     unpushed(root)                            whether the repository holds work no remote has beyond its HEAD: a commit of a local branch on no
                                               remote, a stash, a linked worktree (nested too) modified or on no remote; False when git says nothing
+    clone_tree(root)                          the shape of a clone (`Topology`: its trunk, its head and its local branches newest first, each a
+                                              `Branched` with its commits ahead of and behind the trunk, its upstream and its worktree's path),
+                                              read from its refs with no fetch; never None, git that does not answer is `answered=False`
     drift(root, commit)                       how far a worktree is from the commit deposited (`Drift`: its HEAD, the commits ahead of it, None
                                               when it is no ancestor, and the lines modified): a light read, no line counted; None when `root`
                                               is no worktree's root
 
 Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
-`git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure), pin.py (the instance's pin, committed and pushed). Nothing else of the core runs `git` or `gh`, nor names a git command to
+`git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure, and a clone's shape), topology.py (that shape's text read, pure), pin.py (the instance's pin, committed and pushed). Nothing else of the core runs `git` or `gh`, nor names a git command to
 anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions.
 
 `reads.py`: what a read-only agent may run (card 42, ADR 0079), as the patterns Claude Code takes for a tool: the commands that
@@ -52,12 +55,14 @@ from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
 from debussy.git.repository import blob, changes, clone, committed, export, fetch, head, refresh, revision, root, tags, update
-from debussy.git.tree import Drift, Tree, drift, is_repository, tree, unpushed
+from debussy.git.topology import Branched, Topology
+from debussy.git.tree import Drift, Tree, clone_tree, drift, is_repository, tree, unpushed
 
 __all__ = [
     "GH",
     "READS",
     "BranchChanges",
+    "Branched",
     "Drift",
     "FilePatch",
     "Gh",
@@ -65,10 +70,12 @@ __all__ = [
     "IssueProject",
     "Pull",
     "Ref",
+    "Topology",
     "Tree",
     "blob",
     "branch_changes",
     "changes",
+    "clone_tree",
     "clone",
     "committed",
     "drift",

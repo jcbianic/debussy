@@ -98,11 +98,11 @@ def branch_changes(repo: Path, head: Ref, base: Ref = _DEFAULT) -> BranchChanges
         Found(_short(b) if b else "", b_looked, b.startswith(_ORIGIN)),
         files,
         commit,
-        fetched_at=_fetched(repo),
+        fetched_at=fetched(repo),
     )
 
 
-def _fetched(repo: Path) -> str:
+def fetched(repo: Path) -> str:
     """The stamp of the clone's last fetch (the mtime of its FETCH_HEAD); empty when the file is not there or git cannot say."""
     at = git("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD", folder=repo)
     try:
