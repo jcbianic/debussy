@@ -5,14 +5,14 @@ import SettingsTypes from "./SettingsTypes.vue";
 
 const text = (el: Element) => el.textContent!.replace(/\s+/g, " ").trim();
 const artifact = (id: string, more = {}) => ({ id, label: id.toUpperCase(), group: "", form: "", optional: false, interactive: "", recipe: "", skill: "", axes: {}, default: {}, description: "", ...more });
-const type = (id: string, more = {}) => ({ id, label: id.toUpperCase(), birth: "", handler: null, sources: { idea: [], build: ["idea"] }, artifacts: [], decisions: [], journal: [], ...more });
+const type = (id: string, more = {}) => ({ id, label: id.toUpperCase(), birth: "", handler: null, states: ["idea", "build"], artifacts: [], decisions: [], journal: [], ...more });
 const FEATURE = type("feature", {
   label: "Fonctionnalité", handler: { function: "handler", agent: "ravel", agent_name: "Ravel" },
   artifacts: [artifact("spec", { label: "Spécification", group: "Cadrage" }), artifact("demo", { label: "Démo", form: "server", recipe: "console" }), artifact("shots", { label: "Captures", form: "captures", axes: { device: ["desktop", "phone"] } }), artifact("note", { label: "Note", optional: true, interactive: "optional" })],
   decisions: [{ id: "go", label: "Livrer ?", on: ["landing"], options: [{ id: "yes", label: "Livrer", green: true, note: false }, { id: "no", label: "Reprendre", green: false, note: false }] }],
   journal: [{ id: "question", label: "Question au Directeur", by: "session", answers: "" }],
 });
-const BUG = type("bug", { sources: { idea: [] } });
+const BUG = type("bug", { states: ["idea"] });
 const board = { id: "b", states: [{ id: "idea" }, { id: "build" }, { id: "done" }], types: [FEATURE, BUG] };
 const PLACES = { "types[0]": 16, "types[1]": 36 };
 const mounted = (props = {}) => mount(SettingsTypes, { board, places: PLACES, linked: true, ...props });

@@ -22,7 +22,7 @@ const line = (i: number) => boardLine(props.places, `types[${i}]`);
       <tbody>
         <tr v-for="(ty, i) in board.types" :key="ty.id" :data-test="`board-type-${ty.id}`">
           <td :data-l="cols.type"><div><b data-key="types.label">{{ ty.label || ty.id }}</b> <small class="num" data-key="types.id">{{ ty.id }}</small></div></td>
-          <td :data-l="cols.path"><div data-key="types.states" class="num">{{ t("board.settings.types.pathText", { n: Object.keys(ty.sources).length, total: board.states.length }) }}</div></td>
+          <td :data-l="cols.path"><div data-key="types.states" class="num">{{ t("board.settings.types.pathText", { n: ty.states.length, total: board.states.length }) }}</div></td>
           <td :data-l="cols.handler">
             <div data-key="types.handler"><NuxtLink v-if="ty.handler" :to="agentPath(ty.handler.agent)" class="board-link">{{ ty.handler.agent_name }}</NuxtLink><span v-else class="board-mute">—</span></div>
           </td>

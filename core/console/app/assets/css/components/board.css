@@ -241,6 +241,7 @@
 .board-health__since { color: var(--sk-ink2); }
 .board-health__draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .board-health__alerts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.board-health__alerts li { min-width: 0; max-width: 100%; }
 .board-alert { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 10px; border: var(--sk-stroke) solid currentColor; border-radius: 999px; background: none; font-size: 12.5px; text-align: left; cursor: pointer; }
 .board-alert span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-alert[data-status="warn"] { color: var(--sk-warn); }
@@ -301,9 +302,9 @@
 .board-fold__head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .board-fold__head:hover { background: var(--sk-sunk); }
 .board-fold__icon { color: var(--sk-ink3); }
-.board-fold__title { font-weight: 600; }
+.board-fold__title { flex: none; font-weight: 600; white-space: nowrap; }
 .board-fold__figure { color: var(--sk-ink2); font: 500 13px var(--sk-font-mono); }
-.board-fold__key { margin-left: auto; color: var(--sk-ink3); font: 11.5px var(--sk-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.board-fold__key { flex: 1 1 0; margin-left: auto; text-align: right; color: var(--sk-ink3); font: 11.5px var(--sk-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .board-fold__chevron { flex: none; color: var(--sk-ink3); transition: rotate .14s; }
 .board-fold[data-open] .board-fold__chevron { rotate: 180deg; }
 .board-fold[data-open] .board-fold__head { border-bottom: var(--sk-stroke) solid var(--sk-line); border-radius: 12px 12px 0 0; }
@@ -343,6 +344,8 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-t td > div { min-width: 0; }
 .board-t small { display: block; color: var(--sk-ink3); font-size: 11.5px; }
 .board-t td > div > small:not(:first-child) { margin-top: 1px; }
+.board-t td > div > code, .board-t td > div > span[data-key="states.demandable"] { display: block; }   /* a condition and what may be asked for are two lines, not run together */
+.board-t td > div > code + span { margin-top: 2px; }
 .board-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .board-mute { color: var(--sk-ink3); }
 .board-tag { display: inline-flex; align-items: center; margin-left: 4px; padding: 0 6px; border-radius: 6px; background: var(--sk-sunk); color: var(--sk-ink2); font: 11.5px/18px var(--sk-font-mono); white-space: normal; }
