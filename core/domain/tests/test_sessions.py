@@ -1208,12 +1208,22 @@ def test_the_hub_s_pace_holds_no_session_at_a_runner(tmp_path):
     from debussy.runners import wire as wire_runners
 
     ledger = open_ledger(":memory:")
+    registry = wire_runners(ledger, tmp_path)
     asked: list[str] = []
+
+    def pace(runner):
+        asked.append(runner)
+        return "quota fermé" if runner == "" else ""
+
     sessions = Sessions(
-        ledger, FakeAgent(), media=tmp_path, roots={"runtime": tmp_path}, runners=wire_runners(ledger, tmp_path),
-        pace=lambda runner: asked.append(runner) or ("quota fermé" if runner == "" else ""),
+        ledger,
+        FakeAgent(),
+        media=tmp_path,
+        roots={"runtime": tmp_path},
+        runners=registry,
+        pace=pace,
     )
-    runner = sessions._runners.join("jc", "laptop").id
+    runner = registry.join("jc", "laptop").id
     assert tell_at(sessions, "near", START).outcome == "held"  # the Hub's quota holds the Hub's sessions
     far = tell_at(sessions, "far", Start(cwd="runtime:work/1", runner=runner))
     assert far.outcome == "started" and runner in asked  # and holds no session at a runner: the pace asked was its own
@@ -1255,7 +1265,8 @@ def test_the_environment_s_cap_is_the_hub_s_alone(tmp_path):
     from debussy.runners import wire as wire_runners
 
     ledger = open_ledger(":memory:")
-    sessions = Sessions(ledger, FakeAgent(), media=tmp_path, cap=7, cap_from_env=True, runners=wire_runners(ledger, tmp_path))
-    runner = sessions._runners.join("jc", "laptop").id
+    registry = wire_runners(ledger, tmp_path)
+    sessions = Sessions(ledger, FakeAgent(), media=tmp_path, cap=7, cap_from_env=True, runners=registry)
+    runner = registry.join("jc", "laptop").id
     assert (sessions.ceilings().cap, sessions.ceilings().cap_source) == (7, "env")
     assert (sessions.ceilings(runner).cap, sessions.ceilings(runner).cap_source) == (4, "default")

@@ -77,9 +77,9 @@ from debussy.session.model import (
     Period,
     Run,
     SessionEntry,
-    may_set_ceilings,
     checked_budget,
     checked_cap,
+    may_set_ceilings,
 )
 from debussy.session.places import LOCAL, PlaceKey, is_key, keyed, located
 from debussy.session.runner import AgentRunner, Launch, LaunchError, Ref
@@ -302,8 +302,12 @@ class Sessions:
             waiting = self._store.waiting()
             waiting += [s for s in cut.values() if s.id not in {w.id for w in waiting}]
             runners = {s.runner for s in waiting}
-            budgets = {r: self._budget(r) for r in runners}  # the runs are summed once per runner for the pass: none of its launches adds a cost
-        paces = {r: self._pace(r) for r in runners}  # asked once per runner, the lock released, and only for a runner with a message that waits
+            budgets = {
+                r: self._budget(r) for r in runners
+            }  # the runs are summed once per runner for the pass: none of its launches adds a cost
+        paces = {
+            r: self._pace(r) for r in runners
+        }  # asked once per runner, the lock released, and only for a runner with a message that waits
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals

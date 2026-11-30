@@ -258,7 +258,8 @@ def ceilings(
     sessions = debussy.sessions
     shown = (
         sessions.set_ceilings(
-            SetCeilings(cap=cap, reset_cap=reset_cap, budget_usd=budget, period=period, no_budget=no_budget, runner=runner), caller_of(debussy)
+            SetCeilings(cap=cap, reset_cap=reset_cap, budget_usd=budget, period=period, no_budget=no_budget, runner=runner),
+            caller_of(debussy),
         )
         if any((cap is not None, reset_cap, budget is not None, period is not None, no_budget))
         else sessions.ceilings(runner)

@@ -693,7 +693,9 @@ class SessionStore:
 
     def spent(self, since: str, runner: str = "") -> float:
         """What the runs of the sessions at this runner ('' the hub's own) started at or after `since` cost, in dollars (a run that has not said yet counts for nothing)."""
-        sql = "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ? AND session_id IN (SELECT id FROM sessions WHERE runner = ?)"
+        sql = (
+            "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ? AND session_id IN (SELECT id FROM sessions WHERE runner = ?)"
+        )
         return float(self._db.execute(sql, (since, runner)).fetchone()[0])
 
     def ceiling_cap(self, runner: str = "") -> int | None:

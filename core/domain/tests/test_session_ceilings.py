@@ -149,12 +149,18 @@ def test_the_hard_bound_is_the_ledgers_constraint(tmp_path, cap):
 def test_the_single_row_ceilings_become_the_hub_s(tmp_path):
     path = tmp_path / "old.sqlite"
     old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(session.SCHEMA_V25)], migrate=True)  # as it was before the ceilings per runner
-    old.db.execute("INSERT INTO session_ceilings (id, cap, budget_usd, budget_period, recomputed, recomputed_at) VALUES (1, 3, 12.5, 'week', 1, '2026-11-01T00:00:00Z')")
+    old.db.execute(
+        "INSERT INTO session_ceilings (id, cap, budget_usd, budget_period, recomputed, recomputed_at) VALUES (1, 3, 12.5, 'week', 1, '2026-11-01T00:00:00Z')"
+    )
     old.db.commit()
     old.db.close()
     migrated = open_ledger(path, migrate=True)
     s = Brick(migrated, FakeAgent(), media=tmp_path)
     c = s.ceilings()
     assert (c.runner, c.cap, c.cap_source, c.budget_usd, c.period, c.set_by) == ("", 3, "ledger", 12.5, "week", "")
-    assert migrated.db.execute("SELECT runner, recomputed, recomputed_at FROM session_ceilings").fetchall()[0][:] == ("", 1, "2026-11-01T00:00:00Z")
+    assert migrated.db.execute("SELECT runner, recomputed, recomputed_at FROM session_ceilings").fetchall()[0][:] == (
+        "",
+        1,
+        "2026-11-01T00:00:00Z",
+    )
     assert migrated.db.execute("SELECT COUNT(*) FROM session_ceilings").fetchone()[0] == 1
