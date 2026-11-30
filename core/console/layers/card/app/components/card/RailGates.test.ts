@@ -6,7 +6,7 @@ import RailGates from "./RailGates.vue";
 
 type Gate = CardDetail["gates"][number];
 const gate = (g: Partial<Gate>): Gate => ({ state: "plan", label: "Plan", open: false, holds: [], ...g });
-const rows = (items: Element[]) => items.map((li) => li.textContent!.replace(/\s+/g, " ").trim());
+const rows = (items: Element[]) => items.map((li) => [...li.children].map((c) => c.textContent!.trim()));
 
 test("an open gate says so, a held one says who holds it and what it takes, the domain's words as they come", async () => {
   const { findAll } = await mount(RailGates, { gates: [
@@ -16,9 +16,10 @@ test("an open gate says so, a held one says who holds it and what it takes, the 
   ] });
   const items = findAll("[data-test=rail-gates] li");
   assert.deepEqual(rows(items), [
-    "Construction · ouverte",
-    "Plan · tenue par le Directeur : verdict « Verdict de cadrage »",
-    "Atterrissage · tenue par le handler : dépose un plan · tenue par les sous-cartes : 2 sous-cartes à finir",
+    ["Construction", "ouverte"],
+    ["Plan", "tenue par le Directeur : verdict « Verdict de cadrage »"],
+    ["Atterrissage", "tenue par le handler : dépose un plan", "tenue par les sous-cartes : 2 sous-cartes à finir"],
   ]);
+
   assert.deepEqual(items.map((li) => li.getAttribute("data-held")), [null, "true", "true"]);
 });
