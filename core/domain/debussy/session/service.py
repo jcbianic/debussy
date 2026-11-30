@@ -307,8 +307,8 @@ class Sessions:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         for s in waiting:
-            with self._lock:  # the gates read no session: once closed (the cap reached), no word is worth reading for those after
-                verdict = gates.admit(self._facts(paused, pace, budget))
+            with self._lock:  # the gates read a session's runner alone: once closed (the cap reached), no word is worth reading for those after
+                verdict = gates.admit(self._facts(paused, pace, budget, s.runner))
                 s = self._keep_hold(s, verdict)
                 if not isinstance(verdict, gates.Go):
                     continue
@@ -316,7 +316,7 @@ class Sessions:
             if r is not None and r.paused:
                 continue  # its owner is put aside: nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
-                go = isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go)
+                go = isinstance(gates.admit(self._facts(paused, pace, budget, s.runner)), gates.Go)
                 if go and s.id in cut:
                     go = self._rearm(s)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
@@ -782,7 +782,7 @@ class Sessions:
         if not instructions.strip() and not req.files:
             checked_text(req.text)  # a text may be blank only when the tell starts a session with instructions
         body = d.SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
-        verdict = gates.admit(self._facts(paused, pace))
+        verdict = gates.admit(self._facts(paused, pace, runner=s.runner if s is not None else runner))
         if isinstance(verdict, gates.Refused):
             raise _Refusal(
                 refused(verdict.code, verdict.why),
@@ -1157,12 +1157,14 @@ class Sessions:
         at = self._store.recomputed_at(now)
         return budget is not None and at is not None and at > _before(now, PERIODS[period][0])
 
-    def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None) -> gates.Facts:
-        """What the gates read, in the lock: `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
+    def _facts(
+        self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None, runner: str = ""
+    ) -> gates.Facts:
+        """What the gates read, in the lock: `runner` is the one whose runs the cap counts ('' the hub's); `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
         usd, period, spent = budget or self._budget()
         return gates.Facts(
             paused=paused,
-            running=self._store.count_live_runs(),
+            running=self._store.count_live_runs(runner),
             cap=self._current_cap()[0],
             budget=usd,
             period=period,

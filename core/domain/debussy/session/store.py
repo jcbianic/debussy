@@ -715,13 +715,17 @@ class SessionStore:
         """Every live run of the ledger, oldest first."""
         return [_load(Run, r) for r in self._db.execute(f"SELECT * FROM runs WHERE status IN {_LIVE} ORDER BY started_at, id")]
 
-    def count_live_runs(self) -> int:
-        return int(self._db.execute(f"SELECT COUNT(*) FROM runs WHERE status IN {_LIVE}").fetchone()[0])
+    def count_live_runs(self, runner: str = "") -> int:
+        """The live runs of the sessions at this runner ('' the hub's own): what a cap counts."""
+        sql = f"SELECT COUNT(*) FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.status IN {_LIVE} AND s.runner = ?"
+        return int(self._db.execute(sql, (runner,)).fetchone()[0])
 
-    def last_rate_limits(self) -> Run | None:
-        """The run that read the account's rate limits last, or None when no run has."""
+    def last_rate_limits(self, runner: str = "") -> Run | None:
+        """The run of a session at this runner ('' the hub's own) that read the account's rate limits last, or None when none has."""
         row = self._db.execute(
-            "SELECT * FROM runs WHERE rate_limits_at IS NOT NULL ORDER BY rate_limits_at DESC, id DESC LIMIT 1"
+            "SELECT r.* FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.rate_limits_at IS NOT NULL AND s.runner = ?"
+            " ORDER BY r.rate_limits_at DESC, r.id DESC LIMIT 1",
+            (runner,),
         ).fetchone()
         return _load(Run, row) if row else None
 

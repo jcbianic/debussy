@@ -1131,3 +1131,48 @@ def test_a_run_for_a_runner_is_never_launched_on_this_machine(world):
 def test_a_session_without_runner_is_the_hub_s(world):
     tell(world, "alpha", "x", START)
     assert world.sessions.get("alpha").session.runner == "" and len(world.agent.launches) == 1
+
+
+# ---- the cap and the limits count the hub's runs only (ADR 0106, T4.2a)
+
+
+def at_a_runner(w, told):
+    """A live run that belongs to a runner: the session of a run the hub launched, moved there by the store."""
+    runner = w.runners.join("jc", "laptop").id
+    w.store.save_session(replace(w.store.session(told.session), runner=runner))
+    return runner
+
+
+def test_a_run_at_a_runner_takes_no_place_under_the_hub_s_cap(world):
+    small = type(world)(cap=1)
+    at_a_runner(small, tell(small, "far", "x", START))
+    near = tell(small, "near", "y", START)
+    assert near.outcome == "started" and small.sessions.list().capacity.running == 1  # the hub's run alone
+
+
+def test_the_hub_s_rate_limits_ignore_the_runs_of_a_runner(world):
+    from debussy.session import RateWindowView
+
+    far = tell(world, "far", "x", START)
+    world.agent.rate_limits(far.run, RateWindowView(kind="five_hour", used=0.2, resets_at="2026-11-09T15:00:00Z", status="allowed"))
+    world.sessions.sweep()
+    assert world.sessions.rate_limits() is not None
+    at_a_runner(world, far)
+    assert world.sessions.rate_limits() is None
+
+
+def test_the_budget_counts_the_runs_of_every_runner(world):
+    from debussy.session import SetCeilings
+
+    far = tell(world, "far", "x", START)
+    settle(world, far, cost=0.5)
+    at_a_runner(world, far)
+    world.sessions.set_ceilings(SetCeilings(budget_usd=1.0))
+    assert world.sessions.ceilings().spent == 0.5
+
+
+def test_a_session_at_a_runner_is_held_by_its_runner_s_runs_under_the_same_cap(world):
+    small = type(world)(cap=1)
+    runner = at_a_runner(small, tell(small, "far", "x", START))
+    second = tell(small, "far2", "y", Start(cwd="runtime:work/1", runner=runner))
+    assert second.outcome == "held" and "en attente d'une place" in second.why  # until T5a gives a runner its own cap
