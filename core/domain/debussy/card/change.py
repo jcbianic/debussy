@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from debussy.board import checked_state
+from debussy.card.board import checked_state
 from debussy.card.model import LINE_MAX, director_only
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid

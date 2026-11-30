@@ -106,9 +106,9 @@ type = "independence"
 modules = ["debussy_cli", "debussy_gateway"]
 
 [[tool.importlinter.contracts]]
-name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the instance's module beside the highest: it names Session, Agent, Board and the runtime; the runtime's, Cycle's and Chantier's beside Agent: they name none; Artefact's, Journal's, Git's and Ids's beside the lowest: they name none), the kernel (which names no brick)"
+name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the instance's module above the highest: it names Session, Agent, Board and the runtime; the runtime's, Cycle's and Chantier's beside Agent: they name none; Artefact's, Journal's, Git's and Ids's beside the lowest: they name none), the kernel (which names no brick)"
 type = "layers"
-layers = ["debussy.build", "debussy.schema", "debussy.instance", "debussy.card", "debussy.board | debussy.account", "debussy.agent | debussy.runtime | debussy.cycle | debussy.worksite", "debussy.library",
+layers = ["debussy.build", "debussy.schema", "debussy.instance", "debussy.board", "debussy.card | debussy.account", "debussy.agent | debussy.runtime | debussy.cycle | debussy.worksite", "debussy.library",
     "debussy.session | debussy.host | debussy.queue | debussy.artifact | debussy.journal | debussy.git | debussy.ids", "debussy.runners", "debussy.kernel"]
 
 # The runtime's module sits beside Agent for the layers, so that it may use the modules beside Session (Git, Journal): it names no brick.
@@ -141,10 +141,12 @@ type = "forbidden"
 source_modules = ["debussy.worksite"]
 forbidden_modules = ["debussy.session", "debussy.host", "debussy.queue", "debussy.artifact", "debussy.journal", "debussy.ids", "debussy.agent", "debussy.runtime", "debussy.cycle"]
 
-# The instance's module sits beside the highest brick for the layers, which would let it name Card: it names none.
+# The instance's module sits above Board for the layers, which would let it name Card: it names none itself (Board, which it names,
+# reads Card: ADR 0065, D1).
 [[tool.importlinter.contracts]]
 name = "The instance's module names no Card"
 type = "forbidden"
+allow_indirect_imports = true
 source_modules = ["debussy.instance"]
 forbidden_modules = ["debussy.card"]
 
@@ -196,7 +198,7 @@ type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["debussy.board.prompts", "debussy.agent.model", "debussy.agent.identity", "debussy.agent.skills", "debussy.agent.learning", "debussy.agent.views", "debussy.agent.fiche", "debussy.board.model", "debussy.board.definition",
     "debussy.board.grammar", "debussy.board.preview", "debussy.board.rules", "debussy.board.views", "debussy.card.journal",
-    "debussy.card.recap", "debussy.card.relations", "debussy.card.prune", "debussy.card.change", "debussy.card.births", "debussy.card.lines", "debussy.card.measure", "debussy.card.boxes", "debussy.card.branches", "debussy.card.views", "debussy.card.model", "debussy.card.timeline",
+    "debussy.card.recap", "debussy.card.relations", "debussy.card.prune", "debussy.card.change", "debussy.card.births", "debussy.card.lines", "debussy.card.measure", "debussy.card.boxes", "debussy.card.branches", "debussy.card.views", "debussy.card.model", "debussy.card.timeline", "debussy.card.board",
     "debussy.instance.attention", "debussy.instance.extensions", "debussy.instance.rename", "debussy.cycle.model", "debussy.cycle.judge", "debussy.cycle.course", "debussy.cycle.views", "debussy.cycle.rules", "debussy.worksite.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session.claude", "debussy.session.vibe", "debussy.session.harnesses", "debussy.session.local", "debussy.session._supervise", "debussy.session.fake",

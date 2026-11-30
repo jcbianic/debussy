@@ -105,7 +105,6 @@ from typing import Any, Literal, Protocol, cast
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, versions
-from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, post_of, steward_name
 from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
@@ -118,6 +117,9 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.births import Learn, RoutineRun
+from debussy.card.board import Board as Boards
+from debussy.card.board import Rules, checked_id, post_of, steward_name
+from debussy.card.board import Source as IssueSource
 from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply, task_outcome
@@ -175,6 +177,7 @@ from debussy.card.views import (
     FoundCards,
     GapView,
     Handled,
+    IssueGroupView,
     IssueView,
     JournalLine,
     Keeper,
@@ -195,6 +198,7 @@ from debussy.card.views import (
     Reviewed,
     Routines,
     RoutineState,
+    RoutineView,
     SessionHome,
     Split,
     SplitGroup,

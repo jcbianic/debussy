@@ -92,6 +92,14 @@ Chaque tranche est une pull request à part, sous les 800 lignes, contre `next`.
 
 Les tranches 1 à 5 sont indépendantes ; 6 suit 5, 7 suit 6, 8 suit 7.
 
+*Tranche 6 faite le 2026-11-30 (D1).* Card n'importe plus Board : elle lit son board par un port qu'elle déclare, `card/board.py`
+(`Board`, seize verbes, et ce qu'ils répondent, lu champ par champ), que `build.py` remplit avec la brique elle-même ; les contrats
+d'import placent Board au-dessus de Card. Les mots d'un board qu'une carte garde sans les lire (la forme d'un id de board et d'un
+état, `post_of`, `steward_name`) et les deux vues que ses propres vues portent (`RoutineView`, `IssueGroupView`) sont à Card, où
+Board les lit ; ils remonteront avec la passe (tranche 7). Rien ne change à l'exécution : Board reçoit encore de `build.py` ce qu'il
+demande à ses cartes (`held`, `purge`, `served`, `entered`), jusqu'à ce qu'il les lise lui-même, tranche 7. Le port ne fait que
+rétrécir : chaque verbe en sort quand ce qui l'appelle passe à Board (D5) ou disparaît avec le jugement de la carte (D2).
+
 ## Ce qui reste ouvert
 
 - **La forme d'un dépôt.** Card vérifie aujourd'hui un dépôt selon la forme que le type de carte déclare (un questionnaire, des

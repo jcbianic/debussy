@@ -50,7 +50,6 @@ another brick, an extension):
     boards.workdir("livraison")                  # where its cards' handlers work: its clone once there, else the instance's
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issue_group("livraison", "backlog")  # (`IssueSource`) one of its issue groups and the repository it reads: what Card reads GitHub by
-    checked_id("k7m2qx"); checked_state("doing")    # the form of a board's id as a card names it, a state: the words a card speaks too
     cycles.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
     cycles.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
     cycles.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
@@ -63,7 +62,7 @@ another brick, an extension):
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
     THREADS                             what a thread a board gives its agents says (`steward`, `stage:<state>`, `task:<n>`), which `build.py`
                                          hands to Agent for a session's label (card 87)
-    wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Agent: it
+    wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Card (ADR 0065, D1): it
                                          names no Session (its agents' sessions, their names and what they said are read through Agent)
     SCHEMA_V1…SCHEMA_V15                its tables, entries of the one ledger's migrations (`debussy.schema`)
 
@@ -100,13 +99,8 @@ from debussy.board.model import (
     ICONS,
     STEWARD_ROLE,
     THREADS,
-    checked_id,
-    checked_state,
-    post_of,
-    steward_name,
 )
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
-from debussy.board.rules import Rules
 from debussy.board.service import Boards
 from debussy.board.store import (
     SCHEMA_V1,
@@ -146,20 +140,16 @@ from debussy.board.views import (
     FileView,
     GroupIssues,
     IssueGroups,
-    IssueGroupView,
-    IssueSource,
     NewBoard,
     NewIncident,
     NewRecruit,
     NewType,
     PauseView,
-    Posting,
     PresetView,
     QueueShareView,
     Recruit,
     Recruitable,
     Removal,
-    RoutineView,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -168,6 +158,7 @@ from debussy.board.views import (
     TestStepView,
     WorkflowText,
 )
+from debussy.card import IssueGroupView
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import Group
 from debussy.kernel.instance import read as read_instance
@@ -268,20 +259,16 @@ __all__ = [
     "GroupIssues",
     "IssueGroupView",
     "IssueGroups",
-    "IssueSource",
     "NewBoard",
     "NewIncident",
     "NewRecruit",
     "NewType",
     "PauseView",
-    "Posting",
     "PresetView",
     "QueueShareView",
     "Recruit",
     "Recruitable",
     "Removal",
-    "RoutineView",
-    "Rules",
     "SetCapacity",
     "SetPause",
     "SetQueueShare",
@@ -289,10 +276,6 @@ __all__ = [
     "Talks",
     "TestStepView",
     "WorkflowText",
-    "checked_id",
-    "checked_state",
-    "post_of",
     "read_post",
-    "steward_name",
     "wire",
 ]

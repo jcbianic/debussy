@@ -13,6 +13,7 @@ from debussy.agent import AgentPreview, AssignmentView, Attachment, SessionView,
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
+from debussy.card import BOARD_ID_MAX, IssueGroupView, RoutineView
 from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
@@ -160,25 +161,6 @@ class ActivityView(View):
         return cls(first=a.first, late=a.late)
 
 
-class RoutineView(View):
-    """A routine the board declares (ADR 0041): a card it opens by itself, `every` minutes apart, of `type` (empty: the board's first),
-    with its `title` and `brief`, when the account's `quota` is at worst that level and at least `places` places are left (empty, 0:
-    no condition)."""
-
-    id: str
-    label: str
-    every: int
-    title: str
-    type: str = ""
-    brief: str = ""
-    quota: str = ""
-    places: int = 0
-
-    @classmethod
-    def of(cls, r: definition.Routine) -> RoutineView:
-        return cls(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
-
-
 class PresetView(View):
     """A preset the board declares (ADR 0054): its id and what a person reads of it."""
 
@@ -274,34 +256,26 @@ class WatchView(View):
         return cls(steward=PostView.of(w.steward), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
-class IssueGroupView(View):
-    """An issue group of the board, as the ledger keeps it: its filters (`state`: open, closed, all; `assignee`: a login or @me, empty:
-    anyone; `milestone`: a title, empty: any), and those filters in words (`criteria`), computed once, here."""
+def routine_view(r: definition.Routine) -> RoutineView:
+    """A routine the board's file declares, as it crosses the interface (the view is Card's, which opens its cards)."""
+    return RoutineView(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
 
-    id: str
-    label: str
-    state: str = "open"
-    assignee: str = ""
-    milestone: str = ""
-    status: str = ""
-    criteria: str = ""
-    repository: str = ""  # the id of the repository it reads, the default one's when the group names none (`repositories`: the board's)
-    connected: bool = False  # it reads a connected repository, not the default one
 
-    @classmethod
-    def of(cls, g: d.IssueGroup, repositories: Sequence[definition.Repository] = ()) -> IssueGroupView:
-        read = next((r.id for r in repositories if (r.id == g.repository if g.repository else r.default)), g.repository)
-        return cls(
-            id=g.id,
-            label=g.label,
-            state=g.state,
-            assignee=g.assignee,
-            milestone=g.milestone,
-            status=g.status,
-            criteria=d.criteria(g),
-            repository=read,
-            connected=bool(g.repository) and not any(r.id == g.repository and r.default for r in repositories),
-        )
+def issue_group_view(g: d.IssueGroup, repositories: Sequence[definition.Repository] = ()) -> IssueGroupView:
+    """An issue group as the ledger keeps it, its filters in words (`criteria`), computed once, here, and the repository it reads among
+    `repositories`, the board's (the view is Card's, which reads GitHub by it)."""
+    read = next((r.id for r in repositories if (r.id == g.repository if g.repository else r.default)), g.repository)
+    return IssueGroupView(
+        id=g.id,
+        label=g.label,
+        state=g.state,
+        assignee=g.assignee,
+        milestone=g.milestone,
+        status=g.status,
+        criteria=d.criteria(g),
+        repository=read,
+        connected=bool(g.repository) and not any(r.id == g.repository and r.default for r in repositories),
+    )
 
 
 class IssueGroups(View):
@@ -470,14 +444,14 @@ class BoardView(View):
             states=[StateView.of(s, x.cards) for s in x.cards.states],
             columns=[ColumnView.of(c) for c in x.columns],
             types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
-            issues=[IssueGroupView.of(g, repositories) for g in groups],
+            issues=[issue_group_view(g, repositories) for g in groups],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
             steward=PostView.of(x.steward) if x.steward else None,
             activity=ActivityView.of(x.activity),
-            routines=[RoutineView.of(r) for r in x.routines],
+            routines=[routine_view(r) for r in x.routines],
             recipes=[RecipeView.of(r, x) for r in x.recipes],
             presets=[PresetView.of(p) for p in x.presets],
             preset=last.id if last else "",
@@ -789,7 +763,7 @@ class BoardLimits(View):
     """The most a caller may type where the console asks it, the rules' own numbers and choices: a board's id, its icons and its colours. The gateway serves them, so the
     console never copies them."""
 
-    id: int = d.ID_MAX
+    id: int = BOARD_ID_MAX
     icons: list[str] = list(d.ICONS)  # those a board may take for its icon (Lucide's names)
     colors: list[str] = list(d.COLORS)  # those a board may take for its colour
 

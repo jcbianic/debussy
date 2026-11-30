@@ -12,12 +12,13 @@ from pathlib import Path
 from typing import Any, Literal
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Reach
-from debussy.board import Boards, Posting, RoutineView, Rules, post_of
 from debussy.card import journal as j
 from debussy.card import model as d
+from debussy.card.board import Board as Boards
+from debussy.card.board import Posting, Rules, post_of
 from debussy.card.model import TARGET_PROOF, CardEntry, Lent, Proof, Summons, Wake, announced, reunited, staged, targeted, watched, woken
 from debussy.card.store import CardStore
-from debussy.card.views import CardView, Released, RoutineState
+from debussy.card.views import CardView, Released, RoutineState, RoutineView
 from debussy.cycle import Cycles, Facts, Gap
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller, engine

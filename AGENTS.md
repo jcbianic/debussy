@@ -25,8 +25,8 @@ its own repository (ADR 0015). `docs/` holds the glossary, the ADRs and the desi
     core/domain/debussy/agent/          the Agent brick, above Library (ADR 0028): a role held for an owner, played by sessions of its own (ADR 0042)
     core/domain/debussy/cycle/          the module Cycle, beside Agent, below Board and Card (ADR 0065): a board's rules, pure, in its file's words
     core/domain/debussy/library/        the module Library, between Agent and Session, so it may use Git (ADR 0093): what an instance pulls from a repository
-    core/domain/debussy/board/          the Board brick, above Agent (ADR 0017, 0065): a board's file (`boards/<id>.toml`), its steward; names no Session, no Git
-    core/domain/debussy/card/           the Card brick, above Board (ADR 0014, 0017, 0101): a piece of work to deliver: its board, its state (a word), its journal
+    core/domain/debussy/board/          the Board brick, above Card (ADR 0017, 0065): a board's file (`boards/<id>.toml`), its steward; names no Session, no Git
+    core/domain/debussy/card/           the Card brick, above Agent, below Board (ADR 0014, 0065, 0101): a piece of work to deliver: its board, its state (a word), its journal
     core/domain/debussy/queue/          the Queue brick, beside Session and Host (ADR 0052): the line of the long commands sessions ask to run, a job each; names no brick
     core/domain/debussy/host/           the Host brick, beside Session (ADR 0019): the machine's measures now and their history; names no brick
     core/domain/debussy/artifact/       the module Artefact, beside Session (ADR 0060; not a brick: it names none): what may be deposited on an opaque owner, in which form
@@ -37,7 +37,7 @@ its own repository (ADR 0015). `docs/` holds the glossary, the ADRs and the desi
     core/domain/debussy/runners/        the module Runners, below Session, above the kernel (ADR 0106; not a brick: it names none): the register of the runners, the Hub's among them
     core/domain/debussy/timing/         the relevé, neither brick nor module (card 162, ADR 0100): the time the instance spends, counted for the agent that optimises; the standard library alone
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
-    core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; not a brick, no table): above Card in the layers, names no Card; the runtime is read, not its own
+    core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; not a brick, no table): above Board in the layers, names no Card; the runtime is read, not its own
     core/domain/debussy/runtime/        the module runtime, beside Agent (ADR 0064; not a brick: it names none): the Debussy that runs for an instance on this host
     core/domain/debussy/account/        the Account brick, beside Board (ADR 0020): the account of each harness's CLI the sessions run under, the quota's history, the account the instance expects
     core/domain/debussy/build.py        the composition root, above every layer (ADR 0014): opens the ledger, wires each brick, then loads the instance's extensions
@@ -63,7 +63,8 @@ Three Python packages share one uv workspace (`debussy`, `debussy-cli`, `debussy
 package is imported (`from debussy.session import Sessions, Tell`), never its files, and it wires its own adapters (`wire(ledger,
 settings)`), which `build.py` calls. The CLI and the gateway parse, call the brick and print; the console relays the gateway, its pages
 orchestrate and its components present. Bricks stack, each naming only those below it: Session at the bottom with Host and Queue beside
-it, Agent and Account above Session, Board above Agent, Card above Board; the instance's module names Session, Agent, Board and the
+it, Agent and Account above Session, Card above Agent, Board above Card (which reads its board through a port, `card/board.py`, until
+the pass is Board's: ADR 0065); the instance's module names Session, Agent, Board and the
 runtime, never Card (contracts of `lint-imports`).
 
 ## How to design

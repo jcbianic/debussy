@@ -312,9 +312,9 @@ def test_the_first_message_of_a_board_steward_says_the_board_that_holds_its_requ
 
 
 def test_the_pure_model_reads_ids_as_the_board_does():
-    from debussy.board import model
+    from debussy.card import BOARD_ID, BOARD_ID_MAX
 
-    assert (poste.ID.pattern, poste.ID_MAX) == (model.ID.pattern, model.ID_MAX)
+    assert (poste.ID.pattern, poste.ID_MAX) == (BOARD_ID.pattern, BOARD_ID_MAX)
 
 
 # ---- an instance with an own board has no board of post (ADR 0101, card 206)
