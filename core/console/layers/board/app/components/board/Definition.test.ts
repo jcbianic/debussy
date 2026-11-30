@@ -75,3 +75,10 @@ test("the file is shown by its folder: the board's id, which names the file, is 
   assert.equal(code.textContent, "/i/boards/");
   assert.equal(code.getAttribute("title"), "/i/boards/b.toml");
 });
+
+test("a line asked for at the mounting is selected in the editor: a link from the view lands on it", async () => {
+  const { find, unmount } = await mount(Definition, props({ modelValue: "[board]\nname = \"B\"\n[[states]]", cursor: { line: 2, at: 1 } }));
+  const box = find("[data-test=board-editor]") as HTMLTextAreaElement;
+  assert.deepEqual([box.selectionStart, box.selectionEnd], [8, 18]);
+  unmount();
+});

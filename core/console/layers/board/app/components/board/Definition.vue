@@ -9,14 +9,16 @@ const props = defineProps<{ file: BoardFile; busy: boolean; failure: string; dir
 const draft = defineModel<string>({ required: true });
 // A line asked for (`cursor`: the workflow's way to a state's place in the text) is selected in the editor and brought into view.
 const root = useTemplateRef<HTMLElement>("root");
-watch(() => props.cursor, (c) => {
+// At the mounting too (`immediate`): a link from the view opens the file mode with the line already asked for.
+watch(() => props.cursor, async (c) => {
+  await nextTick();   // at the mounting, the editor is not drawn yet
   const box = root.value?.querySelector("textarea");
   const span = c && boardLineSpan(draft.value, c.line);
   if (!box || !span) return;
   box.focus();
   box.setSelectionRange(span[0], span[1]);
   box.scrollTop = Math.max(0, c.line - 3) * (parseFloat(getComputedStyle(box).lineHeight) || 20);
-});
+}, { immediate: true });
 defineEmits<{ save: []; reset: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
