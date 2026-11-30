@@ -1009,7 +1009,32 @@
         "instance": "instance"
       },
       "byDefault": "by default",
-      "setOnBoard": "set on the board's page"
+      "setOnBoard": "set on the board's page",
+      "identity": {
+        "name": "Name",
+        "description": "Description",
+        "icon": "Icon",
+        "color": "Colour",
+        "self": "Instance board",
+        "model": "Model",
+        "steward": "Board Steward",
+        "recruits": "Team",
+        "group": "Group",
+        "none": "none",
+        "yes": "yes",
+        "no": "no",
+        "own": "its own definition",
+        "noSteward": "none (steward = false)",
+        "bounded": "bounded: {n} agents",
+        "unbounded": "not bounded",
+        "descriptionDefault": "no description",
+        "iconDefault": "the engine's icon",
+        "colorDefault": "no colour",
+        "selfDefault": "not the instance's board",
+        "modelDefault": "the board declares its own definition",
+        "stewardDefault": "the engine's Board Steward",
+        "recruitsDefault": "the whole instance's team"
+      }
     }
   }
 }

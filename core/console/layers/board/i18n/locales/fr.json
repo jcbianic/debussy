@@ -1009,7 +1009,32 @@
         "instance": "instance"
       },
       "byDefault": "par défaut",
-      "setOnBoard": "se règle sur la page du board"
+      "setOnBoard": "se règle sur la page du board",
+      "identity": {
+        "name": "Nom",
+        "description": "Description",
+        "icon": "Icône",
+        "color": "Couleur",
+        "self": "Board de l'instance",
+        "model": "Modèle",
+        "steward": "Board Steward",
+        "recruits": "Équipe",
+        "group": "Groupe",
+        "none": "aucune",
+        "yes": "oui",
+        "no": "non",
+        "own": "sa propre définition",
+        "noSteward": "aucun (steward = false)",
+        "bounded": "bornée : {n} agents",
+        "unbounded": "non bornée",
+        "descriptionDefault": "aucune description",
+        "iconDefault": "l'icône du moteur",
+        "colorDefault": "aucune couleur",
+        "selfDefault": "ce n'est pas le board de l'instance",
+        "modelDefault": "le board déclare sa propre définition",
+        "stewardDefault": "le Board Steward du moteur",
+        "recruitsDefault": "toute l'équipe de l'instance"
+      }
     }
   }
 }
