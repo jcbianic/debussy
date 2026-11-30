@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The console's door (ADR 0027): the Director's login once they have set it (`debussy director password`), else their key, typed here
-// or brought by the link `debussy start` prints (/login#<key>), is given to the gateway, which sets the cookie of a session of a day;
+// The console's door (ADR 0027, 0107): a Director's login and password once one exists (`debussy director invite`), else the key, typed here
+// or brought by the link `debussy start` prints (/login#<key>), is given to the gateway, which sets the cookie of a day;
 // then the page that was asked for. Drawn on the curtain's scene (card 178). Outside the shell: its header and sidebar read the gateway, which answers nobody else.
 import type { Schemas } from "~/utils/gateway.gen";
 

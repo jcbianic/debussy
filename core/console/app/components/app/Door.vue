@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The form of the console's door, in the cartouche of the curtain (card 178): the Director's login (their identifier, their password) once they
-// have set it, else their key; handed over trimmed, the password as typed. Presenter: the login page gives it to the gateway.
+// The form of the console's door, in the cartouche of the curtain (card 178): a Director's login (their login, their password) once one
+// exists (ADR 0107), else the key; handed over trimmed, the password as typed. Presenter: the login page gives it to the gateway.
 import type { Schemas } from "~/utils/gateway.gen";
 
 const props = defineProps<{ asks: Schemas["Director"]["asks"]; sending: boolean; failure: string }>();
@@ -8,24 +8,24 @@ const emit = defineEmits<{ give: [opening: Schemas["Opening"]] }>();
 const START = "debussy start";   // a command: not text to translate
 const id = useId();
 const key = ref("");
-const identifier = ref("");
+const login_ = ref("");
 const password = ref("");
-const nameField = useTemplateRef<HTMLInputElement>("nameField");
+const loginField = useTemplateRef<HTMLInputElement>("loginField");
 const passwordField = useTemplateRef<HTMLInputElement>("passwordField");
 const keyField = useTemplateRef<HTMLInputElement>("keyField");
 const login = computed(() => props.asks === "login");
 // The first field still empty, else the one that holds the secret: where the focus goes.
 function emptyField() {
   if (!login.value) return keyField.value;
-  return !identifier.value.trim() ? nameField.value : passwordField.value;
+  return !login_.value.trim() ? loginField.value : passwordField.value;
 }
 const secret = () => (login.value ? passwordField.value : keyField.value);
 function give() {
-  const ready = login.value ? !!identifier.value.trim() && !!password.value : !!key.value.trim();
+  const ready = login.value ? !!login_.value.trim() && !!password.value : !!key.value.trim();
   if (!ready) return emptyField()?.focus();   // the button is never disabled: the browser may still fill the fields
-  emit("give", login.value ? { login: identifier.value.trim(), password: password.value } : { key: key.value.trim() });
+  emit("give", login.value ? { login: login_.value.trim(), password: password.value } : { key: key.value.trim() });
 }
-onMounted(() => (login.value ? nameField.value : keyField.value)?.focus());
+onMounted(() => (login.value ? loginField.value : keyField.value)?.focus());
 watch(() => props.failure, async (failure) => {
   if (!failure) return;
   await nextTick();
@@ -45,8 +45,8 @@ watch(() => props.failure, async (failure) => {
     <p v-if="failure" :id="`${id}-error`" class="door__error" role="alert"><i class="door__mark" aria-hidden="true" /><span>{{ failure }}</span></p>
     <template v-if="asks === 'login'">
       <div class="door__field">
-        <label class="door__label" :for="`${id}-name`">{{ $t('shell.door.name') }}</label>
-        <input :id="`${id}-name`" ref="nameField" v-model="identifier" class="door__input" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" data-test="director-name">
+        <label class="door__label" :for="`${id}-login`">{{ $t('shell.door.login') }}</label>
+        <input :id="`${id}-login`" ref="loginField" v-model="login_" class="door__input" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" data-test="director-login">
       </div>
       <div class="door__field">
         <label class="door__label" :for="`${id}-password`">{{ $t('shell.door.password') }}</label>
