@@ -1095,6 +1095,46 @@
         "name": "Label",
         "states": "States",
         "drain": "Drain"
+      },
+      "pace": {
+        "capacity": "Board capacity",
+        "noLimit": "no limit",
+        "cards": "{n} cards at a time",
+        "paused": "Board pause",
+        "pausedOn": "paused",
+        "pausedOff": "not paused",
+        "preset": "Preset applied",
+        "noPreset": "none",
+        "modified": "modified since",
+        "presetId": "Preset",
+        "presetLabel": "Label",
+        "presets": "Presets of the file"
+      },
+      "repositories": {
+        "id": "Id",
+        "repository": "Repository",
+        "role": "Role",
+        "default": "Default repository",
+        "roleDefault": "no role",
+        "idDefault": "the repository's id",
+        "repositoryDefault": "the instance's Product",
+        "defaultDefault": "the first repository",
+        "cloneHead": "Clone on this machine"
+      },
+      "recipes": {
+        "id": "Id",
+        "label": "Label",
+        "run": "Command",
+        "cwd": "Folder",
+        "repository": "Repository",
+        "ready": "Start-up delay",
+        "skill": "Skill",
+        "citedBy": "Cited by",
+        "cwdDefault": "the root of the repository",
+        "repositoryDefault": "the board's default repository",
+        "readyDefault": "the Chantier's delay",
+        "skillDefault": "no skill",
+        "seconds": "{n} s"
       }
     }
   }

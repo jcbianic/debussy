@@ -1095,6 +1095,46 @@
         "name": "Libellé",
         "states": "États",
         "drain": "Drain"
+      },
+      "pace": {
+        "capacity": "Capacité du board",
+        "noLimit": "sans limite",
+        "cards": "{n} cartes à la fois",
+        "paused": "Pause du board",
+        "pausedOn": "en pause",
+        "pausedOff": "pas en pause",
+        "preset": "Preset appliqué",
+        "noPreset": "aucun",
+        "modified": "modifié depuis",
+        "presetId": "Preset",
+        "presetLabel": "Libellé",
+        "presets": "Presets du fichier"
+      },
+      "repositories": {
+        "id": "Identifiant",
+        "repository": "Dépôt",
+        "role": "Rôle",
+        "default": "Dépôt par défaut",
+        "roleDefault": "aucun rôle",
+        "idDefault": "l'identifiant du dépôt",
+        "repositoryDefault": "le Product de l'instance",
+        "defaultDefault": "le premier dépôt",
+        "cloneHead": "Clone sur cette machine"
+      },
+      "recipes": {
+        "id": "Identifiant",
+        "label": "Libellé",
+        "run": "Commande",
+        "cwd": "Dossier",
+        "repository": "Dépôt",
+        "ready": "Délai de démarrage",
+        "skill": "Skill",
+        "citedBy": "Citée par",
+        "cwdDefault": "la racine du dépôt",
+        "repositoryDefault": "le dépôt par défaut du board",
+        "readyDefault": "le délai du Chantier",
+        "skillDefault": "aucun skill",
+        "seconds": "{n} s"
       }
     }
   }
