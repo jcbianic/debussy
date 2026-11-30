@@ -24,7 +24,7 @@ const PENDING: Record<string, string[]> = {
   "test": ["id", "run", "cwd", "heavy"],
 };
 
-const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, types: [], repositories: [{ id: "app", repository: "acme/app", role: "", default: true, product: false }], recipes: [{ id: "p", label: "P", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }], capacity: 2, paused: false, preset: "calm", modified: false, routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0 }], presets: [{ id: "calm", label: "Calme" }], issues: [], activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
+const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, types: [], repositories: [{ id: "app", repository: "acme/app", role: "", default: true, product: false }], recipes: [{ id: "p", label: "P", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }], capacity: 2, paused: false, preset: "calm", modified: false, routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0 }], presets: [{ id: "calm", label: "Calme" }], issues: [], tests: [], targets: [], split_parent: "", is_self: false, activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
 const detail = (board = {}) => ({ board: view(board), clones: [] }) as never;
 
 // A board with nothing but a name and a state, and a rich one (types with artifacts, repositories, recipes, routines, presets, tests: lines written by hand).
@@ -142,7 +142,8 @@ test("an unreadable board keeps what the ledger knows, with no link into the fil
   const families = boardSettings(d, null, [], []);
   const { find, findAll } = await mount(Settings, { detail: d, families, places: null, linked: false, recruits: [], routines: [] }, { clones: () => h("p", { "data-test": "lent-clones" }, "c"), groups: () => h("p", { "data-test": "lent-groups" }, "g") });
   assert.equal(find("[data-test=board-tile-groups]")!.getAttribute("data-status"), "set");
-  assert.equal(find("[data-test=board-tile-states]")!.getAttribute("data-status"), "bad");
+  assert.equal(find("[data-test=board-tile-types]")!.getAttribute("data-status"), "bad");   // the one family the problem names
+  assert.equal(find("[data-test=board-tile-states]")!.getAttribute("data-status"), "unchecked");   // the others are not read
   assert.match(find("[data-test=board-settings-presets] [data-test=board-pace-capacity]")!.textContent!, /2/);
   assert.ok(find("[data-test=board-settings-repositories] [data-test=lent-clones]"));
   assert.ok(find("[data-test=board-settings-groups] [data-test=lent-groups]"));
