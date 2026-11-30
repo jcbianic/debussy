@@ -186,3 +186,11 @@ Une persona (`personas/<mot>.toml`) a un mot, comme un template, pas un id émis
 choisit, et `cast.toml` la cite par ce mot. Seul l'agent, qui change de mains, garde un id émis, et c'est lui que la ligne de `cast.toml` nomme.
 
 Un agent né par son nom (`create`) reçoit une persona de ce nom : son fichier est vide, la persona est `personas/<mot>.toml`, et `cast.toml` les associe (carte 167, T3).
+
+## Amendement (carte 249, T1)
+
+`debussy start` refuse un ledger dont les fichiers n'ont jamais reçu leurs ids émis : un ledger d'avant la migration `ids.SCHEMA_V2`, ou qui garde
+une ligne d'`id_rekey` (une étape de fichiers jamais faite ou interrompue). Le refus (`LEDGER_BEFORE_IDS`, code 3) vient avant toute ouverture,
+migration ou écriture, par une lecture seule : le ledger reste tel quel. La montée passe par `v0.2.0-nightly.14` (`build.IDS_FROM`), qui donne
+encore leurs ids aux fichiers : remettre ce pin dans le `pyproject.toml` de l'instance, démarrer une fois, puis monter. Le SQL (`SCHEMA_V2` et
+`REKEYED`) reste.
