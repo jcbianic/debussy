@@ -519,9 +519,6 @@
       "designateButton": "Designate"
     },
     "repositoryFacts": {
-      "label": "Repository",
-      "labelOf": "Repository {id}",
-      "none": "none: neither its file nor the instance names one",
       "product": " (the instance's Product)",
       "default": " (default)"
     },

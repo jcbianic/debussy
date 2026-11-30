@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { boardCloneText, boardFileText, boardNavItems, boardRepositoryFacts, boardSources, type BoardView } from "./boards.ts";
+import { boardCloneText, boardFileText, boardNavItems, boardSources, type BoardView } from "./boards.ts";
 import { boardIssueFacts, boardIssueStateText } from "./boardArming.ts";
 import { flowFacts } from "./boardWorkflow.ts";
 
@@ -11,12 +11,7 @@ const fr = tongueOf("fr");
 const en = tongueOf("en");
 const view = (b: object) => b as BoardView;
 
-test("a board's repositories and its clone are said in English", () => {
-  const app = { id: "app", repository: "acme/app", product: false, default: true, role: "mobile" }, api = { id: "api", repository: "acme/api", product: true, default: false, role: "" };
-  assert.deepEqual(boardRepositoryFacts(view({ repositories: [] }), en), [{ label: "Repository", value: "none: neither its file nor the instance names one", mono: false }]);
-  assert.deepEqual(boardRepositoryFacts(view({ repositories: [app, api] }), en), [
-    { label: "Repository app", value: "acme/app (default) — mobile", mono: true }, { label: "Repository api", value: "acme/api (the instance's Product)", mono: true }]);
-  assert.equal(boardRepositoryFacts(view({ repositories: [] }), fr)[0]!.label, "Dépôt");
+test("a board's clone is said in English", () => {
   assert.equal(boardCloneText({ path: "/srv/b", designated: true, present: false, repository: "" }, en), "path designated — not cloned yet");
   assert.equal(boardCloneText({ path: "/r", designated: false, present: true, repository: "" }, en), "in the instance's runtime — cloned");
   assert.equal(boardCloneText({ path: "", designated: false, present: false, repository: "" }, en), "nowhere: designate a path");

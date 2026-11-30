@@ -23,11 +23,6 @@ test("the rail leads to the board's definition, and no longer repeats its id, it
   assert.equal(find("[data-test=board-sessions]"), null);
 });
 
-test("on the definition's own page, the rail does not lead to itself", async () => {
-  const { find } = await mount(Rail, { detail: detail(), here: true });
-  assert.equal(find("[data-test=board-definition-link]"), null);
-});
-
 test("a late card is said, and the rail no longer says who keeps the cards: the Veille does", async () => {
   const watched = detail();
   watched.board.watch = { steward: post("task-steward", "watcher"), pool: 5, stalled: 30, tries: 2 };
@@ -39,21 +34,13 @@ test("a late card is said, and the rail no longer says who keeps the cards: the 
   assert.doesNotMatch(plain.find("[data-test=board-facts]")!.textContent!, /Garde|Retard/);
 });
 
-test("the posts held are the Postes section's, no longer a fold of the rail: it takes no recruits and draws none", async () => {
-  const { find } = await mount(Rail, { detail: detail(), here: true });
-  assert.equal(find("[data-test=board-agents]"), null);
-  assert.equal(find("[data-name=board-rail-posts]"), null);
-});
-
-test("the rail has a fold Recettes with its count only when the board names recipes", async () => {
-  const none = await mount(Rail, { detail: detail() });
-  assert.equal(none.find("[data-test=board-recipes]"), null);
+test("the rail is the board's page's alone: it takes no `here`, and the recipes are the section Recettes' of the definition's page", async () => {
   const named = detail();
   named.board.recipes = [{ id: "p", label: "Parcours", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }];
   const { find } = await mount(Rail, { detail: named });
-  const fold = find("[data-test=board-recipes]")!.closest("section")!;
-  assert.match(fold.textContent!, /Recettes/);
-  assert.match(fold.textContent!, /Parcours/);
+  assert.equal(find("[data-test=board-recipes]"), null);
+  assert.equal(find("[data-name=board-rail-recipes]"), null);
+  assert.ok(find("[data-test=board-definition-link]"));
 });
 
 test("a board that has a repository leads to its clone's page; one that has none shows no fold", async () => {
@@ -63,11 +50,4 @@ test("a board that has a repository leads to its clone's page; one that has none
   cloned.clones = [{ path: "/w/flux", designated: true, present: true, repository: "app" }];
   const withClone = await mount(Rail, { detail: cloned });
   assert.equal(withClone.find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux/clone");
-});
-
-test("on the definition's own page, how late a card waits is the section Activité's, not the rail's", async () => {
-  const late = detail();
-  late.board.activity.late = 20;
-  const { find } = await mount(Rail, { detail: late, here: true });
-  assert.doesNotMatch(find("[data-test=board-facts]")!.textContent!, /Retard/);
 });

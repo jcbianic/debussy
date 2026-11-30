@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { h } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { grammar } from "../../test/grammar.ts";
 import { boardSettings } from "../../utils/boardSettings.ts";
@@ -12,20 +13,18 @@ const PENDING: Record<string, string[]> = {
   "states": ["sort", "steward_after", "steward_relieve_after"],
   "types": ["id", "label", "handler", "states", "from"],
   "types.artifacts": ["id", "label", "group", "form", "description", "optional", "interactive", "recipe", "skill", "axes", "default"],
-  "recipes": ["id", "label", "run", "cwd", "repository", "ready", "skill"],
   "types.decisions": ["id", "label", "on", "options"],
   "types.journal": ["id", "label", "by", "answers"],
   "watch": ["silent"],
   "split": ["parent"],
   "targets": ["cost", "lead", "stay"],
-  "repositories": ["id", "repository", "role", "default"],
-  "presets": ["id", "label", "capacity"],
+  "presets": ["capacity"],
   "presets.states": ["build"],
   "presets.paused": ["states"],
   "test": ["id", "run", "cwd", "heavy"],
 };
 
-const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, types: [], repositories: [], recipes: [], routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0 }], presets: [], issues: [], activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
+const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, types: [], repositories: [{ id: "app", repository: "acme/app", role: "", default: true, product: false }], recipes: [{ id: "p", label: "P", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }], capacity: 2, paused: false, preset: "calm", modified: false, routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0 }], presets: [{ id: "calm", label: "Calme" }], issues: [], activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
 const detail = (board = {}) => ({ board: view(board), clones: [] }) as never;
 
 // A board with nothing but a name and a state, and a rich one (types with artifacts, repositories, recipes, routines, presets, tests: lines written by hand).
@@ -110,4 +109,20 @@ test("the routines of this machine are the page's: the switch of a routine is re
   const { find } = await mount(Settings, { detail: detail(), families, places: RICH, linked: true, recruits: [], routines: live });
   assert.match(find("[data-test=board-settings-routines] [data-test=board-routine-switch]")!.textContent!, /coupée sur cette machine/);
   assert.equal(families.find((f) => f.id === "routines")!.status, "warn");
+});
+
+test("the clones and the groups of issues act, so the page lends them: the clones sit in the section Dépôts, the groups in their own", async () => {
+  const families = boardSettings(detail(), RICH, [], []);
+  const { find } = await mount(Settings, { detail: detail(), families, places: RICH, linked: true, recruits: [], routines: [] }, { clones: () => h("p", { "data-test": "lent-clones" }, "c"), groups: () => h("p", { "data-test": "lent-groups" }, "g") });
+  assert.ok(find("[data-test=board-settings-repositories] [data-test=lent-clones]"));
+  assert.ok(find("[data-test=board-settings-groups] [data-test=lent-groups]"));
+});
+
+test("the sections Dépôts, Recettes and Presets say the view: a repository, a recipe, this machine's pace and the file's presets", async () => {
+  const { find } = await sections(RICH);
+  assert.match(find("[data-test=board-settings-repositories]")!.textContent!, /acme\/app/);
+  assert.match(find("[data-test=board-settings-recipes]")!.textContent!, /pnpm e2e/);
+  assert.match(find("[data-test=board-settings-presets] [data-test=board-pace-preset]")!.textContent!, /Calme/);
+  const none = await sections(MINIMAL, { presets: [] });
+  assert.ok(none.find("[data-test=board-settings-presets] [data-test=board-pace-capacity]"), "this machine's pace is said even when the file declares no preset");
 });

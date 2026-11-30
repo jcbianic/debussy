@@ -2,8 +2,7 @@
 // A board's configuration, a page of the instance (reached from the list of its boards), in two modes (`?vue=`): the view, what the board is set to do,
 // and the file, its definition to edit, under the workflow it draws (and, when it no longer reads, why, to repair it); a banner above both says how the
 // file stands and, while a draft waits, that the view shows the active definition. Its issue groups (this machine's, kept by the ledger: what its cards are armed from);
-// in the rail, its steward's conversations (which open its panel), its facts and the agents that hold a post of it,
-// its repository and its clone. Its steward has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
+// in the rail, its steward's conversations (which open its panel) and nothing else: its facts, its posts, its repositories and their clones are sections of the view. Its steward has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.
 import { BOARD_COMMANDS } from "../../../utils/boards";
 
@@ -70,6 +69,9 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
         <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       </template>
+      <template #clones>
+        <BoardRepository v-model:paths="paths" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
+      </template>
       <template #groups>
         <BoardIssueGroups
           v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
@@ -81,6 +83,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
       @set="c.setGroup" @remove="c.removeGroup"
     />
+    <BoardRepository v-if="!boardIsPost(data.board) && mode === 'file'" v-model:paths="paths" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
     <div v-if="!boardIsPost(data.board) && mode === 'file'" class="board-configure">
       <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
       <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
@@ -88,8 +91,6 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     </div>
     <template #rail>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
-      <BoardRail :detail="data" here />
-      <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value" :narrow="narrow"

@@ -519,9 +519,6 @@
       "designateButton": "Désigner"
     },
     "repositoryFacts": {
-      "label": "Dépôt",
-      "labelOf": "Dépôt {id}",
-      "none": "aucun : ni son fichier ni l'instance n'en nomme",
       "product": " (le Product de l'instance)",
       "default": " (par défaut)"
     },

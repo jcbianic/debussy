@@ -35,8 +35,14 @@ defineExpose({ goto });
     <BoardSettingsToc :families="families" @goto="goto" />
     <div class="board-settings__sections">
       <BaseFold name="board-settings-board" v-bind="head('board')"><BoardSettingsIdentity :board="detail.board" :places="places" :linked="linked" :team="recruits.length" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-repositories" v-bind="head('repositories')"><BoardSettingsSection :family="of('repositories')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-recipes" v-bind="head('recipes')"><BoardSettingsSection :family="of('recipes')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
+      <BaseFold name="board-settings-repositories" v-bind="head('repositories')">
+        <BoardSettingsRepositories :repositories="detail.board.repositories" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <slot name="clones" />
+      </BaseFold>
+      <BaseFold name="board-settings-recipes" v-bind="head('recipes')">
+        <BoardSettingsRecipes v-if="detail.board.recipes.length" :recipes="detail.board.recipes" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('recipes')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+      </BaseFold>
       <BaseFold name="board-settings-states" v-bind="head('states')">
         <slot name="workflow" />
         <BoardSettingsStates v-if="of('states').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
@@ -61,7 +67,7 @@ defineExpose({ goto });
         <BoardSettingsRoutines v-if="of('routines').count" :board="detail.board" :routines="routines" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('routines')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BaseFold>
-      <BaseFold name="board-settings-presets" v-bind="head('presets')"><BoardSettingsSection :family="of('presets')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
+      <BaseFold name="board-settings-presets" v-bind="head('presets')"><BoardSettingsPace :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-test" v-bind="head('test')"><BoardSettingsSection :family="of('test')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-posts" v-bind="head('posts')"><BoardSettingsPosts :board="detail.board" :recruits="recruits" /></BaseFold>
       <BaseFold name="board-settings-groups" v-bind="head('groups')">
