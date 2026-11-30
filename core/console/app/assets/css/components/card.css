@@ -424,13 +424,39 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 /* CardWaiting: the lines of its journal that wait for an answer, dashed tickets held at the foot of the page with the decisions. */
 .card-foot { position: sticky; bottom: 12px; z-index: 12; display: flex; flex-direction: column; gap: 10px; margin-top: auto; }   /* no overflow here: the mentions' list opens upward from the note's field, over the page */
 @media (max-width: 1100px) { .card-foot { padding-right: var(--sk-fab-clear); } }   /* across the screen, its buttons would sit under the new-card button */
-.card-tickets { display: flex; flex-direction: column; gap: 10px; }
-.card-ticket { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1.5px dashed color-mix(in oklab, var(--sk-human) 60%, transparent); border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
-.card-ticket:not([data-answerable]) { border-color: var(--sk-line2); background: var(--sk-docked); box-shadow: none; }
-.card-ticket__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 14px; }
-.card-ticket__title small { color: var(--sk-ink2); font-size: 12.5px; }
-.card-ticket__text { max-height: 40vh; overflow: auto; font-size: 13.5px; }
-.card-ticket__other { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+/* The line at the foot that leads to the questions of the handler that wait (CardWaiting): solid and opaque, over the ground of the foot. */
+.card-refer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 14px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-refer > .iconify { color: var(--sk-human); }
+.card-refer b { flex: 1; min-width: 0; font-size: 14px; }
+
+/* The questions of the handler at the end of the conversation (CardTalkAsks): a bubble of the agent, in the human accent while it waits, quiet once answered.
+   The root draws no box: the thread, its footer and the panel's grid stay as they are (the `.chat` is `display: contents` in the card's panel). */
+.card-talk-asks { display: contents; }
+.card-talk-asks__tail { display: flex; flex-direction: column; gap: 14px; margin: 6px 0 0 6px; padding-left: 22px; }
+.card-talk-ask { scroll-margin: 24px; }
+.card-talk-ask .bubble[data-side="in"] { width: 100%; gap: 10px; }
+.card-talk-ask[data-state="pending"] .bubble[data-side="in"] { border-color: color-mix(in oklab, var(--sk-human) 45%, var(--sk-line)); border-left: 4px solid var(--sk-human); background: color-mix(in oklab, var(--sk-human-bg) 55%, var(--sk-raised)); }
+.card-talk-ask[data-target] .bubble[data-side="in"] { box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-human) 22%, transparent); }
+.card-talk-ask__state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 12.5px; }
+.card-talk-ask[data-state="pending"] .card-talk-ask__state { color: var(--sk-human); font-weight: 600; }
+.card-talk-ask[data-state="done"] .card-talk-ask__state { color: var(--sk-ink3); }
+.card-talk-ask[data-state="done"] .card-talk-ask__state .iconify { color: var(--sk-ok); }
+.card-talk-ask__text { font-size: 14px; }
+.card-talk-ask[data-state="done"] .card-talk-ask__text { color: var(--sk-ink2); }
+.card-talk-ask__answer { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 8px 10px; border-left: 3px solid var(--sk-line2); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; background: var(--sk-sunk); font-size: 13.5px; white-space: pre-wrap; }
+.card-talk-ask__answer b { color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
+.card-talk-ask__other { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-talk-ask .bubble > button { align-self: flex-start; }
+
+/* The field's chip « En réponse à : … ✕ » and the quiet buttons of the other kinds of answer; the badge « Question en attente ↓ » (narrow screens only: the card draws it then). */
+.card-talk-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card-talk-field__chip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 2px 4px 2px 10px; border: 1px solid color-mix(in oklab, var(--sk-human) 40%, var(--sk-line)); border-radius: var(--sk-round); background: var(--sk-human-bg); color: var(--sk-human); font-size: 12.5px; }
+.card-talk-field__to { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-talk-asks__badge { position: absolute; left: 16px; bottom: calc(100% + 8px); box-shadow: 0 4px 14px var(--sk-shadow); }
+.chat__footer:has(.card-talk-asks__badge) .chat__down { display: none; }   /* one pill at a time: « Récents ↓ » gives way */
+@media (max-width: 900px) {
+  .card-talk-ask button, .card-talk-field button, .card-talk-asks__badge { min-height: 44px; min-width: 44px; }
+}
 
 /* CardRail: the sessions owned. */
 .card-sessions { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }

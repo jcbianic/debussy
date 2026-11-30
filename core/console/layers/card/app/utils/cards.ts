@@ -67,8 +67,8 @@ export type CardAwaited = Schemas["AwaitedView"];
 /** A line of the card's journal that waits for its answer (its type says which kind answers which), and the kinds the Director may
  *  answer it with. Not a questionnaire's question: that one is `CardQuestion`, settled by `card answer`. */
 export type CardWaitingLine = Schemas["WaitingLine"];
-/** What the Director writes to answer a waiting line: the kind of his answer, the line it answers (its place), what it says. */
-export type CardReply = { kind: string; to: number; text: string; files?: File[] };
+/** How the Director answers a waiting line: the kind of his answer and the line it answers (its place); the text and the files are the field's draft. */
+export type CardReply = { kind: string; to: number };
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
 export type CardStep = Schemas["CourseStep"];
 /** A stage of the course, cut by the decisions of the card's type: its states as steps, the time spent in all of them, its decisions and its pieces. */
@@ -317,7 +317,7 @@ export function cardForYou(d: Pick<CardDetail, "awaited" | "waiting" | "handler"
   }
   for (const s of cardAnswerAwaited(d.groups)) now.push(entry(`questions:${s.type}`, "questions", s.type, s.label, t("card.questions.open", { n: s.open })));
   if (d.handler?.awaits) now.push(entry("conversation:handler", "conversation", CARD_TALK_TAB, t("card.forYou.talkWith"), t("card.forYou.talkAwaits")));
-  for (const w of d.waiting) now.push(entry(`conversation:${w.id}`, "conversation", CARD_JOURNAL_TAB, w.actor_name, w.label));
+  for (const w of d.waiting) now.push(entry(`conversation:${w.id}`, "conversation", CARD_TALK_TAB, w.actor_name, w.label));
   if (news.talk && !d.handler?.awaits && d.handler) now.push(entry("handler", "handler", CARD_TALK_TAB, t("card.forYou.handler"), t("card.forYou.handlerSaid")));
   const listed = new Set(now.map((i) => i.tab));
   for (const r of cardCourseRows(d)) {
@@ -575,6 +575,8 @@ export function cardVideoAt(seconds: number): string {
 
 /** What the Director has begun and not sent on a card, kept in the browser (`sessionStorage`) so that going between the card's tab and an artifact's page loses nothing. */
 export type CardAnswerDraft = { option: string; other: boolean; note: string };
+/** A text typed in a question's draft: with no option chosen (or after « Autre… ») it is the free answer, after an option it stays that option's note. */
+export const cardDraftTyped = (d: CardAnswerDraft, note: string): CardAnswerDraft => (d.option && !d.other ? { ...d, note } : { option: "", other: true, note });
 /** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */
 export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
 /** What is begun in a box of a dag: its drafts by question, and the print each question had when it was drafted (a question rewritten since loses its draft). The boxes are by `<type>:<box>`. */

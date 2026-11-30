@@ -326,12 +326,20 @@
       "ofCard": "{metric} · carte",
       "ofRepository": "{metric} · dépôt"
     },
-    "waiting": {
+    "asks": {
       "label": "Ce qui attend une réponse",
-      "since": "{who}, depuis {time}",
-      "reply": "Ta réponse",
-      "answer": "Répondre",
-      "other": "Une session répond ; le Directeur n'a rien à écrire."
+      "waits": "Attend ta réponse · depuis {time}",
+      "done": "Répondue",
+      "other": "Une session répond ; le Directeur n'a rien à écrire.",
+      "pick": "Répondre à celle-ci",
+      "to": "En réponse à : {text}",
+      "toOther": "En réponse à : {text} · Autre…",
+      "drop": "Ne répondre à aucune question",
+      "reply": "Répondre",
+      "placeholder": "Ta réponse",
+      "refer": "Une question vous attend | {n} questions vous attendent",
+      "open": "Répondre",
+      "badge": "Question en attente"
     },
     "course": {
       "current": "en cours",

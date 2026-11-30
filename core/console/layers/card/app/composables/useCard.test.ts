@@ -96,7 +96,8 @@ test("the files of a verdict, a reply, and a send go as uploads in base64, and n
   const upload = { name: "photo.png", data: "iVA=" };
   assert.equal(await result.decide({ decision: "validation", option: "ok", note: "Voir.", files: [photo] }), true);
   assert.deepEqual(gateway.to("POST /api/cards/1/decisions").at(-1)!.body, { decision: "validation", option: "ok", note: "Voir.", files: [upload], seen: 3 });
-  assert.equal(await result.reply({ kind: "answer", to: 14, text: "Voir.", files: [photo] }), true);
+  result.message.value = "Voir."; result.files.value = [photo];
+  assert.equal(await result.reply({ kind: "answer", to: 14 }), true);
   assert.deepEqual(gateway.to("POST /api/cards/1/journal").at(-1)!.body, { kind: "answer", to: 14, text: "Voir.", files: [upload] });
   const answers = [{ artifact: 12, question: "tri", option: "a", note: "" }];
   assert.equal(await result.answer({ answers, files: [photo] }), true);
@@ -124,6 +125,24 @@ test("an act of the page that went through moves seen on, so that the decision t
   assert.equal(await result.demand({ required: ["x"] }), true);
   await result.decide({ decision: "d", option: "o", note: "" });
   assert.equal((gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { seen: number }).seen, 11);
+  await settle();
+  await unmount();
+});
+
+test("a reply writes the draft of the field as a line naming the line it answers, empties it when it went, and keeps it when it was refused", async () => {
+  gateway.on("GET /api/cards/1", {});
+  let sent = 0;
+  gateway.on("POST /api/cards/1/journal", () => { if (++sent === 1) throw gateway.failure(422, "la ligne 14 a déjà sa réponse"); return {}; });
+  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  await settle();
+  result.message.value = "  Une seule. ";
+  assert.equal(await result.reply({ kind: "answer", to: 14 }), false);
+  assert.match(result.replying.failure.value, /déjà sa réponse/);
+  assert.equal(result.message.value, "  Une seule. ", "the draft stays");
+  assert.equal(await result.reply({ kind: "answer", to: 14 }), true);
+  assert.deepEqual(gateway.to("POST /api/cards/1/journal").at(-1)!.body, { kind: "answer", to: 14, text: "Une seule." });
+  assert.equal(result.message.value, "");
+  assert.deepEqual(result.files.value, []);
   await settle();
   await unmount();
 });

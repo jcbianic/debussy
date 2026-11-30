@@ -6763,6 +6763,66 @@ test("the Relèves of a stage steward: seven reliefs fold to four, the relay say
   }
 });
 
+test("a question of the handler is a bubble in the conversation, the field answers it and the card leaves « À vous »; from another tab, the foot leads back to it", EACH, async () => {
+  const board = await boardNamed("Question", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Question"\n').replace('id = "answer"', 'id = "answer"\nanswers = "question"').replace(
+    "[[types.journal]]", '[[types.journal]]\nid = "question"\nlabel = "Question"\nby = "director"\n\n[[types.journal]]'));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une question en cours de route", board }) })).json();
+  const waiting = async () => ((await (await gateway(`/cards/${id}`)).json()).waiting ?? []);
+  assert.equal(debussy("card", "write", "--id", String(id), "--kind", "question", "Une page ou deux ?").status, 0);
+  await page.goto(`${BASE}/cards/${id}`);
+  await hydrated();
+  await page.click("[data-test=card-tab-echange]");
+  const ask = page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]");
+  await ask.waitFor();   // the question is a bubble at the end of the conversation, whether or not the thread is there yet
+  assert.match(await ask.innerText(), /Attend ta réponse[\s\S]*Une page ou deux \?/);
+  assert.equal(await page.locator("[data-test=card-waiting]").count(), 0, "the foot does not repeat it on the conversation");
+  assert.equal(await page.locator("[data-test=card-talk-chip]").count(), 1);
+  await page.fill("[data-test=card-tell]", "Une seule.");
+  await page.click(".card-talk-field button[type=submit]");
+  for (let i = 0; i < 100 && (await waiting()).length; i++) await new Promise((r) => setTimeout(r, 200));
+  assert.equal((await waiting()).length, 0, "the card no longer awaits the Director");
+  const journal = (await (await gateway(`/cards/${id}`)).json()).journal;
+  const asked = journal.find((l) => l.kind === "question"), answer = journal.find((l) => l.kind === "answer");
+  assert.equal(answer?.text, "Une seule.");
+  assert.equal(answer?.to, asked?.id, "the answer names the line it answers");
+  await ask.waitFor({ state: "detached" });
+  // A second question, read from another tab: the foot leads back to it, and the conversation shows it.
+  assert.equal(debussy("card", "write", "--id", String(id), "--kind", "question", "Et le tri ?").status, 0);
+  await page.click("[data-test=card-tab-journal]");
+  await page.locator("[data-test=card-waiting]").waitFor();
+  assert.equal(await page.locator("[data-test^=card-ticket-]").count(), 0, "no dashed ticket");
+  await page.click("[data-test=card-waiting-open]");
+  await page.waitForURL(/echange/);
+  await page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]", { hasText: "Et le tri ?" }).waitFor();
+  assert.equal(await page.locator("[data-test=card-waiting]").count(), 0);
+});
+
+test("a questionnaire is a bubble in the conversation: an option is chosen there, « Autre… » is written in the field, and the answers go from the thread", EACH, async () => {
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un choix en cours de route", board: "livraison" }) })).json();
+  const file = join(tmp, `choice-${id}.toml`);
+  writeFileSync(file, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Le tri de la liste.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", file).status, 0);
+  await page.goto(`${BASE}/cards/${id}`);
+  await hydrated();
+  await page.click("[data-test=card-tab-echange]");
+  const bubble = page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]", { hasText: "Quel tri par défaut ?" });
+  await bubble.waitFor();
+  assert.equal(await bubble.locator("[data-test=composer]").count(), 0, "no field of its own in the bubble");
+  await bubble.locator("[data-test=card-answer-other-tri]").click();   // « Autre… » aims the field at the question
+  await page.locator("[data-test=card-talk-chip]", { hasText: "Autre" }).waitFor();
+  await page.fill("[data-test=card-tell]", "Par priorité.");
+  await page.click(".card-talk-field button[type=submit]");
+  await page.locator("[data-test=card-talk-chip]").waitFor({ state: "detached" });
+  await bubble.locator("[data-test=card-other-note]", { hasText: "Par priorité." }).waitFor();   // written as the draft, nothing left
+  assert.equal(JSON.parse(debussy("card", "show", "--id", String(id), "--json").stdout).journal.filter((l) => l.kind === "answer").length, 0);
+  await bubble.locator("[data-test=card-answer-tri-a]").click();   // an option replaces it; the last question opens the recap
+  await bubble.locator("[data-test=card-recap]").waitFor();
+  await bubble.locator("[data-test=card-send]").click();
+  await page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=done]").waitFor();   // answered: the card leaves « À vous »
+  await page.click("[data-test=card-tab-questions]");
+  await page.locator("[data-test=card-answered-tri]", { hasText: "Activité" }).waitFor();
+});
+
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);

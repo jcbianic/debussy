@@ -37,11 +37,15 @@ export function useCard(id: Ref<string>) {
     await refresh();
   }));
   const replying = useAct();
-  /** The line it answers is named by its place; once written, it no longer waits. */
-  const reply = async (r: CardReply) => read(await replying.run(async () => { await api.write(id.value, r); await refresh(); }));
   const telling = useAct();
   const message = ref("");
   const files = ref<File[]>([]);
+  /** The draft of the field, written as the answer to a line (named by its place); once written, the line no longer waits and the draft is empty. */
+  const reply = async (r: CardReply) => read(await replying.run(async () => {
+    await api.write(id.value, { ...r, text: message.value.trim(), ...(files.value.length ? { files: files.value } : {}) });
+    message.value = ""; files.value = [];
+    await refresh();
+  }));
   const tell = () => telling.run(async () => {
     await api.tell(id.value, message.value, await Promise.all(files.value.map(toUpload)));
     message.value = ""; files.value = [];
