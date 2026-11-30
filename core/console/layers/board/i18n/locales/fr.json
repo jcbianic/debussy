@@ -1002,7 +1002,14 @@
       "inFile": "dans le fichier",
       "tile": {
         "label": "{family} : {status}, {count}"
-      }
+      },
+      "source": {
+        "file": "fichier",
+        "machine": "cette machine",
+        "instance": "instance"
+      },
+      "byDefault": "par défaut",
+      "setOnBoard": "se règle sur la page du board"
     }
   }
 }

@@ -1002,7 +1002,14 @@
       "inFile": "in the file",
       "tile": {
         "label": "{family}: {status}, {count}"
-      }
+      },
+      "source": {
+        "file": "file",
+        "machine": "this machine",
+        "instance": "instance"
+      },
+      "byDefault": "by default",
+      "setOnBoard": "set on the board's page"
     }
   }
 }
