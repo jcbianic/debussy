@@ -6916,6 +6916,7 @@ test("a board whose definition no longer reads says why and keeps what the ledge
   await page.goto(`${BASE}/instance/boards/${broken}`);
   await hydrated();
   await page.locator("[data-test=board-unreadable]").waitFor();   // the error
+  await expected(422, "/api/boards/check");   // the browser asks the brick to draw the draft, which does not read: the refusal, which it said
   assert.match(await page.locator("[data-test=board-health-nolink]").innerText(), /aucun lien vers le fichier : sa définition ne se lit pas/i);
   assert.equal(await page.locator("[data-test=board-health]").getAttribute("data-tone"), "bad");
   assert.equal(await page.locator("[data-test=board-tile-states]").getAttribute("data-status"), "bad");
