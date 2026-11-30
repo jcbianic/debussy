@@ -3,10 +3,17 @@
 // migration, the former forms), and, while a draft waits, that the view shows the active definition, not it (the way to save it, or to go back to the file). Presenter.
 import type { BoardHealth } from "../../utils/boardSettings";
 
-defineProps<{ health: BoardHealth; updated: string; busy: boolean }>();
+const props = defineProps<{ health: BoardHealth; updated: string; busy: boolean }>();
 defineEmits<{ save: []; reset: [] }>();
 const { t } = useI18n();
 const { shortTime } = useFormat();
+const statusText = computed(() => {
+  const { status, problem } = props.health;
+  if (status === "same") return problem ? t("board.settings.health.sameProblem") : t("board.settings.health.same");
+  if (status === "changed") return t("board.settings.health.changed");
+  if (status === "invalid") return t("board.settings.health.invalid");
+  return t("board.settings.health.missing");
+});
 </script>
 
 <template>
@@ -14,7 +21,7 @@ const { shortTime } = useFormat();
     <UIcon :name="health.tone === 'ok' ? 'i-lucide-circle-check' : health.tone === 'warn' ? 'i-lucide-triangle-alert' : 'i-lucide-file-warning'" class="icon-m" aria-hidden="true" />
     <div class="board-health__body">
       <p class="board-health__status" :role="health.tone === 'bad' ? 'alert' : undefined">
-        {{ t(`board.settings.health.${health.status === "same" && health.problem ? "sameProblem" : health.status}`) }}<template v-if="health.problem && health.status === 'invalid'"> — {{ health.problem }}</template>{{ " " }}
+        {{ statusText }}<template v-if="health.problem && health.status === 'invalid'"> — {{ health.problem }}</template>{{ " " }}
         <span class="board-health__since num">{{ t("board.settings.health.since", { when: shortTime(updated) }) }}</span>
       </p>
       <div v-if="health.draft" class="board-health__draft" data-test="board-health-draft">
