@@ -41,3 +41,10 @@ test("a migration and the former forms are listed, each with what replaces it", 
   assert.match(former, /types\[0\]\.orchestrator.*handler/);
   assert.match(former, /types\[1\]\.master/);
 });
+
+test("an active definition that no longer reads is not said to read; the board's own notice says why", async () => {
+  const { find } = await mount(SettingsHealth, props({ health: health({ tone: "bad", problem: "decisions : se déclare dans un type de carte" }) }));
+  const text = find("[data-test=board-health]")!.textContent!;
+  assert.match(text, /ne se lit plus/);
+  assert.doesNotMatch(text, /decisions/);
+});

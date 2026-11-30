@@ -937,6 +937,7 @@
       },
       "health": {
         "same": "The file reads: the active definition is its own.",
+        "sameProblem": "The active definition no longer reads: to repair (the board says why, above).",
         "changed": "The file was edited by hand: the engine's next pass adopts it.",
         "invalid": "The file does not read: the board stays on its last valid definition.",
         "missing": "The file is missing: the board keeps its last definition.",

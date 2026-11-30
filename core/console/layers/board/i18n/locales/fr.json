@@ -937,6 +937,7 @@
       },
       "health": {
         "same": "Le fichier se lit : la définition active est la sienne.",
+        "sameProblem": "La définition active ne se lit plus : à réparer (le board dit pourquoi, plus haut).",
         "changed": "Le fichier a été modifié à la main : la prochaine passe du moteur l'adopte.",
         "invalid": "Le fichier ne se lit pas : le board reste sur sa dernière définition valide.",
         "missing": "Le fichier est absent : le board garde sa dernière définition.",
