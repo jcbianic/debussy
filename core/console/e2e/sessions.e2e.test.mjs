@@ -6806,6 +6806,92 @@ test("« + Demande » to a board's steward makes a new thread, marked in the lis
   assert.match(await page.title(), new RegExp(`^\\(${n}\\) `));
 });
 
+// ---- the configuration page's limit states and its phone (card 242, T9)
+
+/** Nothing of the page draws wider than the screen, and no section does: what is too wide scrolls in itself (the contents, the editor), never the document. */
+const noSideways = (label) => page.waitForFunction(() => {
+  const doc = document.documentElement;
+  const wide = [...document.querySelectorAll("[data-grammar]")].filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.getAttribute("data-test"));
+  window.__wide = { doc: doc.scrollWidth - doc.clientWidth, sections: wide };
+  return doc.scrollWidth <= doc.clientWidth && wide.length === 0;
+}, null, { timeout: 5000 }).catch(async () => assert.fail(`${label} scrolls sideways: ${JSON.stringify(await page.evaluate(() => window.__wide))}`));
+const RICHE = (watcher) => [
+  '[board]\nname = "Riche"\ndescription = "Un board qui dit tout : de quoi mettre la page à l\'épreuve d\'un téléphone."',
+  '[[repositories]]\nid = "app"\nrepository = "acme/application-mobile-et-son-long-nom"\nrole = "l\'application mobile, avec une description assez longue pour passer à la ligne"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"',
+  '[activity]\nfirst = "failed"\nlate = 60',
+  '[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "build"\nlabel = "Chantier"\nfrom = ["todo"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["build"]\nend = "success"',
+  '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types]]\nid = "large"\nlabel = "Grande"',
+  `[watch]\nsteward = "${watcher}"\nstalled = "30m"\npool = 3`,
+  '[split]\nparent = "large"',
+  '[targets]\ncost = { carte = 8 }\nstay = { build = "15m" }',
+  '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "30m"\ntitle = "Hygiène de l\'architecture, une routine au titre bien long"\n[routines.when]\nquota = "ok"\nplaces = 1',
+  '[[presets]]\nid = "calme"\nlabel = "Calme"\ncapacity = 1\n[presets.states]\nbuild = 1',
+  '[[test]]\nid = "pytest"\nrun = "uv run pytest --cov --cov-report=term-missing --maxfail=1 -p no:cacheprovider"\ncwd = "core"',
+].join("\n") + "\n";
+
+test("on a phone, the configuration page draws nothing wider than the screen, in the view and in the file, every section open; pictures at 1280, 900 and 375 px", EACH, async () => {
+  const gardien = agentNamed("Gardien");
+  const riche = await boardNamed("Riche", () => RICHE(gardien));
+  try {
+    for (const board of [SELF, riche]) {
+      for (const [width, height] of [[1280, 900], [900, 900], [375, 800]]) {
+        await page.setViewportSize({ width, height });
+        for (const vue of ["", "?vue=fichier"]) {
+          await page.goto(`${BASE}/instance/boards/${board}${vue}`);
+          await hydrated();
+          await page.locator(vue ? "[data-test=board-editor]" : "[data-test=board-grid]").waitFor();
+          if (!vue) for (const f of await page.locator("[data-grammar]").all()) assert.notEqual(await f.getAttribute("data-grammar"), null);   // the sections are all there, open by default
+          if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `configure-${board === SELF ? "self" : "riche"}-${width}-${vue ? "fichier" : "vue"}.png`), fullPage: true });   // for a demo, not a check
+          if (width === 375) await noSideways(`${board}${vue} at ${width}px`);
+        }
+      }
+    }
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
+test("a post's board shows its banner, its lock and its section Identité, and nothing else: no grid, no mode, no file", EACH, async () => {
+  const post = await boardNamed("Un poste", () => '[board]\nmodel = "poste"\nname = "Un poste"\n');
+  await page.goto(`${BASE}/instance/boards/${post}`);
+  await hydrated();
+  await page.locator("[data-test=board-post-model]").waitFor();   // the lock
+  await page.locator("[data-test=board-health]").waitFor();   // the banner
+  assert.deepEqual(await page.locator("[data-grammar]").evaluateAll((all) => all.map((x) => x.getAttribute("data-test"))), ["board-settings-board"]);
+  assert.match(await page.locator("[data-key='board.name']").innerText(), /Un poste/);
+  for (const gone of ["board-grid", "board-toc", "board-mode", "board-editor", "board-health-tally"]) assert.equal(await page.locator(`[data-test=${gone}]`).count(), 0, gone);
+  await page.goto(`${BASE}/instance/boards/${post}?vue=fichier`);   // the address does not give it the file either
+  await hydrated();
+  await page.locator("[data-test=board-post-model]").waitFor();
+  assert.equal(await page.locator("[data-test=board-editor]").count(), 0);
+  await page.goto(`${BASE}/instance/boards`);
+});
+
+test("a board whose definition no longer reads says why and keeps what the ledger knows: its groups, its clones and its pace, with no link into the file", EACH, async () => {
+  const broken = await boardNamed("Cassé", () => '[board]\nname = "Cassé"\n[[states]]\nid = "todo"\n[[types]]\nid = "carte"\n');
+  const put = await gateway(`/boards/${broken}/groups`, { method: "PUT", headers: json, body: JSON.stringify({ id: "backlog", label: "À cadrer" }) });
+  assert.equal(put.status, 200);
+  assert.equal((await gateway(`/boards/${broken}/capacity`, { method: "PUT", headers: json, body: JSON.stringify({ value: 2 }) })).status, 200);
+  const old = '[board]\nname = "Cassé"\n[[states]]\nid = "todo"\n[[decisions]]\nid = "go"\noptions = [{ id = "ok", green = true }]\n';   // ADR 0021's decisions: a card type's since 0022
+  writeFileSync(join(instance, "boards", `${broken}.toml`), old);
+  const wrote = spawnSync("uv", ["run", "python", "-c", "import sys; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
+    + "db = open_ledger(Settings.from_env().ledger).db; db.execute('UPDATE boards SET definition=? WHERE id=?', (sys.argv[1], sys.argv[2])); db.commit()", old, broken], { cwd: core, env, encoding: "utf8" });   // as a grammar that changed since the board was adopted leaves it (the pass adopts only what reads)
+  assert.equal(wrote.status, 0, wrote.stderr);
+  await page.goto(`${BASE}/instance/boards/${broken}`);
+  await hydrated();
+  await page.locator("[data-test=board-unreadable]").waitFor();   // the error
+  assert.match(await page.locator("[data-test=board-health-nolink]").innerText(), /aucun lien vers le fichier : sa définition ne se lit pas/i);
+  assert.equal(await page.locator("[data-test=board-health]").getAttribute("data-tone"), "bad");
+  assert.equal(await page.locator("[data-test=board-tile-states]").getAttribute("data-status"), "bad");
+  await page.locator("[data-test=board-settings-groups] [data-test=board-group-backlog]").waitFor();   // the group the ledger keeps, which the page used to say it had none of
+  assert.equal(await page.locator("[data-test=board-settings-groups] [data-test=board-groups-none]").count(), 0);
+  assert.equal(await page.locator("[data-test=board-tile-groups]").getAttribute("data-status"), "set");
+  assert.match(await page.locator("[data-test=board-settings-presets] [data-test=board-pace-capacity]").innerText(), /2/);   // its pace
+  await page.locator("[data-test=board-settings-repositories] [data-test=board-clone-block]").waitFor();   // its clones
+  assert.equal(await page.locator("[data-test=board-settings-reveal], [data-test=board-setting-reveal]").count(), 0);   // nothing leads into the file
+  await page.goto(`${BASE}/instance/boards`);
+});
+
 test("no error reached the browser's console", EACH, () => assert.deepEqual(errors, []));
 
 test("the console shows no emitted id: no page of the Director's reads one of the registry's", EACH, async () => {
@@ -6838,7 +6924,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   for (const id of [garde, verdi, autreVerdi, quai, lucie, verdiQuai, ravel]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
   const pages = ["/", `/boards/${garde}`, `/boards/${garde}/stats`, `/boards/${garde}/cards?state=delivered`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
     `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/agents", `/agents/${verdi}`, `/agents/${autreVerdi}`,
-    "/observability/sessions", "/observability/assignments", "/observability/host", "/observability/queue", "/observability/quota", "/instance", `/instance/boards/${garde}`];
+    "/observability/sessions", "/observability/assignments", "/observability/host", "/observability/queue", "/observability/quota", "/instance", `/instance/boards/${garde}`, `/instance/boards/${garde}?vue=fichier`];
   for (const path of pages) {
     await page.goto(`${BASE}${path}`);
     await hydrated();
