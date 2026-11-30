@@ -1,5 +1,6 @@
 """The settings every brick shares, the composition root, and the Session brick wired on its real adapters by `wire`."""
 
+import hashlib
 import sqlite3
 import time
 from pathlib import Path
@@ -7,7 +8,7 @@ from typing import cast
 
 import pytest
 
-from debussy import account, board, build, git, host, instance, queue, session
+from debussy import account, board, build, git, host, ids, instance, queue, session
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import Change, NewCard
 from debussy.kernel import settings
@@ -171,6 +172,43 @@ def test_a_ledger_behind_the_code_is_migrated_by_init_ledger_alone(tmp_path):
     assert e.value.code == "LEDGER_BEHIND" and Ledger(s.ledger, MIGRATIONS[:-1]).version == len(MIGRATIONS) - 1
     assert build.init_ledger(s).what == f"migrated v{len(MIGRATIONS) - 1} -> v{len(MIGRATIONS)}"  # `debussy start`, the instance down
     build.build(s)
+
+
+def _before_ids(ledger: Ledger) -> None:
+    ledger.db.execute(
+        "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind) "
+        "VALUES ('old', 'Old', '{}', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 'director')"
+    )
+
+
+def _keeps_a_correspondence(ledger: Ledger) -> None:
+    ledger.db.execute("INSERT INTO ids (id, kind, at) VALUES ('k7m2qx', 'agent', '2026-11-01T00:00:00Z')")
+    ledger.db.execute("INSERT INTO id_rekey (kind, old, new) VALUES ('agent', 'ravel', 'k7m2qx')")
+
+
+@pytest.mark.parametrize(
+    ("migrations", "fill"),
+    [
+        (MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], _before_ids),  # a ledger from before card 58: no emitted ids yet
+        (MIGRATIONS, _keeps_a_correspondence),  # up to date, a file step never done
+        (MIGRATIONS[:-1], _keeps_a_correspondence),  # one migration behind, the same
+    ],
+    ids=["before-the-ids", "keeps-a-correspondence", "behind-and-keeps-one"],
+)
+def test_init_ledger_refuses_a_ledger_whose_files_never_got_their_ids_and_leaves_it_byte_for_byte(tmp_path, migrations, fill):
+    s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    s.ledger.parent.mkdir(parents=True)
+    ledger = Ledger(s.ledger, migrations)
+    fill(ledger)
+    ledger.db.close()
+    def fingerprint() -> str:  # the ledger file, byte for byte (the read-only probe may leave an empty -wal and a -shm: no page of it)
+        return hashlib.sha256(s.ledger.read_bytes()).hexdigest()
+
+    before = fingerprint()
+    with pytest.raises(DomainError) as e:
+        build.init_ledger(s)
+    assert e.value.kind == "refused" and e.value.code == "LEDGER_BEFORE_IDS" and build.IDS_FROM in e.value.why and str(s.ledger) in e.value.why
+    assert fingerprint() == before
 
 
 def test_an_instance_that_installs_its_debussy_has_its_ledger_migrated_by_that_one_alone(tmp_path):
