@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardFile } from "../../utils/boards.ts";
+import { conditions, grammar } from "../../test/grammar.ts";
 import Definition from "./Definition.vue";
 
 const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "[board]" });
@@ -24,20 +24,8 @@ test("the draft is saved once edited", async () => {
   assert.deepEqual(emitted.save, [[]]);
 });
 
-// A board's grammar is the Board brick's: the module docstring of core/domain/debussy/board/grammar.py, an indented example after "is this
-// module's:". The hint sums it up in French, a table per entry (its line and the indented lines under it); the tests below hold it to that
-// reference, table by table, key by key.
-const doc = readFileSync(new URL("../../../../../../domain/debussy/board/grammar.py", import.meta.url), "utf8").split('"""')[1]!;
-const grammar = new Map<string, Set<string>>();
-let table = "";
-for (const line of doc.split("is this module's:")[1]!.split(/\n(?=\S)/)[0]!.split("\n")) {
-  const head = /^ {4}(\[\[?[\w.]+\]\]?)/.exec(line)?.[1];
-  const key = /^ {4}(\w+) =/.exec(line)?.[1];
-  if (head) grammar.set((table = head), grammar.get(head) ?? new Set());
-  else if (key) grammar.get(table)!.add(key);
-}
-const conditions = [...doc.matchAll(/`\{ (\w+) = "<\w+>" \}`/g)].map((m) => m[1]!);
-
+// A board's grammar is the Board brick's (test/grammar.ts reads it). The hint sums it up in French, a table per entry (its line and the indented
+// lines under it); the tests below hold it to that reference, table by table, key by key.
 async function hint() {
   const entries = new Map<string, string>();
   let at = "";
