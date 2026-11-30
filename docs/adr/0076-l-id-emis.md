@@ -198,5 +198,5 @@ encore leurs ids aux fichiers : remettre ce pin dans le `pyproject.toml` de l'in
 ## Amendement (carte 249, T2)
 
 L'étape hors ledger est retirée : `Keeper.rekey` et tout ce qui ne servait qu'elle (`Assignments.rekey`, `Boards.rekey`, `Ids.rekeyed` et
-`settle`, `instance/rekey.py`, `grammar.translated`, `poste.composed_for`, `kernel/tomlids.py`), avec leurs tests. Restent le SQL (`SCHEMA_V2`,
+`settle`, `instance/rekey.py`, `grammar.translated`, `poste.composed_for`, le traducteur d'ids de `kernel/`), avec leurs tests. Restent le SQL (`SCHEMA_V2`,
 `REKEYED`, la table `id_rekey`) et le plancher de T1, qui renvoie une instance d'avant la carte 58 vers la version qui sait encore donner leurs ids.
