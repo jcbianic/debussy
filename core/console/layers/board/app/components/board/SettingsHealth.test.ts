@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { BoardHealth } from "../../utils/boardSettings.ts";
+import SettingsHealth from "./SettingsHealth.vue";
+
+const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", draft: false, migration: "", former: [], ...more });
+const props = (more = {}) => ({ health: health(), updated: "2026-11-08T13:05:00Z", busy: false, ...more });
+
+test("a file that reads says so, with the date of the active definition, and offers no act", async () => {
+  const { find } = await mount(SettingsHealth, props());
+  const banner = find("[data-test=board-health]")!;
+  assert.equal(banner.getAttribute("data-tone"), "ok");
+  assert.match(banner.textContent!, /Le fichier se lit/);
+  assert.match(banner.textContent!, /08\/11/);
+  assert.equal(find("[data-test=board-health-save]"), null);
+});
+
+test("the tone follows the health: a file edited by hand warns, an invalid one is bad and says why", async () => {
+  const { find, set } = await mount(SettingsHealth, props({ health: health({ tone: "warn", status: "changed" }) }));
+  assert.equal(find("[data-test=board-health]")!.getAttribute("data-tone"), "warn");
+  assert.match(find("[data-test=board-health]")!.textContent!, /modifié à la main/);
+  await set({ health: health({ tone: "bad", status: "invalid", problem: "states[1].from : inconnu" }) });
+  assert.equal(find("[data-test=board-health]")!.getAttribute("data-tone"), "bad");
+  assert.match(find("[data-test=board-health]")!.textContent!, /states\[1\]\.from : inconnu/);
+});
+
+test("a draft not saved says the view shows the active definition, and offers to save or to go back to the file", async () => {
+  const { find, emitted } = await mount(SettingsHealth, props({ health: health({ tone: "warn", draft: true }) }));
+  assert.match(find("[data-test=board-health-draft]")!.textContent!, /[Bb]rouillon non enregistré.*définition active/);
+  (find("[data-test=board-health-save]") as HTMLButtonElement).click();
+  (find("[data-test=board-health-reset]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.save, [[]]);
+  assert.deepEqual(emitted.reset, [[]]);
+});
+
+test("a migration and the former forms are listed, each with what replaces it", async () => {
+  const { find } = await mount(SettingsHealth, props({ health: health({ tone: "warn", migration: "[[repositories]]\nid = \"app\"", former: [{ place: "types[0].orchestrator", now: "handler" }, { place: "types[1].master", now: "" }] }) }));
+  assert.match(find("[data-test=board-health-migration]")!.textContent!, /\[\[repositories\]\]/);
+  const former = find("[data-test=board-health-former]")!.textContent!;
+  assert.match(former, /types\[0\]\.orchestrator.*handler/);
+  assert.match(former, /types\[1\]\.master/);
+});

@@ -928,6 +928,24 @@
       "back": "Revenir aux conversations",
       "requestEmpty": "Votre message ouvre une carte sur le board de l'instance. Son handler vous répond dans ce panneau.",
       "reading": "La conversation se lit."
+    },
+    "settings": {
+      "mode": {
+        "label": "Mode de la page",
+        "view": "Vue",
+        "file": "Fichier"
+      },
+      "health": {
+        "same": "Le fichier se lit : la définition active est la sienne.",
+        "changed": "Le fichier a été modifié à la main : la prochaine passe du moteur l'adopte.",
+        "invalid": "Le fichier ne se lit pas : le board reste sur sa dernière définition valide.",
+        "missing": "Le fichier est absent : le board garde sa dernière définition.",
+        "since": "Définition active du {when}",
+        "draft": "Brouillon non enregistré : la vue montre la définition active, pas le brouillon.",
+        "migration": "Le fichier dit encore [board] repository : à écrire en [[repositories]].",
+        "formerNow": "forme ancienne, à écrire : {now}",
+        "formerRemove": "forme ancienne, à retirer"
+      }
     }
   }
 }
