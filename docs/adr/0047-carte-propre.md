@@ -33,7 +33,8 @@ sessions) : `set_state`, `set_type`, `archive`, `unarchive`, `deposit_set` (donc
 `tell`, `relaunch`, `progress`. `demand` n'est pas gardé : il est déjà au Directeur seul (`DIRECTOR_ONLY`). Libres : les lectures ; `create`, `arm` et les routines (créer une carte n'est pas écrire sur une
 autre ; à resserrer plus tard si le Directeur le veut) ; les écritures que fait la brique elle-même chez d'autres cartes quand l'une
 change d'état (la file d'attente, l'étage). `card tell` vers une autre carte est refusé : la coordination passe par le Directeur ou par
-le master. Un refus n'écrit rien au journal de la carte visée : l'`exit 3` de l'appelant suffit.
+le master. *Exception (ADR 0105, D1)* : `tell`, sans `--line`, passe entre une carte mère et ses sous-cartes, dans les deux sens, jamais
+entre sœurs ; aucun autre verbe n'en profite. Un refus n'écrit rien au journal de la carte visée : l'`exit 3` de l'appelant suffit.
 
 **D5. Hors de la règle.** `session create --owner`, `board`, `instance` (leurs motifs d'outils, dans le fichier de l'agent, hors
 du core) ; les masters (board, instance, stage master), dont `home` n'est pas une carte.

@@ -24,6 +24,7 @@
       "dagPrevious": "DAG: the box before, in the same level",
       "dagAfter": "DAG: the box after, in the same level",
       "viewerFull": "Full screen",
+      "splitParent": "Parent card",
       "viewerZone": "Zone mode"
     },
     "artifact": "Artifact",
@@ -47,6 +48,11 @@
       "journal": "Journal",
       "metrics": "Metrics",
       "timeline": "Timeline"
+    },
+    "split": {
+      "title": "Split",
+      "count": "{done} of {total} done",
+      "waiting": "{n} waiting for the Director | {n} waiting for the Director"
     },
     "outcome": {
       "success": "finished, succeeded",
@@ -428,7 +434,8 @@
         "base": {
           "default": "The repository's default branch (origin/HEAD) is missing in this clone.",
           "declared": "It comes from the card's declaration: its handler declares it again.",
-          "pull": "It comes from the PR: change its target branch, or declare the base on the card."
+          "pull": "It comes from the PR: change its target branch, or declare the base on the card.",
+          "parent": "The base comes from the parent card: its branch is not found, the parent card creates it, pushes it and declares it."
         },
         "head": "Not in the clone yet: expected until the branch is pushed.",
         "clone": "Git does not answer in this clone: it is missing, or not a repository.",

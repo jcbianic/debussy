@@ -1,4 +1,4 @@
-"""`Cards.branch`: a card declares, per repository, the head and the base its diff is read on (ADR 0105, card 189 T2). Through the
+"""`Cards.write` of a `Branch`: a card declares, per repository, the head and the base its diff is read on (ADR 0105, card 189 T2). Through the
 interface, on real clones."""
 
 import os
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.card import Branch, Change, NewCard, ReviewComment
+from debussy.card import Branch, Change, NewCard, ReviewComment, Split, SubCard
 from debussy.git import Pull
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -384,3 +384,121 @@ def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_d
         time.sleep(0.05)
     s = world.cards.diff(c).sources[0]
     assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")
+
+
+# T3 of card 231: a sub-card's base is the head its parent card declared (ADR 0105), read through the diff's sources.
+
+
+def cut(w, board=BOARD, repository="", cloned=()):
+    """A parent card that declared `card-3` (in `repository`, the default one when empty), cut into two sub-cards: the first one's number."""
+    w.define("act", board)
+    for r in cloned:
+        w.clone("act", repository=r)
+    m = str(w.cards.create(NewCard(title="Mère", board="act")).id)
+    if repository != "-":
+        w.cards.write(m, Branch(head="card-3", base="next", repository=repository))
+    [a, _] = w.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    return str(a.id)
+
+
+def bases(w, c):
+    return [(s.repository, s.source, s.base) for s in w.cards.diff(c).sources]
+
+
+def test_a_sub_card_s_base_is_its_parent_card_s_declared_head_when_it_declares_none_and_has_no_pull(world):
+    a = cut(world)
+    [s] = world.cards.diff(a).sources
+    assert (s.source, s.base) == ("parent", "card-3")
+    assert s.head == f"card-{a}"  # the sub-card's own head never follows its parent card's
+
+
+def test_its_own_declaration_and_its_pull_request_win_over_its_parent_card(world):
+    a = cut(world)
+    world.cards.write(a, Branch(head="fix", base="mine"))
+    assert bases(world, a) == [("app", "declared", "mine")]
+    world.cards.write(a, Branch(head="fix"))  # the base left to the pull request, which wins over the parent card
+    deposit(world, a, PR)
+    world.on_pulls[PR] = Pull("open", "t", "fix", "epic")
+    [s] = world.cards.diff(a).sources
+    assert (s.base, s.pull) == ("epic", 5) and s.source == "declared"
+
+
+def test_the_parent_card_s_head_is_taken_repository_by_repository(world):
+    for r in ("acme/app", "acme/api"):
+        world.remote(r)
+    a = cut(world, APP_API, "api", cloned=("app", "api"))
+    assert bases(world, a) == [("app", "default", "origin/HEAD"), ("api", "parent", "card-3")]
+
+
+def test_a_parent_card_that_declares_no_head_changes_nothing_for_its_sub_cards(world):
+    a = cut(world, repository="-")
+    assert bases(world, a) == [("app", "default", "origin/HEAD")]
+
+
+def halved(w, head="epic", base=""):
+    """A parent card that declared `head` (and `base`), cut into two sub-cards: the numbers of the parent card and of the first one."""
+    w.define("act", ACT)
+    m = str(w.cards.create(NewCard(title="Mère", board="act")).id)
+    if head:
+        w.cards.write(m, Branch(head=head, base=base))
+    w.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    return m, str(int(m) + 1)
+
+
+def test_a_sub_card_s_diff_reads_against_its_parent_card_s_branch(world):
+    stacked(world.folder.parent)
+    _, a = halved(world)
+    world.cards.write(a, Branch(head="fix/x"))
+    [s] = world.cards.diff(a).sources
+    assert (s.source, s.base, s.head) == ("declared", "epic", "fix/x")  # the strongest of the head and the base is the head's
+    assert paths(world, a) == ["b.py"]
+
+
+def test_a_missing_parent_branch_says_missing_base_from_parent_and_reads_no_other_base(world):
+    based(world.folder.parent)
+    _, a = halved(world, head="card-9")
+    [s] = world.cards.diff(a).sources
+    assert (s.missing, s.missing_from, s.base) == ("base", "parent", "card-9") and all("card-9" in x for x in s.looked)
+    assert world.cards.diff(a).files == []
+
+
+def test_a_parent_card_s_diff_against_its_destination_shows_the_whole_assembled(world):
+    stacked(world.folder.parent)
+    m, _ = halved(world, head="fix/x", base="main")
+    assert paths(world, m) == ["a.py", "b.py"]
+
+
+def test_the_parent_card_s_head_is_read_from_its_journal_without_asking_github(world):
+    stacked(world.folder.parent)
+    _, a = halved(world)
+    world.cards.write(a, Branch(head="fix/x"))
+    world.pulls_read.clear()
+    assert paths(world, a) == ["b.py"] and world.pulls_read == []
+
+
+def test_a_sub_card_of_a_parent_card_that_declared_nothing_reads_as_before(world):
+    stacked(world.folder.parent)
+    _, a = halved(world, head="")
+    world.cards.write(a, Branch(head="fix/x"))
+    [s] = world.cards.diff(a).sources
+    assert (s.source, s.base, s.missing) == ("declared", "origin/HEAD", "")
+
+
+def test_a_sub_card_s_first_message_names_its_parent_card_s_declared_heads(world):
+    world.remote("acme/app")
+    world.define("act", BOARD)
+    m = str(world.cards.create(NewCard(title="Mère", board="act")).id)
+    world.cards.write(m, Branch(head="card-1", base="next"))
+    [a, _] = world.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    [first, *_] = world.sessions.get(f"card-{a.id}").messages
+    assert "Sa branche : `card-1` (dépôt `app`)." in first.body
+    assert "debussy card branch" not in first.body and "git " not in first.body
+
+
+def test_a_sub_card_s_first_message_names_none_when_its_parent_card_declared_none(world):
+    world.remote("acme/app")
+    world.define("act", BOARD)
+    m = str(world.cards.create(NewCard(title="Mère", board="act")).id)
+    [a, _] = world.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    [first, *_] = world.sessions.get(f"card-{a.id}").messages
+    assert "Ta carte mère" in first.body and "Sa branche" not in first.body

@@ -90,10 +90,14 @@ sous-carte reste bloquée n'est plus signalée ; la sous-carte, elle, l'est.
 
 ## Ce qu'un découpage n'est pas : une lane
 
-Les lanes ont été retirées (2026-11-17) et on ne les réintroduit pas. Un découpage n'a ni branche, ni destination, ni atterrissage
-commun : chaque sous-carte est une carte entière, avec son cycle, sa branche `card-<n>` et sa livraison. Le lien ne porte ni ordre
-d'exécution, ni dépendance entre sous-cartes : il dit seulement « ces cartes sortent de celle-là », pour que le Directeur voie d'où
-elles viennent et où en est l'ensemble.
+Les lanes ont été retirées (2026-11-17) et on ne les réintroduit pas. Le core ne connaît ni lane, ni destination, ni atterrissage commun :
+chaque sous-carte est une carte entière, avec son cycle, sa branche `card-<n>` et sa livraison. Le lien ne porte ni ordre d'exécution, ni
+dépendance entre sous-cartes : il dit « ces cartes sortent de celle-là », pour que le Directeur voie d'où elles viennent et où en est
+l'ensemble.
+
+*Amendé par l'ADR 0105 (2026-11-29)* : une mère peut déclarer une branche (`card branch`, ADR 0099), que ses filles prennent pour base
+quand elles n'en déclarent pas, et la mère et ses filles s'écrivent par `tell`. Ce n'est pas une lane : aucun mot, aucune brique, aucune
+destination connue du core.
 
 ## Les mots
 

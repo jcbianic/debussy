@@ -15,7 +15,7 @@ test("the head draws base ← head in mono, the source's icon and the counts", a
 });
 
 test("each source has its icon, and the default alone is muted", async () => {
-  for (const [source, muted] of [["pull", null], ["declared", null], ["default", "true"]] as const) {
+  for (const [source, muted] of [["pull", null], ["declared", null], ["parent", null], ["default", "true"]] as const) {
     const { find } = await mount(ChangeRepo, { source: { ...SOURCE, source } });
     assert.equal(find("[data-test=card-repo-source]")!.getAttribute("data-muted"), muted);
   }
@@ -45,6 +45,14 @@ test("what to fix follows where the missing base came from", async () => {
   const text = async (missing_from: "declared" | "pull") => (await mount(ChangeRepo, { source: { ...SOURCE, missing: "base", missing_from, looked: ["x"] } })).find("[data-test=card-repo-notice]")!.textContent!;
   assert.match(await text("declared"), /redéclare/);
   assert.match(await text("pull"), /changez sa branche cible/);
+});
+
+test("a base missing from the parent card is a warning that says so, and its source has its icon", async () => {
+  const source = { ...SOURCE, source: "parent" as const, base: "card-231", missing: "base" as const, missing_from: "parent" as const, looked: ["card-231"], files: 0 };
+  const { find } = await mount(ChangeRepo, { source });
+  assert.equal(find("[data-test=card-repo-notice]")!.getAttribute("data-tone"), "warn");
+  assert.match(find("[data-test=card-repo-notice]")!.textContent!, /carte mère/);
+  assert.equal(find("[data-test=card-repo-source]")!.getAttribute("data-source"), "parent");
 });
 
 test("a missing head is a plain notice, not a warning", async () => {

@@ -25,6 +25,8 @@ from debussy.card import (
     Review,
     ReviewComment,
     RoutineRun,
+    Split,
+    SubCard,
     Write,
 )
 from debussy.card.model import own_card
@@ -487,3 +489,57 @@ def test_nobody_but_a_director_changes_the_title_a_named_director_gave(two):
         two.cards.set(c, Change.titled("Autre"), session_of(two, c))
     assert e.value.code == "DIRECTOR_TITLE"
     assert two.cards.get(c).card.title == "Le titre d'alice"
+
+
+# A split: the parent card and its sub-cards write to each other by `tell`, and by nothing else (ADR 0105).
+
+
+@pytest.fixture
+def cut(two):
+    """Card 1 cut into the sub-cards 3 and 4; card 2 stands apart."""
+    two.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    return two
+
+
+def test_own_card_lets_a_message_pass_within_a_split_and_no_further():
+    own_card(1, 3, kin=(0, 1))  # the parent card tells its sub-card
+    own_card(3, 1, kin=(1, 0))  # the sub-card tells its parent card
+    assert refusal(lambda: own_card(3, 4, kin=(1, 1))).code == "NOT_YOURS"  # sisters
+    assert refusal(lambda: own_card(3, 2, kin=(1, 0))).code == "NOT_YOURS"  # a card of no split
+    assert refusal(lambda: own_card(1, 3)).code == "NOT_YOURS"  # no kin given: as before
+    assert refusal(lambda: own_card(3, 5, kin=(1, 2))).code == "NOT_YOURS"  # a sub-card of another split
+
+
+def test_a_parent_card_tells_each_of_its_sub_cards_and_each_tells_it(cut):
+    mother = session_of(cut, 1)
+    for n in (3, 4):
+        assert cut.cards.tell(str(n), "Cap corrigé.", mother).outcome
+        assert cut.cards.tell("1", "Fait.", session_of(cut, n)).outcome
+
+
+def test_a_sub_card_tells_no_sister_and_the_refusal_names_the_parent_card(cut):
+    e = refusal(lambda: cut.cards.tell("4", "Salut.", session_of(cut, 3)))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
+    assert "carte mère 1" in e.why
+
+
+@pytest.mark.parametrize("verb", [v for v in WRITES if v != "tell"])
+@pytest.mark.parametrize("way", ["down", "up"])
+def test_every_write_but_tell_stays_refused_between_a_parent_card_and_its_sub_cards(cut, verb, way):
+    home, card = (1, 3) if way == "down" else (3, 1)
+    before = cut.journal.page(f"card:{card}").model_dump()
+    e = refusal(lambda: WRITES[verb](cut, str(card), session_of(cut, home)))
+    assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR_ONLY" if verb in DIRECTORS else "NOT_YOURS")  # the order of refusals of `next`
+    assert cut.journal.page(f"card:{card}").model_dump() == before
+
+
+def test_a_retold_answer_stays_refused_between_a_parent_card_and_its_sub_cards(cut):
+    assert refusal(lambda: cut.cards.tell("3", "Encore.", session_of(cut, 1), line=1)).code == "NOT_YOURS"
+    assert refusal(lambda: cut.cards.tell("1", "Encore.", session_of(cut, 3), line=1)).code == "NOT_YOURS"
+
+
+def test_a_message_within_a_split_is_no_lateral_signal_in_the_card_s_relations(cut):
+    cut.cards.tell("3", "Cap corrigé.", session_of(cut, 1))
+    cut.cards.tell("1", "Fait.", session_of(cut, 3))
+    for n in (1, 3):
+        assert sum(e.lateral for e in cut.cards.relations(str(n)).exchanges) == 0

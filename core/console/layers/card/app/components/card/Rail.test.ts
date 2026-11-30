@@ -331,3 +331,12 @@ test("the request for an evolution is offered in the card's conversations when t
   (find("[data-test=rail-evolve]") as HTMLButtonElement).click();
   assert.equal(emitted.evolve?.length, 1);
 });
+
+test("the Split section is in the rail if and only if the card is in a split", async () => {
+  const split = { parent: 1, title: "T", cards: [{ id: 2, title: "Fille", state: "work", column: "", outcome: "", word: "running" as const }], done: 0, total: 1, waiting: 0, columns: [] };
+  const { findAll, set } = await mount(Rail, { detail: detail(null, "flux"), busy: false, failure: "" });
+  const titles = () => findAll(".fold__title").map((t) => t.textContent);
+  assert.equal(titles().includes("Découpage"), false);
+  await set({ detail: { ...detail(null, "flux"), split } });
+  assert.equal(titles().includes("Découpage"), true);
+});

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { CONSOLE_COMMANDS } from "../../../../app/utils/keys.ts";
 import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardMainOption, cardOptionQuiet, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit, cardWholeCommentable, cardVideoAt, cardStateList, cardStateListQuery, cardsFrozen, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom, cardDiffWarned, cardDraftTyped } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
@@ -1343,4 +1344,14 @@ test("a text typed with no option chosen chooses « Autre… »; after an option
   assert.deepEqual(cardDraftTyped({ option: "", other: false, note: "" }, "Ni l'un"), { option: "", other: true, note: "Ni l'un" });
   assert.deepEqual(cardDraftTyped({ option: "a", other: true, note: "x" }, "y"), { option: "", other: true, note: "y" });
   assert.deepEqual(cardDraftTyped({ option: "a", other: false, note: "" }, "parce que"), { option: "a", other: false, note: "parce que" });
+});
+
+test("the parent card's command has an act only when one is given, and its key is held by no other command of the page nor of the console", () => {
+  assert.equal(cardActs()["card.split.parent"], undefined);
+  const up = () => {};
+  assert.equal(cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, up)["card.split.parent"], up);
+  const parent = CARD_COMMANDS.list.find((c) => c.id === "card.split.parent")!;
+  assert.deepEqual(parent.keys, ["shift+u"]);
+  const others: { label: string; keys?: readonly string[] }[] = [...CARD_COMMANDS.list.filter((c) => c.id !== parent.id), ...Object.values(CONSOLE_COMMANDS)];   // widened: the console's keys are literal tuples, none of which holds "shift+u" by type
+  assert.deepEqual(others.filter((c) => c.keys?.includes("shift+u")).map((c) => c.label), []);
 });

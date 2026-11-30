@@ -2,8 +2,9 @@
 base a clone is asked for, and what a read that found less than that says.
 
     pulls_of(urls, repositories)  the pull request each repository is tied to, from the addresses deposited (the last wins)
-    wanted(card, clones, declared, pulls)   the `Want` of each clone `(repository, default, path)`: the head and base the card declares for
-                           it, else those of its pull request, by exact name, else the head `card-<n>` by prefix against the default branch
+    wanted(card, clones, declared, pulls, parent)   the `Want` of each clone `(repository, default, path)`: the head and base the card
+                           declares for it, else those of its pull request, by exact name; else, for the base, its parent card's declared
+                           head (ADR 0105); else the head `card-<n>` by prefix against the default branch
     said(want, read, copied)  the `DiffSource` of a clone read: what was compared, what is missing and where it was looked for; read on the
                            seat's copy of `copied` (`owner/name`) when it is not empty: that name is what is shown, never `stale`"""
 
@@ -17,8 +18,8 @@ from debussy.card import model as d
 from debussy.card.views import DiffSource
 from debussy.git import BranchChanges, Pull, Ref, pulled
 
-Source = Literal["declared", "pull", "default"]
-_STRENGTH: tuple[Source, ...] = ("declared", "pull", "default")  # the strongest first
+Source = Literal["declared", "pull", "parent", "default"]
+_STRENGTH: tuple[Source, ...] = ("declared", "pull", "parent", "default")  # the strongest first
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ def wanted(
     clones: Sequence[tuple[str, bool, str]],
     declared: Mapping[str, tuple[str, str]] | None = None,
     pulls: Mapping[str, tuple[str, Pull | None]] | None = None,
+    parent: Mapping[str, tuple[str, str]] | None = None,
 ) -> list[Want]:
     """What to ask of each clone `(repository id, whether it is the default one, its path)`, in the order given. For each field the
     strongest source wins: the card's declaration of the repository (`declared`: its id to `(head, base)`, an empty base undeclared),
@@ -59,9 +61,10 @@ def wanted(
     for repo, default, path in clones:
         head, base = (declared or {}).get(repo, ("", ""))
         url, p = (pulls or {}).get(repo, ("", None))
+        lent = (parent or {}).get(repo, ("", ""))[0]
         head_from: Source = "declared" if head else "pull" if p and p.head else "default"
-        base_from: Source = "declared" if base else "pull" if p and p.base else "default"
-        head, base = head or (p.head if p else ""), base or (p.base if p else "")
+        base_from: Source = "declared" if base else "pull" if p and p.base else "parent" if lent else "default"
+        head, base = head or (p.head if p else ""), base or (p.base if p else "") or lent
         out.append(
             Want(
                 repo,
@@ -82,7 +85,7 @@ def said(w: Want, read: BranchChanges, copied: str = "") -> DiffSource:
     """What the clone was read on, or the copy of the seat when `copied` names it. Several refs missing: one is named, the clone (the
     copy), then the base, then the head. A copy is fetched by the core at most once a minute: it is never `stale`, `fetched_at` says its age."""
     missing: Literal["", "clone", "base", "head"] = ""
-    from_: Literal["", "declared", "pull", "default"] = ""
+    from_: Literal["", "declared", "pull", "parent", "default"] = ""
     looked: list[str] = []
     if not read.answered:
         missing, looked = "clone", [copied or w.clone]
