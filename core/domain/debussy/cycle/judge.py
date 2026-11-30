@@ -251,7 +251,7 @@ class Cycle:
         briefs = tuple(self._briefs(t, c, f, to))
         match c:
             case ChildrenEnded():
-                at_work = ", ".join(str(n) for n in f.children_at_work)
+                at_work = ", ".join(str(n) for n in f._children_at_work)
                 return Hold("children", f"sous-cartes en cours : {at_work}")
             case Decided(decision=name) if (x := t.decision(name)) is not None:
                 if self._taken(t, name, f):
