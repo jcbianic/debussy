@@ -37,7 +37,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from debussy import git
-from debussy.git import Pull, Ref, Tree, branch_changes
+from debussy.git import Pull, Ref, Topology, Tree, branch_changes
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.worksite import model as m
 from debussy.worksite.copies import Copies, github
@@ -113,6 +113,11 @@ class Worksites:
     def tree(self, root: Path) -> Tree | None:
         """What git says now of the tree at `root` (its commit, whether it is dirty, its base, what it changed); None when it says nothing."""
         return git.tree(root)
+
+    def clone(self, root: Path) -> Topology:
+        """The shape of the clone at `root` (its trunk and its branches), read by the module Git from its refs with no fetch; never None,
+        git that does not answer is `answered=False`."""
+        return git.clone_tree(root)
 
     def drift(self, root: Path, commit: str) -> Drifted | None:
         """How far the work folder at `root` is from `commit`, the one deposited, read by the module Git (a light read) and said by its

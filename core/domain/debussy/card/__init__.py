@@ -42,6 +42,7 @@ another brick, an extension):
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its handler
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its handler
     cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)
+    cards.clone("self")                            # the shape of the clone of a board's repository (`repository=` its id; the default one else): its trunk and its branches, at work (a worktree) or at rest, read from its refs, never fetched (card 254)
     cards.home("card-12")                          # where a session belongs: its card and board, or its board (a steward), or nothing
     cards.write("12", Write(kind="answer", text="…", to=9), caller)    # a kind that answers another names the line it answers
     cards.reader()                                 # what the module Journal reads its lines with (`debussy.journal`, `journal.page("board:self")`)
@@ -75,6 +76,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 
 `boxes.py`: what a card says of the boxes of a dag it holds (ADR 0025, D2 quater): their states from its deposits and its
     answers, what may be sent and rewritten, how a box sent is followed, and the one message the handler is told.
+`clone.py`: the tree of a board's clone as the Director reads it, pure (card 254): each branch's side, the fifteen drawn and the others counted.
 `branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0103).
 `measure.py`: what a card's tree measures, as the core computes it (ADR 0070): the kind of each file (source, test, or not
     measured), the lines of each kind and what the card added and removed in each.
@@ -146,6 +148,8 @@ from debussy.card.views import (
     CardCounts,
     CardDetail,
     CardDiff,
+    CloneBranch,
+    CloneTree,
     CardInstruments,
     CardLinks,
     CardListing,
@@ -282,6 +286,8 @@ __all__ = [
     "CardCounts",
     "CardDetail",
     "CardDiff",
+    "CloneBranch",
+    "CloneTree",
     "CardInstruments",
     "CardLinks",
     "CardListing",

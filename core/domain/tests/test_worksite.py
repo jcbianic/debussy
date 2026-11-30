@@ -79,6 +79,14 @@ def test_a_tree_is_what_git_says_of_it_and_nothing_where_it_says_nothing(tmp_pat
     assert Worksites(None).tree(tmp_path / "nowhere") is None
 
 
+def test_a_clone_is_what_git_says_of_its_branches_and_does_not_answer_where_there_is_none(tmp_path):
+    repo = a_clone(tmp_path / "repo", "work-7")
+    shape = Worksites(None).clone(repo)
+    assert (shape.answered, shape.trunk, shape.current) == (True, "main", "work-7")
+    assert [(b.name, b.ahead, b.behind) for b in shape.branches] == [("work-7", 1, 0)]
+    assert Worksites(None).clone(tmp_path / "nowhere").answered is False
+
+
 def test_a_pull_request_s_state_is_read_now_and_none_when_it_cannot_be_said(tmp_path):
     def pulls(url: str, fresh: bool) -> Pull | None:
         if "down" in url:

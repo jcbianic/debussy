@@ -1929,3 +1929,45 @@ class CardInstruments(View):
     mcp_timed: bool = True  # every MCP call carries its own stamp (true when there is none)
     board_runs: int = 0  # a steward's card runs shared with the board: not counted above (not the party's: that adds the unpriced)
     servers_of_board: bool = False  # a steward's servers: the status of its latest `init` read, said of the board
+
+
+class CloneBranch(View):
+    """A branch of a clone (`CloneTree`): its `side` (`work`: it has a worktree; `rest`: it has none), whether it is the one checked out at
+    the clone's root, its commits ahead of (`ahead`) and behind (`behind`) the trunk, the remote branch it follows (`upstream`, empty for
+    none; `gone`: deleted there; `unpushed`: its commits not there) and its last commit."""
+
+    name: str
+    side: Literal["work", "rest"]
+    current: bool = False
+    commit: str = ""
+    subject: str = ""
+    committed_at: str = ""
+    ahead: int = 0
+    behind: int = 0
+    upstream: str = ""
+    gone: bool = False
+    unpushed: int = 0
+    worktree: str = ""
+
+
+class CloneTree(View):
+    """The shape of the clone of a board's repository (`Cards.clone`), read from its refs and never fetched. `state`: `absent` (the board has
+    no repository), `missing` (its clone is not there), `mute` (git did not answer), `read`. `trunk` is the default branch (`trunk_from`:
+    `origin`, or `head`: the branch of the root, the clone has no `origin/HEAD`). `branches`: the ones drawn, in the order of the
+    drawing (at most 15); `others`: the rest; `at_work` and `at_rest` count them all."""
+
+    board: str
+    board_name: str = ""
+    repository: str = ""
+    repositories: list[str] = []
+    path: str = ""
+    state: Literal["absent", "missing", "mute", "read"]
+    trunk: str = ""
+    trunk_from: str = ""
+    head: str = ""
+    fetched_at: str = ""
+    read_at: str = ""
+    branches: list[CloneBranch] = []
+    others: list[CloneBranch] = []
+    at_work: int = 0
+    at_rest: int = 0

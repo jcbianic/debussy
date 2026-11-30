@@ -107,6 +107,7 @@ from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
 from debussy.card import change as ch
+from debussy.card import clone as cl
 from debussy.card import journal as j
 from debussy.card import lines as ln
 from debussy.card import measure as ms
@@ -152,6 +153,7 @@ from debussy.card.views import (
     CardCounts,
     CardDetail,
     CardDiff,
+    CloneTree,
     CardInstruments,
     CardLinks,
     CardListing,
@@ -1816,6 +1818,26 @@ class Cards:
                 for w, read, copied, fresh in zip(wants, changes.reads, changes.copied, changes.fresh, strict=True)
             ],
         )
+
+    def clone(self, board: str, repository: str = "") -> CloneTree:
+        """The shape of the clone of one of the board's repositories (the default one unless `repository` says), read from its refs with the
+        lock released and never fetched: its trunk and its branches, each at work or at rest. A board with no repository is `absent`, a clone
+        that is not there `missing`, a git that does not answer `mute`; a repository the board does not have is refused."""
+        rules = self._boards.rules(board)
+        repositories = self._boards.repositories(board)
+        ids = [r.id for r in repositories]
+        chosen = next((r for r in repositories if (r.id == repository if repository else r.default)), None)
+        if repository and chosen is None:
+            raise not_found("REPOSITORY", f"board {board} : pas de dépôt {repository!r} ; ses dépôts : {', '.join(ids) or 'aucun'}")
+        at = self._clock()
+        if chosen is None:
+            return cl.unread(board, rules.name, "absent", "", ids, "", at)
+        if not chosen.present:
+            return cl.unread(board, rules.name, "missing", chosen.id, ids, chosen.path, at)
+        shape = self._worksite.clone(Path(chosen.path))
+        if not shape.answered:
+            return cl.unread(board, rules.name, "mute", chosen.id, ids, chosen.path, at)
+        return cl.read(board, rules.name, chosen.id, ids, chosen.path, shape, at)
 
     def artifact(self, key: str, n: str) -> ArtifactFile:
         """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""
