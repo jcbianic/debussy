@@ -75,7 +75,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 
 `boxes.py`: what a card says of the boxes of a dag it holds (ADR 0025, D2 quater): their states from its deposits and its
     answers, what may be sent and rewritten, how a box sent is followed, and the one message the handler is told.
-`branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0105).
+`branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0103).
 `measure.py`: what a card's tree measures, as the core computes it (ADR 0070): the kind of each file (source, test, or not
     measured), the lines of each kind and what the card added and removed in each.
 `pass_.py`: The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who

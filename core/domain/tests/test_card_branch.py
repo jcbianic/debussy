@@ -106,7 +106,7 @@ def test_two_repositories_each_compare_their_own_pair_their_files_prefixed(world
     assert [(f.path, f.repository) for f in d.files] == [("a.py", "app"), ("api/src/b.py", "api")]
     assert [(s.repository, s.head, s.base, s.source) for s in d.sources] == [
         ("app", "fix/a", "origin/HEAD", "declared"),
-        ("api", "feat/b", "release/1", "declared"),
+        ("api", "feat/b", "origin/release/1", "declared"),
     ]
 
 
@@ -293,6 +293,38 @@ def test_a_declared_base_found_only_on_the_remote_is_stale_and_the_default_never
     assert (s.stale, s.base) == (True, "origin/up")
     world.cards.write(c, Branch(head="fix/x"))
     assert world.cards.diff(c).sources[0].stale is False  # origin/HEAD is on the remote too: no alarm
+
+
+def test_a_base_is_read_on_origin_first_so_a_local_branch_left_behind_adds_no_file(world):
+    c = card(world)
+    repo = world.folder.parent
+    based(repo)
+    commit(repo, "ahead", {"m.py": "M\n"}, "main")  # what others merged: `origin/main` has it, the local `main` does not
+    git(repo, "update-ref", "refs/remotes/origin/main", "ahead")
+    commit(repo, "fix/x", {"b.py": "B\n"}, "ahead")
+    deposit(world, c, PR)
+    world.on_pulls[PR] = Pull("open", "t", "fix/x", "main")
+    assert paths(world, c) == ["b.py"] and world.cards.diff(c).sources[0].base == "origin/main"
+
+
+def test_a_base_that_exists_only_locally_is_found_there(world):
+    c = card(world)
+    stacked(world.folder.parent)  # `epic` was never pushed
+    world.cards.write(c, Branch(head="fix/x", base="epic"))
+    [s] = world.cards.diff(c).sources
+    assert (s.base, s.stale, paths(world, c)) == ("epic", False, ["b.py"])
+
+
+def test_a_head_that_exists_locally_and_on_origin_is_read_locally(world):
+    c = card(world)
+    repo = world.folder.parent
+    based(repo)
+    commit(repo, "fix/x", {"b.py": "B\n"}, "main")
+    git(repo, "update-ref", "refs/remotes/origin/fix/x", "HEAD")  # pushed...
+    commit(repo, "fix/x", {"c.py": "C\n"})  # ...then one more local commit
+    world.cards.write(c, Branch(head="fix/x"))
+    [s] = world.cards.diff(c).sources
+    assert s.head == "fix/x" and paths(world, c) == ["b.py", "c.py"]
 
 
 def test_card_21_reads_only_the_fix_against_the_epic(world):

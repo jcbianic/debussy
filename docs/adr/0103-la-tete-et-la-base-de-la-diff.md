@@ -1,4 +1,4 @@
-# ADR 0105 — La tête et la base de la diff d'une carte, par dépôt
+# ADR 0103 — La tête et la base de la diff d'une carte, par dépôt
 
 **Statut** : accepté (2026-11-26), le Directeur : Go du cadrage de la carte 189 ; livré en trois tranches (T1 repli lisible, T2
 déclaration, T3 PR). Cet ADR est écrit avant elles et dit déjà ce que les trois tiendront. Amende l'ADR 0053 (D1), l'ADR 0056 (D8),
@@ -78,6 +78,10 @@ branche à la tête que sa mère a déclarée, lue dans le journal de la mère ;
 - **D4, amendé le 2026-11-28 (carte 226, T6a)** : le défaut `card-<n>` se cherche par préfixe dans `refs/heads/`, puis dans
   `refs/remotes/origin/` ; la branche locale l'emporte. `looked` nomme les deux endroits, dans cet ordre. Une tête poussée dont
   la branche n'existe que sur `origin` se trouve donc, au siège comme ailleurs.
+- **D4, amendé le 2026-11-30 (carte 250, T1)** : une **base** au nom exact (déclarée, lue dans la PR ou venue de la carte mère) se
+  cherche d'abord à `refs/remotes/origin/<nom>`, puis à `refs/heads/<nom>` : personne ne tient à jour la branche locale d'un clone,
+  alors que GitHub compare à la branche distante (templates#14 : 62 fichiers au lieu de 2). La tête garde l'ordre local, puis `origin/`.
+  `looked` d'une base liste donc `origin/` en premier. Une base jamais poussée retombe sur la branche locale.
 - **D6, amendé le 2026-11-28 (carte 226, T6a)** : le core ne fetch toujours jamais dans le clone d'un agent. Il fetch dans sa
   **copie** (`<runtime>/copies/<owner>/<name>`, voir le glossaire), au plus une fois par minute, sans tenir le verrou de la brique.
   `stale` vaut faux sur une copie, et `fetched_at` s'y montre toujours. Une copie ne garde **aucune branche locale** (le clone

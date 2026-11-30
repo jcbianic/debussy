@@ -242,6 +242,19 @@ def test_a_declared_name_is_exact_local_then_origin_and_never_a_prefix(tmp_path)
     assert branch_changes(clone, Ref("fix/1-x")).head.name == "origin/fix/1-x"  # only on the remote
 
 
+def test_a_declared_base_is_exact_origin_then_local_and_never_a_prefix(tmp_path):
+    clone, g = a_clone(tmp_path)
+    g("checkout", "-q", "-b", "fix/1-x")
+    g("commit", "-q", "--allow-empty", "-m", "x")
+    g("push", "-q", "origin", "fix/1-x")
+    found = branch_changes(clone, CARD, Ref("fix/1")).base
+    assert found.name == "" and found.looked == ("refs/remotes/origin/fix/1", "refs/heads/fix/1")  # `fix/1` is not `fix/1-x`
+    found = branch_changes(clone, CARD, Ref("fix/1-x")).base
+    assert found.name == "origin/fix/1-x" and found.remote  # the same name local and on origin: origin wins
+    g("branch", "-q", "local-only")
+    assert branch_changes(clone, CARD, Ref("local-only")).base.name == "local-only"
+
+
 def test_a_folder_git_does_not_answer_in_is_not_reached_and_raises_nothing(tmp_path):
     found = branch_changes(tmp_path / "nowhere", CARD)
     assert found.answered is False and found.files == () and found.head.name == "" and found.base.name == ""

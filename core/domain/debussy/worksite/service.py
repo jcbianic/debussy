@@ -4,7 +4,7 @@ of no ledger held: it has none.
     Worksites(root, pulls=)       `root`: where each owner has its folder (None: no folder is made); `pulls`: a pull request's state
     open(key, repositories)       the owner's folder and a work folder per repository, made now, empty; None when none can be made
     changes(key, asked)           what each head changed against its base, `(prefix, name, clone, head, base)`, read now: on the seat's copy of
-                                  `name` for a key at an atelier, else on the clone (ADR 0105 D6)
+                                  `name` for a key at an atelier, else on the clone (ADR 0103 D6)
     tree(root)                    what git says of a tree now (`git.tree`); None when it says nothing
     pull(url, fresh)              the state of the pull request at `url`, as the module Git keeps it, anew if `fresh`; None when it cannot be said
     clear(key)                    the owner's folder gone, with all it holds but the work not pushed: the folders kept, by path
