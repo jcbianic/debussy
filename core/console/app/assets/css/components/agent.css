@@ -396,7 +396,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-confirm__actions { display: flex; gap: 8px; margin-top: 6px; }
 /* The view Sources: running help, then a table headed once; the figures are right-aligned columns (card 214, T9). */
 .sources-help { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.5; }
-.sources-scroll { overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.sources-scroll { position: relative; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .sources-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .sources-table th, .sources-table td { padding: 8px 16px; text-align: left; vertical-align: middle; white-space: nowrap; }
 .sources-table thead th { color: var(--sk-ink2); font-size: 12px; font-weight: 500; text-transform: capitalize; }
