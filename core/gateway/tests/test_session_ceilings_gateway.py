@@ -14,6 +14,9 @@ def test_the_cap_is_read_and_set_as_the_director(client, world):
         "period": "day",
         "spent": 0.0,
         "budget_min": 0.01,
+        "runner": "",
+        "set_by": "",
+        "set_at": "",
     }
     put = client.put("/sessions/ceilings", json={"cap": 6})
     assert put.status_code == 200 and (put.json()["cap"], put.json()["cap_source"]) == (6, "ledger")

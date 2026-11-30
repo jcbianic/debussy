@@ -143,4 +143,4 @@ def test_the_cap_of_the_environment_is_in_force_when_none_is_set(tmp_path):
 def test_the_hard_bound_is_the_ledgers_constraint(tmp_path, cap):
     ledger = open_ledger(":memory:")
     with pytest.raises(sqlite3.IntegrityError):
-        ledger.db.execute("INSERT INTO session_ceilings (id, cap) VALUES (1, ?)", (cap,))
+        ledger.db.execute("INSERT INTO session_ceilings (runner, cap) VALUES ('', ?)", (cap,))

@@ -429,8 +429,8 @@ class World:
             roots={"runtime": self.folder.parent / "runtime"},
             cap=cap,
             paused=lambda: self.paused,
-            pace=lambda: (
-                self._made[-1].holds() if self._made else ""
+            pace=lambda runner: (
+                self._made[-1].holds() if self._made and runner == "" else ""
             ),  # the Account on this ledger, if a test made one: it reads the ledger alone
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",

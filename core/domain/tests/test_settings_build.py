@@ -416,7 +416,7 @@ def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path,
     monkeypatch.setattr(
         session,
         "wire",
-        lambda ledger, s, terms=None, labels=None, pace=lambda: "", runners=None: Sessions(
+        lambda ledger, s, terms=None, labels=None, pace=lambda runner: "", runners=None: Sessions(
             ledger, agent, media=s.runtime / "media" / "sessions", terms=terms, labels=labels, pace=pace, runners=runners
         ),
     )

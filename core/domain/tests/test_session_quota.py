@@ -23,7 +23,7 @@ class Quota:
     def __init__(self, ledger: Ledger, tmp_path: Path):
         self.why, self.aside = "", set[str]()
         self.ledger, self.agent = ledger, FakeAgent()
-        self.sessions = Brick(ledger, self.agent, media=tmp_path, pace=lambda: self.why, terms=self.terms)
+        self.sessions = Brick(ledger, self.agent, media=tmp_path, pace=lambda runner: self.why, terms=self.terms)
 
     def terms(self, owner, role):
         return LaunchTerms(at=1.0, paused=owner in self.aside)

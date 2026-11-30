@@ -1161,18 +1161,44 @@ def test_the_hub_s_rate_limits_ignore_the_runs_of_a_runner(world):
     assert world.sessions.rate_limits() is None
 
 
-def test_the_budget_counts_the_runs_of_every_runner(world):
+def join_with_cap(w, login, cap):
+    """A runner of `login`'s whose cap is `cap`, set by its own Director."""
+    from debussy.kernel.caller import director
     from debussy.session import SetCeilings
 
-    far = tell(world, "far", "x", START)
-    settle(world, far, cost=0.5)
-    at_a_runner(world, far)
-    world.sessions.set_ceilings(SetCeilings(budget_usd=1.0))
-    assert world.sessions.ceilings().spent == 0.5
+    runner = w.runners.join(login, f"{login}-laptop").id
+    w.sessions.set_ceilings(SetCeilings(runner=runner, cap=cap), director(login))
+    return runner
 
 
-def test_a_session_at_a_runner_is_held_by_its_runner_s_runs_under_the_same_cap(world):
+def test_two_runners_with_a_cap_of_one_start_one_run_each(world):
     small = type(world)(cap=1)
-    runner = at_a_runner(small, tell(small, "far", "x", START))
-    second = tell(small, "far2", "y", Start(cwd="runtime:work/1", runner=runner))
-    assert second.outcome == "held" and "en attente d'une place" in second.why  # until T5a gives a runner its own cap
+    a, b = join_with_cap(small, "jc", 1), join_with_cap(small, "ana", 1)
+    first = tell(small, "at-a", "x", Start(cwd="runtime:work/1", runner=a))
+    second = tell(small, "at-b", "y", Start(cwd="runtime:work/1", runner=b))
+    hub = tell(small, "at-hub", "z", START)
+    assert [t.outcome for t in (first, second, hub)] == ["started"] * 3
+    assert [small.sessions.capacity(r).running for r in (a, b, "")] == [1, 1, 1]
+
+
+def test_a_third_run_at_a_runner_waits_on_its_runner_alone(world):
+    small = type(world)(cap=1)
+    a, b = join_with_cap(small, "jc", 1), join_with_cap(small, "ana", 1)
+    tell(small, "at-a", "x", Start(cwd="runtime:work/1", runner=a))
+    third = tell(small, "at-a-too", "y", Start(cwd="runtime:work/1", runner=a))
+    assert third.outcome == "held" and "en attente d'une place" in third.why
+    assert tell(small, "at-b", "z", Start(cwd="runtime:work/1", runner=b)).outcome == "started"
+    assert small.sessions.capacity(a).waiting == 1 and small.sessions.capacity(b).waiting == 0
+
+
+def test_a_budget_reached_at_a_runner_holds_no_run_of_the_hub(world):
+    from debussy.kernel.caller import director
+    from debussy.session import SetCeilings
+
+    a = join_with_cap(world, "jc", 4)
+    far = tell(world, "far", "x", Start(cwd="runtime:work/1", runner=a))
+    settle(world, far, cost=0.5)
+    world.sessions.set_ceilings(SetCeilings(runner=a, budget_usd=0.25), director("jc"))
+    assert world.sessions.ceilings(a).spent == 0.5 and world.sessions.capacity(a).budget_held
+    assert tell(world, "far2", "y", Start(cwd="runtime:work/1", runner=a)).outcome == "held"
+    assert world.sessions.ceilings().spent == 0.0 and tell(world, "near", "z", START).outcome == "started"

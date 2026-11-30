@@ -31,6 +31,9 @@ def test_ceilings_json(cli):
         "period": "day",
         "spent": 0.0,
         "budget_min": 0.01,
+        "runner": "",
+        "set_by": "",
+        "set_at": "2026-11-08T10:00:00Z",
     }
 
 

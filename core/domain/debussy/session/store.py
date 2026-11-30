@@ -307,6 +307,26 @@ SCHEMA_V24 = """
     CREATE INDEX sessions_runner ON sessions(runner);
 """
 
+# 112. `session_ceilings` per runner (ADR 0106, D5): the table is rebuilt with `runner` as its key, the one row it had (`id = 1`)
+# becoming the Hub's (`''`), recomputed marks included: the recomputed costs are all those of runs of the Hub. `set_by` and `set_at` sign a
+# setting on its own row, for Session writes no Journal.
+SCHEMA_V25 = """
+    CREATE TABLE session_ceilings_v2 (
+        runner TEXT PRIMARY KEY,
+        cap INTEGER CHECK (cap BETWEEN 1 AND 99),
+        budget_usd REAL CHECK (budget_usd > 0),
+        budget_period TEXT CHECK (budget_period IN ('day', 'week', 'month')),
+        recomputed INTEGER NOT NULL DEFAULT 0,
+        recomputed_at TEXT,
+        set_by TEXT NOT NULL DEFAULT '',
+        set_at TEXT NOT NULL DEFAULT ''
+    );
+    INSERT INTO session_ceilings_v2 (runner, cap, budget_usd, budget_period, recomputed, recomputed_at)
+        SELECT '', cap, budget_usd, budget_period, recomputed, recomputed_at FROM session_ceilings;
+    DROP TABLE session_ceilings;
+    ALTER TABLE session_ceilings_v2 RENAME TO session_ceilings;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -671,30 +691,41 @@ class SessionStore:
         rows = self._db.execute("SELECT status, COUNT(*) FROM sessions WHERE archived_at IS NULL GROUP BY status ORDER BY status")
         return {r[0]: int(r[1]) for r in rows}
 
-    def spent(self, since: str) -> float:
-        """What the runs started at or after `since` cost, in dollars (a run that has not said yet counts for nothing)."""
-        return float(self._db.execute("SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ?", (since,)).fetchone()[0])
+    def spent(self, since: str, runner: str = "") -> float:
+        """What the runs of the sessions at this runner ('' the hub's own) started at or after `since` cost, in dollars (a run that has not said yet counts for nothing)."""
+        sql = "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ? AND session_id IN (SELECT id FROM sessions WHERE runner = ?)"
+        return float(self._db.execute(sql, (since, runner)).fetchone()[0])
 
-    def ceiling_cap(self) -> int | None:
-        """The cap on the runs of the machine that was set, or None: the environment's."""
-        row = self._db.execute("SELECT cap FROM session_ceilings WHERE id = 1").fetchone()
+    def ceiling_cap(self, runner: str = "") -> int | None:
+        """The cap on the runs of this runner that was set, or None: the environment's (the hub's), or 4."""
+        row = self._db.execute("SELECT cap FROM session_ceilings WHERE runner = ?", (runner,)).fetchone()
         return None if row is None else row[0]
 
-    def set_ceiling_cap(self, cap: int | None) -> None:
-        self._db.execute("INSERT INTO session_ceilings (id, cap) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET cap = excluded.cap", (cap,))
+    def set_ceiling_cap(self, cap: int | None, runner: str = "", by: str = "", at: str = "") -> None:
+        self._db.execute(
+            "INSERT INTO session_ceilings (runner, cap, set_by, set_at) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT(runner) DO UPDATE SET cap = excluded.cap, set_by = excluded.set_by, set_at = excluded.set_at",
+            (runner, cap, by, at),
+        )
 
-    def ceiling_budget(self) -> tuple[float, Period] | None:
-        """The budget that was set, in dollars over its sliding period, or None: no budget."""
-        row = self._db.execute("SELECT budget_usd, budget_period FROM session_ceilings WHERE id = 1").fetchone()
+    def ceiling_budget(self, runner: str = "") -> tuple[float, Period] | None:
+        """The budget that was set for this runner, in dollars over its sliding period, or None: no budget."""
+        row = self._db.execute("SELECT budget_usd, budget_period FROM session_ceilings WHERE runner = ?", (runner,)).fetchone()
         return None if row is None or row[0] is None else (row[0], cast(Period, row[1]))  # one of the periods: the CHECK of the column
 
-    def set_ceiling_budget(self, budget: tuple[float, str] | None) -> None:
+    def set_ceiling_budget(self, budget: tuple[float, str] | None, runner: str = "", by: str = "", at: str = "") -> None:
         usd, period = budget or (None, None)
         self._db.execute(
-            "INSERT INTO session_ceilings (id, budget_usd, budget_period) VALUES (1, ?, ?)"
-            " ON CONFLICT(id) DO UPDATE SET budget_usd = excluded.budget_usd, budget_period = excluded.budget_period",
-            (usd, period),
+            "INSERT INTO session_ceilings (runner, budget_usd, budget_period, set_by, set_at) VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT(runner) DO UPDATE SET budget_usd = excluded.budget_usd, budget_period = excluded.budget_period,"
+            " set_by = excluded.set_by, set_at = excluded.set_at",
+            (runner, usd, period, by, at),
         )
+
+    def ceilings_signed(self, runner: str = "") -> tuple[str, str]:
+        """Who last set this runner's ceilings, and when (`''`, `''`: never)."""
+        row = self._db.execute("SELECT set_by, set_at FROM session_ceilings WHERE runner = ?", (runner,)).fetchone()
+        return ("", "") if row is None else (row[0], row[1])
 
     # ----------------------------------------------------------------------------------------------------------------- runs
 
@@ -824,13 +855,13 @@ class SessionStore:
 
     def recomputed_at(self, now: str) -> str | None:
         """When the ledger's costs were recomputed (the migration marks it, the first read here stamps it with `now`), or None: never."""
-        row = self._db.execute("SELECT recomputed, recomputed_at FROM session_ceilings WHERE id = 1").fetchone()
+        row = self._db.execute("SELECT recomputed, recomputed_at FROM session_ceilings WHERE runner = ''").fetchone()
         if row is None or not row[0]:
             return None
         if row[1] is None:
             with self.transaction():  # read again inside: another process may have stamped it
-                self._db.execute("UPDATE session_ceilings SET recomputed_at = ? WHERE id = 1 AND recomputed_at IS NULL", (now,))
-                return str(self._db.execute("SELECT recomputed_at FROM session_ceilings WHERE id = 1").fetchone()[0])
+                self._db.execute("UPDATE session_ceilings SET recomputed_at = ? WHERE runner = '' AND recomputed_at IS NULL", (now,))
+                return str(self._db.execute("SELECT recomputed_at FROM session_ceilings WHERE runner = ''").fetchone()[0])
         return str(row[1])
 
     def served(self, runs: Iterable[str]) -> dict[str, list[ModelUsage]]:
@@ -900,8 +931,10 @@ class SessionStore:
         """The messages a run was to read, pending again (its launch failed)."""
         return self._db.execute("UPDATE messages SET state='pending', run_id='', delivered_at=NULL WHERE run_id=?", (run,)).rowcount
 
-    def count_pending(self) -> int:
-        return int(self._db.execute("SELECT COUNT(*) FROM messages WHERE state='pending'").fetchone()[0])
+    def count_pending(self, runner: str = "") -> int:
+        """The messages that wait for a place at this runner ('' the hub's own)."""
+        sql = "SELECT COUNT(*) FROM messages m JOIN sessions s ON s.id = m.session_id WHERE m.state='pending' AND s.runner = ?"
+        return int(self._db.execute(sql, (runner,)).fetchone()[0])
 
     def cut(self) -> list[SessionEntry]:
         """The sessions not archived whose latest run the quota cut (`model.cut_by_quota`: failed, a refused window among its last

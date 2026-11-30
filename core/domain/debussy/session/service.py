@@ -65,7 +65,7 @@ from debussy.kernel.instance import debussy_build
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title
-from debussy.runners import Runners
+from debussy.runners import HUB, Runners
 from debussy.session import gates, tree
 from debussy.session import model as d
 from debussy.session import trace as tr
@@ -77,7 +77,7 @@ from debussy.session.model import (
     Period,
     Run,
     SessionEntry,
-    ceilings_director_only,
+    may_set_ceilings,
     checked_budget,
     checked_cap,
 )
@@ -172,7 +172,7 @@ class Sessions:
         cap: int = 4,
         cap_from_env: bool = False,
         paused: Callable[[], bool] = lambda: False,
-        pace: Callable[[], str] = lambda: "",
+        pace: Callable[[str], str] = lambda runner: "",
         terms: TermsFor | None = None,
         labels: LabelsFor | None = None,
         clock: Callable[[], str] = now,
@@ -200,7 +200,7 @@ class Sessions:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
-        paused, pace, terms = self._paused(), self._pace(), self._terms_of(req)
+        paused, pace, terms = self._paused(), self._pace(self._runner_of(req)), self._terms_of(req)
         with self._acting():
             told, launching = self._tell(req, caller, paused, pace, terms)
         if launching is not None and not self._launch(launching):  # the message waits for the pass
@@ -247,7 +247,7 @@ class Sessions:
         """The session `key` archived with `reason`, and what waits for it told after `req`'s text in the tell `req` makes (to another
         session, which it may start), in one transaction: a relief, a brick above's act (ADR 0042, D5). Its files are read where `key`
         keeps them. Refused, and nothing written, when the tell is (the pause)."""
-        paused, pace, terms = self._paused(), self._pace(), self._terms_of(req)
+        paused, pace, terms = self._paused(), self._pace(self._runner_of(req)), self._terms_of(req)
         with self._acting():
             s, at = self._need(key), self._clock()
             pending = self._store.pending(s.id)
@@ -301,14 +301,15 @@ class Sessions:
                     self._refresh(s.id)
             waiting = self._store.waiting()
             waiting += [s for s in cut.values() if s.id not in {w.id for w in waiting}]
-            budget = self._budget() if waiting else None  # the runs are summed once for the pass: none of its launches adds a cost
-        pace = self._pace() if waiting else ""  # asked once, the lock released, and only for a message that waits
+            runners = {s.runner for s in waiting}
+            budgets = {r: self._budget(r) for r in runners}  # the runs are summed once per runner for the pass: none of its launches adds a cost
+        paces = {r: self._pace(r) for r in runners}  # asked once per runner, the lock released, and only for a runner with a message that waits
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         for s in waiting:
             with self._lock:  # the gates read a session's runner alone: once closed, no word is worth reading after
-                verdict = gates.admit(self._facts(paused, pace, budget, s.runner))
+                verdict = gates.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner))
                 s = self._keep_hold(s, verdict)
                 if not isinstance(verdict, gates.Go):
                     continue
@@ -316,7 +317,7 @@ class Sessions:
             if r is not None and r.paused:
                 continue  # its owner is put aside: nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
-                go = isinstance(gates.admit(self._facts(paused, pace, budget, s.runner)), gates.Go)
+                go = isinstance(gates.admit(self._facts(paused, paces[s.runner], budgets[s.runner], s.runner)), gates.Go)
                 if go and s.id in cut:
                     go = self._rearm(s)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
@@ -621,16 +622,17 @@ class Sessions:
         """The harnesses a session may run on, each with the model it gets when none is named (the instance's for `claude`, none otherwise) and why it cannot launch, if it cannot."""
         return [HarnessView(harness=h, model=self._model if h == "claude" else "", why=self._runner.ready(h)) for h in d.HARNESSES]
 
-    def capacity(self) -> Capacity:
-        """The runs going on this host, the most that may, the messages that wait for a place, and the pause (PAUSE, read before the
-        lock: a file)."""
-        paused, pace = self._paused(), self._pace()
+    def capacity(self, runner: str = HUB) -> Capacity:
+        """The runs going at this runner (the Hub's by default), the most that may, the messages that wait for a place there, and the
+        pause (PAUSE, read before the lock: a file; the instance's)."""
+        paused, pace = self._paused(), self._pace(runner)
         with self._lock:
-            usd, period, spent = self._budget()
+            usd, period, spent = self._budget(runner)
             return Capacity(
-                running=self._store.count_live_runs(),
-                cap=self._current_cap()[0],
-                waiting=self._store.count_pending(),
+                runner=runner,
+                running=self._store.count_live_runs(runner),
+                cap=self._current_cap(runner)[0],
+                waiting=self._store.count_pending(runner),
                 paused=paused,
                 budget_usd=usd,
                 period=period,
@@ -640,16 +642,18 @@ class Sessions:
                 budget_recomputed=self._budget_recomputed(usd, period),
             )
 
-    def ceilings(self) -> Ceilings:
-        """The ceilings on this machine's runs: the cap and where it comes from, the budget and what is spent of it. A read of the ledger: cheap, open to every caller."""
+    def ceilings(self, runner: str = HUB) -> Ceilings:
+        """The ceilings on the runs of a runner (the Hub's by default): the cap and where it comes from, the budget and what is spent of it. A read of the ledger: cheap, open to every caller."""
         with self._lock:
-            return self._ceilings()
+            return self._ceilings(runner)
 
     def set_ceilings(self, req: SetCeilings, caller: Caller = DIRECTOR) -> Ceilings:
         """Set what the machine's runs may be: the cap (or hand it back to the environment's, `reset_cap`), the budget over a sliding
         period (or lift it, `no_budget`). The Director's, read by the next decision with no restart. Lowering a ceiling stops no run: it
         holds what would start (ADR 0049)."""
-        ceilings_director_only(caller)
+        with self._lock:
+            director = self._director_of(req.runner)
+        may_set_ceilings(caller, director)
         if (req.cap is not None and req.reset_cap) or (req.budget_usd is not None and req.no_budget):
             raise invalid("CEILINGS", "un plafond se règle ou se rend, pas les deux : `cap` ou `reset_cap`, `budget_usd` ou `no_budget`")
         if req.period is not None and req.budget_usd is None:
@@ -659,12 +663,13 @@ class Sessions:
             raise invalid("CEILINGS", "un plafond à régler : un `cap` ou `reset_cap`, un `budget_usd` ou `no_budget`")
         cap = None if req.cap is None else checked_cap(req.cap)  # no cap: `reset_cap`, the other one of the two
         budget = None if req.budget_usd is None else checked_budget(req.budget_usd, req.period)  # no budget: `no_budget`
+        by, at = caller.ref, self._clock()  # signed on its own row: Session writes no Journal
         with self._lock, self._store.transaction():
             if sets_cap:
-                self._store.set_ceiling_cap(cap)
+                self._store.set_ceiling_cap(cap, req.runner, by, at)
             if sets_budget:
-                self._store.set_ceiling_budget(budget)
-            return self._ceilings()
+                self._store.set_ceiling_budget(budget, req.runner, by, at)
+            return self._ceilings(req.runner)
 
     def rate_limits(self) -> RateLimits | None:
         """What the last run that read them saw of the account's rate limits; None when no run has. A read of the ledger: cheap."""
@@ -1131,24 +1136,50 @@ class Sessions:
         ident = self._new_id()
         return next(n for k in range(4, len(ident) + 1) if not self._store.name_taken(n := f"session-{ident[:k]}"))
 
-    def _ceilings(self) -> Ceilings:
-        cap, source = self._current_cap()
-        usd, period, spent = self._budget()
-        return Ceilings(cap=cap, cap_source=source, budget_usd=usd, period=period, spent=spent)
+    def _ceilings(self, runner: str = HUB) -> Ceilings:
+        cap, source = self._current_cap(runner)
+        usd, period, spent = self._budget(runner)
+        set_by, set_at = self._store.ceilings_signed(runner)
+        return Ceilings(runner=runner, cap=cap, cap_source=source, budget_usd=usd, period=period, spent=spent, set_by=set_by, set_at=set_at)
 
-    def _current_cap(self) -> tuple[int, CapSource]:
-        """The cap the CAPACITY gate reads at each decision, and where it comes from: the ledger's, else the environment's, else 4."""
-        if (set_ := self._store.ceiling_cap()) is not None:
+    def _current_cap(self, runner: str = HUB) -> tuple[int, CapSource]:
+        """The cap the CAPACITY gate reads at each decision for a runner, and where it comes from: the ledger's, else (the Hub's alone)
+        the environment's, else 4."""
+        if (set_ := self._store.ceiling_cap(runner)) is not None:
             return set_, "ledger"
+        if runner != HUB:
+            return d.CAP_DEFAULT, "default"
         return self._cap, "env" if self._cap_from_env else "default"
 
-    def _budget(self) -> tuple[float | None, Period, float]:
+    def _director_of(self, runner: str) -> str:
+        """The login of the Director a runner is for, `''` the Hub's (shared work); a runner the register does not know is NOT_FOUND. Inside the lock."""
+        if runner == HUB:
+            return HUB
+        if self._runners is None:
+            raise not_found("RUNNER", f"atelier {runner!r} inconnu")
+        self._runners.usable(runner)
+        return next(r.director for r in self._runners.list() if r.id == runner)
+
+    def _runner_of(self, req: Tell) -> str:
+        """The runner a tell will land on, as far as it can be said before the lock: the one it starts a session at, else its session's."""
+        if req.start is not None and req.start.runner:
+            return req.start.runner
+        with self._lock:
+            found = self._store.session(req.name) if req.name and not (req.owner or req.role) else None
+            if found is None and req.owner and req.role:
+                try:
+                    found = self._store.held(self._owner(req.owner), req.role)
+                except DomainError:
+                    found = None
+        return found.runner if found is not None else HUB
+
+    def _budget(self, runner: str = HUB) -> tuple[float | None, Period, float]:
         """The budget, its sliding period, and what the runs started within it cost (summed only when a budget is set): a run counts
         from its start, whole, once it has said its cost, and for nothing before. Inside the lock."""
-        if (set_ := self._store.ceiling_budget()) is None:
+        if (set_ := self._store.ceiling_budget(runner)) is None:
             return None, "day", 0.0
         usd, period = set_
-        return usd, period, self._store.spent(_before(self._clock(), PERIODS[period][0]))
+        return usd, period, self._store.spent(_before(self._clock(), PERIODS[period][0]), runner)
 
     def _budget_recomputed(self, budget: float | None, period: Period) -> bool:
         """Whether what the budget counts still holds costs recomputed by the migration (`SCHEMA_V11`): a budget is set, and its period
@@ -1159,11 +1190,11 @@ class Sessions:
 
     def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None, runner: str = "") -> gates.Facts:
         """What the gates read, in the lock: `runner` is the one whose runs the cap counts ('' the hub's); `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
-        usd, period, spent = budget or self._budget()
+        usd, period, spent = budget or self._budget(runner)
         return gates.Facts(
             paused=paused,
             running=self._store.count_live_runs(runner),
-            cap=self._current_cap()[0],
+            cap=self._current_cap(runner)[0],
             budget=usd,
             period=period,
             spent=spent,

@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from debussy.session.trace import Init
 
 
+CAP_DEFAULT = 4  # the cap of a runner that has none set, and the Hub's when the environment says none
 CAP_MIN, CAP_MAX = 1, 99  # the cap on the runs of the machine, the Director's to set (`session_ceilings`, ADR 0049)
 
 
@@ -84,10 +85,13 @@ def checked_budget(usd: float, period: str | None) -> tuple[float, str]:
     return usd, period
 
 
-def ceilings_director_only(caller: Caller) -> None:
-    """The ceilings are the Director's (ADR 0049, D3): a session that sets one is refused. A right against a mistake, never a boundary (ADR 0018)."""
+def may_set_ceilings(caller: Caller, director: str) -> None:
+    """The ceilings of a runner are its Director's alone, the Hub's (`director == ''`) any Director's (ADR 0106); the anonymous
+    `DIRECTOR` sets the Hub's alone. A session that sets one is refused. A right against a mistake, never a boundary (ADR 0018)."""
     if caller.kind == "session":
         raise refused("DIRECTOR_ONLY", "seul le Directeur règle les plafonds")
+    if director and (not is_director(caller) or caller.ref != director):
+        raise refused("DIRECTOR_ONLY", f"seul {director} règle les plafonds de son atelier")
 
 
 def valid_name(name: str) -> bool:

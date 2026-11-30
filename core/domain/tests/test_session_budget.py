@@ -220,4 +220,4 @@ def test_a_ledger_migrated_from_v8_has_no_budget(tmp_path):
 def test_the_budget_is_bound_by_the_ledgers_constraints(world):
     for column, value in (("budget_usd", 0), ("budget_period", "year")):
         with pytest.raises(sqlite3.IntegrityError):
-            world.ledger.db.execute(f"INSERT INTO session_ceilings (id, {column}) VALUES (1, ?)", (value,))
+            world.ledger.db.execute(f"INSERT INTO session_ceilings (runner, {column}) VALUES ('', ?)", (value,))
