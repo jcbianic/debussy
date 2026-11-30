@@ -194,7 +194,7 @@ class Pass:
         return AssignmentTell(name=d.handler(c.id), text=text, birth=birth)
 
     def _heads(self, mother: CardEntry | None) -> dict[str, tuple[str, str]]:
-        """What the parent card declared in her journal, repository by repository (ADR 0105); empty for a card that has none."""
+        """What the parent card declared in her journal, repository by repository (ADR 0109); empty for a card that has none."""
         return j.declared(self._journals.of(d.owner(mother.id))) if mother else {}
 
     def _files(self, c: CardEntry) -> builtins.list[str]:

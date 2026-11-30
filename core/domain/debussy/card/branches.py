@@ -4,7 +4,7 @@ base a clone is asked for, and what a read that found less than that says.
     pulls_of(urls, repositories)  the pull request each repository is tied to, from the addresses deposited (the last wins)
     wanted(card, clones, declared, pulls, parent)   the `Want` of each clone `(repository, default, path)`: the head and base the card
                            declares for it, else those of its pull request, by exact name; else, for the base, its parent card's declared
-                           head (ADR 0105); else the head `card-<n>` by prefix against the default branch
+                           head (ADR 0109); else the head `card-<n>` by prefix against the default branch
     said(want, read, copied)  the `DiffSource` of a clone read: what was compared, what is missing and where it was looked for; read on the
                            seat's copy of `copied` (`owner/name`) when it is not empty: that name is what is shown, never `stale`"""
 

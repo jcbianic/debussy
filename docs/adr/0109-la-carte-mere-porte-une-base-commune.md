@@ -1,4 +1,4 @@
-# ADR 0105 — La carte mère porte une base commune : ses filles en partent, et elle leur écrit par `tell`
+# ADR 0109 — La carte mère porte une base commune : ses filles en partent, et elle leur écrit par `tell`
 
 **Statut** : proposé (2026-11-29), carte 231 de l'instance medicis, « la carte mère pilote ses filles ». Renverse le paragraphe « Ce qu'un
 découpage n'est pas : une lane » de l'ADR 0069 et le point D8 de l'ADR 0099. Amende l'ADR 0047 (D4, le `tell`), l'ADR 0099 (D1, D7) et

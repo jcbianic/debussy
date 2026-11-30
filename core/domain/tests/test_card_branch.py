@@ -386,7 +386,7 @@ def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_d
     assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")
 
 
-# T3 of card 231: a sub-card's base is the head its parent card declared (ADR 0105), read through the diff's sources.
+# T3 of card 231: a sub-card's base is the head its parent card declared (ADR 0109), read through the diff's sources.
 
 
 def cut(w, board=BOARD, repository="", cloned=()):

@@ -17,7 +17,7 @@ venait le nom cherché. Le Directeur ne sait pas s'il faut pousser, redéclarer 
 
 ## Les décisions
 
-**D1. La résolution se fait par dépôt, champ par champ, dans l'ordre déclaration > PR déposée > défaut.** *(Amendé par l'ADR 0105 : déclaration > PR > mère > défaut.)* La tête et la base sont deux
+**D1. La résolution se fait par dépôt, champ par champ, dans l'ordre déclaration > PR déposée > défaut.** *(Amendé par l'ADR 0109 : déclaration > PR > mère > défaut.)* La tête et la base sont deux
 champs ; chacun prend la source la plus forte qui le donne. Une déclaration qui ne donne que la tête laisse la base à la PR, puis au
 défaut. La règle est la fonction pure `wanted` de `card/branches.py`, et nulle part ailleurs : le service ne compare aucun nom. Le défaut
 est `card-<n>` (par préfixe) contre la branche par défaut du dépôt distant.
@@ -55,18 +55,18 @@ l'agent (ADR 0063).
 
 **D7. Le contrat de la console grandit par champs, jamais de forme.** `CardDiff.sources` : un `DiffSource` par dépôt lu, dans l'ordre des
 clones ; chaque `CardChange` dit son `repository`, son `path` restant préfixé (c'est le nom de la revue) ; `branch` est gardé tel quel.
-Le vocabulaire de `source` (`declared`, `pull`, `default` ; `parent` depuis l'ADR 0105) est fixé en entier dès la première tranche : le contrat gagne seulement
+Le vocabulaire de `source` (`declared`, `pull`, `default` ; `parent` depuis l'ADR 0109) est fixé en entier dès la première tranche : le contrat gagne seulement
 des champs aux tranches suivantes (la PR : numéro, adresse, état ; la fraîcheur). Les compteurs de l'en-tête (`files`, `added`,
 `removed`) sont calculés par la brique, la console ne déduit rien. La diff est lue une fois à l'ouverture de la page de la carte, quel que
 soit l'onglet, pour que la pastille existe ; elle n'est relue après un mouvement de la carte que si l'onglet Diff est ouvert. Elle n'est
 pas dans `TOUCHING` : une lecture de plus par carte ouverte, jamais en boucle.
 
-**D8. ~~La carte mère n'est pas une source de base.~~** *Renversé par l'ADR 0105 (D2).* Une sous-carte sans déclaration ni PR compare sa
+**D8. ~~La carte mère n'est pas une source de base.~~** *Renversé par l'ADR 0109 (D2).* Une sous-carte sans déclaration ni PR compare sa
 branche à la tête que sa mère a déclarée, lue dans le journal de la mère ; sans cette déclaration, la branche par défaut, comme avant.
 
 ## Les amendements
 
-- **ADR 0105** : D8 est renversé ; D1 prend l'ordre déclaration > PR > mère > défaut ; D7 gagne la source `parent` (et `missing_from = parent`).
+- **ADR 0109** : D8 est renversé ; D1 prend l'ordre déclaration > PR > mère > défaut ; D7 gagne la source `parent` (et `missing_from = parent`).
 - **ADR 0053, D1** : la diff vient de la tête et de la base que la carte résout dans chaque dépôt, plus de `card-<n>` contre `origin/HEAD` à
   tous les coups. Sans tête, sans base ou sans clone lisible, la diff dit laquelle manque, au lieu d'un `branch` vide et muet.
 - **ADR 0056, D8** : une carte touche les dépôts où sa tête existe (déclarée, lue dans la PR, ou `card-<n>`). Le brief le dit. Le
