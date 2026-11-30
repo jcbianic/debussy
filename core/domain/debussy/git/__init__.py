@@ -57,7 +57,7 @@ from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
 from debussy.git.repository import blob, changes, clone, committed, export, fetch, head, refresh, revision, root, tags, update
-from debussy.git.topology import Branched, Detached, Topology, WorktreeState
+from debussy.git.topology import Branched, Topology, WorktreeState
 from debussy.git.tree import Drift, Tree, clone_tree, drift, is_repository, tree, unpushed
 
 __all__ = [
@@ -65,7 +65,6 @@ __all__ = [
     "READS",
     "BranchChanges",
     "Branched",
-    "Detached",
     "Drift",
     "FilePatch",
     "Gh",

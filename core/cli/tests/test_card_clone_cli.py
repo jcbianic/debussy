@@ -41,14 +41,27 @@ def test_the_clone_is_told_by_side_with_each_branch_on_a_line(world, cli):
     assert r.exit_code == 0
     lines = r.output.splitlines()
     assert lines[0] == f"clone  app at {app}" and lines[1].startswith("trunk  ") and "never fetched" in lines[1]
-    assert lines[2:] == [
+    assert lines[2] == f"root   ✓  {app}"
+    assert lines[3:] == [
         "at work  1",
-        lines[3],
+        lines[4],
         "at rest  1",
-        lines[5],
+        lines[6],
     ]
-    assert lines[3].startswith("    busy  ↑1 ↓0  no upstream  ") and lines[3].endswith("  work on busy")
-    assert lines[5].startswith("    quiet  ↑1 ↓0  no upstream  ")
+    assert lines[4].startswith("    busy  ↑1 ↓0  no upstream  ") and lines[4].endswith("  work on busy  ✓")
+    assert lines[6].startswith("    quiet  ↑1 ↓0  no upstream  ") and lines[6].endswith("  work on quiet")  # no worktree: no state
+
+
+def test_the_state_of_each_worktree_is_a_glyph(world, cli):
+    app = a_clone(world)
+    (app.parent / "busy-wt" / "new.txt").write_text("x\n")
+    (app / "loose.txt").write_text("x\n")
+    git(app, "worktree", "add", "-q", "--detach", str(app.parent / "loose-wt"), "HEAD")
+    out = cli("card", "clone", "--board", "act").output.splitlines()
+    assert f"root   ● 1  {app}" in out and any(x.endswith("  ● 1") and "busy" in x for x in out)
+    assert any(x.startswith("detached  ⌀ ") and x.endswith("loose-wt") for x in out)
+    subprocess.run(["rm", "-rf", str(app.parent / "busy-wt")], check=True)
+    assert any(x.endswith("  ⊘") and "busy" in x for x in cli("card", "clone", "--board", "act").output.splitlines())
 
 
 def test_json_is_the_view(world, cli):

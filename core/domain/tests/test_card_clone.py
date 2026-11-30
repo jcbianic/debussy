@@ -112,3 +112,37 @@ def test_an_unknown_board_is_refused(world):
     with pytest.raises(DomainError) as e:
         world.cards.clone("nowhere")
     assert e.value.kind is Kind.NOT_FOUND
+
+
+def test_the_root_and_the_drawn_branches_say_their_worktree_and_a_branch_not_drawn_leaves_its_own_unread(two, tmp_path):
+    app = Path(two.clone("act").path)
+    names = [f"b{i:02d}" for i in range(20)]
+    branches(app, names)
+    for n in ("b00", "b19"):  # the oldest and the newest each have a worktree; 15 of 20 are drawn, b00 (the oldest, at work) too
+        git(app, "worktree", "add", "-q", str(tmp_path / n), n)
+    (tmp_path / "b00" / "dirty.txt").write_text("x\n")
+    (app / "dirty.txt").write_text("x\n")
+    t = two.cards.clone("act")
+    assert (t.root.path, t.root.modified, t.root.answered, t.root.missing) == (str(app), 1, True, False)
+    by = {b.name: b for b in [*t.branches, *t.others]}
+    assert (by["b00"].state.modified, by["b19"].state.modified) == (1, 0)
+    assert by["b18"].state is None  # drawn, no worktree
+    assert [b.name for b in t.others] and all(b.state is None for b in t.others)
+
+
+def test_a_worktree_of_a_branch_not_drawn_is_not_read(two, tmp_path):
+    app = Path(two.clone("act").path)
+    branches(app, [f"b{i:02d}" for i in range(20)])
+    for i in range(20):
+        git(app, "worktree", "add", "-q", str(tmp_path / f"w{i:02d}"), f"b{i:02d}")
+    t = two.cards.clone("act")
+    assert len(t.branches) == 15 and all(b.state is not None for b in t.branches)
+    assert len(t.others) == 5 and all(b.worktree and b.state is None for b in t.others)
+
+
+def test_the_detached_heads_are_listed_and_not_drawn(two, tmp_path):
+    app = Path(two.clone("act").path)
+    git(app, "worktree", "add", "-q", "--detach", str(tmp_path / "loose"), "HEAD")
+    t = two.cards.clone("act")
+    assert [Path(d.path).name for d in t.detached] == ["loose"] and len(t.detached[0].commit) == 7
+    assert t.branches == [] and t.at_work == 0
