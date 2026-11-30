@@ -307,7 +307,7 @@ test("a skill answers a term in its name, description, path and source, and a so
 });
 
 test("the search of an agent's skills and of the catalogue no longer tells é from e", () => {
-  const entries = agentSkillCards([{ name: "tdd", description: "Écrire le test d'abord", source: "x/s", state: "pulled", installed: true } as LibrarySkill], []);
+  const entries = agentSkillTiles([{ name: "tdd", description: "Écrire le test d'abord", source: "x/s", state: "pulled", installed: true } as LibrarySkill], []);
   assert.deepEqual(agentSkillGroups(entries, "ECRIRE").installed.map((c) => c.name), ["tdd"]);
   assert.deepEqual(agentSkillSources(entries, "ecrire")[0]!.count, 1);
   assert.deepEqual(skillsFiltered([{ name: "tdd", description: "Écrire", source: "x/s", state: "pulled", path: "p" }] as LibrarySkill[], "ecrire", "all").length, 1);
