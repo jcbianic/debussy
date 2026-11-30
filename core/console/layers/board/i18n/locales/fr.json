@@ -178,7 +178,9 @@
       "late": "Retard",
       "lateText": "après {n} min d'attente du Directeur",
       "clone": "Clone",
-      "cloneSee": "Voir le clone"
+      "cloneSee": "Voir le clone",
+      "posts": "Postes",
+      "file": "Fichier"
     },
     "peek": {
       "awaits": "Une conversation vous attend",

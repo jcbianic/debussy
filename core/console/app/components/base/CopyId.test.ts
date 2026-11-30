@@ -17,3 +17,12 @@ test("its tooltip carries the id and its label says what it does, without the id
   assert.equal(button.getAttribute("title"), "Copier l'identifiant b3xk9d");
   assert.equal(button.getAttribute("aria-label"), "Copier l'identifiant");
 });
+
+test("a page that wants the id read asks for it shown: the id is said beside the icon, and the label still does not repeat it", async () => {
+  const { find, emitted } = await mount(CopyId, { id: "debussy", shown: true });
+  const button = find("[data-test=copy-id]") as HTMLButtonElement;
+  assert.equal(button.textContent!.trim(), "debussy");
+  assert.equal(button.getAttribute("aria-label"), "Copier l'identifiant");
+  button.click();
+  assert.deepEqual(emitted.copy, [["debussy"]]);
+});
