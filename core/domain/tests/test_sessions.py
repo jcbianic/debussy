@@ -1075,3 +1075,59 @@ def test_a_session_that_said_nothing_or_failed_awaits_nothing(world):
     u = tell(world, "beta", "un", START)
     settle(world, u, result="boum", error=True, rc=1)
     assert world.sessions.get("beta").session.status == "failed" and not world.sessions.get("beta").session.awaits
+
+
+# ---- a session is born at a runner and keeps it (ADR 0106, T4.2a)
+
+
+def test_a_tell_to_an_unknown_runner_is_refused_and_one_to_a_retired_runner_too(world):
+    assert kind_of(lambda: tell(world, "alpha", "x", Start(cwd="/w", runner="nope"))) == (Kind.NOT_FOUND, "RUNNER")
+    first = world.runners.join("jc", "laptop").id
+    world.runners.join("jc", "desktop")  # another folder: the first is retired
+    assert kind_of(lambda: tell(world, "beta", "x", Start(cwd="/w", runner=first))) == (Kind.REFUSED, "RETIRED")
+    assert world.agent.launches == [] and world.sessions.list().sessions == []
+
+
+def test_a_session_born_at_a_runner_keeps_it_and_its_relief_too(world):
+    from debussy.session import LaunchTerms
+
+    runner = world.runners.join("jc", "laptop").id
+    world.sessions._terms = lambda owner, role: LaunchTerms(at=0.7)
+    first = world.sessions.tell(
+        Tell(owner="ticket:7", role="lead", name="s", text="go", start=Start(cwd="runtime:work/7", runner=runner)), DIRECTOR
+    )
+    assert world.sessions.get("s").session.runner == runner
+    world.agent.usage(first.run, used=170_000, window=200_000)
+    world.agent.finish(first.run)
+    world.sessions.sweep()
+    world.sessions.tell(Tell(owner="ticket:7", role="lead", name="s", text="encore"), DIRECTOR)
+    heirs = [s for s in world.sessions.list(owner="ticket:7").sessions if s.archived_at is None]
+    assert [s.runner for s in heirs] == [runner]  # the relief is a new session, at the same runner
+
+
+def test_a_session_off_the_hub_may_not_work_at_a_local_or_instance_place(world):
+    runner = world.runners.join("jc", "laptop").id
+    world.sessions._roots["instance"] = "/srv/instance"
+    for cwd in ("local:srv/clone", "instance:repo", "/srv/clone"):
+        with pytest.raises(DomainError) as e:
+            tell(world, "alpha", "x", Start(cwd=cwd, runner=runner))
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "PLACE") and "atelier" in e.value.why
+    tell(world, "alpha", "x", Start(cwd="runtime:work/1", runner=runner))
+    assert world.sessions.get("alpha").session.cwd and world.sessions.get("alpha").session.runner == runner
+
+
+def test_a_run_for_a_runner_is_never_launched_on_this_machine(world):
+    from debussy.session.harnesses import Harnesses
+
+    runner = world.runners.join("jc", "laptop").id
+    world.sessions._runner = Harnesses({"claude": world.agent})
+    tell(world, "alpha", "bonjour", Start(cwd="runtime:work/1", runner=runner))
+    detail = world.sessions.get("alpha")
+    assert world.agent.launches == []
+    assert detail.runs[0].status == "failed" and "pas encore joignable" in detail.runs[0].result
+    assert [m.state for m in detail.messages] == ["pending"]  # its messages wait
+
+
+def test_a_session_without_runner_is_the_hub_s(world):
+    tell(world, "alpha", "x", START)
+    assert world.sessions.get("alpha").session.runner == "" and len(world.agent.launches) == 1

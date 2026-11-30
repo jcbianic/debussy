@@ -300,6 +300,13 @@ SCHEMA_V23 = """
     CREATE UNIQUE INDEX runs_token_hash ON runs(token_hash);
 """
 
+# 111. `sessions.runner`: the runner a session is born at, fixed at its birth (ADR 0106): its id, `''` the Hub's; the index counts a
+# runner's sessions without reading the table.
+SCHEMA_V24 = """
+    ALTER TABLE sessions ADD COLUMN runner TEXT NOT NULL DEFAULT '';
+    CREATE INDEX sessions_runner ON sessions(runner);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}

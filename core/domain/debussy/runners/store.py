@@ -27,6 +27,10 @@ class RunnerStore:
     def all(self) -> list[sqlite3.Row]:
         return self._db.execute("SELECT * FROM runners ORDER BY joined_at, id").fetchall()
 
+    def get(self, id: str) -> sqlite3.Row | None:
+        row: sqlite3.Row | None = self._db.execute("SELECT * FROM runners WHERE id = ?", (id,)).fetchone()
+        return row
+
     def live_of(self, director: str) -> sqlite3.Row | None:
         row: sqlite3.Row | None = self._db.execute("SELECT * FROM runners WHERE director = ? AND retired_at = ''", (director,)).fetchone()
         return row

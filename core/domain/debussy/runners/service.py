@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from debussy.kernel.clock import now
-from debussy.kernel.errors import invalid, refused
+from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.runners.model import HUB, PROTOCOL, digest, renews
 from debussy.runners.store import RunnerStore
@@ -32,6 +32,17 @@ class Runners:
         with self._lock:
             row = self._store.live_of(director) if director else None
             return HUB if row is None else str(row["id"])
+
+    def usable(self, id: str) -> None:
+        """Whether work may be born at the runner `id`: the Hub's always; an unknown one is NOT_FOUND, a retired one REFUSED `RETIRED`."""
+        if id == HUB:
+            return
+        with self._lock:
+            row = self._store.get(id)
+        if row is None:
+            raise not_found("RUNNER", f"atelier {id!r} inconnu")
+        if row["retired_at"]:
+            raise refused("RETIRED", f"l'atelier {row['name']!r} est retiré : rien ne naît chez un atelier retiré")
 
     def join(self, director: str, name: str, *, protocol: int = PROTOCOL, id: str = "", token: str = "") -> Joined:
         """A machine joins for `director`. From the folder of a runner it has (`id` and `token` presented) the token is renewed and the id

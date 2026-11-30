@@ -266,9 +266,11 @@ def build(settings: Settings | None = None) -> Debussy:
 def _wired(s: Settings, ledger: Ledger) -> Debussy:
     """Every brick wired on `ledger`, the extensions not loaded yet. On a ledger new on this machine, the bricks adopt what the instance's
     repository carries as they wire (ADR 0076, D7): whoever creates the ledger wires them, `init_ledger` too."""
+    register = runners.wire(ledger, s.runtime / "runners")  # the register of the runners, below the bricks
     sessions = session.wire(
         ledger,
         s,
+        runners=register,
         terms=lambda owner, role: assignments.terms(owner, role),
         labels=lambda owners: assignments.labels(owners),
         pace=lambda: accounts.holds(),
@@ -303,7 +305,6 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         entered=lambda board, state, since: cards.entered(board, state, since),
         upstream=upstream,
     )  # a board deleted loses its cards, which are wired below
-    register = runners.wire(ledger, s.runtime / "runners")  # the register of the runners, below the bricks
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)

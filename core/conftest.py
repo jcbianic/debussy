@@ -418,9 +418,11 @@ class World:
             atexit.register(shutil.rmtree, made := tempfile.mkdtemp(prefix="debussy-world-"), True)
             folder = Path(made) / "boards"
         self.folder = folder
+        self.runners = Runners(ledger, self.folder.parent / "runtime" / "runners")
         self.sessions = Sessions(
             ledger,
             self.agent,
+            runners=self.runners,
             terms=lambda owner, role: self.terms_of(owner, role),
             labels=lambda owners: self.assignments.labels(owners),
             media=self.folder.parent / "runtime" / "media" / "sessions",
