@@ -279,7 +279,7 @@
 
 /* The dock: the families again under the page's header, once the grids have scrolled away; it takes no room (its wrapper is as high as nothing), so showing it moves nothing. */
 .board-toc-wrap { z-index: 9; height: 0; }
-.board-toc { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 8px; overflow-x: auto; border: var(--sk-stroke) solid var(--sk-line); border-top: 0; border-radius: 0 0 12px 12px; background: var(--sk-docked); box-shadow: 0 10px 24px -16px var(--sk-cast, rgb(0 0 0 / .4)); scrollbar-width: none; opacity: 0; translate: 0 -6px; pointer-events: none; transition: opacity .14s, translate .14s; mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%); }
+.board-toc { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 8px; overflow-x: auto; border: var(--sk-stroke) solid var(--sk-line); border-top: 0; border-radius: 0 0 12px 12px; background: var(--sk-docked); box-shadow: 0 10px 24px -16px var(--sk-cast); scrollbar-width: none; opacity: 0; translate: 0 -6px; pointer-events: none; transition: opacity .14s, translate .14s; mask-image: linear-gradient(90deg, transparent 0, var(--sk-ink) 12px, var(--sk-ink) calc(100% - 12px), transparent 100%); }
 .board-toc[data-shown] { opacity: 1; translate: 0; pointer-events: auto; }
 .board-toc__sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--sk-line2); }
 .board-chip { position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px; border-radius: 9px; color: var(--sk-ink2); font: 600 12px var(--sk-font-mono); text-decoration: none; }

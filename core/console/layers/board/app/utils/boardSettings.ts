@@ -1,7 +1,7 @@
 // What the board's configuration page says of its settings, as a model without a screen (the presenters read it, they do not decide it):
 // for now the health of the board's file, which the banner above both modes tells.
 import type { BoardDetail, BoardFile, BoardRecruit, BoardRoutine, BoardView } from "./boards";
-import { tk } from "../../../../app/utils/i18n.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** The page's two modes: what the board is configured to do (`view`), and its file with the drawing over it (`file`). */
 export type BoardMode = "view" | "file";
@@ -38,7 +38,7 @@ export type BoardFamilyId =
 export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "unchecked";   // unchecked: the file's check was refused, so what it declares is not known
 export type BoardAlert = { kind: "migration" | "former" | "clone" | "routine"; place: string };
 /** A short phrase of the tile, as a key and its figures: the view writes it in the tongue (`n` picks the plural). */
-export type BoardSay = { key: string; n?: number; params?: Record<string, string | number> };
+export type BoardSay = { key: MessageKey; n?: number; params?: Record<string, string | number> };
 export type BoardFamily = {
   id: BoardFamilyId;
   /** What the tile reads at a glance: a value (a count, a delay, a dash when the family says nothing) and what it counts. */
@@ -57,10 +57,49 @@ export type BoardFamily = {
 };
 
 const NOTHING = "—";
-const figures = "board.settings.figure.";
-const facts = "board.settings.facts.";
-const said = (key: string, n?: number, params?: Record<string, string | number>): BoardSay => ({ key: (key.startsWith("board.") ? key : facts + key), n, params });
-const unit = (key: string, n?: number): BoardSay => ({ key: figures + key, n });
+// The words a tile says, keys held in data (`tk`): the figures' units, and the facts.
+const U = {
+  self: tk("board.settings.figure.self"),
+  repositories: tk("board.settings.figure.repositories"),
+  recipes: tk("board.settings.figure.recipes"),
+  states: tk("board.settings.figure.states"),
+  columns: tk("board.settings.figure.columns"),
+  types: tk("board.settings.figure.types"),
+  late: tk("board.settings.figure.late"),
+  alert: tk("board.settings.figure.alert"),
+  targets: tk("board.settings.figure.targets"),
+  routines: tk("board.settings.figure.routines"),
+  presets: tk("board.settings.figure.presets"),
+  test: tk("board.settings.figure.test"),
+  agents: tk("board.settings.figure.agents"),
+  groups: tk("board.settings.figure.groups"),
+} as const;
+const F = {
+  identity: tk("board.settings.facts.identity"),
+  recruits: tk("board.settings.facts.recruits"),
+  defaultRepository: tk("board.settings.facts.defaultRepository"),
+  clonesAbsent: tk("board.settings.facts.clonesAbsent"),
+  servers: tk("board.settings.facts.servers"),
+  start: tk("board.settings.facts.start"),
+  ends: tk("board.settings.facts.ends"),
+  conditions: tk("board.settings.facts.conditions"),
+  stewards: tk("board.settings.facts.stewards"),
+  drain: tk("board.settings.facts.drain"),
+  artifacts: tk("board.settings.facts.artifacts"),
+  decisions: tk("board.settings.facts.decisions"),
+  journal: tk("board.settings.facts.journal"),
+  first: tk("board.settings.facts.first"),
+  pool: tk("board.settings.facts.pool"),
+  steward: tk("board.settings.facts.steward"),
+  cost: tk("board.settings.facts.cost"),
+  lead: tk("board.settings.facts.lead"),
+  stay: tk("board.settings.facts.stay"),
+  held: tk("board.settings.facts.held"),
+  preset: tk("board.settings.facts.preset"),
+  heavy: tk("board.settings.facts.heavy"),
+} as const;
+const said = (key: MessageKey, n?: number, params?: Record<string, string | number>): BoardSay => ({ key, n, params });
+const unit = (key: MessageKey, n?: number): BoardSay => ({ key, n });
 
 /** The families of the file, each with the tables of the grammar it holds, whether it is a list of tables, and its icon, its label and the phrase of its default (keys held in data: `tk`). */
 export const BOARD_FAMILIES = [
@@ -120,23 +159,23 @@ const when = (n: number, key: string) => n > 0 && said(key, n);
 /** What a family's tile reads at a glance, from the active definition: a figure and its unit, then the facts that are true of it (a fact that is nil is not said). */
 function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<BoardRecruit, "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): Pick<BoardFamily, "figure" | "facts"> {
   const { board } = detail;
-  const counted = (n: number, key: string) => ({ value: n, unit: unit(key, n) });
+  const counted = (n: number, key: MessageKey) => ({ value: n, unit: unit(key, n) });
   switch (id) {
-    case "board": return { figure: board.is_self ? { value: "self", unit: unit("self") } : { value: NOTHING }, facts: some(said("identity"), when(recruits.length, "recruits")) };
-    case "repositories": return { figure: counted(board.repositories.length, "repositories"), facts: some(when(board.repositories.filter((r) => r.default).length, "defaultRepository"), when(detail.clones.filter((c) => !c.present).length, "clonesAbsent")) };
-    case "recipes": return { figure: counted(board.recipes.length, "recipes"), facts: some(when(board.recipes.filter((r) => r.ready > 0).length, "servers")) };
-    case "states": return { figure: counted(board.states.length, "states"), facts: some(when(board.states.filter((s) => s.start).length, "start"), when(board.states.filter((s) => s.end).length, "ends"), when(board.states.filter((s) => s.when).length, "conditions"), when(board.states.filter((s) => s.steward).length, "stewards")) };
-    case "columns": return { figure: counted(board.columns.length, "columns"), facts: some(when(board.columns.filter((c) => c.drain).length, "drain")) };
-    case "types": return { figure: counted(board.types.length, "types"), facts: some(when(sum(board.types, (t) => t.artifacts.length), "artifacts"), when(sum(board.types, (t) => t.decisions.length), "decisions"), when(sum(board.types, (t) => t.journal.length), "journal")) };
-    case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit("late") } : { value: NOTHING }, facts: board.activity.first ? [said("first", undefined, { first: board.activity.first })] : [] };
-    case "watch": return { figure: board.watch ? { value: `${board.watch.stalled}m`, unit: unit("alert") } : { value: NOTHING }, facts: board.watch ? some(said("pool", board.watch.pool), said("steward", undefined, { name: board.watch.steward.agent_name })) : [] };
+    case "board": return { figure: board.is_self ? { value: "self", unit: unit(U.self) } : { value: NOTHING }, facts: some(said(F.identity), when(recruits.length, F.recruits)) };
+    case "repositories": return { figure: counted(board.repositories.length, U.repositories), facts: some(when(board.repositories.filter((r) => r.default).length, F.defaultRepository), when(detail.clones.filter((c) => !c.present).length, F.clonesAbsent)) };
+    case "recipes": return { figure: counted(board.recipes.length, U.recipes), facts: some(when(board.recipes.filter((r) => r.ready > 0).length, F.servers)) };
+    case "states": return { figure: counted(board.states.length, U.states), facts: some(when(board.states.filter((s) => s.start).length, F.start), when(board.states.filter((s) => s.end).length, F.ends), when(board.states.filter((s) => s.when).length, F.conditions), when(board.states.filter((s) => s.steward).length, F.stewards)) };
+    case "columns": return { figure: counted(board.columns.length, U.columns), facts: some(when(board.columns.filter((c) => c.drain).length, F.drain)) };
+    case "types": return { figure: counted(board.types.length, U.types), facts: some(when(sum(board.types, (t) => t.artifacts.length), F.artifacts), when(sum(board.types, (t) => t.decisions.length), F.decisions), when(sum(board.types, (t) => t.journal.length), F.journal)) };
+    case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit(U.late) } : { value: NOTHING }, facts: board.activity.first ? [said(F.first, undefined, { first: board.activity.first })] : [] };
+    case "watch": return { figure: board.watch ? { value: `${board.watch.stalled}m`, unit: unit(U.alert) } : { value: NOTHING }, facts: board.watch ? some(said(F.pool, board.watch.pool), said(F.steward, undefined, { name: board.watch.steward.agent_name })) : [] };
     case "split": return { figure: board.split_parent ? { value: board.split_parent } : { value: NOTHING }, facts: [] };
-    case "targets": return { figure: counted(board.targets.length, "targets"), facts: some(...(["cost", "lead", "stay"] as const).map((m) => when(board.targets.filter((x) => x.measure === m).length, m))) };
-    case "routines": return { figure: counted(board.routines.length, "routines"), facts: some(when(routines.filter((r) => r.held && r.held !== "waiting" && r.held !== "running").length, "held")) };
-    case "presets": return { figure: counted(board.presets.length, "presets"), facts: board.preset ? [said("preset", undefined, { name: board.presets.find((p) => p.id === board.preset)?.label ?? board.preset })] : [] };
-    case "test": return { figure: counted(board.tests.length, "test"), facts: some(when(board.tests.filter((s) => s.heavy).length, "heavy")) };
-    case "posts": return { figure: counted(recruits.filter((r) => r.posts.length).length, "agents"), facts: [] };
-    case "groups": return { figure: counted(board.issues.length, "groups"), facts: [] };
+    case "targets": return { figure: counted(board.targets.length, U.targets), facts: some(...(["cost", "lead", "stay"] as const).map((m) => when(board.targets.filter((x) => x.measure === m).length, F[m]))) };
+    case "routines": return { figure: counted(board.routines.length, U.routines), facts: some(when(routines.filter((r) => r.held && r.held !== "waiting" && r.held !== "running").length, F.held)) };
+    case "presets": return { figure: counted(board.presets.length, U.presets), facts: board.preset ? [said(F.preset, undefined, { name: board.presets.find((p) => p.id === board.preset)?.label ?? board.preset })] : [] };
+    case "test": return { figure: counted(board.tests.length, U.test), facts: some(when(board.tests.filter((s) => s.heavy).length, F.heavy)) };
+    case "posts": return { figure: counted(recruits.filter((r) => r.posts.length).length, U.agents), facts: [] };
+    case "groups": return { figure: counted(board.issues.length, U.groups), facts: [] };
   }
 }
 

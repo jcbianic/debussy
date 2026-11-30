@@ -5,7 +5,6 @@ import type { BoardFamily } from "../../utils/boardSettings";
 
 const props = defineProps<{ family: BoardFamily }>();
 const open = defineModel<boolean>("open", { default: false });
-const { t } = useI18n();
 const label = useLabel();
 const def = computed(() => BOARD_FAMILIES.find((f) => f.id === props.family.id)!);
 const status = computed(() => label(BOARD_STATUS_LABEL[props.family.status]));
@@ -15,7 +14,7 @@ const figure = computed(() => (props.family.figure.value === "—" ? "" : String
 </script>
 
 <template>
-  <section class="board-fold" :data-test="`board-settings-${family.id}`" :data-status="family.status" :data-grammar="family.tables.join(' ')" :data-declared="family.count > 0" :data-open="open || undefined" :id="`board-settings-${family.id}`">
+  <section :id="`board-settings-${family.id}`" class="board-fold" :data-test="`board-settings-${family.id}`" :data-status="family.status" :data-grammar="family.tables.join(' ')" :data-declared="family.count > 0" :data-open="open || undefined">
     <h3 class="board-fold__bar">
       <button type="button" class="board-fold__head" :aria-expanded="open" :aria-controls="body" @click="open = !open">
         <UIcon :name="def.icon" class="icon-s board-fold__icon" aria-hidden="true" />

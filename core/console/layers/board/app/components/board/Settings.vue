@@ -9,7 +9,6 @@ import type { BoardFamily, BoardFamilyId } from "../../utils/boardSettings";
 const props = defineProps<{ detail: BoardDetail; families: BoardFamily[]; places: Record<string, number> | null; linked: boolean; recruits: readonly BoardRecruit[]; routines: readonly BoardRoutine[] }>();
 defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
-const label = useLabel();
 // Every section is folded by default; a tile, an entry of the dock or an alert opens its section if it was folded, then brings it to the screen.
 const opened = reactive<Record<string, boolean>>({});
 const goto = async (id: string) => {

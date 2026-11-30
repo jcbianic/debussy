@@ -6,6 +6,8 @@ import type { BoardFamilyAlert, BoardHealth } from "../../utils/boardSettings";
 const props = defineProps<{ health: BoardHealth; updated: string; busy: boolean; tally?: { families: number; set: number; default: number }; alerts?: BoardFamilyAlert[] }>();
 defineEmits<{ save: []; reset: []; goto: [family: string] }>();
 const { t } = useI18n();
+const label = useLabel();
+const ALERT = { clone: tk("board.settings.alert.clone"), routine: tk("board.settings.alert.routine"), migration: tk("board.settings.alert.migration"), former: tk("board.settings.alert.former") } as const;
 const { shortTime } = useFormat();
 const statusText = computed(() => {
   const { status, problem } = props.health;
@@ -30,7 +32,7 @@ const statusText = computed(() => {
       <ul v-if="alerts?.length" class="board-health__alerts" data-test="board-health-alerts">
         <li v-for="(a, i) in alerts" :key="i">
           <button type="button" class="board-alert" :data-status="a.status" data-test="board-health-alert" :title="t('board.settings.health.goto')" @click="$emit('goto', a.family)">
-            <UIcon :name="a.status === 'bad' ? 'i-lucide-circle-alert' : 'i-lucide-triangle-alert'" class="icon-s" aria-hidden="true" /><span>{{ t(`board.settings.alert.${a.kind}`, { place: a.place }) }}</span>
+            <UIcon :name="a.status === 'bad' ? 'i-lucide-circle-alert' : 'i-lucide-triangle-alert'" class="icon-s" aria-hidden="true" /><span>{{ label(ALERT[a.kind], { place: a.place }) }}</span>
           </button>
         </li>
       </ul>

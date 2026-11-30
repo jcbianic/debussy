@@ -6,9 +6,11 @@ import type { BoardView } from "../../utils/boards";
 const props = defineProps<{ board: Pick<BoardView, "types" | "states" | "targets">; places: Record<string, number> | null; linked: boolean }>();
 defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
+const label = useLabel();
+const MEASURE = { cost: tk("board.settings.targets.cost"), lead: tk("board.settings.targets.lead"), stay: tk("board.settings.targets.stay") } as const;
 const { lasting } = useFormat();
-const label = (xs: readonly { id: string; label: string }[], id: string) => xs.find((x) => x.id === id)?.label || id;
-const on = (x: BoardView["targets"][number]) => (x.measure === "stay" ? label(props.board.states, x.on) : label(props.board.types, x.on));
+const named = (xs: readonly { id: string; label: string }[], id: string) => xs.find((x) => x.id === id)?.label || id;
+const on = (x: BoardView["targets"][number]) => (x.measure === "stay" ? named(props.board.states, x.on) : named(props.board.types, x.on));
 const value = (x: BoardView["targets"][number]) => (x.measure === "cost" ? usd(x.value) : lasting(x.value));
 const cols = computed(() => ({ target: t("board.settings.targets.target"), on: t("board.settings.targets.on"), value: t("board.settings.targets.value") }));
 </script>
@@ -21,7 +23,7 @@ const cols = computed(() => ({ target: t("board.settings.targets.target"), on: t
       </thead>
       <tbody>
         <tr v-for="(x, i) in board.targets" :key="i">
-          <td :data-l="cols.target"><div><b :data-key="`targets.${x.measure}`">{{ t(`board.settings.targets.${x.measure}`) }}</b></div></td>
+          <td :data-l="cols.target"><div><b :data-key="`targets.${x.measure}`">{{ label(MEASURE[x.measure]) }}</b></div></td>
           <td :data-l="cols.on"><div>{{ on(x) }}</div></td>
           <td :data-l="cols.value"><div class="num">{{ value(x) }}</div></td>
         </tr>

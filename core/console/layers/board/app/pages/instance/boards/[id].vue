@@ -37,7 +37,6 @@ const alerts = computed(() => boardAlerts(families.value));
 const settings = useTemplateRef("settings");
 // From the banner: to a family's section, from the file's mode too.
 const gotoFamily = async (id: string) => { if (mode.value !== "view") await c.setMode("view"); await nextTick(); settings.value?.goto(id); };
-const tongue = useTongue();
 const label = useLabel();
 useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
 useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, its crumb says its name

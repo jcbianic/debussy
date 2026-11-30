@@ -9,7 +9,7 @@ const { t } = useI18n();
 const label = useLabel();
 const def = computed(() => BOARD_FAMILIES.find((f) => f.id === props.family.id)!);
 const status = computed(() => label(BOARD_STATUS_LABEL[props.family.status]));
-const say = (s: BoardSay) => t(s.key, { ...(s.n === undefined ? {} : { n: s.n }), ...s.params }, s.n ?? 1);
+const say = (s: BoardSay) => label(s.key, { ...(s.n === undefined ? {} : { n: s.n }), ...s.params }, s.n ?? 1);
 const unit = computed(() => (props.family.figure.unit ? say(props.family.figure.unit) : ""));
 const figure = computed(() => [props.family.figure.value, unit.value].filter((x) => x !== "").join(" "));
 const facts = computed(() => props.family.facts.map(say).join(" · "));

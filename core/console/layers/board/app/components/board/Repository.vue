@@ -2,7 +2,7 @@
 // The way to designate another path for the clone of each of the board's repositories, folded under the table of its section Dépôts (which says where each clone is, and whether it is there: an agent clones it, not Debussy). A post's board has none: its page shows its identity alone (ADR 0051). Presenter: the page holds the paths typed (v-model:paths, by repository) and acts.
 import type { BoardClone } from "../../utils/boards";
 
-const props = defineProps<{ clones: BoardClone[]; busy: boolean; failure: string }>();
+defineProps<{ clones: BoardClone[]; busy: boolean; failure: string }>();
 const paths = defineModel<Record<string, string>>("paths", { required: true });
 defineEmits<{ designate: [repository: string] }>();
 const { t } = useI18n();
