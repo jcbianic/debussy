@@ -24,14 +24,9 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh(), waited.refresh(), owed.refresh()]);
 
-  // Its routines read apart from the cards, since the quota is read for them, and only when the board declares some.
-  const declared = () => (detail.data.value?.board.routines.length ?? 0) > 0;
-  const routined = usePolledRead(
-    () => `board-routines-${id.value}`,
-    async () => { await detail.ready; return declared() ? api.routines(id.value) : null; },
-    { watch: [id], ms: 30_000, when: declared },
-  );
-  const routines = computed(() => routined.data.value?.routines ?? []);
+  // Its routines read apart from the cards (useBoardRoutines: the configuration page reads them the same way).
+  const routined = useBoardRoutines(id, detail.data, detail.ready);
+  const routines = routined.routines;
   const routining = useAct();
   /** A routine's card opened now, whatever holds it back: the board's cards and its routines read again. */
   const runRoutine = (routine: string) => routining.run(async () => { await api.runRoutine(id.value, routine); await Promise.all([refresh(), routined.refresh()]); });
