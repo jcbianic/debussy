@@ -4448,6 +4448,16 @@ test("a board's routine opens its card by itself; the rail says where it is, run
   await shot("apres-routine-coupee");
   await routine.locator("[data-test=board-routine-switch]", { hasText: "Réactiver" }).click();
   await routine.locator("[data-test=board-routine-held]", { hasText: "Coupée" }).waitFor({ state: "detached" });
+  // Its configuration says the same routine in the section Routines: its interval, the switch of this machine read only, and its link back to the board's page.
+  await page.goto(`${BASE}/instance/boards/hygiene`);
+  await hydrated();
+  const section = page.locator("[data-test=board-settings-routines] [data-test=board-settings-routine-architecture]");
+  await section.waitFor();
+  assert.match(await section.locator("[data-key='routines.every']").innerText(), /30 min/);
+  assert.match(await section.locator("[data-test=board-routine-switch]").innerText(), /active/);
+  assert.equal(await section.locator("[data-test=board-routine-switch] button:not([data-test=board-setting-reveal])").count(), 0);   // read only: it is switched on the board's page
+  await section.locator("[data-test=board-routine-switch] [data-test=board-setting-machine]").click();
+  await page.waitForURL(/\/boards\/hygiene$/);
 });
 
 // A board whose steps ask what the Director demanded (`demandable`, ADR 0044): its verdict opens « Construction », which
