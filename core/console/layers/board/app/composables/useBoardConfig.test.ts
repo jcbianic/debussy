@@ -170,3 +170,62 @@ test("folding a zone lets go of what was selected inside it, a state or a link t
   }
   await unmount();
 });
+
+const placed = (places: Record<string, number>) => ({ name: "b", start: "a", states: ["a"], workflow: { states: [], edges: [], types: [] }, places });
+
+test("places are those of the active definition, not of the draft: the draft's typing does not ask for them again", async () => {
+  gateway.on("GET /api/boards/b1", board("active"));
+  gateway.on("GET /api/boards/b1/file", file("active"));
+  gateway.on("POST /api/boards/check", (req: { body: { text: string } }) => req.body.text === "active" ? placed({ "board.name": 2 }) : placed({ "board.name": 9 }));
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.deepEqual(result.places.value, { "board.name": 2 });
+  result.draft.value = "typed";
+  await tick(600);
+  assert.deepEqual(result.places.value, { "board.name": 2 });
+  await unmount();
+});
+
+test("places are read again when the active definition changes", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", (req: { body: { text: string } }) => placed({ [req.body.text]: 1 }));
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.deepEqual(result.places.value, { v1: 1 });
+  gateway.on("GET /api/boards/b1", board("v2"));
+  gateway.on("GET /api/boards/b1/file", file("v2"));
+  await result.refresh();
+  await tick(0);
+  assert.deepEqual(result.places.value, { v2: 1 });
+  await unmount();
+});
+
+test("a link into the file exists only while the editor shows the active definition, and the file is the one adopted", async () => {
+  gateway.on("GET /api/boards/b1", board("active"));
+  gateway.on("GET /api/boards/b1/file", file("active"));
+  gateway.on("POST /api/boards/check", placed({ board: 1 }));
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.equal(result.linked.value, true);
+  result.draft.value = "typed";
+  assert.equal(result.linked.value, false);
+  result.reset();
+  assert.equal(result.linked.value, true);
+  gateway.on("GET /api/boards/b1/file", { status: "changed", text: "other" });
+  await result.reread();
+  assert.equal(result.linked.value, false);
+  await unmount();
+});
+
+test("a refused check leaves no places and says why; no link", async () => {
+  gateway.on("GET /api/boards/b1", board("active"));
+  gateway.on("GET /api/boards/b1/file", file("active"));
+  gateway.on("POST /api/boards/check", () => { throw gateway.failure(422, "board.name : manque"); });
+  const { result, unmount } = await open();
+  await tick(0);
+  assert.equal(result.places.value, null);
+  assert.notEqual(result.placesProblem.value, "");
+  assert.equal(result.linked.value, false);
+  await unmount();
+});

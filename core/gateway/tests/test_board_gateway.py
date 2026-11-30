@@ -78,6 +78,8 @@ def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a
     flow = ok.json()["workflow"]
     assert ok.status_code == 200 and [s["id"] for s in flow["states"]] == ["todo", "doing", "done"]
     assert [(e["source"], e["target"]) for e in flow["edges"]] == [("todo", "doing"), ("doing", "done")]
+    places = ok.json()["places"]  # where the text writes each setting: the drawing and the page find their lines there
+    assert places["board"] == 1 and [places[f"states[{i}]"] for i in range(3)] == [s["line"] for s in flow["states"]]
     assert client.post("/boards/check", json={"text": "[board]\n"}).status_code == 422
 
 

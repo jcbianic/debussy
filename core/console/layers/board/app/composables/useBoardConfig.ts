@@ -16,11 +16,29 @@ export function useBoardConfig(id: Ref<string>) {
   // An active definition that changes (an edit, the engine's pass adopting the file) changes what the file is beside it.
   watch(() => data.value?.definition, (now, before) => { if (before !== undefined && now !== before) void reread(); });
 
+  // The places of the active definition (never the draft's): what says which setting is written, and where, so that a link into the file
+  // only exists for what the file says. Asked of the brick once, on the server too, and again when the definition changes.
+  const definition = computed(() => data.value?.definition ?? null);
+  const tongue = useTongue();
+  const placed = useAsyncData(
+    () => `board-places-${id.value}-${hashOf(definition.value ?? "")}`,
+    async () => {
+      if (definition.value === null) return { places: null, problem: "" };
+      try { return { places: (await api.check(definition.value)).places, problem: "" }; }
+      catch (e) { return { places: null, problem: errorText(e, tongue.value) }; }
+    },
+    { watch: [definition] },
+  );
+  const places = computed<Record<string, number> | null>(() => placed.data.value?.places ?? null);
+  const placesProblem = computed(() => placed.data.value?.problem ?? "");
+
   // The definition's draft: the text to edit, taken from the file; it follows the file read again while it is not edited.
   const source = computed(() => (data.value && file.value ? boardDraft(data.value.definition, file.value) : null));
   const draft = ref("");
   const dirty = computed(() => source.value !== null && draft.value !== source.value);
   watch(source, (now, before) => { if (now !== null) draft.value = boardNextDraft(draft.value, before ?? null, now); }, { immediate: true });
+  /** A link "in the file" may be shown: the editor holds the active definition itself, read, and the file is not one waiting to be adopted. */
+  const linked = computed(() => places.value !== null && draft.value === definition.value && file.value?.status !== "changed");
   const reset = () => { if (source.value !== null) draft.value = source.value; };
 
   // The draft's workflow, asked of the brick once the typing pauses; an answer that comes after a newer ask is dropped.
@@ -77,6 +95,13 @@ export function useBoardConfig(id: Ref<string>) {
   const removeGroup = (group: string) => grouping.run(async () => { await api.ungroup(id.value, group); await refresh(); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, filed]).then(() => undefined);
-  return { flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
+  const ready = Promise.all([detail.ready, filed, placed]).then(() => undefined);
+  return { places, placesProblem, linked, flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
+}
+
+/** A short stamp of a text (FNV-1a), to key what is read of a definition by the definition itself without the text in the key. */
+function hashOf(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
 }
