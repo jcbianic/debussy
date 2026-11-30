@@ -1,9 +1,11 @@
-// The configuration page's banner in English: the words are the catalogue's, the data stays as the instance wrote it.
+// The configuration page's banner, grid and sections in English: the words are the catalogue's, the data stays as the instance wrote it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
 import type { BoardHealth } from "../../utils/boardSettings.ts";
+import { boardSettings } from "../../utils/boardSettings.ts";
+import Settings from "./Settings.vue";
 import SettingsHealth from "./SettingsHealth.vue";
 
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
@@ -16,5 +18,24 @@ test("the banner says the file's state, the draft and the former forms in Englis
     const warn = await mount(SettingsHealth, { health: health({ tone: "warn", draft: true, former: [{ place: "types[0].legacy", now: "handler" }] }), updated: "", busy: false });
     assert.match(text(warn.find, "[data-test=board-health-draft]"), /^Draft not saved: the view shows the active definition, not the draft\.\s*Save\s*Back to the file$/);
     assert.equal(text(warn.find, "[data-test=board-health-former]"), "types[0].legacy — former form, to write: handler");
+  });
+});
+
+test("the tiles, the contents and the sections say their labels, statuses and defaults in English", async () => {
+  await inLanguage("en", async () => {
+    const board = { post: false, problem: "", migration: "", former: [], states: [{ id: "a" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null };
+    const families = boardSettings({ board, clones: [] } as never, { board: 1, "states[0]": 3 }, [], []);
+    const { find } = await mount(Settings, { families, linked: true });
+    assert.equal(find("[data-test=board-tile-states]")!.getAttribute("aria-label"), "States: set, 1");
+    assert.equal(find("[data-test=board-tile-watch]")!.getAttribute("aria-label"), "Watch: default, 0");
+    assert.equal(find("[data-test=board-toc]")!.getAttribute("aria-label"), "Settings contents");
+    assert.equal(text(find, "[data-test=board-settings-watch] [data-test=board-settings-none]"), "not declared No watch: nobody is told of a card that stopped.");
+  });
+});
+
+test("the banner counts the families in English", async () => {
+  await inLanguage("en", async () => {
+    const { find } = await mount(SettingsHealth, { health: health(), updated: "", busy: false, tally: { set: 4, default: 9 } });
+    assert.match(text(find, "[data-test=board-health-tally]"), /4 set, 9 by default/);
   });
 });

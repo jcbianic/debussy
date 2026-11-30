@@ -48,3 +48,16 @@ test("an active definition that no longer reads is not said to read; the board's
   assert.match(text, /ne se lit plus/);
   assert.doesNotMatch(text, /decisions/);
 });
+
+test("the banner counts the families set and those by default", async () => {
+  const { find } = await mount(SettingsHealth, props({ tally: { set: 4, default: 9 } }));
+  assert.match(find("[data-test=board-health-tally]")!.textContent!, /4 réglées, 9 par défaut/);
+});
+
+test("a former form leads to the section of its family", async () => {
+  const former = [{ place: "types[0].orchestrator", now: "handler" }, { place: "elsewhere", now: "" }];
+  const { find, findAll, emitted } = await mount(SettingsHealth, props({ health: health({ tone: "warn", former }) }));
+  assert.equal(findAll("[data-test=board-health-former] a").length, 1);
+  (find("[data-test=board-health-former] a") as HTMLElement).click();
+  assert.deepEqual(emitted.goto, [["types"]]);
+});

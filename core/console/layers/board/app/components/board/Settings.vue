@@ -18,6 +18,7 @@ const goto = async (id: string) => {
   document.querySelector(`[data-test="board-settings-${id}"]`)?.scrollIntoView({ block: "start" });
 };
 const lines = (f: BoardFamily) => (f.entries.length ? f.entries : f.line ? [f.line] : []);
+defineExpose({ goto });
 </script>
 
 <template>

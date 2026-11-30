@@ -3,8 +3,8 @@
 // migration, the former forms), and, while a draft waits, that the view shows the active definition, not it (the way to save it, or to go back to the file). Presenter.
 import type { BoardHealth } from "../../utils/boardSettings";
 
-const props = defineProps<{ health: BoardHealth; updated: string; busy: boolean }>();
-defineEmits<{ save: []; reset: [] }>();
+const props = defineProps<{ health: BoardHealth; updated: string; busy: boolean; tally?: { set: number; default: number } }>();
+defineEmits<{ save: []; reset: []; goto: [family: string] }>();
 const { t } = useI18n();
 const { shortTime } = useFormat();
 const statusText = computed(() => {
@@ -23,6 +23,7 @@ const statusText = computed(() => {
       <p class="board-health__status" :role="health.tone === 'bad' ? 'alert' : undefined">
         {{ statusText }}<template v-if="health.problem && health.status === 'invalid'"> — {{ health.problem }}</template>{{ " " }}
         <span class="board-health__since num">{{ t("board.settings.health.since", { when: shortTime(updated) }) }}</span>
+        <span v-if="tally" class="board-health__since num" data-test="board-health-tally">{{ t("board.settings.health.tally", { set: tally.set, default: tally.default }) }}</span>
       </p>
       <div v-if="health.draft" class="board-health__draft" data-test="board-health-draft">
         <span>{{ t("board.settings.health.draft") }}</span>
@@ -34,7 +35,8 @@ const statusText = computed(() => {
         <pre>{{ health.migration }}</pre>
       </div>
       <ul v-if="health.former.length" class="board-health__former" data-test="board-health-former">
-        <li v-for="f in health.former" :key="f.place"><code>{{ f.place }}</code> — {{ f.now ? t("board.settings.health.formerNow", { now: f.now }) : t("board.settings.health.formerRemove") }}</li>
+        <li v-for="f in health.former" :key="f.place">
+          <a v-if="boardFamilyOf(f.place)" :href="`#board-settings-${boardFamilyOf(f.place)}`" :title="t('board.settings.health.goto')" @click.prevent="$emit('goto', boardFamilyOf(f.place)!)"><code>{{ f.place }}</code></a><code v-else>{{ f.place }}</code> — {{ f.now ? t("board.settings.health.formerNow", { now: f.now }) : t("board.settings.health.formerRemove") }}</li>
       </ul>
     </div>
   </section>

@@ -30,6 +30,12 @@ useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.lengt
 const { t } = useI18n();
 const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value }) : null));
 const modes = computed(() => [{ id: "view" as const, label: t("board.settings.mode.view") }, { id: "file" as const, label: t("board.settings.mode.file") }]);
+// What the view says: a family per table of the file (its status, its count, its lines), over the active definition's places; the routines' holds are read in T7.
+const families = computed(() => (data.value && !boardIsPost(data.value.board) ? boardSettings(data.value, c.places.value, team.recruits.value, []) : []));
+const tally = computed(() => ({ set: families.value.filter((f) => f.status === "set").length, default: families.value.filter((f) => f.status === "default").length }));
+const settings = useTemplateRef("settings");
+// From the banner: to a family's section, from the file's mode too.
+const gotoFamily = async (id: string) => { if (mode.value !== "view") await c.setMode("view"); await nextTick(); settings.value?.goto(id); };
 const tongue = useTongue();
 const label = useLabel();
 useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
@@ -53,16 +59,25 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
     <template v-if="!boardIsPost(data.board)">
-      <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" @save="c.save" @reset="c.reset" />
+      <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" :tally="tally" @save="c.save" @reset="c.reset" @goto="gotoFamily" />
       <BaseSegmented v-if="file" :model-value="mode" :options="modes" :label="t('board.settings.mode.label')" data-test="board-mode" @update:model-value="c.setMode" />
     </template>
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
     <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
-    <BoardIssueGroups v-if="!boardIsPost(data.board)"
+    <BoardSettings v-if="!boardIsPost(data.board) && mode === 'view'" ref="settings" :families="families" :linked="c.linked.value" @reveal="c.reveal">
+      <template #workflow><BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" /></template>
+      <template #groups>
+        <BoardIssueGroups
+          v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
+          @set="c.setGroup" @remove="c.removeGroup"
+        />
+      </template>
+    </BoardSettings>
+    <BoardIssueGroups v-if="!boardIsPost(data.board) && mode === 'file'"
       v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
       @set="c.setGroup" @remove="c.removeGroup"
     />
-    <div v-if="!boardIsPost(data.board)" class="board-configure">
+    <div v-if="!boardIsPost(data.board) && mode === 'file'" class="board-configure">
       <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
       <BoardDefinition v-if="file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
