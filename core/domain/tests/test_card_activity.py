@@ -557,6 +557,8 @@ def test_a_cards_diff_is_what_its_branch_changed_in_numbered_rows(act):
     c = new(act)
     repo = act.folder.parent
     _git(repo, "init", "-q", "-b", "main")
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "exclude").write_text("runtime/\n")  # the core's marks of its fetches are written under it, in this layout
     (repo / "keep.txt").write_text("a\n")
     (repo / "gone.txt").write_text("x\n")
     _git(repo, "add", "."), _git(repo, "commit", "-qm", "base")

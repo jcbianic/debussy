@@ -1,7 +1,9 @@
-"""copies: the seat's copies of the repositories it reads (ADR 0105 D6, amended), one per `owner/name` under `<root>`, whole (every
+"""copies: the seat's copies of the repositories it reads (ADR 0103 D6, amended), one per `owner/name` under `<root>`, whole (every
 branch, no working tree), shared by every owner that names the repository, and never an owner's clone. An adapter: a folder, a lock, a
 thread, and the module Git, which alone runs `git`.
 
+    Copies(root, url_of).fresh(clone)   the clone's `origin` fetched at most once a minute, with no prune (ADR 0103 D6); whether the last fetch that
+                                    worked is under a minute old. Its marks are `<root>/.clones/<fingerprint of the path>.{fetched,failed,lock}`
     Copies(root, url_of).of(name)   the folder of the copy of `owner/name`, fetched at most once a minute; None while there is none (its
                                     first clone runs in a thread of its own), when it cannot be made (tried again after a minute), or when
                                     `name` is no `owner/name`
@@ -13,6 +15,7 @@ whose mtime bounds the tries to one a minute."""
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import re
 import shutil
 import threading
@@ -46,17 +49,31 @@ class Copies:
         hidden = f".{owner}.{repo}"
         failed, fetched = self._root / f"{hidden}.failed", self._root / f"{hidden}.fetched"
         if folder.is_dir():
-            if _age(fetched) >= EVERY and _age(failed) >= EVERY and (held := self._lock(hidden)):
-                with held:
-                    (fetched if git.refresh(folder) else failed).touch()
+            self._fetch(folder, hidden, prune=True)
             return folder
         if _age(failed) >= EVERY and (held := self._lock(hidden)):
             threading.Thread(target=self._make, args=(name, folder, fetched, failed, held), daemon=True).start()
         return None
 
+    def fresh(self, clone: Path) -> bool:
+        """The clone fetched now if its last fetch and its last failed try are a minute old or more; whether its last fetch that worked is under
+        a minute old. No prune: the `origin/…` of a merged branch stays, and so does the diff it made. The marks are ours, under
+        `.clones/`: the clone gets what `git fetch` writes there and nothing else."""
+        hidden = f".clones/{hashlib.sha1(str(clone).encode()).hexdigest()[:16]}"
+        self._fetch(clone, hidden, prune=False)
+        return _age(self._root / f"{hidden}.fetched") < EVERY
+
+    def _fetch(self, folder: Path, hidden: str, prune: bool) -> None:
+        """`folder` fetched under its lock if it was last fetched, and last tried in vain, a minute ago or more; marked either way. A process
+        that loses the lock fetches nothing."""
+        fetched, failed = self._root / f"{hidden}.fetched", self._root / f"{hidden}.failed"
+        if _age(fetched) >= EVERY and _age(failed) >= EVERY and (held := self._lock(hidden)):
+            with held:
+                (fetched if git.refresh(folder, prune) else failed).touch()
+
     def _lock(self, hidden: str) -> IO[str] | None:
         """The copy's lock, taken now; None when another process or thread holds it."""
-        self._root.mkdir(parents=True, exist_ok=True)
+        (self._root / f"{hidden}.lock").parent.mkdir(parents=True, exist_ok=True)
         f = (self._root / f"{hidden}.lock").open("a")
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)

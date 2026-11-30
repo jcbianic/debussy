@@ -1583,12 +1583,12 @@ def test_card_branch_writes_the_line_and_prints_the_pair_its_source_and_what_is_
     cli("card", "create", "--title", "T", "--board", "ask")
     card_branch(world, "1")
     r = cli("card", "branch", "--id", "1", "--head", "card-1-sujet", "--base", "main")
-    assert r.exit_code == 0 and r.output.strip() == "branch 1 product: main ← card-1-sujet (declared)"
+    assert r.exit_code == 0 and r.output.strip() == "branch 1 product: origin/main ← card-1-sujet (declared)"
     assert "main ← card-1-sujet" in cli("card", "show", "--id", "1").output
     r = cli("card", "branch", "--id", "1", "--head", "fix/later", "--base", "nope")
     first_line, second = r.output.splitlines()
     assert r.exit_code == 0 and first_line == "branch 1 product: nope ← fix/later (declared)"
-    assert second.startswith("  base missing: nope (looked: refs/heads/nope, refs/remotes/origin/nope")
+    assert second.startswith("  base missing: nope (looked: refs/remotes/origin/nope, refs/heads/nope")
     shown = json.loads(cli("card", "branch", "--id", "1", "--head", "card-1-sujet", "--json").output)
     assert (shown["line"]["kind"], shown["source"]["head"], shown["source"]["source"]) == ("branch", "card-1-sujet", "declared")
 

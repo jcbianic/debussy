@@ -443,7 +443,7 @@ class Review(BaseModel, Writes["Reviewed"]):
 
 
 class Branch(BaseModel, Writes["Branched"]):
-    """What a card declares of one repository's diff (ADR 0105): the `head` it is read on, the `base` it is compared with (empty: the
+    """What a card declares of one repository's diff (ADR 0103): the `head` it is read on, the `base` it is compared with (empty: the
     repository's default branch, not declared), and the repository's id (empty: the default one). A name is a branch's exact name."""
 
     head: str
@@ -968,7 +968,7 @@ class CardChange(View):
 
 
 class DiffSource(View):
-    """What the diff of one repository was read on (ADR 0105), one per clone read, in the order of the clones. `head` and `base` are the
+    """What the diff of one repository was read on (ADR 0103), one per clone read, in the order of the clones. `head` and `base` are the
     refs compared when found, else the names asked. `source` is the strongest that gave the head or the base (`declared`, `pull`, `parent` for a base lent by the parent card's declaration, `default`).
     `missing` names the one thing that stops the diff, the clone first, then the base, then the head (empty: nothing); `missing_from` says
     where that ref came from (empty for a clone) and `looked` where it was looked for (a clone: its path). `files`, `added` and
@@ -988,7 +988,7 @@ class DiffSource(View):
     pull: int  # the pull request deposited for the repository: its number (0: none), its address, and its state (empty: GitHub said none)
     pull_url: str
     pull_state: str  # open | merged | closed
-    stale: bool  # the base was declared or read in the pull request and found only on `origin/…`: as fresh as the last fetch
+    stale: bool  # the base was declared or read in the pull request, found on `origin/…`, and the fetch of this read did not work: as fresh as the last one that did
     fetched_at: str  # that last fetch of the clone, a UTC stamp; empty: unknown
     copied: bool  # read on the seat's copy of the repository, shown in `clone` as its `owner/name` (card 226): never `stale`, `fetched_at` says its age
 
