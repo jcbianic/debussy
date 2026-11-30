@@ -58,7 +58,8 @@ class Preset:
 @dataclass(frozen=True)
 class TestStep:
     """One step of the suite `debussy test` runs for the board's cards (ADR 0052, D7): `argv`, its command split like a shell would and run
-    without one, in `cwd` (relative to the repository's root, empty: the root); `heavy`: it goes through the queue."""
+    without one, in `cwd` (relative to the repository's root, empty: the root); `heavy`: it goes through the queue; `report`: the file
+    it writes, relative to `cwd`, the report of named numbers the card's measure keeps (ADR 0072, D5), empty: none."""
 
     __test__ = False  # not a test of pytest's
 
@@ -66,6 +67,7 @@ class TestStep:
     argv: tuple[str, ...]
     cwd: str = ""
     heavy: bool = False
+    report: str = ""
 
 
 @dataclass(frozen=True)

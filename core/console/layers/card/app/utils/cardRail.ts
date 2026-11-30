@@ -86,7 +86,8 @@ const QUALITY_LABELS = { lines: tk("card.quality.lines"), concentration: tk("car
 const QUALITY_REPORTED: Record<string, Record<string, MessageKey>> = {
   coverage: { total: tk("card.quality.reported.total"), lines: tk("card.quality.reported.lines"), branches: tk("card.quality.reported.branches"), patch_covered: tk("card.quality.reported.patchCovered"), patch_total: tk("card.quality.reported.patchTotal") },
   debts: { lists: tk("card.quality.reported.lists"), escapes: tk("card.quality.reported.escapes") },
-  tests: { slow: tk("card.quality.reported.slow") },
+  tests: { total: tk("card.quality.reported.all"), slow: tk("card.quality.reported.slow") },
+  complexity: { total: tk("card.quality.reported.total") },
 };
 // A name that is no French word (a tool, a unit: « pytest », « Python », « p95 ») is not in the catalogue: it is the same in every language.
 const QUALITY_TOOLS: Record<string, Record<string, string>> = { complexity: { python: "Python", console: "console" }, tests: { pytest: "pytest", console: "console", e2e: "e2e" } };

@@ -19,7 +19,7 @@
                      nothing; `--detach` queues one job for the whole suite and prints its id (`debussy run wait --id N`). When every step
                      passed in the session of a card, its tree is measured: one line `measured` in the card's journal, which this prints;
                      a measure that cannot be taken is said on stderr, and the tests still pass (ADR 0070). A step may write a report of
-                     named numbers (`Step.report`, Debussy's own last step does): its file is erased before the steps, its text goes to the
+                     named numbers (`Step.report`: Debussy's own last step does, a board's step that declares `report` too): its file is erased before the steps, its text goes to the
                      measure as it is, and a failing report step is said and fails nothing. Each step is timed (a light one here, a heavy one from its job's start
                      to its end, the wait in line left out) and the durations go to the measure beside the report's numbers.
                      `--fast` runs the fast track, Debussy's own under a minute: pytest without its slow tests (`-m 'not slow'`) nor its
@@ -121,7 +121,7 @@ def steps_for(declared: Sequence[TestStepView], root: Path, fast: bool = False) 
     """The steps to run in the repository at `root`: those the board declares (every one: a board's steps have no fast track), else Debussy's
     own when `root` is a checkout of Debussy (its fast track when `fast`), else None: nothing says what to run."""
     if declared:
-        return [Step(x.id, tuple(x.argv), root / x.cwd, x.heavy) for x in declared]
+        return [Step(x.id, tuple(x.argv), root / x.cwd, x.heavy, root / x.cwd / x.report if x.report else None) for x in declared]
     return default_steps(root, fast) if (root / "core" / "cli" / "debussy_cli").is_dir() else None
 
 

@@ -57,7 +57,14 @@ def test_a_board_declares_its_test_steps_in_order_and_a_board_without_declares_n
 
 def test_a_step_needs_only_an_id_and_a_command_and_is_light_and_at_the_root_by_default():
     (s,) = parse('[[test]]\nid = "unit"\nrun = "make test"\n').tests
-    assert (s.argv, s.cwd, s.heavy) == (("make", "test"), "", False)
+    assert (s.argv, s.cwd, s.heavy, s.report) == (("make", "test"), "", False, "")
+
+
+def test_a_step_names_the_report_it_writes_a_file_of_the_repository_never_above_it():
+    (s,) = parse('[[test]]\nid = "report"\nrun = "node tools/report.mjs"\ncwd = "web"\nreport = "./out/report.json"\n').tests
+    assert (s.cwd, s.report) == ("web", "out/report.json")
+    for path in ("/tmp/report.json", "../report.json"):
+        assert "test[0].report" in refusal(f'[[test]]\nid = "report"\nrun = "make report"\nreport = "{path}"\n')
 
 
 @pytest.mark.parametrize(

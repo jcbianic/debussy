@@ -322,7 +322,8 @@
         "patchTotal": "lignes du patch",
         "lists": "listes",
         "escapes": "échappatoires",
-        "slow": "de plus d'1 s"
+        "slow": "de plus d'1 s",
+        "all": "au total"
       },
       "hot": {
         "touched": "points chauds touchés",

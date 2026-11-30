@@ -115,6 +115,15 @@ test("the quality rows say each reading in words, an absent one « absente », n
   });
 });
 
+test("a repository that counts its tests and its complexity once says each total in words", () => {
+  const r = cardQualityRows([
+    { metric: "tests", card: null, repo: [{ name: "total", value: 10 }, { name: "slow", value: 0 }], files: [] },
+    { metric: "complexity", card: null, repo: [{ name: "total", value: 4 }], files: [] },
+  ], FR_TONGUE);
+  assert.equal(r[0]!.repo, "au total 10 · de plus d'1 s 0");
+  assert.equal(r[1]!.repo, "globale 4");
+});
+
 test("the structure row says what moved with its sign, « inchangée » when nothing did and « absente » without a report", () => {
   const r = cardQualityRows([
     { metric: "structure", card: [{ name: "deps", value: -1 }, { name: "edges", value: 1 }, { name: "interface.card", value: 2 }], repo: null, files: [] },

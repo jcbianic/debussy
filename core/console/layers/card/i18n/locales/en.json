@@ -322,7 +322,8 @@
         "patchTotal": "patch lines",
         "lists": "lists",
         "escapes": "escapes",
-        "slow": "over 1 s"
+        "slow": "over 1 s",
+        "all": "in all"
       },
       "hot": {
         "touched": "hotspots touched",

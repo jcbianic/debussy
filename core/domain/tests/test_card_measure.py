@@ -292,6 +292,13 @@ def test_the_durations_and_the_test_counts_ride_on_the_tests_row_whatever_the_re
     assert rows_of(two)["tests"].card is None
 
 
+def test_a_repository_that_counts_its_tests_and_its_complexity_once_says_each_total(two, repo):
+    two.cards.write("1", Measure(tree_of(repo), report='{"tests.total": 10, "complexity.total": 4, "coverage.lines": 98.4}'))
+    rows = rows_of(two)
+    assert named(rows["tests"].repo) == {"total": 10} and named(rows["complexity"].repo) == {"total": 4}
+    assert named(rows["coverage"].repo) == {"lines": 98.4}
+
+
 def test_the_durations_are_kept_when_the_report_is_unreadable_and_absent_when_none_were_taken(two, repo):
     two.cards.write("1", Measure(tree_of(repo), report="not json", timings={"total": 5}))
     assert named(rows_of(two)["tests"].repo) == {"time.total": 5.0}

@@ -213,6 +213,10 @@ whose grammar is this module's:
     cwd = "core"                        # optional: a folder of the repository, relative to its root and never above it (default: the root)
     heavy = true                        # optional: it goes through the queue, one job per step, where the machine allows (default: false, it
                                         # runs where `debussy test` runs). Without any `[[test]]`, `debussy test` runs its default steps
+    report = "report.json"              # optional: the file this step writes, relative to its `cwd` and never above it: a flat JSON object of
+                                        # `name: number` the card's measure keeps (`coverage.total`, `.lines`, `.branches`, `.patch_covered`,
+                                        # `.patch_total`, `tests.total`, `tests.slow`, `complexity.total`, `debts.lists`, `debts.escapes`; ADR
+                                        # 0072, D5). Such a step is the report's own, after the tests it reads: its failure fails nothing
 
 Every key is known: an unknown one is a mistake, refused. A card goes only through its type's path: it is born at the board's first
 state if that is on its path, at its path's first otherwise, and enters a state from where its type, or else the board (kept to the
@@ -1162,12 +1166,13 @@ class _Reader:
         return found
 
     def test_step(self, x: dict[str, Any], at: str) -> TestStep:
-        self.keys(x, at, {"id", "run", "cwd", "heavy"})
+        self.keys(x, at, {"id", "run", "cwd", "heavy", "report"})
         id = self.word(x.get("id"), f"{at}.id")
         argv = self.argv(x.get("run"), f"{at}.run", "une étape")
         if argv[:2] == ("debussy", "run"):
             raise self.bad(f"{at}.run", "une étape lourde se met en file d'elle-même : heavy = true, pas debussy run")
-        return TestStep(id, argv, self.directory(x.get("cwd", ""), f"{at}.cwd"), self.flag(x, "heavy", at))
+        report = self.directory(x.get("report", ""), f"{at}.report")  # a file is named as a folder is: relative, never above
+        return TestStep(id, argv, self.directory(x.get("cwd", ""), f"{at}.cwd"), self.flag(x, "heavy", at), report)
 
     def argv(self, value: Any, at: str, what: str) -> tuple[str, ...]:
         """A command split like a shell would and run WITHOUT one (a test step's, a server's): required; an operator is refused, and says

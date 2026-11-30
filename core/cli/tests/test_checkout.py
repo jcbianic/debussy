@@ -97,10 +97,16 @@ def debussy_checkout(root):
 
 
 def test_the_steps_of_the_board_come_before_debussys_own_which_come_before_none(tmp_path):
-    declared = [type("S", (), {"id": "a", "argv": ["make"], "cwd": "core", "heavy": True})()]
+    declared = [
+        type("S", (), {"id": "a", "argv": ["make"], "cwd": "core", "heavy": True, "report": ""})(),
+        type("S", (), {"id": "report", "argv": ["make", "report"], "cwd": "core", "heavy": False, "report": "out/report.json"})(),
+    ]
     root = debussy_checkout(tmp_path)
     steps = checkout.steps_for(declared, root)
-    assert steps == [checkout.Step("a", ("make",), root / "core", True)]
+    assert steps == [  # a step's report is a file of its folder: what the measure reads once the step passed
+        checkout.Step("a", ("make",), root / "core", True),
+        checkout.Step("report", ("make", "report"), root / "core", False, root / "core" / "out" / "report.json"),
+    ]
     assert [s.id for s in checkout.steps_for([], root) or []][:2] == ["install", "ruff"]  # Debussy's own, in a checkout of Debussy
     assert checkout.steps_for([], tmp_path / "elsewhere") is None
 

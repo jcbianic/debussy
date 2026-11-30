@@ -39,9 +39,9 @@ type Number = int | float
 # repository's own reading. A name is `<metric>.<figure>`; the figure is what a person reads.
 REPORTED: dict[Metric, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "coverage": (("patch_covered", "patch_total"), ("total", "lines", "branches")),
-    "complexity": ((), ("python", "console")),
+    "complexity": ((), ("total", "python", "console")),  # `total`: a repository that counts it once; the others are Debussy's own
     "debts": ((), ("lists", "escapes")),
-    "tests": ((), ("pytest", "console", "e2e", "slow")),  # the counts, and the tests above a second
+    "tests": ((), ("total", "pytest", "console", "e2e", "slow")),  # the counts (all, or by suite), and the tests above a second
 }
 WINDOW = 50  # the cards that ended in success whose files the hot spots weigh
 STRUCTURE = (
