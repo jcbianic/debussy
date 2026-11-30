@@ -38,6 +38,7 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
         <small v-else-if="source.missing === 'head'">{{ t("card.changes.fix.head") }}</small>
         <small v-else-if="source.missing_from === 'declared'">{{ t("card.changes.fix.base.declared") }}</small>
         <small v-else-if="source.missing_from === 'pull'">{{ t("card.changes.fix.base.pull") }}</small>
+        <small v-else-if="source.missing_from === 'parent'">{{ t("card.changes.fix.base.parent") }}</small>
         <small v-else>{{ t("card.changes.fix.base.default") }}</small>
       </span>
       <button type="button" class="card-repo__reread" data-test="card-repo-reread" @click="emit('reread')">{{ t("card.changes.reread") }}</button>

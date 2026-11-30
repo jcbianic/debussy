@@ -1365,3 +1365,12 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-diff__next { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 0; border-radius: var(--sk-radius); background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; font-size: 12.5px; cursor: pointer; }
 .card-diff__next kbd { padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; background: transparent; color: inherit; font-size: 10.5px; }
 .card-diff__after { color: var(--sk-ink3); font-size: 12px; }
+
+.rail-split { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.rail-split p { margin: 0; }
+.rail-split__parent { display: flex; align-items: center; gap: 4px; }
+.rail-split__count { color: var(--sk-ink2); font-size: 12px; }
+.rail-split__cards { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rail-split__cards li { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; min-width: 0; }
+.rail-split__cards li[aria-current="page"] { font-weight: 600; }
+.rail-split__issue { grid-column: 2; color: var(--sk-ink2); font-size: 12px; }

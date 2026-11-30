@@ -210,15 +210,28 @@ def counts_for(director: str, caller: Caller) -> bool:
     return not (is_director(caller) and caller.ref) or director in (caller.ref, "")
 
 
-def own_card(home: int, card: int) -> None:
+def own_card(home: int, card: int, kin: tuple[int, int] | None = None) -> None:
     """A session whose home is the card `home` writes on that card alone (`home` 0: it belongs to no card, so nothing holds it); any other
-    is refused. Declared, never proven (ADR 0018): it guards against a mistake, not against a session that means to leave its card."""
-    if home and home != card:
-        raise refused(
-            "NOT_YOURS",
-            f"cette session est celle de la carte {home} : elle n'écrit que sur sa carte, pas sur la carte {card} "
-            "(le Directeur, ou le steward du board, peut le faire)",
-        )
+    is refused. A message alone (`kin` given: the parent cards of `home` and of `card`, 0 for none) also passes between a parent card and
+    its sub-cards, either way, never between sisters: those go through their parent card (ADR 0105). Declared, never proven (ADR 0018):
+    it guards against a mistake, not against a session that means to leave its card."""
+    if not home or home == card:
+        return
+    if kin is not None:
+        mine, theirs = kin
+        if theirs == home or mine == card:
+            return
+        if mine and mine == theirs:
+            raise refused(
+                "NOT_YOURS",
+                f"cette session est celle de la carte {home} : elle n'écrit pas à la carte {card}, sa sœur ; "
+                f"son message passe par la carte mère {mine}",
+            )
+    raise refused(
+        "NOT_YOURS",
+        f"cette session est celle de la carte {home} : elle n'écrit que sur sa carte, pas sur la carte {card} "
+        "(le Directeur, ou le steward du board, peut le faire)",
+    )
 
 
 def issue_ref(repository: str, number: int) -> str:
@@ -729,11 +742,13 @@ def briefed(
     mother: CardEntry | None = None,
     provisional: bool = False,
     files: Sequence[str] = (),
+    heads: Mapping[str, tuple[str, str]] | None = None,
 ) -> str:
     """What a card's handler is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `handler`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
     when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
-    with it is its agent's instructions, never here (ADR 0017, A12). `files`: where the files of its brief are, said under it (ADR 0080)."""
+    with it is its agent's instructions, never here (ADR 0017, A12). `heads`: what the parent card declared, repository by repository, that
+    the sub-card is told as data (ADR 0105). `files`: where the files of its brief are, said under it (ADR 0080)."""
     n = c.id
     return "\n".join(
         [
@@ -744,23 +759,26 @@ def briefed(
             *(["Son titre est provisoire : la première ligne de la demande."] if provisional else []),
             with_files(c.brief or "(pas de brief : le titre dit ce qui est demandé)", files),
             *_armed(c),
-            *_mothered(mother),
+            *_mothered(mother, heads or {}),
             "",
             f"Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
         ]
     )
 
 
-def _mothered(m: CardEntry | None) -> list[str]:
-    """The parent card of a sub-card, for its handler: what she is and where to read her (what to do with it is the agent's)."""
+def _mothered(m: CardEntry | None, heads: Mapping[str, tuple[str, str]]) -> list[str]:
+    """The parent card of a sub-card, for its handler: what she is and where to read her, and the branch she declared in each repository
+    (ADR 0105), as data: what to do with it is the agent's."""
     if m is None:
         return []
+    named = [(r, h) for r, (h, _) in heads.items() if h]
     return [
         "",
         f"## Ta carte mère : {m.id} « {m.title} »",
         "Ta carte est une sous-carte, née du découpage de cette carte mère.",
         m.brief or "(pas de brief : le titre dit ce qui est demandé)",
         f"Relis-la : `debussy card show --id {m.id}`.",
+        *(f"Sa branche : `{h}`{f' (dépôt `{r}`)' if r else ''}." for r, h in named),
     ]
 
 

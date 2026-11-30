@@ -955,7 +955,7 @@ class CardChange(View):
 
 class DiffSource(View):
     """What the diff of one repository was read on (ADR 0105), one per clone read, in the order of the clones. `head` and `base` are the
-    refs compared when found, else the names asked. `source` is the strongest that gave the head or the base (`declared`, `pull`, `default`).
+    refs compared when found, else the names asked. `source` is the strongest that gave the head or the base (`declared`, `pull`, `parent` for a base lent by the parent card's declaration, `default`).
     `missing` names the one thing that stops the diff, the clone first, then the base, then the head (empty: nothing); `missing_from` says
     where that ref came from (empty for a clone) and `looked` where it was looked for (a clone: its path). `files`, `added` and
     `removed` are the header's counts."""
@@ -964,9 +964,9 @@ class DiffSource(View):
     clone: str
     head: str
     base: str
-    source: Literal["declared", "pull", "default"]
+    source: Literal["declared", "pull", "parent", "default"]
     missing: Literal["", "clone", "base", "head"]
-    missing_from: Literal["", "declared", "pull", "default"]
+    missing_from: Literal["", "declared", "pull", "parent", "default"]
     looked: list[str]
     files: int
     added: int
