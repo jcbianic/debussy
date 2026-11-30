@@ -14,7 +14,7 @@ const { shortTime } = useFormat();
     <UIcon :name="health.tone === 'ok' ? 'i-lucide-circle-check' : health.tone === 'warn' ? 'i-lucide-triangle-alert' : 'i-lucide-file-warning'" class="icon-m" aria-hidden="true" />
     <div class="board-health__body">
       <p class="board-health__status" :role="health.tone === 'bad' ? 'alert' : undefined">
-        {{ t(`board.settings.health.${health.status}`) }}<template v-if="health.problem"> — {{ health.problem }}</template>
+        {{ t(`board.settings.health.${health.status}`) }}<template v-if="health.problem"> — {{ health.problem }}</template>{{ " " }}
         <span class="board-health__since num">{{ t("board.settings.health.since", { when: shortTime(updated) }) }}</span>
       </p>
       <div v-if="health.draft" class="board-health__draft" data-test="board-health-draft">
