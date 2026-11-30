@@ -719,7 +719,7 @@ class Workflow(View):
     types: list[WorkflowType]
 
     @classmethod
-    def of(cls, board: definition.Definition, text: str) -> Workflow:
+    def of(cls, board: definition.Definition, places: Mapping[str, int]) -> Workflow:
         x = board.cards
         ranks, edges = x.workflow()
         stage_of = {s: c.id for c in board.columns for s in c.states}
@@ -730,8 +730,6 @@ class Workflow(View):
             if a != b:
                 types = gathered.setdefault((a, b), [])
                 types.extend(t for t in e.types if t not in types)
-        lines = definition.state_lines(text)
-        found = lines if len(lines) == len(x.states) else [0] * len(x.states)
         return cls(
             states=[
                 WorkflowState(
@@ -741,7 +739,7 @@ class Workflow(View):
                     start=s.id == x.start,
                     end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
                     rank=ranks[s.id],
-                    line=found[i],
+                    line=places.get(f"states[{i}]", 0),
                     anywhere=s.sources is None,
                     needs=[x.describe(c) for c in s.when],
                     types=[t.id for t in x.types if x.on_path(t, s.id)],
@@ -765,6 +763,7 @@ class Checked(View):
     workflow: Workflow
     migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
     former: list[Former] = []  # where the file still says a former form (ADR 0073): to write anew
+    places: dict[str, int] = {}  # the line (from 1) of each setting the text writes, by its place (`states[2].steward`): `grammar.places`
 
 
 class RoutineState(View):

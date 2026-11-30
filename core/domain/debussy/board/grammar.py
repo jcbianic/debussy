@@ -374,6 +374,101 @@ def named(x: Definition) -> list[tuple[str, str]]:
     return found + [("board.recruits", id) for id in x.recruits or ()]
 
 
+_NAME = r"(?:[A-Za-z0-9_-]+|\"[^\"\n]*\"|'[^'\n]*')"
+_PART = re.compile(r"([A-Za-z0-9_-]+)|\"([^\"\n]*)\"|'([^'\n]*)'")
+_HEAD = re.compile(r"\s*(\[\[?)([^\]\n]*)\]\]?\s*(?:#.*)?$")
+_KEY = re.compile(rf"\s*({_NAME}(?:\s*\.\s*{_NAME})*)\s*=")
+_INLINE = re.compile(rf"\s*({_NAME})\s*=")
+
+
+def places(text: str) -> dict[str, int]:
+    """Where a board's file writes each setting: its place, in the vocabulary of the grammar's errors (`board.name`, `states[2]` for the
+    header of the third state, `states[2].sort.by`, `types[0].artifacts[1]`, `routines[0].when`), to its line (from 1). A table is placed
+    at its header, a key at its own line (the first of a value over several lines), the keys of a table written in a line at the line
+    of that table's key (`sort = { by = "age" }`). One pass over the text, a small lexer for strings and brackets (a header in a `brief`
+    is none), no `tomllib`: it runs at each `check`. A text that does not read gives the places found, never an error."""
+    lines = text.split("\n")
+    found: dict[str, int] = {}
+    counts: dict[str, int] = {}
+    table, i = "", 0
+    while i < len(lines):
+        line = lines[i].rstrip("\r")
+        if head := _HEAD.match(line):
+            array, parts = head[1] == "[[", _names(head[2])
+            if not parts:
+                i += 1
+                continue
+            table = ""
+            for n, part in enumerate(parts):
+                base = f"{table}.{part}" if table else part
+                if n == len(parts) - 1 and array:
+                    counts[base] = counts.get(base, -1) + 1
+                if base in counts:
+                    base = f"{base}[{counts[base]}]"
+                table = base
+                found.setdefault(table, i + 1)
+            i += 1
+        elif key := _KEY.match(line):
+            end, inner = _statement(lines, i, key.end())
+            path = table
+            for part in _names(key[1]):
+                path = f"{path}.{part}" if path else part
+                found.setdefault(path, i + 1)
+            for name in inner:
+                found.setdefault(f"{path}.{name}", i + 1)
+            i = end + 1
+        else:
+            i += 1
+    return found
+
+
+def _names(dotted: str) -> list[str]:
+    return [a or b or c for a, b, c in _PART.findall(dotted)]
+
+
+def _statement(lines: list[str], start: int, col: int) -> tuple[int, list[str]]:
+    """The last line of the value that begins at `col` of line `start` (over several lines when a string or a bracket stays open), and the
+    keys of the table in a line it opens with (`{ a = 1, b = 2 }`; those of the tables inside it are not read)."""
+    stack: list[str] = []
+    inner: list[str] = []
+    mark, expect = "", False
+    for n in range(start, len(lines)):
+        line, i = lines[n].rstrip("\r"), col if n == start else 0
+        while i < len(line):
+            c = line[i]
+            if expect and not mark and not c.isspace():
+                expect = False
+                if m := _INLINE.match(line, i):
+                    inner.append(_names(m[1])[0])
+                    i = m.end()
+                    continue
+            if mark:
+                if c == "\\" and mark[0] == '"':
+                    i += 1
+                elif line.startswith(mark, i):
+                    i += len(mark) - 1
+                    mark = ""
+            elif c == "#":
+                break
+            elif c in "\"'":
+                mark = c * 3 if line.startswith(c * 3, i) else c
+                i += len(mark) - 1
+            elif c in "[{":
+                stack.append(c)
+                expect = c == "{" and len(stack) == 1
+            elif c in "]}":
+                if stack:
+                    stack.pop()
+            elif c == "," and stack == ["{"]:
+                expect = True
+            i += 1
+        if len(mark) < 3:
+            mark = ""
+        if not mark and not stack:
+            return n, inner
+    return len(lines) - 1, inner
+
+
 def held(x: Definition, agents: Collection[str]) -> None:
     """The agents the posts and the team of `x` take, each declared by the instance (`agents`, their ids); the first that is not, refused
     with where it is. What `parse` checks of a definition it read, for one read already."""

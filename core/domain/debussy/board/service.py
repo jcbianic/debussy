@@ -255,13 +255,15 @@ class Boards:
     def check(self, text: str) -> Checked:
         """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.declared())
+        found = grammar.places(text)
         return Checked(
             name=x.name,
             start=x.cards.start,
             states=[s.id for s in x.cards.states],
-            workflow=Workflow.of(x, text),
+            workflow=Workflow.of(x, found),
             migration=x.migration,
             former=list(x.former),
+            places=found,
         )
 
     # ------------------------------------------------------------------------------------------------------------------ the library

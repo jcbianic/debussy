@@ -5,7 +5,6 @@ its test steps and its repositories. `changed` says what a new definition did to
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
@@ -13,11 +12,6 @@ from debussy.board import poste
 from debussy.board.model import DEFAULT_ICON, STEWARD_POST
 from debussy.cycle import Activity, Column, Cycle, Post, Targets, Watch
 from debussy.kernel.views import Former
-
-
-def state_lines(text: str) -> list[int]:
-    """The line (from 1) of each `[[states]]` header of a definition's text, in order: where an editor puts its cursor for a state."""
-    return [text.count("\n", 0, m.start()) + 1 for m in re.finditer(r"^[ \t]*\[\[states\]\]", text, re.M)]
 
 
 @dataclass(frozen=True)

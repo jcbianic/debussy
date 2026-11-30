@@ -1781,9 +1781,10 @@ def test_a_board_without_columns_is_flat_a_stage_per_state_and_an_edge_per_from(
     assert [(e.source, e.target, e.types, e.back) for e in w.stage_edges] == [(e.source, e.target, e.types, e.back) for e in w.edges]
 
 
-def test_the_lines_of_states_are_not_claimed_when_the_text_has_a_header_that_is_not_one(world):
+def test_the_lines_of_states_skip_a_header_that_is_in_a_text(world):
     text = '[board]\nname = "I"\ndescription = """\n[[states]]\n"""\n[[states]]\nid = "a"\n'
-    assert [s.line for s in world.boards.check(text).workflow.states] == [0]
+    assert [s.line for s in world.boards.check(text).workflow.states] == [6]
+    assert world.boards.check(text).places["states[0]"] == 6
 
 
 def test_a_board_whose_columns_hold_one_state_each_is_flat_whatever_their_names(world):
