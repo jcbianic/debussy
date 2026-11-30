@@ -1629,6 +1629,16 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   await page.goto(`${BASE}/instance/boards`);
 });
 
+test("the link of a setting on the view leads to its line in the file: the file's mode, the editor focused on `name =`", EACH, async () => {
+  await page.goto(`${BASE}/instance/boards/${SELF}`);
+  await hydrated();
+  await page.locator("[data-key='board.name'] [data-test=board-setting-reveal]").click();
+  await page.waitForURL("**/instance/boards/**vue=fichier");
+  await page.locator("[data-test=board-editor]").waitFor();
+  await page.waitForFunction(() => { const box = document.querySelector("[data-test=board-editor]"); return document.activeElement === box && box.value.slice(box.selectionStart, box.selectionEnd).startsWith("name ="); });
+  await page.goto(`${BASE}/instance/boards`);
+});
+
 test("asking for a board starts its Board Steward in the instance's repository, and the board is pending", EACH, async () => {
   await page.fill("[data-test=board-search]", "");
   await page.click("[data-test=new-board]");
