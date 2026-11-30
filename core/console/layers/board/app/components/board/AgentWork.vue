@@ -4,7 +4,7 @@
 // mark « par délégation », « à vous » when a conversation waits for the Director, since when, and its last sentence (two lines, cut by CSS). A click on the line leads to
 // its session, the card's number to the card. With none, it says so and offers the conversation; « N autres ailleurs » leads to the agent's page.
 // `work` is what the brick says, null while it is not read. Presenter: it emits that the Director wants to write.
-import type { BoardAgentWork, BoardPresence, BoardRecruit } from "../../utils/boards";
+import type { BoardAgentWork, BoardPresence, BoardRecruit } from "../../utils/boardTeam";
 
 const props = defineProps<{ recruit: BoardRecruit; presence?: BoardPresence; work: BoardAgentWork | null; board: string; now: number; cardTo: (card: { board: string; id: number }) => string; sessionTo: (session: string) => string }>();
 defineEmits<{ talk: [] }>();

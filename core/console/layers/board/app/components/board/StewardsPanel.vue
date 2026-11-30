@@ -6,7 +6,7 @@
 // message being typed stays. Its menu ⋯ is in the header (relieve, suspend or resume, ask for a change of rule), each act confirmed over the panel. A routine opens it with no entry: BoardRoutines reduced to it,
 // with its actions, then the brief of its card. Presenter: the page reads and acts; the brick decides who is in charge, which card is next, when.
 import type { BoardKeeper, BoardRelief, BoardStewardState, BoardStewardsView } from "../../utils/boardStewards";
-import type { BoardRoutine } from "../../utils/boards";
+import type { BoardRoutine } from "../../utils/boardRoutines";
 
 const props = defineProps<{
   board: { id: string; name: string }; entry: BoardStewardState | undefined; routine: BoardRoutine | undefined; stateLabel: string; states: { id: string; label: string }[];

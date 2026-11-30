@@ -3,7 +3,8 @@
 // when no agent plays it), its state in the two words the board always uses (au travail, silencieux: none while the board cannot say), how many of its
 // conversations are open and how many are for the Director (icon and figure, each left out at 0; the words are in the tooltip), or that the first message will make it born. Its post's name, « Board Steward », is in the tooltip. A click asks to open the
 // conversation with it (the page opens its panel). Compact or narrow, CSS keeps its face and the « à vous » figure as a badge on it. A presenter.
-import type { BoardPresence, BoardSteward, BoardView } from "../../utils/boards";
+import type { BoardPresence, BoardSteward } from "../../utils/boardTeam";
+import type { BoardView } from "../../utils/boards";
 
 import type { Persona } from "~/utils/persona";
 

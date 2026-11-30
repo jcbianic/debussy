@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardStays } from "../../utils/boards.ts";
+import type { BoardStays } from "../../utils/boardStats.ts";
 import Stays from "./Stays.vue";
 
 const full = { net_median_s: 4800, net_p90_s: 9000, net_median_before_s: 11100, raw_median_s: 8000, wait_share: 0.4 };

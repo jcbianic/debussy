@@ -5,7 +5,7 @@
 // opens (from a minute of memory; anew on « Relire »); an issue already armed shows its card and cannot be chosen. On the right, the issue chosen, seen before it is
 // armed: what it says, its text, its link, and the one button that arms it. Presenter: the page holds the form (v-model:form), reads and
 // sends (useBoard).
-import type { BoardArmable, BoardArming, BoardIssueGroup } from "../../utils/boards";
+import type { BoardArmable, BoardArming, BoardIssueGroup } from "../../utils/boardArming";
 
 const props = defineProps<{ board: string; groups: BoardIssueGroup[]; armable: BoardArmable | null; reading: boolean; readFailure: string; busy: boolean; error: string }>();
 const open = defineModel<boolean>("open", { required: true });

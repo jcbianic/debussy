@@ -1,0 +1,12 @@
+// The shapes the Board brick's rules are tested with: a board « Flux » of two states in one column, with its steward.
+import type { BoardState, BoardView } from "../app/utils/boards.ts";
+
+/** A state of a board: its id, the states a card comes to it from, its label. */
+export const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, steward: null, demandable: [] });
+
+/** A board of its own, with a steward: « À faire » where a card starts, then « doing ». */
+export const BOARD: BoardView = {
+  id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
+  states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"], drain: false }],
+  types: [], issues: [], steward: { function: "board-steward", agent: "board-steward", agent_name: "board-steward" }, activity: { first: "awaits", late: 0 }, routines: [], recipes: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem: "", bounded: false, file: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+};

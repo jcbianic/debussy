@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardConversation } from "../../utils/boards.ts";
+import type { BoardConversation } from "../../utils/boardTeam.ts";
 import Talks from "./Talks.vue";
 
 const talk = (name: string, o: Record<string, unknown> = {}, session: Record<string, unknown> | null = {}) =>

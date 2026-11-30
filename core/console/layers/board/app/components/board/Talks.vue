@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The conversations with a board's steward, one row each (the list folds into its head's button « Conversations (n) »: the rows only, « Nouvelle », the counters and « Archivées » stay), newest first, in the left column of the steward's panel: its title (its
 // session's, written by the steward), its name in small, its status and the messages that wait, a mark when it is full, its cost; the two counters of the board (open, for the Director: icon and figure) in its head between the button that begins one and the archived ones, asked for; a live one is closed from its row by two icon buttons, « C'est fait » or « Abandonnée » (off while it works), an archived one tagged by its outcome as an icon. Presenter: Steward.vue draws it and its page reads.
-import type { BoardConversation } from "../../utils/boards";
+import type { BoardConversation } from "../../utils/boardTeam";
 
 const props = defineProps<{ conversations: BoardConversation[]; selected: string; fresh: boolean; tally: { open: number; yours: number } }>();
 const archived = defineModel<boolean>("archived", { required: true });

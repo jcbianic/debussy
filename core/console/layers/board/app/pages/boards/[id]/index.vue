@@ -14,7 +14,8 @@
 // which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present. In the browser it is drawn at once, before its reads answer: its name and its mark from the sidebar's list, then
 // what each read brings as it comes (the server waits for them all, so the first page arrives whole).
-import { BOARD_COMMANDS, type BoardTab } from "../../../utils/boards";
+import { BOARD_COMMANDS } from "../../../utils/boards";
+import type { BoardTab } from "../../../utils/boardAddress";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });

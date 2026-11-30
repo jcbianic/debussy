@@ -3,7 +3,7 @@
 // opens, unless a conversation waits for the Director) and « Conversation » (`SessionTalkPane`, the conversation with it as the agent's page draws it, with the same
 // props and models). `tab` is the page's; the panel says which the Director chooses. The drawer's own `title` is its accessible name. Presenter: the page reads.
 import type { Persona } from "~/utils/persona";
-import type { BoardAgentWork as WorkRead, BoardPresence, BoardRecruit } from "../../utils/boards";
+import type { BoardAgentWork as WorkRead, BoardPresence, BoardRecruit } from "../../utils/boardTeam";
 
 defineProps<{
   recruit: BoardRecruit | undefined; presence?: BoardPresence; work: WorkRead | null; board: string; cardTo: (card: { board: string; id: number }) => string; sessionTo: (session: string) => string;

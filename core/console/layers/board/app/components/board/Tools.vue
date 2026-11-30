@@ -2,7 +2,9 @@
 // A board's tools, the header's second level: on the left the state of the board (its capacity, its presets), on the right the tools of the view
 // (the agent whose cards are shown, a chip with its cross; the search among its cards, folding them, the choice between the cards and the journal). A board whose definition does not read has no
 // state and no search, only its views. Presenter: it emits what is asked; the page does it.
-import type { BoardPreset, BoardRecruit, BoardTab, BoardTurns } from "../../utils/boards";
+import type { BoardPreset, BoardTurns } from "../../utils/boards";
+import type { BoardRecruit } from "../../utils/boardTeam";
+import type { BoardTab } from "../../utils/boardAddress";
 
 defineProps<{
   turns: BoardTurns; awaiting: number[]; presets: BoardPreset[]; preset: string; modified: boolean; busy: boolean;

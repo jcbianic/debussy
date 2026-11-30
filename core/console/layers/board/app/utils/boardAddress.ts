@@ -1,0 +1,58 @@
+// What a board's address says, without Vue or Nuxt: its view, what is searched among its cards and the agent they are narrowed to.
+// Tested by `pnpm test`.
+import type { Tongue } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import { boardPath } from "./boards.ts";
+
+/** The views of a board's page, chosen in its header: its cards in their columns, or its own journal. It lives in the URL (`?view=journal`). */
+export type BoardTab = "cards" | "journal";
+type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
+
+export const BOARD_TABS: readonly { id: BoardTab; label: MessageKey; hint: MessageKey }[] = [
+  { id: "cards", label: tk("board.tabs.cards"), hint: tk("board.tabs.cardsHint") },
+  { id: "journal", label: tk("board.tabs.journal"), hint: tk("board.tabs.journalHint") },
+];
+/** The views as the header's switch draws them, in the reader's language. */
+export const boardTabs = ({ label }: Tongue): { id: BoardTab; label: string; hint: string }[] => BOARD_TABS.map((t) => ({ id: t.id, label: label(t.label), hint: label(t.hint) }));
+
+/** What the URL asks the page to show; an odd value is its cards. */
+export function boardTab(query: RouteQuery): BoardTab {
+  const v = Array.isArray(query.view) ? query.view[0] : query.view;
+  return v === "journal" ? "journal" : "cards";
+}
+
+/** What goes into the URL: nothing for its cards, so that a board has a plain address. */
+export const boardTabQuery = (tab: BoardTab): Record<string, string> => (tab === "journal" ? { view: "journal" } : {});
+
+/** The text searched among the board's cards, as the URL asks for it (`?q=`); none when it is absent. */
+export function boardSearch(query: RouteQuery): string {
+  const v = Array.isArray(query.q) ? query.q[0] : query.q;
+  return v ?? "";
+}
+
+/** What goes into the URL for a search: nothing when it is empty. */
+export const boardSearchQuery = (text: string): Record<string, string> => (text.trim() ? { q: text } : {});
+
+/** The agent whose cards are shown, as the URL asks for it (`?agent=`); none when it is absent. */
+export function boardAgent(query: RouteQuery): string {
+  const v = Array.isArray(query.agent) ? query.agent[0] : query.agent;
+  return v ?? "";
+}
+
+/** What goes into the URL for that agent: nothing when there is none. */
+export const boardAgentQuery = (agent: string): Record<string, string> => (agent ? { agent } : {});
+
+/** The page of an end state's cards, with the board's search and agent (`?state=&q=&agent=`): the empty ones are left out, the search trimmed. */
+export const boardStatePath = (board: string, state: string, search = "", agent = ""): string => {
+  const q = new URLSearchParams({ state, ...(search.trim() ? { q: search.trim() } : {}), ...(agent ? { agent } : {}) });
+  return `${boardPath(board)}/cards?${q}`;
+};
+
+/** The board's own page under a search and an agent: the `?q=&agent=` they make (empty when there is none), to append to its path. */
+export const boardFilterQuery = (search = "", agent = ""): string => {
+  const q = new URLSearchParams({ ...boardSearchQuery(search.trim()), ...boardAgentQuery(agent) }).toString();
+  return q ? `?${q}` : "";
+};
+
+/** The filter after a click on an agent's number: that agent's, or none when it already was (a second click), or the other's, which replaces it. */
+export const boardAgentFilter = (current: string, clicked: string): string => (current === clicked ? "" : clicked);

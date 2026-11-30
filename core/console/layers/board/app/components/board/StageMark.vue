@@ -5,7 +5,7 @@
 // the state; an agent that is no recruit keeps its name (never its id). A state without a steward renders nothing (card 91): nobody is told of the cards that enter it,
 // and the Veille of the rail says which states are watched. Presenter: it emits the key asked for.
 import type { BoardStewardState } from "../../utils/boardStewards";
-import type { BoardPresence } from "../../utils/boards";
+import type { BoardPresence } from "../../utils/boardTeam";
 
 const props = defineProps<{ state: { id: string; label: string }; steward: BoardStewardState | undefined; face?: { id: string; name: string; has_face: boolean }; presence?: BoardPresence }>();
 const { t } = useI18n();

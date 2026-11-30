@@ -3,7 +3,8 @@
 // what its page does not say (how late a card waits for the Director; who watches its cards, the guard included, is the Veille's, a fold of the page's rail), and, on its definition's page,
 // the posts held, in a fold called « Postes » that starts folded: each holder with the posts it holds, as the brick labels them (its page's rail has the whole team in the header's popover).
 // A post is filled from this page, never from the team's list. Its steward is the rail's head (StewardRail). Presenter.
-import type { BoardDetail, BoardRecruit } from "../../utils/boards";
+import type { BoardDetail } from "../../utils/boards";
+import type { BoardRecruit } from "../../utils/boardTeam";
 const { shortTime } = useFormat();
 const { t } = useI18n();
 

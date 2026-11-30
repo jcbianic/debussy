@@ -4,7 +4,12 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardStewards } from "../utils/boardStewards";
-import type {BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard, BoardAwaiting, BoardAgentWork} from "../utils/boards";
+import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardAgentWork } from "../utils/boardTeam";
+import type { BoardArmable, BoardArming, BoardGroupForm } from "../utils/boardArming";
+import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardStats } from "../utils/boardStats";
+import type { BoardRoutine } from "../utils/boardRoutines";
+import type { BoardAwaiting } from "../utils/boardWaiting";
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)

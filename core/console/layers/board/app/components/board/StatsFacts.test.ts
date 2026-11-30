@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardStats } from "../../utils/boards.ts";
+import type { BoardStats } from "../../utils/boardStats.ts";
 import StatsFacts from "./StatsFacts.vue";
 
 const stats: BoardStats = {

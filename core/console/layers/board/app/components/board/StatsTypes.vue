@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // « Par type » of a board's stats (ADR 0078): a block per type, its median cost and lead stacked, each beside its target, a median over it marked (a table would
 // cut at the rail's width). Drawn alike in the rail's fold and on the stats page; nothing when no type has a target. Presenter.
-import type { BoardStats } from "../../utils/boards";
+import type { BoardStats } from "../../utils/boardStats";
 
 const props = defineProps<{ types: BoardStats["by_type"] }>();
 const { t } = useI18n();

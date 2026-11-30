@@ -2,7 +2,7 @@
 // The board's issue groups, set in advance on this machine (kept by the ledger, never by its file): a table of them, each with its filters,
 // and under it the form that adds one, or changes one its « Modifier » fills. A card is armed from their issues on the board's page.
 // Presenter: the page holds the form (v-model:form) and acts.
-import type { BoardGroupForm, BoardIssueGroup, BoardRepository } from "../../utils/boards";
+import type { BoardGroupForm, BoardIssueGroup, BoardRepository } from "../../utils/boardArming";
 
 const props = defineProps<{ groups: BoardIssueGroup[]; repositories: BoardRepository[]; busy: boolean; failure: string }>();
 const { t } = useI18n();

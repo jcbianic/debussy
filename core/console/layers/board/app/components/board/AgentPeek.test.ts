@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardRecruit, BoardAgentWork } from "../../utils/boards.ts";
+import type { BoardRecruit, BoardAgentWork } from "../../utils/boardTeam.ts";
 import AgentPeek from "./AgentPeek.vue";
 
 const recruit = (o: Partial<BoardRecruit> = {}) =>

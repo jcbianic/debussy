@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardConversation, BoardDetail, BoardSteward } from "../../utils/boards.ts";
+import type { BoardConversation, BoardSteward } from "../../utils/boardTeam.ts";
+import type { BoardDetail } from "../../utils/boards.ts";
 import StewardRail from "./StewardRail.vue";
 
 const NOW = Date.parse("2026-01-01T12:00:00Z");

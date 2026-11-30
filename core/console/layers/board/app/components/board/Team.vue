@@ -6,7 +6,7 @@
 // « Renvoyer du board » is confirmed, greyed with its reason for a holder; a click on the line opens the conversation. Then « Recruter » (an agent
 // that holds no post of the board: one click recruits). After an edit, one line says where it was written (`written`), and `warned` that a first
 // recruitment bounded the team. Presenter: it emits whom to talk to, and what the recruiting asks.
-import type { BoardPresence, BoardRecruit, BoardRecruitable } from "../../utils/boards";
+import type { BoardPresence, BoardRecruit, BoardRecruitable } from "../../utils/boardTeam";
 
 const props = defineProps<{
   recruits: BoardRecruit[]; head?: string; atWork: readonly string[] | null; agent?: string;
