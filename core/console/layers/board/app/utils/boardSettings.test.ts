@@ -59,7 +59,7 @@ test("the family of a place is read in one function, whatever the form of the pl
   assert.equal(of("states[2]"), "states");
   assert.equal(of("states[2].sort.by"), "states");
   assert.equal(of("types[0].artifacts[1]"), "types");
-  assert.equal(of("types[0].orchestrator"), "types");
+  assert.equal(of("types[0].legacy"), "types");
   assert.equal(of("routines[0].when"), "routines");
   assert.equal(of("presets[1].states.build"), "presets");
   assert.equal(of("targets.stay.landing"), "targets");
@@ -88,7 +88,7 @@ test("a table with a place is set, with its entries counted from the places; the
 });
 
 test("a migration, a former form, an absent clone or a held routine is a warning on its family", () => {
-  const former = [{ place: "types[0].orchestrator", now: "handler" }];
+  const former = [{ place: "types[0].legacy", now: "handler" }];
   const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { migration: "[[repositories]]", former }), { "types[0]": 3, "repositories[0]": 9 }, [], [{ held: "paused" }] as never);
   assert.equal(fam(list, "types").status, "warn");
   assert.deepEqual(fam(list, "types").alerts.map((a) => a.kind), ["former"]);

@@ -55,7 +55,7 @@ test("the banner counts the families set and those by default", async () => {
 });
 
 test("a former form leads to the section of its family", async () => {
-  const former = [{ place: "types[0].orchestrator", now: "handler" }, { place: "elsewhere", now: "" }];
+  const former = [{ place: "types[0].legacy", now: "handler" }, { place: "elsewhere", now: "" }];
   const { find, findAll, emitted } = await mount(SettingsHealth, props({ health: health({ tone: "warn", former }) }));
   assert.equal(findAll("[data-test=board-health-former] a").length, 1);
   (find("[data-test=board-health-former] a") as HTMLElement).click();
