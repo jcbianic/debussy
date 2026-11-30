@@ -1,13 +1,14 @@
 """start: `debussy start`, one command for everything, and `debussy stop`, its Ctrl-C from another terminal.
 
-    debussy start [--dev] [--build] [--no-console] [--init-only] [--gateway-port P] [--console-port P]
+    debussy start [--dev] [--build] [--no-console] [--init-only] [--gateway-port P] [--console-port P] [--listen ADDRESS]
     debussy stop
 
 `start` creates the ledger and applies its missing migrations, installs and builds the console when needed, starts the gateway
 and the console, waits until both answer, runs until Ctrl-C (or `debussy stop`), then stops them; if one dies, it stops the other
 and exits 1. It shows the brand first (a terminal only), makes sure of what it needs (`preflight.ensure`: Claude Code reachable from the
 shell, the Director's login set, asked for on a terminal; else it refuses, 1), makes the Director's key the gateway asks for (ADR 0027) before
-starting it, and ends on a block: the version, the instance, the login and the one address to open, the console's. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
+starting it, refuses to serve the console where it must not (`stack.listen_refusal`: `--listen`, DEBUSSY_LISTEN_ADDRESS or `[listen]`
+off loopback, ADR 0107; 1, before anything is launched), and ends on a block: the version, the instance, the login and the one address to open, the console's. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
 terminal only, and never in Debussy's checkout; in a folder that holds files, the answer it assumes is no. It says first which
 Debussy runs, for which instance. --init-only stops after the ledger. A restart asked from the console or by the instance's session (`debussy
 instance restart`, `debussy.instance`) stops the gateway and the console, reads the instance's definition again (a definition that
@@ -35,6 +36,7 @@ import typer
 from debussy.agent import remember_commands
 from debussy.build import LedgerState, init_ledger
 from debussy.instance import entries, inside_checkout
+from debussy.kernel.director import Login
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
@@ -59,15 +61,24 @@ def start(
     console_port: Annotated[
         int | None, typer.Option(help="The console's port (default: DEBUSSY_CONSOLE_PORT, the instance's [ports] console, 3150).")
     ] = None,
+    listen: Annotated[
+        str | None,
+        typer.Option(
+            help="The address the console listens on, a private IP address of this machine "
+            "(default: DEBUSSY_LISTEN_ADDRESS, the instance's [listen] address, 127.0.0.1). The gateway always listens on 127.0.0.1."
+        ),
+    ] = None,
 ) -> None:
     """Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C or `debussy stop`."""
     brand.banner()
     settings = wiring.settings()
     if settings.instance is None:
         settings = _an_instance(settings)
-    preflight.ensure(settings)
     # an option beats the environment and the file, now and at each restart
-    s = _site(settings, gateway_port, console_port)
+    s = _site(settings, gateway_port, console_port, listen)
+    _listen_ok(s, dev, settings.directors.logins(), counted=False)
+    preflight.ensure(settings)
+    _listen_ok(s, dev, settings.directors.logins())
     if (pid := stack.running(s)) is not None:
         typer.echo(f"START: debussy is already up (pid {pid}); `debussy stop` stops it", err=True)
         raise typer.Exit(1)
@@ -83,7 +94,7 @@ def start(
     if (
         ledger.rekeying and (rekeyed := _rekeyed(settings, s, verbose)) is not settings
     ):  # `debussy.toml` now cites the emitted ids: its definition is read again
-        settings, s = rekeyed, _site(rekeyed, gateway_port, console_port)
+        settings, s = rekeyed, _site(rekeyed, gateway_port, console_port, listen)
     if init_only:
         return
     # `debussy stop` (SIGTERM, and systemd) and a closed terminal (SIGHUP) stop it as Ctrl-C does: the services, in their own sessions,
@@ -97,8 +108,7 @@ def start(
                 Cycle(s.runtime).advance("switching")
                 stack.switch_console(s)
                 wiring.reexec()
-            settings = _again(settings, s, verbose)
-            s = _site(settings, gateway_port, console_port)
+            settings, s = _restarted(_again(settings, s, verbose), settings, s, (gateway_port, console_port, listen), dev)
             typer.echo(_ports_line(s))
             rebuild = False
     finally:
@@ -106,9 +116,11 @@ def start(
             signal.signal(n, h)
 
 
-def _site(settings: Settings, gateway: int | None, console: int | None) -> stack.Site:
-    """Where Debussy runs: `stack.Site.of`, the ports an option fixed (not None) over it, and the two ports known to differ."""
+def _site(settings: Settings, gateway: int | None, console: int | None, listen: str | None = None) -> stack.Site:
+    """Where Debussy runs: `stack.Site.of`, the ports and the address an option fixed (not None) over it, and the two ports known to differ."""
     s = stack.Site.of(settings)
+    if listen is not None:
+        s = replace(s, listen=stack.option_listen(listen), listen_from="option")
     if gateway is not None:
         s = replace(s, gateway_port=stack.option_port("--gateway-port", gateway), gateway_from="option")
     if console is not None:
@@ -117,8 +129,33 @@ def _site(settings: Settings, gateway: int | None, console: int | None) -> stack
 
 
 def _ports_line(s: stack.Site) -> str:
-    """The line `debussy start` says first and after each restart: each port and where it came from."""
-    return f"ports: gateway :{s.gateway_port} ({s.gateway_from}), console :{s.console_port} ({s.console_from})"
+    """The line `debussy start` says first and after each restart: each port and where it came from; off loopback, the address the
+    console listens on, on a line of its own."""
+    ports = f"ports: gateway :{s.gateway_port} ({s.gateway_from}), console :{s.console_port} ({s.console_from})"
+    return ports + (
+        f"\nlisten {s.listen} ({s.listen_from}): the console is on the local network; the gateway stays on 127.0.0.1" if s.exposed else ""
+    )
+
+
+def _listen_ok(s: stack.Site, dev: bool, logins: list[Login], *, counted: bool = True) -> None:
+    """Refuse (1) to start where the console must not listen (`stack.listen_refusal`), before anything is launched; `counted`: the
+    logins' count is known (the first one may still be asked for, so the address alone is judged first)."""
+    if why := stack.listen_refusal(s, dev=dev, logins=sum(x.state == "active" for x in logins) if counted else None):
+        typer.echo(f"START: {why}", err=True)
+        raise typer.Exit(1)
+
+
+def _restarted(
+    again: Settings, settings: Settings, s: stack.Site, fixed: tuple[int | None, int | None, str | None], dev: bool
+) -> tuple[Settings, stack.Site]:
+    """For a restart: the definition read again and the site it gives (the options of the launch over it); one that asks the console to
+    listen where it must not (`stack.listen_refusal`) is said, and the former one kept."""
+    site = _site(again, *fixed)
+    if why := stack.listen_refusal(site, dev=dev, logins=sum(x.state == "active" for x in again.directors.logins())):
+        typer.echo(f"RESTART: {why}; restarting with the former definition", err=True)
+        Cycle(s.runtime).fail(why)
+        return settings, s
+    return again, site
 
 
 def _update(s: stack.Site, st: stack.Stack, cycle: Cycle, settings: Settings, *, console: bool) -> bool:
@@ -265,8 +302,8 @@ def _an_instance(settings: Settings) -> Settings:
 
 def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, rebuild: bool, console: bool) -> str:
     """Run the gateway and the console until Ctrl-C (""), a restart asked ("restart") or an update asked ("update"); a service that
-    dies stops everything (1). `settings`: the Director's credentials are its own; the key is made before the gateway reads it."""
-    settings.director.key()
+    dies stops everything (1). `settings`: the Directors' key and logins are its own; the key is made before the gateway reads it."""
+    settings.directors.key()
     remember_commands(s.runtime, commands())  # the gateway checks the commands an agent cites against these: it never imports the CLI
     try:
         if console:

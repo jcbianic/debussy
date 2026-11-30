@@ -3,6 +3,7 @@
 import { test, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import http from "node:http";
 import zlib from "node:zlib";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -84,8 +85,8 @@ before(async () => {
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream, PYTHONPATH: [join(here, "probe"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
-  // `debussy start` refuses without the Director's login (typed on a terminal): here, the same credentials set through the domain
-  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().director.set_login('jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
+  // `debussy start` refuses without the Director's login (typed on a terminal): here, the same login set through the domain
+  const login = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.found('jc', 'jc', 'un mot de passe')"], { cwd: core, env, encoding: "utf8" });
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
@@ -172,7 +173,7 @@ test("the console opens to the Director's login: its door gives the browser a se
   await page.locator("[data-test=director-door]").waitFor();
   assert.equal(await page.locator("#rail").count(), 0);   // outside the shell: its header and sidebar would read the gateway
   await hydrated();
-  await page.fill("[data-test=director-name]", "jc");
+  await page.fill("[data-test=director-login]", "jc");
   await page.fill("[data-test=director-password]", "un mot de passe");
   await page.click("[data-test=director-give]");
   await page.waitForURL((u) => u.pathname === "/observability/sessions");
@@ -196,27 +197,61 @@ test("the door asks the Director's login, and the key no more", EACH, async () =
   await page.goto(`${BASE}/observability/sessions`);
   await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions$/);
   await hydrated();
-  await page.locator("[data-test=director-name]").waitFor();
+  await page.locator("[data-test=director-login]").waitFor();
   assert.equal(await page.locator("[data-test=director-key-input]").count(), 0);
   const posts = [];
   const onRequest = (r) => r.method() === "POST" && r.url().endsWith("/api/director") && posts.push(r.url());
   page.on("request", onRequest);
-  await page.fill("[data-test=director-name]", "jc");
+  await page.fill("[data-test=director-login]", "jc");
   await page.click("[data-test=director-give]");   // the password is empty: nothing is sent, the focus goes to it
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
   assert.equal(posts.length, 0);
   await page.fill("[data-test=director-password]", "pas le bon");
   await page.click("[data-test=director-give]");
-  await page.locator("[role=alert]", { hasText: "identifiant ou mot de passe incorrect" }).waitFor();   // after a pause
+  await page.locator("[role=alert]", { hasText: "login ou mot de passe incorrect" }).waitFor();   // after a pause
   page.off("request", onRequest);
   assert.equal(posts.length, 1);
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-test")), "director-password");
-  assert.equal(await page.inputValue("[data-test=director-name]"), "jc");
+  assert.equal(await page.inputValue("[data-test=director-login]"), "jc");
   await page.fill("[data-test=director-password]", "un mot de passe");
   await page.click("[data-test=director-give]");
   await page.waitForURL(/\/observability\/sessions$/);
   await page.getByText("Aucune session.").waitFor();
   errors.splice(before).forEach((e) => assert.match(e, /401/));   // the wrong password, which the browser said
+});
+
+test("an invitation: the Director chooses their password at /welcome, and the console opens under their login, name and image", EACH, async () => {
+  // `debussy director invite` needs the hub's terminal (3 without one): the same verb, through the domain
+  const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('bob', 'Bob'))"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(invited.status, 0, invited.stderr);
+  const secret = invited.stdout.trim();
+  const context = await browser.newContext();   // no cookie: this browser is bob's
+  const visit = await context.newPage();
+  await visit.goto(`${BASE}/welcome#${secret}`);
+  await visit.locator("[data-test=director-welcome]").waitFor();
+  await visit.fill("[data-test=welcome-password]", "le mot de passe de bob");
+  await visit.fill("[data-test=welcome-again]", "le mot de passe de bob");
+  await visit.click("[data-test=welcome-give]");
+  await visit.locator("[data-test=director-who]", { hasText: "Bob" }).waitFor();   // the header says whose badge this is
+  const again = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret, password: "le mot de passe de bob" }) });
+  assert.equal(again.status, 401);   // an invitation serves once
+  await context.close();
+});
+
+// What a browser forbids a page to write (`Host`, `Origin`), said by a raw request to the console as served (ADR 0107 D7): the check runs
+// before the relay to the gateway, so /api answers 403 and the gateway never sees the request.
+const rawGet = (path, headers) => new Promise((resolve, reject) => {
+  http.get({ host: "127.0.0.1", port: CONSOLE, path, headers }, (res) => { res.resume(); res.on("end", () => resolve(res.statusCode)); }).on("error", reject);
+});
+
+test("the console refuses a foreign Host or Origin on /api before it relays it", EACH, async () => {
+  const host = `127.0.0.1:${CONSOLE}`;
+  assert.equal(await rawGet("/api/director", { Host: host }), 200, "its own Host, no Origin: relayed");
+  assert.equal(await rawGet("/api/director", { Host: host, Origin: `http://${host}` }), 200, "its own Origin: relayed");
+  assert.equal(await rawGet("/api/director", { Host: "evil.example" }), 403, "a foreign Host");
+  assert.equal(await rawGet("/api/director", { Host: host, Origin: "http://evil.example" }), 403, "a foreign Origin");
+  assert.equal(await rawGet("/api/director", { Host: host, Origin: `http://127.0.0.1:${CONSOLE + 1}` }), 403, "a card's server, another port");
+  assert.equal(await rawGet("/login", { Host: "evil.example" }), 403, "and a page");
 });
 
 test("the door with no gateway behind it: the scene says it does not answer, never a form, and « Réessayer » opens the door once it does", EACH, async () => {
@@ -234,7 +269,7 @@ test("the door with no gateway behind it: the scene says it does not answer, nev
   await visit.click("[data-test=curtain-retry]");
   await visit.locator("[data-test=director-door]").waitFor();
   assert.equal(await visit.locator("[data-test=curtain-failed]").count(), 0);
-  assert.equal(await visit.locator("[data-test=director-name]").count(), 1, "the login is asked, as the gateway said");
+  assert.equal(await visit.locator("[data-test=director-login]").count(), 1, "the login is asked, as the gateway said");
   await context.close();
 });
 
@@ -256,7 +291,7 @@ test("the door gives way to the page asked for: the scene fades over it, no fram
     await door.goto(`${BASE}/login?then=%2Fobservability%2Fsessions`);
     await door.locator("[data-test=director-door]").waitFor();
     await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
-    await door.fill("[data-test=director-name]", "jc");
+    await door.fill("[data-test=director-login]", "jc");
     await door.fill("[data-test=director-password]", "un mot de passe");
     await door.evaluate(() => { window.__frames = []; window.__watch(); });
     await door.click("[data-test=director-give]");
@@ -282,7 +317,7 @@ test("a session that ends on a page leads to the door on the scene, and the door
     await open.waitForURL(/\/login\?then=/, { timeout: 40_000 });
     await open.locator("[data-test=director-door]").waitFor();
     await open.locator("#rail").waitFor({ state: "detached", timeout: 5_000 });   // the console fades out under the scene: the door has no shell
-    await open.fill("[data-test=director-name]", "jc");
+    await open.fill("[data-test=director-login]", "jc");
     await open.fill("[data-test=director-password]", "un mot de passe");
     await open.evaluate(() => { window.__frames = []; const watch = () => { window.__frames.push({ scene: !!document.querySelector("[data-test=curtain]"), title: !!document.querySelector("h1.page-title") }); requestAnimationFrame(watch); }; watch(); });
     await open.click("[data-test=director-give]");
@@ -419,7 +454,7 @@ test("the old address of the sessions redirects, its query with it, and so does 
   // a `then` written before the move, followed in the browser by the login itself (a rule of the server would not read it)
   await page.goto(`${BASE}/login?then=%2Fsessions%2Fdemo%3Fview%3Dtree`);
   await hydrated();   // the door is drawn by the server: a click before the page is hydrated does nothing
-  await page.fill("[data-test=director-name]", "jc");
+  await page.fill("[data-test=director-login]", "jc");
   await page.fill("[data-test=director-password]", "un mot de passe");
   await page.click("[data-test=director-give]");
   await page.waitForURL(/\/observability\/sessions\/demo\?view=tree$/);
@@ -1324,7 +1359,7 @@ test("the rail offers no move: the state is changed by the CLI, as a handler doe
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=journal] li").length === 3);   // its journal, read again once the card is
-  await page.locator("[data-test=journal] li", { hasText: /director a passé la carte à En attente/ }).waitFor();   // in its episode, in the order they came
+  await page.locator("[data-test=journal] li", { hasText: /jc a passé la carte à En attente/ }).waitFor();   // in its episode, in the order they came
 });
 
 test("the sessions a card owns are in its rail", EACH, async () => {
@@ -1362,7 +1397,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await hydrated();   // a choice made before the page is hydrated is lost
   await page.selectOption("[data-test=board-journal-state]", "on-hold");
   await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length === 1);
-  await journal.locator("li", { hasText: /director a passé la carte à En attente/ }).waitFor();
+  await journal.locator("li", { hasText: /jc a passé la carte à En attente/ }).waitFor();
   await page.selectOption("[data-test=board-journal-state]", "");
   // « Incidents » keeps the lines of that kind only (`kind=incident` on the read); a session writes one (the Director cannot: ADR 0065 D6), the page finds it
   // on its next tick; the filter shows it alone, the state's filter beside it combines, and « Tout » gives all the lines back.
@@ -1421,7 +1456,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.goto(`${BASE}/cards/2`);   // its own address; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/cards/2");
   await page.locator("[data-test=card-archived]").waitFor();
-  await page.locator("[data-test=journal] li", { hasText: /director a archivé la carte/ }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: /jc a archivé la carte/ }).waitFor();
   assert.equal(await page.locator("[data-test=archive]").count(), 0);
 });
 
@@ -1438,7 +1473,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.click("[data-test=card-unarchive]");
   await page.locator("[data-test=archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
-  await page.locator("[data-test=journal] li", { hasText: /director a désarchivé la carte/ }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
   await page.goto(`${BASE}/boards/${SELF}`);
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
 });
@@ -1880,7 +1915,7 @@ test("a message told to a board's steward is a line in the journal of its board,
     await page.goto(`${BASE}/boards/${fluxId}`);
     await openFold("Journal");
     const journal = page.locator("[data-test=page-rail] [data-test=journal]");
-    await journal.locator("li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();   // among the cards' lines, at its hour
+    await journal.locator("li", { hasText: "jc a dit au Steward : Et la revue ?" }).waitFor();   // among the cards' lines, at its hour
     assert.ok(await journal.locator("li[data-role=says] .journal-line__icon").count() > 0);
     // a line written while the page is open comes in within 2 s, by a read `after`, the page not read again
     const before = reads.length;
@@ -1895,7 +1930,7 @@ test("a message told to a board's steward is a line in the journal of its board,
   const all = await gateway("/journal?scope=*");
   assert.equal(all.status, 200, await all.clone().text());
   await page.goto(`${BASE}/instance`);
-  await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();
+  await page.locator("[data-test=instance-journal] li", { hasText: "jc a dit au Steward : Et la revue ?" }).waitFor();
 });
 
 test("a journal sticks under the header's real bottom, in a short window: a day's header while it scrolls, and the day a click on the rhythm brings, whole", EACH, async () => {
@@ -2312,7 +2347,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-timeline-summary]").waitFor();
   assert.deepEqual(await page.locator("[data-test=card-phase] .timeline__head b").allInnerTexts(), ["En revue", "Livrée"]);
   await page.locator("[data-test=card-row][data-kind=wait]", { hasText: "Attente du Directeur : Validation" }).first().waitFor();   // the Director was waited for
-  await page.locator("[data-test=card-row]", { hasText: "director a décidé : Validation : Corriger" }).waitFor();
+  await page.locator("[data-test=card-row]", { hasText: "jc a décidé : Validation : Corriger" }).waitFor();
   assert.match(await page.locator("[data-test=card-friction]").innerText(), /1 décision pas verte/);   // « Corriger » is not green
   assert.equal(await page.locator("[data-test=card-timeline-wait_s] b").count(), 1);   // the three parts, each with its length
 
@@ -2327,7 +2362,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-recap]").waitFor();
   await page.click("[data-test=card-send]");
   await page.locator("[data-test=card-done]").waitFor();   // every question has an answer: read only
-  await page.locator("[data-test=card-answered-tri]", { hasText: "director a répondu : Activité" }).waitFor();
+  await page.locator("[data-test=card-answered-tri]", { hasText: "jc a répondu : Activité" }).waitFor();
   assert.equal(await page.locator("[data-test=card-send]").count(), 0);
   assert.equal(await page.locator("[data-test=card-tab-questions] .card-line__tag[data-state=awaits]").count(), 0);
   await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
@@ -3286,7 +3321,7 @@ test("cold start: `/` without a session leads to the door, and the login brings 
     await door.waitForURL((u) => u.pathname === "/login");
     await door.locator("[data-test=director-door]").waitFor();
     await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
-    await door.fill("[data-test=director-name]", "jc");
+    await door.fill("[data-test=director-login]", "jc");
     await door.fill("[data-test=director-password]", "un mot de passe");
     await door.click("[data-test=director-give]");
     await door.waitForURL((u) => u.pathname === "/");
@@ -3335,7 +3370,7 @@ test("cold start without a session, under reduced motion: the door is readable o
     await door.goto(BASE);
     await door.waitForURL((u) => u.pathname === "/login");
     await door.locator("[data-test=director-door]").waitFor();
-    assert.equal(await door.locator("[data-test=director-name]").isVisible(), true);
+    assert.equal(await door.locator("[data-test=director-login]").isVisible(), true);
     assert.equal(await door.evaluate(() => document.querySelector("[data-test=curtain]").getAnimations({ subtree: true }).length), 0, "no animation in the scene");
   } finally {
     await context.close();
@@ -6763,6 +6798,7 @@ test("the Relèves of a stage steward: seven reliefs fold to four, the relay say
   }
 });
 
+<<<<<<< HEAD
 test("a question of the handler is a bubble in the conversation, the field answers it and the card leaves « À vous »; from another tab, the foot leads back to it", EACH, async () => {
   const board = await boardNamed("Question", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Question"\n').replace('id = "answer"', 'id = "answer"\nanswers = "question"').replace(
     "[[types.journal]]", '[[types.journal]]\nid = "question"\nlabel = "Question"\nby = "director"\n\n[[types.journal]]'));
@@ -6823,6 +6859,33 @@ test("a questionnaire is a bubble in the conversation: an option is chosen there
   await page.locator("[data-test=card-answered-tri]", { hasText: "Activité" }).waitFor();
 });
 
+||||||| parent of 5eae1a0dd (Console: login door, /welcome page, who is here in the header)
+=======
+test("two Directors act on one card: the journal signs each by their login, and /director says who asks", EACH, async () => {
+  const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('carol', 'Carol'))"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(invited.status, 0, invited.stderr);
+  const welcome = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret: invited.stdout.trim(), password: "le mot de passe de carol" }) });
+  assert.equal(welcome.status, 204);
+  const carol = welcome.headers.getSetCookie()[0].split(";")[0];   // her badge, as her browser would keep it
+  const as = (badge, path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...json, ...init.headers, cookie: badge } });
+  const who = async (badge) => (await (await as(badge, "/director")).json()).login;
+  assert.deepEqual([await who(cookie), await who(carol)], ["jc", "carol"]);
+  const made = await as(cookie, "/cards", { method: "POST", body: JSON.stringify({ title: "Une carte à deux Directeurs" }) });
+  assert.equal(made.status, 201);
+  const { id } = await made.json();
+  assert.equal((await as(carol, `/cards/${id}/archive`, { method: "POST", body: JSON.stringify({ reason: "en double" }) })).status, 200);
+  assert.equal((await as(cookie, `/cards/${id}/unarchive`, { method: "POST" })).status, 200);
+  const journal = (await (await as(carol, `/cards/${id}`)).json()).journal;
+  assert.deepEqual(journal.filter((l) => ["created", "archived", "unarchived"].includes(l.kind)).map((l) => [l.actor, l.actor_name]),
+    [["director:jc", "jc"], ["director:carol", "carol"], ["director:jc", "jc"]]);
+  const [name, ...value] = cookie.split("=");
+  await page.context().addCookies([{ name, value: value.join("="), url: BASE }]);   // the page is opened with jc's badge, whichever test ran before
+  await page.goto(`${BASE}/cards/${id}`);   // the page, opened with jc's badge, draws each line under its login
+  await page.locator("[data-test=journal] li", { hasText: /carol a archivé la carte/ }).waitFor();
+  await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
+});
+
+>>>>>>> 5eae1a0dd (Console: login door, /welcome page, who is here in the header)
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);

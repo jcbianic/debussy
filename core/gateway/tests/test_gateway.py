@@ -200,7 +200,7 @@ def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a
     assert seen["timeout_graceful_shutdown"] == 1, "a console's /changes never ends: the stop does not wait for it"
     c = TestClient(seen["app"])  # type: ignore[arg-type]
     assert c.get("/limits").status_code == 401
-    key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).director.key()  # the one it read, made at its first need
+    key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).directors.key()  # the one it read, made at its first need
     assert c.post("/director", json={"key": key}).status_code == 204 and c.get("/limits").status_code == 200
 
 

@@ -36,6 +36,7 @@ packages = ["debussy_cli"]
 "../console/i18n" = "debussy_cli/console/i18n"
 "../console/layers" = "debussy_cli/console/layers"
 "../console/public" = "debussy_cli/console/public"
+"../console/server" = "debussy_cli/console/server"
 "../console/nuxt.config.ts" = "debussy_cli/console/nuxt.config.ts"
 "../console/package.json" = "debussy_cli/console/package.json"
 "../console/pnpm-lock.yaml" = "debussy_cli/console/pnpm-lock.yaml"

@@ -1,7 +1,7 @@
 """app: the gateway, assembled. It knows the bricks only by their routers; it holds no rule.
 
     GET  /health
-    /director       the Director's door: does a request present a session; opened by their login or key (director.py, ADR 0027)
+    /director       the Director's door: does a request present a badge; opened by a login or, while none exists, the key (director.py, ADR 0027, 0107)
     /instance…      which Debussy runs, for which instance, the newer versions published, its session and its restart (instance.py, ADR 0015)
     /sessions/…     the Session brick (session.py)
     /assignments/…       the Agent brick: a role held for an owner, played by sessions (agent.py)
@@ -15,7 +15,7 @@
     …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
-The director is the caller of every route, and whoever presents the Director's session alone reaches one: to anyone else, every
+The director is the caller of every route, and whoever presents a Director's badge alone reaches one: to anyone else, every
 route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
 `STATUS`: not found 404, invalid 422, refused 409, as `{"detail": why, "code": CODE}` (a `pydantic.ValidationError` a brick lets out
 is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every` seconds) settles runs and delivers what waits,
@@ -39,7 +39,7 @@ from fastapi.routing import iter_route_contexts
 
 from debussy import timing
 from debussy.build import Debussy, build
-from debussy.kernel.director import Credentials
+from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import debussy_build
 from debussy.kernel.settings import Settings
@@ -66,17 +66,16 @@ ROUTERS = (
 def create_app(
     debussy: Debussy | None = None,
     *,
-    credentials: Credentials | None = None,
+    directors: Directors | None = None,
     sweep_every: float = 2.0,
     update_every: float = 6 * 3600,
     watch_every: float = 1.0,
     timing_every: float = 60.0,
     found: extension.Found = extension.discover,
 ) -> FastAPI:
-    """The gateway. `credentials`: the Director's, which it asks of whoever reaches it (`main` reads them in the runtime); None, it
-    asks nothing, as for the tests that speak to it directly. `found`: where the extensions' gateway modules come from."""
+    """The gateway. `directors`: the Directors' key and logins, which it asks of whoever reaches it (`main` reads them in the
+    runtime); None, it asks nothing, as for the tests that speak to it directly. `found`: where the extensions' gateway modules come from."""
     edges = extension.Edges(found)
-    key = credentials.key() if credentials else None
     holder: dict[str, Debussy] = {}
 
     def bricks() -> Debussy:  # built on first use, so importing the app opens no file
@@ -129,8 +128,7 @@ def create_app(
 
     @app.middleware("http")
     async def door(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        if director.opens(request, key):
-            request.state.caller = director.director_of(request, key)  # who acts: every route that calls a verb takes it (`director.Who`)
+        if director.opens(request, directors):
             return await call_next(request)
         return director.refused("UNAUTHENTICATED", director.UNAUTHENTICATED)
 
@@ -172,7 +170,7 @@ def create_app(
     def health() -> dict[str, bool]:
         return {"ok": True}
 
-    app.include_router(director.router(credentials, lambda: bricks().instance.definition))
+    app.include_router(director.router(directors, lambda: bricks().instance.definition))
     for router in ROUTERS:
         app.include_router(router(bricks))
     app.include_router(limits.router(bricks, edges))
@@ -185,10 +183,10 @@ def create_app(
 def main() -> None:  # `python -m debussy_gateway.app`
     import uvicorn
 
-    credentials = Settings.from_env().director
+    directors = Settings.from_env().directors
     port = int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151"))
     # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway
-    uvicorn.run(create_app(credentials=credentials), host="127.0.0.1", port=port, timeout_graceful_shutdown=1)
+    uvicorn.run(create_app(directors=directors), host="127.0.0.1", port=port, timeout_graceful_shutdown=1)
 
 
 if __name__ == "__main__":

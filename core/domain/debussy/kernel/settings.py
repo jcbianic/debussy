@@ -20,7 +20,7 @@ DEBUSSY_VIBE_DIR  Mistral Vibe's folder for this instance (`Settings.vibe_dir`),
                   session logs (ADR 0090). Default: `.vibe-instance/` at the instance's root (git-ignored); bare, `<runtime>/.vibe-instance`. Never `~/.vibe`
 DEBUSSY_VIBE      the Vibe executable (default: `vibe` on the PATH)
 <runtime>/PAUSE   while this file exists, nothing new starts (a hard gate)
-<runtime>/director.key, director.login   the Director's credentials, which the gateway asks of whoever reaches it (`director`,
+<runtime>/director.key, directors.json   the Directors' key and logins, which the gateway asks of whoever reaches it (`directors`,
                   `kernel.director`, ADR 0027)
 """
 
@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from debussy.kernel import instance as _instance
-from debussy.kernel.director import Credentials
+from debussy.kernel.director import Directors
 from debussy.kernel.errors import not_found
 from debussy.kernel.instance import Instance
 
@@ -108,9 +108,9 @@ class Settings:
         return (self.runtime / "PAUSE").exists()
 
     @property
-    def director(self) -> Credentials:
-        """The Director's key and login (ADR 0027): what the gateway asks of whoever reaches it."""
-        return Credentials(self.runtime)
+    def directors(self) -> Directors:
+        """The Directors' key and logins (ADR 0027, 0107): what the gateway asks of whoever reaches it."""
+        return Directors(self.runtime, exposed=bool(self.env.get("DEBUSSY_LISTEN_EXPOSED")))
 
 
 def console_dir(home: Path | None, runtime: Path) -> Path:

@@ -9,7 +9,7 @@ from debussy.board import GroupIssues, SetPause
 from debussy.card import Change, Measure, TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.director import Credentials
+from debussy.kernel.director import Directors
 from debussy.kernel.text import duration
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
@@ -106,7 +106,7 @@ def test_inside_a_session_the_caller_is_that_session(world, cli):
 def test_outside_a_session_the_caller_is_the_director_the_login_signs(world, cli, tmp_path):
     cli("card", "create", "--title", "Anonyme")
     assert world.cards.get("1").card.requester == "director"  # no login set: unsigned
-    Credentials(tmp_path / "runtime").set_login("alice", "un mot de passe")
+    Directors(tmp_path / "runtime").found("alice", "Alice", "un mot de passe")
     cli("card", "create", "--title", "Signée")
     assert world.cards.get("2").card.requester == "director:alice"
     assert cli("card", "state", "--id", "2", "--to", "draft").exit_code == 0
@@ -118,7 +118,7 @@ def test_outside_a_session_the_caller_is_the_director_the_login_signs(world, cli
 
 def test_show_says_the_director_of_the_card_or_that_it_is_shared(world, cli, tmp_path):
     cli("card", "create", "--title", "Partagée")
-    Credentials(tmp_path / "runtime").set_login("alice", "un mot de passe")
+    Directors(tmp_path / "runtime").found("alice", "Alice", "un mot de passe")
     cli("card", "create", "--title", "D'alice")
     assert "director - (shared)" in cli("card", "show", "--id", "1").output
     assert "director alice" in cli("card", "show", "--id", "2").output
@@ -127,7 +127,7 @@ def test_show_says_the_director_of_the_card_or_that_it_is_shared(world, cli, tmp
 def test_awaiting_is_read_for_the_login_the_credentials_hold(world, cli, tmp_path):
     world.add_board("self", "draft")
     cli("card", "create", "--title", "Une", "--board", "self")
-    Credentials(tmp_path / "runtime").set_login("alice", "un mot de passe")
+    Directors(tmp_path / "runtime").found("alice", "Alice", "un mot de passe")
     assert "-- 0 card(s) await the Director" in cli("card", "awaiting").output
 
 
@@ -1653,3 +1653,13 @@ def test_a_steward_s_post_is_named_by_its_state_s_label_as_the_console_does():
     assert party_post(steward_party(post_name="")) == "steward · landing"  # the board no longer names it
     assert party_post(steward_party(post="watch", post_name="")) == "steward · task"
     assert party_post(steward_party(kind="assignment")) == ""
+
+
+def test_with_several_logins_the_terminal_signs_no_one_of_them(world, cli, tmp_path):
+    directors = Directors(tmp_path / "runtime")
+    directors.found("alice", "Alice", "un mot de passe")
+    directors.invite("bob")  # invited, not yet active: alice is still the only one
+    cli("card", "create", "--title", "Une")
+    directors.welcome(directors.invite("bob"), "un autre mot de passe")
+    cli("card", "create", "--title", "Deux")
+    assert [world.cards.get(n).card.requester for n in ("1", "2")] == ["director:alice", "director"]

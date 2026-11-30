@@ -1,8 +1,10 @@
 """stack: what `debussy start` runs together: the gateway and the console, prepared and supervised as one.
 
-`Site` is where it runs: the checkout (none once Debussy is installed), the runtime, the instance's folder (if any), and the two ports on
-127.0.0.1, each from the first that gives it: an option of `debussy start`, DEBUSSY_GATEWAY_PORT or DEBUSSY_CONSOLE_PORT, the instance's
-`[ports]` (`debussy.toml`), then 3151 and 3150; `Site` keeps where each came from, for `debussy start` to say.
+`Site` is where it runs: the checkout (none once Debussy is installed), the runtime, the instance's folder (if any), and the two ports,
+each from the first that gives it: an option of `debussy start`, DEBUSSY_GATEWAY_PORT or DEBUSSY_CONSOLE_PORT, the instance's
+`[ports]` (`debussy.toml`), then 3151 and 3150; `Site` keeps where each came from, for `debussy start` to say. The gateway listens on
+127.0.0.1 always; the console on `listen`, from `--listen`, DEBUSSY_LISTEN_ADDRESS, `[listen] address`, then 127.0.0.1, and it is the
+only service that may listen off loopback (ADR 0107): `listen_refusal`, pure, says when `debussy start` must not start on it.
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
 group and wait until it answers), `wait` (block until one exits, a restart is asked, or until interrupted), `down` (stop them all). The processes, the
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import ipaddress
 import json
 import os
 import shutil
@@ -38,20 +41,59 @@ from typing import Any
 
 from debussy.kernel.errors import invalid
 from debussy.kernel.extension import console_layers
-from debussy.kernel.instance import CONSOLE_PORT, GATEWAY_PORT, Origin, debussy_version, is_port, port
+from debussy.kernel.instance import (
+    CONSOLE_PORT,
+    GATEWAY_PORT,
+    LOOPBACK,
+    Instance,
+    Origin,
+    debussy_version,
+    is_port,
+    port,
+)
 from debussy.kernel.settings import Settings, console_dir
 
 MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
 SERVED = ".output"  # in the console's folder: the build that serves
 NEXT = ".output-next"  # beside .output: the next console, built while the current one serves, switched in once everything is down
 LOCKED = ".debussy-lock"  # in node_modules: the fingerprint of the lockfile they were installed from
-SOURCES = ("app", "i18n", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json")
+SOURCES = (
+    "app",
+    "i18n",
+    "layers",
+    "public",
+    "server",
+    "nuxt.config.ts",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "tsconfig.json",
+)
 # ^ what the console is built from; the same list as the wheel's force-include (core/cli/pyproject.toml)
 SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
 STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
 PIDFILE = "debussy.pid"
 LAYERS = "DEBUSSY_CONSOLE_LAYERS"  # for the build and the dev server: the extensions' console layers, folders joined by `os.pathsep`
+LISTEN = "DEBUSSY_LISTEN_ADDRESS"  # the address the console listens on
+EXPOSED = "DEBUSSY_LISTEN_EXPOSED"  # for the gateway: the hub listens off loopback, so the key opens no door
+HOSTS = "DEBUSSY_CONSOLE_HOSTS"  # for the console: the `Host` values it answers to (`server/middleware/hub.ts`), comma-separated
 RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
+
+
+def _listen(env: Mapping[str, str], instance: Instance | None) -> tuple[str, Origin]:
+    """The address the console listens on and where it came from: the environment's, else the instance's file if it writes one, else loopback."""
+    if given := env.get(LISTEN, "").strip():
+        return given, "environment"
+    if instance and instance.listen_written:
+        return instance.listen, "debussy.toml"
+    return LOOPBACK, "default"
+
+
+def option_listen(value: str) -> str:
+    """An address an option of `debussy start` gives: its text; whether it may be listened on is `listen_refusal`'s."""
+    if not value.strip():
+        raise invalid("LISTEN", "adresse invalide : --listen vaut « », il faut une adresse IP privée de cette machine")
+    return value.strip()
 
 
 def option_port(flag: str, value: int) -> int:
@@ -82,6 +124,8 @@ class Site:
     gateway_from: Origin = "default"  # where each port came from
     console_from: Origin = "default"
     layers: tuple[Path, ...] = ()  # the console layers of the extensions the instance turns on (`kernel.extension.console_layers`)
+    listen: str = LOOPBACK  # the address the console listens on, as written; the gateway's is loopback
+    listen_from: Origin = "default"
 
     @classmethod
     def of(cls, s: Settings) -> Site:
@@ -92,7 +136,8 @@ class Site:
             port(s.env, "console", s.instance),
         )
         folder = s.instance.folder if s.instance else None
-        return cls(s.home, s.runtime, gateway, console, folder, gateway_from, console_from, console_layers(s.instance))
+        listen, listen_from = _listen(s.env, s.instance)
+        return cls(s.home, s.runtime, gateway, console, folder, gateway_from, console_from, console_layers(s.instance), listen, listen_from)
 
     @property
     def console_dir(self) -> Path:
@@ -112,8 +157,53 @@ class Site:
         return f"http://127.0.0.1:{self.gateway_port}"
 
     @property
+    def exposed(self) -> bool:
+        """Whether the console listens off loopback: anything but an IP address of loopback (a name counts, though it is refused)."""
+        ip = _ip(self.listen)
+        return not (ip and ip.is_loopback)
+
+    @property
     def console_url(self) -> str:
-        return f"http://127.0.0.1:{self.console_port}"
+        return f"http://{self._host}:{self.console_port}"
+
+    @property
+    def console_hosts(self) -> tuple[str, ...]:
+        """The `Host` values the console answers to: the address and the port it listens on, nothing else; on loopback, its names too."""
+        names = (self._host,) if self.exposed else ("127.0.0.1", "localhost", "[::1]")
+        return tuple(f"{n}:{self.console_port}" for n in names)
+
+    @property
+    def _host(self) -> str:
+        return f"[{self.listen}]" if ":" in self.listen else self.listen
+
+
+def _ip(address: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(address)
+    except ValueError:
+        return None
+
+
+def listen_refusal(s: Site, *, dev: bool, logins: int | None = None) -> str | None:
+    """Why `debussy start` must not start on this `Site`'s address, in a line that says what to change; None when it may. Loopback is
+    always fine. Off it, the console is on the local network (ADR 0107), so it refuses: an address that is no IP (a name), every
+    interface (0.0.0.0, ::), an address that is not private, `--dev` (the dev server holds no door), and no active login (`logins`
+    counts them; None: not counted yet, the address alone is judged)."""
+    ip, here = _ip(s.listen), f"the address {s.listen} (from {s.listen_from})"
+    fix = "set `[listen] address` in debussy.toml, DEBUSSY_LISTEN_ADDRESS or --listen to a private IP address of this machine"
+    if ip is None:
+        return f"{here} is not an IP address: a name may point anywhere. {fix}"
+    if ip.is_unspecified:
+        return f"{here} listens on every interface, the public ones too. {fix}"
+    if ip.is_loopback:
+        return None
+    if not ip.is_private:
+        return f"{here} is not a private address: the console is never put on a public network. {fix}"
+    if dev:
+        return f"--dev is refused off loopback ({here}): its dev server holds no door. Start without --dev, or listen on 127.0.0.1"
+    if logins == 0:
+        return f"no Director has an active login, and the key opens no door off loopback ({here}): `debussy director invite <login>`, open the link, then start again"
+    return None
 
 
 class StartError(Exception):
@@ -245,7 +335,8 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
             s.home or s.instance or s.runtime,
             {"DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)}
             | ({"DEBUSSY_HOME": str(s.home)} if s.home else {})
-            | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {}),
+            | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {})
+            | ({EXPOSED: "1"} if s.exposed else {}),
             url=f"{s.gateway_url}/health",
             origin=s.gateway_from,
         )
@@ -253,9 +344,9 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
     if console:
         # NITRO_SHUTDOWN_TIMEOUT: the stream each browser holds (`/api/changes`, ADR 0087) never ends, and Nitro waits 30 s for it by
         # default; a second, as the gateway does, and the stop is not left to `down`'s SIGKILL
-        env = {**s.console_env, "HOST": "127.0.0.1", "NITRO_SHUTDOWN_TIMEOUT": "1000"}
+        env = {**s.console_env, "HOST": s.listen, HOSTS: ",".join(s.console_hosts), "NITRO_SHUTDOWN_TIMEOUT": "1000"}
         argv = (
-            ("pnpm", "exec", "nuxt", "dev", "--port", str(s.console_port), "--host", "127.0.0.1")
+            ("pnpm", "exec", "nuxt", "dev", "--port", str(s.console_port), "--host", s.listen)
             if dev
             else ("node", ".output/server/index.mjs")
         )

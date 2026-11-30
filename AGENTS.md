@@ -198,7 +198,7 @@ says why for each entry, and only shrinks.
   `test_the_gateway_passes_its_caller_to_every_verb_that_takes_one`, `test_the_gateway_names_no_anonymous_director`.
 - **A session's sender and requester are derived, never claimed.** Inside a session the caller is that session, proved at the gateway's door by the run token (declared by `DEBUSSY_SESSION_ID` in the
   subprocess it runs); elsewhere, the Director. Identity is proved at the door, never a boundary (ADR 0018): a right on the caller guards against a mistake, and is never a
-  security boundary. The gateway answers whoever presents the Director's session (ADR 0027), so the console reads through `useGateway`,
+  security boundary. The gateway answers whoever presents a Director's badge (ADR 0027, ADR 0107): from the network a boundary against a machine that holds no secret, for a session of the hub or a peer never a proof, so the console reads through `useGateway`,
   never `$fetch`. `test_inside_a_session_the_caller_is_that_session`, `test_the_caller_is_the_session_that_runs_it`,
   `test_without_a_session_every_route_but_health_and_director_answers_401`.
 - **A commit a person can read.** A subject line of at most 72 characters says what changed; a short body after a blank line says why,

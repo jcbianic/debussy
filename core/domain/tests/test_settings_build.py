@@ -12,7 +12,7 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.card import Change, NewCard
 from debussy.kernel import settings
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.director import Credentials
+from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -53,8 +53,10 @@ def test_pause_is_a_file_in_the_state(tmp_path):
     assert s.paused()
 
 
-def test_the_director_s_credentials_are_in_the_state(tmp_path):
-    assert Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).director == Credentials(tmp_path)
+def test_the_directors_logins_are_in_the_state(tmp_path):
+    assert Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).directors.runtime == tmp_path and isinstance(
+        Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).directors, Directors
+    )
 
 
 def test_installed_without_a_checkout_debussy_has_no_home_and_needs_an_instance(tmp_path, monkeypatch):

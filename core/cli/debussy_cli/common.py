@@ -34,16 +34,17 @@ def declared(env: Mapping[str, str] | None = None) -> str:
 
 
 def caller_of(debussy: Debussy, env: Mapping[str, str] | None = None) -> Caller:
-    """The declared session when the ledger knows it (by its uuid), else the Director, signed by the login the credentials hold (the
-    anonymous one while there is none). A session declared and unknown is refused (`UNKNOWN_SESSION`), never taken for the Director: what
+    """The declared session when the ledger knows it (by its uuid), else the Director, signed by the login the instance holds when it
+    holds exactly one (the anonymous one when there is none, or when several Directors share the terminal: the CLI declares, it does not
+    establish, ADR 0107). A session declared and unknown is refused (`UNKNOWN_SESSION`), never taken for the Director: what
     it creates would be the Director's, outside its card's tree."""
     if sid := declared(env):
         try:
             return Caller("session", debussy.sessions.get(sid).session.id)
         except DomainError:
             raise not_found("UNKNOWN_SESSION", f"DEBUSSY_SESSION_ID {sid} n'est pas dans le ledger") from None
-    login = debussy.settings.director.login()
-    return director(login.login) if login and login.login else DIRECTOR
+    active = [x.login for x in debussy.settings.directors.logins() if x.state == "active"]
+    return director(active[0]) if len(active) == 1 else DIRECTOR
 
 
 def guarded[**P, R](fn: Callable[P, R]) -> Callable[P, R]:

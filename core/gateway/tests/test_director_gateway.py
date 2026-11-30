@@ -1,32 +1,41 @@
-"""The Director's door (ADR 0027): every route but /health and /director answers the Director's session alone, a cookie of a day
-the gateway signs with the key; the key opens it until the Director sets their login, then the login alone."""
+"""The Directors' door (ADR 0027, 0107): every route but /health, /director and /director/welcome answers a badge alone, a cookie of a
+day the gateway signs with the key and which a reset or a revocation closes; the key opens the door until a login exists."""
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from test_card_gateway import AUTO
 
 from debussy.card import NewCard
+from debussy.kernel import director as kernel
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.caller import director as named
-from debussy.kernel.director import Credentials
+from debussy.kernel.director import Directors
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
 from debussy_gateway import director
 
+PASSWORD = "un mot de passe assez long"
+
+
+@pytest.fixture(autouse=True)
+def cheap_scrypt(monkeypatch):
+    monkeypatch.setattr(kernel, "SCRYPT", (2**4, 8, 1))
+
 
 @pytest.fixture
-def credentials(tmp_path):
-    """The Director's credentials in `tmp_path/director`, the key `la-cle`, no login set."""
+def directors(tmp_path):
+    """The Directors in `tmp_path/director`, the key `la-cle`, no login yet."""
     (tmp_path / "director").mkdir()
     (tmp_path / "director" / "director.key").write_text("la-cle\n")
-    return Credentials(tmp_path / "director")
+    return Directors(tmp_path / "director")
 
 
 @pytest.fixture
-def door(gateway, credentials, monkeypatch):
+def door(gateway, directors, monkeypatch):
     monkeypatch.setattr(director, "PAUSE", 0)  # no pause after a wrong try, but in the test of the pause
-    return gateway(credentials=credentials)
+    return gateway(directors=directors)
 
 
 def test_without_a_session_every_route_but_health_and_director_answers_401(door):
@@ -54,7 +63,7 @@ def test_without_a_session_every_route_but_health_and_director_answers_401(door)
         r = door.request(method, path, json={"name": "a", "text": "x"})
         assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED" and r.json()["detail"], path
     assert door.get("/health").json() == {"ok": True}
-    assert door.get("/director").json() == {"director": False, "asks": "key", "instance": "", "language": "fr"}
+    assert door.get("/director").json() == {"director": False, "login": "", "asks": "key", "instance": "", "language": "fr"}
     assert door.get("/sessions", headers={"cookie": f"{director.cookie('la-cle')}=une-autre"}).status_code == 401
 
 
@@ -66,16 +75,11 @@ def test_the_key_given_sets_the_cookie_of_a_session_that_opens_every_route(door)
     set_cookie = r.headers["set-cookie"]
     assert set_cookie.startswith(director.cookie("la-cle") + "=") and "HttpOnly" in set_cookie and "samesite=lax" in set_cookie.lower()
     assert "Max-Age=86400" in set_cookie and "la-cle" not in set_cookie  # a day's session, not the key
-    assert door.get("/director").json() == {
-        "director": True,
-        "asks": "key",
-        "instance": "",
-        "language": "fr",
-    }  # the client keeps the cookie, as a browser does
+    assert door.get("/director").json() == {"director": True, "login": "", "asks": "key", "instance": "", "language": "fr"}
     assert door.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}}).status_code == 201
 
 
-def test_a_session_lasts_a_day_and_the_gateway_holds_its_end(door):
+def test_a_session_of_the_key_lasts_a_day_and_the_gateway_holds_its_end(door):
     name = director.cookie("la-cle")
     over = director.session("la-cle", now=time.time() - director.AGE - 1)  # given a day ago and a second
     assert door.get("/sessions", headers={"cookie": f"{name}={over}"}).status_code == 401  # whatever the browser keeps
@@ -87,90 +91,55 @@ def test_a_session_lasts_a_day_and_the_gateway_holds_its_end(door):
     assert door.get("/director", headers={"cookie": f"{name}=la-cle"}).json()["director"] is False  # the key itself is no session
 
 
-def test_once_the_director_s_login_is_set_it_opens_the_door_and_the_key_no_more(door, credentials):
-    credentials.set_login("jc", "un mot de passe")
-    assert door.get("/director").json() == {"director": False, "asks": "login", "instance": "", "language": "fr"}
-    for given in ({"key": "la-cle"}, {"login": "jc", "password": "un autre"}, {"login": "quelqu'un", "password": "un mot de passe"}):
+def test_once_a_login_exists_it_opens_the_door_and_the_key_no_more(door, directors):
+    directors.found("jc", "Jean-Claude", PASSWORD)
+    assert door.get("/director").json() == {"director": False, "login": "", "asks": "login", "instance": "", "language": "fr"}
+    for given in ({"key": "la-cle"}, {"login": "jc", "password": "un autre"}, {"login": "quelqu-un", "password": PASSWORD}):
         wrong = door.post("/director", json=given)
-        assert wrong.status_code == 401 and wrong.json()["code"] == "WRONG_LOGIN" and not wrong.cookies, given
-    r = door.post("/director", json={"login": "jc", "password": "un mot de passe"})
-    assert r.status_code == 204 and r.headers["set-cookie"].startswith(director.cookie("la-cle") + "=")  # signed by the key
+        assert wrong.status_code == 401 and wrong.json()["code"] in {"WRONG_LOGIN", "WRONG_KEY"} and not wrong.cookies, given
+    r = door.post("/director", json={"login": "jc", "password": PASSWORD})
+    assert r.status_code == 204 and r.headers["set-cookie"].startswith(director.cookie("la-cle") + "=")
     assert (
-        door.get("/director").json() == {"director": True, "asks": "login", "instance": "", "language": "fr"}
+        door.get("/director").json() == {"director": True, "login": "jc", "asks": "login", "instance": "", "language": "fr"}
         and door.get("/sessions").status_code == 200
     )
 
 
-def deposited(world, tmp_path):
-    """A card of the board `auto` with its demo deposited: the decision `validation` may be taken."""
-    world.define("auto", AUTO)
-    world.cards.create(NewCard(title="T", board="auto"), DIRECTOR)
-    demo = tmp_path / "demo.gif"
-    demo.write_bytes(b"GIF89a")
-    world.cards.deposit("1", "demo", [demo])
+def test_a_session_of_the_key_opens_nothing_once_a_login_exists(door, directors):
+    door.post("/director", json={"key": "la-cle"})
+    assert door.get("/sessions").status_code == 200
+    directors.invite("bob")
+    assert door.get("/sessions").status_code == 401
 
 
-def test_a_decision_taken_behind_the_login_s_door_is_signed_with_it_and_one_behind_the_key_is_not(door, credentials, world, tmp_path):
-    deposited(world, tmp_path)
-    assert door.post("/director", json={"key": "la-cle"}).status_code == 204
-    kept = door.cookies.get(director.cookie("la-cle"))
-    assert kept.split(".")[1] == ""  # the key's session names no one
+def test_a_revoked_login_s_badge_is_refused_at_the_next_request(door, directors):
+    directors.found("jc", "JC", PASSWORD)
+    door.post("/director", json={"login": "jc", "password": PASSWORD})
+    assert door.get("/sessions").status_code == 200
+    directors.revoke("jc")  # by the terminal, in another process
+    assert door.get("/sessions").status_code == 401
+    assert door.post("/director", json={"login": "jc", "password": PASSWORD}).status_code == 401
 
-    def seen() -> int:
-        return int(door.get("/cards/1").json()["seen"])
 
-    door.post("/cards/1/decisions", json={"decision": "validation", "option": "fix", "note": "à revoir", "seen": seen()})
-    credentials.set_login("alice", "un mot de passe", "Alice D.")
-    assert door.post("/director", json={"login": "alice", "password": "un mot de passe"}).status_code == 204
-    assert door.cookies.get(director.cookie("la-cle")).split(".")[1] == "alice"
-    assert (
-        door.post("/cards/1/decisions", json={"decision": "validation", "option": "ok", "seen": seen()}).json()["taken"]["actor"]
-        == "director:alice"
+def test_a_right_password_under_twelve_says_to_reset(door, directors):
+    import json
+
+    (directors.runtime / "directors.json").write_text(
+        json.dumps({"logins": {"jc": {"name": "JC", "password": kernel.hashed("court"), "generation": 1, "state": "active"}}})
     )
-    lines = door.get("/cards/1").json()["journal"]
-    assert [(x["actor"], x["actor_name"]) for x in lines if x["kind"] == "decision"] == [
-        ("director", "director"),
-        ("director:alice", "alice"),
-    ]
-    assert door.get("/director/persona").json() == {"login": "alice", "name": "Alice D.", "has_avatar": False}
+    r = door.post("/director", json={"login": "jc", "password": "court"})
+    assert r.status_code == 401 and r.json()["code"] == "PASSWORD_SHORT" and "invite jc" in r.json()["detail"]
 
 
-def test_what_awaits_the_director_is_read_for_the_login_the_cookie_signs(door, credentials, world, tmp_path):
-    world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
-    for who in (named("alice"), named("bob"), DIRECTOR):  # cards 1, 2 and 3: alice's, bob's and a shared one
-        world.cards.create(NewCard(title="T", board="auto"), who)
-    demo = tmp_path / "demo.gif"
-    demo.write_bytes(b"GIF89a")
-    for n in "123":
-        world.cards.deposit(n, "demo", [demo])
-
-    def waits(login):
-        credentials.set_login(login, "un mot de passe")
-        assert door.post("/director", json={"login": login, "password": "un mot de passe"}).status_code == 204
-        found = [a["card"]["id"] for a in door.get("/cards/awaiting").json()["cards"]]
-        assert door.get("/cards/counts").json()["awaiting"] == {"auto": len(found)}
-        return sorted(found)
-
-    assert (waits("alice"), waits("bob")) == ([1, 3], [2, 3])
-    assert door.get("/cards/2").json()["card"]["director"] == "bob"
-
-
-def test_a_cookie_whose_login_was_changed_or_that_predates_the_signed_login_answers_401(door, credentials):
-    credentials.set_login("alice", "un mot de passe")
-    name = director.cookie("la-cle")
-    signed = director.session("la-cle", time.time(), "alice")
-    assert door.get("/sessions", headers={"cookie": f"{name}={signed}"}).status_code == 200
-    end, _, rest = signed.partition(".")
-    _, _, signature = rest.partition(".")
-    for forged in (f"{end}.bob.{signature}", f"{end}..{signature}"):  # another login, or none, under alice's signature
-        assert door.get("/sessions", headers={"cookie": f"{name}={forged}"}).status_code == 401
-    before = f"{end}.{signature}"  # the cookie as it was before T2: `<end>.<signature of end>`
-    assert door.get("/sessions", headers={"cookie": f"{name}={before}"}).status_code == 401
-
-
-def test_a_gateway_with_no_credentials_acts_as_the_anonymous_director(client):
-    assert client.post("/cards", json={"title": "T"}).status_code == 201
-    assert client.get("/cards/1").json()["journal"][0]["actor"] == "director"
+def test_the_welcome_sets_the_password_and_opens_the_door(door, directors):
+    secret = directors.invite("bob", "Bob")
+    assert door.post("/director/welcome", json={"secret": secret, "password": "court"}).status_code == 422  # under twelve: not spent
+    r = door.post("/director/welcome", json={"secret": secret, "password": PASSWORD})
+    assert r.status_code == 204 and r.headers["set-cookie"].startswith(director.cookie("la-cle") + "=")
+    assert door.get("/sessions").status_code == 200 and door.get("/director/persona").json() == {"name": "Bob", "has_avatar": False}
+    # the invitation served: a second time, 401
+    again = door.post("/director/welcome", json={"secret": secret, "password": PASSWORD})
+    assert again.status_code == 401 and again.json()["code"] == "INVITATION" and not again.cookies
 
 
 def test_a_wrong_try_waits_before_it_is_answered(door, monkeypatch):
@@ -180,15 +149,27 @@ def test_a_wrong_try_waits_before_it_is_answered(door, monkeypatch):
     assert time.monotonic() - began >= 0.2
 
 
-def test_the_open_door_says_the_instance_s_id_and_language_read_at_each_ask(world, gateway, credentials, tmp_path):
+def test_the_open_door_says_the_instance_s_id_and_language_read_at_each_ask(world, gateway, directors, tmp_path):
     folder = tmp_path / "inst"
     folder.mkdir()
     (folder / FILE).write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\nlanguage = "en"\n')
     held = read(folder)
-    bare = gateway(credentials=credentials)
-    assert bare.get("/director").json() == {"director": False, "asks": "key", "instance": "", "language": "fr"}  # none held: French
-    shown = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=held)), credentials=credentials)
-    assert shown.get("/director").json() == {"director": False, "asks": "key", "instance": "acme", "language": "en"}  # no session
+    bare = gateway(directors=directors)
+    assert bare.get("/director").json() == {
+        "director": False,
+        "login": "",
+        "asks": "key",
+        "instance": "",
+        "language": "fr",
+    }  # none held: French
+    shown = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state", instance=held)), directors=directors)
+    assert shown.get("/director").json() == {
+        "director": False,
+        "login": "",
+        "asks": "key",
+        "instance": "acme",
+        "language": "en",
+    }  # no badge
     held.language = "fr"  # what a reload does: the next ask reads it
     assert shown.get("/director").json()["language"] == "fr"
 
@@ -197,8 +178,8 @@ def test_two_instances_keep_their_cookies_apart():
     assert director.cookie("une") != director.cookie("autre") and director.cookie("une").startswith("debussy-")
 
 
-def test_without_credentials_everyone_is_the_director(client):
-    assert client.get("/director").json() == {"director": True, "asks": "key", "instance": "", "language": "fr"}
+def test_without_directors_everyone_is_the_director(client):
+    assert client.get("/director").json() == {"director": True, "login": "", "asks": "key", "instance": "", "language": "fr"}
     r = client.post("/director", json={"key": "n'importe"})
     assert r.status_code == 204 and "set-cookie" not in r.headers
 
@@ -206,29 +187,151 @@ def test_without_credentials_everyone_is_the_director(client):
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
 
 
-def test_the_director_is_named_by_their_login_and_keeps_an_image_behind_the_door(door, credentials):
-    door.post("/director", json={"key": "la-cle"})
-    assert door.get("/director/persona").json() == {"login": "", "name": "Directeur", "has_avatar": False}
+def test_the_persona_is_the_badge_s(door, directors):
+    directors.found("jc", "Jean-Claude", PASSWORD)
+    directors.invite("bob", "Bob")
+    secret = directors.invite("bob")
+    directors.set_avatar("jc", PNG, "image/png")
+    door.post("/director", json={"login": "jc", "password": PASSWORD})
+    assert door.get("/director/persona").json() == {"name": "Jean-Claude", "has_avatar": True}
+    assert door.get("/director/avatar").content == PNG
+    door.cookies.clear()
+    door.post("/director/welcome", json={"secret": secret, "password": PASSWORD})  # bob's badge
+    assert door.get("/director/persona").json() == {"name": "Bob", "has_avatar": False}
     assert door.get("/director/avatar").status_code == 404
-    credentials.set_login("jc", "un mot de passe")
+
+
+def test_the_director_keeps_an_image_behind_the_door(door, directors):
+    door.post("/director", json={"key": "la-cle"})
+    assert door.get("/director/persona").json() == {"name": "Directeur", "has_avatar": False}
+    assert door.put("/director/avatar", content=PNG, headers={"content-type": "image/png"}).json()["code"] == "NO_LOGIN"  # the key has none
+    directors.found("jc", "jc", PASSWORD)
+    door.post("/director", json={"login": "jc", "password": PASSWORD})
     put = door.put("/director/avatar", content=PNG, headers={"content-type": "image/png"})
-    assert put.status_code == 200 and put.json() == {"login": "jc", "name": "jc", "has_avatar": True}
+    assert put.status_code == 200 and put.json() == {"name": "jc", "has_avatar": True}
     got = door.get("/director/avatar")
     assert got.content == PNG and got.headers["content-type"] == "image/png"
-    assert door.get("/director/persona").json() == {"login": "jc", "name": "jc", "has_avatar": True}
     gone = door.delete("/director/avatar")
-    assert gone.json() == {"login": "jc", "name": "jc", "has_avatar": False} and door.get("/director/avatar").status_code == 404
+    assert gone.json() == {"name": "jc", "has_avatar": False} and door.get("/director/avatar").status_code == 404
 
 
-def test_an_image_that_will_not_do_is_422(door):
-    door.post("/director", json={"key": "la-cle"})
+def test_an_image_that_will_not_do_is_422(door, directors):
+    directors.found("jc", "jc", PASSWORD)
+    door.post("/director", json={"login": "jc", "password": PASSWORD})
     for content, kind in ((PNG, "image/gif"), (b"", "image/png"), (b"pas une image", "image/png")):
         r = door.put("/director/avatar", content=content, headers={"content-type": kind})
         assert r.status_code == 422 and r.json()["code"] == "AVATAR", kind
 
 
-def test_without_credentials_the_director_has_no_image_to_change(client):
-    assert client.get("/director/persona").json() == {"login": "", "name": "Directeur", "has_avatar": False}
+def test_without_directors_the_director_has_no_image_to_change(client):
+    assert client.get("/director/persona").json() == {"name": "Directeur", "has_avatar": False}
     assert client.get("/director/avatar").status_code == 404
     for r in (client.put("/director/avatar", content=PNG, headers={"content-type": "image/png"}), client.delete("/director/avatar")):
-        assert r.status_code == 409 and r.json()["code"] == "NO_CREDENTIALS"
+        assert r.status_code == 409 and r.json()["code"] == "NO_DIRECTORS"
+
+
+def test_the_door_says_who_is_asking_and_the_journal_signs_each_director(world, gateway, directors):
+    directors.found("alice", "Alice", PASSWORD)
+    bob_secret = directors.invite("bob", "Bob")
+    world.add_board("self", "todo", "draft")
+    alice = gateway(directors=directors)
+    alice.post("/director", json={"login": "alice", "password": PASSWORD})
+    bob = gateway(directors=directors)
+    bob.post("/director/welcome", json={"secret": bob_secret, "password": PASSWORD})
+    assert alice.get("/director").json()["login"] == "alice" and bob.get("/director").json()["login"] == "bob"
+    assert alice.post("/cards", json={"title": "Le tableau", "board": "self"}).status_code == 201
+    assert bob.post("/cards/1/archive", json={"reason": "en double"}).status_code == 200
+    assert alice.post("/cards/1/unarchive").status_code == 200
+    journal = alice.get("/cards/1").json()["journal"]
+    assert [(x["actor"], x["actor_name"]) for x in journal if x["kind"] in {"created", "archived", "unarchived"}] == [
+        ("director:alice", "alice"),
+        ("director:bob", "bob"),
+        ("director:alice", "alice"),
+    ]
+
+
+def test_what_awaits_the_director_is_read_for_the_login_the_badge_opens(door, directors, world, tmp_path):
+    world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
+    for who in (named("alice"), named("bob"), DIRECTOR):  # cards 1, 2 and 3: alice's, bob's and a shared one
+        world.cards.create(NewCard(title="T", board="auto"), who)
+    demo = tmp_path / "demo.gif"
+    demo.write_bytes(b"GIF89a")
+    for n in "123":
+        world.cards.deposit(n, "demo", [demo])
+    directors.found("alice", "Alice", PASSWORD)
+    directors.welcome(directors.invite("bob"), PASSWORD)
+
+    def waits(login):
+        assert door.post("/director", json={"login": login, "password": PASSWORD}).status_code == 204
+        found = [a["card"]["id"] for a in door.get("/cards/awaiting").json()["cards"]]
+        assert door.get("/cards/counts").json()["awaiting"] == {"auto": len(found)}
+        return sorted(found)
+
+    assert (waits("alice"), waits("bob")) == ([1, 3], [2, 3])
+    assert door.get("/cards/2").json()["card"]["director"] == "bob"
+
+
+# ---- the hub on the local network (ADR 0107)
+
+
+def test_off_loopback_the_key_opens_no_door(gateway, tmp_path, monkeypatch):
+    monkeypatch.setattr(director, "PAUSE", 0)
+    (tmp_path / "director").mkdir()
+    (tmp_path / "director" / "director.key").write_text("la-cle\n")
+    exposed = Directors(tmp_path / "director", exposed=True)  # no login yet, and the hub is exposed
+    door = gateway(directors=exposed)
+    assert door.get("/director").json() == {"director": False, "login": "", "asks": "login", "instance": "", "language": "fr"}
+    wrong = door.post("/director", json={"key": "la-cle"})
+    assert wrong.status_code == 401 and not wrong.cookies and door.get("/sessions").status_code == 401
+    session = director.session("la-cle", now=time.time())  # a session of the key, signed as the key signs it
+    assert door.get("/sessions", headers={"cookie": f"{director.cookie('la-cle')}={session}"}).status_code == 401
+    exposed.found("jc", "JC", PASSWORD)
+    assert door.post("/director", json={"login": "jc", "password": PASSWORD}).status_code == 204  # a login opens it
+    assert door.get("/sessions").status_code == 200
+    assert gateway(directors=Directors(exposed.runtime)).post("/director", json={"key": "la-cle"}).status_code == 401  # the key: no more
+
+
+def parallel(door, bodies):
+    """The time `bodies`, posted at once to the door, took, and their statuses."""
+    began = time.monotonic()
+    with door, ThreadPoolExecutor(len(bodies)) as pool:  # entered: one event loop serves them all, as the gateway's does
+        codes = list(pool.map(lambda b: door.post("/director", json=b).status_code, bodies))
+    return time.monotonic() - began, codes
+
+
+def test_wrong_tries_on_one_login_wait_one_after_another(door, directors, monkeypatch):
+    monkeypatch.setattr(director, "PAUSE", 0.15)
+    directors.found("jc", "JC", PASSWORD)
+    took, codes = parallel(door, [{"login": "jc", "password": f"faux-{n}"} for n in range(4)])
+    assert codes == [401] * 4 and took >= 4 * 0.15
+
+
+def test_wrong_tries_on_unknown_logins_share_one_line_and_each_known_login_has_its_own(door, directors, monkeypatch):
+    monkeypatch.setattr(director, "PAUSE", 0.2)
+    directors.found("jc", "JC", PASSWORD)
+    directors.invite("bob")
+    directors.welcome(directors.invite("bob"), PASSWORD)
+    took, _ = parallel(door, [{"login": f"inconnu-{n}", "password": "x"} for n in range(3)])
+    assert took >= 3 * 0.2  # unknown logins: one lock for all, so the names an attacker invents grow nothing
+    took, codes = parallel(door, [{"login": "jc", "password": "x"}, {"login": "bob", "password": "x"}])
+    assert codes == [401, 401] and took < 2 * 0.2  # two known logins wait side by side
+
+
+def test_scrypt_runs_two_at_most(door, directors, monkeypatch):
+    monkeypatch.setattr(director, "PAUSE", 0)
+    logins = [f"jc{n}" for n in range(6)]
+    directors.found(logins[0], "JC", PASSWORD)
+    for login in logins[1:]:
+        directors.welcome(directors.invite(login), PASSWORD)
+    running, most, real = [0], [0], kernel.verifies
+
+    def spy(password, stored):
+        running[0] += 1
+        most[0] = max(most[0], running[0])
+        time.sleep(0.1)  # long enough for the others to ask
+        running[0] -= 1
+        return real(password, stored)
+
+    monkeypatch.setattr(kernel, "verifies", spy)
+    _, codes = parallel(door, [{"login": login, "password": "x"} for login in logins])
+    assert codes == [401] * 6 and most[0] == 2
