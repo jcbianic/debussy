@@ -490,7 +490,7 @@ def test_nobody_but_a_director_changes_the_title_a_named_director_gave(two):
     assert two.cards.get(c).card.title == "Le titre d'alice"
 
 
-# A split: the parent card and its sub-cards write to each other by `tell`, and by nothing else (ADR 0103).
+# A split: the parent card and its sub-cards write to each other by `tell`, and by nothing else (ADR 0105).
 
 
 @pytest.fixture
@@ -528,7 +528,7 @@ def test_every_write_but_tell_stays_refused_between_a_parent_card_and_its_sub_ca
     home, card = (1, 3) if way == "down" else (3, 1)
     before = cut.journal.page(f"card:{card}").model_dump()
     e = refusal(lambda: WRITES[verb](cut, str(card), session_of(cut, home)))
-    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
+    assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR_ONLY" if verb in DIRECTORS else "NOT_YOURS")  # the order of refusals of `next`
     assert cut.journal.page(f"card:{card}").model_dump() == before
 
 

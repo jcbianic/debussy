@@ -187,7 +187,7 @@ says why for each entry, and only shrinks.
   `test_under_a_job_a_command_run_in_line_carries_no_context_of_the_instance`, `test_a_server_carries_no_debussy_variable_and_finds_no_launcher`,
   `test_a_branch_s_code_run_in_the_work_finds_no_instance`, `gateway/tests/test_cli_launcher.py`.
 - **A card's session writes on its own card alone** (ADR 0047). A session whose home is a card is refused (`NOT_YOURS`, exit 3) the
-  write verbs of any other card, but `tell` between a parent card and its sub-cards, either way, never between sisters (ADR 0103).
+  write verbs of any other card, but `tell` between a parent card and its sub-cards, either way, never between sisters (ADR 0105).
   `test_every_write_is_refused_to_the_handler_of_another_card_and_leaves_the_journal_as_it_was`,
   `test_every_write_but_tell_stays_refused_between_a_parent_card_and_its_sub_cards`.
 - **The Director is asked, never compared** (ADR 0102). A Director is anonymous (`DIRECTOR`) or named (`director("alice")`, key

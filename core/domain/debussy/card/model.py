@@ -213,7 +213,7 @@ def counts_for(director: str, caller: Caller) -> bool:
 def own_card(home: int, card: int, kin: tuple[int, int] | None = None) -> None:
     """A session whose home is the card `home` writes on that card alone (`home` 0: it belongs to no card, so nothing holds it); any other
     is refused. A message alone (`kin` given: the parent cards of `home` and of `card`, 0 for none) also passes between a parent card and
-    its sub-cards, either way, never between sisters: those go through their parent card (ADR 0103). Declared, never proven (ADR 0018):
+    its sub-cards, either way, never between sisters: those go through their parent card (ADR 0105). Declared, never proven (ADR 0018):
     it guards against a mistake, not against a session that means to leave its card."""
     if not home or home == card:
         return

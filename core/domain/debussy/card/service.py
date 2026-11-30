@@ -3041,8 +3041,8 @@ class Cards:
             c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored, stewards, kin
         )
 
-    def _kin(self, c: CardEntry, sessions: Iterable[str]) -> set[str]:
-        """Those of `sessions` that belong to the parent card of `c` or to one of its sub-cards: what a message to them is no signal of (ADR 0103)."""
+    def _kin(self, c: CardEntry, sessions: Iterable[str]) -> builtins.set[str]:
+        """Those of `sessions` that belong to the parent card of `c` or to one of its sub-cards: what a message to them is no signal of (ADR 0105)."""
         kin = set()
         for s in sessions:
             try:
