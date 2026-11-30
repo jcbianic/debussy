@@ -74,7 +74,7 @@ TABLE: dict[str, Entry] = {
     "test": _verb(
         "checkout",
         "run_tests",
-        "Run the steps to pass before pushing, in this repository's tree: the board's (`[[test]]`), else Debussy's own. A light step runs\nhere, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's\nfast track: the checks under a minute, the full suite left for later; it measures, without coverage. For a long suite (a tool call has a time\nlimit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`.",
+        "Run the steps to pass before pushing, in this repository's tree: the board's (`[\\[test]]`), else Debussy's own. A light step runs\nhere, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's\nfast track: the checks under a minute, the full suite left for later; it measures, without coverage. For a long suite (a tool call has a time\nlimit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`.",
     ),
     "update": _noun(
         "checkout",

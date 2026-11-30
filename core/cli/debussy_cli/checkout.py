@@ -207,7 +207,7 @@ def run_tests(
         int | None, typer.Option(help="The most seconds each heavy step, or the detached suite, may run (default: the line's).")
     ] = None,
 ) -> None:
-    """Run the steps to pass before pushing, in this repository's tree: the board's (`[[test]]`), else Debussy's own. A light step runs
+    """Run the steps to pass before pushing, in this repository's tree: the board's (`[\\[test]]`), else Debussy's own. A light step runs
     here, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's
     fast track: the checks under a minute, the full suite left for later; it measures, without coverage. For a long suite (a tool call has a time
     limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
