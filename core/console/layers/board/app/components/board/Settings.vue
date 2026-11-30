@@ -65,7 +65,7 @@ defineExpose({ goto });
       <BoardSettingsFold v-bind="fold('board')"><BoardSettingsIdentity :board="detail.board" :places="places" :linked="linked" :team="recruits.length" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
       <template v-if="!alone">
       <BoardSettingsFold v-bind="fold('repositories')">
-        <BoardSettingsRepositories :repositories="detail.board.repositories" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsRepositories :repositories="detail.board.repositories" :clones="detail.clones" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <slot name="clones" />
       </BoardSettingsFold>
       <BoardSettingsFold v-bind="fold('recipes')">

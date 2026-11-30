@@ -513,7 +513,9 @@
       "designate": "Désigner un chemin",
       "designateHelp": "absolu ; vide : dans le runtime de l'instance",
       "pathPlaceholder": "/chemin/du/clone",
-      "designateButton": "Désigner"
+      "designateButton": "Désigner",
+      "designateOne": "Désigner un autre chemin",
+      "designateOther": "Désigner un autre chemin ({repository})"
     },
     "repositoryFacts": {
       "product": " (le Product de l'instance)",
@@ -1107,7 +1109,13 @@
         "roleDefault": "aucun rôle",
         "idDefault": "l'identifiant du dépôt",
         "repositoryDefault": "le Product de l'instance",
-        "defaultDefault": "le premier dépôt"
+        "defaultDefault": "le premier dépôt",
+        "label": "Les dépôts du board",
+        "col": "Dépôt",
+        "cloneCol": "Clone sur cette machine",
+        "line": "Ligne",
+        "present": "présent",
+        "absent": "absent"
       },
       "recipes": {
         "id": "Identifiant",
@@ -1215,7 +1223,8 @@
       "split": {
         "parent": "Type d'une carte découpée",
         "example": "Pour donner un type aux cartes mères, le fichier dirait :"
-      }
+      },
+      "defaultTag": "défaut"
     }
   }
 }

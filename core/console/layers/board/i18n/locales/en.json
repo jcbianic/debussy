@@ -513,7 +513,9 @@
       "designate": "Designate a path",
       "designateHelp": "absolute; empty: in the instance's runtime",
       "pathPlaceholder": "/path/to/the/clone",
-      "designateButton": "Designate"
+      "designateButton": "Designate",
+      "designateOne": "Designate another path",
+      "designateOther": "Designate another path ({repository})"
     },
     "repositoryFacts": {
       "product": " (the instance's Product)",
@@ -1107,7 +1109,13 @@
         "roleDefault": "no role",
         "idDefault": "the repository's id",
         "repositoryDefault": "the instance's Product",
-        "defaultDefault": "the first repository"
+        "defaultDefault": "the first repository",
+        "label": "The board's repositories",
+        "col": "Repository",
+        "cloneCol": "Clone on this machine",
+        "line": "Line",
+        "present": "present",
+        "absent": "missing"
       },
       "recipes": {
         "id": "Id",
@@ -1215,7 +1223,8 @@
       "split": {
         "parent": "Type of a split card",
         "example": "To give the parent cards a type, the file would say:"
-      }
+      },
+      "defaultTag": "default"
     }
   }
 }
