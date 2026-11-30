@@ -24,7 +24,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, git, host, ids, instance, library, queue, runtime, session
+from debussy import account, agent, board, card, git, host, ids, instance, library, queue, runners, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
@@ -57,6 +57,7 @@ class Debussy:
     queue: Queue
     instance: instance.Keeper
     runtime: runtime.Runtime
+    runners: runners.Runners  # the register of the places where runs happen, the Hub's own among them (ADR 0106)
     account: account.Accounts
     settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
     mark: Callable[[], str]  # where the ledger stands (`Ledger.mark`): what the gateway watches to tell the console it changed (ADR 0087)
@@ -302,6 +303,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         entered=lambda board, state, since: cards.entered(board, state, since),
         upstream=upstream,
     )  # a board deleted loses its cards, which are wired below
+    register = runners.wire(ledger, s.runtime / "runners")  # the register of the runners, below the bricks
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
@@ -349,6 +351,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         queue=line,
         instance=keeper,
         runtime=here,
+        runners=register,
         account=accounts,
         settings=s,
         mark=ledger.mark,

@@ -311,6 +311,7 @@ WITHOUT_ID = {
     "quota_probe": "reading probed_at problem",
     "quota_samples": "at kind resets_at",
     "instructions": "digest persona text",  # the text a run was given, kept as it was: a record with no id, never rewritten
+    "runners": "id director name joined_at seen_at retired_at ready token_hash",  # the register of the places where runs happen: a Director's login, a machine's name and uuid, no board nor agent (ADR 0106)
     "run_models": "model",
     "run_servers": "server status",  # an MCP server's key and what `init` said of it: no id
     "run_skills": "skills",  # skill names and their calls: no id

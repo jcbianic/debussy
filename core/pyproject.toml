@@ -109,7 +109,7 @@ modules = ["debussy_cli", "debussy_gateway"]
 name = "Layers of the domain: the composition root, the ledger's schema, the bricks (the instance's module beside the highest: it names Session, Agent, Board and the runtime; the runtime's, Cycle's and Chantier's beside Agent: they name none; Artefact's, Journal's, Git's and Ids's beside the lowest: they name none), the kernel (which names no brick)"
 type = "layers"
 layers = ["debussy.build", "debussy.schema", "debussy.instance", "debussy.card", "debussy.board | debussy.account", "debussy.agent | debussy.runtime | debussy.cycle | debussy.worksite", "debussy.library",
-    "debussy.session | debussy.host | debussy.queue | debussy.artifact | debussy.journal | debussy.git | debussy.ids", "debussy.kernel"]
+    "debussy.session | debussy.host | debussy.queue | debussy.artifact | debussy.journal | debussy.git | debussy.ids", "debussy.runners", "debussy.kernel"]
 
 # The runtime's module sits beside Agent for the layers, so that it may use the modules beside Session (Git, Journal): it names no brick.
 [[tool.importlinter.contracts]]
@@ -173,7 +173,7 @@ type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream", "debussy.session.vibe_stream",
     "debussy.session.views", "debussy.session.places", "debussy.card.stats", "debussy.board.poste", "debussy.board.records",
     "debussy.host.model", "debussy.host.views", "debussy.queue.model", "debussy.queue.views", "debussy.account.model", "debussy.agent.conversation",
-    "debussy.agent.rewording", "debussy.library.model", "debussy.instance.palette", "debussy.instance.style", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.journal.views", "debussy.journal.digest", "debussy.git.model", "debussy.git.patch", "debussy.git.reads", "debussy.ids.model"]
+    "debussy.agent.rewording", "debussy.library.model", "debussy.instance.palette", "debussy.instance.style", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.journal.views", "debussy.journal.digest", "debussy.git.model", "debussy.git.patch", "debussy.git.reads", "debussy.ids.model", "debussy.runners.model", "debussy.runners.views"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session.claude", "debussy.session.vibe", "debussy.session.harnesses", "debussy.session.local", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings", "debussy.kernel.work",
@@ -184,6 +184,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
     "debussy.account.claude", "debussy.account.provider", "debussy.account.vibe", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
     "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.library.service", "debussy.agent.avatars", "debussy.agent.personas", "debussy.agent.context", "debussy.agent.documents", "debussy.agent.connectors",
     "debussy.git.github", "debussy.git.branch", "debussy.git.repository",
+    "debussy.runners.store", "debussy.runners.service",
 ]
 
 # The pure files that read a brick below through its package, which brings that brick's adapters with it: none of their own imports is
@@ -284,6 +285,19 @@ name = "Ids's module's files are imported from inside it only: outside, its pack
 type = "protected"
 protected_modules = ["debussy.ids.*"]
 allowed_importers = ["debussy.ids"]
+
+# The runners' module has a layer of its own, just above the kernel: it names no brick, nor any module.
+[[tool.importlinter.contracts]]
+name = "The runners' module names no brick, nor any module"
+type = "forbidden"
+source_modules = ["debussy.runners"]
+forbidden_modules = ["debussy.session", "debussy.host", "debussy.queue", "debussy.artifact", "debussy.journal", "debussy.ids", "debussy.git", "debussy.agent", "debussy.runtime", "debussy.cycle", "debussy.worksite", "debussy.library", "debussy.account", "debussy.board", "debussy.card", "debussy.instance"]
+
+[[tool.importlinter.contracts]]
+name = "The runners' module's files are imported from inside it only: outside, its package"
+type = "protected"
+protected_modules = ["debussy.runners.*"]
+allowed_importers = ["debussy.runners"]
 
 [[tool.importlinter.contracts]]
 name = "The library's files are imported from inside it only: outside, its package"

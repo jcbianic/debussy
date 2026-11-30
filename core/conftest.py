@@ -38,6 +38,7 @@ from debussy.kernel.instance import Archive
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue import FakeExecutor, Pressure, Queue
+from debussy.runners import Runners
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions
 from debussy.worksite import Worksites
@@ -571,6 +572,7 @@ class World:
             queue=self.queue,
             instance=self.instance,
             runtime=self.runtime_for(bare),
+            runners=Runners(ledger, self.folder.parent / "runtime" / "runners"),
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
             mark=ledger.mark,
@@ -718,6 +720,7 @@ class World:
             queue=self.queue,
             instance=self.keeper(settings, lambda: extensions.report),
             runtime=self.runtime_for(settings),
+            runners=self.debussy.runners,
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
             mark=self.ledger.mark,

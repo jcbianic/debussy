@@ -34,6 +34,7 @@ its own repository (ADR 0015). `docs/` holds the glossary, the ADRs and the desi
     core/domain/debussy/ids/            the module Ids, beside Session (ADR 0076; not a brick: it names none): the registry of the ids the system emits
     core/domain/debussy/git/            the module Git, beside Session (ADR 0063; not a brick: it names none, no table): what the core still asks of git and GitHub itself
     core/domain/debussy/worksite/       the module Chantier, beside Agent, below Card (ADR 0083; not a brick: it names none, no table): where an owner works, apart from every other
+    core/domain/debussy/runners/        the module Runners, below Session, above the kernel (ADR 0106; not a brick: it names none): the register of the runners, the Hub's among them
     core/domain/debussy/timing/         the relevé, neither brick nor module (card 162, ADR 0100): the time the instance spends, counted for the agent that optimises; the standard library alone
     core/domain/debussy/schema.py       the one ledger (`runtime/debussy.sqlite`): its migrations, in order, across bricks
     core/domain/debussy/instance/       what Debussy does for the instance (ADR 0015; not a brick, no table): above Card in the layers, names no Card; the runtime is read, not its own

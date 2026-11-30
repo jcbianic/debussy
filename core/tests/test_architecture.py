@@ -47,9 +47,10 @@ NOT_BRICKS = {
     "ids",
     "worksite",
     "library",
+    "runners",
     "timing",
 }  # timing: the relevé, neither brick nor module, imported by the edges alone (ADR 0100)
-MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library"]
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library", "runners"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -117,6 +118,7 @@ ADAPTERS = {
     "cycle": set(),  # pure, all of it
     "worksite": {"service", "copies"},  # copies: the seat's copies of the repositories it reads, a folder, a lock, a thread (card 226)
     "library": {"service"},  # model is pure
+    "runners": {"service", "store"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -426,6 +428,12 @@ FOR_TESTS["journal"] = set()
 FOR_TESTS["ids"] = set()
 FOR_TESTS["worksite"] = set()
 FOR_TESTS["library"] = set()
+FOR_TESTS["runners"] = {
+    "HUB",
+    "PROTOCOL",
+    "Joined",
+    "RunnerView",
+}  # the Hub's id, the protocol number and what the register says, which T4.2a's tests read; Session reads them from T4.2a's second ticket
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["timing"] = {"Recorder"}  # what `wire` gives, which a test names to pass it on; the edges keep it unnamed
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
@@ -630,6 +638,10 @@ INTERFACE = {
         10,
         24,
     ),  # one pull from a source, once (the pin does not move): + take, read, record, renew: an offer found and read at its source's version, the lines of what was pulled, the line whose source moved taken there, which Agent's kinds, Board and the instance's copied kinds each wrote out; - blob (read, at the kind's limit), - stale and - keep (renew, with or without a write), - Declared.offers (a pass-through to Upstream.offers); Offer says the line `pulled` from it; card 204: + Declared.local, the file of a line read from its kept folder or its source's copy at its version, never downloaded (Agent reads a skill's lock); card 203 (T2): + Declared.stale and Declared.keep: the line of a name whose source moved (REFUSED CURRENT otherwise) and its version taken, which every kind uses instead of its own; (T1): + Offer, Declared.offered: what the plugged sources offer of a kind, in order, which each kind reads instead of walking the sources; + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
+    "runners": (
+        7,
+        3,
+    ),  # card 248 (T4.2a, ADR 0106): the register: HUB, PROTOCOL, SCHEMA_V1, Joined, RunnerView, Runners, wire; its verbs list, of, join (the pin is recounted at the commit)
     "worksite": (
         3,
         11,
@@ -1039,6 +1051,11 @@ APART = {
     ),
     "worksite": Apart(
         "cards?|cartes?|boards?|sessions?|agents?|artifacts?|handlers?", ("test_worksite.py",), ("a card", "its Agent", "the handler")
+    ),
+    "runners": Apart(
+        "sessions?|cards?|boards?|agents?|artifacts?|handlers?|worksites?|chantiers?",
+        ("test_runners.py",),
+        ("a session", "the handler", "a worksite"),
     ),
     "host": Apart(
         "cards?|cartes?|boards?|sessions?|agents?|artifacts?|artefacts?|handlers?", ("test_host.py",), ("a session", "the Board")
@@ -2130,7 +2147,7 @@ def path_leaks(model: Any, deep: bool, seen: set[Any] | None = None) -> list[str
     return found
 
 
-def test_no_absolute_path_crosses_the_atelier_protocol():
+def test_no_absolute_path_crosses_the_runner_protocol():
     from debussy.session import runner
 
     found = [leak for name, deep in CROSSES.items() for leak in path_leaks(getattr(runner, name), deep)]
@@ -2151,7 +2168,7 @@ class _Made:
     note: str = ""
 
 
-def test_the_atelier_path_guard_bites():
+def test_the_runner_path_guard_bites():
     assert path_leaks(_Made, True) == [
         "_Made.where: a Path crosses the seam, make it a PlaceKey",
         "_Made.cwd: named like a path, it is not a PlaceKey",
