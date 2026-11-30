@@ -105,11 +105,15 @@ test("a stale base carries a clock, with the age of the last fetch when it is kn
   assert.match(known.textContent!, /dernier fetch/);
 });
 
-test("a source read on a copy says how long ago it was read, and a clone says nothing of it", async () => {
-  assert.equal((await mount(ChangeRepo, { source: SOURCE })).find("[data-test=card-repo-copy]"), null);
-  const copy = { ...SOURCE, copied: true, clone: "acme/app", fetched_at: "2020-01-01T00:00:00Z" };
-  const read = (await mount(ChangeRepo, { source: copy })).find("[data-test=card-repo-copy]")!;
+test("a source says how long ago it was read, copy or clone, and a stale one says only its delay", async () => {
+  assert.equal((await mount(ChangeRepo, { source: { ...SOURCE, fetched_at: "" } })).find("[data-test=card-repo-read]"), null);
+  const clone = { ...SOURCE, fetched_at: "2020-01-01T00:00:00Z" };
+  const read = (await mount(ChangeRepo, { source: clone })).find("[data-test=card-repo-read]")!;
   assert.match(read.textContent!, /Lue il y a \d+ j/);
+  const copy = { ...clone, copied: true, clone: "acme/app" };
+  assert.match((await mount(ChangeRepo, { source: copy })).find("[data-test=card-repo-read]")!.textContent!, /Lue il y a \d+ j/);
   assert.equal((await mount(ChangeRepo, { source: copy })).find("[data-test=card-repo-stale]"), null);
-  assert.equal((await mount(ChangeRepo, { source: { ...copy, fetched_at: "" } })).find("[data-test=card-repo-copy]"), null);
+  const stale = await mount(ChangeRepo, { source: { ...clone, stale: true } });
+  assert.equal(stale.find("[data-test=card-repo-read]"), null);
+  assert.ok(stale.find("[data-test=card-repo-stale]"));
 });

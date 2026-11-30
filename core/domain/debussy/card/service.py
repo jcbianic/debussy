@@ -1155,8 +1155,8 @@ class Cards:
     @staticmethod
     def _nothing(wants: list[bs.Want], changes: Changes) -> str:
         """What stops a diff, as a refusal says it: the first thing missing in the clones read, and where it was looked for; empty when nothing is."""
-        for w, read, copied in zip(wants, changes.reads, changes.copied, strict=True):
-            if (s := bs.said(w, read, copied)).missing:
+        for w, read, copied, fresh in zip(wants, changes.reads, changes.copied, changes.fresh, strict=True):
+            if (s := bs.said(w, read, copied, fresh)).missing:
                 at = f"clone {s.clone}" if s.missing == "clone" else f"{', '.join(s.looked)} dans {s.clone} ({s.missing_from})"
                 return {"clone": f"clone illisible : {s.clone}", "base": f"base introuvable : {at}", "head": f"tête introuvable : {at}"}[
                     s.missing
@@ -1313,7 +1313,7 @@ class Cards:
 
         def read(told: str, why: str) -> Branched:
             wants, changes = self._branch(c, journal, held, only=repo)
-            return Branched(line=self._line(c, e, caller), source=bs.said(wants[0], changes.reads[0], changes.copied[0]))
+            return Branched(line=self._line(c, e, caller), source=bs.said(wants[0], changes.reads[0], changes.copied[0], changes.fresh[0]))
 
         return _Penned(read)
 
@@ -1807,7 +1807,10 @@ class Cards:
                 )
                 for f in files
             ],
-            sources=[bs.said(w, read, copied) for w, read, copied in zip(wants, changes.reads, changes.copied, strict=True)],
+            sources=[
+                bs.said(w, read, copied, fresh)
+                for w, read, copied, fresh in zip(wants, changes.reads, changes.copied, changes.fresh, strict=True)
+            ],
         )
 
     def artifact(self, key: str, n: str) -> ArtifactFile:

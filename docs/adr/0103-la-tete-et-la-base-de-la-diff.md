@@ -88,6 +88,12 @@ branche à la tête que sa mère a déclarée, lue dans le journal de la mère ;
   crée celle de la branche par défaut, que nul fetch ne bouge : elle est supprimée, HEAD détaché) : un nom de base se lit donc sur
   `origin/*`, jamais sur une branche figée. Le verbe `refresh` du module Git (`fetch --prune origin`, sans erreur levée) porte le
   fetch ; le pin INTERFACE de `git` passe de 29 à 30 par cette décision.
+- **D6, amendé le 2026-11-30 (carte 250, T2)** : le core fetch aussi le **clone** qu'il lit (`Worksites.changes`), au plus une fois
+  par minute et par clone, avec le même code que les copies (`Copies.fresh`) et **sans `--prune`** : les `origin/card-*` des branches
+  fusionnées puis supprimées restent, et la diff d'une carte fusionnée garde sa tête. Les marques (`.fetched`, `.failed`, `.lock`) sont
+  rangées sous `<copies>/.clones/`, jamais dans le `.git` du Directeur. `stale` change de sens : une base lue sur `origin/` alors que
+  le fetch de cette lecture a échoué (hors ligne, distant injoignable) ; la lecture continue sur ce qu'il y a. Une copie du siège n'est
+  toujours jamais `stale`. `fetched_at` reste la date de `FETCH_HEAD`, et la console la montre aussi pour un clone (« Lue il y a X »).
 
 ## Ce qui reste ouvert
 

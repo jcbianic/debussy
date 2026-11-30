@@ -988,7 +988,7 @@ class DiffSource(View):
     pull: int  # the pull request deposited for the repository: its number (0: none), its address, and its state (empty: GitHub said none)
     pull_url: str
     pull_state: str  # open | merged | closed
-    stale: bool  # the base was declared or read in the pull request and found only on `origin/…`: as fresh as the last fetch
+    stale: bool  # the base was declared or read in the pull request, found on `origin/…`, and the fetch of this read did not work: as fresh as the last one that did
     fetched_at: str  # that last fetch of the clone, a UTC stamp; empty: unknown
     copied: bool  # read on the seat's copy of the repository, shown in `clone` as its `owner/name` (card 226): never `stale`, `fetched_at` says its age
 

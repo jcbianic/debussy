@@ -167,7 +167,9 @@ def test_a_key_at_the_seat_reads_its_local_clone_as_before(tmp_path):
     origin = remote_with_work(tmp_path)
     clone = a_clone(tmp_path / "clone", "work-7-local", changed="elsewhere.py")
     found = read(at_an_atelier(tmp_path, {"acme/app": origin}), "seat-12", "acme/app", clone)
-    assert found.branch == "work-7-local" and found.copied == ("",) and not (tmp_path / "copies").exists()
+    assert (
+        found.branch == "work-7-local" and found.copied == ("",) and not (tmp_path / "copies" / "acme").exists()
+    )  # no copy: the clone's fetch marks are under `.clones/`
 
 
 def test_a_key_at_an_atelier_with_no_repository_name_is_missing_the_clone_and_no_copy_is_made(tmp_path):

@@ -282,7 +282,7 @@ def test_a_pull_request_github_cannot_read_falls_to_the_default_and_says_so(worl
     assert (s.pull, s.pull_url, s.pull_state, s.source) == (5, PR, "", "default")
 
 
-def test_a_declared_base_found_only_on_the_remote_is_stale_and_the_default_never_is(world):
+def test_a_declared_base_read_on_origin_after_a_failed_fetch_is_stale_and_the_default_never_is(world):
     c = card(world)
     repo = world.folder.parent
     stacked(repo)
@@ -325,6 +325,72 @@ def test_a_head_that_exists_locally_and_on_origin_is_read_locally(world):
     world.cards.write(c, Branch(head="fix/x"))
     [s] = world.cards.diff(c).sources
     assert s.head == "fix/x" and paths(world, c) == ["b.py", "c.py"]
+
+
+# The clone read is fetched by the core, at most once a minute (card 250, T2).
+
+
+def with_a_remote(world, tmp_path):
+    """The card's clone with a real `origin` (a bare repository next to `tmp_path`) and the card's PR `fix/x → main` deposited: `(card,
+    other, clone)`, `other` being another clone of the remote, where others merge. The head `fix/x` is the clone's alone."""
+    c, repo = card(world), world.folder.parent
+    remote, other = (tmp_path.with_name(f"{tmp_path.name}-{n}") for n in ("remote", "other"))
+    based(repo)
+    subprocess.run(["git", "clone", "-q", "--bare", str(repo), str(remote)], check=True)
+    subprocess.run(["git", "clone", "-q", str(remote), str(other)], check=True)
+    git(repo, "remote", "add", "origin", str(remote))
+    git(repo, "fetch", "-q", "origin")
+    commit(repo, "fix/x", {"b.py": "B\n"}, "origin/main")
+    deposit(world, c, PR)
+    world.on_pulls[PR] = Pull("open", "t", "fix/x", "main")
+    return c, other, repo
+
+
+def merge(other, name):
+    """What others merge on the remote's `main`: a commit pushed from `other`."""
+    commit(other, "main", {name: "X\n"})
+    git(other, "push", "-q", "origin", "main")
+
+
+def rev(where, ref):
+    return subprocess.run(["git", "-C", str(where), "rev-parse", ref], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def marks(tmp_path, suffix):
+    [mark] = (tmp_path / "runtime" / "copies" / ".clones").glob(f"*.{suffix}")
+    return mark
+
+
+def aged(mark, seconds=120):
+    os.utime(mark, (time.time() - seconds,) * 2)
+
+
+def test_the_clone_read_is_fetched_once_a_minute_at_most(world, tmp_path):
+    c, other, repo = with_a_remote(world, tmp_path)
+    merge(other, "m.py")  # the remote moves on: others merged
+    assert paths(world, c) == ["b.py"]  # the head was cut from the old main: only its own file
+    assert rev(repo, "origin/main") == rev(other, "main")  # read after a fetch
+    merge(other, "n.py")
+    paths(world, c)
+    assert rev(repo, "origin/main") != rev(other, "main")  # a second read within the minute fetches nothing
+    aged(marks(tmp_path, "fetched"))
+    paths(world, c)
+    assert rev(repo, "origin/main") == rev(other, "main")
+
+
+def test_a_remote_that_does_not_answer_is_no_error_and_the_diff_is_read_on_what_there_is(world, tmp_path):
+    c, _, repo = with_a_remote(world, tmp_path)
+    assert world.cards.diff(c).sources[0].stale is False  # the fetch worked: fresh
+    fetched_at = world.cards.diff(c).sources[0].fetched_at
+    assert fetched_at
+    aged(marks(tmp_path, "fetched"))
+    git(repo, "remote", "set-url", "origin", str(tmp_path / "gone"))
+    d = world.cards.diff(c)
+    assert [f.path for f in d.files] == ["b.py"] and (d.sources[0].stale, d.sources[0].fetched_at) == (True, fetched_at)
+    failed = marks(tmp_path, "failed")
+    before = failed.stat().st_mtime_ns
+    world.cards.diff(c)
+    assert marks(tmp_path, "failed").stat().st_mtime_ns == before  # no new try within the minute
 
 
 def test_card_21_reads_only_the_fix_against_the_epic(world):
@@ -393,7 +459,7 @@ def test_a_card_at_the_seat_is_not_read_on_a_copy(world, tmp_path):
     commit(world.folder.parent, f"card-{c}", {"c.py": "C\n"}, "main")
     s = world.cards.diff(c).sources[0]
     assert (s.copied, s.clone, [f.path for f in world.cards.diff(c).files]) == (False, str(world.folder.parent), ["c.py"])
-    assert not (tmp_path / "runtime" / "copies").exists()
+    assert not (tmp_path / "runtime" / "copies" / "acme").exists()  # no copy is made: the clone's marks live under `.clones/`
 
 
 def test_with_its_atelier_closed_a_peer_reads_and_comments_the_diff(world, tmp_path):

@@ -19,9 +19,11 @@ tree a folder is in (a look at the folders, no process).
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import tarfile
+from contextlib import suppress
 from pathlib import Path
 
 from debussy.git._process import content, git
@@ -74,9 +76,25 @@ def clone(url: str, folder: Path, *, whole: bool = False) -> None:
     building.replace(folder)
 
 
-def refresh(folder: Path) -> bool:
-    """`folder`'s `origin` fetched, the branches it no longer has pruned: whether it worked. Raises nothing; a copy is read as it is when not."""
-    return git("fetch", "--prune", "origin", folder=folder).ok  # the process's own 30 s
+def refresh(folder: Path, prune: bool = True) -> bool:
+    """`folder`'s `origin` fetched, the branches it no longer has pruned unless `prune` is False (a clone keeps its `origin/card-*` once their
+    branch is merged and deleted): whether it worked. Raises nothing; a copy or a clone is read as it is when not."""
+    at = git("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD", folder=folder)
+    path = Path(at.out.strip()) if at.ok and at.out.strip() else None
+    before = _mtime(path)
+    if git("fetch", *(["--prune"] if prune else []), "origin", folder=folder).ok:  # the process's own 30 s
+        return True
+    if path is not None and before is not None:  # git empties FETCH_HEAD before it connects: a failed try must not pass for a fetch
+        with suppress(OSError):
+            os.utime(path, ns=(before, before))
+    return False
+
+
+def _mtime(path: Path | None) -> int | None:
+    try:
+        return path.stat().st_mtime_ns if path is not None else None
+    except OSError:
+        return None
 
 
 def update(folder: Path) -> None:

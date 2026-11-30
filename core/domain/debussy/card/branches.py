@@ -81,9 +81,10 @@ def wanted(
     return out
 
 
-def said(w: Want, read: BranchChanges, copied: str = "") -> DiffSource:
+def said(w: Want, read: BranchChanges, copied: str = "", fresh: bool = False) -> DiffSource:
     """What the clone was read on, or the copy of the seat when `copied` names it. Several refs missing: one is named, the clone (the
-    copy), then the base, then the head. A copy is fetched by the core at most once a minute: it is never `stale`, `fetched_at` says its age."""
+    copy), then the base, then the head. A clone or a copy is fetched by the core at most once a minute before it is read (`fresh`: it worked): `stale` is a base read on
+    `origin/` when it did not, `fetched_at` says the age of the last fetch."""
     missing: Literal["", "clone", "base", "head"] = ""
     from_: Literal["", "declared", "pull", "parent", "default"] = ""
     looked: list[str] = []
@@ -108,7 +109,7 @@ def said(w: Want, read: BranchChanges, copied: str = "") -> DiffSource:
         pull=(pulled(w.pull) or ("", 0))[1],
         pull_url=w.pull,
         pull_state=w.pull_state,
-        stale=not copied and read.base.remote and w.base_from != "default",
+        stale=not fresh and read.base.remote and w.base_from != "default",
         copied=bool(copied),
         fetched_at=read.fetched_at,
     )

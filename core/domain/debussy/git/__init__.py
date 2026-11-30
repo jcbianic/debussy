@@ -20,7 +20,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
     tags(url)                                Debussy's own versions: the tags its repository publishes
     clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills);
                                               `clone(…, whole=True)`, every branch and no working tree: the seat's copy of a repository to read
-    refresh(folder)                           a whole copy's origin fetched and pruned, 30 s at most: whether it worked (card 226)
+    refresh(folder)                           a copy's origin fetched (pruned, unless `prune=False`: a clone's), 30 s at most: whether it worked (cards 226, 250)
     READS                                     the Bash patterns a read-only agent may run (declared, not proven), which build.py hands to Agent
     revision(repo, ref); fetch(repo, commit)  the full id of a commit or of a folder at a commit, and an older commit had in a shallow copy
     export(repo, commit, path, folder)        a folder of a copy as it is at a commit, written elsewhere (a skill pulled, ADR 0077)

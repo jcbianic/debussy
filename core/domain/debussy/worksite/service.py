@@ -94,15 +94,17 @@ class Worksites:
         clone, and never falls back to it: a closed laptop gives what an open one does. A copy not there yet, or a repository with no name,
         is a read that did not answer (`copied` says which read was on a copy)."""
         remote = bool(self._where(key))
-        reads, copied = [], []
+        reads, copied, fresh = [], [], []
         for prefix, name, clone, head, base in asked:
             folder = clone
             if remote:
                 found = self._copies.of(name) if self._copies is not None and name else None
                 folder = found or self._absent(name)
+            # a clone is fetched before it is read, once a minute at most (ADR 0103 D6); a copy is, by `of`
+            fresh.append(remote or (self._copies is not None and self._copies.fresh(clone)))
             reads.append((prefix, branch_changes(folder, head, base)))
             copied.append((name or "(owner/name)") if remote else "")
-        return replace(merged(reads), copied=tuple(copied))
+        return replace(merged(reads), copied=tuple(copied), fresh=tuple(fresh))
 
     def _absent(self, name: str) -> Path:
         """A path no repository is at, so that the module Git says the read did not answer."""
