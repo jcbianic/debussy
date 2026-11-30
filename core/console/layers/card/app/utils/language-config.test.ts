@@ -3,8 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import type { CardDemand, CardPhase, CardRow, CardTimelineView } from "./cards.ts";
-import { cardCrumbs, cardDemandMark, cardDemandText, cardFrictionChips, cardLinkState, cardOutcomeText, cardPhaseLabel, cardPhaseWindow, cardQualityRows, cardRailAction, cardRailMetrics, cardRowText, cardTabLabel, cardTimelineSummary, cardWaitHint } from "./cards.ts";
+import type { CardDemand } from "./cards.ts";
+import type { CardPhase, CardRow, CardTimelineView } from "./cardTimeline.ts";
+import { cardCrumbs, cardDemandMark, cardDemandText, cardLinkState, cardOutcomeText, cardTabLabel } from "./cards.ts";
+import { cardFrictionChips, cardPhaseLabel, cardPhaseWindow, cardRowText, cardTimelineSummary, cardWaitHint } from "./cardTimeline.ts";
+import { cardQualityRows, cardRailAction, cardRailMetrics } from "./cardRail.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");

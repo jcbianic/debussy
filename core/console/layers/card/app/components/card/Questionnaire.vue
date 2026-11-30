@@ -6,7 +6,8 @@
 // (`v-model:drafts`, by deposit: the card's tab and the artifact's page draw the same ones); a question with no draft starts from the answer
 // the deposit already has. The wider contexts unfolded are the page's too (`v-model:contexts`, keys of deposit and question: nothing is kept
 // past the visit); only the questions of the current deposit name the key that unfolds them all.
-import type { CardAnswerDraft as Draft, CardAnswerDrafts, CardAnswers, CardShelf } from "../../utils/cards";
+import type { CardAnswerDraft as Draft, CardAnswerDrafts } from "../../utils/cardDrafts";
+import type { CardAnswers, CardShelf } from "../../utils/cards";
 const { t } = useI18n();
 const { shortTime } = useFormat();
 

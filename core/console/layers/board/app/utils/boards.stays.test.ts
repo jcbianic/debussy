@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardStayRows, type BoardStays } from "./boards.ts";
+import { boardStayRows, type BoardStays } from "./boardStats.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 const FR = tongueOf("fr");

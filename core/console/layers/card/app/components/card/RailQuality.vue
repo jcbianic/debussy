@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A card's measure (ADR 0070): its eight metrics, each read two ways, what the card changed and where the repository stands; a reading
 // the measure does not give is « absente », never 0. Presenter: the measure comes with the card.
-import type { CardMeasureRow } from "../../utils/cards";
+import type { CardMeasureRow } from "../../utils/cardRail";
 
 const { t } = useI18n();
 const tongue = useTongue();

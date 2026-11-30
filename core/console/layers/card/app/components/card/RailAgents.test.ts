@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { CardAgent } from "../../utils/cards.ts";
+import type { CardAgent } from "../../utils/cardRail.ts";
 import RailAgents from "./RailAgents.vue";
 
 const sess = (id: string, name: string, archived = false) => ({ id, name, status: "done", started_at: "2026-11-19T10:00:00Z", archived });

@@ -5,7 +5,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
-import { boardUntilText } from "./boards.ts";
+import { boardUntilText } from "./boardRoutines.ts";
 import { dayOf, hour, lasting } from "../../../../app/utils/format.ts";
 
 /** A steward the board declares and where it is: its post, its status, the cards told to it (`kind` `task`: the guard; `stage`: a state's). */

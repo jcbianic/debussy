@@ -4,7 +4,8 @@
 // the Director (the last replaces the one before), and a person alone sends it or drops it. A script that speaks on its own is no one's gesture.
 // The proposal is kept in `sessionStorage` per card, so that it outlives the page of the card and the page of the artifact it was made on (the
 // frame is read again at each, and says nothing more); what is read back goes through `cardPrototypeMessage` again. A browser that keeps nothing: it lives as long as the page.
-import { cardPrototypeMessage, cardProposalStore, type CardPrototypeMessage } from "../utils/cards";
+import { cardPrototypeMessage, type CardPrototypeMessage } from "../utils/cardPrototype";
+import { cardProposalStore } from "../utils/cardDrafts";
 
 export function useCardPrototypeInbox(card: () => string) {
   const frames = new Set<HTMLIFrameElement>();

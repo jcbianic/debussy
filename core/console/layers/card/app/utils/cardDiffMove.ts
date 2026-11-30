@@ -3,7 +3,8 @@
 import { tk } from "../../../../app/utils/i18n.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { CardDiffBy, CardDiffContents } from "./cardDiffContents.ts";
-import { cardRowSpot, cardSpotRange, type CardChange } from "./cards.ts";
+import { cardRowSpot, cardSpotRange } from "./cardReview.ts";
+import type { CardChange } from "./cards.ts";
 
 /** Where the reader is in the open file: the hunk being read (`hunk`, from 0), whether its head has gone above the line (`past`) and whether the end of the file is on screen (`end`). */
 export type CardDiffHere = { hunk: number; past: boolean; end: boolean };

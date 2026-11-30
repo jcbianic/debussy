@@ -2,7 +2,7 @@
 // A board's stays state by state (ADR 0078, D11), in the board's order: its entries and returns, the median and p90 of the net stay, the gap to the
 // 30 days before, the Director's share of the wait, the target and the entries over it. A table; under 640 px a card per state, from the same rows, so
 // nothing scrolls sideways and an overshoot stays in view. The brick computed the figures (`boardStayRows` words them). Presenter.
-import type { BoardStays } from "../../utils/boards";
+import type { BoardStays } from "../../utils/boardStats";
 
 const props = defineProps<{ stays: BoardStays }>();
 const { t } = useI18n();

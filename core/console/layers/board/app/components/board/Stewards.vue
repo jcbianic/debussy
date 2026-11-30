@@ -5,7 +5,9 @@
 // Its count is the cards stopped, as the brick counts them (`watch.stopped`, each once). A board whose definition does not read has none (its Steward is in the header). The brick says all of it (`stewards`, `routines`,
 // `watch`): this counts nothing but what it is given. Presenter: it emits what is asked, the page acts.
 import type { BoardStewardState } from "../../utils/boardStewards";
-import type { BoardRecruit, BoardRoutine, BoardView, BoardWatch } from "../../utils/boards";
+import type { BoardRecruit, BoardWatch } from "../../utils/boardTeam";
+import type { BoardRoutine } from "../../utils/boardRoutines";
+import type { BoardView } from "../../utils/boards";
 
 const { t } = useI18n();
 const tongue = useTongue();

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardRecruit, BoardAgentWork } from "../../utils/boards.ts";
+import type { BoardRecruit, BoardAgentWork } from "../../utils/boardTeam.ts";
 import AgentWork from "./AgentWork.vue";
 
 const recruit = { agent: "ravel", agent_name: "Ravel", posts: ["Board Steward"], working: true, has_face: false, cards: 2, reliefs: 0, title: "Product Owner" } as BoardRecruit;

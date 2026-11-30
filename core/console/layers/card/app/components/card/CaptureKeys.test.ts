@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import CaptureKeys from "./CaptureKeys.vue";
-import { cardCaptureKeyRows } from "../../utils/cards.ts";
+import { cardCaptureKeyRows } from "../../utils/cardCaptures.ts";
 
 const rowsOf = (n: number) => cardCaptureKeyRows(Array.from({ length: n * 2 }, (_, i) => ({
   pos: i, key: `k${Math.floor(i / 2)}`, keyLabel: `Clé ${Math.floor(i / 2) + 1}`, where: "x",

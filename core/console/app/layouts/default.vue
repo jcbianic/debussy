@@ -84,7 +84,14 @@ const openDemand = async () => {
   if (!demandAgents.value.length) demandAgents.value = await agentApi().then((l) => l.agents.filter((a) => !a.error).map((a) => ({ id: a.id, name: a.name }))).catch(() => []);
   demand.show();
 };
-const homeReads: HomeReads = { cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined), openThread: (th) => { panelled.value = th; panelText.value = ""; thread.show({ session: th.session, title: th.title }); }, refreshThreads, openDemand, fresh: demand.fresh, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt };   // `steward.ready` is awaited below: no upkeep after it is a read that failed
+// `steward.ready` is awaited below: no upkeep after it is a read that failed
+const homeReads: HomeReads = {
+  cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh,   // the cards that await, and the answers given
+  lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,   // the boards, one line each
+  conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
+  openThread: (th) => { panelled.value = th; panelText.value = ""; thread.show({ session: th.session, title: th.title }); }, refreshThreads, openDemand, fresh: demand.fresh,   // the threads: the conversations, the cards of the thread boards, the panel and « + Demande »
+  upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,   // what the instance runs on
+};
 provideHome(homeReads);
 const home = useHome(homeReads);   // its doors, for the panel's reply: the Home's page takes the same reads
 const tellPanel = async () => { if (panelled.value && panelText.value.trim() && (await home.reply(panelled.value, panelText.value.trim()))) panelText.value = ""; };
@@ -120,6 +127,12 @@ const { bound, run } = useKeymap({
   }),
   chosen: () => shortcuts.value?.chosen,
 });
+// What the sidebar and the header draw of the keymap, made when it moves: the layout is drawn again every second (`now`), and a list made in
+// the template would be a new one each time, drawing the whole sidebar again for nothing.
+const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) })));
+const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.value], bound.value));
+const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
+const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
 const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
 await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
@@ -128,11 +141,11 @@ await settledReads();   // what the header and the sidebar draw is read before t
 <template>
   <div class="shell" :data-collapsed="collapsed || undefined">
     <a href="#main" class="shell__skip">{{ t('shell.skip') }}</a>
-    <AppSidebar :sections="sections.map((s) => ({ ...s, items: navWithKeys(s.items, bound) }))" :brand="brand" :path="here" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value"
-                :fold-keys="commandKbds(bound, 'sidebar')" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
+    <AppSidebar :sections="keyedSections" :brand="brand" :path="here" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value"
+                :fold-keys="foldKeys" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
       <template #foot>
-        <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppRailLink :item="navWithKeys([extensionsNav], bound)[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="footLinks[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="footLinks[1]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
         <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" v-model:language="language" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" />
       </template>
@@ -140,7 +153,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
       <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
-                 :palette-keys="commandKbds(bound, 'palette')" :director="directorVoice(who)" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
+                 :palette-keys="paletteKeys" :director="directorVoice(who)" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
         <template #tools>
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />

@@ -2,7 +2,7 @@
 // What the Relations view says of its centre when no exchange is chosen: its state, its runs, its cost, its sessions, and its exchanges
 // in the order of the star (the one on top, then the right), each of them a button that opens it. It draws what it is given.
 import type { CardRelationsRead } from "../../utils/cardRelations";
-import type { CardAgent } from "../../utils/cards";
+import type { CardAgent } from "../../utils/cardRail";
 
 const props = defineProps<{ relations: CardRelationsRead; centre: string; names?: Readonly<Record<string, string>> }>();
 const emit = defineEmits<{ select: [key: string]; contact: [from: string, key: string] }>();

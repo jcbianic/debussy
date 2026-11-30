@@ -1,0 +1,207 @@
+/* What a card's pieces are read and answered with: the demands of its rail, a questionnaire one question at a time, the review of the
+   diff, the page of a version, a text drawn as a review draws a file, and the threads of a review. After card-timeline.css, before
+   card-relations.css: the order is the cascade's. */
+/* CardRail's demands: what the Director asked for, a line each; one still missing is marked. */
+.card-demands { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12.5px; color: var(--sk-ink2); }
+.card-demands li[data-missing] { color: var(--sk-ink); font-weight: 600; }
+
+/* CardQuestionnaire: one question at a time, its progress, the steps, the recap before the send. */
+.card-questions__progress { margin: 0; color: var(--sk-ink2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.card-steps { display: flex; gap: 8px; }
+/* The looks CardQuestionSteps takes on request (`list`, `column`): the options as radios, the questions listed beside the card. Plain, both are invisible wrappers. */
+.card-stepper, .card-stepper__main { display: contents; }
+.card-opts { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.card-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; min-height: 44px; padding: 10px 11px; border: var(--sk-stroke, 1px) solid var(--sk-line2); border-radius: var(--sk-panel-radius, 6px); background: var(--sk-surface); cursor: pointer; line-height: 1.35; }
+.card-opt input { margin: 2px 0 0; accent-color: var(--sk-accent); }
+.card-opt[data-chosen] { border-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 10%, var(--sk-surface)); }
+.card-opt:has(input:disabled) { cursor: default; }
+.card-opt__rec { color: var(--sk-accent); font: 650 10px/1.8 var(--sk-mono, ui-monospace, monospace); font-style: normal; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.card-stepcol { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.card-stepcol button { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 8px; width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-panel-radius, 6px); background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-stepcol button:hover { border-color: var(--sk-line2); }
+.card-stepcol button[aria-current="step"] { border-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 9%, transparent); font-weight: 650; }
+.card-stepcol__n { grid-row: 1 / 3; display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--sk-line2); border-radius: 50%; font: 600 11px var(--sk-mono, ui-monospace, monospace); }
+.card-stepcol [data-done] .card-stepcol__n { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
+.card-stepcol__send .card-stepcol__n { border-style: dashed; }
+.card-stepcol__a { grid-column: 2; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.card-recap { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 20px; }
+.card-recap li { padding-left: 4px; }
+.card-recap li span { display: block; color: var(--sk-ink2); font-size: 13px; }
+.card-recap li[data-open] span { color: var(--sk-human); }
+
+/* The review of the diff: the margin's « + », the field under a line, the notes, the queue. */
+.card-changed__badge { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--sk-accent); color: var(--sk-on-accent); font-size: 11px; line-height: 18px; text-align: center; }
+.diff__gut { display: flex; align-items: center; justify-content: center; }
+.card-diff__add { visibility: hidden; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; line-height: 1; cursor: pointer; }
+.diff--rows [data-kind]:hover .card-diff__add, .card-diff__add:focus-visible { visibility: visible; }
+.diff--rows [data-range] { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
+.diff--rows [data-noted] { box-shadow: inset 3px 0 0 var(--sk-accent); }
+.diff--rows .diff__gut { user-select: none; }
+.diff--rows[data-dragging], .diff--rows[data-dragging] * { user-select: none; cursor: row-resize; }
+.card-note__anchor { display: block; white-space: pre-wrap; font-size: 11.5px; }
+.card-notes { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px 3ch; background: var(--sk-surface); border-block: 1px solid var(--sk-line); white-space: normal; font-family: var(--sk-font-ui); }
+.card-note { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 8px 10px; border: 1px solid var(--sk-line); border-left: 3px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: var(--sk-shadow); font-size: 13px; line-height: 1.45; color: var(--sk-ink); }
+.card-note[data-queued] { border-left-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 5%, var(--sk-raised)); }
+.card-note[data-composing] { border-color: var(--sk-accent); }
+.card-note small { display: block; color: var(--sk-ink3); }
+.card-note__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11.5px; color: var(--sk-ink3); }
+.card-note__state { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--sk-ink2); }
+.card-note[data-queued] .card-note__state { color: var(--sk-accent); }
+.card-note__span { font-family: var(--sk-font-mono); font-size: 11px; }
+.card-note__quote { display: block; overflow: hidden; padding-left: 8px; border-left: 2px solid var(--sk-line); font: 11.5px/1.4 var(--sk-font-mono); color: var(--sk-ink3); white-space: nowrap; text-overflow: ellipsis; quotes: none; }
+.card-note__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-note small.card-note__files { display: inline-flex; align-items: center; gap: 4px; }
+.card-composer { display: flex; flex-direction: column; gap: 6px; }
+.card-whole { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; width: 100%; }
+.card-whole > .card-composer, .card-whole > .card-note { align-self: stretch; }
+.card-composer__row, .card-review-queue__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-composer__row small { color: var(--sk-ink3); }
+.card-composer__go:disabled { opacity: .5; cursor: default; }
+.card-review-queue { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sk-line); font-size: 12.5px; }
+.card-review-queue h3 { margin: 0; font-size: 13px; }
+.card-review-queue ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.card-review-queue li { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; border-bottom: 1px dashed var(--sk-line); }
+.card-review-queue code { color: var(--sk-ink3); font-size: 11.5px; }
+.card-review-queue__none { margin: 0; color: var(--sk-ink3); }
+.card-cost { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+.card-cost__splits { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.card-cost__head { margin: 0 0 8px; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
+.card-cost__rows { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.card-cost__rows li { display: flex; justify-content: space-between; gap: 8px; }
+.card-cost__rows span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }
+.card-kept { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; padding: 12px 16px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); }
+.card-kept__title { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-kept__text { font-size: 13.5px; }
+
+/* The page of a version of an artifact: its file, with what says it is old, decided or pruned above it. */
+.card-artifact { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.card-artifact > .card-doc, .card-artifact > .viewer, .card-artifact > .card-file { align-self: stretch; }
+/* The page of a version fills the window (its height less the bar): what it shows (an image, a video, a prototype, a text) takes the height
+   the header leaves instead of sitting at the top under a 70vh cap; a text alone scrolls. */
+.page:has(.card-artifact) { box-sizing: border-box; min-height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); }
+.page:has(.card-artifact) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
+.page:has(.card-artifact) .page-head { flex: none; }
+.page__main > .card-artifact { flex: 1; min-height: 0; }
+/* The page's title (the type, the version) is the h1's, for the page's name and a reader: out of sight, the line begins with the meta. */
+.page:has(.card-artifact) .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The one line of tools: the files on the left (they scroll), on the right what is said of the version, held to its width. */
+.card-artifact__tools { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; gap: 6px 12px; min-width: 0; }
+.card-artifact__files { flex: 1 1 240px; min-width: 0; overflow-x: auto; }
+.card-artifact__aside { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: 100%; margin-left: auto; color: var(--sk-ink2); font-size: 12.5px; white-space: nowrap; }
+.card-artifact > .clamp { align-self: stretch; }
+.card-artifact > .viewer, .card-artifact > .card-file, .card-artifact > .card-doc, .card-artifact > .card-prototype { flex: 1; min-height: 0; }
+.card-artifact > .viewer > .card-file { flex: 1; min-height: 0; }
+.card-artifact .viewer__stage { flex: 1; max-height: none; min-height: 0; }
+.card-artifact .card-file video { flex: 1; min-height: 0; max-height: none; object-fit: contain; }
+.card-artifact > .card-prototype { height: auto; min-height: 480px; }
+
+/* The author of a version, in the rail of its page, and the panel that talks to it. */
+.card-author { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.card-author__name { font-weight: 600; overflow-wrap: anywhere; }
+.card-author__hint { font-size: 13px; color: var(--sk-ink2); }
+.card-author-talk { max-width: min(var(--sk-talk-width), 100vw); }
+.card-author-talk__body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.card-author-talk__body .chat { flex: 1; height: auto; min-height: 0; }
+
+/* A card's title in its header, and the pencil that renames it in place. */
+.card-title[data-provisional] { color: var(--sk-ink3); }
+.card-title { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; vertical-align: bottom; }
+.card-title__editor { display: inline-flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.card-title > span:first-child { min-width: 0; }
+.card-title__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-title__edit { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); font-size: 15px; cursor: pointer; }
+.card-title__edit:hover, .card-title__edit:focus-visible { color: var(--sk-ink); }
+.card-title__field { flex: 1 1 240px; min-width: 0; padding: 2px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.card-title__why { flex-basis: 100%; color: var(--sk-bad); font: 400 13px/1.3 var(--sk-font-ui); letter-spacing: normal; text-transform: none; }
+
+.cardpause { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cardpause__reason { flex: 1 1 200px; }
+.cardpause__failure { flex-basis: 100%; color: var(--sk-bad); font: 400 13px/1.3 var(--sk-font-ui); letter-spacing: normal; text-transform: none; }
+
+/* A text drawn as a code review draws a file: a head with its name, then a table of units, each a row: a gutter in the mono face that says the
+   unit's lines (`3`, `3–4`), as wide on every row as its longest number, and the unit beside it (a line in the mono face, 20 px; or a block of
+   the markdown, its number on the block's first line). Hovering a unit shows a blue square « + » astride its number (always shown on a touch
+   screen); a number points, and the units marked are tinted yellow, their gutter more; the threads and the field are inserted in line, under
+   their unit, on the file's quiet ground. The Source and the Formatted views are the same table: only the unit's content differs. */
+.source { --sk-source-gutter: max(52px, calc(var(--sk-source-digits, 3) * 7.3px + 24px)); align-self: stretch; margin: 0; position: relative; overflow: visible; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.source__head { border-radius: var(--sk-radius) var(--sk-radius) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
+.source__name { color: var(--sk-ink); font-size: 12px; font-weight: 600; }
+.source__hint { margin-left: auto; color: var(--sk-ink3); font-size: 12px; }
+.source__table { overflow-x: auto; }
+.source__table--md { padding: 10px 0 4px; }
+.source__table--md .source__row { display: block; }
+.source__row { display: grid; grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr); align-items: baseline; }   /* the number on the first line of its unit, whatever its size */
+.source__cell { min-width: 0; }
+.source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); white-space: pre; }
+.source__table--lines .source__cell code { display: block; padding: 0 12px 0 22px; font: inherit; }
+.source__table--md .source__cell { padding: 0 12px; font-size: 14.5px; line-height: 1.65; }   /* a block's own margins are its cell's padding: the number stays on its first line */
+.source__table--md .source__cell:has(> .md > :is(p, pre, blockquote, .md__table, hr, [data-end])) { padding-bottom: 10px; }
+.source__table--md .source__cell:has(> .md > :is(h3, h4, h5, h6)) { padding-block: 16px 4px; }
+.source__table--md .source__row:first-child .source__cell { padding-top: 0; }
+.source__table--md .source__row:has(+ .source__inset) .source__cell { padding-bottom: 4px; }   /* a block keeps close to what is inserted under it */
+.source__table--md .md > [data-depth] { margin-left: 1.4em; }
+.source__n { position: relative; padding: 0 10px; color: var(--sk-ink3); font: 12px/20px var(--sk-font-mono); text-align: right; white-space: nowrap; user-select: none; }
+.source--margin .source__n { cursor: pointer; }
+.source--margin .source__n:hover { color: var(--sk-ink); }
+.source__row[data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 10%, var(--sk-raised)); }
+.source__row[data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 10%, var(--sk-raised)); }
+.source__row[data-kind="hunk"] { color: var(--sk-ink3); }
+.source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
+.source__table--lines .source__row[data-range] { background: linear-gradient(to right, color-mix(in oklch, var(--sk-tint-yellow) 38%, transparent) var(--sk-source-gutter), color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent) var(--sk-source-gutter)); }
+.source__table--md .source__row[data-range] { background: color-mix(in oklch, var(--sk-tint-yellow) 30%, transparent); }
+.source__row[data-range] .source__n { color: var(--sk-ink); }
+.source__add { position: absolute; top: 0; right: -11px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: var(--sk-info); color: var(--sk-tint-on); font-size: 14px; cursor: pointer; opacity: 0; transform: scale(.85); transition: opacity .1s, transform .1s; }
+.source__ask { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 7px; border: 0; border-radius: 8px; background: var(--sk-info); color: var(--sk-tint-on); font: 500 12.5px/1 var(--sk-font-ui); white-space: nowrap; cursor: pointer; transform: translateX(-50%); user-select: none; box-shadow: var(--sk-elevation); }
+.source__ask b { font: 500 11.5px var(--sk-font-mono); opacity: .85; }
+.source__ask:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+.source__add:hover { transform: scale(1); }
+.source__row:hover .source__add, .source__add:focus-visible { opacity: 1; }
+@media (hover: none) { .source__add { opacity: 1; } }
+.source[data-dragging], .source[data-dragging] * { cursor: row-resize; user-select: none; }
+.source__inset { padding: 10px 12px; border-block: 1px solid var(--sk-line); background: var(--sk-surface); font: 13px/1.5 var(--sk-font-ui); white-space: normal; }
+.source__inset > .card-notes, .source > .card-notes { max-width: 780px; padding: 0; border: 0; background: none; gap: 8px; }
+.source__inset > .card-notes { margin: 0; }
+.source > .card-notes { padding: 10px 12px; border-top: 1px solid var(--sk-line); max-width: none; }
+
+/* A thread of a review: bordered, its lines in a quiet head when there are several, then a face, a name and « En attente » (a yellow outline) or
+   when it was sent, a menu ⋯ to edit or delete it, and its text; the field to write one has the same frame, « Ajouter à la revue » in green. */
+.card-thread { display: flex; flex-direction: column; margin: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: 13px/1.5 var(--sk-font-ui); white-space: normal; }
+.card-thread__span { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font-size: 12px; }
+.card-thread__body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
+.card-thread__head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.card-thread__face { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--sk-human-bg); color: var(--sk-human); font-size: 11px; font-weight: 600; object-fit: cover; }
+.card-thread__who { font-weight: 600; }
+.card-thread__pending { display: inline-flex; align-items: center; padding: 0 7px; border: 1px solid var(--sk-warn); border-radius: var(--sk-round); color: var(--sk-warn); font: 500 12px/18px var(--sk-font-ui); white-space: nowrap; }
+.card-thread__at { color: var(--sk-ink3); font-size: 12px; }
+.card-thread__menu { margin-left: auto; }
+.card-thread__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-thread__mark, .card-line__mark { color: var(--sk-mk); font-weight: 600; white-space: nowrap; }
+.card-line__note[data-superseded] .card-line__mark { color: var(--sk-ink3); text-decoration: line-through; font-weight: 500; }
+.card-feedback__waiting { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
+.card-thread__files { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink3); font-size: 12px; }
+.card-thread__items { display: flex; flex-direction: column; min-width: 160px; padding: 4px; }
+.card-thread__item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
+.card-thread__item:hover { background: var(--sk-sunk); }
+.card-thread__item[data-danger] { color: var(--sk-bad); }
+.card-thread > .card-buffer__quote { padding: 6px 12px 0; }
+.card-thread > .card-buffer__flags { padding: 2px 12px 0; }
+.card-thread:not([data-sendable]) .card-buffer__at { color: var(--sk-ink3); }
+.card-review-form { border-color: var(--sk-line2); }
+.card-review-form__body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.card-thread__body > .card-review-form__body { padding: 0; }
+.card-review-form__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-review-form__acts { display: flex; gap: 8px; margin-left: auto; }
+.card-review-form__span { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink3); font-size: 12px; }
+.card-review-form__span button { width: 22px; height: 22px; padding: 0; border: 1px solid var(--sk-line); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink2); cursor: pointer; }
+.card-review-form__span button:disabled { opacity: .4; cursor: default; }
+.card-review-finish__n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: var(--sk-round); background: color-mix(in oklab, currentColor 22%, transparent); font-size: 12px; line-height: 18px; text-align: center; }
+.card-review-pop { display: flex; flex-direction: column; gap: 10px; width: min(440px, calc(100vw - 24px)); padding: 14px; }
+.card-review-pop__title { margin: 0; color: var(--sk-ink); font-size: 14px; font-weight: 600; }
+.card-review-pop__lead { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-whole > .card-thread { align-self: stretch; }
+/* The page keeps a mark while a file's queue holds comments not yet sent; under 1100 px the rail is a panel and its button wears it. */
+body:has([data-rail-pending]) #aside-menu { position: relative; }
+body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-accent); }
+
+/* The header of a card keeps its metadata on one line: its actions (the state, the pause, the age) stand close. */
+.page:has(.card-dash) .page-head__actions { gap: 8px; }

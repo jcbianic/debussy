@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { boardTabs, boardAgent, boardAgentQuery, boardAgentFilter, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardStatePath, boardFilterQuery } from "./boardAddress.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
+
+test("a board's page shows its cards unless the URL asks for its journal, which alone goes into the URL", () => {
+  assert.equal(boardTab({}), "cards");
+  assert.equal(boardTab({ view: "journal" }), "journal");
+  assert.equal(boardTab({ view: ["journal", "x"] }), "journal");
+  assert.equal(boardTab({ view: "autre" }), "cards");
+  assert.deepEqual(boardTabQuery("cards"), {});
+  assert.deepEqual(boardTabQuery("journal"), { view: "journal" });
+});
+
+test("the journal tab says what it holds: what happened to the board and to its cards", () => {
+  assert.equal(boardTabs(FR_TONGUE).find((t) => t.id === "journal")!.hint, "ce qui est arrivé au board et à ses cartes");
+});
+
+test("the search among a board's cards is read from the URL and written there only when it says something", () => {
+  assert.equal(boardSearch({}), "");
+  assert.equal(boardSearch({ q: "garde" }), "garde");
+  assert.equal(boardSearch({ q: ["a", "b"] }), "a");
+  assert.deepEqual(boardSearchQuery("garde"), { q: "garde" });
+  assert.deepEqual(boardSearchQuery("  "), {});
+});
+
+test("the agent whose cards are shown is read from the URL and written there only when there is one, beside the search", () => {
+  assert.equal(boardAgent({}), "");
+  assert.equal(boardAgent({ agent: "farrenc" }), "farrenc");
+  assert.equal(boardAgent({ agent: ["a", "b"] }), "a");
+  assert.deepEqual(boardAgentQuery("farrenc"), { agent: "farrenc" });
+  assert.deepEqual(boardAgentQuery(""), {});
+});
+
+test("a click on a number sets the filter, a second click on the same one or the cross removes it, another number replaces it", () => {
+  assert.equal(boardAgentFilter("", "farrenc"), "farrenc");
+  assert.equal(boardAgentFilter("farrenc", "farrenc"), "");
+  assert.equal(boardAgentFilter("farrenc", "ravel"), "ravel");
+});
+
+test("the page of an end state keeps the state, the search and the agent, and leaves the empty ones out", () => {
+  assert.equal(boardStatePath("flux", "done"), "/boards/flux/cards?state=done");
+  assert.equal(boardStatePath("flux", "done", "  carte  ", "ab12cd"), "/boards/flux/cards?state=done&q=carte&agent=ab12cd");
+  assert.equal(boardStatePath("le flux", "done", "", "ab12cd"), "/boards/le%20flux/cards?state=done&agent=ab12cd");
+});
+
+test("the board's page under a filter: the search and the agent it had, none when there is none", () => {
+  assert.equal(boardFilterQuery(), "");
+  assert.equal(boardFilterQuery(" carte ", "ab12cd"), "?q=carte&agent=ab12cd");
+});

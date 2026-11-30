@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardConversation, BoardSteward, BoardView } from "../../utils/boards.ts";
+import type { BoardConversation, BoardSteward } from "../../utils/boardTeam.ts";
+import type { BoardView } from "../../utils/boards.ts";
 import Steward from "./Steward.vue";
 
 const board = { id: "flux", name: "Le flux", problem: "" } as BoardView;

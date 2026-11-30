@@ -2,7 +2,8 @@
 // « Tout vu »: the last step of the walk, the sum-up before the review goes (its lead counts the zones that wait, `zones`, beside the marks). Each config with its state (« En attente » when a mark or a text waits in the
 // buffer) and a « Revoir » that goes back to it (`go`); then the summary field and « Envoyer la revue (n) », through the same `send(summary)` as
 // « Terminer la revue ». Presenter.
-import type { CardSeenZone, CardStepRow } from "../../utils/cards";
+import type { CardSeenZone } from "../../utils/cardFeedback";
+import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = withDefaults(defineProps<{ rows: readonly CardStepRow[]; tally: { conform: number; adjust: number; none: number; pending: number }; zones?: number; items?: readonly CardSeenZone[]; count: number; to: string; busy: boolean; failure: string }>(), { zones: 0, items: () => [] });

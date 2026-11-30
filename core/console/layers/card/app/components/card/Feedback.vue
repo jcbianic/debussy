@@ -5,7 +5,7 @@
 // its file pruned, its artifact gone (these two are not sent) or its files lost. At its foot, « Terminer la revue (n) » (CardReviewFinish), whose
 // popover sends them all as one batch with a summary if one is written (`send`) to whom it is for (`to`), drawn only once something waits (the
 // empty buffer says how to fill it). What the gateway refused is said in the popover, the buffer kept. Nothing is sent by itself.
-import type { CardFeedbackGroup, CardFeedbackItem } from "../../utils/cards";
+import type { CardFeedbackGroup, CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();

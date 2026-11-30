@@ -1,0 +1,159 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
+import type { CardShelf } from "./cards.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
+
+const fbShelf = (type: string, versions: { n: number; deposits: { id: number; pruned?: boolean }[] }[]) => ({ type, label: type.toUpperCase(), versions }) as unknown as CardShelf;
+
+const fbItem = (artifact: number, extra: object = {}) => ({ artifact, type: "framing", version: 1, text: "x", ...extra });
+
+test("the feedback buffer is read back whole, none if it is not a list", () => {
+  assert.deepEqual(cardFeedbackRead(null), []);
+  assert.deepEqual(cardFeedbackRead("{"), []);
+  assert.deepEqual(cardFeedbackRead('{"a":1}'), []);
+  assert.deepEqual(cardFeedbackRead(JSON.stringify([fbItem(1, { line: 2 }), { artifact: 1 }, fbItem(2, { line: 0 })])).map((c) => c.artifact), [1]);
+  assert.equal(cardFeedbackStore("42"), "debussy:card:42:feedback");
+});
+
+test("an item kept before marks as `validated: true` is read `mark: conform`, an item with a mark keeps it, none stays none", () => {
+  const [old, kept, bare, no] = cardFeedbackRead(JSON.stringify([fbItem(1, { validated: true }), fbItem(2, { mark: "adjust" }), fbItem(3), fbItem(4, { validated: false })]));
+  assert.equal(old!.mark, "conform");
+  assert.equal(kept!.mark, "adjust");
+  assert.equal(bare!.mark, undefined);
+  assert.equal(no!.mark, undefined);
+  assert.equal("validated" in old!, false);
+});
+
+test("a second mark on the same capture replaces the first: a bare item goes, one with a text keeps its text and loses its mark", () => {
+  const bare = fbItem(7, { text: "", mark: "conform" });
+  const worded = fbItem(7, { text: "Trop sombre.", mark: "adjust" });
+  const elsewhere = fbItem(8, { text: "", mark: "conform" });
+  assert.deepEqual(cardFeedbackAdded([bare, elsewhere], fbItem(7, { text: "", mark: "adjust" })), [elsewhere, fbItem(7, { text: "", mark: "adjust" })]);
+  const [kept, next] = cardFeedbackAdded([worded], fbItem(7, { text: "", mark: "conform" }));
+  assert.deepEqual([kept, next], [fbItem(7, { text: "Trop sombre." }), fbItem(7, { text: "", mark: "conform" })]);
+  assert.equal("mark" in kept!, false);
+  const files = [new File(["x"], "a.png")];
+  assert.equal(cardFeedbackAdded([fbItem(7, { text: "", mark: "conform", files })], fbItem(7, { text: "", mark: "adjust" })).length, 2, "a file is a content: the item stays");
+});
+
+test("an item with no mark is added as it is, and a mark replaces nothing on another capture or another item", () => {
+  const worded = fbItem(7, { text: "Note." });
+  assert.deepEqual(cardFeedbackAdded([fbItem(7, { text: "", mark: "conform" })], worded), [fbItem(7, { text: "", mark: "conform" }), worded]);
+  assert.deepEqual(cardFeedbackAdded([worded], fbItem(9, { text: "", mark: "adjust" })), [worded, fbItem(9, { text: "", mark: "adjust" })]);
+});
+
+test("the feedback is grouped by artifact version in the card's order, each item in the order it was made, what is gone last", () => {
+  const groups = [{ types: [fbShelf("framing", [{ n: 1, deposits: [{ id: 1 }] }]), fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
+  const made = [fbItem(5, { type: "demo", text: "a" }), fbItem(1, { text: "b" }), fbItem(9, { text: "c" }), fbItem(5, { type: "demo", text: "d" }), fbItem(6, { type: "demo", text: "e" })];
+  const out = cardFeedbackGroups(made, groups);
+  assert.deepEqual(out.map((g) => [g.type, g.version, g.rows.map((r) => r.item.text)]), [["framing", 1, ["b"]], ["demo", 1, ["a", "d"]], ["demo", 2, ["e"]], ["framing", 1, ["c"]]]);
+  assert.equal(out[1]!.label, "DEMO");
+  assert.deepEqual(out[1]!.rows.map((r) => r.index), [0, 3]);
+});
+
+test("an item is marked newer, pruned, gone or lost; the last two but pruned and gone are sent", () => {
+  const groups = [{ types: [fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }, { id: 4, pruned: true }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
+  const rows = cardFeedbackGroups([fbItem(5, { type: "demo" }), fbItem(4, { type: "demo" }), fbItem(6, { type: "demo" }), fbItem(9), fbItem(6, { type: "demo", attached: ["a.png"] })], groups).flatMap((g) => g.rows);
+  const by = (i: number) => rows.find((r) => r.index === i)!;
+  assert.deepEqual([by(0).flags, by(0).sendable], [["newer"], true]);
+  assert.deepEqual([by(1).flags, by(1).sendable], [["pruned", "newer"], false]);
+  assert.deepEqual([by(2).flags, by(2).sendable], [[], true]);
+  assert.deepEqual([by(3).flags, by(3).sendable], [["gone"], false]);
+  assert.deepEqual([by(4).flags, by(4).sendable], [["lost"], true]);
+});
+
+test("the send is addressed to the handler, else the author of the artifact, else nobody", () => {
+  assert.equal(cardFeedbackTo({ label: "Vivaldi" }, "Bach"), "Vivaldi");
+  assert.equal(cardFeedbackTo(null, "Bach"), "Bach");
+  assert.equal(cardFeedbackTo(undefined, ""), "");
+});
+
+test("an item of the buffer leads to its version's page, its file and its line", () => {
+  assert.equal(cardFeedbackPath({ id: 3 }, { type: "framing", version: 2 }, { artifact: 7, line: 4 }), "/cards/3/artifacts/framing/2?f=7#L4");
+  assert.equal(cardFeedbackPath({ id: 3 }, { type: "demo", version: 1 }, { artifact: 8 }), "/cards/3/artifacts/demo/1?f=8");
+});
+
+const RECT = { left: 100, top: 50, width: 400, height: 200 };
+
+test("a drag gives a zone in proportions of the image, rounded to 4 decimals, whatever its direction", () => {
+  assert.deepEqual(cardZoneOf({ x: 140, y: 70 }, { x: 300, y: 150 }, RECT), { x: 0.1, y: 0.1, w: 0.4, h: 0.4 });
+  assert.deepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 140, y: 70 }, RECT), { x: 0.1, y: 0.1, w: 0.4, h: 0.4 }, "dragged up and left");
+  assert.deepEqual(cardZoneOf({ x: 101, y: 51 }, { x: 134, y: 117 }, { left: 100, top: 50, width: 300, height: 300 }), { x: 0.0033, y: 0.0033, w: 0.11, h: 0.22 });
+  assert.deepEqual(cardZoneOf({ x: 50, y: 20 }, { x: 700, y: 400 }, RECT), { x: 0, y: 0, w: 1, h: 1 }, "a drag out of the image stops at its edge");
+});
+
+test("a move under 6 px is a point", () => {
+  assert.deepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 300, y: 150 }, RECT), { x: 0.5, y: 0.5, w: 0, h: 0 });
+  assert.deepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 303, y: 154 }, RECT), { x: 0.5, y: 0.5, w: 0, h: 0 });
+  assert.notDeepEqual(cardZoneOf({ x: 300, y: 150 }, { x: 306, y: 150 }, RECT).w, 0, "6 px is a drag");
+});
+
+test("a zone is valid with four numbers in 0..1 that stay in the image", () => {
+  assert.equal(cardZoneValid({ x: 0.3, y: 0.1, w: 0.2, h: 0.1 }), true);
+  assert.equal(cardZoneValid({ x: 0.5, y: 0.5, w: 0, h: 0 }), true);
+  for (const bad of [{ x: 0.9, y: 0, w: 0.2, h: 0 }, { x: 0, y: 0.9, w: 0, h: 0.2 }, { x: -0.1, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 1.1, h: 0 }, { x: "0", y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0 }, null, 3]) assert.equal(cardZoneValid(bad), false, JSON.stringify(bad));
+});
+
+test("a zone reads as zone x–x % × y–y % and a point as point x % × y %, with its side", () => {
+  assert.equal(cardZoneText({ x: 0.34, y: 0.12, w: 0.24, h: 0.08 }, "after", FR_TONGUE), "après, zone 34–58 % × 12–20 %");
+  assert.equal(cardZoneText({ x: 0.34, y: 0.12, w: 0, h: 0 }, "before", FR_TONGUE), "avant, point 34 % × 12 %");
+});
+
+test("zones are numbered sent first in the journal's order, then pending in the buffer's, both sides, the shown artifacts only", () => {
+  const z = (x: number) => ({ x, y: 0.1, w: 0.1, h: 0.1 });
+  const sent = (id: number, x: number) => ({ id, text: `envoyée ${id}`, zone: z(x), mark: null, at: "", actor: "d", actor_name: "d", line: 0, end_line: 0, anchor: "" });
+  const shots = [{ id: 21, side: "before", comments: [sent(9, 0.9)] }, { id: 22, side: "after", comments: [sent(7, 0.7), { ...sent(8, 0.8), zone: null }, sent(3, 0.3)] }];
+  const pending = [
+    { artifact: 22, type: "screens", version: 1, text: "texte seul" },
+    { artifact: 22, type: "screens", version: 1, text: "b", zone: z(0.5) },
+    { artifact: 99, type: "screens", version: 1, text: "ailleurs", zone: z(0.2) },
+    { artifact: 21, type: "screens", version: 1, text: "a", zone: z(0.6) },
+    { artifact: 22, type: "other", version: 1, text: "autre type", zone: z(0.4) },
+  ];
+  const got = cardZones(shots as never, pending, "screens");
+  assert.deepEqual(got.map((e) => [e.n, e.side, e.state, e.text, e.index, e.artifact]), [
+    [1, "after", "sent", "envoyée 3", undefined, 22], [2, "after", "sent", "envoyée 7", undefined, 22], [3, "before", "sent", "envoyée 9", undefined, 21],
+    [4, "after", "pending", "b", 1, 22], [5, "before", "pending", "a", 3, 21],
+  ]);
+});
+
+test("a buffer read back keeps a valid zone item and drops a malformed one", () => {
+  const item = { artifact: 22, type: "screens", version: 1, text: "ok", zone: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 } };
+  const raw = JSON.stringify([item, { ...item, text: "hors image", zone: { x: 0.9, y: 0.2, w: 0.3, h: 0.1 } }, { ...item, text: "mal formée", zone: "0.1,0.2" }, { ...item, text: "sans zone", zone: undefined }]);
+  assert.deepEqual(cardFeedbackRead(raw).map((i) => i.text), ["ok", "sans zone"]);
+});
+
+test("the frame centres the zone and fits its width", () => {
+  const f = cardZoneFrame({ x: 0.4, y: 0.3, w: 0.2, h: 0.1 });
+  assert.equal(f["--sk-zt-cx"], "0.5");
+  assert.equal(f["--sk-zt-cy"], "0.35");
+  assert.equal(f["--sk-zt-s"], "3.125", "the crop is the zone's width plus a margin (0.32), the image is 1 / 0.32 wide");
+  assert.deepEqual([f["--sk-zt-x"], f["--sk-zt-y"], f["--sk-zt-w"], f["--sk-zt-h"]], ["40%", "30%", "20%", "10%"]);
+});
+
+test("a point gets a frame of its own", () => {
+  const f = cardZoneFrame({ x: 0.5, y: 0.5, w: 0, h: 0 });
+  assert.equal(f["--sk-zt-s"], "4", "a quarter of the image around it");
+  assert.deepEqual([f["--sk-zt-w"], f["--sk-zt-h"]], ["0%", "0%"]);
+});
+
+test("a zone at an edge stays framed", () => {
+  const f = cardZoneFrame({ x: 0, y: 0, w: 0.1, h: 0.1 });
+  assert.equal(f["--sk-zt-cx"], "0.125", "the centre is held at half the crop from the edge");
+  assert.equal(f["--sk-zt-cy"], "0.075");
+  const g = cardZoneFrame({ x: 1, y: 1, w: 0, h: 0 });
+  assert.equal(g["--sk-zt-cx"], "0.875");
+  assert.equal(g["--sk-zt-cy"], "0.925");
+  assert.equal(cardZoneFrame({ x: 0, y: 0, w: 1, h: 1 })["--sk-zt-s"], "1", "the whole image never needs more");
+});
+
+test("a wide zone opens at 100 %, a small one at the zoom that makes it about 70 % of the stage", () => {
+  const zooms = [100, 150, 200, 300, 400] as const;
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.8, h: 0.2 }, zooms), 100);
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.4, h: 0.2 }, zooms), 150);
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.2, h: 0.2 }, zooms), 300);
+  assert.equal(cardZoneZoom({ x: 0, y: 0, w: 0.05, h: 0.05 }, zooms), 400);
+  assert.equal(cardZoneZoom({ x: 0.5, y: 0.5, w: 0, h: 0 }, zooms), 200, "a point is taken as a quarter of the image");
+});

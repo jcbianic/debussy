@@ -3,7 +3,7 @@
 // the next is due or what holds it back (the switch, the pause, its card still at work, the quota, the places), a button that opens its
 // card now and one that switches it off or on again on this machine. The brick says what holds a routine back (`held`, `why`); this
 // only draws it. Presenter: it emits the routine asked for; the page acts (useBoard).
-import type { BoardRoutine } from "../../utils/boards";
+import type { BoardRoutine } from "../../utils/boardRoutines";
 
 defineProps<{ board: string; routines: BoardRoutine[]; now: number; busy: boolean; failure: string }>();
 defineEmits<{ run: [id: string]; switch: [id: string, on: boolean] }>();

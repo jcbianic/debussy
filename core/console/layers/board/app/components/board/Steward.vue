@@ -5,7 +5,8 @@
 // drawn by the Session layer's components (a session is shown only through them), what to tell it below (the first message makes it
 // born, told the board's instructions). Its dialog's title is hidden: the head is its own. Presenter: the page reads the conversation
 // (useBoardSteward).
-import type { BoardConversation, BoardSteward, BoardView } from "../../utils/boards";
+import type { BoardConversation, BoardSteward } from "../../utils/boardTeam";
+import type { BoardView } from "../../utils/boards";
 import type { Persona } from "~/utils/persona";
 
 /** The request for an evolution (ADR 0101) as the panel draws it, from useBoardEvolution: absent or `available: false`, no gesture. `mode`: what the chat column shows;

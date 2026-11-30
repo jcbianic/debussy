@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const css = readFileSync(fileURLToPath(new URL("../../../../../app/assets/css/components/card.css", import.meta.url)), "utf8");
+const css = readFileSync(fileURLToPath(new URL("../../../../../app/assets/css/components/card-relations.css", import.meta.url)), "utf8");
 
 // The body of the at-rule that opens with `head`, braces balanced.
 function block(head: string): string {

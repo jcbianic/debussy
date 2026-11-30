@@ -4,7 +4,7 @@
 // config, grouped by key with a gap and no label, the count of what the walk says (marks, and those waiting to be sent), and « Terminer la revue (n) ». `pos` is the
 // step shown, `rows.length` being « Tout vu », where the button goes. A segment is full when its state is sent, hatched when a mark waits in the buffer. The track scrolls
 // when it overflows, fading on the edge that hides something, and keeps the current segment in view. Presenter: it asks to go to a step (`go`) and to send (`send`).
-import type { CardStepRow } from "../../utils/cards";
+import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{ rows: readonly CardStepRow[]; pos: number; count: number; to: string; busy: boolean; failure: string }>();

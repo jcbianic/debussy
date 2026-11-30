@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardStewardState } from "../../utils/boardStewards.ts";
-import type { BoardRecruit, BoardRoutine, BoardView, BoardWatch } from "../../utils/boards.ts";
+import type { BoardRecruit, BoardWatch } from "../../utils/boardTeam.ts";
+import type { BoardRoutine } from "../../utils/boardRoutines.ts";
+import type { BoardView } from "../../utils/boards.ts";
 import Stewards from "./Stewards.vue";
 
 const NOW = Date.parse("2026-11-19T10:00:00Z");

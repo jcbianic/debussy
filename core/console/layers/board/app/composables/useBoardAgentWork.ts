@@ -1,7 +1,7 @@
 // What an agent does on a board, as the peek and the panel draw it (card 171): the cards it serves and its sessions there, as the brick says them
 // (GET /boards/{id}/recruits/{agent}/work, the ledger alone). Read only while an agent is chosen (`agent` empty: null, no call), again when the
 // ledger moves (/changes, ADR 0087), under one key per board and agent, so the peek and the panel that follow share the read.
-import type { BoardAgentWork } from "../utils/boards";
+import type { BoardAgentWork } from "../utils/boardTeam";
 
 export function useBoardAgentWork(board: MaybeRefOrGetter<string>, agent: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();

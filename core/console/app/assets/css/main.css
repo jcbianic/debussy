@@ -4,7 +4,8 @@
                   theme/styles/<id>.css (the shape, depth and texture, drawn with the palette's tokens), each with its @import below and its
                   entry in app/utils/appearance.ts; scales.css and bridge.css derive Nuxt UI's colours from them; base.css the groundwork.
      components/  the classes the components use: the shell (shell, rail, topbar, page), the base components (base.css),
-                  then a file per brick for what belongs to it alone (session.css, board.css, card.css), the instance's (instance.css) and the
+                  then a file per brick for what belongs to it alone (session.css, board.css, card.css
+                  and its card-*.css, in the cascade's order), the instance's (instance.css) and the
                   account's (account.css). */
 @import "tailwindcss";
 @import "@nuxt/ui";
@@ -37,6 +38,11 @@
 @import "./components/agent.css";
 @import "./components/board.css";
 @import "./components/card.css";
+@import "./components/card-captures.css";
+@import "./components/card-timeline.css";
+@import "./components/card-artifact.css";
+@import "./components/card-relations.css";
+@import "./components/card-page.css";
 @import "./components/card-dag.css";
 @import "./components/host.css";
 @import "./components/queue.css";

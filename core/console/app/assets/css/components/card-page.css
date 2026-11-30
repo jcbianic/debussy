@@ -1,0 +1,127 @@
+/* What a card's page gained last, after its relations in the cascade: its header on one line, its live jobs and its feedback buffer in
+   the rail, its server, and the Diff's « seen ». */
+/* A card's header is a line (AppPage `head="line"`, page.css): the title gives way alone (its text, never its pencil), its editor takes the whole left
+   group and hides the meta while it is open; the right group never gives way, it degrades by the header's width, in this order: the description
+   to its icon, how long it has been so into the state's pill, Pause to its icon, the type truncated. The number and « À vous » never go. */
+.page-head .card-title { flex: 0 1 auto; min-width: 16ch; }
+.page-head .card-title__text { min-width: 8ch; }
+.page-head__main:has(.card-title__editor) { flex-grow: 1; }
+.page-head__main:has(.card-title__editor) > .meta { display: none; }
+.page-head__main:has(.card-title__editor) .page-title, .page-head__main:has(.card-title__editor) .card-title { flex: 1 1 auto; }
+.page-head .card-title__why { flex-basis: auto; }
+@media (max-width: 640px) {
+  .page-head .card-title, .page-head .card-title__text { min-width: 0; }   /* the floors above would push the title under what is beside it */
+  .page-head .page-title:has(> .card-title) { display: flex; align-items: center; }   /* the title itself shortens (an ellipsis on the heading would swallow the whole of it) */
+}
+.page-head__actions .cardpause { flex-wrap: nowrap; }
+.page-head__actions .cardpause__failure { flex-basis: auto; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-head__actions > * { flex: none; }
+.card-head__type { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 880px) { .card-head__since { display: none; } [data-test="card-state"][data-since]::after { content: " · " attr(data-since); color: var(--sk-ink3); } }
+@container (max-width: 800px) { .cardpause .card-head__label { display: none; } }
+@container (max-width: 720px) { .card-head__type { max-width: 8ch; } }
+.page[data-head="line"] .card-dash > :first-child:not(.page-dock) { margin-top: 12px; }
+
+/* A card's live jobs in its rail (card 108): one link per job, its two durations never added; the wait in line turns warn when it is long. */
+.rail-jobs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.rail-jobs a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--sk-ink2); text-decoration: none; }
+.rail-jobs a b { color: var(--sk-ink); }
+.rail-jobs a:hover b { text-decoration: underline; }
+.rail-jobs code { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink3); font-size: 11px; }
+.rail-jobs a[data-long] .rail-jobs__times { color: var(--sk-warn); font-weight: 600; }
+/* The card's feedback buffer, its pending review, in a rail: a group per artifact version (its name, its count), a thread per comment under where it aims (the lines, the first quoted, a link back), « Terminer la revue (n) » at its foot. */
+.card-buffer { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.card-buffer__none { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--sk-ink3); font-size: 12.5px; line-height: 1.45; }
+.card-buffer__none .iconify { flex: none; margin-top: 2px; }
+.card-buffer__group { display: flex; flex-direction: column; gap: 6px; }
+.card-buffer__head { display: flex; align-items: center; gap: 6px; color: var(--sk-ink2); }
+.card-buffer__head h4 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 12.5px; font-weight: 600; color: var(--sk-ink); white-space: nowrap; text-overflow: ellipsis; }
+.card-buffer__head .num { color: var(--sk-ink3); font-size: 11.5px; font-weight: 500; }
+.card-buffer__quote { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: var(--sk-ink3); text-align: left; cursor: pointer; }
+.card-buffer__quote:hover q { color: var(--sk-ink2); text-decoration: underline; }
+.card-buffer__at { flex: none; font: 600 11px/1.4 var(--sk-font-mono); color: var(--sk-accent); }
+.card-buffer__quote q { min-width: 0; overflow: hidden; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; quotes: none; }
+.card-buffer__flags { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
+.card-buffer__flags em { font-style: normal; color: var(--sk-ink3); }
+.card-buffer__flags em[data-flag="pruned"], .card-buffer__flags em[data-flag="gone"] { color: var(--sk-bad); }
+
+
+/* CardServer (card 182, ADR 0097): a card's server, a bar over a frame the size of a prototype's. The state is in `data-state`. */
+.srv { display: flex; flex-direction: column; align-self: stretch; gap: 10px; min-width: 0; }
+.srv__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 40px; padding: 6px 8px 6px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13px; }
+.srv__state { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.srv__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sk-ink3); }
+.srv[data-state="off"] .srv__dot { background: none; border: 1.5px solid var(--sk-ink3); }
+.srv[data-state="up"] .srv__dot { background: var(--sk-ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-ok) 22%, transparent); }
+.srv[data-state="failed"] .srv__dot { background: var(--sk-bad); }
+.srv[data-state="failed"] .srv__state { color: var(--sk-bad); }
+.srv__spin { width: 12px; height: 12px; border: 2px solid var(--sk-line2); border-top-color: var(--sk-accent); border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) { .srv__spin { animation: srv-spin .8s linear 80; } }   /* a start is given up after 60 s: bounded, the console rests */
+@keyframes srv-spin { to { transform: rotate(360deg); } }
+.srv__facts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--sk-ink2); }
+.srv__fact { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.srv__fact[data-tone="bad"] { color: var(--sk-bad); }
+.srv__fact[data-tone="warn"] { color: var(--sk-warn); }
+.srv__square { width: 9px; height: 9px; flex: none; border-radius: 2px; background: currentColor; }   /* ■: filled, an outline reads as an empty box */
+.srv__other { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; }
+.srv__progress { width: 96px; height: 4px; appearance: none; border: 0; border-radius: 2px; background: var(--sk-line); overflow: hidden; }
+.srv__progress::-webkit-progress-bar { background: var(--sk-line); }
+.srv__progress::-webkit-progress-value { background: var(--sk-accent-fill); }
+.srv__progress::-moz-progress-bar { background: var(--sk-accent-fill); }
+.srv__drift { margin-left: auto; }
+.srv__drift + .srv__end { margin-left: 0; }
+.srv__end { display: inline-flex; align-items: center; gap: 8px 12px; margin-left: auto; }
+/* Narrow: the way to the tab comes first on the bar, the button stays at its end (the bar wraps). */
+@media (max-width: 640px) { .srv__end { display: contents; } .srv__end > a { order: -1; } .srv__end > button { margin-left: auto; } }
+.srv__stage { display: flex; flex: 1; min-height: 480px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); overflow: hidden; }
+.srv__stage > * { flex: 1; min-width: 0; }
+.srv__idle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin: 14px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); text-align: center; }
+.srv__idle code { padding: 2px 8px; border-radius: 6px; background: var(--sk-sunk); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; }
+.srv__idle small { color: var(--sk-ink3); font-size: 12px; }
+.srv__live { max-width: 90%; overflow: hidden; color: var(--sk-ink3); font: 12px var(--sk-font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.srv__frame { flex: 1; width: 100%; min-height: 480px; border: 0; background: Canvas; color-scheme: light; }
+.srv__fail { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; }
+.srv__log { flex: 1; min-height: 0; max-height: 380px; margin: 0; padding: 12px 14px; overflow: auto; border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink); font: 12px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.srv__acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-artifact > .srv { flex: 1; min-height: 0; }
+
+/* The Diff's « seen » (card 201, T2): a mark by each file and in the diff's head, the progress in the summary's head and by group, the foot of the diff. */
+.card-changed-row { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; }
+.card-read { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-line2); cursor: pointer; }
+.card-read:hover { color: var(--sk-ink2); }
+.card-read[aria-checked="true"] { color: var(--sk-accent); }
+.card-changed-row[data-seen] .card-changed__name { color: var(--sk-ink3); }
+.card-changed-row[data-seen] .card-changed__name b { font-weight: 400; }
+.card-group__seen { font-size: 11px; color: var(--sk-ink3); white-space: nowrap; }
+.card-group__seen[data-done], .card-summary__seen[data-done] { color: var(--sk-ok); }
+.card-summary__seen { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--sk-ink2); }
+.card-summary__total .card-summary__seen { margin-left: auto; }
+.card-summary__total .card-summary__fold { margin-left: 0; }
+.card-diff__head .num { white-space: nowrap; }
+.card-diff__head b + .num { margin-left: auto; }
+.card-diff__hunk, .card-diff__rank { color: var(--sk-ink2); font-size: 11.5px; }
+.card-diff__rank { padding-left: 8px; border-left: 1px solid var(--sk-line); }
+/* The head of the open file sticks under the page's header (`--sk-dock-compact`): its height is fixed so that a row brought to the screen stops right under it (`scroll-margin-top`, on top of the page's `scroll-padding-top`), and `ChangeDiff` measures the line a hunk is read at from it. */
+.diff--rows [data-row] { scroll-margin-top: var(--sk-diff-head); }
+/* The lines of a comment reached by `m`, `M` or the queue: lit once (the console rests), a still ring under reduced motion. */
+.diff--rows [data-flash], .card-note[data-flash] { animation: card-flash 1.4s ease-out 1; }
+@keyframes card-flash { 0%, 40% { background: color-mix(in oklab, var(--sk-accent) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .diff--rows [data-flash], .card-note[data-flash] { animation: none; box-shadow: inset 0 0 0 1px var(--sk-accent); } }
+.card-review-queue__goto { padding: 0; border: 0; background: none; color: var(--sk-ink3); font-size: 11.5px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.card-review-queue__goto:hover:not(:disabled) { color: var(--sk-accent); text-decoration: underline; }
+.card-review-queue__goto:disabled { cursor: not-allowed; opacity: .6; text-decoration: line-through; }
+.diff--rows [data-kind="hunk"][data-current] { box-shadow: inset 3px 0 0 var(--sk-accent); color: var(--sk-accent); }
+.card-diff__head .card-read { flex: none; width: 22px; height: 22px; }
+.card-diff__foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--sk-line); }
+.card-diff__next { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 0; border-radius: var(--sk-radius); background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; font-size: 12.5px; cursor: pointer; }
+.card-diff__next kbd { padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; background: transparent; color: inherit; font-size: 10.5px; }
+.card-diff__after { color: var(--sk-ink3); font-size: 12px; }
+
+.rail-split { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.rail-split p { margin: 0; }
+.rail-split__parent { display: flex; align-items: center; gap: 4px; }
+.rail-split__count { color: var(--sk-ink2); font-size: 12px; }
+.rail-split__cards { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rail-split__cards li { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; min-width: 0; }
+.rail-split__cards li[aria-current="page"] { font-weight: 600; }
+.rail-split__issue { grid-column: 2; color: var(--sk-ink2); font-size: 12px; }

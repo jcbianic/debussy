@@ -3,7 +3,8 @@
 // sent, then those that wait in the card's buffer, « En attente », edited and deleted in place (`amend`, `discard`, by their place in the buffer,
 // `index`), then « Commenter l'ensemble », which opens the field (arriving with `seed`, a video's playing time). The comment is emitted (`add`);
 // the buffer is the card's.
-import type { CardArtifact, CardFeedbackItem } from "../../utils/cards";
+import type { CardArtifact } from "../../utils/cards";
+import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 const { shortTime } = useFormat();
 const { t } = useI18n();

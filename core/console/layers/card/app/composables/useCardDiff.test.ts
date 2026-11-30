@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, nuxt, tick, startEach } from "../../../../test/composable.ts";
 import { CHANGES, SOURCE } from "../../test/fixtures.ts";
-import { cardChangeKey } from "../utils/cards.ts";
+import { cardChangeKey } from "../utils/cardReview.ts";
 import { useCardDiff } from "./useCardDiff.ts";
 
 startEach(import.meta.url);

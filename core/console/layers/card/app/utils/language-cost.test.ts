@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { cardCostFamilyLabel, cardCostPartLabel, cardRailCost, cardRailTargets } from "./cards.ts";
+import { cardCostFamilyLabel, cardCostPartLabel, cardRailCost, cardRailTargets } from "./cardRail.ts";
 
 const en = tongueOf("en");
 

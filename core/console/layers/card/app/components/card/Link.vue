@@ -2,7 +2,8 @@
 // A link deposited on a card (a pull request, a page of Notion, an artifact of Claude, any address): where it comes from, by an icon of
 // its own and a label, its title, where it points, by whom and when, what GitHub says of a pull request once the page has read it (open,
 // merged, closed; nothing for any other source), and a way to open it in another tab. It draws; the page reads.
-import type { CardArtifact, CardFeedbackItem, CardLinkState } from "../../utils/cards";
+import type { CardArtifact, CardLinkState } from "../../utils/cards";
+import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 const { shortTime } = useFormat();
 const { t } = useI18n();

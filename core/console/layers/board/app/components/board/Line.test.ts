@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { boardWaitingFold } from "../../utils/boards.ts";
+import { boardWaitingFold } from "../../utils/boardWaiting.ts";
 import Line from "./Line.vue";
 import { tongueOf } from "../../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");

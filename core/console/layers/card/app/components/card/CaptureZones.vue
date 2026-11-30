@@ -4,7 +4,8 @@
 // proportions of the image's box (`cardZoneOf`), so the zoom changes nothing. The draft's note opens beside it, inside the image: chip « Zone n · après » (✕ drops it), the field
 // (Enter adds, ⇧Enter breaks the line, Escape cancels) and, when it is empty, what to do first (`empty`). A click on a pending zone opens its note (`open`, its place in the buffer);
 // hovering a zone says which (`hot`), as the list does; the zone a thumbnail opened the capture on blinks (`flash`, a bounded animation). Presenter: the page of the captures holds the state.
-import type { CardZone, CardZoneEntry } from "../../utils/cards";
+import type { CardZone } from "../../utils/cards";
+import type { CardZoneEntry } from "../../utils/cardFeedback";
 const { t } = useI18n();
 const props = defineProps<{ side: "before" | "after"; active: boolean; zones: readonly CardZoneEntry[]; draft: { n: number; zone: CardZone; text: string } | null; hot: number | null; empty: boolean; flash?: number | null }>();
 const emit = defineEmits<{ trace: [zone: CardZone]; open: [index: number]; hot: [n: number | null]; "update:text": [text: string]; commit: []; cancel: []; drop: [] }>();

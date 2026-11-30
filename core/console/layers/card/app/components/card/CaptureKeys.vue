@@ -3,7 +3,7 @@
 // each numbered, with its name, « appraised / configs » and a dot per config (its mark, dashed when it waits). From 9 keys on a field filters them, by name (accents
 // and case ignored) or the start of the number. ↑ ↓ move the choice, Enter opens it (`go`, with the place of the key's reference config), Escape asks to close
 // (`close`: the bar gives the focus back to its button). The current key is `aria-current`. Presenter; the rules are `cardCaptureKeyMatches`.
-import type { CardCaptureKeyRow } from "../../utils/cards";
+import type { CardCaptureKeyRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const props = defineProps<{ keys: readonly CardCaptureKeyRow[]; current: string }>();
 const emit = defineEmits<{ go: [pos: number]; close: [] }>();

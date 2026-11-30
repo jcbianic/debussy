@@ -3,7 +3,7 @@
 // each a whole link to its card with how long it has waited), then, below a rule, what the machine holds, by reason (its board is full, its start is to come,
 // its state is full or paused, a gate holds it), each card a link with its place in line and since when. The brick listed and ordered them (`fold`); this draws them.
 // A read that failed is said, never turned into « Rien ne vous attend. ». Presenter: it takes the fold, it draws it.
-import type { BoardWaiting, BoardWaitingFold } from "../../utils/boards";
+import type { BoardWaiting, BoardWaitingFold } from "../../utils/boardWaiting";
 
 const props = defineProps<{ board: string; fold: BoardWaitingFold; now: number }>();
 const { t } = useI18n();

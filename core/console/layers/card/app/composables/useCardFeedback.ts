@@ -2,7 +2,9 @@
 // puts it all in one batch (`POST /cards/{id}/comments`, all or none, the handler told once). It is kept in `sessionStorage` per card, and shared by every
 // mount on the same card (the card's tab and an artifact's page), so that going between them loses nothing; the files of an item are not kept (a browser
 // keeps none): their names are, to say they were lost. An item marked pruned or gone stays in the buffer and is left out of the send.
-import { cardFeedbackAdded, cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, cardKept, type CardComment, type CardDetail, type CardFeedbackItem } from "../utils/cards";
+import { cardFeedbackAdded, cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, type CardFeedbackItem } from "../utils/cardFeedback";
+import { cardKept } from "../utils/cardDrafts";
+import type { CardComment, CardDetail } from "../utils/cards";
 
 const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number; read: boolean }>();
 

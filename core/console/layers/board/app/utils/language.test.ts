@@ -3,10 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import {
-  boardCapacityText, boardCardWord, boardEveryText, boardRemovalText, boardRoutineAsks, boardRoutineNext, boardRoutineHeld, boardStateLineText,
-  boardStatsFacts, boardStewardText, boardTabs, boardUnreadableText, boardUntilText, boardWaitingFold, boardWaitSince, boardAwaitingLabel, type BoardRoutine, type BoardStats, type BoardWaiting,
-} from "./boards.ts";
+import { boardCapacityText, boardCardWord, boardRemovalText, boardStateLineText, boardStewardText, boardUnreadableText } from "./boards.ts";
+import { boardEveryText, boardRoutineAsks, boardRoutineNext, boardRoutineHeld, boardUntilText, type BoardRoutine } from "./boardRoutines.ts";
+import { boardStatsFacts, type BoardStats } from "./boardStats.ts";
+import { boardTabs } from "./boardAddress.ts";
+import { boardWaitingFold, boardWaitSince, boardAwaitingLabel, type BoardWaiting } from "./boardWaiting.ts";
 import { boardQualityHot, boardQualitySeries, type BoardQuality } from "./boardQuality.ts";
 import { boardMinutesText, boardOffText, boardStewardDoes, boardStewardNext, boardStewardStatus, type BoardStewardState } from "./boardStewards.ts";
 

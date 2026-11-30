@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { BoardSteward, BoardView } from "../../utils/boards.ts";
+import type { BoardSteward } from "../../utils/boardTeam.ts";
+import type { BoardView } from "../../utils/boards.ts";
 import StewardPill from "./StewardPill.vue";
 
 const board = { id: "flux", name: "Le flux" } as BoardView;

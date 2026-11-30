@@ -144,7 +144,7 @@ test("the compact header docks to the bar, square and full width, and what stick
   assert.match(head, /margin:\s*0 calc\(-1 \* var\(--sk-bleed-r\)\) 12px calc\(-1 \* var\(--sk-bleed-l\)\)/, "it bleeds over the page's side padding");
   assert.match(rule(page, ".page-dock"), /top:\s*var\(--sk-dock-compact\)/);
   assert.match(rule(sheet("topbar.css"), ":root"), /--sk-dock-compact:\s*calc\(var\(--sk-bar-h\) \+ var\(--sk-head-h\)\)/);
-  for (const name of ["page.css", "card.css"]) assert.doesNotMatch(sheet(name), /--sk-dock\) \+ 56px|--sk-card-stick/, `${name} repeats the dock and the header's height`);
+  for (const name of ["page.css", "card.css", "card-captures.css", "card-timeline.css", "card-artifact.css", "card-relations.css", "card-page.css"]) assert.doesNotMatch(sheet(name), /--sk-dock\) \+ 56px|--sk-card-stick/, `${name} repeats the dock and the header's height`);
 });
 
 test("a page with a rail does not bleed on the rail's side", () => {

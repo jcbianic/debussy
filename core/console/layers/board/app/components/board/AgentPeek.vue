@@ -2,7 +2,7 @@
 // The peek: what a hover or a focus on a recruit's face opens (card 171). Its name, role, posts and state; the cards it serves (five at most, then
 // « et N autres »), the reliefs of its posts at work (the sessions of kind `post`), « vous attend » while a conversation waits for the Director, and
 // two ways on: its page, and « Converser » (the panel). `work` is what the brick says, null while it is not read. Presenter: it emits whom to talk to.
-import type { BoardAgentWork, BoardPresence, BoardRecruit } from "../../utils/boards";
+import type { BoardAgentWork, BoardPresence, BoardRecruit } from "../../utils/boardTeam";
 
 const props = defineProps<{ recruit: BoardRecruit; presence?: BoardPresence; work?: BoardAgentWork | null }>();
 defineEmits<{ talk: [agent: string] }>();

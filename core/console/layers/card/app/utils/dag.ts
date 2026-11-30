@@ -2,7 +2,7 @@
 // words it says (the count, the line under a box, the follow-up of a send, the status line), the next box that is ready, and the drafts
 // kept by box. Tested by `pnpm test`. The domain says each box's state and level (`NodeView`); nothing here decides one.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { CardAnswerDraft, CardBoxDraft, CardBoxDrafts } from "./cards";
+import type { CardAnswerDraft, CardBoxDraft, CardBoxDrafts } from "./cardDrafts";
 import { hour, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 

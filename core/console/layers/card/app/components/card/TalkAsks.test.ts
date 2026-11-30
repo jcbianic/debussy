@@ -8,13 +8,13 @@ import TalkAsks from "./TalkAsks.vue";
 
 // The Session layer's own scroll helper, which the thread draws with: stood in for here (its tests are the Session layer's).
 let follows = 0;   // how many times the thread was asked to stay stuck to its bottom
-(globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() { follows += 1; }, leave() {} });
+const stickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() { follows += 1; }, leave() {} });
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 const mounted: (() => void)[] = [];
 // The stand-in is installed at each mount, not when the file loads: the files of a process share their globals, and the root hooks of other files
 // (Outline, ChangeDiff) delete theirs after every test; `afterEach` takes it away again.
-const mount = async (...args: Parameters<typeof mounting>) => { Object.assign(globalThis, { IntersectionObserver: Observer }); const m = await mounting(...args); mounted.push(m.unmount); return m; };
+const mount = async (...args: Parameters<typeof mounting>) => { Object.assign(globalThis, { IntersectionObserver: Observer, useStickyScroll: stickyScroll }); const m = await mounting(...args); mounted.push(m.unmount); return m; };
 
 /** An IntersectionObserver that the test drives: it says what each element observed does (`see`). */
 const observed: { cb: (e: unknown[]) => void; els: Element[]; gone: boolean }[] = [];
@@ -26,7 +26,7 @@ class Observer {
   disconnect() { this.gone = true; this.els = []; }
 }
 const see = (visible: boolean) => { for (const o of observed.filter((x) => !x.gone)) o.cb(o.els.map((target) => ({ target, isIntersecting: visible }))); };
-afterEach(() => { delete (globalThis as Record<string, unknown>).IntersectionObserver; for (const unmount of mounted.splice(0)) unmount(); observed.length = 0; useState("nav-narrow", () => false).value = false; });
+afterEach(() => { delete (globalThis as Record<string, unknown>).IntersectionObserver; delete (globalThis as Record<string, unknown>).useStickyScroll; for (const unmount of mounted.splice(0)) unmount(); observed.length = 0; useState("nav-narrow", () => false).value = false; });
 
 // The fixture card carries an open questionnaire in its groups: these tests have none unless they say so.
 const detail = (more: Parameters<typeof card>[0] = {}) => card({ groups: [], ...more });
