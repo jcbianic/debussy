@@ -1440,7 +1440,7 @@ class Boards:
         reads no ledger)."""
         problem = _problem(b.definition)
         if problem:
-            return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted, place)
+            return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted, place, groups)
         view = BoardView.of(
             b,
             _parsed(b.definition),

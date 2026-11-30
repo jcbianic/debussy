@@ -407,7 +407,10 @@ class BoardView(View):
         state_pause: Mapping[str, str] | None = None,
         paused: bool = False,
         place: tuple[str, int] = ("", 0),
+        groups: Sequence[d.IssueGroup] = (),
     ) -> BoardView:
+        """`groups`: its issue groups, which the ledger keeps whatever the file reads like; with no file to read, no repository is
+        known to them, so each names the one it was set with."""
         return cls(
             id=b.id,
             name=b.name,
@@ -418,6 +421,7 @@ class BoardView(View):
             start="",
             states=[],
             columns=[],
+            issues=[IssueGroupView.of(g) for g in groups],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),

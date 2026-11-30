@@ -1322,6 +1322,18 @@ def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filter
     assert (kept.status, kept.criteria) == ("Todo", "ouvertes · assignées à vous (@me) · statut « Todo »")
 
 
+def test_an_unreadable_board_still_serves_its_issue_groups_in_the_ledgers_order(world):
+    grouped(world)
+    world.outdate("b", OLD)
+    view = world.boards.get("b").board
+    assert view.problem
+    assert [(g.id, g.state, g.criteria) for g in view.issues] == [
+        ("backlog", "open", "ouvertes · assignées à vous (@me) · milestone « v5 »"),
+        ("closed", "closed", "fermées"),
+    ]
+    assert [g.id for g in next(x for x in world.boards.list().boards if x.id == "b").issues] == ["backlog", "closed"]
+
+
 def test_a_group_out_of_its_rules_or_on_no_board_is_refused_and_one_removed_is_gone(world):
     grouped(world)
     assert kind_of(lambda: world.boards.group("b", GroupIssues(id="b", assignee="pas un login"))) == (Kind.INVALID, "ASSIGNEE")
