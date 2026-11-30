@@ -733,7 +733,7 @@ def briefed(
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
     when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
     with it is its agent's instructions, never here (ADR 0017, A12). `heads`: what the parent card declared, repository by repository, that
-    the sub-card is told as data (ADR 0103). `files`: where the files of its brief are, said under it (ADR 0080)."""
+    the sub-card is told as data (ADR 0105). `files`: where the files of its brief are, said under it (ADR 0080)."""
     n = c.id
     return "\n".join(
         [
@@ -753,7 +753,7 @@ def briefed(
 
 def _mothered(m: CardEntry | None, heads: Mapping[str, tuple[str, str]]) -> list[str]:
     """The parent card of a sub-card, for its handler: what she is and where to read her, and the branch she declared in each repository
-    (ADR 0103), as data: what to do with it is the agent's."""
+    (ADR 0105), as data: what to do with it is the agent's."""
     if m is None:
         return []
     named = [(r, h) for r, (h, _) in heads.items() if h]

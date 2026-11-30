@@ -1,4 +1,4 @@
-"""`Cards.branch`: a card declares, per repository, the head and the base its diff is read on (ADR 0103, card 189 T2). Through the
+"""`Cards.write` of a `Branch`: a card declares, per repository, the head and the base its diff is read on (ADR 0103, card 189 T2). Through the
 interface, on real clones."""
 
 import os
@@ -386,7 +386,7 @@ def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_d
     assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")
 
 
-# T3 of card 231: a sub-card's base is the head its parent card declared (ADR 0103), read through the diff's sources.
+# T3 of card 231: a sub-card's base is the head its parent card declared (ADR 0105), read through the diff's sources.
 
 
 def cut(w, board=BOARD, repository="", cloned=()):
@@ -396,7 +396,7 @@ def cut(w, board=BOARD, repository="", cloned=()):
         w.clone("act", repository=r)
     m = str(w.cards.create(NewCard(title="Mère", board="act")).id)
     if repository != "-":
-        w.cards.branch(m, Branch(head="card-3", base="next", repository=repository))
+        w.cards.write(m, Branch(head="card-3", base="next", repository=repository))
     [a, _] = w.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
     return str(a.id)
 
@@ -414,9 +414,9 @@ def test_a_sub_card_s_base_is_its_parent_card_s_declared_head_when_it_declares_n
 
 def test_its_own_declaration_and_its_pull_request_win_over_its_parent_card(world):
     a = cut(world)
-    world.cards.branch(a, Branch(head="fix", base="mine"))
+    world.cards.write(a, Branch(head="fix", base="mine"))
     assert bases(world, a) == [("app", "declared", "mine")]
-    world.cards.branch(a, Branch(head="fix"))  # the base left to the pull request, which wins over the parent card
+    world.cards.write(a, Branch(head="fix"))  # the base left to the pull request, which wins over the parent card
     deposit(world, a, PR)
     world.on_pulls[PR] = Pull("open", "t", "fix", "epic")
     [s] = world.cards.diff(a).sources
@@ -440,7 +440,7 @@ def halved(w, head="epic", base=""):
     w.define("act", ACT)
     m = str(w.cards.create(NewCard(title="Mère", board="act")).id)
     if head:
-        w.cards.branch(m, Branch(head=head, base=base))
+        w.cards.write(m, Branch(head=head, base=base))
     w.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
     return m, str(int(m) + 1)
 
@@ -448,7 +448,7 @@ def halved(w, head="epic", base=""):
 def test_a_sub_card_s_diff_reads_against_its_parent_card_s_branch(world):
     stacked(world.folder.parent)
     _, a = halved(world)
-    world.cards.branch(a, Branch(head="fix/x"))
+    world.cards.write(a, Branch(head="fix/x"))
     [s] = world.cards.diff(a).sources
     assert (s.source, s.base, s.head) == ("declared", "epic", "fix/x")  # the strongest of the head and the base is the head's
     assert paths(world, a) == ["b.py"]
@@ -471,7 +471,7 @@ def test_a_parent_card_s_diff_against_its_destination_shows_the_whole_assembled(
 def test_the_parent_card_s_head_is_read_from_its_journal_without_asking_github(world):
     stacked(world.folder.parent)
     _, a = halved(world)
-    world.cards.branch(a, Branch(head="fix/x"))
+    world.cards.write(a, Branch(head="fix/x"))
     world.pulls_read.clear()
     assert paths(world, a) == ["b.py"] and world.pulls_read == []
 
@@ -479,7 +479,7 @@ def test_the_parent_card_s_head_is_read_from_its_journal_without_asking_github(w
 def test_a_sub_card_of_a_parent_card_that_declared_nothing_reads_as_before(world):
     stacked(world.folder.parent)
     _, a = halved(world, head="")
-    world.cards.branch(a, Branch(head="fix/x"))
+    world.cards.write(a, Branch(head="fix/x"))
     [s] = world.cards.diff(a).sources
     assert (s.source, s.base, s.missing) == ("declared", "origin/HEAD", "")
 
@@ -488,7 +488,7 @@ def test_a_sub_card_s_first_message_names_its_parent_card_s_declared_heads(world
     world.remote("acme/app")
     world.define("act", BOARD)
     m = str(world.cards.create(NewCard(title="Mère", board="act")).id)
-    world.cards.branch(m, Branch(head="card-1", base="next"))
+    world.cards.write(m, Branch(head="card-1", base="next"))
     [a, _] = world.cards.split(m, Split(cards=[SubCard(title="A"), SubCard(title="B")]))
     [first, *_] = world.sessions.get(f"card-{a.id}").messages
     assert "Sa branche : `card-1` (dépôt `app`)." in first.body
