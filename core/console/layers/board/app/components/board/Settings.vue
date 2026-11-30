@@ -39,9 +39,13 @@ defineExpose({ goto });
       <BaseFold name="board-settings-recipes" v-bind="head('recipes')"><BoardSettingsSection :family="of('recipes')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-states" v-bind="head('states')">
         <slot name="workflow" />
-        <BoardSettingsSection :family="of('states')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsStates v-if="of('states').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('states')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BaseFold>
-      <BaseFold name="board-settings-columns" v-bind="head('columns')"><BoardSettingsSection :family="of('columns')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
+      <BaseFold name="board-settings-columns" v-bind="head('columns')">
+        <BoardSettingsColumns v-if="of('columns').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('columns')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+      </BaseFold>
       <BaseFold name="board-settings-types" v-bind="head('types')"><BoardSettingsSection :family="of('types')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-activity" v-bind="head('activity')"><BoardSettingsSection :family="of('activity')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-watch" v-bind="head('watch')"><BoardSettingsSection :family="of('watch')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>

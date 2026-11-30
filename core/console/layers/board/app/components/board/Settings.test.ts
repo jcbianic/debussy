@@ -9,8 +9,7 @@ import Settings from "./Settings.vue";
 // fails the second, unless it is listed in PENDING. PENDING only shrinks: a key it lists that a section shows fails the third, and is to be removed from it.
 // Names in the grammar are those of the tables without their brackets (`types.artifacts`); a key's `data-key` is `<table>.<key>`.
 const PENDING: Record<string, string[]> = {
-  "states": ["id", "label", "start", "from", "when", "demandable", "end", "fold", "sort", "steward", "steward_after", "steward_relieve_after"],
-  "columns": ["id", "label", "states", "drain"],
+  "states": ["sort", "steward_after", "steward_relieve_after"],
   "types": ["id", "label", "handler", "states", "from"],
   "types.artifacts": ["id", "label", "group", "form", "description", "optional", "interactive", "recipe", "skill", "axes", "default"],
   "recipes": ["id", "label", "run", "cwd", "repository", "ready", "skill"],
@@ -29,7 +28,7 @@ const PENDING: Record<string, string[]> = {
   "test": ["id", "run", "cwd", "heavy"],
 };
 
-const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null, ...more });
+const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null, ...more });
 const detail = (board = {}) => ({ board: view(board), clones: [] }) as never;
 
 // A board with nothing but a name and a state, and a rich one (types with artifacts, repositories, recipes, routines, presets, tests: lines written by hand).

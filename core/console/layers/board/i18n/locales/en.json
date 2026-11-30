@@ -1038,6 +1038,34 @@
         "task": "Task Steward",
         "handler": "Handler {name}",
         "team": "The team"
+      },
+      "states": {
+        "label": "The board's states",
+        "id": "State",
+        "from": "From",
+        "when": "Entry",
+        "demandable": "Demandable",
+        "end": "End",
+        "fold": "Folded",
+        "steward": "Stage Steward",
+        "capacity": "Capacity",
+        "pause": "Paused",
+        "line": "Line",
+        "start": "start",
+        "anywhere": "from anywhere",
+        "success": "success",
+        "failure": "failure",
+        "noLimit": "no limit",
+        "places": "{n} places",
+        "paused": "paused",
+        "machine": "Capacity and pause are this machine's: they are set on the board's page."
+      },
+      "columns": {
+        "label": "The board's columns",
+        "id": "Column",
+        "name": "Label",
+        "states": "States",
+        "drain": "Drain"
       }
     }
   }
