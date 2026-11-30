@@ -1647,6 +1647,25 @@ test("the link of a setting on the view leads to its line in the file: the file'
   await page.goto(`${BASE}/instance/boards`);
 });
 
+test("the rail of a board's configuration holds its steward alone; the repository and its clone, the recipes, the pace and the groups are sections of the view", EACH, async () => {
+  await page.goto(`${BASE}/instance/boards/${SELF}`);
+  await hydrated();
+  const rail = page.locator("[data-test=page-rail]");
+  await rail.locator("[data-test=board-steward], [data-test=board-conversation-new]").first().waitFor();   // its steward and its conversations stay in the rail, which opens its panel
+  for (const gone of ["board-facts", "board-definition-link", "board-repository", "board-clone-block", "board-recipes", "board-agents"]) assert.equal(await rail.locator(`[data-test=${gone}]`).count(), 0, gone);
+  const repositories = page.locator("[data-test=board-settings-repositories]");
+  await repositories.locator("[data-key='repositories.repository']").first().waitFor();
+  assert.ok(await repositories.locator("[data-test=board-clone-block] [data-test=board-clone-path]").count() > 0);   // the clone is designated from the section
+  const pace = page.locator("[data-test=board-settings-presets]");
+  for (const key of ["capacity", "paused", "preset"]) {   // this machine's pace, read only, each leading to the board's page
+    const row = pace.locator(`[data-test=board-pace-${key}]`);
+    assert.match(await row.innerText(), /cette machine/);
+    assert.equal(await row.locator("a").getAttribute("href"), `/boards/${SELF}`);
+  }
+  await page.locator("[data-test=board-settings-groups] [data-test=board-group-set]").waitFor();   // a group is set from its section
+  await page.goto(`${BASE}/instance/boards`);
+});
+
 test("asking for a board starts its Board Steward in the instance's repository, and the board is pending", EACH, async () => {
   await page.fill("[data-test=board-search]", "");
   await page.click("[data-test=new-board]");
@@ -2986,7 +3005,7 @@ test("a board's issue group is set on its configuration, not in its file", EACH,
   for (let i = 0; i < 100 && (await gateway(`/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/instance/boards/produit`);
   await hydrated();
-  await page.locator("[data-test=board-groups-none]").waitFor();
+  await page.locator("[data-test=board-settings-groups] [data-test=board-groups-none]").waitFor();   // the groups are a section of the view
   await page.fill("[data-test=board-group-label]", "À cadrer");
   await page.fill("[data-test=board-group-id]", "backlog");
   await page.fill("[data-test=board-group-milestone]", "v5");

@@ -9,7 +9,6 @@ import { flowFacts } from "./boardWorkflow.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
-const view = (b: object) => b as BoardView;
 
 test("a board's clone is said in English", () => {
   assert.equal(boardCloneText({ path: "/srv/b", designated: true, present: false, repository: "" }, en), "path designated — not cloned yet");
