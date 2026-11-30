@@ -23,8 +23,9 @@ export function useBoardConfig(id: Ref<string>) {
   const definition = computed(() => data.value?.definition ?? null);
   const tongue = useTongue();
   const placed = useAsyncData(
-    () => `board-places-${id.value}-${hashOf(definition.value ?? "")}`,
+    () => `board-places-${id.value}`,   // not the definition's: it is not known yet when the server first asks, and the client's key must be the server's
     async () => {
+      await detail.ready;   // the definition is read first, on the server as in the browser
       if (definition.value === null) return { places: null, problem: "" };
       try { return { places: (await api.check(definition.value)).places, problem: "" }; }
       catch (e) { return { places: null, problem: errorText(e, tongue.value) }; }
@@ -106,13 +107,7 @@ export function useBoardConfig(id: Ref<string>) {
   const removeGroup = (group: string) => grouping.run(async () => { await api.ungroup(id.value, group); await refresh(); });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, filed, placed]).then(() => undefined);
+  // The draft is taken from the file here too, for the server's watchers never run again: it renders as the client's first render does.
+  const ready = Promise.all([detail.ready, filed, placed]).then(() => { if (draft.value === "" && source.value !== null) draft.value = source.value; });
   return { mode, setMode, places, placesProblem, linked, flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
-}
-
-/** A short stamp of a text (FNV-1a), to key what is read of a definition by the definition itself without the text in the key. */
-function hashOf(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(36);
 }

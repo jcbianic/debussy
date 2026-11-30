@@ -263,3 +263,17 @@ test("revealing a line goes to the file mode, where the editor is, and sets the 
   assert.equal(nuxt.route.query.vue, "fichier");
   await unmount();
 });
+
+test("when its read is ready (the server's last word), the places are those of the definition and the draft is the file's: the client renders the same", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", placed({ "board.name": 3 }));
+  let atReady: { places: unknown; draft: string; dirty: boolean } | undefined;
+  const { unmount } = await mountComposable(() => {
+    const c = useBoardConfig(ref("b1"));
+    void c.ready.then(() => { atReady = { places: c.places.value, draft: c.draft.value, dirty: c.dirty.value }; });
+    return c;
+  });
+  assert.deepEqual(atReady, { places: { "board.name": 3 }, draft: "v1", dirty: false });
+  await unmount();
+});
