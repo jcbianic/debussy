@@ -26,10 +26,11 @@
                      coverage floor, no console types, no end-to-end run, and a light report without coverage nor console complexity,
                      the tests it counts leaving out the slow ones and the e2e; it measures all the same; a board's own steps have no fast
                      track, `--fast` runs them all and says so.
-                     Run from a checkout of Debussy (not by an installed one), it runs Debussy's own steps, never a board's, on a runtime of its
-                     own (a temporary one, `instance=None`, removed at the end): the instance's ledger is neither opened nor migrated and no
-                     job is written in it. Nothing is measured, said on stderr, and `--detach` is refused (INVALID, exit 2): the instance's
-                     `debussy test --detach` detaches and measures (ADR 0075).
+                     Run from a checkout of Debussy for no instance (not by an installed one, nor by the checkout an instance runs,
+                     `init --dev`), it runs Debussy's own steps, never a board's, on a runtime of its own (a temporary one, removed at the
+                     end): no instance's ledger is opened nor migrated and no job is written in one. Nothing is measured, said on stderr,
+                     and `--detach` is refused (INVALID, exit 2): the instance's `debussy test --detach` detaches and measures (ADR 0075).
+                     For an instance, the checkout is that instance's Debussy: its board's steps run and its card is measured, as installed.
 
 `apply` prints what it runs as it runs, `test` too; a failure exits 1. `steps_for` and `default_steps` are pure: they say what runs."""
 
@@ -210,8 +211,9 @@ def run_tests(
     here, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's
     fast track: the checks under a minute, the full suite left for later; it measures, without coverage. For a long suite (a tool call has a time
     limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
-    if kernel_settings.checkout() is None:
-        _suite(wiring.settings(), board, list_steps, fast, detach, timeout, isolated=False)
+    settings = wiring.settings()
+    if kernel_settings.checkout() is None or settings.instance is not None:  # installed, or the checkout an instance runs (`init --dev`)
+        _suite(settings, board, list_steps, fast, detach, timeout, isolated=False)
         return
     if detach:
         raise invalid(
@@ -220,7 +222,7 @@ def run_tests(
         )
     runtime = tempfile.mkdtemp("debussy-test-")  # a runtime of its own: the instance's ledger is never opened (ADR 0075)
     try:
-        _suite(replace(wiring.settings(), runtime=Path(runtime), instance=None), "", list_steps, fast, False, timeout, isolated=True)
+        _suite(replace(settings, runtime=Path(runtime)), "", list_steps, fast, False, timeout, isolated=True)
     finally:
         shutil.rmtree(runtime, ignore_errors=True)
 

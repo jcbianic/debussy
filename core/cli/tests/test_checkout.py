@@ -353,6 +353,26 @@ def test_from_a_checkout_the_suite_does_not_detach(from_a_checkout, terminal):
     assert _jobs_and_version(ledger_file)[0] == 0
 
 
+def test_the_checkout_an_instance_runs_takes_its_board_s_steps_as_an_installed_debussy_does(
+    world, cli, terminal, alpha, repo, monkeypatch, tmp_path
+):
+    from debussy.kernel import settings as kernel_settings
+    from debussy.kernel.settings import Settings
+
+    folder = tmp_path / "dev-instance"  # `debussy instance init --dev`: the instance's Debussy is a checkout, pinned by its path
+    folder.mkdir()
+    (folder / "debussy.toml").write_text('[instance]\nid = "dev"\nname = "Dev"\nversion = "0.1.0"\n')
+    env = {"DEBUSSY_RUNTIME": str(tmp_path / "runtime"), "DEBUSSY_INSTANCE": str(folder)}
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: repo)
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env(env))
+    r = cli("test", "--list", env={"DEBUSSY_SESSION_ID": alpha})
+    assert r.exit_code == 0 and [line.split()[0] for line in r.output.splitlines()] == [
+        "lint",
+        "pytest",
+        "e2e",
+    ]  # the board's, not Debussy's own
+
+
 def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world, cli):
     out = " ".join(cli("test", "--help").output.split())
     assert "board's" in out and "heavy" in out and "--list" in out and "--detach" in out and "debussy run wait --id N" in out
