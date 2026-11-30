@@ -3,7 +3,8 @@
 // already sent whose last line is in it, then those that wait in the card's buffer, « En attente », each editable and deletable in place
 // (`amend`, `discard`, by its place in the buffer, `index`), and, when the Director marked lines ending there, the field to write one (`range`):
 // its − and + shorten or lengthen the range by one unit (`step`). The comment is emitted (`add`); the buffer is the card's.
-import type { CardArtifact, CardFeedbackItem } from "../../utils/cards";
+import type { CardArtifact } from "../../utils/cards";
+import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 const { shortTime } = useFormat();
 const { t } = useI18n();

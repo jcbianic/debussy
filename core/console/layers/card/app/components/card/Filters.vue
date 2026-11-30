@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Which cards the list shows: those not archived, those that await the Director (« À vous »), the archived ones or the frozen ones. The choice is the caller's (it lives in the URL); the gateway
 // filters.
-import type { CardsShown } from "../../utils/cards";
+import type { CardsShown } from "../../utils/cardLists";
 
 const shown = defineModel<CardsShown>("shown", { required: true });
 const { t } = useI18n();

@@ -1,8 +1,10 @@
 // An open card: its read (read again and again) and its acts (change its type or its title (never its state: its handler moves it), archive it, unarchive it, decide,
 // ask for artifacts for a step ahead, answer a questionnaire (all its answers in one send), answer a line that waits, write to its journal, tell its handler).
 // The detail page speaks to the gateway only through here.
-import type { CardAnswer, CardAnswers, CardPrototypeMessage, CardReply } from "../utils/cards";
-import { CARD_PROTOTYPE_NOTE, emptyCardWrite } from "../utils/cards";
+import type { CardAnswer, CardAnswers, CardReply } from "../utils/cards";
+import type { CardPrototypeMessage } from "../utils/cardPrototype";
+import { CARD_PROTOTYPE_NOTE } from "../utils/cardPrototype";
+import { emptyCardWrite } from "../utils/cards";
 import type { Schemas } from "~/utils/gateway.gen";
 
 export function useCard(id: Ref<string>) {

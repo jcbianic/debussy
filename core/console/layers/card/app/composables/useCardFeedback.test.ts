@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, startEach } from "../../../../test/composable.ts";
-import { cardFeedbackStore, type CardFeedbackItem, type CardDetail } from "../utils/cards.ts";
+import { cardFeedbackStore, type CardFeedbackItem } from "../utils/cardFeedback.ts";
+import type { CardDetail } from "../utils/cards.ts";
 import { useCardFeedback } from "./useCardFeedback.ts";
 
 startEach(import.meta.url);

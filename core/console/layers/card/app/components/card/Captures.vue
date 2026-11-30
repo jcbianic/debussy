@@ -10,7 +10,9 @@
 // « Tout vu », the summary before the review goes (`CaptureSeen`): a feedback goes on to the next config, ← → and the bar's segments, ‹ ›, the keys and the pills go
 // anywhere (`go`), ⇧← ⇧→ jump to the previous or next key's reference config (`cardCaptureKeyJump`), « n / N » counts the configs and the review; the bar (`CaptureProgress`) is docked at the foot. The brick pairs the sides and gives the
 // commits: this only draws, and adds what waits in the buffer to the mark a proof carries without redoing « the last one counts ».
-import type { CardFeedbackItem, CardMark, CardProof, CardShelf, CardSeenZone, CardStepRow, CardVersion, CardZone, CardZoneEntry } from "../../utils/cards";
+import type { CardFeedbackItem, CardSeenZone, CardZoneEntry } from "../../utils/cardFeedback";
+import type { CardMark, CardProof, CardShelf, CardVersion, CardZone } from "../../utils/cards";
+import type { CardStepRow } from "../../utils/cardCaptures";
 type Draft = { artifact: number; text: string; files?: File[] };
 const { t } = useI18n();
 const tongue = useTongue();

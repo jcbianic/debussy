@@ -3,7 +3,9 @@
 // (RailSummary), its split when it is in one (RailSplit, ADR 0069), its description (a fold of four lines, files included), the Director's feedback waiting to be sent (CardFeedback, opened again whenever one joins it), the conversations: the agents that intervened, the handler first, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), what it cost and to whom (RailCost), its board's targets and where it stands to them, open when one is over (RailTargets, ADR 0078), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
 // (Demandes), and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
-import type { CardCost, CardDetail, CardFeedbackGroup, CardFeedbackItem, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
+import type { CardCost, CardDetail, CardLinkState, CardWrite } from "../../utils/cards";
+import type { CardFeedbackGroup, CardFeedbackItem } from "../../utils/cardFeedback";
+import type { CardTimelineView } from "../../utils/cardTimeline";
 import type { AskBody } from "../../../../../app/utils/ask";
 import type { Voice } from "~/utils/persona";
 const { shortTime } = useFormat();

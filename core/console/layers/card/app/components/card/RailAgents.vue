@@ -2,7 +2,7 @@
 // The conversations of a card: the agents that intervened on it, its handler first (the brick orders them), a face each with its role, its status and how many of its sessions worked there. A click on the handler opens the Exchange in the reading (the page's tab); a click on another,
 // or on « Converser » beside it (BaseTalkButton, the same action as everywhere an agent is shown), opens a box to talk to it with the card in its context (the Director's conversation with that agent, ADR 0050); once begun, the
 // conversation is read on the agent's page. It draws and asks; the page acts.
-import type { CardAgent } from "../../utils/cards";
+import type { CardAgent } from "../../utils/cardRail";
 
 const { t } = useI18n();
 const props = defineProps<{ agents: readonly CardAgent[]; handler?: string; busy: boolean; failure: string; told: string; card?: number }>();

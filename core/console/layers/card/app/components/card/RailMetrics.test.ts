@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { CardTimelineView } from "../../utils/cards.ts";
+import type { CardTimelineView } from "../../utils/cardTimeline.ts";
 import RailMetrics from "./RailMetrics.vue";
 
 test("the figures of the timeline, in words; before it is read, a wait", async () => {

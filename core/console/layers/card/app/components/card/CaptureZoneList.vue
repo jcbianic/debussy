@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // « Zones de cette capture · n »: the zones of the capture shown, each with its number, its side, its state (draft, in the buffer, sent) and its note. One in the buffer has a pencil
 // (its note, in place: `amend`, by its place in the buffer) and a bin (`discard`); a sent zone is read, not edited. Hovering a row tells which zone is hot (`hot`), as the image does. Presenter.
-import type { CardZoneEntry } from "../../utils/cards";
+import type { CardZoneEntry } from "../../utils/cardFeedback";
 const { t } = useI18n();
 defineProps<{ zones: readonly CardZoneEntry[]; hot: number | null; src?: (artifact: number) => string }>();
 const emit = defineEmits<{ show: [zone: CardZoneEntry]; amend: [index: number, text: string]; discard: [index: number]; hot: [n: number | null] }>();

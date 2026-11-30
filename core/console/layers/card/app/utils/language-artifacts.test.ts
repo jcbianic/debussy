@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { cardArtifactCrumbs, cardAuthorMessage, cardConfigText } from "./cards.ts";
+import { cardArtifactCrumbs, cardAuthorMessage } from "./cards.ts";
+import { cardConfigText } from "./cardCaptures.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");

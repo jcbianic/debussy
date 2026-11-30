@@ -2,7 +2,7 @@
 // answers begun in the boxes of its dag.
 // They are kept in `sessionStorage` per card, as the diff's review queue is, so that the card's tab and an artifact's page, which both
 // draw them, read the same ones and going between the two loses nothing. A browser that keeps nothing: they live as long as the page.
-import { cardDraftsRead, cardKept, cardDraftsStore, type CardAnswerDrafts, type CardBoxDrafts } from "../utils/cards";
+import { cardDraftsRead, cardKept, cardDraftsStore, type CardAnswerDrafts, type CardBoxDrafts } from "../utils/cardDrafts";
 
 export function useCardDrafts(card: () => string) {
   const answers = ref<CardAnswerDrafts>({});

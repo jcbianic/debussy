@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A type of artifact on a card: for a file, a capture or a prototype, a row of its versions (the newest on the left) and, under it, the one shown (the stage), which another chip
 // replaces (an older one warns that a newer exists, and offers it; a version that arrived while reading is told « nouvelle »); the page keeps which in the address. A link type has no versions to leaf through: a flat list, the newest first, one row per address with what GitHub says of it once the page has read it.
-import type { CardFeedbackItem, CardLinkState, CardShelf } from "../../utils/cards";
+import type { CardFeedbackItem } from "../../utils/cardFeedback";
+import type { CardLinkState, CardShelf } from "../../utils/cards";
 import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 

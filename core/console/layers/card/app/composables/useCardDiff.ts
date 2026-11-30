@@ -2,7 +2,9 @@
 // is in the course), then read again when the card moved (a run ended, a cost came in, its journal grew) only while the Diff tab is open, and once
 // more when it is opened after a move, never on a tick: a diff asks `git`, which the console does not poll. And the Director's review: the comments
 // on lines are queued here, kept in `sessionStorage` per card, and nothing is asked of the gateway until `send` puts them all in one batch.
-import { cardKept, cardReviewQueue, cardReviewStore, type CardChange, type CardDiffSource, type CardReviewComment } from "../utils/cards";
+import { cardKept } from "../utils/cardDrafts";
+import { cardReviewQueue, cardReviewStore } from "../utils/cardReview";
+import type { CardChange, CardDiffSource, CardReviewComment } from "../utils/cards";
 
 import { cardDiffSaidText, type CardDiffAct, type CardDiffSaid } from "../utils/cardDiffMove";
 import { useCardDiffReading } from "./useCardDiffReading";

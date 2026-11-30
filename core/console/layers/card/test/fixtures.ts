@@ -164,3 +164,16 @@ export const DAG: CardShelf = {
   type: "plan", label: "Le DAG", form: "dag", description: "", count: 1, awaited: false, open: 5, questions: 9, answered: 2,
   versions: [{ n: 3, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(40, "plan", "plan.toml", { nodes: DAG_NODES, tally: DAG_TALLY })] }],
 };
+
+// The course of a Debussy-shaped type: Cadrage ◆ Verdict de cadrage (the framing judged, the questions to answer before), Construction, then « À valider » as the result stage (the demo judged ◆ Validation, then the PR).
+
+/** A course of three stages: the framing visited, the build with its verdict taken, the validation current with one awaited; and the shelves it is drawn with. */
+export const courseStep = (state: string, status = "visited") => ({ state, label: state, status, visits: [], seconds: 0 });
+export const COURSE_TAKEN = { decision: "framing", label: "Verdict de cadrage", status: "taken", option: "go", option_label: "Go", green: true, before: "build", opens: "build", pieces: [{ type: "framing", role: "judged" }, { type: "questions", role: "answer" }] };
+export const COURSE_AWAITS = { decision: "validation", label: "Validation", status: "awaited", option: "", option_label: "", green: false, before: "landing", opens: "validation", pieces: [{ type: "demo", role: "judged" }] };
+export const COURSE = [
+  { stage: "framing", label: "Cadrage", status: "visited", seconds: 0, result: false, decisions: [], pieces: [], steps: [courseStep("framing")] },
+  { stage: "build", label: "Construction", status: "visited", seconds: 0, result: false, decisions: [COURSE_TAKEN], pieces: [], steps: [courseStep("build")] },
+  { stage: "validation", label: "À valider", status: "current", seconds: 0, result: true, decisions: [COURSE_AWAITS], pieces: [{ type: "pr", role: "entry" }], steps: [courseStep("validation", "current"), courseStep("landing", "never")] },
+] as unknown as CardDetail["course"];
+export const SHELVES = [FRAMING, QUESTIONS, DEMO, PR];

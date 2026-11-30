@@ -1,0 +1,145 @@
+// The Director's feedback on a card's pieces, without Vue or Nuxt: the comments kept until they are sent, their groups, and the zones
+// drawn on a capture. Tested by `pnpm test`.
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
+import { type CardView, type CardShelf, type CardZone, type CardComment, cardArtifactPath } from "./cards.ts";
+import { cardIsRecord } from "./cardDrafts.ts";
+
+/** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes and the names of the files it was written with
+ *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them); a zone's item also says the `side` of its capture, which is told, not sent. */
+export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; side?: "before" | "after"; attached?: string[] };
+
+/** Where a card's feedback buffer is kept in the browser (`sessionStorage`), one per card. */
+export const cardFeedbackStore = (card: string) => `debussy:card:${card}:feedback`;
+
+/** The buffer read back from what was kept: the items that are whole, none if it is not a list. */
+export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
+  try {
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    const kept = list.filter((c): c is CardFeedbackItem => cardIsRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))) && (c.zone == null || cardZoneValid(c.zone)));
+    return kept.map(({ validated, ...c }: CardFeedbackItem & { validated?: boolean }) => (validated && !c.mark ? { ...c, mark: "conform" as const } : c));
+  } catch {
+    return [];
+  }
+}
+
+/** Whether a value is a zone: four numbers in 0..1 that stay in the image (what the brick accepts). */
+export function cardZoneValid(zone: unknown): zone is CardZone {
+  if (!cardIsRecord(zone)) return false;
+  const { x, y, w, h } = zone;
+  if (![x, y, w, h].every((v) => typeof v === "number" && v >= 0 && v <= 1)) return false;
+  return (x as number) + (w as number) <= 1 + 1e-9 && (y as number) + (h as number) <= 1 + 1e-9;
+}
+
+/** The zone a drag draws on an image whose box is `rect` (client coordinates): proportions rounded to 4 decimals, whatever the direction, held in the image; a move of under 6 px is a point. */
+export function cardZoneOf(start: { x: number; y: number }, end: { x: number; y: number }, rect: { left: number; top: number; width: number; height: number }): CardZone {
+  const at = (v: number, from: number, size: number) => Math.min(1, Math.max(0, (v - from) / size));
+  const round = (v: number) => Math.round(v * 1e4) / 1e4;
+  const [x0, y0, x1, y1] = [at(start.x, rect.left, rect.width), at(start.y, rect.top, rect.height), at(end.x, rect.left, rect.width), at(end.y, rect.top, rect.height)];
+  if (Math.hypot(end.x - start.x, end.y - start.y) < 6) return { x: round(x0), y: round(y0), w: 0, h: 0 };
+  const [x, y] = [round(Math.min(x0, x1)), round(Math.min(y0, y1))];
+  return { x, y, w: Math.min(round(Math.abs(x1 - x0)), round(1 - x)), h: Math.min(round(Math.abs(y1 - y0)), round(1 - y)) };
+}
+
+/** A zone waiting in the buffer, as « Tout vu » lists it: its thumbnail's file, where it is, its place in words, its note, `pos`, its step of the walk, and `index`, its place in the buffer. */
+export type CardSeenZone = { index: number; pos: number; src: string; zone: CardZone; where: string; place: string; text: string };
+const round4 = (v: number) => String(+v.toFixed(4));
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** The custom properties of a zone's thumbnail, a crop made in CSS on the capture's own URL (no file, no image size): the image is `--sk-zt-s` times the box wide, centred on `--sk-zt-cx`, `--sk-zt-cy`
+ *  (proportions of the image, held so that the crop stays inside it) and the zone is drawn at `--sk-zt-x`… in the image's box. The crop is the zone's width plus a margin, a quarter of the image at least. */
+export function cardZoneFrame(zone: CardZone): Record<string, string> {
+  const cw = clamp(zone.w + 0.12, 0.25, 1), ch = cw * 0.6;   // the crop's box is a little wider than tall
+  const half = (v: number, span: number) => clamp(v, span / 2, 1 - span / 2);
+  return {
+    "--sk-zt-s": round4(1 / cw),
+    "--sk-zt-cx": round4(half(zone.x + zone.w / 2, cw)),
+    "--sk-zt-cy": round4(half(zone.y + zone.h / 2, ch)),
+    "--sk-zt-x": `${round4(zone.x * 100)}%`, "--sk-zt-y": `${round4(zone.y * 100)}%`, "--sk-zt-w": `${round4(zone.w * 100)}%`, "--sk-zt-h": `${round4(zone.h * 100)}%`,
+  };
+}
+/** The zoom (one of `zooms`, the viewer's) that gives a zone about 70 % of the stage's width, never under the first: a wide zone opens at 100 %, a point counts as a quarter of the image. */
+export function cardZoneZoom(zone: CardZone, zooms: readonly number[]): number {
+  const w = zone.w || 0.25;
+  return [...zooms].reverse().find((z) => (w * z) / 100 <= 0.7) ?? zooms[0]!;
+}
+
+/** A zone as a person reads it, its side first: « après, zone 34–58 % × 12–20 % », or « avant, point 34 % × 12 % » (the brick's line says the same). */
+export function cardZoneText(zone: CardZone, side: "before" | "after", { t }: Tongue): string {
+  const pct = (v: number) => Math.round(v * 100);
+  const where = zone.w === 0 && zone.h === 0
+    ? t("card.zone.point", { x: pct(zone.x), y: pct(zone.y) })
+    : t("card.zone.area", { x1: pct(zone.x), x2: pct(zone.x + zone.w), y1: pct(zone.y), y2: pct(zone.y + zone.h) });
+  return `${side === "before" ? t("card.zone.before") : t("card.zone.after")}, ${where}`;
+}
+
+/** A zone of the capture shown: the artifact (the side's image) it is on, its number, its side, its state (`sent`, read from the journal; `pending`, in the buffer at `index`; `draft`, being written: the page's, never in `cardZones`), its place and its note. */
+export type CardZoneEntry = { artifact: number; n: number; side: "before" | "after"; state: "sent" | "pending" | "draft"; zone: CardZone; text: string; index?: number };
+type ZoneShot = { id: number; side: string; comments: readonly { id: number; text: string; zone?: CardZone | null }[] };
+/** The zones of the capture shown, numbered 1 to n: those sent first, in the journal's order (the comment's `id`), then those of the buffer, in the buffer's. `shots` are the images
+ *  shown (an artifact belongs to one version, so a zone of another one is never counted); each zone takes the side of its image. */
+export function cardZones(shots: readonly ZoneShot[], pending: readonly CardFeedbackItem[], type: string): CardZoneEntry[] {
+  const sideOf = (shot: ZoneShot): "before" | "after" => (shot.side === "before" ? "before" : "after");
+  const sent = shots.flatMap((shot) => shot.comments.flatMap((c) => (c.zone ? [{ id: c.id, artifact: shot.id, side: sideOf(shot), zone: c.zone, text: c.text }] : []))).sort((a, b) => a.id - b.id);
+  const waiting = pending.flatMap((item, index) => {
+    const shot = item.zone && item.type === type ? shots.find((s) => s.id === item.artifact) : undefined;
+    return shot ? [{ artifact: shot.id, side: sideOf(shot), zone: item.zone!, text: item.text, index }] : [];
+  });
+  return [
+    ...sent.map(({ id: _id, ...z }, i): CardZoneEntry => ({ ...z, n: i + 1, state: "sent" })),
+    ...waiting.map((z, i): CardZoneEntry => ({ ...z, n: sent.length + i + 1, state: "pending" })),
+  ];
+}
+
+/** The buffer with `item` added. A capture holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
+ *  already holds on that capture, whose item goes if it said nothing else (no text, no file) and else keeps its words and loses its mark. */
+export function cardFeedbackAdded(items: readonly CardFeedbackItem[], item: CardFeedbackItem): CardFeedbackItem[] {
+  if (!item.mark) return [...items, item];
+  const kept = items.flatMap((i): CardFeedbackItem[] => {
+    if (i.artifact !== item.artifact || !i.mark) return [i];
+    if (!i.text.trim() && !i.files?.length && !i.attached?.length) return [];
+    const { mark: _replaced, ...words } = i;
+    return [words];
+  });
+  return [...kept, item];
+}
+
+/** The words of the flags that say no more than their word (`newer` says its version: it is said by `card.feedback.newer`). */
+export const CARD_FEEDBACK_FLAGS: Readonly<Record<string, MessageKey>> = { pruned: tk("card.feedback.flag.pruned"), gone: tk("card.feedback.flag.gone"), lost: tk("card.feedback.flag.lost") };
+
+/** What an item is marked with: `newer` (its version is not the latest: it is still sent), `pruned` (its file was dropped) or `gone` (its artifact is no longer on the card): the last two are left out of the send; `lost` (its files did not survive a reload: it is sent without them). */
+export type CardFeedbackFlag = "newer" | "pruned" | "gone" | "lost";
+export type CardFeedbackRow = { index: number; item: CardFeedbackItem; flags: CardFeedbackFlag[]; sendable: boolean };
+export type CardFeedbackGroup = { type: string; label: string; version: number; latest: number; rows: CardFeedbackRow[] };
+
+/** The buffer's items grouped by artifact version, in the order of the card's shelves then of the versions (what is gone last), each item in the order it was made, each with its flags. */
+export function cardFeedbackGroups(items: readonly CardFeedbackItem[], groups: readonly { types: readonly CardShelf[] }[]): CardFeedbackGroup[] {
+  const shelves = groups.flatMap((g) => g.types);
+  const out = new Map<string, CardFeedbackGroup & { order: number }>();
+  items.forEach((item, index) => {
+    const at = shelves.findIndex((s) => s.versions.some((v) => v.deposits.some((d) => d.id === item.artifact)));
+    const shelf = shelves[at];
+    const version = shelf?.versions.find((v) => v.deposits.some((d) => d.id === item.artifact));
+    const deposit = version?.deposits.find((d) => d.id === item.artifact);
+    const flags: CardFeedbackFlag[] = [];
+    const latest = shelf?.versions.at(-1)?.n ?? item.version;
+    if (!shelf || !deposit) flags.push("gone");
+    else if (deposit.pruned) flags.push("pruned");
+    if (version && version.n !== latest) flags.push("newer");
+    if (item.attached?.length && !item.files?.length) flags.push("lost");
+    const row: CardFeedbackRow = { index, item, flags, sendable: !flags.includes("gone") && !flags.includes("pruned") };
+    const n = version?.n ?? item.version;
+    const key = `${shelf?.type ?? item.type}:${n}:${shelf ? "" : "gone"}`;
+    const group = out.get(key) ?? { type: shelf?.type ?? item.type, label: shelf?.label ?? item.type, version: n, latest, rows: [], order: shelf ? at : shelves.length };
+    group.rows.push(row);
+    out.set(key, group);
+  });
+  return [...out.values()].sort((a, b) => a.order - b.order || a.version - b.version).map(({ order: _order, ...g }) => g);
+}
+
+/** Whom « Envoyer » names: the card's handler, else the session that made the artifact, else nobody (empty). */
+export const cardFeedbackTo = (handler: { label: string } | null | undefined, author: string): string => handler?.label || author || "";
+
+/** Where a click on an item of the buffer leads: the page of its version, on its file, at its line when it has one (`#L<n>`, the anchor of the source's row). */
+export const cardFeedbackPath = (card: Pick<CardView, "id">, group: Pick<CardFeedbackGroup, "type" | "version">, item: Pick<CardFeedbackItem, "artifact" | "line">) =>
+  `${cardArtifactPath(card, group.type, group.version)}?f=${item.artifact}${item.line ? `#L${item.line}` : ""}`;

@@ -5,7 +5,7 @@
 // are read (`locked`); dashed, it has none yet. Beside, its thread (the send and the Director's comments) and the comment, which any box takes
 // and which sends nothing of the box. It keeps nothing but the text being written: the drafts (`v-model:drafts`, those of this box) and the wider
 // contexts unfolded are the page's, and the send and the comment go up.
-import type { CardAnswerDraft } from "../../utils/cards";
+import type { CardAnswerDraft } from "../../utils/cardDrafts";
 import type { CardDagNode } from "../../utils/dag";
 
 const { t } = useI18n();

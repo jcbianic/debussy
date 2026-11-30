@@ -6,7 +6,9 @@
 // links, the box chosen taking the focus so that Enter, on its button, enters it (the page's commands, `useCardDagNav`, which holds the box chosen, `v-model:last`, and what is new, `fresh`).
 // A box: the DAG shrunk to a trail with its miniature (`CardDagTrail`), and the box's questions in the rail (`CardDagBox`). The page reads and
 // sends and comments; this draws, and keeps the drafts it is given by box (`v-model:drafts`: a draft stays while its question is the same, see `cardDagReconcile`).
-import type { CardAnswerDraft, CardAnswers, CardBoxDrafts, CardFeedbackItem } from "../../utils/cards";
+import type { CardAnswerDraft, CardBoxDrafts } from "../../utils/cardDrafts";
+import type { CardAnswers } from "../../utils/cards";
+import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { CardDagFreshness, CardDagNode } from "../../utils/dag";
 
 const { t } = useI18n();

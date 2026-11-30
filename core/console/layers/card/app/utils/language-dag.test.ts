@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { cardDagComments, cardDagCount, cardDagLevelLine, cardDagStatus, cardDagSub, cardDagThread, cardDagTrack, cardDagWaits, CARD_DAG_STATES, type CardDagNode } from "./dag.ts";
-import { cardPrototypeProposal } from "./cards.ts";
+import { cardPrototypeProposal } from "./cardPrototype.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");

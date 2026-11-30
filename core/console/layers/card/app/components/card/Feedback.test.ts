@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { CardFeedbackGroup } from "../../utils/cards.ts";
+import type { CardFeedbackGroup } from "../../utils/cardFeedback.ts";
 import Feedback from "./Feedback.vue";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));

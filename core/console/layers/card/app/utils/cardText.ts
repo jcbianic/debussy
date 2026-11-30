@@ -1,0 +1,35 @@
+// The units of a text a comment is set on, without Vue or Nuxt: a paragraph of a formatted text, a line of another. Tested by `pnpm test`.
+import { markdownUnits, parseMarkdown } from "../../../../app/utils/markdown.ts";
+
+/** What a comment on a text is made on: the lines of the source it takes, numbered from 1 as the brick numbers them (`from` to `to`, both included). A line in the Source view, a block or a list item in the Formatted view. */
+export type CardUnit = { from: number; to: number };
+
+/** The units of a text read from the brick's `lines`: one per line (Source), or those of the markdown made from `lines.join("\n")` (Formatted: the same lines, so a block falls on the lines the brick counts). */
+export const cardTextUnits = (lines: readonly string[], formatted: boolean): CardUnit[] =>
+  formatted ? markdownUnits(parseMarkdown(lines.join("\n"))).map(({ from, to }) => ({ from, to })) : lines.map((_, i) => ({ from: i + 1, to: i + 1 }));
+
+/** The unit a line belongs to: the first one that ends at or after it (a blank line goes to the next one; past the last, the last one); -1 with no unit. */
+export const cardUnitAt = (units: readonly CardUnit[], line: number): number => {
+  const i = units.findIndex((u) => u.to >= line);
+  return i < 0 ? units.length - 1 : i;
+};
+
+/** The lines from one unit to another, the two put in order. */
+export const cardUnitRange = (a: CardUnit, b: CardUnit): { line: number; end_line: number } => ({ line: Math.min(a.from, b.from), end_line: Math.max(a.to, b.to) });
+
+/** A range one unit longer (`by` 1) or shorter (`by` -1) at its end, the first unit staying: the touch screen's − and +. Unchanged when it cannot move. */
+export function cardUnitStep(units: readonly CardUnit[], r: { line: number; end_line: number }, by: 1 | -1): { line: number; end_line: number } {
+  const next = units[cardUnitAt(units, r.end_line) + by];
+  if (!next || (by < 0 && next.to < r.line)) return r;
+  return { line: r.line, end_line: next.to };
+}
+
+/** The notes of a text by the unit they sit under: the first of the unit that holds a note's last line (`end_line`, else `line`). */
+export function cardNotesByUnit<T extends { line: number; end_line?: number | null }>(units: readonly CardUnit[], notes: readonly T[]): Map<number, T[]> {
+  const out = new Map<number, T[]>();
+  for (const n of notes) {
+    const u = units[cardUnitAt(units, n.end_line || n.line)];
+    if (u) out.set(u.from, [...(out.get(u.from) ?? []), n]);
+  }
+  return out;
+}

@@ -9,7 +9,8 @@
 // already has. Starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it.
 // Three optional looks, all off by default (the questionnaire keeps its own): `list` draws the options as a list of radios, the advised one tagged « Conseillée »;
 // `column` lists the questions beside the card (numbered, ticked once answered, the current one marked; a click goes to it); `compact` words the way on (« ‹ Précédente », « Suivante · i/N › ») to fit one line; `inline` is the look of the conversation's bubble: no note field and no closing word (the thread's field writes the free text, « Autre… » emits `other` to ask for it).
-import type { CardAnswerDraft as Draft, CardQuestion } from "../../utils/cards";
+import { type CardAnswerDraft as Draft, cardDraftTyped } from "../../utils/cardDrafts";
+import type { CardQuestion } from "../../utils/cards";
 
 const { t } = useI18n();
 const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean; list?: boolean; column?: boolean; compact?: boolean; inline?: boolean }>();

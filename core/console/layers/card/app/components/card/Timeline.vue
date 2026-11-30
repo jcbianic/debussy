@@ -4,7 +4,7 @@
 // unfolded into what happened there (the lines of its journal, the runs of its sessions, the Director's waits, its jobs of the queue), each
 // row with its time, its length and its cost (a job: its wait in line and its execution, two cells, never added). A phase is unfolded at first when it is the card's last or it met friction; a click folds it or unfolds it.
 // Presenter: the brick computed every number.
-import type { CardPhase, CardSplit, CardTimelineView } from "../../utils/cards";
+import type { CardPhase, CardSplit, CardTimelineView } from "../../utils/cardTimeline";
 import type { MessageKey } from "../../../../../app/utils/i18n";
 const { zone, hour, lasting } = useFormat();
 const { t } = useI18n();

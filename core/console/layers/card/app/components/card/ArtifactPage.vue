@@ -6,7 +6,9 @@
 // as of that version (the newer ones left out), and share its drafts (`v-model:answer-drafts`, `v-model:capture-drafts`): going between
 // the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays. A server (ADR 0097) is drawn by CardServer; the page launches and stops it.
 import type { CardDagFreshness } from "../../utils/dag";
-import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardArtifact, CardFeedbackItem, CardLiveServer, CardServerState, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
+import type { CardAnswers, CardArtifact, CardLiveServer, CardServerState, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { CardMeasureRow } from "../../utils/cards.ts";
+import type { CardMeasureRow } from "../../utils/cardRail.ts";
 import RailQuality from "./RailQuality.vue";
 
 const metrics = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;

@@ -8,7 +8,12 @@ import type { CardDiffBy, CardDiffContents } from "../../utils/cardDiffContents"
 import type { CardDiffAct, CardDiffFocus } from "../../utils/cardDiffMove";
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
 import type { CardDagFreshness } from "../../utils/dag";
-import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardChange, CardChoice, CardRefusal, CardDiffSource, CardDetail, CardFeedbackItem, CardForYouEntry, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
+import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
+import type { CardAnswers, CardChange, CardChoice, CardRefusal, CardDiffSource, CardDetail, CardLinkState, CardReply, CardReviewComment, CardCost, CardRecap } from "../../utils/cards";
+import type { CardFeedbackItem } from "../../utils/cardFeedback";
+import type { CardForYouEntry } from "../../utils/cardCourse";
+import type { CardPrototypeMessage } from "../../utils/cardPrototype";
+import type { CardTimelineView } from "../../utils/cardTimeline";
 import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 import type { Voice } from "~/utils/persona";
 

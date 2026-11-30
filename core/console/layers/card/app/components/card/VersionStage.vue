@@ -5,7 +5,8 @@
 // assembly keys it by the version, so that another version starts afresh; the choice of source is the assembly's (`source`), one for all the version's markdown.
 // A text whose form is commented by lines, once the page has read its source (`sources`), is drawn commentable (`ArtifactSource`: by lines in the Source view, by selection in the Formatted one), as on the artifact's page: what the
 // Director comments there goes to the card's buffer (`buffer`), with the type and the version.
-import type { CardArtifact, CardFeedbackItem, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardArtifact, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardFeedbackItem } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();

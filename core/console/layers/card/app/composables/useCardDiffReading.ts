@@ -5,7 +5,8 @@
 import { cardDiffContents, CARD_DIFF_BY, type CardDiffBy } from "../utils/cardDiffContents";
 import { cardDiffMove, type CardDiffAct, type CardDiffFocus, type CardDiffHere, type CardDiffSaid } from "../utils/cardDiffMove";
 import { cardDiffIsSeen, cardDiffSeenRead, cardDiffSeenStore, cardDiffSeenWith, type CardDiffSeen } from "../utils/cardDiffSeen";
-import { cardChangeKey, type CardChange, type CardDiffSource, type CardReviewComment } from "../utils/cards";
+import { cardChangeKey } from "../utils/cardReview";
+import type { CardChange, CardDiffSource, CardReviewComment } from "../utils/cards";
 
 const REST: CardDiffHere = { hunk: 0, past: false, end: false };
 export const CARD_DIFF_BY_STORE = "debussy:diff-by";

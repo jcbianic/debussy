@@ -3,7 +3,7 @@
 // not archived, those that await the Director (« À vous »: the brick's list of them, the same as the Home's and the header's counts, rather than
 // the listing), the archived ones or the frozen ones (a card put aside, found among the current list by its word of activity; in the URL: it can be shared, reloaded); a card is created and seen in its board. It alone speaks
 // to the brick's composables; the card/ components only show and emit.
-import type { CardsShown } from "../../utils/cards";
+import type { CardsShown } from "../../utils/cardLists";
 import type { PlacedActivityWord } from "../../../../../app/utils/tile";
 
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title") }], observability: { label: tk("card.title"), order: 20 } });
