@@ -342,7 +342,7 @@ Awake = Callable[
 
 def _busy(session: Lent | None) -> bool:
     """Whether a session runs, or has a sub-session that does or a message waiting: an agent is at work through it."""
-    return session is not None and bool(session.status in ("held", "starting", "running") or session.tree_active or session.tree_pending)
+    return session is not None and session.busy
 
 
 def _by_wait(word: str, since: str, card: int) -> tuple[int, str, int]:
@@ -889,7 +889,7 @@ class Cards:
             raise not_found("NO_HANDLER", f"carte {c.id} : {where}")
         below = self._agents.reach([f"card:{c.id}"], MAX_DELEGATION_DEPTH)[f"card:{c.id}"].below()
         if old.working or any(
-            s.live or s.status == "held" or s.tree_active or s.tree_pending for s in below
+            s.busy for s in below
         ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
         cwd, repositories = self._pass.workplace(c)

@@ -1627,7 +1627,7 @@ def _talk(board: str, a: AssignmentView) -> bool:
 def _busy(a: AssignmentView) -> bool:
     """Whether its current session runs, or has a sub-session that does or a message waiting."""
     s = a.current
-    return s is not None and bool(s.status in ("held", "starting", "running") or s.tree_active or s.tree_pending)
+    return s is not None and s.busy
 
 
 def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:

@@ -351,6 +351,11 @@ class SessionState:
         """A run of it is going."""
         return self.status in d.LIVE
 
+    @property
+    def busy(self) -> bool:
+        """It is at work: going or held, or a session below it runs or has a message waiting (`model.busy`)."""
+        return d.busy(self.status, self.tree_active, self.tree_pending)
+
     @classmethod
     def of(cls, x: Working) -> SessionState:
         return cls(
@@ -425,6 +430,11 @@ class SessionView(View):
     def live(self) -> bool:
         """A run of it is going."""
         return self.status in d.LIVE
+
+    @property
+    def busy(self) -> bool:
+        """It is at work: going or held, or a session below it runs or has a message waiting (`model.busy`)."""
+        return d.busy(self.status, self.tree_active, self.tree_pending)
 
     @classmethod
     def of(cls, x: Listed) -> SessionView:

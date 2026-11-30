@@ -49,9 +49,22 @@ def test_a_state_says_what_find_says_of_a_session_and_of_its_tree(world):
         "cut_at",
         "label",
         "live",
+        "busy",
     ):
         assert getattr(got, field) == getattr(seen, field), field
     assert (got.tree_active, got.tree_pending) == (1, 1)
+
+
+def test_a_session_is_busy_while_it_goes_or_its_tree_works_and_rests_otherwise(world):
+    top = world.sessions.tell(Tell(name="top", text="x", owner="ticket:1", role="lead", start=Start(cwd="/w")), DIRECTOR)
+    assert world.sessions.get("top").session.busy  # its own run goes
+    sub = world.sessions.tell(Tell(name="sub", text="y", owner="session:top", role="sub", start=Start(cwd="/w")), DIRECTOR)
+    world.agent.finish(top.run)
+    world.sessions.sweep()
+    resting = world.sessions.get("top").session
+    assert (resting.live, resting.busy, world.sessions.states([top.session])[top.session].busy) == (False, True, True)  # its tree runs
+    assert sub.run
+    assert not make(world, "alone", "ticket:2", cost=1.0).busy  # its run over, nothing below it: it rests
 
 
 def test_an_unknown_id_is_left_out_and_no_id_reads_nothing(world):
