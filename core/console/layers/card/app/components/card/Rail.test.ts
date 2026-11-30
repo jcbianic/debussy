@@ -340,3 +340,14 @@ test("the Split section is in the rail if and only if the card is in a split", a
   await set({ detail: { ...detail(null, "flux"), split } });
   assert.equal(titles().includes("Découpage"), true);
 });
+
+test("the gates ahead of a card are a section of the rail, open when the Director holds one, and absent when there are none", async () => {
+  const gates = (who: "handler" | "director") => [{ state: "plan", label: "Plan", open: false, holds: [{ who, what: "dépose un plan", briefs: [] }] }];
+  const { find, set } = await mount(Rail, { detail: { ...detail(null, "flux"), gates: gates("handler") }, busy: false, failure: "" });
+  const fold = () => find("[data-test=rail-gates]")?.closest(".fold");
+  assert.equal(fold()!.getAttribute("data-open"), null);   // held by the handler: folded
+  await set({ detail: { ...detail(null, "flux"), gates: gates("director") } });
+  assert.equal(fold()!.getAttribute("data-open"), "true");
+  await set({ detail: detail(null, "flux") });
+  assert.equal(find("[data-test=rail-gates]"), null);
+});

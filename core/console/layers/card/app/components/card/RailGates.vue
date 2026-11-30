@@ -16,8 +16,8 @@ const WHO = {
   <ul class="rail-gates" data-test="rail-gates">
     <li v-for="g in gates" :key="g.state" :data-held="!g.open || undefined">
       <b>{{ g.label }}</b>
-      <span v-if="g.open" class="rail-gates__open">· {{ t("card.gates.open") }}</span>
-      <span v-for="(h, i) in g.holds" :key="i" class="rail-gates__hold">· {{ t(WHO[h.who]) }} : {{ h.what }}</span>
+      <span v-if="g.open" class="rail-gates__open">{{ t("card.gates.open") }}</span>
+      <span v-for="(h, i) in g.holds" :key="i" class="rail-gates__hold">{{ t(WHO[h.who]) }} : {{ h.what }}</span>
     </li>
   </ul>
 </template>
