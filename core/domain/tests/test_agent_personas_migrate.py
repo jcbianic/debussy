@@ -157,7 +157,7 @@ def test_an_interrupted_run_resumes_without_a_double(world):
     a, b = make(world, RAVEL), make(world, RAVEL)
     (root(world) / "personas").mkdir(exist_ok=True)
     (root(world) / "personas" / "ravel.toml").write_text('name = "Ravel"\n')
-    world.assignments.personas.cast(a, "ravel", DIRECTOR)  # the line is there, the block is still in the file
+    world.assignments.personas._put(a, "ravel", DIRECTOR)  # the line is there, the block is still in the file
     done = {m.agent: m for m in migrate(world)}
     assert not (root(world) / "personas" / "ravel-3.toml").exists()
     assert (root(world) / "agents" / f"{a}.toml").read_text() == 'instructions = "Écris."\n'

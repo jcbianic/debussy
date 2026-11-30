@@ -216,7 +216,7 @@ class WaitingView(View):
 
     @classmethod
     def of(cls, w: d.Waiting) -> WaitingView:
-        return cls(id=w.line.id, kind=w.kind.id, label=w.kind.label, by=w.by, answerable=[JournalKindView.of(k) for k in w.directors])
+        return cls(id=w.line.id, kind=w.kind.id, label=w.kind.label, by=w.by, answerable=[JournalKindView.of(k) for k in w._directors])
 
 
 class CardTypeView(View):

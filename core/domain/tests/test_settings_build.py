@@ -157,7 +157,7 @@ def test_a_ledger_init_ledger_creates_adopts_the_boards_and_agents_the_instance_
     assert build.init_ledger(s).what == "created"  # `debussy start` on a new machine: the services open the ledger after it
     debussy = build.build(s)
     assert "k7m2qx" in debussy.boards.sync().registered
-    assert debussy.assignments.templates.refusal("m2k7qx") == ""
+    assert debussy.assignments.templates._refusal("m2k7qx") == ""
 
 
 def test_a_ledger_behind_the_code_is_migrated_by_init_ledger_alone(tmp_path):

@@ -164,8 +164,8 @@ class CycleRules:
         return (
             replace(
                 doing,
-                stalled=not facts.children_at_work
-                and watch.stalls(doing.word, doing.since, spoke, now, works.active + works.sub_waiting + len(works.waits)),
+                stalled=not facts._children_at_work
+                and watch._stalls(doing.word, doing.since, spoke, now, works.active + works.sub_waiting + len(works.waits)),
             )
             if watch
             else doing
@@ -184,7 +184,7 @@ class CycleRules:
         """Who a card waits for and what, read from what the board already knows (empty: nothing is identified): the Director, for a
         line he may answer, a questionnaire or a decision he alone takes; the queue, for a session that waits its place (`session`: its
         name, or what the card says of what waits (`works.wait`); its handler, once it rests, for the pieces it still owes
-        (`judge.Cycle.owed`). A card in line by its rank (`works.turn`) waits for its own session's place."""
+        (`judge.Cycle._owed`). A card in line by its rank (`works.turn`) waits for its own session's place."""
         wait = works.wait
         lines = [w.id for w in asked if w.answerable]
         if word == "asks":
@@ -201,7 +201,7 @@ class CycleRules:
             return (wait.who, wait.what, "") if wait else ("queue", f"message à une sous-session de {session}, attend une place", "")
         if word == "handed":
             return "stage", f"stage steward de l'état {facts.state}", ""
-        if word == "idle" and (owed := self._cycle.owed(facts)):
+        if word == "idle" and (owed := self._cycle._owed(facts)):
             return (
                 "handler",
                 ", ".join(f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed),
@@ -217,7 +217,7 @@ class CycleRules:
     def stalls_at(self, facts: d.Facts, word: str, since: str, spoke: str) -> str:
         """The instant a card doing `word` since `since` is stalled by the board's watch (`d.Watch.stalls_at`); empty without a watch,
         or when it is no candidate, a parent card among them while one of its sub-cards is at work (ADR 0069)."""
-        return self._watch.stalls_at(word, since, spoke) if self._watch and not facts.children_at_work else ""
+        return self._watch.stalls_at(word, since, spoke) if self._watch and not facts._children_at_work else ""
 
     @property
     def watched(self) -> bool:

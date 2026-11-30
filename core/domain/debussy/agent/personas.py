@@ -16,7 +16,7 @@ key of `cast.toml` at a time, and never an agent's file; of the lockfile it writ
     .list(); .write(word, name, face, personality, caller); .rename(word, to, caller); .drop(word, caller)
                                       the personas of the instance, each with who holds it; one written (an empty word: created, its word
                                       drawn from the name by `word_of`); renamed in one act, file and line; dropped unless an agent holds it
-    .cast(agent, word, caller)        the one line of an agent set, or removed with an empty word; HELD when another agent plays the persona
+    ._put(agent, word, caller)      the one line of an agent set, or removed with an empty word; HELD when another agent plays the persona
     .migrate(caller)                  the former block `[persona]` of each agent moved to a persona, a line and the agent's first level, in that
                                       order, so that a run that stopped resumes without a double; nothing to do, nothing opened for writing
     .offered(); .pull(words, caller, version=); .updates(); .replace(word, caller); .keep(word, caller)
@@ -447,7 +447,7 @@ class Personas:
         """Each word a plugged source offers and what offers it, the first plugged winning."""
         return {o.file.stem: o for o in self._up.offered(first=True)}
 
-    def cast(self, agent: str, word: str | None, caller: Caller) -> None:
+    def _put(self, agent: str, word: str | None, caller: Caller) -> None:
         """The line of `agent` in `cast.toml` set to `word`, or removed when it is empty. REFUSED `HELD` when another agent plays the persona
         (named), NOT_FOUND `NO_PERSONA` for a word with no file and `NO_FILE` for an agent with no file; only that key moves."""
         _director(caller)
@@ -515,7 +515,7 @@ class Personas:
                 return manual(e.why)
             with self._locked():
                 word, did = self._place(name, text)
-            self.cast(id, word, caller)
+            self._put(id, word, caller)
         self._replace(path, new)
         return Migrated(agent=id, name=shown, word=word, did=did)
 

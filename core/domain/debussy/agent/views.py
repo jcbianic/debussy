@@ -959,6 +959,39 @@ class AgentPreview(View):
     face_offer: str = ""  # the name of the avatar a library offers for a face the instance lacks; empty otherwise
 
 
+class AgentAnswer(View):
+    """What the instance answers for an agent a word names (ADR 0093, D5 c): `here` (an agent of its own serves the word), `generic` (the
+    word of a template of the package, no agent from it), `to_pull` (a source offers it: `source`, `version`, and `grants`, what it grants,
+    read there), `two` (two agents come from the word, `why` says which) or `unknown` (`why` says no source offers it, or its file does
+    not read)."""
+
+    word: str
+    state: str  # here | generic | to_pull | two | unknown
+    source: str = ""
+    version: str = ""
+    grants: AgentPreview | None = None
+    why: str = ""
+
+
+class FaceAnswer(View):
+    """What the instance answers for the face an agent to pull wears: `here` (it holds the image), `to_pull` (a source offers it in
+    `avatars/`: `source`) or `unknown`; `name` is the image's file."""
+
+    name: str
+    state: str  # here | to_pull | unknown
+    source: str = ""
+
+
+class Answers(View):
+    """What the instance has of the words asked (`Assignments.answers`): `agents`, one each in the order asked; `skills`, each skill asked
+    and each an agent to pull brings, once, as the catalogue stands to it (`SkillNeed`, with the sources to plug when none offers it);
+    `faces`, that of each agent to pull that wears one."""
+
+    agents: list[AgentAnswer] = []
+    skills: list[SkillNeed] = []
+    faces: list[FaceAnswer] = []
+
+
 class Unfilled(View):
     """An agent that holds posts and has no file in the instance, and has a template of its id to pull: `posts` are the posts it
     holds, as a person reads them."""

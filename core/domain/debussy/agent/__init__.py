@@ -45,6 +45,8 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # instructions (under the `fingerprint` of `assignments.instructions("lead")`, then committed by the Instance
                                   # Steward), the skills it `install`s and `uninstall`s, the `persona` that plays it (one line of `cast.toml`);
                                   # read back in `agent("lead")` (`AgentSettings`: each value and where it comes from)
+    assignments.answers(["lead"], skills=["tdd"])   # what the instance has of these words, read only (`Answers`): each agent `here`, `generic`, `to_pull`, `two` or
+                                  # `unknown`, each skill by `Library.needs`, the face of each agent to pull: one rule for the screen of a brick above and an agent's
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
                                   where an agent already comes from it), .diff(id), .cited() (each `Citation` with `wrong`: why the CLI lacks the command, read
@@ -55,8 +57,7 @@ Its interface is this package, and nothing else may be imported from outside the
                                   cites a command the CLI lacks)
     assignments.skills                the libraries of skills the instance plugs in, the skills it pulls from them or owns, and what an agent
                                   has installed (ADR 0066, ADR 0077): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
-                                  `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`,
-                                  `.installed(id)`, `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
+                                  `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`, `.uninstall`; a session of an agent runs on those alone
 
     assignments.avatars               the avatars the libraries offer in `avatars/` and the instance pulls (ADR 0088): `.list()` (`AvatarView`),
                                   `.pull(names, caller)` (`avatars/<name>`, the Director's, no .svg, 2 MiB at most, nothing written over),
@@ -159,6 +160,7 @@ from debussy.agent.views import (
     AgentPost,
     AgentPreview,
     AgentRecruit,
+    Answers,
     AssignmentDetail,
     AssignmentListing,
     AssignmentTell,
@@ -276,6 +278,7 @@ __all__ = [
     "AgentPost",
     "AgentPreview",
     "AgentRecruit",
+    "Answers",
     "AssignmentDetail",
     "AssignmentListing",
     "AssignmentTell",

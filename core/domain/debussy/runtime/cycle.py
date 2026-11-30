@@ -2,9 +2,10 @@
 else names them. Its interface, the verbs of both halves and one read:
 
     cycle = Cycle(runtime)
-    cycle.ask("restart" | "update", target)
-                                      the runtime asks the `debussy start` that runs: `<runtime>/RESTART` or `<runtime>/UPDATE`, holding
-                                      the time it was asked and, on a second line, the version an update is asked to reach
+    cycle._ask("restart" | "update", target)
+                                      the runtime asks the `debussy start` that runs (`Runtime.restart`, `Runtime.update`; private, only
+                                      the runtime asks): `<runtime>/RESTART` or `<runtime>/UPDATE`, holding the time it was asked and,
+                                      on a second line, the version an update is asked to reach
     cycle.take()                      `debussy start` takes what is asked (an update before a restart): the record `<runtime>/RESTARTED`
                                       is opened and the request removed, in that order, so that the phase never falls to nothing between
                                       them; returns its kind, or None when nothing is asked
@@ -74,7 +75,7 @@ class Cycle:
     def __init__(self, runtime: Path, *, clock: Callable[[], str] = now):
         self._runtime, self._clock = runtime, clock
 
-    def ask(self, kind: Kind, target: str = "") -> str:
+    def _ask(self, kind: Kind, target: str = "") -> str:
         """The time it was asked, which the request holds, on its first line; `target` (an update's version) on its second."""
         at = self._clock()
         file = self._request(kind)

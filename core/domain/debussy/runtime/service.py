@@ -121,16 +121,16 @@ class Runtime:
         return self._cycle.phase()
 
     def restart(self) -> Restart:
-        return Restart(asked_at=self._cycle.ask("restart"))
+        return Restart(asked_at=self._cycle._ask("restart"))
 
     def update(self, version: str | None = None) -> Restart:
         if self._checkout is not None:
             raise refused("FROM_CHECKOUT", "ce Debussy tourne depuis un checkout : il ne se met pas à jour (ADR 0064 D2)")
         if self._bare:
-            return Restart(asked_at=self._cycle.ask("update"))
+            return Restart(asked_at=self._cycle._ask("update"))
         if pinned(self._pin_file()) is None:
             raise refused("NO_PIN", NOT_PINNED)
-        return Restart(asked_at=self._cycle.ask("update", self._target(version)))
+        return Restart(asked_at=self._cycle._ask("update", self._target(version)))
 
     def repin(self, sync: Callable[[], object], version: str | None = None) -> Repin:
         if self._pyproject is None:

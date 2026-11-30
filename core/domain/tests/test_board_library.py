@@ -309,6 +309,28 @@ def test_the_tree_shows_the_agent_to_pull_with_its_grants_then_its_skills_and_it
     assert [(a.agent, a.answer) for a in p.posts if a.agent == "card-handler"] == [("card-handler", "générique")]
 
 
+def test_the_board_and_the_agent_screen_agree_on_a_skill_that_waits_for_a_source(lab, remote):
+    (remote / "agents" / "developer.toml").write_text(DEVELOPER + '\n[[requires]]\nsources = ["c/z"]\n')
+    commit_all(remote)
+    lab.lib.refresh("acme/boards", DIRECTOR)
+    [tdd_on_agent] = [n for n in lab.assignments.templates.preview("developer", "acme/boards").skills_needed if n.name == "tdd"]
+    assert (tdd_on_agent.state, tdd_on_agent.sources) == ("to_plug", ["c/z"])
+    (tdd,) = [n for n in lab.boards.preview("equipe", "acme/boards").dependencies if n.word == "tdd"]
+    assert tdd.answer == "inconnu" and "c/z" in tdd.problem
+
+
+def test_answers_tell_the_face_of_an_agent_to_pull_here_to_pull_or_unknown(lab, remote):
+    [face] = lab.assignments.answers(["developer"]).faces
+    assert (face.name, face.state, face.source) == ("vivaldi.png", "to_pull", "acme/boards")
+    lab.assignments.avatars.pull(["vivaldi.png"], DIRECTOR)
+    assert [f.state for f in lab.assignments.answers(["developer"]).faces] == ["here"]
+    (remote / "agents" / "developer.toml").write_text(DEVELOPER.replace("vivaldi.png", "ghost.png"))
+    commit_all(remote)
+    lab.lib.refresh("acme/boards", DIRECTOR)
+    [face] = lab.assignments.answers(["developer"]).faces
+    assert (face.name, face.state, face.source) == ("ghost.png", "unknown", "")
+
+
 def test_an_agent_the_instance_has_is_not_developed(lab):
     lab.assignments.templates.pull("developer", DIRECTOR, source="acme/boards")
     p = lab.boards.preview("equipe", "acme/boards")
