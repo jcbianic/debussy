@@ -259,12 +259,12 @@ the queue's holds its line, and a card's puts it aside (*frozen*, in the console
 _Avoid_: Freeze (but for a card), maintenance mode
 
 **Capacity**:
-How much may work at once: the runs on a host, the cards on a board or at a state. A full capacity is a soft gate, and lowering it stops
+How much may work at once: the runs at a runner (the Hub's own by default), the cards on a board or at a state. A full capacity is a soft gate, and lowering it stops
 nothing. French: *capacité*.
 _Avoid_: Pool, slots, WIP, limit, quota
 
 **Budget**:
-The dollars the runs of the instance may cost over a sliding period: once spent, a message that would start a run is held until the
+The dollars the runs of a runner (the Hub's by default) may cost over a sliding period: once spent, a message that would start a run is held until the
 budget is raised or the period empties (ADR 0049). French: *budget*.
 _Avoid_: Quota (the account's), spend cap
 

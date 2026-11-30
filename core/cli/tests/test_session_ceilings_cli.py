@@ -77,3 +77,12 @@ def test_inside_a_session_setting_a_budget_is_refused(world, cli):
     r = cli("session", "ceilings", "--budget", "5", env={"DEBUSSY_SESSION_ID": t.session})
     assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
     assert world.sessions.ceilings().budget_usd is None
+
+
+def test_ceilings_at_a_runner_are_read_and_refused_to_the_anonymous_director(world, cli):
+    runner = world.runners.join("jc", "laptop").id
+    shown = cli("session", "ceilings", "--runner", runner)
+    assert shown.exit_code == 0 and shown.output.strip() == "cap 4 (default), from 1 to 99; no budget"
+    refused = cli("session", "ceilings", "--runner", runner, "--cap", "2")
+    assert refused.exit_code == 3 and "DIRECTOR_ONLY" in refused.output  # its Director's alone: the CLI's caller is the anonymous one
+    assert world.sessions.ceilings(runner).cap_source == "default"

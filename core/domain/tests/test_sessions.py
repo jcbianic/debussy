@@ -1202,3 +1202,60 @@ def test_a_budget_reached_at_a_runner_holds_no_run_of_the_hub(world):
     assert world.sessions.ceilings(a).spent == 0.5 and world.sessions.capacity(a).budget_held
     assert tell(world, "far2", "y", Start(cwd="runtime:work/1", runner=a)).outcome == "held"
     assert world.sessions.ceilings().spent == 0.0 and tell(world, "near", "z", START).outcome == "started"
+
+
+def test_the_hub_s_pace_holds_no_session_at_a_runner(tmp_path):
+    from debussy.runners import wire as wire_runners
+
+    ledger = open_ledger(":memory:")
+    asked: list[str] = []
+    sessions = Sessions(
+        ledger, FakeAgent(), media=tmp_path, roots={"runtime": tmp_path}, runners=wire_runners(ledger, tmp_path),
+        pace=lambda runner: asked.append(runner) or ("quota fermé" if runner == "" else ""),
+    )
+    runner = sessions._runners.join("jc", "laptop").id
+    assert tell_at(sessions, "near", START).outcome == "held"  # the Hub's quota holds the Hub's sessions
+    far = tell_at(sessions, "far", Start(cwd="runtime:work/1", runner=runner))
+    assert far.outcome == "started" and runner in asked  # and holds no session at a runner: the pace asked was its own
+    assert sessions.capacity().pace_held == "quota fermé" and sessions.capacity(runner).pace_held == ""
+
+
+def tell_at(sessions, name, start):
+    return sessions.tell(Tell(name=name, text="x", start=start), DIRECTOR)
+
+
+def test_a_delegation_counts_on_its_opener_s_runner(world):
+    small = type(world)(cap=1)
+    runner = join_with_cap(small, "jc", 1)
+    tell(small, "opener", "x", Start(cwd="runtime:work/1", runner=runner))
+    delegated = tell(small, "helper", "y", Start(cwd="runtime:work/1", runner=runner, owner="session:opener"))
+    assert delegated.outcome == "held" and small.sessions.capacity(runner).waiting == 1  # the opener's runner is full: it waits there
+    assert small.sessions.capacity().waiting == 0 and tell(small, "hub", "z", START).outcome == "started"
+
+
+def test_only_its_director_sets_a_runner_s_ceilings_any_director_the_hub_s(world):
+    from debussy.kernel.caller import director
+    from debussy.session import SetCeilings
+
+    runner = world.runners.join("jc", "laptop").id
+    cap = SetCeilings(runner=runner, cap=2)
+    assert kind_of(lambda: world.sessions.set_ceilings(cap, director("ana"))) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert kind_of(lambda: world.sessions.set_ceilings(cap, DIRECTOR)) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert kind_of(lambda: world.sessions.set_ceilings(cap, Caller("session", "x"))) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert world.sessions.ceilings(runner).cap_source == "default"
+    signed = world.sessions.set_ceilings(cap, director("jc"))
+    assert (signed.cap, signed.cap_source, signed.set_by, signed.set_at != "") == (2, "ledger", "jc", True)
+    hub = world.sessions.set_ceilings(SetCeilings(cap=3), director("ana"))
+    assert (hub.cap, hub.set_by, hub.runner) == (3, "ana", "")  # any Director sets the Hub's, signed on its row
+    assert world.sessions.ceilings(runner).set_by == "jc"
+    assert kind_of(lambda: world.sessions.set_ceilings(SetCeilings(runner="nope", cap=2), director("jc"))) == (Kind.NOT_FOUND, "RUNNER")
+
+
+def test_the_environment_s_cap_is_the_hub_s_alone(tmp_path):
+    from debussy.runners import wire as wire_runners
+
+    ledger = open_ledger(":memory:")
+    sessions = Sessions(ledger, FakeAgent(), media=tmp_path, cap=7, cap_from_env=True, runners=wire_runners(ledger, tmp_path))
+    runner = sessions._runners.join("jc", "laptop").id
+    assert (sessions.ceilings().cap, sessions.ceilings().cap_source) == (7, "env")
+    assert (sessions.ceilings(runner).cap, sessions.ceilings(runner).cap_source) == (4, "default")

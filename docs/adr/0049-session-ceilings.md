@@ -7,6 +7,11 @@ de la machine vit dans le grand livre ; D5 : baisser ne coupe personne). Les num
 
 ## Les décisions
 
+> **Amendé par l'ADR 0106 et la carte 225 (T5a).** Les plafonds, le budget et le rythme se comptent **par atelier** : `session_ceilings`
+> a une ligne par atelier (`runner`, `''` le siège), l'ancienne ligne unique (`id` = 1) devenant celle du siège. `DEBUSSY_CAP` ne vaut que
+> pour le siège. D3 : seul le Directeur d'un atelier règle le sien, n'importe quel Directeur celui du siège, et le réglage se signe sur
+> sa ligne (`set_by`, `set_at`) ; le droit est `may_set_ceilings`. D5 : le budget compte les runs de l'atelier, non ceux de l'instance.
+
 **D1. Les plafonds sont une ligne du grand livre.** La table `session_ceilings` (`id` = 1, `cap`) est celle de la brique Session, que son
 store seul écrit : le plafond de sessions est à Session (c'est la porte `CAPACITY` qui le lit), et ce réglage est celui de cette machine, que
 le Directeur retouche souvent, comme les capacités d'un board, pas celui du fichier `debussy.toml`, versionné. Pas de ligne, ou un `cap` nul :
