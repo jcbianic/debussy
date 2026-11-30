@@ -84,7 +84,14 @@ const openDemand = async () => {
   if (!demandAgents.value.length) demandAgents.value = await agentApi().then((l) => l.agents.filter((a) => !a.error).map((a) => ({ id: a.id, name: a.name }))).catch(() => []);
   demand.show();
 };
-const homeReads: HomeReads = { cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh, lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined), openThread: (th) => { panelled.value = th; panelText.value = ""; thread.show({ session: th.session, title: th.title }); }, refreshThreads, openDemand, fresh: demand.fresh, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt };   // `steward.ready` is awaited below: no upkeep after it is a read that failed
+// `steward.ready` is awaited below: no upkeep after it is a read that failed
+const homeReads: HomeReads = {
+  cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh,   // the cards that await, and the answers given
+  lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,   // the boards, one line each
+  conversations: conversations.conversations, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
+  openThread: (th) => { panelled.value = th; panelText.value = ""; thread.show({ session: th.session, title: th.title }); }, refreshThreads, openDemand, fresh: demand.fresh,   // the threads: the conversations, the cards of the thread boards, the panel and « + Demande »
+  upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,   // what the instance runs on
+};
 provideHome(homeReads);
 const home = useHome(homeReads);   // its doors, for the panel's reply: the Home's page takes the same reads
 const tellPanel = async () => { if (panelled.value && panelText.value.trim() && (await home.reply(panelled.value, panelText.value.trim()))) panelText.value = ""; };
