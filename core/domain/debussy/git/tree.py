@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy.git._process import git
+from debussy.git._process import Done, git
 from debussy.git.branch import fetched
 from debussy.git.topology import FORMAT, SEP, Topology, read
 
@@ -89,7 +89,7 @@ def clone_tree(root: Path) -> Topology:
     ↑ and ↓ against the trunk counted by git), then its last fetch. Without `origin/HEAD` the trunk is the branch checked out at the root,
     asked once more. Nothing is fetched and nothing raises: git that does not answer, or is older than 2.41, is `answered=False`."""
 
-    def refs(base: str):
+    def refs(base: str) -> Done:
         return git(
             "--no-optional-locks", "for-each-ref", "--sort=-committerdate", f"--format={FORMAT}{SEP}%(ahead-behind:{base})",
             "refs/heads", "refs/remotes/origin/HEAD", folder=root, timeout=CLONE_TIMEOUT,

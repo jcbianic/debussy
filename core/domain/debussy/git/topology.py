@@ -73,10 +73,10 @@ def read(out: str, fetched_at: str, trunk: str = "", trunk_from: str = "origin")
     records = [r for r in out.splitlines() if r]
     parsed = []
     for line in records:
-        *fields, counts = line.split(SEP)
+        *fields, figures = line.split(SEP)
         if len(fields) != len(FIELDS):
             return Topology()
-        parsed.append((fields, counts.split()))
+        parsed.append((fields, figures.split()))
     head = ""
     if not trunk:
         found = next((f for f, _ in parsed if f[0] == _ORIGIN_HEAD), None)
