@@ -83,6 +83,7 @@
         "queued": "queued #{place} · {span}"
       },
       "summary": "In progress",
+      "gates": "Gates",
       "agents": "Conversations",
       "evolve": "Ask for an evolution",
       "awaitsOne": "1 waiting",
@@ -124,6 +125,7 @@
       "fold": "fold",
       "olderSessions": "+ {n} older"
     },
+    "gates": { "open": "open", "who": { "handler": "held by the handler", "children": "held by the sub-cards", "director": "held by the Director" } },
     "agents": {
       "talkTo": "Talk to {name} about this card",
       "talkToRole": "Talk to {name} ({role}) about this card",
