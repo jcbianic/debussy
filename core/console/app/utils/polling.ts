@@ -95,10 +95,22 @@ export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () 
   };
 }
 
+/** What each data kept says, so that the next read is compared without saying it again: half the work of a poll that brings nothing new. */
+const said = new WeakMap<object, string>();
+
 /** The data already there when the answer says the same, else the answer: given back to a read, it leaves its data as it is (a ref set
- *  to the value it holds triggers nothing), so a poll that brings nothing new draws nothing again. */
+ *  to the value it holds triggers nothing), so a poll that brings nothing new draws nothing again. What is kept is read, never changed in
+ *  place: what it said when it was kept is what it says. */
 export function keepSame<T>(before: unknown, answer: T): T {
-  return before !== undefined && JSON.stringify(before) === JSON.stringify(answer) ? (before as T) : answer;
+  if (before === undefined) return answer;
+  const now = JSON.stringify(answer);
+  const held = typeof before === "object" && before !== null ? before : undefined;
+  if (((held && said.get(held)) ?? JSON.stringify(before)) === now) {
+    if (held) said.set(held, now);
+    return before as T;
+  }
+  if (typeof answer === "object" && answer !== null) said.set(answer, now);
+  return answer;
 }
 
 /** Whether a read says something else than the read before, as a key of what matters in it (`null`: nothing read yet). The first read

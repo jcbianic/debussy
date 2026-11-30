@@ -138,6 +138,21 @@ test("an answer that says the same as the data already there gives that data bac
   assert.equal(keepSame(null, null), null);
 });
 
+test("the data kept is said once: the reads that follow compare the answer to what it said when it was kept", () => {
+  let told = 0;
+  const counted = (cards: unknown[]) => ({ cards, toJSON() { told += 1; return { cards }; } });
+  const first = counted([{ id: 1 }]);
+  assert.equal(keepSame(first, counted([{ id: 1 }])), first);   // said here, the first time it is compared
+  told = 0;
+  assert.equal(keepSame(first, counted([{ id: 1 }])), first);
+  assert.equal(told, 1);   // the answer alone
+  const moved = counted([{ id: 2 }]);
+  assert.equal(keepSame(first, moved), moved);
+  told = 0;
+  assert.equal(keepSame(moved, counted([{ id: 2 }])), moved);   // the answer that took its place was said when it came
+  assert.equal(told, 1);
+});
+
 test("a read changed when it says something else than the read before; the first read is no change, an empty one is a read", () => {
   assert.equal(changed(null, ""), false);   // nothing read yet, then a first read
   assert.equal(changed(undefined, "r1:done"), false);
