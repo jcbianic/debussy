@@ -6798,7 +6798,6 @@ test("the Relèves of a stage steward: seven reliefs fold to four, the relay say
   }
 });
 
-<<<<<<< HEAD
 test("a question of the handler is a bubble in the conversation, the field answers it and the card leaves « À vous »; from another tab, the foot leads back to it", EACH, async () => {
   const board = await boardNamed("Question", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Question"\n').replace('id = "answer"', 'id = "answer"\nanswers = "question"').replace(
     "[[types.journal]]", '[[types.journal]]\nid = "question"\nlabel = "Question"\nby = "director"\n\n[[types.journal]]'));
@@ -6859,8 +6858,6 @@ test("a questionnaire is a bubble in the conversation: an option is chosen there
   await page.locator("[data-test=card-answered-tri]", { hasText: "Activité" }).waitFor();
 });
 
-||||||| parent of 5eae1a0dd (Console: login door, /welcome page, who is here in the header)
-=======
 test("two Directors act on one card: the journal signs each by their login, and /director says who asks", EACH, async () => {
   const invited = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; print(Settings.from_env().directors.invite('carol', 'Carol'))"], { cwd: core, env, encoding: "utf8" });
   assert.equal(invited.status, 0, invited.stderr);
@@ -6885,7 +6882,6 @@ test("two Directors act on one card: the journal signs each by their login, and 
   await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
 });
 
->>>>>>> 5eae1a0dd (Console: login door, /welcome page, who is here in the header)
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);
