@@ -194,3 +194,9 @@ une ligne d'`id_rekey` (une étape de fichiers jamais faite ou interrompue). Le 
 migration ou écriture, par une lecture seule : le ledger reste tel quel. La montée passe par `v0.2.0-nightly.14` (`build.IDS_FROM`), qui donne
 encore leurs ids aux fichiers : remettre ce pin dans le `pyproject.toml` de l'instance, démarrer une fois, puis monter. Le SQL (`SCHEMA_V2` et
 `REKEYED`) reste.
+
+## Amendement (carte 249, T2)
+
+L'étape hors ledger est retirée : `Keeper.rekey` et tout ce qui ne servait qu'elle (`Assignments.rekey`, `Boards.rekey`, `Ids.rekeyed` et
+`settle`, `instance/rekey.py`, `grammar.translated`, `poste.composed_for`, `kernel/tomlids.py`), avec leurs tests. Restent le SQL (`SCHEMA_V2`,
+`REKEYED`, la table `id_rekey`) et le plancher de T1, qui renvoie une instance d'avant la carte 58 vers la version qui sait encore donner leurs ids.

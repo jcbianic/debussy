@@ -1123,42 +1123,6 @@ class Boards:
             registered, adopted = registered + more, adopted + again
         return Synced(registered=registered, adopted=adopted, relieved=self._relieved())
 
-    def rekey(self, boards: Mapping[str, str], agents: Mapping[str, str]) -> builtins.list[str]:
-        """The boards' files under the ids the ledger's migration drew (ADR 0076, the one migration; `Ids.rekeyed`, new id by old id): each
-        `boards/<old>.toml` becomes `boards/<new>.toml`, every file of the folder cites the new ids of its agents and of the board it is for
-        (comments and free text as they were; a post's board at the id the core composed, which says no `for`, is given the one that id said), the boards are read again, and a board that had no clone designated is given the one at its
-        old place, `<runtime>/clones/<old>` (nothing is moved). The ids renamed now. Doing it twice changes nothing. A verb of that migration
-        alone, removed once every instance has passed it."""
-        if self._files is None:
-            return []
-        renamed = []
-        for old, new in boards.items():
-            if (text := self._readable(old)) is not None:
-                if poste.takes_model(text) and poste.addressee_of(text) is None and (said := poste.composed_for(old, boards)):
-                    text = poste.with_for(text, said) or text  # a post's board that predates `for` is given the one its old id said
-                self._files.write(new, text)
-                self._files.delete(old)
-                renamed.append(new)
-        for id in self._files.ids():
-            if (text := self._readable(id)) is not None and (translated := grammar.translated(text, boards, agents)) != text:
-                self._files.write(id, translated)
-        self.sync()
-        for old, new in boards.items():
-            self._designate_old(old, new)
-        return renamed
-
-    def _designate_old(self, old: str, new: str) -> None:
-        """The clones a board had at its old place (`<clones>/<old>`, `<clones>/<old>+<repository>`) designated for its new id, where none is."""
-        if self._clones is None:
-            return
-        with self._lock, self._store.transaction():
-            if (b := self._store.board(new)) is None:
-                return
-            for which, _ in self._clone_ids(b):
-                path = self._clones / (f"{old}+{which}" if which else old)
-                if path.is_dir() and not self._store.clone(new, which):
-                    self._store.designate(new, str(path), which)
-
     def _read_folder(self) -> tuple[builtins.list[str], builtins.list[str]]:
         """The folder read into the ledger: the ids registered, the ids adopted."""
         assert self._files is not None

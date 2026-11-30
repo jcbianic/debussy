@@ -323,7 +323,6 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         assignments,
         here,
         boards=boards,
-        ids=ids.wire(ledger),
         queue_held=lambda: line.held(),
         closed=lambda: accounts.quota().closed,
         quota_queued=lambda: cards.quota_queued(),
@@ -390,13 +389,11 @@ def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str
 
 @dataclass(frozen=True)
 class LedgerState:
-    """What `init_ledger` found and did: the file, its schema version, the version it came from (0: created now), and whether the step that
-    rewrites the files under the ids it emitted (`Keeper.rekey`) is still to do."""
+    """What `init_ledger` found and did: the file, its schema version, and the version it came from (0: created now)."""
 
     path: Path
     version: int
     migrated_from: int
-    rekeying: bool = False  # the ledger holds the correspondence old id -> emitted id (ADR 0076): the files are not rewritten yet
 
     @property
     def what(self) -> str:
@@ -448,9 +445,7 @@ def init_ledger(settings: Settings | None = None) -> LedgerState:
     if ledger.migrated_from == 0:
         _wired(s, ledger)  # a ledger new on this machine: its boards and agents adopted now; the services will find it made, and adopt none
     runtime.wire(ledger, s).serve()  # this Debussy is the ledger's engine from now on: what a session's CLI is compared to
-    with ledger.lock:
-        waiting = bool(ledger.db.execute("SELECT EXISTS (SELECT 1 FROM id_rekey)").fetchone()[0])
-    return LedgerState(s.ledger, ledger.version, ledger.migrated_from, waiting)
+    return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
 
 
 def its_own_debussy(s: Settings, code: Path) -> None:

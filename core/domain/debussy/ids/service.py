@@ -44,17 +44,6 @@ class Ids:
         self._kind(kind)
         return self._inscribed(lambda: self._seed(ids, kind))
 
-    def rekeyed(self) -> dict[str, dict[str, str]]:
-        """The correspondence old id -> emitted id that the ledger's migration left (`id_rekey`), by kind: empty once settled. It is
-        what the step that rewrites the files reads (ADR 0076)."""
-        with self._lock:
-            return self._store.rekeyed()
-
-    def settle(self) -> None:
-        """The correspondence emptied: the files are rewritten, the step has nothing left to do."""
-        with self._lock:
-            self._store.settle()
-
     def _inscribed[T](self, inscribe: Callable[[], T]) -> T:
         """What `inscribe` writes, kept whole: in the caller's transaction when one is open, else in one of its own."""
         with self._lock:

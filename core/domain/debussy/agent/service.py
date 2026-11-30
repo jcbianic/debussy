@@ -745,12 +745,6 @@ class Assignments:
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
-    def rekey(self, agents: Mapping[str, str]) -> dict[str, str]:
-        """The files of the instance's agents under the ids the ledger's migration drew (`Ids.rekeyed`), the one migration of ADR 0076: each
-        renamed, `template` said for a template's word, an id emitted for a file the ledger never cited. The files that moved, by old id: the
-        agents with no file stay the ledger's. A verb of that migration alone, removed once every instance has passed it."""
-        return self.templates.rekey(agents)
-
     def known(self, id: str) -> bool:
         """Whether the instance knows the agent `id`: it declares it (a file), or an assignment plays it (the rule of `learning_brief`)."""
         try:

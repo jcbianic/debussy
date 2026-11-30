@@ -11,8 +11,6 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # the instance's subjects (assignments of role `instance`, under its steward); who may
                                               # ask the runtime to restart (the Director, a session of the instance) and to update (the
                                               # Director); the state also says what waits for the Director (`attention`)
-    keeper.rekey()                            # once, at start: the ids the ledger's migration drew given to the files, the sessions that kept an
-                                              # old id archived, the runtime's folders renamed, `rekey.md` written (`Upkeep.rekey`)
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)
     keeper.conversations()                    # the conversations the Director may take up in one read (`Conversations`): theirs with an agent, the working
@@ -43,9 +41,6 @@ Behind it: palette.py and style.py (the grammars of a palette and of a style, pu
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), service.py (`Keeper`).
 
-`rekey.py`: what the instance rewrites outside the ledger once the ids are emitted (ADR 0076, the one migration; `Upkeep.rekey`
-    runs it): its `debussy.toml` under the new ids, the folders of the runtime built on an old id, and the report that says what
-    it did and what it did not touch.
 `rename.py`: the instance's name, as `debussy.toml` writes it (`debussy instance rename`).
 """
 
@@ -57,7 +52,6 @@ from pathlib import Path
 from debussy.account import Closed
 from debussy.agent import Assignments
 from debussy.board import Boards
-from debussy.ids import Ids
 from debussy.instance.palette import PaletteView
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
@@ -83,7 +77,6 @@ def wire(
     runtime: Runtime,
     *,
     boards: Boards | None = None,
-    ids: Ids | None = None,
     upstream: Upstream | None = None,
     queue_held: Callable[[], str] = lambda: "",
     closed: Callable[[], Closed | None] = lambda: None,
@@ -102,7 +95,6 @@ def wire(
         runtime,
         settings.runtime,
         boards=boards,
-        ids=ids,
         paused=settings.paused,
         queue_held=queue_held,
         closed=closed,

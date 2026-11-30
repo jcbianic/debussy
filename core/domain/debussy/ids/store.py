@@ -57,13 +57,3 @@ class IdStore:
 
     def add(self, id: str, kind: str, at: str) -> None:
         self._db.execute("INSERT INTO ids (id, kind, at) VALUES (?, ?, ?)", (id, kind, at))
-
-    def rekeyed(self) -> dict[str, dict[str, str]]:
-        """What the migration that gave the ids left: the new id of each old one, by kind."""
-        found: dict[str, dict[str, str]] = {}
-        for r in self._db.execute("SELECT kind, old, new FROM id_rekey ORDER BY kind, old"):
-            found.setdefault(str(r["kind"]), {})[str(r["old"])] = str(r["new"])
-        return found
-
-    def settle(self) -> None:
-        self._db.execute("DELETE FROM id_rekey")

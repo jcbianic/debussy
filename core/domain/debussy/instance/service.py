@@ -35,9 +35,6 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
-    rekey()             the one migration of ADR 0076 past the ledger, done once at start: the files under the emitted ids, the sessions that
-                        keep an old id archived, the runtime's folders renamed, `<runtime>/rekey.md` written, `debussy.toml` changed
-                        (`restart`: a restart applies it); nothing when the ledger holds no correspondence (`Upkeep.rekey`)
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
     update(caller, version)
                         ask the runtime to update Debussy and restart on the new code: a checkout pulled and synced, an installed
@@ -61,7 +58,7 @@ from debussy.instance.copied import Copied
 from debussy.instance.palette import PaletteView
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
-from debussy.instance.upkeep import Conversations, Rekeyed, Reloaded, Upkeep, UpkeepState
+from debussy.instance.upkeep import Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.extension import Extension
@@ -288,9 +285,6 @@ class Keeper:
 
     def reload(self) -> Reloaded:
         return self._upkeep.reload()
-
-    def rekey(self) -> Rekeyed:
-        return self._upkeep.rekey()
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         return self._upkeep.restart(caller)

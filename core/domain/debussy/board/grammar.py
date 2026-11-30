@@ -325,7 +325,6 @@ from debussy.cycle import (
     Watch,
 )
 from debussy.kernel.errors import DomainError, invalid
-from debussy.kernel.tomlids import Place, retranslate
 from debussy.kernel.views import Former
 
 HANDLER_KEY = HANDLER  # the key of a card type's post is the word of its function: `handler` (ADR 0073)
@@ -487,26 +486,6 @@ def _said(place: str, new: str, old: str, former: set[str]) -> str:
 def _key_at(i: int, former: set[str]) -> str:
     """Where the file says the post of the `i`th card type: its `handler`, or the former key it still says (`former`: their places)."""
     return f"types[{i}].{FORMER_ORCHESTRATOR if f'types[{i}].{FORMER_ORCHESTRATOR}' in former else HANDLER_KEY}"
-
-
-def translated(text: str, boards: Mapping[str, str], agents: Mapping[str, str]) -> str:
-    """The file `text` with the ids it cites translated (ADR 0076): the agents its posts take and its team lists (`[board]` `recruits`, `[board]` and `[[states]]` `steward`, `[[types]]`
-    `handler`, `[watch]` `steward`, a word or the long form; a file that still says the former keys, read for a version
-    (ADR 0076, 0074), is translated all the same), and the board a post's board is for (`for = "steward:<id>"`). Nothing else is touched: a comment,
-    a brief and every other line stay as they were. `boards`, `agents`: new id by old id."""
-    posts = [
-        (table, key)
-        for table, keys in (
-            ("[board]", (STEWARD, FORMER_MASTER, "recruits")),
-            ("[[states]]", (STEWARD, FORMER_MASTER)),
-            ("[[types]]", (HANDLER_KEY, FORMER_ORCHESTRATOR)),
-            ("[watch]", (STEWARD, FORMER_MASTER)),
-        )
-        for key in keys
-    ]
-    return retranslate(
-        text, [*(Place(table, key, "post", agents) for table, key in posts), Place("[board]", "for", "word", boards, prefix="steward:")]
-    )
 
 
 def starter(name: str) -> str:
