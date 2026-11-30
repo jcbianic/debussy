@@ -191,7 +191,7 @@ test("what waits is folded in the order the Director reads it: what waits for hi
     ["capacity", "Board plein", [2, 4]],
     ["start", "Démarrage à venir", [3]],
     ["paused", "En pause", [5]],
-    ["barrier", "Retenue par une barrier", [1]],
+    ["barrier", "Retenue par une barrière", [1]],
   ]);
   assert.deepEqual(fold.yours.map((g) => g.icon), ["i-lucide-message-circle-reply", "i-lucide-gavel"]);
   assert.deepEqual([fold.read, fold.paused, fold.count, fold.heldCount], ["ok", false, 3, 5]);   // the count is what waits for him, never what the machine holds
