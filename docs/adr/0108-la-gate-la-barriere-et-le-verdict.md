@@ -1,4 +1,4 @@
-# ADR 0105 — La gate, la barrière et le verdict : un mot par chose
+# ADR 0108 — La gate, la barrière et le verdict : un mot par chose
 
 **Statut** : proposé (2026-11-29), carte 239 de l'instance medicis, « la notion de Gate ». Amende l'ADR 0025 (D4 bis) et l'ADR 0023
 (D16). Ce lot (S0) ne change aucun comportement et n'ajoute aucune migration : il nomme les mots avant que T1 ne donne à « gate » son

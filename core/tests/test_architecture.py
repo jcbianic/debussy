@@ -2218,7 +2218,7 @@ def test_the_runner_path_guard_bites():
 
 
 def test_the_barriers_speak_no_gate():
-    """ADR 0105: « gate » is a board's entry; what holds a run is a barrier. The word stays out of Session, Queue and the kernel's words."""
+    """ADR 0108: « gate » is a board's entry; what holds a run is a barrier. The word stays out of Session, Queue and the kernel's words."""
     files = [
         *sorted((DOMAIN / "session").glob("*.py")),
         *sorted((DOMAIN / "queue").glob("*.py")),
