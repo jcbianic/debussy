@@ -530,7 +530,7 @@ class Assignments:
             detail.session.status, last.result if last else "", detail.session.failure, last is not None and last.status == "stopped"
         )
         if state == "held":
-            cap = self._sessions.capacity()
+            cap = self._sessions.capacity(detail.session.runner)
             why = rewording.held_why(cap.budget_held, bool(cap.pace_held), cap.running, cap.cap)
         return Reworded(state=state, text=text, why=why)
 

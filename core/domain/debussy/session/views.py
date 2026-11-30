@@ -606,6 +606,7 @@ class Trace(View):
 
 
 class Capacity(View):
+    runner: str = ""  # the runner these numbers are of: `''`, the Hub's
     running: int
     cap: int
     waiting: int
@@ -633,6 +634,9 @@ class Ceilings(View):
     period: d.Period = "day"  # the sliding window of the budget: 24 h, 7 d, 30 d
     spent: float = 0.0  # what the runs started within `period` cost (0 with no budget)
     budget_min: float = d.BUDGET_MIN
+    runner: str = ""  # the runner these ceilings are of: `''`, the Hub's
+    set_by: str = ""  # the login that last set them, `''` the anonymous Director or never
+    set_at: str = ""  # and when
 
 
 class SetCeilings(BaseModel):
@@ -645,6 +649,7 @@ class SetCeilings(BaseModel):
     budget_usd: StrictFloat | None = None
     period: str | None = None
     no_budget: bool = False
+    runner: str = ""  # the runner whose ceilings are set: `''`, the Hub's
 
 
 class Summary(View):

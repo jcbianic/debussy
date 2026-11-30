@@ -46,7 +46,7 @@ class Said:
         self.ledger, self.why, self.calls, self.locked = ledger, why, 0, False
         self.sessions: Brick
 
-    def __call__(self):
+    def __call__(self, runner=""):
         self.calls += 1
         self.locked = self.locked or bool(self.ledger.lock._is_owned())
         return self.why

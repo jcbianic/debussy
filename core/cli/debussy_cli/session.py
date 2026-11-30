@@ -27,11 +27,11 @@
         without --name, the declared session. Prints `annotated <name> « <title> »`
     debussy session list [-a] [--status S] [--owner O] [--role R] [--thread T] [--limit N] [--json]
         the sessions not archived, newest first (-a: the archived ones too), then the capacity
-    debussy session ceilings [--cap N | --reset-cap] [--budget USD [--period day|week|month] | --no-budget] [--json]
+    debussy session ceilings [--cap N | --reset-cap] [--budget USD [--period day|week|month] | --no-budget] [--runner R] [--json]
         the cap on the runs at once on this machine, and where it comes from (ledger, env, default), and the budget; with --cap N (1 to 99)
         the Director sets it, the next decision reads it with no restart; --reset-cap hands it back to DEBUSSY_CAP, else 4. --budget USD
         holds what would start once the runs started over a sliding day (default), week or month cost that much (--period); --no-budget
-        lifts it. A session reads them, never sets them
+        lifts it. A session reads them, never sets them. --runner R: those of the runner R (its Director sets them; any Director the Hub's, the default)
     debussy session stop --name N [--reason R]       interrupt the live run, the reason kept on it; the session stays
     debussy session archive --name N [--reason R]    out of the default lists, its name free; still wakeable by its uuid
     debussy session sweep                            the engine's pass
@@ -250,6 +250,7 @@ def ceilings(
     budget: Annotated[float | None, typer.Option("--budget", help="Set the budget, in dollars, over --period (day when none).")] = None,
     period: Annotated[str | None, typer.Option("--period", help="The sliding window of the budget: day, week or month.")] = None,
     no_budget: Annotated[bool, typer.Option("--no-budget", help="Lift the budget.")] = False,
+    runner: Annotated[str, typer.Option("--runner", help="The runner whose ceilings (its id): the Hub's when none.")] = "",
     as_json: Json = False,
 ) -> None:
     """The ceilings on this machine's runs (the cap, the budget); with an option, the Director sets them."""
@@ -257,10 +258,11 @@ def ceilings(
     sessions = debussy.sessions
     shown = (
         sessions.set_ceilings(
-            SetCeilings(cap=cap, reset_cap=reset_cap, budget_usd=budget, period=period, no_budget=no_budget), caller_of(debussy)
+            SetCeilings(cap=cap, reset_cap=reset_cap, budget_usd=budget, period=period, no_budget=no_budget, runner=runner),
+            caller_of(debussy),
         )
         if any((cap is not None, reset_cap, budget is not None, period is not None, no_budget))
-        else sessions.ceilings()
+        else sessions.ceilings(runner)
     )
     output(
         shown,

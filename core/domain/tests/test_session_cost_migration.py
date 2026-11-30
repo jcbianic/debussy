@@ -110,7 +110,7 @@ def test_a_ledger_with_costs_says_they_were_recomputed_and_a_new_one_does_not(tm
     add_session(old.db, "s")
     add_run(old.db, "s", 1, 0.4)
     ledger = migrated(tmp_path, old)
-    assert ledger.db.execute("SELECT recomputed, recomputed_at FROM session_ceilings WHERE id=1").fetchone()[:] == (1, None)
+    assert ledger.db.execute("SELECT recomputed, recomputed_at FROM session_ceilings WHERE runner=''").fetchone()[:] == (1, None)
     fresh = open_ledger(tmp_path / "fresh.sqlite", migrate=True)
     assert fresh.db.execute("SELECT COUNT(*) FROM session_ceilings").fetchone()[0] == 0  # nothing to recompute: nothing to say
 
@@ -132,7 +132,7 @@ def test_the_marker_is_stamped_by_the_first_read(tmp_path):
     s = Sessions(ledger, FakeAgent(), media=tmp_path, clock=lambda: "2026-11-10T09:00:00Z")
     s.set_ceilings(SetCeilings(budget_usd=5.0), DIRECTOR)
     assert s.capacity().budget_recomputed is True
-    row = ledger.db.execute("SELECT recomputed_at FROM session_ceilings WHERE id=1").fetchone()
+    row = ledger.db.execute("SELECT recomputed_at FROM session_ceilings WHERE runner=''").fetchone()
     assert row[0] == "2026-11-10T09:00:00Z"
     later = Sessions(ledger, FakeAgent(), media=tmp_path, clock=lambda: "2026-11-11T09:01:00Z")  # a day and a minute after: a day's budget
     assert later.capacity().budget_recomputed is False

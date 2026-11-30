@@ -6,8 +6,8 @@ GET  /sessions?status=&owner=&role=&thread=&q=&all=&roots=&sort=&asc=&limit=&off
                                                    name, descending unless asc; limit: 50, at most 200), the total, the capacity, the state
                                                    of all the sessions
 POST /sessions                                     {name?, text, start?: {cwd, model, effort, role, title, thread, owner}}  create (201)
-GET  /sessions/ceilings                            the cap on the runs at once on this machine, where it comes from, the budget, their bounds
-PUT  /sessions/ceilings                            {cap?, reset_cap?, budget_usd?, period?, no_budget?}  set the cap or the budget (the next decision reads it), or hand them back
+GET  /sessions/ceilings?runner=                                           the cap on the runs at once on this machine, where it comes from, the budget, their bounds
+PUT  /sessions/ceilings                            {cap?, reset_cap?, budget_usd?, period?, no_budget?, runner?}  set the cap or the budget (the next decision reads it), or hand them back
 GET  /sessions/{key}?steps=N                       one session: its runs, its messages (the ledger alone: cheap, the console polls it);
                                                    with N, also the last N steps of its latest run, read from its stream
 GET  /sessions/{key}/trace                         what its runs did: words, tools, files changed, skills, connectors, context, folder
@@ -95,8 +95,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().sessions.tell(body.model_copy(update={"start": body.start or Start()}), who)
 
     @r.get("/ceilings", response_model=Ceilings)  # before `/{key}`, which would take it for a session
-    def session_ceilings() -> Ceilings:
-        return bricks().sessions.ceilings()
+    def session_ceilings(runner: str = "") -> Ceilings:
+        return bricks().sessions.ceilings(runner)
 
     @r.put("/ceilings", response_model=Ceilings)
     def set_session_ceilings(body: SetCeilings, who: Who) -> Ceilings:

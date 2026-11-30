@@ -14,6 +14,9 @@ def test_the_cap_is_read_and_set_as_the_director(client, world):
         "period": "day",
         "spent": 0.0,
         "budget_min": 0.01,
+        "runner": "",
+        "set_by": "",
+        "set_at": "",
     }
     put = client.put("/sessions/ceilings", json={"cap": 6})
     assert put.status_code == 200 and (put.json()["cap"], put.json()["cap_source"]) == (6, "ledger")
@@ -54,3 +57,13 @@ def test_a_budget_out_of_bounds_or_of_an_unknown_period_is_422(client, world):
     assert client.put("/sessions/ceilings", json={"budget_usd": "ten"}).status_code == 422  # malformed
     assert client.put("/sessions/ceilings", json={"budget_usd": True}).status_code == 422  # not coerced to 1
     assert world.sessions.ceilings().budget_usd is None  # nothing was written
+
+
+def test_a_runner_s_ceilings_are_read_by_its_id_and_the_hub_s_without(client, world):
+    runner = world.runners.join("jc", "laptop").id
+    client.put("/sessions/ceilings", json={"cap": 6})
+    assert client.get("/sessions/ceilings", params={"runner": runner}).json()["cap"] == 4  # the Hub's cap is the Hub's alone
+    assert client.get("/sessions/ceilings", params={"runner": runner}).json()["runner"] == runner
+    assert client.get("/sessions/ceilings").json()["cap"] == 6
+    refused = client.put("/sessions/ceilings", json={"cap": 2, "runner": runner})
+    assert refused.status_code == 409 and refused.json()["code"] == "DIRECTOR_ONLY"  # the anonymous Director is not the runner's

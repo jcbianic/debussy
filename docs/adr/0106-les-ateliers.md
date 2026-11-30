@@ -29,7 +29,12 @@ atelier échoue en disant « pas encore joignable ».
 
 **D5. Le siège, c'est `''`** : l'id de sa ligne, `director = ''`, le travail partagé, inséré par la migration. `of(login)` rend l'atelier
 vivant du Directeur, sinon `''`. Un Directeur dont l'atelier est silencieux ne retombe jamais sur le siège : aucune dépense ne passe sur
-le compte du siège. Le plafond et les limites (amende 0049) ne comptent que les runs du siège ; le budget compte tout.
+le compte du siège. Le plafond, les limites et le budget (amende 0049)
+se comptent par atelier : les runs d'un atelier ne retiennent que lui (carte 225, T5a). *Amendé par la carte 225 : le budget comptait
+d'abord tout ; il compte désormais les runs de l'atelier seul, et `DEBUSSY_CAP` ne vaut que pour le siège, un autre atelier prenant son
+réglage, sinon 4.* Les réglages de `session_ceilings` sont une ligne par atelier (la clé `runner`), l'ancienne ligne unique devenant celle du
+siège. Seul le Directeur d'un atelier règle le sien ; le siège, n'importe quel Directeur ; chaque réglage est signé sur sa propre ligne
+(`set_by`, `set_at`), Session n'écrivant pas au Journal. Le quota du siège ne retient aucune session d'un atelier.
 
 **D6. Une session ne change jamais d'atelier.** `Start.runner` est validé à la tell (`NOT_FOUND`, `RETIRED`), la relève et les
 délégations le gardent. Hors du siège, un cwd est une clé `runtime:` : `local:` et `instance:` sont refusés.

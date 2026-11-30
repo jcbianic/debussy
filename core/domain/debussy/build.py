@@ -36,6 +36,7 @@ from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger, LedgerTime
 from debussy.queue import JobView, Named, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
+from debussy.runners import HUB
 from debussy.schema import open_ledger
 from debussy.session import Tell
 
@@ -276,7 +277,9 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         runners=register,
         terms=lambda owner, role: assignments.terms(owner, role),
         labels=lambda owners: assignments.labels(owners),
-        pace=lambda: accounts.holds(),
+        pace=lambda runner: (
+            accounts.holds() if runner == HUB else ""
+        ),  # a runner's quota is unknown until its account is read there (ADR 0085)
     )  # the quota's pace holds a run back, said by Account from the ledger alone; an assignment says at each launch of its sessions when they give way and the tools they must have, and how a person reads them
     upstream = library.wire(s)  # the one upstream of the instance: Agent's kinds and Board's declare theirs on it
     assignments = agent.wire(

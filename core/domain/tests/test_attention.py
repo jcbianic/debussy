@@ -104,7 +104,9 @@ def test_the_pace_line_comes_right_after_the_budget_line():
 def test_recomputed_costs_wait_with_a_budget_for_one_period_and_leave_when_it_is_over(world, demo, tmp_path):
     k = keeper(world, demo, tmp_path)
     k.start("")
-    world.ledger.db.execute("INSERT INTO session_ceilings (id, recomputed) VALUES (1, 1) ON CONFLICT(id) DO UPDATE SET recomputed = 1")
+    world.ledger.db.execute(
+        "INSERT INTO session_ceilings (runner, recomputed) VALUES ('', 1) ON CONFLICT(runner) DO UPDATE SET recomputed = 1"
+    )
     world.at = "2026-11-08T10:00:00Z"
     assert "budget_recomputed" not in kinds(k)  # no budget: nothing it counts
     world.sessions.set_ceilings(SetCeilings(budget_usd=50.0, period="day"), DIRECTOR)
@@ -122,7 +124,9 @@ def test_recomputed_costs_wait_with_a_budget_for_one_period_and_leave_when_it_is
 def test_recomputed_costs_and_a_reached_budget_can_both_show(world, demo, tmp_path):
     k = keeper(world, demo, tmp_path)
     k.start("")
-    world.ledger.db.execute("INSERT INTO session_ceilings (id, recomputed) VALUES (1, 1) ON CONFLICT(id) DO UPDATE SET recomputed = 1")
+    world.ledger.db.execute(
+        "INSERT INTO session_ceilings (runner, recomputed) VALUES ('', 1) ON CONFLICT(runner) DO UPDATE SET recomputed = 1"
+    )
     world.sessions.set_ceilings(SetCeilings(budget_usd=1.0), DIRECTOR)
     t = world.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w", model="sonnet")))
     world.agent.finish(t.run, cost=1.5)
