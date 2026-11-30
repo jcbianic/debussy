@@ -28,16 +28,20 @@ def _seen(b: Branched, current: str) -> CloneBranch:
 
 
 def unread(
-    board: str, board_name: str, state: Literal["absent", "missing", "mute"], repository: str, repositories: Sequence[str], path: str, at: str
+    board: str,
+    board_name: str,
+    state: Literal["absent", "missing", "mute"],
+    repository: str,
+    repositories: Sequence[str],
+    path: str,
+    at: str,
 ) -> CloneTree:
     return CloneTree(
         board=board, board_name=board_name, repository=repository, repositories=list(repositories), path=path, state=state, read_at=at
     )
 
 
-def read(
-    board: str, board_name: str, repository: str, repositories: Sequence[str], path: str, t: Topology, at: str
-) -> CloneTree:
+def read(board: str, board_name: str, repository: str, repositories: Sequence[str], path: str, t: Topology, at: str) -> CloneTree:
     """The clone's branches in the order of the drawing: `t.branches` is newest first, and a sort that is stable keeps it inside each group."""
     seen = [_seen(b, t.current) for b in t.branches]
     ranked = sorted(seen, key=lambda b: (not b.current, b.side != "work"))
