@@ -268,6 +268,7 @@
 .board-setting dt { color: var(--sk-ink2); }
 .board-setting dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .board-setting__source { color: var(--sk-ink3); font-size: 12px; }
+.board-settings code, .board-settings .form-stack { min-width: 0; overflow-wrap: anywhere; }   /* a clone's path, a command: they wrap in the width */
 .board-settings__sub { margin: 10px 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
 .board-table { min-width: 0; overflow-x: auto; }
 .board-t { width: 100%; border-collapse: collapse; font-size: 13px; }
