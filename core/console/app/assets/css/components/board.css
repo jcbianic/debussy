@@ -269,7 +269,25 @@
 .board-setting dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .board-setting__source { color: var(--sk-ink3); font-size: 12px; }
 .board-settings__sub { margin: 10px 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
+.board-table { min-width: 0; overflow-x: auto; }
+.board-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.board-t th { padding: 4px 10px 4px 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
+.board-t td { padding: 6px 10px 6px 0; border-top: var(--sk-stroke) solid var(--sk-line); vertical-align: baseline; overflow-wrap: anywhere; }
+.board-t tr[data-start] > td:first-child { box-shadow: inset 3px 0 0 var(--sk-accent); padding-left: 8px; }
+.board-t tr[data-end="success"] > td:first-child { box-shadow: inset 3px 0 0 var(--sk-ok); padding-left: 8px; }
+.board-t tr[data-end="failure"] > td:first-child { box-shadow: inset 3px 0 0 var(--sk-bad); padding-left: 8px; }
+.board-t small { color: var(--sk-ink3); }
+.board-mute { color: var(--sk-ink3); }
+.board-tag { margin-left: 6px; padding: 0 6px; border: var(--sk-stroke) solid var(--sk-line); border-radius: 999px; color: var(--sk-ink2); font-size: 11px; }
+.board-settings__hint { margin: 6px 0 0; color: var(--sk-ink3); font-size: 12px; }
 @media (max-width: 640px) {
+  .board-table { overflow-x: visible; }
+  .board-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the labels are said by each cell */
+  .board-t, .board-t tbody, .board-t tr, .board-t td { display: block; }
+  .board-t tr { padding: 8px 0; border-top: var(--sk-stroke) solid var(--sk-line); }
+  .board-t td { display: grid; grid-template-columns: minmax(84px, 120px) minmax(0, 1fr); gap: 4px 10px; padding: 2px 0; border: 0; }
+  .board-t td::before { content: attr(data-l); color: var(--sk-ink2); font-size: 12px; }
+  .board-t tr[data-start] > td:first-child, .board-t tr[data-end] > td:first-child { box-shadow: none; padding-left: 0; }
   .board-setting { grid-template-columns: minmax(0, 1fr); }
   .board-settings__grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .board-tile { padding: 8px 10px; }

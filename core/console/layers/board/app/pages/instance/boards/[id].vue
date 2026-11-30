@@ -65,7 +65,10 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
     <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
     <BoardSettings v-if="!boardIsPost(data.board) && mode === 'view'" ref="settings" :detail="data" :families="families" :places="c.places.value" :recruits="team.recruits.value" :linked="c.linked.value" @reveal="c.reveal">
-      <template #workflow><BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" /></template>
+      <template #workflow>
+        <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
+        <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
+      </template>
       <template #groups>
         <BoardIssueGroups
           v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
@@ -79,12 +82,10 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     />
     <div v-if="!boardIsPost(data.board) && mode === 'file'" class="board-configure">
       <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
+      <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       <BoardDefinition v-if="file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
     <template #rail>
-      <BaseFold name="board-config-workflow" :title="t('board.config.workflow')" icon="i-lucide-workflow">
-        <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
-      </BaseFold>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRail :detail="data" here />
       <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />

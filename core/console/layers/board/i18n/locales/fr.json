@@ -809,8 +809,7 @@
       "fileChanged": "modifié",
       "fileMissing": "absent",
       "reread": "Relire le fichier",
-      "cards": "Ses cartes",
-      "workflow": "Workflow"
+      "cards": "Ses cartes"
     },
     "awaiting": {
       "label": "{n} carte vous attend | {n} cartes vous attendent",

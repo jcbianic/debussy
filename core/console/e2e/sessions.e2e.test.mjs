@@ -1564,7 +1564,15 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.goto(`${BASE}/instance/boards`);
 });
 
-test("a board's configuration draws its workflow above its definition: a state says what it takes, a draft redraws it", EACH, async () => {
+test("a board's configuration draws its workflow in its section États, with its states' table; in Fichier, above the definition: a state says what it takes, a draft redraws it", EACH, async () => {
+  await page.goto(`${BASE}/instance/boards/${SELF}`);
+  await hydrated();
+  await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").waitFor();   // the drawing and its facts are in the section, not in the rail
+  assert.equal(await page.locator("[data-test=page-rail] [data-test=board-flow-facts]").count(), 0);
+  assert.ok(await page.locator("[data-test=board-settings-states] tr[data-test=board-state-on-hold]").count());   // a row per state, with the capacity and the pause of this machine
+  assert.ok(await page.locator("[data-test=board-settings-states] [data-test=board-state-capacity]").count());
+  await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").click();
+  assert.match(await page.locator("[data-test=board-settings-states] [data-test=board-flow-facts]").innerText(), /On y vient de partout/);
   await page.goto(`${BASE}/instance/boards/${SELF}?vue=fichier`);
   await hydrated();
   await page.locator("[data-test=board-flow-state-draft]").waitFor();

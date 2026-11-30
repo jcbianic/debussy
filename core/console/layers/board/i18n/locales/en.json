@@ -809,8 +809,7 @@
       "fileChanged": "changed",
       "fileMissing": "missing",
       "reread": "Read the file again",
-      "cards": "Its cards",
-      "workflow": "Workflow"
+      "cards": "Its cards"
     },
     "awaiting": {
       "label": "{n} card waits for you | {n} cards wait for you",
