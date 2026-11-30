@@ -528,8 +528,10 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-captures__expect-full { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: min(560px, 90cqw); margin: 0; padding: 10px 12px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: 0 10px 30px -12px var(--sk-shadow); color: var(--sk-ink2); font-size: 13.5px; line-height: 1.5; }
 .card-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .card-shot { display: flex; flex-direction: column; min-width: 0; margin: 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); overflow: hidden; }
-.card-shot__band { display: flex; align-items: baseline; gap: 8px; padding: 5px 10px; color: var(--sk-ink); font-size: 12.5px; }
+.card-shot__band { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 5px 10px; color: var(--sk-ink); font-size: 12.5px; }
 .card-shot__band code { font: 500 12px var(--sk-font-mono); overflow-wrap: anywhere; }
+.card-shot__origin { color: var(--sk-ink2); font-size: 12px; overflow-wrap: anywhere; }
+.card-shot__origin .card-recipe { margin: 0; }
 .card-shot[data-side="before"] .card-shot__band { background: color-mix(in oklab, var(--sk-warn) 28%, var(--sk-raised)); }
 .card-shot[data-side="after"] .card-shot__band { background: color-mix(in oklab, var(--sk-ok) 28%, var(--sk-raised)); }
 .card-shot__stage { max-height: 70vh; overflow: auto; padding: 8px; }

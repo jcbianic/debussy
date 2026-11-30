@@ -1052,8 +1052,6 @@ test("a click on a sub-session's column inspects it beside the tree: its convers
   await page.setViewportSize({ width: 1800, height: 900 });
   await page.goto(`${BASE}/observability/sessions/mere?view=tree`);
   await page.locator("[data-test=tree]").waitFor();
-  const shot = async (name) => { if (process.env.DEBUSSY_DEMO_DIR) await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` }); };
-  await shot("avant");
   await column("Directeur").click();   // the Director has no session to enter
   assert.equal(await page.locator("[data-test=inspect]").count(), 0);
   await column("sous-a").click();
@@ -1061,7 +1059,6 @@ test("a click on a sub-session's column inspects it beside the tree: its convers
   assert.equal(await page.locator("[data-test=inspect-name]").innerText(), "sous-a");
   await page.getByText("Écris la partie A : le store, avec ses tests.").first().waitFor();   // what its owner asked, in its own conversation
   assert.equal(await page.locator("[data-test=link-panel]").count(), 0, "the inspector takes the link's place");
-  await shot("apres");
   assert.match(await page.locator("[data-test=inspect-open]").getAttribute("href"), /\/observability\/sessions\/[0-9a-f-]{36}$/);
   await page.keyboard.press("Escape");
   await page.locator("[data-test=inspect]").waitFor({ state: "detached" });
@@ -2025,25 +2022,16 @@ test("an unknown board says so, on its cards and on its configuration", EACH, as
   await page.getByText("Board introuvable : absent").waitFor();
 });
 
-/** A shot for the demo, taken once what is drawn has stopped moving (a dialog fades in): every animation ended, then a beat. */
-const demoShot = async (name) => {
-  if (!process.env.DEBUSSY_DEMO_DIR) return;
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` });
-};
 /** The confirmation of a board's deletion, open: it says what goes, and its button waits for the board's exact name. */
-async function confirmDeletion(name, counts, demo = "") {
+async function confirmDeletion(name, counts) {
   const says = page.locator("[data-test=board-remove-says]");
   await says.getByText(counts).waitFor();   // read from the gateway when the dialog opens
   const confirm = page.locator("[data-test=board-remove-confirm]");
   assert.equal(await confirm.isDisabled(), true);
-  if (demo) await demoShot(`${demo}-modale-bouton-inactif`);
   const field = page.locator("[data-test=board-remove-name]");
   for (const wrong of [name.toLowerCase(), `${name} `, name.slice(0, -1)]) { await field.fill(wrong); assert.equal(await confirm.isDisabled(), true, wrong); }
   await field.fill(name);
   assert.equal(await confirm.isDisabled(), false);
-  if (demo) await demoShot(`${demo}-modale-nom-saisi`);
   await confirm.click();
   await page.waitForURL(`${BASE}/instance/boards`);
 }
@@ -2053,7 +2041,6 @@ test("a board is deleted from its page's actions, with its cards, once its name 
   writeFileSync(file, '[board]\nname = "Éphémère"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.goto(`${BASE}/instance/boards`);
   await page.locator("[data-test=board-row]", { hasText: "Éphémère" }).waitFor();
-  await demoShot("01-liste-avec-action");
   const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui part", board: "ephemere" }) }).then((r) => r.json());
   await page.goto(`${BASE}/boards/ephemere`);
   await hydrated();
@@ -2061,11 +2048,9 @@ test("a board is deleted from its page's actions, with its cards, once its name 
   const remove = page.locator("[data-test=board-more-menu] [data-test=board-remove-open]");
   await remove.waitFor();
   assert.equal(await page.locator("[data-test=page-rail] [data-test=board-remove-open]").count(), 0);   // one place: the header's menu, not the rail
-  await demoShot("02-page-du-board-menu");
   await remove.click();
-  await confirmDeletion("Éphémère", "1 carte", "03");
+  await confirmDeletion("Éphémère", "1 carte");
   await page.locator("[data-test=board-row]", { hasText: "Éphémère" }).waitFor({ state: "detached" });
-  await demoShot("05-liste-apres");
   assert.equal(existsSync(file), false);   // its file went: the pass would register it again
   assert.equal((await gateway("/boards/ephemere")).status, 404);
   assert.equal((await gateway(`/cards/${card.id}`)).status, 404);
@@ -3154,9 +3139,7 @@ async function visitor({ login = true, cookies = [], ...options } = {}) {
 }
 
 test("cold start: the curtain stands from the first byte until the Accueil is drawn, with no bare page in between", EACH, async () => {
-  const demo = process.env.DEBUSSY_DEMO_DIR;   // a demo: the same walk, filmed and shot
-  const { context, page: cold } = await visitor(demo ? { recordVideo: { dir: `${demo}/video-froid`, size: { width: 1200, height: 800 } } } : {});
-  const shot = (name) => (demo ? cold.screenshot({ path: `${demo}/${name}.png` }) : undefined);
+  const { context, page: cold } = await visitor();
   try {
     // Slow reads: the layout waits for them (`steward.ready`, `settledReads`), so that the curtain has a wait to cover.
     await cold.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
@@ -3176,37 +3159,15 @@ test("cold start: the curtain stands from the first byte until the Accueil is dr
     await cold.locator("[data-test=curtain]").waitFor({ state: "attached" });   // the first bytes carry it
     assert.ok(Date.now() - started < 1_400, "it is there before any read answered");
     await cold.waitForTimeout(300);
-    await shot("froid-1-rideau-apparait");
     await cold.waitForTimeout(600);
-    await shot("froid-2-rideau-attend");
     assert.equal(await cold.locator("[data-test=curtain]").count(), 1, "still there while the layout waits");
     assert.equal(await cold.locator("h1.page-title").count(), 0, "and the Accueil is not drawn yet");
     await cold.locator("h1.page-title", { hasText: "Accueil" }).waitFor({ timeout: 30_000 });
     await cold.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
-    await shot("froid-3-accueil");
     const frames = await cold.evaluate(() => window.__frames);
     assert.ok(frames.every((f) => f.curtain || f.title), `a frame had neither the curtain nor the title: ${JSON.stringify(frames)}`);
     assert.ok(frames.some((f) => f.curtain && !f.title), "the curtain was seen alone");
     assert.equal(await cold.locator("body > [data-test=curtain]").count() + await cold.locator("#__nuxt [data-test=curtain]").count(), 0, "and it is gone, template included");
-  } finally {
-    await context.close();
-  }
-});
-
-// Only for a demo: a load that is quick shows no curtain at all (its 300 ms lag), which a shot cannot prove by itself: its opacity is read each frame.
-test("a quick load never shows the curtain: it is kept off for 300 ms and the Accueil comes first", { ...EACH, skip: !process.env.DEBUSSY_DEMO_DIR }, async () => {
-  const { context, page: quick } = await visitor();
-  try {
-    await quick.addInitScript(() => {
-      window.__seen = 0;
-      const look = () => { const c = document.querySelector("[data-test=curtain]"); if (c && Number(getComputedStyle(c).opacity) > 0) window.__seen++; requestAnimationFrame(look); };
-      requestAnimationFrame(look);
-    });
-    await quick.goto(BASE, { waitUntil: "commit" });
-    await quick.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
-    await quick.waitForTimeout(400);
-    await quick.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/rapide-accueil.png` });
-    assert.equal(await quick.evaluate(() => window.__seen), 0, "no frame showed the curtain");
   } finally {
     await context.close();
   }
@@ -5631,14 +5592,12 @@ test("a video deposited on a card is played in the console, in its versions and 
   const file = join(tmp, "parcours.webm");
   writeFileSync(file, Buffer.from(b64, "base64"));
   execFileSync("uv", ["run", "debussy", "card", "artifact", "--id", String(card), "--type", "demo", "--file", file], { cwd: core, env });
-  const shot = async (name) => { if (process.env.DEBUSSY_DEMO_DIR) await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` }); };
   await page.goto(`${BASE}/boards/video/cards/${card}?tab=demo`);
   const video = page.locator("video[data-test=card-video]");
   await video.waitFor();
   assert.match(await video.getAttribute("src"), new RegExp(`/api/cards/${card}/artifacts/\\d+$`));
   await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await video.elementHandle());   // the player reads the file: it is a video the browser decodes
   await video.scrollIntoViewIfNeeded();
-  await shot("apres-carte");
   await page.getByRole("link", { name: "Ouvrir en pleine page" }).first().click();
   const full = page.locator("video[data-test=artifact-video]");
   await full.waitFor();
@@ -5651,7 +5610,6 @@ test("a video deposited on a card is played in the console, in its versions and 
   assert.equal(await buffered.count(), 1);
   assert.match(await buffered.first().textContent(), /Sur l'ensemble/);
   assert.match(await buffered.first().textContent(), /Le passage du milieu est confus\./);
-  await shot("apres-page");
 });
 
 test("a split is read on its board: its band above the columns, a halo with « k sur M ici » in each column that holds its sub-cards, the parent card as a meta tile at home and as a ghost elsewhere, none once a sub-card ended", EACH, async () => {

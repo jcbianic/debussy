@@ -601,6 +601,7 @@
       "files": "{n} fichier | {n} fichiers"
     },
     "captures": {
+      "byHand": "déposée à la main",
       "before": "Avant",
       "after": "Après",
       "sideBySide": "Côte à côte",

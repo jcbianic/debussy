@@ -66,15 +66,21 @@ const toml = (text) => JSON.stringify(String(text));   // a JSON string is a TOM
 
 /**
  * A capture of the journey for the card's demo: `<key>-<side>[-<config>].png` in `$E2E_SHOTS`, and its `[[shots]]` entry in `manifeste.toml` there.
- * It does nothing without `E2E_SHOTS`. It never writes a `commit`: Debussy reads it from the tree it ran on.
+ * The journey says what to show; the harness says where: the side is `$E2E_SIDE` (`before` or `after`, required with `E2E_SHOTS`), the ref of a
+ * `before` is `$E2E_REF`. It does nothing without `E2E_SHOTS`. It never writes a `commit`: the script of the recipe opens the manifest on it.
  */
-export async function demoShot(page, { key, side, description, expect, config }) {
+export async function demoShot(page, { key, description, expect, config }) {
   const dir = process.env.E2E_SHOTS;
   if (!dir) return;
+  const side = process.env.E2E_SIDE;
+  if (side !== "before" && side !== "after") throw new Error(`E2E_SIDE must be "before" or "after" with E2E_SHOTS, not ${JSON.stringify(side)}`);
   const file = `${key}-${side}${config ? `-${config}` : ""}.png`;
   mkdirSync(dir, { recursive: true });
+  // Taken once what is drawn has stopped moving (a dialog fades in): every animation ended, then a beat.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await page.waitForTimeout(400);
   await page.screenshot({ path: join(dir, file) });
-  const fields = { file, key, side, description, expect, config };
+  const fields = { file, key, side, ref: process.env.E2E_REF, description, expect, config };
   const lines = Object.entries(fields).filter(([, v]) => v).map(([k, v]) => `${k} = ${toml(v)}`);
   appendFileSync(join(dir, "manifeste.toml"), `[[shots]]\n${lines.join("\n")}\n\n`);
 }
