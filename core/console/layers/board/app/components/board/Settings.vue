@@ -3,10 +3,10 @@
 // section per family, open by default so that ⌘F finds everything. A section says which tables of the grammar it shows (`data-grammar`), whether the file declares
 // any (`data-declared`), and, when it does not, what the default does; when it does, its entries, each with its line and, while the file is the one the editor shows
 // (`linked`), a link to it. The drawing and the groups of issues act, so the page lends them as slots. Presenter: it reveals a line, it does not act.
-import type { BoardDetail, BoardRecruit } from "../../utils/boards";
+import type { BoardDetail, BoardRecruit, BoardRoutine } from "../../utils/boards";
 import type { BoardFamily, BoardFamilyId } from "../../utils/boardSettings";
 
-const props = defineProps<{ detail: BoardDetail; families: BoardFamily[]; places: Record<string, number> | null; linked: boolean; recruits: readonly BoardRecruit[] }>();
+const props = defineProps<{ detail: BoardDetail; families: BoardFamily[]; places: Record<string, number> | null; linked: boolean; recruits: readonly BoardRecruit[]; routines: readonly BoardRoutine[] }>();
 defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
 const label = useLabel();
@@ -47,11 +47,20 @@ defineExpose({ goto });
         <BoardSettingsSection v-else :family="of('columns')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BaseFold>
       <BaseFold name="board-settings-types" v-bind="head('types')"><BoardSettingsSection :family="of('types')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-activity" v-bind="head('activity')"><BoardSettingsSection :family="of('activity')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-watch" v-bind="head('watch')"><BoardSettingsSection :family="of('watch')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
+      <BaseFold name="board-settings-activity" v-bind="head('activity')">
+        <BoardSettingsActivity v-if="of('activity').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('activity')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+      </BaseFold>
+      <BaseFold name="board-settings-watch" v-bind="head('watch')">
+        <BoardSettingsWatch v-if="of('watch').count && detail.board.watch" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('watch')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+      </BaseFold>
       <BaseFold name="board-settings-split" v-bind="head('split')"><BoardSettingsSection :family="of('split')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-targets" v-bind="head('targets')"><BoardSettingsSection :family="of('targets')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-routines" v-bind="head('routines')"><BoardSettingsSection :family="of('routines')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
+      <BaseFold name="board-settings-routines" v-bind="head('routines')">
+        <BoardSettingsRoutines v-if="of('routines').count" :board="detail.board" :routines="routines" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('routines')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+      </BaseFold>
       <BaseFold name="board-settings-presets" v-bind="head('presets')"><BoardSettingsSection :family="of('presets')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-test" v-bind="head('test')"><BoardSettingsSection :family="of('test')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
       <BaseFold name="board-settings-posts" v-bind="head('posts')"><BoardSettingsPosts :board="detail.board" :recruits="recruits" /></BaseFold>

@@ -928,6 +928,36 @@
       "reading": "The conversation is being read."
     },
     "settings": {
+      "minutes": "{n} min",
+      "activity": {
+        "first": "Comes first",
+        "late": "Late card",
+        "never": "never",
+        "words": {
+          "awaits": "the card that awaits the Director",
+          "failed": "the card whose handler failed"
+        }
+      },
+      "watch": {
+        "steward": "Task Steward post",
+        "stalled": "Card stood still for",
+        "pool": "Cards kept per post",
+        "tries": "Tries before warning the Director"
+      },
+      "routines": {
+        "every": "Every",
+        "type": "Card type",
+        "firstType": "the board's first type",
+        "noCondition": "no condition",
+        "title": "Title",
+        "brief": "Brief",
+        "quota": "Quota condition",
+        "places": "Places condition",
+        "switch": "Switch",
+        "on": "on",
+        "off": "off on this machine",
+        "setOnBoard": "switched off on the board's page"
+      },
       "mode": {
         "label": "Page mode",
         "view": "View",

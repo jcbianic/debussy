@@ -13,6 +13,8 @@ defineProps<{
   fallback?: string;
   /** Where a setting of this machine is set. */
   to?: string;
+  /** What is done there, said by the link (« se règle sur la page du board » when none). */
+  action?: string;
   dataKey?: string;
 }>();
 defineEmits<{ reveal: [line: number] }>();
@@ -34,7 +36,7 @@ const { t } = useI18n();
           <template v-else>· {{ t("board.settings.byDefault") }}<template v-if="fallback"> : {{ fallback }}</template></template>
         </template>
         <template v-else-if="source === 'machine' && to">
-          · <NuxtLink :to="to" class="board-link" data-test="board-setting-machine">{{ t("board.settings.setOnBoard") }}</NuxtLink>
+          · <NuxtLink :to="to" class="board-link" data-test="board-setting-machine">{{ action ?? t("board.settings.setOnBoard") }}</NuxtLink>
         </template>
       </small>
     </dd>

@@ -928,6 +928,36 @@
       "reading": "La conversation se lit."
     },
     "settings": {
+      "minutes": "{n} min",
+      "activity": {
+        "first": "Passe en premier",
+        "late": "Carte en retard",
+        "never": "jamais",
+        "words": {
+          "awaits": "la carte qui attend le Directeur",
+          "failed": "la carte dont le handler a échoué"
+        }
+      },
+      "watch": {
+        "steward": "Poste Task Steward",
+        "stalled": "Carte arrêtée depuis",
+        "pool": "Cartes gardées par poste",
+        "tries": "Essais avant d'avertir le Directeur"
+      },
+      "routines": {
+        "every": "Toutes les",
+        "type": "Type de carte",
+        "firstType": "le premier type du board",
+        "noCondition": "aucune condition",
+        "title": "Titre",
+        "brief": "Consigne",
+        "quota": "Condition de quota",
+        "places": "Condition de places",
+        "switch": "Interrupteur",
+        "on": "active",
+        "off": "coupée sur cette machine",
+        "setOnBoard": "se coupe sur la page du board"
+      },
       "mode": {
         "label": "Mode de la page",
         "view": "Vue",

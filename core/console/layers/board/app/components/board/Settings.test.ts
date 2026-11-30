@@ -15,12 +15,9 @@ const PENDING: Record<string, string[]> = {
   "recipes": ["id", "label", "run", "cwd", "repository", "ready", "skill"],
   "types.decisions": ["id", "label", "on", "options"],
   "types.journal": ["id", "label", "by", "answers"],
-  "activity": ["first", "late"],
-  "watch": ["steward", "stalled", "silent", "pool", "tries"],
+  "watch": ["silent"],
   "split": ["parent"],
   "targets": ["cost", "lead", "stay"],
-  "routines": ["id", "label", "every", "type", "title", "brief"],
-  "routines.when": ["quota", "places"],
   "repositories": ["id", "repository", "role", "default"],
   "presets": ["id", "label", "capacity"],
   "presets.states": ["build"],
@@ -28,7 +25,7 @@ const PENDING: Record<string, string[]> = {
   "test": ["id", "run", "cwd", "heavy"],
 };
 
-const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null, ...more });
+const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, types: [], repositories: [], recipes: [], routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0 }], presets: [], issues: [], activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
 const detail = (board = {}) => ({ board: view(board), clones: [] }) as never;
 
 // A board with nothing but a name and a state, and a rich one (types with artifacts, repositories, recipes, routines, presets, tests: lines written by hand).
@@ -40,7 +37,7 @@ const RICH = {
 };
 const sections = async (places: Record<string, number>, board = {}) => {
   const families = boardSettings(detail(board), places, [], []);
-  const m = await mount(Settings, { detail: detail(board), families, places, linked: true, recruits: [] });
+  const m = await mount(Settings, { detail: detail(board), families, places, linked: true, recruits: [], routines: [] });
   return { ...m, sections: m.findAll("[data-grammar]") };
 };
 const tables = (el: Element) => (el.getAttribute("data-grammar") ?? "").split(" ").filter(Boolean).map((t) => t.replace(/[[\]]/g, ""));
@@ -88,7 +85,7 @@ test("a family the file does not declare says what its default does; a declared 
 
 test("a line is revealed only while the editor shows this file; a click on it says which", async () => {
   const families = boardSettings(detail(), RICH, [], []);
-  const { find, set, emitted } = await mount(Settings, { detail: detail(), families, places: RICH, linked: true, recruits: [] });
+  const { find, set, emitted } = await mount(Settings, { detail: detail(), families, places: RICH, linked: true, recruits: [], routines: [] });
   (find("[data-test=board-settings-test] [data-test=board-settings-reveal]") as HTMLElement).click();
   assert.deepEqual(emitted.reveal, [[88]]);
   await set({ linked: false });
@@ -105,4 +102,12 @@ test("a tile brings its section to the screen, even folded", async () => {
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), "true");
   unmount();
+});
+
+test("the routines of this machine are the page's: the switch of a routine is read in them, and its hold is said", async () => {
+  const live = [{ routine: detail().board.routines[0], on: false, card: 0, last_at: "", next_at: "", held: "off", why: "coupée" }];
+  const families = boardSettings(detail(), RICH, [], live);
+  const { find } = await mount(Settings, { detail: detail(), families, places: RICH, linked: true, recruits: [], routines: live });
+  assert.match(find("[data-test=board-settings-routines] [data-test=board-routine-switch]")!.textContent!, /coupée sur cette machine/);
+  assert.equal(families.find((f) => f.id === "routines")!.status, "warn");
 });

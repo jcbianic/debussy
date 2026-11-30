@@ -34,3 +34,8 @@ test("a setting of this machine says so and leads to the board's page, where it 
   assert.equal(find("[data-test=board-setting-reveal]"), null);
   assert.doesNotMatch(text(find("[data-test=board-setting]")!), /par défaut/);
 });
+
+test("the link to the board's page can say what is done there", async () => {
+  const { find } = await mount(Setting, props({ source: "machine", line: 0, to: "/boards/flux", action: "se coupe sur la page du board" }));
+  assert.match(text(find("[data-test=board-setting-machine]")!), /se coupe sur la page du board/);
+});

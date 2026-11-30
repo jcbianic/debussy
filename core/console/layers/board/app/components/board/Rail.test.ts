@@ -64,3 +64,10 @@ test("a board that has a repository leads to its clone's page; one that has none
   const withClone = await mount(Rail, { detail: cloned });
   assert.equal(withClone.find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux/clone");
 });
+
+test("on the definition's own page, how late a card waits is the section Activité's, not the rail's", async () => {
+  const late = detail();
+  late.board.activity.late = 20;
+  const { find } = await mount(Rail, { detail: late, here: true });
+  assert.doesNotMatch(find("[data-test=board-facts]")!.textContent!, /Retard/);
+});
