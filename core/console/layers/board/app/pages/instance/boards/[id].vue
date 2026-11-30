@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// A board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit, under the workflow it draws (and,
-// when it no longer reads, why, to repair it) and its issue groups (this machine's, kept by the ledger: what its cards are armed from);
+// A board's configuration, a page of the instance (reached from the list of its boards), in two modes (`?vue=`): the view, what the board is set to do,
+// and the file, its definition to edit, under the workflow it draws (and, when it no longer reads, why, to repair it); a banner above both says how the
+// file stands and, while a draft waits, that the view shows the active definition. Its issue groups (this machine's, kept by the ledger: what its cards are armed from);
 // in the rail, its steward's conversations (which open its panel), its facts and the agents that hold a post of it,
 // its repository and its clone. Its steward has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.
@@ -13,7 +14,7 @@ const c = useBoardConfig(id);
 const copy = useCopyId();
 const now = useNow();
 useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
-const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
+const { mode, data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, c.refresh);
 const narrow = useAside().narrow;
@@ -27,6 +28,8 @@ await Promise.all([c.ready, team.ready]);
 // Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
 useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
 const { t } = useI18n();
+const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value }) : null));
+const modes = computed(() => [{ id: "view" as const, label: t("board.settings.mode.view") }, { id: "file" as const, label: t("board.settings.mode.file") }]);
 const tongue = useTongue();
 const label = useLabel();
 useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
@@ -49,6 +52,10 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
+    <template v-if="!boardIsPost(data.board)">
+      <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" @save="c.save" @reset="c.reset" />
+      <BaseSegmented v-if="file" :model-value="mode" :options="modes" :label="t('board.settings.mode.label')" data-test="board-mode" @update:model-value="c.setMode" />
+    </template>
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
     <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
     <BoardIssueGroups v-if="!boardIsPost(data.board)"
@@ -57,7 +64,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     />
     <div v-if="!boardIsPost(data.board)" class="board-configure">
       <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
-      <BoardDefinition v-if="file" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
+      <BoardDefinition v-if="file && mode === 'file'" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
     <template #rail>
       <BaseFold name="board-config-workflow" :title="t('board.config.workflow')" icon="i-lucide-workflow">

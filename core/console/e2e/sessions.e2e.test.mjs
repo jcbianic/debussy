@@ -1246,6 +1246,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
 // ---- the Card brick
 
 const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title });
+const fileMode = () => page.locator("[data-test=board-mode] button", { hasText: "Fichier" }).click();   // the configuration opens on its view; its editor is in the file mode
 const crumbs = () => page.locator("nav[aria-label=\"Fil d'Ariane\"]");
 
 test("every card is explored from a tab of Observabilité, none at first", EACH, async () => {
@@ -1540,6 +1541,7 @@ test("the boards are a page of the instance: it lists them, says which files are
 test("a board's row opens its configuration; its entry in the sidebar opens its cards, with the board's rail", EACH, async () => {
   await page.locator("[data-test=board-row] td", { hasText: "Brouillon" }).click();
   await page.waitForURL(`**/instance/boards/${SELF}`);
+  await fileMode();
   await page.locator("[data-test=board-editor]").waitFor();
   await page.locator(`#rail nav a[data-test=nav-board-${SELF}]`, { hasText: "Auto-amélioration" }).click();
   await page.waitForURL(new RegExp(`/boards/${SELF}$`));
@@ -1563,7 +1565,7 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
 });
 
 test("a board's configuration draws its workflow above its definition: a state says what it takes, a draft redraws it", EACH, async () => {
-  await page.goto(`${BASE}/instance/boards/${SELF}`);
+  await page.goto(`${BASE}/instance/boards/${SELF}?vue=fichier`);
   await hydrated();
   await page.locator("[data-test=board-flow-state-draft]").waitFor();
   await page.locator("[data-test=board-flow-state-on-hold]").waitFor();
@@ -1587,6 +1589,23 @@ test("a board's configuration draws its workflow above its definition: a state s
   await expected(422, "/api/boards/check");
   await page.locator("[data-test=board-flow-state-done]").waitFor();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-2-draft-that-does-not-read.png") });
+  await page.goto(`${BASE}/instance/boards`);
+});
+
+test("a draft edited in the file mode shows on the view as a banner: the view keeps the active definition, and going back to the file clears it", EACH, async () => {
+  await page.goto(`${BASE}/instance/boards/${SELF}`);
+  await hydrated();
+  await page.locator("[data-test=board-health]").waitFor();   // the view opens first, under its banner
+  assert.equal(await page.locator("[data-test=board-editor]").count(), 0);
+  assert.equal(await page.locator("[data-test=board-health-draft]").count(), 0);
+  await fileMode();
+  await page.waitForURL(/\?vue=fichier$/);
+  await page.fill("[data-test=board-editor]", `${await page.inputValue("[data-test=board-editor]")}\n# un brouillon\n`);
+  await page.locator("[data-test=board-mode] button", { hasText: "Vue" }).click();
+  await page.waitForURL(/\/instance\/boards\/[^?]+$/);
+  assert.match(await page.locator("[data-test=board-health-draft]").innerText(), /Brouillon non enregistré : la vue montre la définition active/);
+  await page.click("[data-test=board-health-reset]");
+  await page.locator("[data-test=board-health-draft]").waitFor({ state: "detached" });
   await page.goto(`${BASE}/instance/boards`);
 });
 
@@ -1621,6 +1640,7 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
   await page.locator("[data-test=board-row] a", { hasText: "Le flux" }).click();   // its link says its name
   await page.waitForURL(`**/instance/boards/${fluxId}`);
+  await fileMode();
   await page.locator("[data-test=board-editor]").waitFor();
   await crumbs().locator("[aria-current=page]", { hasText: "Le flux" }).waitFor();   // reached by its id, its crumb says its name
   assert.match(await crumbs().innerText(), /Instance\s+Boards\s+Le flux/);
@@ -1719,6 +1739,7 @@ test("the definition is edited on its configuration: a mistake is refused with i
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
   await page.waitForURL(`**/instance/boards/${fluxId}`);
+  await fileMode();
   const editor = page.locator("[data-test=board-editor]");
   assert.match(await editor.inputValue(), /name = "Le flux"/);
   // A draft that does not read is refused twice: by the check that draws it (once the typing pauses), then by the save.
@@ -1763,6 +1784,7 @@ test("the board's steward, born with the board, is told in its panel opened from
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
   await page.waitForURL(`**/instance/boards/${fluxId}`);   // the cards' rail leads to the steward too: wait for the configuration's
+  await fileMode();
   await page.locator("[data-test=board-editor]").waitFor();
   await page.locator("[data-test=board-conversation]").first().click();   // the conversation that wrote its file, its one (shown by its label, card 87b)
   const panel = page.locator("[role=dialog]:not([data-test=rail-peek])");

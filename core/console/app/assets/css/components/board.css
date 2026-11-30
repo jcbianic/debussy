@@ -226,6 +226,19 @@
 .board-routine__actions button { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .board-routine__actions button:disabled { opacity: .5; cursor: default; }
 
+/* The configuration page's banner (the file's health, the draft) and its two modes */
+.board-health { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); }
+.board-health[data-tone="warn"] { border-color: var(--sk-warn); }
+.board-health[data-tone="bad"] { border-color: var(--sk-bad); }
+.board-health[data-tone="warn"] > .icon-m { color: var(--sk-warn); }
+.board-health[data-tone="bad"] > .icon-m { color: var(--sk-bad); }
+.board-health__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.board-health__body p, .board-health__body ul, .board-health__body pre { margin: 0; }
+.board-health__body pre { overflow-x: auto; }
+.board-health__former { padding-left: 18px; }
+.board-health__since { color: var(--sk-ink2); }
+.board-health__draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 /* A board's workflow, drawn beside its definition */
 .board-configure { display: flex; flex-direction: column; gap: 20px; }
 .board-flow { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; min-width: 0; }
