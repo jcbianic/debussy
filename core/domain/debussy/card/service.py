@@ -1144,7 +1144,7 @@ class Cards:
             for repo, _, _ in clones
             if (url := tied.get(repo))
         }
-        lent: dict[str, tuple[str, str]] = {}  # what the parent card declared, read in her journal: GitHub is not asked (ADR 0105)
+        lent: dict[str, tuple[str, str]] = {}  # what the parent card declared, read in her journal: GitHub is not asked (ADR 0109)
         if c.parent:
             with self._lock:  # `_branch` runs with the lock released
                 lent = j.declared(self._journals.of(d.owner(c.parent)))
@@ -3026,7 +3026,7 @@ class Cards:
         )
 
     def _kin(self, c: CardEntry, sessions: Iterable[str]) -> builtins.set[str]:
-        """Those of `sessions` that belong to the parent card of `c` or to one of its sub-cards: what a message to them is no signal of (ADR 0105)."""
+        """Those of `sessions` that belong to the parent card of `c` or to one of its sub-cards: what a message to them is no signal of (ADR 0109)."""
         kin = set()
         for s in sessions:
             try:

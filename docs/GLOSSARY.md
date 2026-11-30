@@ -551,13 +551,13 @@ Who worked on a card, with whom, and what they said to each other: its parties (
 _Avoid_: Graph, network
 
 **Own card**:
-The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0105). French: *carte propre*.
+The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0109). French: *carte propre*.
 _Avoid_: Permission, scope, sandbox
 
 **Parent card**:
 A card **split** into 2 to 20 **sub-cards** on its board, in one act: the sub-cards name it, and its board says what it does once they
 have ended (ADR 0069). It may declare a branch its sub-cards take as their default base, and it and its sub-cards may `tell` each other,
-never sisters (ADR 0105). French: *carte mère*, *sous-carte*, *découpage*.
+never sisters (ADR 0109). French: *carte mère*, *sous-carte*, *découpage*.
 _Avoid_: Epic, family, child, subtask
 
 **Recap**:

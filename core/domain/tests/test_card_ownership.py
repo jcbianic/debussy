@@ -491,7 +491,7 @@ def test_nobody_but_a_director_changes_the_title_a_named_director_gave(two):
     assert two.cards.get(c).card.title == "Le titre d'alice"
 
 
-# A split: the parent card and its sub-cards write to each other by `tell`, and by nothing else (ADR 0105).
+# A split: the parent card and its sub-cards write to each other by `tell`, and by nothing else (ADR 0109).
 
 
 @pytest.fixture
