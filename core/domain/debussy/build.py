@@ -448,12 +448,27 @@ def init_ledger(settings: Settings | None = None) -> LedgerState:
     return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
 
 
+def _installs(venv: Path, code: Path) -> bool:
+    """Whether `code` is of the Debussy `venv` installs: a file inside it, or one of the checkout it installs by its path (`debussy
+    instance init --dev`: a `.pth` of its packages names a folder above `code`). That checkout is the instance's pin, as a tag is."""
+    if venv.resolve() in code.parents:
+        return True
+    for pointer in venv.glob("lib/python*/site-packages/*.pth"):
+        try:
+            named = [Path(line.strip()) for line in pointer.read_text(errors="replace").splitlines() if line.strip()]
+        except OSError:
+            continue
+        if any(folder in code.parents for folder in named):
+            return True
+    return False
+
+
 def its_own_debussy(s: Settings, code: Path) -> None:
     """Refused (LEDGER_NOT_ITS_DEBUSSY) when the instance installs its own Debussy (a `.venv` in its folder, where its version is
-    pinned) and `code`, a file of the Debussy that runs, is not inside it: the schema of an instance's ledger moves with the version it
-    pins, never with a branch's code. Without an instance, or one that installs none, any Debussy migrates its ledger."""
+    pinned) and `code`, a file of the Debussy that runs, is not the one it installs: the schema of an instance's ledger moves with the
+    version it pins, never with a branch's code. Without an instance, or one that installs none, any Debussy migrates its ledger."""
     own = s.instance.folder / ".venv" if s.instance else None
-    if own is None or not own.is_dir() or own.resolve() in code.resolve().parents:
+    if own is None or not own.is_dir() or _installs(own, code.resolve()):
         return
     raise refused(
         "LEDGER_NOT_ITS_DEBUSSY",

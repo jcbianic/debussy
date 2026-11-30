@@ -234,6 +234,12 @@ def test_an_instance_that_installs_its_debussy_has_its_ledger_migrated_by_that_o
     build.its_own_debussy(s, folder / ".venv/lib/python3.12/site-packages/debussy/build.py")  # its own Debussy may
     with pytest.raises(DomainError):
         build.its_own_debussy(s, tmp_path / "checkout/core/domain/debussy/build.py")
+    packages = folder / ".venv/lib/python3.12/site-packages"  # `init --dev`: the instance installs a checkout by its path
+    packages.mkdir(parents=True)
+    (packages / "_editable_impl_debussy.pth").write_text(str((tmp_path / "checkout/core/domain").resolve()))
+    build.its_own_debussy(s, tmp_path / "checkout/core/domain/debussy/build.py")  # that checkout is its own Debussy: it migrates
+    with pytest.raises(DomainError):
+        build.its_own_debussy(s, tmp_path / "another/core/domain/debussy/build.py")  # another checkout is still not
 
 
 def test_a_ledger_up_to_date_is_opened_by_any_debussy_and_one_without_an_instance_migrated_by_any(tmp_path):
