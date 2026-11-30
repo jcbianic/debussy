@@ -6854,6 +6854,39 @@ test("on a phone, the configuration page draws nothing wider than the screen, in
   }
 });
 
+test("the table of the states reads at 1280, 900 and 375 px: no word broken letter by letter, no sideways scroll of the page", EACH, async () => {
+  const gardien = agentNamed("Gardien");
+  const riche = await boardNamed("Riche", () => RICHE(gardien));
+  try {
+    for (const [width, height] of [[1280, 900], [900, 900], [375, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${BASE}/instance/boards/${riche}`);
+      await hydrated();
+      await page.locator("[data-test=board-state-build]").waitFor();
+      const broken = await page.evaluate(() => {
+        const table = document.querySelector("[data-test=board-settings-states] .board-t");
+        const walker = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+        const out = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const box = node.parentElement;
+          if (box.closest("thead") && getComputedStyle(box.closest("thead")).position === "absolute") continue;   // the phone's labels are said by each cell
+          for (const m of node.textContent.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length);
+            if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) out.push(m[0]);
+          }
+        }
+        return out;
+      });
+      assert.deepEqual(broken, [], `words broken at ${width}px`);
+      const doc = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(doc <= 0, `the page scrolls sideways at ${width}px (${doc})`);
+    }
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+});
+
 test("a post's board shows its banner, its lock and its section Identité, and nothing else: no grid, no mode, no file", EACH, async () => {
   const post = await boardNamed("Un poste", () => '[board]\nmodel = "poste"\nname = "Un poste"\n');
   await page.goto(`${BASE}/instance/boards/${post}`);
