@@ -452,7 +452,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-talk-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .card-talk-field__chip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 2px 4px 2px 10px; border: 1px solid color-mix(in oklab, var(--sk-human) 40%, var(--sk-line)); border-radius: var(--sk-round); background: var(--sk-human-bg); color: var(--sk-human); font-size: 12.5px; }
 .card-talk-field__to { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-talk-asks__badge { position: absolute; right: 16px; bottom: calc(100% + 8px); box-shadow: 0 4px 14px var(--sk-shadow); }
+.card-talk-asks__badge { position: absolute; left: 16px; bottom: calc(100% + 8px); box-shadow: 0 4px 14px var(--sk-shadow); }
 .chat__footer:has(.card-talk-asks__badge) .chat__down { display: none; }   /* one pill at a time: « Récents ↓ » gives way */
 @media (max-width: 900px) {
   .card-talk-ask button, .card-talk-field button, .card-talk-asks__badge { min-height: 44px; min-width: 44px; }

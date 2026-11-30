@@ -6805,7 +6805,7 @@ test("a questionnaire is a bubble in the conversation: an option is chosen there
   await page.goto(`${BASE}/cards/${id}`);
   await hydrated();
   await page.click("[data-test=card-tab-echange]");
-  const bubble = page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]", { hasText: "questions" });
+  const bubble = page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]", { hasText: "Quel tri par défaut ?" });
   await bubble.waitFor();
   assert.equal(await bubble.locator("[data-test=composer]").count(), 0, "no field of its own in the bubble");
   await bubble.locator("[data-test=card-answer-other-tri]").click();   // « Autre… » aims the field at the question
