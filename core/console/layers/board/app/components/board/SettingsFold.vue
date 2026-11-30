@@ -15,7 +15,7 @@ const figure = computed(() => (props.family.figure.value === "—" ? "" : String
 </script>
 
 <template>
-  <section class="board-fold" :data-test="`board-settings-${family.id}`" :data-status="family.status" :data-open="open || undefined" :id="`board-settings-${family.id}`">
+  <section class="board-fold" :data-test="`board-settings-${family.id}`" :data-status="family.status" :data-grammar="family.tables.join(' ')" :data-declared="family.count > 0" :data-open="open || undefined" :id="`board-settings-${family.id}`">
     <h3 class="board-fold__bar">
       <button type="button" class="board-fold__head" :aria-expanded="open" :aria-controls="body" @click="open = !open">
         <UIcon :name="def.icon" class="icon-s board-fold__icon" aria-hidden="true" />

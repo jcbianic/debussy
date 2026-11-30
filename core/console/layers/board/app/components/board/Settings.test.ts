@@ -94,12 +94,13 @@ test("a line is revealed only while the editor shows this file; a click on it sa
 
 test("a tile brings its section to the screen, even folded", async () => {
   const { find, unmount } = await sections(RICH);
-  (find("[data-test=board-settings-watch] .fold__head") as HTMLElement).click();
-  await new Promise((r) => setTimeout(r, 0));
-  assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), null);
+  assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), null);   // folded by default
   (find("[data-test=board-tile-watch]") as HTMLElement).click();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), "true");
+  (find("[data-test=board-settings-watch] .board-fold__head") as HTMLElement).click();   // and the head folds it again
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), null);
   unmount();
 });
 
@@ -148,4 +149,48 @@ test("an unreadable board keeps what the ledger knows, with no link into the fil
   assert.ok(find("[data-test=board-settings-repositories] [data-test=lent-clones]"));
   assert.ok(find("[data-test=board-settings-groups] [data-test=lent-groups]"));
   assert.equal(findAll("[data-test=board-settings-reveal]").length, 0);
+});
+
+test("every section is folded by default, its body still in the page (hidden until found)", async () => {
+  const { findAll } = await sections(RICH);
+  const folds = findAll(".board-fold");
+  assert.equal(folds.length, 15);
+  assert.ok(folds.every((f) => f.getAttribute("data-open") === null && f.querySelector(".board-fold__body")!.getAttribute("hidden") === "until-found"));
+});
+
+test("« Tout déplier » opens every section, and then reads « Tout replier » and folds them", async () => {
+  const { find, findAll } = await sections(RICH);
+  const all = find("[data-test=board-settings-all]") as HTMLButtonElement;
+  assert.match(all.textContent!, /Tout déplier/);
+  all.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(findAll(".board-fold").every((f) => f.getAttribute("data-open") === "true"));
+  assert.match(all.textContent!, /Tout replier/);
+  all.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(findAll(".board-fold").every((f) => f.getAttribute("data-open") === null));
+});
+
+test("a section opened by hand makes the button say « Tout replier »", async () => {
+  const { find } = await sections(RICH);
+  (find("[data-test=board-settings-watch] .board-fold__head") as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.match(find("[data-test=board-settings-all]")!.textContent!, /Tout replier/);
+});
+
+test("the tiles are two grids, each under its intertitle: the file's families in the order of its grammar, then those read across", async () => {
+  const { find, findAll } = await sections(RICH);
+  assert.deepEqual(findAll("[data-test=board-grid-file] a").map((a) => a.getAttribute("data-test")!.replace("board-tile-", "")), ["board", "repositories", "recipes", "states", "columns", "types", "activity", "watch", "split", "targets", "routines", "presets", "test"]);
+  assert.deepEqual(findAll("[data-test=board-grid-elsewhere] a").map((a) => a.getAttribute("data-test")!.replace("board-tile-", "")), ["posts", "groups"]);
+  assert.match(find("[data-test=board-grid-file-title]")!.textContent!, /Le fichier.*dans l'ordre de sa grammaire/);
+  assert.match(find("[data-test=board-grid-elsewhere-title]")!.textContent!, /Ailleurs.*lecture croisée/);
+});
+
+test("an unreadable board draws no workflow and no hint to click a state: the banner says why, the section only keeps what is known", async () => {
+  const d = detail({ problem: "decisions : x", states: [] });
+  const families = boardSettings(d, null, [], []);
+  const { find } = await mount(Settings, { detail: d, families, places: null, linked: false, recruits: [], routines: [] }, { workflow: () => h("p", { "data-test": "lent-workflow" }, "w") });
+  assert.equal(find("[data-test=lent-workflow]"), null);
+  const ok = await mount(Settings, { detail: detail(), families: boardSettings(detail(), RICH, [], []), places: RICH, linked: true, recruits: [], routines: [] }, { workflow: () => h("p", { "data-test": "lent-workflow" }, "w") });
+  assert.ok(ok.find("[data-test=board-settings-states] [data-test=lent-workflow]"));
 });

@@ -10,73 +10,84 @@ const props = defineProps<{ detail: BoardDetail; families: BoardFamily[]; places
 defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
 const label = useLabel();
-// A tile or an entry of the contents opens its section if it was folded, then brings it to the screen.
+// Every section is folded by default; a tile, an entry of the dock or an alert opens its section if it was folded, then brings it to the screen.
 const opened = reactive<Record<string, boolean>>({});
 const goto = async (id: string) => {
   opened[id] = true;
   await nextTick();
   document.querySelector(`[data-test="board-settings-${id}"]`)?.scrollIntoView({ block: "start" });
 };
-// A post's board has the one family, its identity: the page is that section, with no grid nor contents to choose among.
+// A post's board has the one family, its identity: the page is that section, with no grid nor dock to choose among.
 const alone = computed(() => props.families.length === 1);
 const of = (id: BoardFamilyId) => props.families.find((f) => f.id === id)!;
-// A section's head: each fold is written with its literal name (the lint refuses `:name`), the rest is the same for all.
-const head = (id: BoardFamilyId) => {
-  const f = of(id);
-  const d = BOARD_FAMILIES.find((x) => x.id === id)!;
-  return { title: label(d.label), icon: d.icon, count: f.count, open: opened[id] ?? true, "onUpdate:open": (v: boolean) => (opened[id] = v), "data-grammar": f.tables.join(" "), "data-declared": f.count > 0, "data-status": f.status };
-};
+const inFile = computed(() => props.families.filter((f) => BOARD_FAMILIES.find((d) => d.id === f.id)!.tables.length));
+const elsewhere = computed(() => props.families.filter((f) => !BOARD_FAMILIES.find((d) => d.id === f.id)!.tables.length));
+const anyOpen = computed(() => props.families.some((f) => opened[f.id]));
+const toggleAll = () => { const to = !anyOpen.value; for (const f of props.families) opened[f.id] = to; };
+// A section's props: its family, whether it is open (folded by default).
+const fold = (id: BoardFamilyId) => ({ family: of(id), open: opened[id] ?? false, "onUpdate:open": (v: boolean) => (opened[id] = v) });
 defineExpose({ goto });
 </script>
 
 <template>
   <div class="board-settings" data-test="board-settings">
-    <div v-if="!alone" class="board-settings__grid" role="group" :aria-label="t('board.settings.grid.label')" data-test="board-grid">
-      <BoardSettingsTile v-for="f in families" :key="f.id" :family="f" @goto="goto" />
-    </div>
-    <BoardSettingsToc v-if="!alone" :families="families" @goto="goto" />
+    <template v-if="!alone">
+      <p class="board-settings__group" data-test="board-grid-file-title">{{ t("board.settings.grid.file") }} <small>{{ t("board.settings.grid.fileNote") }}</small></p>
+      <div class="board-settings__grid" role="group" :aria-label="t('board.settings.grid.label')" data-test="board-grid-file">
+        <BoardSettingsTile v-for="f in inFile" :key="f.id" :family="f" @goto="goto" />
+      </div>
+      <p class="board-settings__group" data-test="board-grid-elsewhere-title">{{ t("board.settings.grid.elsewhere") }} <small>{{ t("board.settings.grid.elsewhereNote") }}</small></p>
+      <div class="board-settings__grid" role="group" :aria-label="t('board.settings.grid.elsewhereLabel')" data-test="board-grid-elsewhere">
+        <BoardSettingsTile v-for="f in elsewhere" :key="f.id" :family="f" @goto="goto" />
+      </div>
+      <BoardSettingsToc :families="families" @goto="goto" />
+      <div class="board-settings__detail">
+        <h2 data-test="board-settings-detail">{{ t("board.settings.detail") }}</h2>
+        <UButton size="xs" color="neutral" variant="ghost" :label="anyOpen ? t('board.settings.foldAll') : t('board.settings.unfoldAll')" data-test="board-settings-all" @click="toggleAll" />
+      </div>
+    </template>
     <div class="board-settings__sections">
-      <BaseFold name="board-settings-board" v-bind="head('board')"><BoardSettingsIdentity :board="detail.board" :places="places" :linked="linked" :team="recruits.length" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
+      <BoardSettingsFold v-bind="fold('board')"><BoardSettingsIdentity :board="detail.board" :places="places" :linked="linked" :team="recruits.length" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
       <template v-if="!alone">
-      <BaseFold name="board-settings-repositories" v-bind="head('repositories')">
+      <BoardSettingsFold v-bind="fold('repositories')">
         <BoardSettingsRepositories :repositories="detail.board.repositories" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <slot name="clones" />
-      </BaseFold>
-      <BaseFold name="board-settings-recipes" v-bind="head('recipes')">
+      </BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('recipes')">
         <BoardSettingsRecipes v-if="detail.board.recipes.length" :recipes="detail.board.recipes" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('recipes')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
-      </BaseFold>
-      <BaseFold name="board-settings-states" v-bind="head('states')">
-        <slot name="workflow" />
+      </BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('states')">
+        <slot v-if="!detail.board.problem" name="workflow" />
         <BoardSettingsStates v-if="of('states').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('states')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
-      </BaseFold>
-      <BaseFold name="board-settings-columns" v-bind="head('columns')">
+      </BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('columns')">
         <BoardSettingsColumns v-if="of('columns').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('columns')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
-      </BaseFold>
-      <BaseFold name="board-settings-types" v-bind="head('types')"><BoardSettingsSection :family="of('types')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-activity" v-bind="head('activity')">
+      </BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('types')"><BoardSettingsSection :family="of('types')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('activity')">
         <BoardSettingsActivity v-if="of('activity').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('activity')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
-      </BaseFold>
-      <BaseFold name="board-settings-watch" v-bind="head('watch')">
+      </BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('watch')">
         <BoardSettingsWatch v-if="of('watch').count && detail.board.watch" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('watch')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
-      </BaseFold>
-      <BaseFold name="board-settings-split" v-bind="head('split')"><BoardSettingsSection :family="of('split')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-targets" v-bind="head('targets')"><BoardSettingsSection :family="of('targets')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-routines" v-bind="head('routines')">
+      </BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('split')"><BoardSettingsSection :family="of('split')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('targets')"><BoardSettingsSection :family="of('targets')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('routines')">
         <BoardSettingsRoutines v-if="of('routines').count" :board="detail.board" :routines="routines" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <BoardSettingsSection v-else :family="of('routines')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
-      </BaseFold>
-      <BaseFold name="board-settings-presets" v-bind="head('presets')"><BoardSettingsPace :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-test" v-bind="head('test')"><BoardSettingsSection :family="of('test')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
-      <BaseFold name="board-settings-posts" v-bind="head('posts')"><BoardSettingsPosts :board="detail.board" :recruits="recruits" /></BaseFold>
-      <BaseFold name="board-settings-groups" v-bind="head('groups')">
+      </BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('presets')"><BoardSettingsPace :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('test')"><BoardSettingsSection :family="of('test')" :linked="linked" @reveal="(line) => $emit('reveal', line)" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('posts')"><BoardSettingsPosts :board="detail.board" :recruits="recruits" /></BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('groups')">
         <slot name="groups" />
         <BoardSettingsSection :family="of('groups')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
-      </BaseFold>
+      </BoardSettingsFold>
       </template>
     </div>
   </div>

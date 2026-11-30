@@ -1013,7 +1013,12 @@
         "label": "Sommaire des réglages"
       },
       "grid": {
-        "label": "Les familles de réglages"
+        "label": "Les familles de réglages",
+        "file": "Le fichier",
+        "fileNote": "dans l'ordre de sa grammaire",
+        "elsewhere": "Ailleurs",
+        "elsewhereNote": "lecture croisée · cette machine",
+        "elsewhereLabel": "Ce que le board lit ailleurs que dans son fichier"
       },
       "undeclared": "non déclaré",
       "line": "ligne {line}",
@@ -1170,7 +1175,10 @@
         "routine": "Une routine est retenue",
         "migration": "Le fichier dit encore [board] repository",
         "former": "Forme ancienne : {place}"
-      }
+      },
+      "detail": "Le détail",
+      "foldAll": "Tout replier",
+      "unfoldAll": "Tout déplier"
     }
   }
 }

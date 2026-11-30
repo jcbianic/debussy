@@ -1013,7 +1013,12 @@
         "label": "Settings contents"
       },
       "grid": {
-        "label": "The families of settings"
+        "label": "The families of settings",
+        "file": "The file",
+        "fileNote": "in the order of its grammar",
+        "elsewhere": "Elsewhere",
+        "elsewhereNote": "read across · this machine",
+        "elsewhereLabel": "What the board reads elsewhere than in its file"
       },
       "undeclared": "not declared",
       "line": "line {line}",
@@ -1170,7 +1175,10 @@
         "routine": "A routine is held back",
         "migration": "The file still says [board] repository",
         "former": "Former form: {place}"
-      }
+      },
+      "detail": "The detail",
+      "foldAll": "Fold all",
+      "unfoldAll": "Unfold all"
     }
   }
 }
