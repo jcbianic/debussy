@@ -190,6 +190,15 @@ class TestStepView(View):
         return cls(id=s.id, argv=list(s.argv), cwd=s.cwd, heavy=s.heavy, report=s.report)
 
 
+class TargetView(View):
+    """One of a board's targets (`[targets]`, ADR 0078): the `measure` (`cost`, in dollars; `lead`, in seconds; `stay`, in seconds) it sets, `on`
+    the card type (cost, lead) or the state (stay) it is set on, and its `value`. Indicative: nothing is refused for it."""
+
+    measure: Literal["cost", "lead", "stay"]
+    on: str
+    value: float
+
+
 class ServerRunView(View):
     """The command a type's artifact of the form `server` launches without a recipe (ADR 0097, the former form), as the file writes it: `argv`, run without a shell in
     `cwd` of the work folder of `repository` (empty: the default one)."""
@@ -363,6 +372,9 @@ class BoardView(View):
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
     recipes: list[RecipeView] = []  # the commands it names, each with the types that cite it, in its file's order (ADR 0099)
     watch: WatchView | None = None  # its task stewards (ADR 0046); None: it has none
+    tests: list[TestStepView] = []  # the steps `debussy test` runs for its cards, in its file's order (`[[test]]`, ADR 0052)
+    targets: list[TargetView] = []  # its indicative figures: cost and lead by type, stay by state, in that order (`[targets]`, ADR 0078)
+    split_parent: str = ""  # the type a split gives its card (`[split] parent`, ADR 0069); empty: it keeps its own
     repositories: list[
         RepositoryView
     ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
@@ -478,6 +490,9 @@ class BoardView(View):
             preset=last.id if last else "",
             modified=last is not None and not last.holds(capacity, state_capacity or {}, state_pause or {}),
             watch=WatchView.of(x.watch) if x.watch else None,
+            tests=[TestStepView.of(s) for s in x.tests],
+            targets=[TargetView(measure=m, on=on, value=v) for m, pairs in (("cost", x.targets.cost), ("lead", x.targets.lead), ("stay", x.targets.stay)) for on, v in pairs],
+            split_parent=x.cards.parent,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,
             former=list(x.former),

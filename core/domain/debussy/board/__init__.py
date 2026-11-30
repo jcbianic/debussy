@@ -161,6 +161,7 @@ from debussy.board.views import (
     SetQueueShare,
     Synced,
     Talks,
+    TargetView,
     TestStepView,
     WorkflowText,
 )
@@ -300,6 +301,7 @@ __all__ = [
     "SetQueueShare",
     "Synced",
     "Talks",
+    "TargetView",
     "TestStepView",
     "WorkflowText",
     "read_post",
