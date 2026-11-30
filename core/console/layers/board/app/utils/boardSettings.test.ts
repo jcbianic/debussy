@@ -33,7 +33,7 @@ test("a draft waiting for a save warns, the view still showing the active defini
 });
 
 test("a migration or a former form warns and is carried to the banner", () => {
-  const former = [{ place: "types[0].orchestrator", now: "handler" }];
+  const former = [{ place: "types[0].legacy", now: "handler" }];
   const h = health(file("same"), { migration: "[[repositories]]", former });
   assert.equal(h.tone, "warn");
   assert.equal(h.migration, "[[repositories]]");

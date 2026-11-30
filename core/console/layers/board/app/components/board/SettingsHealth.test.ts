@@ -35,11 +35,11 @@ test("a draft not saved says the view shows the active definition, and offers to
 });
 
 test("a migration and the former forms are listed, each with what replaces it", async () => {
-  const { find } = await mount(SettingsHealth, props({ health: health({ tone: "warn", migration: "[[repositories]]\nid = \"app\"", former: [{ place: "types[0].orchestrator", now: "handler" }, { place: "types[1].master", now: "" }] }) }));
+  const { find } = await mount(SettingsHealth, props({ health: health({ tone: "warn", migration: "[[repositories]]\nid = \"app\"", former: [{ place: "types[0].legacy", now: "handler" }, { place: "types[1].old", now: "" }] }) }));
   assert.match(find("[data-test=board-health-migration]")!.textContent!, /\[\[repositories\]\]/);
   const former = find("[data-test=board-health-former]")!.textContent!;
-  assert.match(former, /types\[0\]\.orchestrator.*handler/);
-  assert.match(former, /types\[1\]\.master/);
+  assert.match(former, /types\[0\]\.legacy.*handler/);
+  assert.match(former, /types\[1\]\.old/);
 });
 
 test("an active definition that no longer reads is not said to read; the board's own notice says why", async () => {
