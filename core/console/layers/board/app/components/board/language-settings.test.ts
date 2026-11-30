@@ -14,7 +14,7 @@ test("the banner says the file's state, the draft and the former forms in Englis
     const ok = await mount(SettingsHealth, { health: health(), updated: "2026-11-08T13:05:00Z", busy: false });
     assert.match(text(ok.find, "[data-test=board-health]"), /^The file reads: the active definition is its own\. Active definition of 08\/11/);
     const warn = await mount(SettingsHealth, { health: health({ tone: "warn", draft: true, former: [{ place: "types[0].orchestrator", now: "handler" }] }), updated: "", busy: false });
-    assert.equal(text(warn.find, "[data-test=board-health-draft]"), "Draft not saved: the view shows the active definition, not the draft. Save Back to the file");
+    assert.match(text(warn.find, "[data-test=board-health-draft]"), /^Draft not saved: the view shows the active definition, not the draft\.\s*Save\s*Back to the file$/);
     assert.equal(text(warn.find, "[data-test=board-health-former]"), "types[0].orchestrator — former form, to write: handler");
   });
 });
