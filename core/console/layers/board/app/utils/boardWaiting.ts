@@ -39,7 +39,7 @@ const BOARD_WAIT_REASONS = {
   start: { label: tk("board.line.reasons.start") },
   state: { label: tk("board.line.reasons.state") },
   paused: { label: tk("board.line.reasons.paused") },
-  gate: { label: tk("board.line.reasons.gate") },
+  barrier: { label: tk("board.line.reasons.barrier") },
 } satisfies Record<BoardWaiting["reason"], { label: MessageKey; icon?: string; yours?: true }>;
 
 export type BoardWaitingGroup = { reason: BoardWaiting["reason"]; label: string; icon?: string; cards: BoardWaiting[] };

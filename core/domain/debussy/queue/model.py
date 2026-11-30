@@ -243,10 +243,10 @@ class Refused:
     why: str
 
 
-type Verdict = Go | Held | Refused
+type Admission = Go | Held | Refused
 
 
-def admit(f: Facts) -> Verdict:
+def admit(f: Facts) -> Admission:
     """The first barrier that objects wins: the pause refuses; the Director's pause of the line holds; a full queue holds; a group at its share holds (and only its own jobs: the
     ones behind may pass); a machine as loaded as the line holds at holds; a machine at
     `warn` (the line holding at `bad`) lets one job start per pass, its reading being no fresher than the Host's last sample."""
