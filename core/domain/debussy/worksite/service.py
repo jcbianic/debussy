@@ -31,7 +31,7 @@ import signal
 import socket
 import subprocess
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -114,10 +114,10 @@ class Worksites:
         """What git says now of the tree at `root` (its commit, whether it is dirty, its base, what it changed); None when it says nothing."""
         return git.tree(root)
 
-    def clone(self, root: Path) -> Topology:
-        """The shape of the clone at `root` (its trunk and its branches), read by the module Git from its refs with no fetch; never None,
-        git that does not answer is `answered=False`."""
-        return git.clone_tree(root)
+    def clone(self, root: Path, drawn: Callable[[Topology], Collection[str]] = lambda _: ()) -> Topology:
+        """The shape of the clone at `root` (its trunk and its branches), read by the module Git with no fetch and no lock; the worktrees of
+        the branches `drawn` names (and the root's) say their state; never None, git that does not answer is `answered=False`."""
+        return git.clone_tree(root, drawn)
 
     def drift(self, root: Path, commit: str) -> Drifted | None:
         """How far the work folder at `root` is from `commit`, the one deposited, read by the module Git (a light read) and said by its

@@ -7,17 +7,19 @@ tree included, renames followed) and the lines of every tracked file. Text is re
     unpushed(root)  whether the repository holds work no remote has: a local branch's commit, a stash, a linked worktree with work
     tree(root)   the tree whose root is `root`; None when git says nothing there (no repository, no commit, git that cannot run or
                  does not answer). Raises nothing.
-    clone_tree(root)   the shape of the clone at `root` (`Topology`): its trunk and its branches, from two reads and no fetch; never None,
-                 git that does not answer is `answered=False`."""
+    clone_tree(root, drawn)   the shape of the clone at `root` (`Topology`): its trunk and its branches, the state of the root's worktree and
+                 of the `drawn` branches' ones: 3 + D reads (D ≤ the drawn plus the root), no fetch and no lock; never None, git that
+                 does not answer is `answered=False`."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable, Collection
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from debussy.git._process import Done, git
 from debussy.git.branch import fetched
-from debussy.git.topology import FORMAT, SEP, Topology, read
+from debussy.git.topology import FORMAT, SEP, Topology, WorktreeState, read, status, worktrees
 
 CLONE_TIMEOUT = 5.0  # a read of a clone's refs that takes longer is not answering
 BINARY_SNIFF = 8000  # a file with a NUL byte in its first bytes is binary, as git reads it
@@ -84,10 +86,51 @@ def drift(root: Path, commit: str) -> Drift | None:
     return Drift(head.out.strip(), ahead, len([x for x in status.out.splitlines() if x.strip()]))
 
 
-def clone_tree(root: Path) -> Topology:
+def clone_tree(root: Path, drawn: Callable[[Topology], Collection[str]] = lambda _: ()) -> Topology:
     """The shape of the clone whose root is `root`: one `for-each-ref` over its local branches and `refs/remotes/origin/HEAD` (each branch's
-    ↑ and ↓ against the trunk counted by git), then its last fetch. Without `origin/HEAD` the trunk is the branch checked out at the root,
-    asked once more. Nothing is fetched and nothing raises: git that does not answer, or is older than 2.41, is `answered=False`."""
+    ↑ and ↓ against the trunk counted by git), its last fetch and its worktrees. Without `origin/HEAD` the trunk is the branch checked out
+    at the root, asked once more. `drawn` names, given the refs' shape, the branches whose worktree is read (one `status` each, and the root's): the
+    cost is bounded by that choice, never by the clone's worktrees. Nothing is fetched or locked and nothing raises: git that does not
+    answer, or is older than 2.41, is `answered=False`; a worktree it does not answer in is `answered=False` too."""
+    shape = _refs(root)
+    if not shape.answered:
+        return shape
+    listed = git("--no-optional-locks", "worktree", "list", "--porcelain", folder=root, timeout=CLONE_TIMEOUT)
+    detached, gone = worktrees(listed.out) if listed.ok else ((), frozenset[str]())
+    chosen = set(drawn(shape))
+    branches = tuple(
+        replace(b, state=_state(Path(b.worktree), str(Path(b.worktree)) in gone)) if b.name in chosen and b.worktree else b
+        for b in shape.branches
+    )
+    return replace(shape, branches=branches, detached=detached, root=_state(root, False))
+
+
+def _state(folder: Path, gone: bool) -> WorktreeState:
+    """One worktree read: its `status` (never taking the index's lock), and the operation under way, read from its administrative folder."""
+    if gone or not folder.is_dir():
+        return WorktreeState(str(folder), missing=True)
+    read_ = git("--no-optional-locks", "status", "--porcelain=v2", "--branch", folder=folder, timeout=CLONE_TIMEOUT)
+    if not read_.ok:
+        return WorktreeState(str(folder), answered=False)
+    modified, conflict = status(read_.out)
+    return WorktreeState(str(folder), modified=modified, conflict=conflict, operation=_operation(folder))
+
+
+def _operation(folder: Path) -> str:
+    """`rebase` or `merge` when one is under way in the worktree at `folder`: the marks git leaves in its administrative folder, which
+    its `.git` file (a linked worktree) or folder names. Starts no process."""
+    mark = folder / ".git"
+    try:
+        admin = mark.parent / mark.read_text().removeprefix("gitdir:").strip() if mark.is_file() else mark
+    except OSError:
+        return ""
+    if (admin / "rebase-merge").exists() or (admin / "rebase-apply").exists():
+        return "rebase"
+    return "merge" if (admin / "MERGE_HEAD").exists() else ""
+
+
+def _refs(root: Path) -> Topology:
+    """The refs read: the branches and the trunk, with no worktree read yet."""
 
     def refs(base: str) -> Done:
         return git(
@@ -98,7 +141,7 @@ def clone_tree(root: Path) -> Topology:
     default = refs("refs/remotes/origin/HEAD")
     if default.ok:
         return read(default.out, fetched(root))
-    here = git("symbolic-ref", "--quiet", "--short", "HEAD", folder=root, timeout=CLONE_TIMEOUT)
+    here = git("--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD", folder=root, timeout=CLONE_TIMEOUT)
     current = here.out.strip() if here.ok else ""
     own = refs(f"refs/heads/{current}") if current else None
     return read(own.out, fetched(root), trunk=current, trunk_from="head") if own is not None and own.ok else Topology()

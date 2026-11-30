@@ -1834,7 +1834,7 @@ class Cards:
             return cl.unread(board, rules.name, "absent", "", ids, "", at)
         if not chosen.present:
             return cl.unread(board, rules.name, "missing", chosen.id, ids, chosen.path, at)
-        shape = self._worksite.clone(Path(chosen.path))
+        shape = self._worksite.clone(Path(chosen.path), cl.drawn)
         if not shape.answered:
             return cl.unread(board, rules.name, "mute", chosen.id, ids, chosen.path, at)
         return cl.read(board, rules.name, chosen.id, ids, chosen.path, shape, at)

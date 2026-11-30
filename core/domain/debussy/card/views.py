@@ -1931,6 +1931,25 @@ class CardInstruments(View):
     servers_of_board: bool = False  # a steward's servers: the status of its latest `init` read, said of the board
 
 
+class CloneWorktree(View):
+    """What is read of one worktree of a clone: `answered` False when git did not answer in it, `missing` when its folder is gone,
+    `modified` the files changed (untracked ones too), `conflict` a file in conflict, `operation` a `rebase` or a `merge` under way."""
+
+    path: str
+    answered: bool = True
+    missing: bool = False
+    modified: int = 0
+    conflict: bool = False
+    operation: Literal["", "rebase", "merge"] = ""
+
+
+class CloneDetached(View):
+    """A worktree of a clone whose HEAD is on no branch: its path and its commit. It is listed, never drawn."""
+
+    path: str
+    commit: str
+
+
 class CloneBranch(View):
     """A branch of a clone (`CloneTree`): its `side` (`work`: it has a worktree; `rest`: it has none), whether it is the one checked out at
     the clone's root, its commits ahead of (`ahead`) and behind (`behind`) the trunk, the remote branch it follows (`upstream`, empty for
@@ -1948,6 +1967,7 @@ class CloneBranch(View):
     gone: bool = False
     unpushed: int = 0
     worktree: str = ""
+    state: CloneWorktree | None = None  # what is read of that worktree; None when it has none or the branch is not drawn
 
 
 class CloneTree(View):
@@ -1971,3 +1991,5 @@ class CloneTree(View):
     others: list[CloneBranch] = []
     at_work: int = 0
     at_rest: int = 0
+    root: CloneWorktree | None = None  # the clone's root, read
+    detached: list[CloneDetached] = []  # the worktrees on no branch

@@ -143,6 +143,7 @@ from debussy.card import (
     Change,
     CloneBranch,
     CloneTree,
+    CloneWorktree,
     Comment,
     Commented,
     Comments,
@@ -706,6 +707,19 @@ def upstream_word(b: CloneBranch) -> str:
     return "upstream gone" if b.gone else f"{b.unpushed} to push" if b.unpushed else b.upstream or "no upstream"
 
 
+def worktree_glyph(w: CloneWorktree | None) -> str:
+    """● and the files modified, ✓ clean, ⚠ a conflict or an operation under way, ⊘ the folder is gone, ? git did not answer there."""
+    if w is None:
+        return ""
+    if w.missing:
+        return "⊘"
+    if not w.answered:
+        return "?"
+    if w.conflict or w.operation:
+        return f"⚠ {w.operation or 'conflict'}"
+    return f"● {w.modified}" if w.modified else "✓"
+
+
 def clone_lines(t: CloneTree) -> list[str]:
     if t.state == "absent":
         return [f"board {t.board}: no repository"]
@@ -719,14 +733,18 @@ def clone_lines(t: CloneTree) -> list[str]:
         f"clone  {where}",
         f"trunk  {t.trunk}  {t.head}  {fetched}" + ("  (the branch of the root: no default branch)" if t.trunk_from == "head" else ""),
     ]
+    if t.root is not None:
+        lines.append(f"root   {worktree_glyph(t.root)}  {t.root.path}")
     for side, word, count in (("work", "at work", t.at_work), ("rest", "at rest", t.at_rest)):
         lines.append(f"{word}  {count}")
         for b in (x for x in t.branches if x.side == side):
             lines.append(
                 f"  {'*' if b.current else ' '} {b.name}  ↑{b.ahead} ↓{b.behind}  {upstream_word(b)}  {b.commit} {b.committed_at}  {b.subject}"
+                + (f"  {worktree_glyph(b.state)}" if b.state is not None else "")
             )
         if n := sum(x.side == side for x in t.others):
             lines.append(f"  + {n} others")
+    lines += [f"detached  ⌀ {d.commit}  {d.path}" for d in t.detached]
     return lines
 
 

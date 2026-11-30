@@ -33,9 +33,11 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                               its work is looked for
     unpushed(root)                            whether the repository holds work no remote has beyond its HEAD: a commit of a local branch on no
                                               remote, a stash, a linked worktree (nested too) modified or on no remote; False when git says nothing
-    clone_tree(root)                          the shape of a clone (`Topology`: its trunk, its head and its local branches newest first, each a
+    clone_tree(root, drawn)                   the shape of a clone (`Topology`: its trunk, its head and its local branches newest first, each a
                                               `Branched` with its commits ahead of and behind the trunk, its upstream and its worktree's path),
-                                              read from its refs with no fetch; never None, git that does not answer is `answered=False`
+                                              read with no fetch and no lock; the root's worktree and those of the branches `drawn` names say
+                                              their state (`WorktreeState`), the detached HEADs are listed (`Detached`): 3 + D reads, D the
+                                              worktrees read; never None, git that does not answer is `answered=False`
     drift(root, commit)                       how far a worktree is from the commit deposited (`Drift`: its HEAD, the commits ahead of it, None
                                               when it is no ancestor, and the lines modified): a light read, no line counted; None when `root`
                                               is no worktree's root
@@ -55,7 +57,7 @@ from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
 from debussy.git.repository import blob, changes, clone, committed, export, fetch, head, refresh, revision, root, tags, update
-from debussy.git.topology import Branched, Topology
+from debussy.git.topology import Branched, Detached, Topology, WorktreeState
 from debussy.git.tree import Drift, Tree, clone_tree, drift, is_repository, tree, unpushed
 
 __all__ = [
@@ -63,6 +65,7 @@ __all__ = [
     "READS",
     "BranchChanges",
     "Branched",
+    "Detached",
     "Drift",
     "FilePatch",
     "Gh",
@@ -72,6 +75,7 @@ __all__ = [
     "Ref",
     "Topology",
     "Tree",
+    "WorktreeState",
     "blob",
     "branch_changes",
     "changes",

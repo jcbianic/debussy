@@ -3,8 +3,12 @@ its commits ahead of and behind the trunk, its upstream and its worktree. Which 
 
     FIELDS, RECORD_SEPARATOR     the `--format` of the one `for-each-ref` that reads a clone, and what separates its fields
     Branched                     a local branch: its last commit, ↑ and ↓ against the trunk, its upstream, its worktree's path
-    Topology                     what a clone's refs say: the trunk, its head, the branches newest first
+    Topology                     what a clone's refs say: the trunk, its head, the branches newest first, the worktrees' states
+    WorktreeState                what `status` says of one worktree: gone, modified files, a conflict, a rebase or a merge under way
+    Detached                     a worktree whose HEAD is no branch: its path and its commit (listed, never drawn)
     read(out, root, fetched_at)  `for-each-ref`'s output understood: the trunk is `refs/remotes/origin/HEAD`'s target, else `head`
+    worktrees(out)               `worktree list --porcelain` understood: the detached HEADs and the paths whose folder is gone
+    status(out)                  `status --porcelain=v2` understood: the files modified and whether one is in conflict
 """
 
 from __future__ import annotations
@@ -31,6 +35,27 @@ _HEADS, _ORIGIN_HEAD = "refs/heads/", "refs/remotes/origin/HEAD"
 
 
 @dataclass(frozen=True)
+class WorktreeState:
+    """What git says of one worktree. `answered` False: git did not answer in time (nothing else is known); `missing`: its folder is gone;
+    `modified`: the files changed, untracked ones included; `conflict`: a file is in conflict; `operation`: `rebase`, `merge` or empty."""
+
+    path: str
+    answered: bool = True
+    missing: bool = False
+    modified: int = 0
+    conflict: bool = False
+    operation: str = ""
+
+
+@dataclass(frozen=True)
+class Detached:
+    """A worktree whose HEAD is on no branch: where it is and its commit (short id)."""
+
+    path: str
+    commit: str
+
+
+@dataclass(frozen=True)
 class Branched:
     """A local branch. `ahead` and `behind`: its commits the trunk does not have, and the trunk's it does not. `upstream`: the remote
     branch it follows, empty for none; `gone`: that branch was deleted; `unpushed`: its commits that upstream does not have."""
@@ -45,6 +70,7 @@ class Branched:
     gone: bool = False
     unpushed: int = 0
     worktree: str = ""  # where it is checked out, empty for nowhere
+    state: WorktreeState | None = None  # what is read of that worktree; None when the branch is not drawn or has none
 
 
 @dataclass(frozen=True)
@@ -59,6 +85,8 @@ class Topology:
     fetched_at: str = ""  # a stamp; empty when the clone was never fetched
     current: str = ""  # the branch checked out at the clone's root; empty for none (detached) or when unknown
     branches: tuple[Branched, ...] = ()  # the local branches but the trunk, newest first
+    root: WorktreeState | None = None  # the clone's root, read; None when nothing was read
+    detached: tuple[Detached, ...] = ()  # the worktrees on no branch
 
 
 def _track(track: str) -> tuple[bool, int]:
@@ -100,3 +128,28 @@ def read(out: str, fetched_at: str, trunk: str = "", trunk_from: str = "origin")
             Branched(name, commit, subject, stamp(instant(date)), int(counts[0]), int(counts[1]), upstream, gone, unpushed, worktree)
         )
     return Topology(True, trunk, trunk_from, head, fetched_at, current, tuple(branches))
+
+
+SHORT = 7
+
+
+def worktrees(out: str) -> tuple[tuple[Detached, ...], frozenset[str]]:
+    """`worktree list --porcelain`: blocks of `worktree <path>`, `HEAD <sha>`, then `branch <ref>` or `detached`, and `prunable <why>` when
+    the folder is gone. The detached ones, and the paths whose folder is gone (`prunable`)."""
+    detached, gone = [], set()
+    for block in out.split("\n\n"):
+        fields = {k: v for k, _, v in (line.partition(" ") for line in block.splitlines())}
+        path = fields.get("worktree", "")
+        if not path:
+            continue
+        if "prunable" in fields:
+            gone.add(path)
+        if "detached" in fields:
+            detached.append(Detached(path, fields.get("HEAD", "")[:SHORT]))
+    return tuple(detached), frozenset(gone)
+
+
+def status(out: str) -> tuple[int, bool]:
+    """`status --porcelain=v2 --branch`: lines `1` and `2` (changed, renamed), `?` (untracked) count as files modified, `u` is a conflict."""
+    kinds = [line[:1] for line in out.splitlines() if line[:2] in ("1 ", "2 ", "u ", "? ")]
+    return sum(k != "u" for k in kinds), "u" in kinds

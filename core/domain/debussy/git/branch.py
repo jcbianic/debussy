@@ -104,7 +104,7 @@ def branch_changes(repo: Path, head: Ref, base: Ref = _DEFAULT) -> BranchChanges
 
 def fetched(repo: Path) -> str:
     """The stamp of the clone's last fetch (the mtime of its FETCH_HEAD); empty when the file is not there or git cannot say."""
-    at = git("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD", folder=repo)
+    at = git("--no-optional-locks", "rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD", folder=repo)
     try:
         return stamp(os.stat(at.out.strip()).st_mtime) if at.ok and at.out.strip() else ""
     except OSError:
