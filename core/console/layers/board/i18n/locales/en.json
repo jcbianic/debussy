@@ -1069,21 +1069,15 @@
         "id": "State",
         "from": "From",
         "when": "Entry",
-        "demandable": "Demandable",
-        "end": "End",
-        "fold": "Folded",
+        "demandable": "may be asked for:",
         "steward": "Stage Steward",
-        "capacity": "Capacity",
-        "pause": "Paused",
         "line": "Line",
         "start": "start",
         "anywhere": "from anywhere",
-        "success": "success",
-        "failure": "failure",
-        "noLimit": "no limit",
-        "places": "{n} places",
-        "paused": "paused",
-        "machine": "Capacity and pause are this machine's: they are set on the board's page."
+        "cards": "Cards",
+        "endSuccess": "end: success",
+        "endFailure": "end: failure",
+        "folded": "folded"
       },
       "columns": {
         "label": "The board's columns",
@@ -1178,7 +1172,9 @@
       },
       "detail": "The detail",
       "foldAll": "Fold all",
-      "unfoldAll": "Unfold all"
+      "unfoldAll": "Unfold all",
+      "lineShort": "L{line}",
+      "lineTitle": "See in the file, line {line}"
     }
   }
 }

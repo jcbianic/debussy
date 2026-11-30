@@ -1069,21 +1069,15 @@
         "id": "État",
         "from": "Depuis",
         "when": "Entrée",
-        "demandable": "Demandables",
-        "end": "Fin",
-        "fold": "Plié",
+        "demandable": "demandable :",
         "steward": "Stage Steward",
-        "capacity": "Capacité",
-        "pause": "En pause",
         "line": "Ligne",
         "start": "départ",
         "anywhere": "de partout",
-        "success": "réussie",
-        "failure": "en échec",
-        "noLimit": "sans limite",
-        "places": "{n} places",
-        "paused": "en pause",
-        "machine": "La capacité et la pause sont celles de cette machine : elles se règlent sur la page du board."
+        "cards": "Cartes",
+        "endSuccess": "fin : réussie",
+        "endFailure": "fin : en échec",
+        "folded": "repliées"
       },
       "columns": {
         "label": "Les colonnes du board",
@@ -1178,7 +1172,9 @@
       },
       "detail": "Le détail",
       "foldAll": "Tout replier",
-      "unfoldAll": "Tout déplier"
+      "unfoldAll": "Tout déplier",
+      "lineShort": "L{line}",
+      "lineTitle": "Voir dans le fichier, ligne {line}"
     }
   }
 }

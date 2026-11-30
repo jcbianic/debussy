@@ -30,42 +30,52 @@ test("a state with no `from` is entered from anywhere; one with sources names th
   assert.equal(cell(row(find, "build"), "from"), "Idée, Revue");
 });
 
-test("the start is marked, the end says its outcome, the fold is said", async () => {
+test("the start is marked, the end says its outcome, the fold is said: in the column of the cards", async () => {
   const { find } = await mounted();
   assert.ok(row(find, "idea").hasAttribute("data-start"));
   assert.ok(!row(find, "build").hasAttribute("data-start"));
-  assert.match(cell(row(find, "done"), "end"), /réussie/);
-  assert.match(cell(row(find, "done"), "fold"), /oui/);
-  assert.match(cell(row(find, "build"), "fold"), /non/);
+  assert.match(text(row(find, "idea").querySelector("[data-key='states.start']")!), /départ/);
+  assert.match(cell(row(find, "done"), "end"), /fin : réussie/);
+  assert.match(cell(row(find, "done"), "fold"), /repliées/);
+  assert.equal(row(find, "build").querySelector("[data-key='states.fold']"), null);
 });
 
-test("the entry condition and the demandable artifacts are the view's, the Stage Steward is a link to its page", async () => {
+test("the entry condition and the demandable artifacts are the view's, in one column; the Stage Steward is a link to its page", async () => {
   const { find } = await mounted();
   assert.match(cell(row(find, "review"), "when"), /artifact = pr/);
-  assert.match(cell(row(find, "build"), "demandable"), /spec/);
+  assert.match(cell(row(find, "build"), "demandable"), /demandable : spec/);
   assert.equal(row(find, "build").querySelector("[data-key='states.steward'] a")!.getAttribute("href"), "/agents/builder");
+  assert.equal(row(find, "build").querySelector("[data-key='states.when']"), null, "a state with no condition has no condition");
 });
 
-test("the capacity and the pause are those of this machine: read in state_capacity and state_pause, led to the board's page", async () => {
-  const { find } = await mounted({ board: board({ state_capacity: { build: 2 }, state_pause: { review: "2026-11-30T10:00:00Z" } }) });
-  assert.match(text(row(find, "build").querySelector("[data-test=board-state-capacity]")!), /2/);
-  assert.match(text(row(find, "idea").querySelector("[data-test=board-state-capacity]")!), /sans limite/);
-  assert.match(text(row(find, "review").querySelector("[data-test=board-state-pause]")!), /en pause/);
-  assert.match(text(row(find, "build").querySelector("[data-test=board-state-pause]")!), /non/);
-  assert.equal(row(find, "build").querySelector("[data-test=board-state-capacity] a")!.getAttribute("href"), "/boards/b");
+test("six columns: the state, where from, the entry, the steward, the cards, the line; no capacity and no pause, which are this machine's, set on the board's page", async () => {
+  const { find, findAll } = await mounted();
+  assert.deepEqual(findAll("thead th").map((th) => th.textContent), ["État", "Depuis", "Entrée", "Stage Steward", "Cartes", "Ligne"]);
+  assert.equal(find("[data-test=board-state-capacity]"), null);
+  assert.equal(find("[data-test=board-state-pause]"), null);
 });
 
-test("the line of a state the file declares reveals it while the editor shows this file; one it does not declare says nothing", async () => {
+test("the first cell holds the label, the id and the start in one block, never spread over the grid of a stacked row", async () => {
+  const { find } = await mounted();
+  const cells = [...row(find, "idea").querySelectorAll("td")];
+  assert.equal(cells.length, 6);
+  assert.ok(cells.every((td) => td.children.length === 1 && td.children[0]!.tagName === "DIV"), "each cell is one block");
+  assert.match(text(cells[0]!), /Idée.*idea.*départ/);
+});
+
+test("the line of a state is a short chip « L4 » that reveals it while the editor shows this file; one the file does not declare says nothing", async () => {
   const { find, set, emitted } = await mounted();
-  (row(find, "idea").querySelector("[data-test=board-setting-reveal]") as HTMLElement).click();
+  const chip = row(find, "idea").querySelector("[data-test=board-setting-reveal]") as HTMLElement;
+  assert.equal(text(chip), "L4");
+  chip.click();
   assert.deepEqual(emitted.reveal, [[4]]);
   assert.equal(row(find, "review").querySelector("[data-test=board-setting-reveal]"), null);
   await set({ linked: false });
   assert.equal(row(find, "idea").querySelector("[data-test=board-setting-reveal]"), null);
-  assert.match(text(row(find, "idea")), /ligne 4/);
+  assert.match(text(row(find, "idea")), /L4/);
 });
 
 test("each cell carries its column's label, for the stacked rows of a narrow screen", async () => {
   const { find } = await mounted();
-  assert.equal(row(find, "idea").querySelector("[data-key='states.from']")!.getAttribute("data-l"), "Depuis");
+  assert.equal(row(find, "idea").querySelector("[data-key='states.from']")!.closest("td")!.getAttribute("data-l"), "Depuis");
 });
