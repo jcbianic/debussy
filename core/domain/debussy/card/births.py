@@ -20,10 +20,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from debussy.agent import Learning
-from debussy.board import IssueSource, RoutineView, checked_id, checked_state
 from debussy.card import model as d
+from debussy.card.board import Source as IssueSource
+from debussy.card.board import checked_id, checked_state
 from debussy.card.model import CardEntry
-from debussy.card.views import Arm, Ask, Born, CardView, NewCard, NewRequest
+from debussy.card.views import Arm, Ask, Born, CardView, NewCard, NewRequest, RoutineView
 from debussy.git import Issue
 from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.errors import invalid, refused

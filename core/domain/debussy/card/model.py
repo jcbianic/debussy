@@ -29,7 +29,7 @@ from collections.abc import Callable, Collection, Container, Iterable, Mapping, 
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple, Protocol, get_args
 
-from debussy.board import Posting, post_of, steward_name
+from debussy.card.board import Posting, post_of, steward_name
 from debussy.cycle import Gap, PostView
 from debussy.git import Issue
 from debussy.journal import Entry, FileRef
@@ -491,14 +491,22 @@ class Seat(Protocol):
 class Declared(Protocol):
     """A steward a board declares, read without drawing (`Posts.stewards`), as Card reads it: Board's own type is not exported."""
 
-    state: str
-    post: PostView
-    brief: str
-    after: int
-    archiving: bool
-    stalled: int
-    pool: int
-    tries: int
+    @property
+    def state(self) -> str: ...
+    @property
+    def post(self) -> PostView: ...
+    @property
+    def brief(self) -> str: ...
+    @property
+    def after(self) -> int: ...
+    @property
+    def archiving(self) -> bool: ...
+    @property
+    def stalled(self) -> int: ...
+    @property
+    def pool(self) -> int: ...
+    @property
+    def tries(self) -> int: ...
 
 
 def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
@@ -883,6 +891,8 @@ class Lent(Protocol):
     def tree_active(self) -> int: ...
     @property
     def tree_pending(self) -> int: ...
+    @property
+    def busy(self) -> bool: ...
     @property
     def tree_cost_usd(self) -> float: ...
     @property

@@ -12,12 +12,13 @@ from pathlib import Path
 from typing import Any, Literal
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Reach
-from debussy.board import Boards, Posting, RoutineView, Rules, post_of
 from debussy.card import journal as j
 from debussy.card import model as d
+from debussy.card.board import Board as Boards
+from debussy.card.board import Posting, Rules, post_of
 from debussy.card.model import TARGET_PROOF, CardEntry, Lent, Proof, Summons, Wake, announced, reunited, staged, targeted, watched, woken
 from debussy.card.store import CardStore
-from debussy.card.views import CardView, Released, RoutineState
+from debussy.card.views import CardView, Released, RoutineState, RoutineView
 from debussy.cycle import Cycles, Facts, Gap
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller, engine
@@ -162,15 +163,7 @@ class Pass:
                 continue
             if (current := assignments[f"card:{c.id}"].current()) is None:
                 waiting.append(c.id)
-            elif (
-                current.status in ("held", "starting", "running")
-                or current.tree_active
-                or current.tree_pending
-                or current.pending
-                or any(
-                    s.status in ("held", "starting", "running") or s.tree_active or s.tree_pending for s in below.get(f"card:{c.id}", ())
-                )
-            ):
+            elif current.busy or current.pending or any(s.busy for s in below.get(f"card:{c.id}", ())):
                 # a run, a gate, a sub-session or a delegation at work or waiting, a message to be read; otherwise it rests, consumes nothing
                 active.append(c.id)
         return d.Turns(capacity, tuple(active), tuple(waiting), paused)

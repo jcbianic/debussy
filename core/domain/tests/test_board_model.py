@@ -10,6 +10,7 @@ from debussy.artifact import ArtifactType
 from debussy.board import grammar, poste, prompts
 from debussy.board import model as m
 from debussy.board.definition import Repository
+from debussy.card import BOARD_ID
 from debussy.cycle import Cycles, Facts, fold
 from debussy.cycle import model as c
 from debussy.kernel.errors import DomainError, Kind
@@ -355,7 +356,7 @@ def test_a_board_may_have_a_look_its_icon_and_its_colour_each_among_those_the_co
     least = grammar.parse(minimal())
     assert (least.icon, least.color) == ("kanban", "")  # none declared: the default icon, no colour
     assert m.ICONS[0] == m.DEFAULT_ICON == "kanban" and len(set(m.ICONS)) == len(m.ICONS) > 30
-    assert len(set(m.COLORS)) == len(m.COLORS) == 8 and all(m.ID.fullmatch(x) for x in (*m.ICONS, *m.COLORS))
+    assert len(set(m.COLORS)) == len(m.COLORS) == 8 and all(BOARD_ID.fullmatch(x) for x in (*m.ICONS, *m.COLORS))
 
 
 GROUPS = (m.IssueGroup("backlog", "À cadrer", "open", "@me", "v5"), m.IssueGroup("all-bugs", "all-bugs", "all", "octo-cat"))
@@ -779,14 +780,12 @@ def test_a_board_without_decisions_says_so():
 
 
 def test_an_id_is_a_word_for_a_file_and_an_owner():
-    assert m.key("self") == "self" and m.checked_id("  livraison.v2 ") == "livraison.v2"
+    assert m.key("self") == "self" and BOARD_ID.fullmatch("livraison.v2")
     for bad in ("", "Self", "a/b", "x" * 41, "-a"):
         with pytest.raises(DomainError) as e:
             m.key(bad)
         assert e.value.kind == Kind.NOT_FOUND
-        with pytest.raises(DomainError) as e:
-            m.checked_id(bad)
-        assert e.value.kind == Kind.INVALID and e.value.code == "ID"
+        assert not BOARD_ID.fullmatch(bad)  # the form Card refuses a new card's board by (INVALID, ID)
 
 
 BRIEF_BEFORE_ADR_0056 = (

@@ -2,8 +2,10 @@
 they are given: no ledger, no agent. The contract of the telling, once per entry and retried by the next pass when it was refused, is
 proven here once, through the interface, for the two proofs it keeps (a card's place in a line, an entry told to a steward)."""
 
+from dataclasses import dataclass
+
 from debussy import ids
-from debussy.board import Posting, SetCapacity
+from debussy.board import SetCapacity
 from debussy.card import SCHEMA_V15, SCHEMA_V16, Change, NewCard
 from debussy.card import model as d
 from debussy.card.store import CardStore
@@ -30,6 +32,22 @@ id = "build"
 [[states]]
 id = "landing"
 """
+
+
+@dataclass(frozen=True)
+class Posting:
+    """What a board gives a steward as its post, as Card reads it (`card.board.Posting`)."""
+
+    role: str
+    brief: str
+    after: int = 0
+    pruning: bool = False
+    archiving: bool = False
+    threshold: int = 0
+    pool: int = 0
+    stalled: int = 0
+    tries: int = 2
+
 
 STAGE = Posting(role="promoter", brief="", after=0)
 ARCHIVIST = Posting(role="archivist", brief="", archiving=True)

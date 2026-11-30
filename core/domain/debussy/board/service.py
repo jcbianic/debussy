@@ -109,7 +109,6 @@ from debussy.board.views import (
     FileView,
     GroupIssues,
     IssueGroups,
-    IssueGroupView,
     IssueSource,
     NewBoard,
     NewIncident,
@@ -132,7 +131,9 @@ from debussy.board.views import (
     Workflow,
     WorkflowText,
     WorkingBoard,
+    issue_group_view,
 )
+from debussy.card import BOARD_ID, checked_state, post_of
 from debussy.cycle import Cycles
 from debussy.ids import Ids, is_issued
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
@@ -651,7 +652,7 @@ class Boards:
         state says `steward_relieve_after`, at rest once that many cards entered the state since its birth (ADR 0042, D5 amended)."""
         if a.due and a.current and a.current.pending:
             return True
-        post = d.post_of(a.thread)
+        post = post_of(a.thread)
         if a.working or a.archived or post is None or not post.startswith("stage:") or _problem(b.definition):
             return False
         state = next((s for s in _parsed(b.definition).cards.states if f"stage:{s.id}" == post), None)
@@ -670,7 +671,7 @@ class Boards:
                 requests = self._requests_of(b.id)
             brief = prompts.brief(b.id, x, groups, requests, self.own()) if x else prompts.repair(b.id, problem)
             return self._steward_birth(b.id, x, brief, (a.current.title if a.current else "") or a.title)  # the title its steward gave it
-        post = d.post_of(a.thread) if x is not None else None
+        post = post_of(a.thread) if x is not None else None
         if post is None:
             return None
         cards = self.rules(b.id).cards
@@ -691,7 +692,7 @@ class Boards:
     def ask_type(self, key: str, req: NewType, caller: Caller = DIRECTOR) -> Told:
         """A card type asked of the board: its steward is told to write it in the board's file, with the Director if need be (ADR 0030);
         the type exists once the pass adopts the file. Refused when the board declares it already."""
-        type = d.checked_state(req.id)
+        type = checked_state(req.id)
         with self._lock:
             b = self._need(key)
         if not _problem(b.definition) and _parsed(b.definition).cards.type(type) is not None:
@@ -1076,7 +1077,7 @@ class Boards:
         caller = engine("sweep")
         registered: builtins.list[str] = []
         adopted: builtins.list[str] = []
-        found = [(id, self._readable(id)) for id in self._files.ids() if d.ID.fullmatch(id)]
+        found = [(id, self._readable(id)) for id in self._files.ids() if BOARD_ID.fullmatch(id)]
         declared = self._agents.declared()
         with self._lock, self._store.transaction():
             for id, text in found:
@@ -1322,7 +1323,7 @@ class Boards:
             raise not_found(
                 "NO_REPOSITORY", f"le board {b.id} n'a pas de dépôt : son fichier n'en nomme pas, et l'instance n'a pas de Product"
             )
-        return IssueSource(board=b.id, group=IssueGroupView.of(g, found_in), repository=repository)
+        return IssueSource(board=b.id, group=issue_group_view(g, found_in), repository=repository)
 
     def addressee(self, board: str) -> tuple[str, str] | None:
         """Whose requests a post's board holds (ADR 0051): `("instance", "")`, or `("steward", <board>)` for a Board Steward's; None for a
@@ -1518,7 +1519,7 @@ class Boards:
     def _group_views(self, b: BoardEntry) -> IssueGroups:
         """The board's issue groups, each on the id of the repository it reads (those of the file's, none when it no longer reads)."""
         found = () if _problem(b.definition) else definition.repositories_of(_parsed(b.definition), self._product)
-        return IssueGroups(board=b.id, groups=[IssueGroupView.of(x, found) for x in self._store.groups(b.id)])
+        return IssueGroups(board=b.id, groups=[issue_group_view(x, found) for x in self._store.groups(b.id)])
 
     def _clone_ids(self, b: BoardEntry) -> builtins.list[tuple[str, str]]:
         """The repositories whose clones a board shows: the default one first; (what the ledger keys it by, its id)."""
@@ -1536,7 +1537,7 @@ class Boards:
             if id in known:
                 continue
             path = str(self._files.path(id))
-            if not d.ID.fullmatch(id):
+            if not BOARD_ID.fullmatch(id):
                 found.append(Unloaded(id=id, path=path, problem="ce nom de fichier n'est pas un id de board (minuscules, chiffres, . _ -)"))
                 continue
             if self._not_emitted(id):
@@ -1627,7 +1628,7 @@ def _talk(board: str, a: AssignmentView) -> bool:
 def _busy(a: AssignmentView) -> bool:
     """Whether its current session runs, or has a sub-session that does or a message waiting."""
     s = a.current
-    return s is not None and bool(s.status in ("held", "starting", "running") or s.tree_active or s.tree_pending)
+    return s is not None and s.busy
 
 
 def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:

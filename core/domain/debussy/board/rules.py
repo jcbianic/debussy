@@ -11,7 +11,8 @@ from dataclasses import dataclass, field
 
 from debussy.board import definition, prompts
 from debussy.board.model import STAGE_STEWARD
-from debussy.board.views import Posting, RoutineView
+from debussy.board.views import Posting, routine_view
+from debussy.card import RoutineView
 from debussy.cycle import Cycle, Cycles, Facts, Post, PostView
 from debussy.kernel.instance import Archive
 
@@ -140,7 +141,7 @@ class Rules:
             name=x.name,
             icon=x.icon,
             cards=Posts(board, x, x.cards, archive=archive, own=own),
-            routines=[RoutineView.of(y) for y in x.routines],
+            routines=[routine_view(y) for y in x.routines],
             steward=x.steward is not None,
             recipes={r.id: r.label for r in x.recipes},
         )

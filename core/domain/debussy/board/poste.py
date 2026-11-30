@@ -15,8 +15,8 @@ NAME = "poste"
 INSTANCE = "poste-instance"  # the id the core composed for the board of the Instance Steward's requests: read by the one migration only
 COMPOSED = "poste-"  # what the core composed these ids from before `for`: read by the one migration only (`composed_for`)
 MODEL_LINE = re.compile(rf'^model\s*=\s*"{NAME}"[ \t]*(?:#[^\n]*)?$', re.MULTILINE)  # the line of `[board]` that takes the model
-ID_MAX = 40  # the longest id of a board, `model.ID_MAX` (this module is pure and leans on none)
-ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # what an id of a board is, `model.ID`
+ID_MAX = 40  # the longest id of a board, `card.BOARD_ID_MAX` (this module is pure and leans on none)
+ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # what an id of a board is, `card.BOARD_ID`
 STORED = "master-"  # what follows the prefix in the id of a Board Steward's board, `poste-master-<board>`: a board's id is its key in the ledger, its file and its
 # owner (`board:<id>`), so it keeps the word it was born with (ADR 0074, the one exception to the word steward); read by `composed_for` alone
 

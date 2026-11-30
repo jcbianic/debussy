@@ -58,8 +58,9 @@ another brick, an extension):
     cards.recap_of("12")                           # the last recap written, or None
 
     wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's handler is an
-                                        agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
-                                        which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
+                                        agent it owns, born with it) and below the Board brick, which it names no more (ADR 0065, D1):
+                                        `boards` is the port `board.py` declares, the brick itself as `build.py` hands it; its artifacts
+                                        in `<runtime>/media/cards`
     SCHEMA_V1…SCHEMA_V24               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
@@ -67,7 +68,7 @@ another brick, an extension):
     DEBUSSY_GH                          the `gh` executable that reads a board's issues and a link's pull request on GitHub, through the
                                         module Git, logged in on this machine (default: gh)
 
-Behind it, the brick's own files: model.py (the words and the rules, pure), change.py (what `Cards.set` is asked: a field of a card's record and its value, pure), births.py (what `Cards.create` is asked: the birth of a card, a type per way of being born, and the entry each one's rule makes, pure), lines.py (what `Cards.write` is asked: a line of a card's journal, a type per kind, who may write it and the words it is written and told in, pure), journal.py (the journal read: its kinds of line, written
+Behind it, the brick's own files: model.py (the words and the rules, pure), board.py (what a card still reads of its board: the port, and the words of a board it keeps, pure), change.py (what `Cards.set` is asked: a field of a card's record and its value, pure), births.py (what `Cards.create` is asked: the birth of a card, a type per way of being born, and the entry each one's rule makes, pure), lines.py (what `Cards.write` is asked: a line of a card's journal, a type per kind, who may write it and the words it is written and told in, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
 card keeps of itself, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
 the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s.
@@ -94,8 +95,8 @@ import os
 from collections.abc import Callable, Sequence
 
 from debussy.agent import Assignments
-from debussy.board import Boards
 from debussy.card.births import Learn, RoutineRun
+from debussy.card.board import BOARD_ID, BOARD_ID_MAX, WORD, Board, checked_state, post_of
 from debussy.card.change import Change
 from debussy.card.lines import Measure
 from debussy.card.model import DENIED, ENTRY_KINDS, Job
@@ -159,6 +160,7 @@ from debussy.card.views import (
     Decided,
     Deposited,
     FoundCards,
+    IssueGroupView,
     NewCard,
     NewRequest,
     Progress,
@@ -172,6 +174,7 @@ from debussy.card.views import (
     Reviewed,
     Routines,
     RoutineState,
+    RoutineView,
     ServersView,
     ServerView,
     SessionHome,
@@ -201,7 +204,7 @@ def wire(
     settings: Settings,
     sessions: Sessions,
     assignments: Assignments,
-    boards: Boards,
+    boards: Board,
     *,
     cycle_for: Callable[[str], Cycles],
     quota: Callable[[str], bool] = lambda worst: True,
@@ -240,6 +243,8 @@ def wire(
 
 
 __all__ = [
+    "BOARD_ID",
+    "BOARD_ID_MAX",
     "DENIED",
     "ENTRY_KINDS",
     "SCHEMA_V1",
@@ -266,6 +271,7 @@ __all__ = [
     "SCHEMA_V22",
     "SCHEMA_V23",
     "SCHEMA_V24",
+    "WORD",
     "AgentWork",
     "Answer",
     "Answered",
@@ -300,6 +306,7 @@ __all__ = [
     "Decided",
     "Deposited",
     "FoundCards",
+    "IssueGroupView",
     "Job",
     "Learn",
     "Measure",
@@ -316,6 +323,7 @@ __all__ = [
     "Reviewed",
     "RoutineRun",
     "RoutineState",
+    "RoutineView",
     "Routines",
     "ServerView",
     "ServersView",
@@ -331,5 +339,7 @@ __all__ = [
     "WaitingCards",
     "Write",
     "Written",
+    "checked_state",
+    "post_of",
     "wire",
 ]

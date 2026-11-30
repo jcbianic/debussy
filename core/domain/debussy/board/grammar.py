@@ -294,8 +294,8 @@ from debussy.board.model import (
     TASK_STEWARD,
     TEST_STEPS_MAX,
     TRIES_MAX,
-    WORD,
 )
+from debussy.card import WORD
 from debussy.cycle import (
     AWAITS,
     DIRECTOR_ONLY,

@@ -1,7 +1,8 @@
 """model: the words and the pure rules of the Board brick that are not its cycle's. Nothing here touches a file, a process or the ledger.
 
 The board's ids and look, the posts it gives and the roles of its agents, its issue groups on GitHub, and the checks of what a request
-names (`checked_id`, `checked_state`…). The words of its cycles (its states, its card types, their conditions, the facts a card is
+names (`checked_repository`…; the form of a board's id and of a card's word are Card's, read from it: ADR 0065, D1). The words of
+its cycles (its states, its card types, their conditions, the facts a card is
 judged on, how its activity is weighed) are the module Cycle's; the definition they make up is `definition`'s; the file's grammar and
 its reader, `grammar`'s; what the board tells its agents, `prompts`'s."""
 
@@ -11,11 +12,11 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from debussy.card import BOARD_ID as ID
+from debussy.card import WORD
 from debussy.cycle import Post
 from debussy.kernel.errors import invalid, not_found
 
-ID_MAX = 40
-ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # a board: its file's name, `board:<id>` as an owner
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")  # a board's repository, owner/name (like the instance's Product)
 LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's assignee: a GitHub login, or the one gh runs as
 EVERY = re.compile(r"(\d{1,4})([mhd])")  # a routine's interval: a number, then m (minutes), h (hours) or d (days)
@@ -29,7 +30,6 @@ SHELL_OPERATORS = frozenset(
 )  # a step is run without a shell: these are refused
 CAPACITY_MAX = 99  # the most a board's capacity may be (`SetCapacity`), so the most places a routine may ask
 ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}  # an issue group's state, in words
-WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
 # How a recruit is held to read in a conversation of the board: declared, Bash staying whole (measured 2026-11-19).
@@ -104,18 +104,6 @@ COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "violet", "pink")
 HANDOVER_MAX = 1500  # how much of the end of its last run a relief that leaves writes as its handover
 
 
-def steward_name(board: str, state: str = "", n: int = 1) -> str:
-    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
-    `task-<board>-<n>` for the n-th task steward. Nothing else composes one (Card reads it from Board)."""
-    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
-
-
-def post_of(thread: str) -> str | None:
-    """The post a steward holds by the thread it was born with (ADR 0076, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
-    the Board Steward's or a recruit's. A name is never cut (Card reads it from Board)."""
-    return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
-
-
 THREADS = {"steward": "steward", "stage": "steward d'étape {}", "task": "steward de tâche {}"}
 """What a person reads of a thread a board gives its agents (ADR 0076, H6): by the word before the colon of `steward`, `stage:<state>`,
 `task:<n>`, `{}` standing for what follows it. Agent turns them into a session's label (87b); a thread not here says nothing."""
@@ -153,22 +141,6 @@ def key(text: str) -> str:
     """A board's id from what a caller typed. Anything else answers to no board."""
     if not ID.fullmatch(text):
         raise not_found("UNKNOWN", f"pas de board {text!r}")
-    return text
-
-
-def checked_id(text: str) -> str:
-    """A new board's id, or refused: it names its file and its owner (`board:<id>`)."""
-    text = text.strip()
-    if not ID.fullmatch(text):
-        raise invalid("ID", f"id de board invalide {text!r} : minuscules, chiffres, . _ - ({ID_MAX} au plus)")
-    return text
-
-
-def checked_state(text: str) -> str:
-    """A card's state by its form, trimmed, or refused: one word (`WORD`). Which states exist is each board's; on no board, any word."""
-    text = text.strip()
-    if not WORD.fullmatch(text):
-        raise invalid("STATE", f"état invalide {text!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
     return text
 
 

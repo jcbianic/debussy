@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field, model_validator
 
 from debussy.agent import AssignmentView
 from debussy.artifact import ArtifactView, Mark, ProofView, Zone
-from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.measure import Metric
@@ -35,6 +34,36 @@ from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 from debussy.session import Attachment, SessionView
+
+
+class RoutineView(View):
+    """A routine a board declares (ADR 0041): a card it opens by itself, `every` minutes apart, of `type` (empty: the board's first),
+    with its `title` and `brief`, when the account's `quota` is at worst that level and at least `places` places are left (empty, 0:
+    no condition). Built by Board from its file."""
+
+    id: str
+    label: str
+    every: int
+    title: str
+    type: str = ""
+    brief: str = ""
+    quota: str = ""
+    places: int = 0
+
+
+class IssueGroupView(View):
+    """An issue group of a board, as its ledger keeps it: its filters (`state`: open, closed, all; `assignee`: a login or @me, empty:
+    anyone; `milestone`: a title, empty: any), and those filters in words (`criteria`). Built by Board, which keeps the groups."""
+
+    id: str
+    label: str
+    state: str = "open"
+    assignee: str = ""
+    milestone: str = ""
+    status: str = ""
+    criteria: str = ""
+    repository: str = ""  # the id of the repository it reads, the default one's when the group names none (`repositories`: the board's)
+    connected: bool = False  # it reads a connected repository, not the default one
 
 
 class Writes[R]:

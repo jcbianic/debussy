@@ -24,9 +24,9 @@ from debussy.board.views import (
     PostAnswer,
     RecipeView,
     RepositorySlot,
-    RoutineView,
     ServerRunView,
     TestStepView,
+    routine_view,
 )
 
 ANSWER: dict[str, Answer] = {"here": "instance", "generic": "générique", "to_pull": "à tirer", "two": "inconnu", "unknown": "inconnu"}
@@ -83,7 +83,7 @@ def screen(word: str, source: str, version: str, text: str, x: Definition, told:
         types=[t.id for t in x.cards.types],
         posts=posts,
         tests=[TestStepView.of(t) for t in x.tests],
-        routines=[RoutineView.of(r) for r in x.routines],
+        routines=[routine_view(r) for r in x.routines],
         recipes=[RecipeView.of(r, x) for r in x.recipes],
         servers=[
             ServerRunView(type=t.id, artifact=a.id, label=a.label, argv=list(a.run), cwd=a.cwd, repository=a.repository)

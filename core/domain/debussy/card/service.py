@@ -105,7 +105,6 @@ from typing import Any, Literal, Protocol, cast
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, versions
-from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, post_of, steward_name
 from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
@@ -118,6 +117,9 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.births import Learn, RoutineRun
+from debussy.card.board import Board as Boards
+from debussy.card.board import Rules, checked_id, post_of, steward_name
+from debussy.card.board import Source as IssueSource
 from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply, task_outcome
@@ -175,6 +177,7 @@ from debussy.card.views import (
     FoundCards,
     GapView,
     Handled,
+    IssueGroupView,
     IssueView,
     JournalLine,
     Keeper,
@@ -195,6 +198,7 @@ from debussy.card.views import (
     Reviewed,
     Routines,
     RoutineState,
+    RoutineView,
     SessionHome,
     Split,
     SplitGroup,
@@ -342,7 +346,7 @@ Awake = Callable[
 
 def _busy(session: Lent | None) -> bool:
     """Whether a session runs, or has a sub-session that does or a message waiting: an agent is at work through it."""
-    return session is not None and bool(session.status in ("held", "starting", "running") or session.tree_active or session.tree_pending)
+    return session is not None and session.busy
 
 
 def _by_wait(word: str, since: str, card: int) -> tuple[int, str, int]:
@@ -889,7 +893,7 @@ class Cards:
             raise not_found("NO_HANDLER", f"carte {c.id} : {where}")
         below = self._agents.reach([f"card:{c.id}"], MAX_DELEGATION_DEPTH)[f"card:{c.id}"].below()
         if old.working or any(
-            s.live or s.status == "held" or s.tree_active or s.tree_pending for s in below
+            s.busy for s in below
         ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
         cwd, repositories = self._pass.workplace(c)

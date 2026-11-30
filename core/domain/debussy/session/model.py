@@ -438,6 +438,13 @@ def awaits(status: SessionStatus, pending: int, said: bool) -> bool:
     return status == "done" and pending == 0 and said
 
 
+def busy(status: SessionStatus, tree_active: int, tree_pending: int) -> bool:
+    """Whether a session is at work for whoever it works for: it is going or about to (a gate holds its messages, it starts, it runs),
+    or a session below it, at any depth, runs or has a message waiting. Wider than a run going (`LIVE`): a held session has no run to
+    cut and still holds its place."""
+    return status in STATUS_GROUPS["ongoing"] or tree_active > 0 or tree_pending > 0
+
+
 def check_files(sizes: Sequence[int]) -> None:
     """The files a message may carry, by their sizes: `FILES_MAX` at most, none empty, none over `FILE_MAX`."""
     if len(sizes) > FILES_MAX:
