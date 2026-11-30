@@ -316,3 +316,11 @@ def test_by_status_counts_the_sessions_not_archived(store):
     store.save_session(sess(3, status="failed", archived_at="a"))
     store.save_session(sess(4, status="running"))
     assert store.by_status() == {"done": 2, "running": 1}
+
+
+def test_a_session_keeps_the_runner_it_was_born_at_and_a_row_of_before_is_the_hub_s(store):
+    store.save_session(sess(1, runner="r-1"))
+    store.save_session(sess(2))
+    assert [store.session(n).runner for n in ("s1", "s2")] == ["r-1", ""]
+    indexes = {r["name"] for r in store._db.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='sessions'")}
+    assert "sessions_runner" in indexes

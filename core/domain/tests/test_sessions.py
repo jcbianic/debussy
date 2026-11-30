@@ -1075,3 +1075,104 @@ def test_a_session_that_said_nothing_or_failed_awaits_nothing(world):
     u = tell(world, "beta", "un", START)
     settle(world, u, result="boum", error=True, rc=1)
     assert world.sessions.get("beta").session.status == "failed" and not world.sessions.get("beta").session.awaits
+
+
+# ---- a session is born at a runner and keeps it (ADR 0106, T4.2a)
+
+
+def test_a_tell_to_an_unknown_runner_is_refused_and_one_to_a_retired_runner_too(world):
+    assert kind_of(lambda: tell(world, "alpha", "x", Start(cwd="/w", runner="nope"))) == (Kind.NOT_FOUND, "RUNNER")
+    first = world.runners.join("jc", "laptop").id
+    world.runners.join("jc", "desktop")  # another folder: the first is retired
+    assert kind_of(lambda: tell(world, "beta", "x", Start(cwd="/w", runner=first))) == (Kind.REFUSED, "RETIRED")
+    assert world.agent.launches == [] and world.sessions.list().sessions == []
+
+
+def test_a_session_born_at_a_runner_keeps_it_and_its_relief_too(world):
+    from debussy.session import LaunchTerms
+
+    runner = world.runners.join("jc", "laptop").id
+    world.sessions._terms = lambda owner, role: LaunchTerms(at=0.7)
+    first = world.sessions.tell(
+        Tell(owner="ticket:7", role="lead", name="s", text="go", start=Start(cwd="runtime:work/7", runner=runner)), DIRECTOR
+    )
+    assert world.sessions.get("s").session.runner == runner
+    world.agent.usage(first.run, used=170_000, window=200_000)
+    world.agent.finish(first.run)
+    world.sessions.sweep()
+    world.sessions.tell(Tell(owner="ticket:7", role="lead", name="s", text="encore"), DIRECTOR)
+    heirs = [s for s in world.sessions.list(owner="ticket:7").sessions if s.archived_at is None]
+    assert [s.runner for s in heirs] == [runner]  # the relief is a new session, at the same runner
+
+
+def test_a_session_off_the_hub_may_not_work_at_a_local_or_instance_place(world):
+    runner = world.runners.join("jc", "laptop").id
+    world.sessions._roots["instance"] = "/srv/instance"
+    for cwd in ("local:srv/clone", "instance:repo", "/srv/clone"):
+        with pytest.raises(DomainError) as e:
+            tell(world, "alpha", "x", Start(cwd=cwd, runner=runner))
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "PLACE") and "atelier" in e.value.why
+    tell(world, "alpha", "x", Start(cwd="runtime:work/1", runner=runner))
+    assert world.sessions.get("alpha").session.cwd and world.sessions.get("alpha").session.runner == runner
+
+
+def test_a_run_for_a_runner_is_never_launched_on_this_machine(world):
+    from debussy.session.harnesses import Harnesses
+
+    runner = world.runners.join("jc", "laptop").id
+    world.sessions._runner = Harnesses({"claude": world.agent})
+    tell(world, "alpha", "bonjour", Start(cwd="runtime:work/1", runner=runner))
+    detail = world.sessions.get("alpha")
+    assert world.agent.launches == []
+    assert detail.runs[0].status == "failed" and "pas encore joignable" in detail.runs[0].result
+    assert [m.state for m in detail.messages] == ["pending"]  # its messages wait
+
+
+def test_a_session_without_runner_is_the_hub_s(world):
+    tell(world, "alpha", "x", START)
+    assert world.sessions.get("alpha").session.runner == "" and len(world.agent.launches) == 1
+
+
+# ---- the cap and the limits count the hub's runs only (ADR 0106, T4.2a)
+
+
+def at_a_runner(w, told):
+    """A live run that belongs to a runner: the session of a run the hub launched, moved there by the store."""
+    runner = w.runners.join("jc", "laptop").id
+    w.store.save_session(replace(w.store.session(told.session), runner=runner))
+    return runner
+
+
+def test_a_run_at_a_runner_takes_no_place_under_the_hub_s_cap(world):
+    small = type(world)(cap=1)
+    at_a_runner(small, tell(small, "far", "x", START))
+    near = tell(small, "near", "y", START)
+    assert near.outcome == "started" and small.sessions.list().capacity.running == 1  # the hub's run alone
+
+
+def test_the_hub_s_rate_limits_ignore_the_runs_of_a_runner(world):
+    from debussy.session import RateWindowView
+
+    far = tell(world, "far", "x", START)
+    world.agent.rate_limits(far.run, RateWindowView(kind="five_hour", used=0.2, resets_at="2026-11-09T15:00:00Z", status="allowed"))
+    world.sessions.sweep()
+    assert world.sessions.rate_limits() is not None
+    at_a_runner(world, far)
+    assert world.sessions.rate_limits() is None
+
+
+def test_the_budget_counts_the_runs_of_every_runner(world):
+    from debussy.session import SetCeilings
+
+    far = tell(world, "far", "x", START)
+    settle(world, far, cost=0.5)
+    at_a_runner(world, far)
+    world.sessions.set_ceilings(SetCeilings(budget_usd=1.0))
+    assert world.sessions.ceilings().spent == 0.5
+
+
+def test_a_session_at_a_runner_is_held_by_its_runner_s_runs_under_the_same_cap(world):
+    small = type(world)(cap=1)
+    runner = at_a_runner(small, tell(small, "far", "x", START))
+    second = tell(small, "far2", "y", Start(cwd="runtime:work/1", runner=runner))
+    assert second.outcome == "held" and "en attente d'une place" in second.why  # until T5a gives a runner its own cap

@@ -24,7 +24,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, git, host, ids, instance, library, queue, runtime, session
+from debussy import account, agent, board, card, git, host, ids, instance, library, queue, runners, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
@@ -57,6 +57,7 @@ class Debussy:
     queue: Queue
     instance: instance.Keeper
     runtime: runtime.Runtime
+    runners: runners.Runners  # the register of the places where runs happen, the Hub's own among them (ADR 0106)
     account: account.Accounts
     settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
     mark: Callable[[], str]  # where the ledger stands (`Ledger.mark`): what the gateway watches to tell the console it changed (ADR 0087)
@@ -265,9 +266,11 @@ def build(settings: Settings | None = None) -> Debussy:
 def _wired(s: Settings, ledger: Ledger) -> Debussy:
     """Every brick wired on `ledger`, the extensions not loaded yet. On a ledger new on this machine, the bricks adopt what the instance's
     repository carries as they wire (ADR 0076, D7): whoever creates the ledger wires them, `init_ledger` too."""
+    register = runners.wire(ledger, s.runtime / "runners")  # the register of the runners, below the bricks
     sessions = session.wire(
         ledger,
         s,
+        runners=register,
         terms=lambda owner, role: assignments.terms(owner, role),
         labels=lambda owners: assignments.labels(owners),
         pace=lambda: accounts.holds(),
@@ -349,6 +352,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         queue=line,
         instance=keeper,
         runtime=here,
+        runners=register,
         account=accounts,
         settings=s,
         mark=ledger.mark,

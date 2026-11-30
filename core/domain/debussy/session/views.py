@@ -76,6 +76,7 @@ class Start(BaseModel):
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
     instructions: str = ""  # what it is told first, before the message, by the tell that starts it (joined with `SEPARATOR`)
     harness: str = ""  # the CLI of agent it runs on, for good (ADR 0090, D5): `claude` or `vibe`; empty: `claude`
+    runner: str = ""  # the runner it is born at, for good (ADR 0106): its id; empty: the Hub's, where runs happen on this machine
     kit: Kit | None = None  # what the session is given to run on (ADR 0090): kept, given to each run
     args: list[
         str
@@ -396,6 +397,7 @@ class SessionView(View):
     model: str = ""
     effort: Effort = ""
     harness: str = "claude"  # the CLI of agent it runs on (`claude`, `vibe`), fixed at its birth
+    runner: str = ""  # the runner it works at (ADR 0106), fixed at its birth: `''` is the Hub's
     cost_usd: float = 0.0
     runs: int = 0
     pending: int = 0
@@ -445,6 +447,7 @@ class SessionView(View):
             model=s.model,
             effort=s.effort,
             harness=s.harness,
+            runner=s.runner,
             cost_usd=s.cost_usd,
             runs=x.runs,
             pending=x.pending,

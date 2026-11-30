@@ -300,6 +300,13 @@ SCHEMA_V23 = """
     CREATE UNIQUE INDEX runs_token_hash ON runs(token_hash);
 """
 
+# 111. `sessions.runner`: the runner a session is born at, fixed at its birth (ADR 0106): its id, `''` the Hub's; the index counts a
+# runner's sessions without reading the table.
+SCHEMA_V24 = """
+    ALTER TABLE sessions ADD COLUMN runner TEXT NOT NULL DEFAULT '';
+    CREATE INDEX sessions_runner ON sessions(runner);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -708,13 +715,17 @@ class SessionStore:
         """Every live run of the ledger, oldest first."""
         return [_load(Run, r) for r in self._db.execute(f"SELECT * FROM runs WHERE status IN {_LIVE} ORDER BY started_at, id")]
 
-    def count_live_runs(self) -> int:
-        return int(self._db.execute(f"SELECT COUNT(*) FROM runs WHERE status IN {_LIVE}").fetchone()[0])
+    def count_live_runs(self, runner: str = "") -> int:
+        """The live runs of the sessions at this runner ('' the hub's own): what a cap counts."""
+        sql = f"SELECT COUNT(*) FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.status IN {_LIVE} AND s.runner = ?"
+        return int(self._db.execute(sql, (runner,)).fetchone()[0])
 
-    def last_rate_limits(self) -> Run | None:
-        """The run that read the account's rate limits last, or None when no run has."""
+    def last_rate_limits(self, runner: str = "") -> Run | None:
+        """The run of a session at this runner ('' the hub's own) that read the account's rate limits last, or None when none has."""
         row = self._db.execute(
-            "SELECT * FROM runs WHERE rate_limits_at IS NOT NULL ORDER BY rate_limits_at DESC, id DESC LIMIT 1"
+            "SELECT r.* FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.rate_limits_at IS NOT NULL AND s.runner = ?"
+            " ORDER BY r.rate_limits_at DESC, r.id DESC LIMIT 1",
+            (runner,),
         ).fetchone()
         return _load(Run, row) if row else None
 

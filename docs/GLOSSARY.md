@@ -39,7 +39,7 @@ _Avoid_: Module, feature, plugin
 
 **Module** (of the domain):
 A part of the domain that is not a brick: it has its words and rules but no command, route or console page of its own, and the bricks
-reach it through its interface alone (Artifact, Cycle, Git, Ids, Instance, Journal, Library, Runtime, Worksite). French: *module*.
+reach it through its interface alone (Artifact, Cycle, Git, Ids, Instance, Journal, Library, Runners, Runtime, Worksite). French: *module*.
 _Avoid_: Brick, helper
 
 **Edge**:
@@ -122,6 +122,26 @@ A Debussy on a Director's machine, or the hub's own, that runs the runs the hub 
 decides nothing. A session runs on one runner, fixed at its birth. French: *atelier*.
 _Avoid_: Atelier (its French), workshop (too close to Worksite), worker, node, client, runner as the code's `AgentRunner` (`session/runner.py`, Session's adapter that launches a run on a runner: not a runner)
 
+**Runners**:
+The module that keeps the register of the runners, the hub's own among them (`id = ''`, `director = ''`: the shared work), and the one live runner each Director may have. Not a **runner**: it is the book of them, a runner being a machine (ADR 0106). French: *registre des ateliers*.
+_Avoid_: Atelier (its French), fleet, pool
+
+**Place key**:
+How a place is named across the hub and a runner, by a root and a relative path (`runtime:cards/12`, `instance:…`, `local:…`), never by an absolute path, which only the machine that holds it can read. Outside the hub a cwd is a `runtime:` key. French: *clé de lieu*.
+_Avoid_: Path, URL, address
+
+**Order**:
+What the hub writes for a runner to do (`run.launch`, `site.open`…): a kind `<family>.<verb>`, an opaque body, and the key by which its writer finds it again. It is given in order, taken once and ended once. The runner always calls the hub, never the reverse. French: *ordre*.
+_Avoid_: Channel, canal, job (the queue's), task, command
+
+**Runner token**:
+The secret a runner presents to the hub to ask for its orders: it is made at the runner's join, and only its SHA-256 is kept. It is not the **run token**, which is made when an order is taken. French: *jeton d'atelier*.
+_Avoid_: Token alone, key, credential
+
+**Protocol number**:
+The number a runner and its hub must share to talk (`PROTOCOL`); a join at another one is refused with both numbers. French: *numéro de protocole*.
+_Avoid_: Version (the runtime's), API level
+
 **Absent** (a runner):
 Said of a runner the hub has heard nothing from for longer than it allows: its work waits, and past that delay its runs that were
 going are lost, for good. French: *absent*.
@@ -150,7 +170,7 @@ it, even archived. French: *session*.
 _Avoid_: Thread, agent, conversation thread
 
 **Run**:
-One execution of a session, which handles a batch of messages; the runs of a session are numbered from one. Each run has its own **run token**. French: *run*.
+One execution of a session, which handles a batch of messages, at the hub's runner or at a Director's; the runs of a session are numbered from one. Each run has its own **run token**. French: *run*.
 _Avoid_: Job, task, turn (an exchange inside a run)
 
 **Run token**:

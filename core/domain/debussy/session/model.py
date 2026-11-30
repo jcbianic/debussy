@@ -336,6 +336,7 @@ class SessionEntry:
     )
     kit: str = ""  # what it is given to run on (`Kit`), as JSON ("" for none): given to each run, translated by the harness's adapter
     harness: str = "claude"  # the CLI of agent it runs on, fixed at its birth (`HARNESSES`, ADR 0090, D5)
+    runner: str = ""  # the runner it was born at, fixed at its birth (ADR 0106): its id, `''` the Hub's
     native: str = ""  # the id its harness gave it, when the harness does not let it choose (Vibe): what a resume goes by (D6)
     context_used: int = 0  # how full its context was at the end of its last run that said so (`filled`), kept for a cheap read
     context_window: int = 0

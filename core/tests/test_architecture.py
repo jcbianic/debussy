@@ -47,9 +47,10 @@ NOT_BRICKS = {
     "ids",
     "worksite",
     "library",
+    "runners",
     "timing",
 }  # timing: the relevé, neither brick nor module, imported by the edges alone (ADR 0100)
-MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library"]
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library", "runners"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -117,6 +118,7 @@ ADAPTERS = {
     "cycle": set(),  # pure, all of it
     "worksite": {"service", "copies"},  # copies: the seat's copies of the repositories it reads, a folder, a lock, a thread (card 226)
     "library": {"service"},  # model is pure
+    "runners": {"service", "store"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -426,6 +428,12 @@ FOR_TESTS["journal"] = set()
 FOR_TESTS["ids"] = set()
 FOR_TESTS["worksite"] = set()
 FOR_TESTS["library"] = set()
+FOR_TESTS["runners"] = {
+    "HUB",
+    "PROTOCOL",
+    "Joined",
+    "RunnerView",
+}  # the Hub's id, the protocol number and what the register says, which T4.2a's tests read; Session reads them from T4.2a's second ticket
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["timing"] = {"Recorder"}  # what `wire` gives, which a test names to pass it on; the edges keep it unnamed
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
@@ -528,9 +536,9 @@ def test_the_interface_guard_bites():
 INTERFACE = {
     # counted since the honest pins, a measurement corrected, not growth: + 2, SessionState's `live` and `of`, the value `states` returns
     "session": (
-        57,
+        58,
         32,
-    ),  # card 221 (221-4): + bearer, the one verb that checks a run's token, by its hash and under the lock, for the gateway (`POST /cli`), the only verifier of a token; the `Bearer` it answers is nested, no name exported; card 221 (221-2): + SCHEMA_V23, the migration `schema.py` imports for runs.token_hash, the SHA-256 of the token a run is born with (the verbs and the views stay); card 227 (T7a-1): + SCHEMA_V22, the migration `schema.py` imports for sessions.hold_code, hold_why and hold_at, the last verdict of the gates over a message that waits, which Card reads (through SessionState and SessionView) to say why a card is queued; card 196 (T3): + HarnessView, harnesses: each harness a session may run on with the model it gets when none is named, which Agent reads to say what an agent's sessions run on (the instance's for Claude Code, none for Vibe: that default is never given to another CLI); card 199 (199-5): + SCHEMA_V21, the migration `schema.py` imports for runs.instructions, runs.resumed and instructions (the verbs and the views stay: InForceView is nested in Detail); + ServerSeen, SCHEMA_V20 and servers_seen: what the ended runs of a role said of each MCP server, kept at the end of each run in run_servers, which Agent reads to say the state of an agent's connectors (ADR 0098, card 185, T2); + McpServer: the local MCP server a Kit gives an agent, by name (ADR 0098, card 185), which Agent builds from the instance's mcp.toml and Claude's adapter writes in a config file; + runs_of: the runs of each root's whole tree in one read, which Card's board stats use instead of a `tree` per root, a read that took the ledger's lock thousands of times and read messages and labels it threw away (card 149); + SessionState and states: what works and what waits among many sessions, by id, in one read, which Agent's `reach` reads below a card instead of the full views of `find` (card 150, T2); + recast: every session of a role takes another, in its caller's transaction, which Agent uses to merge two agents (card 121); + SCHEMA_V19 and skill_calls: the skills the runs of all sessions or of a role called, each ended run's stream read once and kept in the table run_skills, which Agent reads for an agent's skill usage instead of reading every stream again (card 113); + SCHEMA_V18: sessions.harness and native, the harness a session runs on and the id it gave the session, which the Session tables keep (card 101, ADR 0090); + Kit, SCHEMA_V17: what a session is given to run on, in no harness's words, which Agent works out and hands to Start and LaunchTerms, and which each harness's adapter translates, so that Agent composes no command line any more (card 101, ADR 0090);; + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
+    ),  # card 248 (T4.2a, ADR 0106): + SCHEMA_V24, the migration `schema.py` imports for sessions.runner, the runner a session is born at (the verbs stay: Start and SessionView carry the field, `Sessions` and `wire` take the register); card 221 (221-4): + bearer, the one verb that checks a run's token, by its hash and under the lock, for the gateway (`POST /cli`), the only verifier of a token; the `Bearer` it answers is nested, no name exported; card 221 (221-2): + SCHEMA_V23, the migration `schema.py` imports for runs.token_hash, the SHA-256 of the token a run is born with (the verbs and the views stay); card 227 (T7a-1): + SCHEMA_V22, the migration `schema.py` imports for sessions.hold_code, hold_why and hold_at, the last verdict of the gates over a message that waits, which Card reads (through SessionState and SessionView) to say why a card is queued; card 196 (T3): + HarnessView, harnesses: each harness a session may run on with the model it gets when none is named, which Agent reads to say what an agent's sessions run on (the instance's for Claude Code, none for Vibe: that default is never given to another CLI); card 199 (199-5): + SCHEMA_V21, the migration `schema.py` imports for runs.instructions, runs.resumed and instructions (the verbs and the views stay: InForceView is nested in Detail); + ServerSeen, SCHEMA_V20 and servers_seen: what the ended runs of a role said of each MCP server, kept at the end of each run in run_servers, which Agent reads to say the state of an agent's connectors (ADR 0098, card 185, T2); + McpServer: the local MCP server a Kit gives an agent, by name (ADR 0098, card 185), which Agent builds from the instance's mcp.toml and Claude's adapter writes in a config file; + runs_of: the runs of each root's whole tree in one read, which Card's board stats use instead of a `tree` per root, a read that took the ledger's lock thousands of times and read messages and labels it threw away (card 149); + SessionState and states: what works and what waits among many sessions, by id, in one read, which Agent's `reach` reads below a card instead of the full views of `find` (card 150, T2); + recast: every session of a role takes another, in its caller's transaction, which Agent uses to merge two agents (card 121); + SCHEMA_V19 and skill_calls: the skills the runs of all sessions or of a role called, each ended run's stream read once and kept in the table run_skills, which Agent reads for an agent's skill usage instead of reading every stream again (card 113); + SCHEMA_V18: sessions.harness and native, the harness a session runs on and the id it gave the session, which the Session tables keep (card 101, ADR 0090); + Kit, SCHEMA_V17: what a session is given to run on, in no harness's words, which Agent works out and hands to Start and LaunchTerms, and which each harness's adapter translates, so that Agent composes no command line any more (card 101, ADR 0090);; + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -630,6 +638,10 @@ INTERFACE = {
         10,
         24,
     ),  # one pull from a source, once (the pin does not move): + take, read, record, renew: an offer found and read at its source's version, the lines of what was pulled, the line whose source moved taken there, which Agent's kinds, Board and the instance's copied kinds each wrote out; - blob (read, at the kind's limit), - stale and - keep (renew, with or without a write), - Declared.offers (a pass-through to Upstream.offers); Offer says the line `pulled` from it; card 204: + Declared.local, the file of a line read from its kept folder or its source's copy at its version, never downloaded (Agent reads a skill's lock); card 203 (T2): + Declared.stale and Declared.keep: the line of a name whose source moved (REFUSED CURRENT otherwise) and its version taken, which every kind uses instead of its own; (T1): + Offer, Declared.offered: what the plugged sources offer of a kind, in order, which each kind reads instead of walking the sources; + walkable: a step of a path may be walked, which Agent's catalogue reads for hidden folders (card 123, merged with card 127); + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0093, card 127 T1a)
+    "runners": (
+        7,
+        4,
+    ),  # card 248 (T4.2a, ADR 0106): the register: HUB, PROTOCOL, SCHEMA_V1, Joined, RunnerView, Runners, wire; its verbs list, of, join, and usable (T4.2a, 1.2: whether a session may be born at a runner, which Session asks at each start)
     "worksite": (
         3,
         11,
@@ -1039,6 +1051,11 @@ APART = {
     ),
     "worksite": Apart(
         "cards?|cartes?|boards?|sessions?|agents?|artifacts?|handlers?", ("test_worksite.py",), ("a card", "its Agent", "the handler")
+    ),
+    "runners": Apart(
+        "sessions?|cards?|boards?|agents?|artifacts?|handlers?|worksites?|chantiers?",
+        ("test_runners.py",),
+        ("a session", "the handler", "a worksite"),
     ),
     "host": Apart(
         "cards?|cartes?|boards?|sessions?|agents?|artifacts?|artefacts?|handlers?", ("test_host.py",), ("a session", "the Board")
@@ -2130,7 +2147,7 @@ def path_leaks(model: Any, deep: bool, seen: set[Any] | None = None) -> list[str
     return found
 
 
-def test_no_absolute_path_crosses_the_atelier_protocol():
+def test_no_absolute_path_crosses_the_runner_protocol():
     from debussy.session import runner
 
     found = [leak for name, deep in CROSSES.items() for leak in path_leaks(getattr(runner, name), deep)]
@@ -2151,7 +2168,7 @@ class _Made:
     note: str = ""
 
 
-def test_the_atelier_path_guard_bites():
+def test_the_runner_path_guard_bites():
     assert path_leaks(_Made, True) == [
         "_Made.where: a Path crosses the seam, make it a PlaceKey",
         "_Made.cwd: named like a path, it is not a PlaceKey",

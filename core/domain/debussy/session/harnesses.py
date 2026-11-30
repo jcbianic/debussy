@@ -17,9 +17,11 @@ class Harnesses:
         self._runners = dict(runners)
 
     def launch(self, launch: Launch) -> Ref:
+        self._here(launch)
         return replace(self._of(launch.harness).launch(launch), harness=launch.harness)
 
     def send(self, session: str, launch: Launch) -> Ref:
+        self._here(launch)
         return replace(self._of(launch.harness).send(session, launch), harness=launch.harness)
 
     def observe(self, ref: Ref, steps: int = 0) -> Events:
@@ -34,6 +36,14 @@ class Harnesses:
         if (runner := self._runners.get(harness)) is None:
             return f"pas d'adaptateur pour le harnais {harness!r}"
         return runner.ready(harness)
+
+    @staticmethod
+    def _here(launch: Launch) -> None:
+        """A run for a runner is never launched on this machine (ADR 0106): the seam that reaches it is not wired yet."""
+        if launch.runner:
+            raise LaunchError(
+                f"l'atelier {launch.runner!r} n'est pas encore joignable : un run d'atelier ne se lance pas sur cette machine"
+            )
 
     def _of(self, harness: str) -> AgentRunner:
         try:

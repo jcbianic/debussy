@@ -65,6 +65,7 @@ from debussy.kernel.instance import debussy_build
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title
+from debussy.runners import Runners
 from debussy.session import gates, tree
 from debussy.session import model as d
 from debussy.session import trace as tr
@@ -176,7 +177,9 @@ class Sessions:
         labels: LabelsFor | None = None,
         clock: Callable[[], str] = now,
         new_id: Callable[[], str] = new_id,
+        runners: Runners | None = None,
     ):
+        self._runners = runners  # the register of the places where runs happen (ADR 0106): a session is born at one
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
         self._roots = {
             k: os.path.abspath(v) for k, v in (roots or {}).items()
@@ -304,8 +307,8 @@ class Sessions:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         for s in waiting:
-            with self._lock:  # the gates read no session: once closed (the cap reached), no word is worth reading for those after
-                verdict = gates.admit(self._facts(paused, pace, budget))
+            with self._lock:  # the gates read a session's runner alone: once closed, no word is worth reading after
+                verdict = gates.admit(self._facts(paused, pace, budget, s.runner))
                 s = self._keep_hold(s, verdict)
                 if not isinstance(verdict, gates.Go):
                     continue
@@ -313,7 +316,7 @@ class Sessions:
             if r is not None and r.paused:
                 continue  # its owner is put aside: nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
-                go = isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go)
+                go = isinstance(gates.admit(self._facts(paused, pace, budget, s.runner)), gates.Go)
                 if go and s.id in cut:
                     go = self._rearm(s)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
@@ -769,12 +772,17 @@ class Sessions:
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
         harness = d.checked_harness(start.harness) if s is None and start is not None else ""
+        runner = start.runner if s is None and start is not None else ""
+        if runner and self._runners is None:
+            raise not_found("RUNNER", f"atelier {runner!r} inconnu")
+        if runner and self._runners is not None:
+            self._runners.usable(runner)  # unknown: NOT_FOUND, retired: REFUSED; a session is born at a runner that works
         instructions = start.instructions if s is None and start is not None else ""
         d.check_files([len(f.data) for f in req.files])
         if not instructions.strip() and not req.files:
             checked_text(req.text)  # a text may be blank only when the tell starts a session with instructions
         body = d.SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
-        verdict = gates.admit(self._facts(paused, pace))
+        verdict = gates.admit(self._facts(paused, pace, runner=s.runner if s is not None else runner))
         if isinstance(verdict, gates.Refused):
             raise _Refusal(
                 refused(verdict.code, verdict.why),
@@ -789,10 +797,11 @@ class Sessions:
                 started_at=at,
                 owner=self._owner(start.owner, caller),
                 requester=caller,
-                cwd=self._keyed(start.cwd, known=True),
+                cwd=self._keyed(start.cwd, known=True, runner=runner),
                 model=start.model or self._model,
                 effort=start.effort,
                 harness=harness,
+                runner=runner,
                 role=start.role,
                 title=title,
                 thread=start.thread,
@@ -883,6 +892,7 @@ class Sessions:
             model=s.model,
             effort=s.effort,
             harness=s.harness,
+            runner=s.runner,
             role=s.role,
             title=s.title,
             thread=s.thread,
@@ -977,6 +987,7 @@ class Sessions:
                 effort=s.effort,
                 harness=s.harness,
                 kit=kit,
+                runner=s.runner,
                 token=token,
                 args=() if kit is not None else s.launch_args,
             ),
@@ -1146,12 +1157,12 @@ class Sessions:
         at = self._store.recomputed_at(now)
         return budget is not None and at is not None and at > _before(now, PERIODS[period][0])
 
-    def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None) -> gates.Facts:
-        """What the gates read, in the lock: `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
+    def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None, runner: str = "") -> gates.Facts:
+        """What the gates read, in the lock: `runner` is the one whose runs the cap counts ('' the hub's); `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
         usd, period, spent = budget or self._budget()
         return gates.Facts(
             paused=paused,
-            running=self._store.count_live_runs(),
+            running=self._store.count_live_runs(runner),
             cap=self._current_cap()[0],
             budget=usd,
             period=period,
@@ -1159,7 +1170,7 @@ class Sessions:
             pace=pace,
         )
 
-    def _keyed(self, cwd: str, known: bool = False) -> PlaceKey:
+    def _keyed(self, cwd: str, known: bool = False, runner: str = "") -> PlaceKey:
         """A folder as its key: a relative path is made absolute here, in this process. Told as a key (`racine:relatif`), it is kept as
         it is; with `known`, as a tell asks, the root of that key must be one of this machine's (invalid `PLACE` otherwise: a path that
         holds a colon is written `./a:b`), a row already kept is read leniently, its launch says what it cannot reach."""
@@ -1169,13 +1180,21 @@ class Sessions:
                     "PLACE",
                     f"lieu {cwd!r} : pas de racine {cwd.split(':', 1)[0]!r} (un chemin relatif qui contient « : » s'écrit « ./{cwd} »)",
                 )
-            return keyed(cwd, self._roots)
-        return keyed(os.path.abspath(cwd) if cwd else cwd, self._roots)
+            key = keyed(cwd, self._roots)
+        else:
+            key = keyed(os.path.abspath(cwd) if cwd else cwd, self._roots)
+        if runner and key.split(":", 1)[0] in (LOCAL, "instance"):  # the Hub's own folders: the runner's machine does not have them
+            raise invalid(
+                "PLACE",
+                f"lieu {cwd!r} : une session d'atelier ne travaille pas dans un dossier du siège ({key.split(':', 1)[0]}:), "
+                "elle a son dossier sur la machine de l'atelier",
+            )
+        return key
 
     def _ref(self, r: Run, s: SessionEntry) -> Ref:
         """A run of the ledger as its runner knows it: with the transcript its end found, as the key it was kept under and not to be
         looked for again, and the harness of its session and the id that harness gave it."""
-        return Ref(r.id, r.pid, r.session, PlaceKey(r.transcript) if r.transcript else None, s.harness, s.native)
+        return Ref(r.id, r.pid, r.session, PlaceKey(r.transcript) if r.transcript else None, s.harness, s.native, s.runner)
 
     def _keyed_kit(self, kit: Kit) -> Kit:
         """The kit with the folder of each skill as a key (one already a key is left as it is)."""
