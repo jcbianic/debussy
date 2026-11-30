@@ -17,6 +17,8 @@ const goto = async (id: string) => {
   await nextTick();
   document.querySelector(`[data-test="board-settings-${id}"]`)?.scrollIntoView({ block: "start" });
 };
+// A post's board has the one family, its identity: the page is that section, with no grid nor contents to choose among.
+const alone = computed(() => props.families.length === 1);
 const of = (id: BoardFamilyId) => props.families.find((f) => f.id === id)!;
 // A section's head: each fold is written with its literal name (the lint refuses `:name`), the rest is the same for all.
 const head = (id: BoardFamilyId) => {
@@ -29,12 +31,13 @@ defineExpose({ goto });
 
 <template>
   <div class="board-settings" data-test="board-settings">
-    <div class="board-settings__grid" role="group" :aria-label="t('board.settings.grid.label')" data-test="board-grid">
+    <div v-if="!alone" class="board-settings__grid" role="group" :aria-label="t('board.settings.grid.label')" data-test="board-grid">
       <BoardSettingsTile v-for="f in families" :key="f.id" :family="f" @goto="goto" />
     </div>
-    <BoardSettingsToc :families="families" @goto="goto" />
+    <BoardSettingsToc v-if="!alone" :families="families" @goto="goto" />
     <div class="board-settings__sections">
       <BaseFold name="board-settings-board" v-bind="head('board')"><BoardSettingsIdentity :board="detail.board" :places="places" :linked="linked" :team="recruits.length" @reveal="(line) => $emit('reveal', line)" /></BaseFold>
+      <template v-if="!alone">
       <BaseFold name="board-settings-repositories" v-bind="head('repositories')">
         <BoardSettingsRepositories :repositories="detail.board.repositories" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
         <slot name="clones" />
@@ -74,6 +77,7 @@ defineExpose({ goto });
         <slot name="groups" />
         <BoardSettingsSection :family="of('groups')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BaseFold>
+      </template>
     </div>
   </div>
 </template>

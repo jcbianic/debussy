@@ -126,3 +126,25 @@ test("the sections Dépôts, Recettes and Presets say the view: a repository, a 
   const none = await sections(MINIMAL, { presets: [] });
   assert.ok(none.find("[data-test=board-settings-presets] [data-test=board-pace-capacity]"), "this machine's pace is said even when the file declares no preset");
 });
+
+test("a post's board shows its section Identité alone: no grid, no contents, no other section", async () => {
+  const d = detail({ post: true, model: "poste" });
+  const families = boardSettings(d, MINIMAL, [], []);
+  const { find, findAll } = await mount(Settings, { detail: d, families, places: MINIMAL, linked: false, recruits: [], routines: [] });
+  assert.deepEqual(findAll("[data-grammar]").map((s) => s.getAttribute("data-test")), ["board-settings-board"]);
+  assert.equal(find("[data-test=board-grid]"), null);
+  assert.equal(find("[data-test=board-toc]"), null);
+  assert.match(find("[data-test=board-settings-board]")!.textContent!, /poste/);
+});
+
+test("an unreadable board keeps what the ledger knows, with no link into the file: its pace, its groups, its clones", async () => {
+  const d = detail({ problem: "decisions : se déclare dans un type de carte", states: [], columns: [], repositories: [], recipes: [], routines: [], presets: [], watch: null, issues: [{ id: "backlog" }] });
+  const families = boardSettings(d, null, [], []);
+  const { find, findAll } = await mount(Settings, { detail: d, families, places: null, linked: false, recruits: [], routines: [] }, { clones: () => h("p", { "data-test": "lent-clones" }, "c"), groups: () => h("p", { "data-test": "lent-groups" }, "g") });
+  assert.equal(find("[data-test=board-tile-groups]")!.getAttribute("data-status"), "set");
+  assert.equal(find("[data-test=board-tile-states]")!.getAttribute("data-status"), "bad");
+  assert.match(find("[data-test=board-settings-presets] [data-test=board-pace-capacity]")!.textContent!, /2/);
+  assert.ok(find("[data-test=board-settings-repositories] [data-test=lent-clones]"));
+  assert.ok(find("[data-test=board-settings-groups] [data-test=lent-groups]"));
+  assert.equal(findAll("[data-test=board-settings-reveal]").length, 0);
+});

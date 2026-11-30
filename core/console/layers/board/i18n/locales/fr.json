@@ -965,6 +965,8 @@
         "formerNow": "forme ancienne, à écrire : {now}",
         "formerRemove": "forme ancienne, à retirer",
         "tally": "{set} réglées, {default} par défaut",
+        "nolinkUnreadable": "Aucun lien vers le fichier : sa définition ne se lit pas.",
+        "nolinkRefused": "Le contrôle de la définition active est refusé ({reason}) : aucun lien vers le fichier, les valeurs sont celles de la vue.",
         "goto": "Aller à la section"
       },
       "family": {
@@ -1006,7 +1008,7 @@
         "default": "par défaut",
         "warn": "à surveiller",
         "bad": "en erreur",
-        "locked": "verrouillé"
+        "unchecked": "non vérifié"
       },
       "toc": {
         "label": "Sommaire des réglages"

@@ -21,3 +21,10 @@ test("the tile leads to the section of its family, and says which when it is cho
   (find("[data-test=board-tile-watch]") as HTMLElement).click();
   assert.deepEqual(emitted.goto, [["watch"]]);
 });
+
+test("a family whose file was not checked wears no pastille, and the tile says so", async () => {
+  const { find } = await mount(SettingsTile, { family: family({ status: "unchecked", count: 3 }) });
+  assert.equal(find("[data-test=board-tile-status]"), null);
+  assert.equal(find("[data-test=board-tile-watch]")!.getAttribute("data-status"), "unchecked");
+  assert.equal(find("[data-test=board-tile-watch]")!.getAttribute("aria-label"), "Veille : non vérifié, 3");
+});

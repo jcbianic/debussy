@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardHealth } from "../../utils/boardSettings.ts";
 import SettingsHealth from "./SettingsHealth.vue";
 
-const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", draft: false, migration: "", former: [], ...more });
+const health = (more: Partial<BoardHealth> = {}): BoardHealth => ({ tone: "ok", status: "same", problem: "", refused: "", draft: false, migration: "", former: [], ...more });
 const props = (more = {}) => ({ health: health(), updated: "2026-11-08T13:05:00Z", busy: false, ...more });
 
 test("a file that reads says so, with the date of the active definition, and offers no act", async () => {
@@ -47,6 +47,23 @@ test("an active definition that no longer reads is not said to read; the board's
   const text = find("[data-test=board-health]")!.textContent!;
   assert.match(text, /ne se lit plus/);
   assert.doesNotMatch(text, /decisions/);
+});
+
+test("an unreadable definition says there is no link into the file, and why", async () => {
+  const { find } = await mount(SettingsHealth, props({ health: health({ tone: "bad", problem: "x" }) }));
+  assert.match(find("[data-test=board-health-nolink]")!.textContent!, /aucun lien vers le fichier : sa définition ne se lit pas/i);
+});
+
+test("a check refused on a definition that reads says its reason, and that there is no link into the file", async () => {
+  const { find } = await mount(SettingsHealth, props({ health: health({ tone: "warn", refused: "agent : « zz » n'est plus déclaré" }) }));
+  const text = find("[data-test=board-health-nolink]")!.textContent!;
+  assert.match(text, /agent : « zz » n'est plus déclaré/);
+  assert.match(text, /aucun lien vers le fichier/i);
+});
+
+test("a definition that reads and checks has no such line", async () => {
+  const { find } = await mount(SettingsHealth, props());
+  assert.equal(find("[data-test=board-health-nolink]"), null);
 });
 
 test("the banner counts the families set and those by default", async () => {

@@ -5,10 +5,10 @@ import { boardFamilyOf, boardHealth, boardLine, boardSettings } from "./boardSet
 
 const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "" });
 const board = (more = {}) => ({ problem: "", migration: "", former: [], ...more });
-const health = (f: BoardFile | null, more = {}, dirty = false) => boardHealth({ file: f, board: board(more), dirty });
+const health = (f: BoardFile | null, more = {}, dirty = false, refused = "") => boardHealth({ file: f, board: board(more), dirty, refused });
 
 test("a file that reads and a definition alike are healthy, with nothing to say", () => {
-  assert.deepEqual(health(file("same")), { tone: "ok", status: "same", problem: "", draft: false, migration: "", former: [] });
+  assert.deepEqual(health(file("same")), { tone: "ok", status: "same", problem: "", refused: "", draft: false, migration: "", former: [] });
 });
 
 test("a file read but not adopted yet, or missing, asks for attention; an invalid one is bad, and says why", () => {
@@ -38,6 +38,16 @@ test("a migration or a former form warns and is carried to the banner", () => {
   assert.equal(h.tone, "warn");
   assert.equal(h.migration, "[[repositories]]");
   assert.deepEqual(h.former, former);
+});
+
+test("an active definition whose check was refused warns and says why; an unreadable one has no check to refuse", () => {
+  const h = health(file("same"), {}, false, "agent : « zz » n'est plus déclaré");
+  assert.equal(h.tone, "warn");
+  assert.equal(h.refused, "agent : « zz » n'est plus déclaré");
+  const bad = health(file("same"), { problem: "x" }, false, "x");
+  assert.equal(bad.tone, "bad");
+  assert.equal(bad.refused, "");
+  assert.equal(health(file("same")).refused, "");
 });
 
 test("a file not read yet is not an alarm", () => {
@@ -116,13 +126,25 @@ test("a definition that does not read marks the families of the file bad, and le
   assert.equal(fam(list, "groups").status, "default");
 });
 
-test("a post's board is locked, but for its identity", () => {
-  const list = boardSettings(detail({}, { post: true }), {}, [], []);
-  assert.equal(fam(list, "board").status, "set");
-  assert.ok(list.filter((f) => f.id !== "board").every((f) => f.status === "locked"));
+test("a post's board shows its identity alone: no other family, whatever its file says", () => {
+  const list = boardSettings(detail({}, { post: true, issues: [{}] }), {}, [{ posts: ["handler"] }] as never, []);
+  assert.deepEqual(list.map((f) => [f.id, f.status]), [["board", "set"]]);
 });
 
-test("without places, a list is counted from the view and a table is by default", () => {
+test("an unreadable definition keeps what the ledger knows: its groups are counted and set, its file's families are bad", () => {
+  const list = boardSettings(detail({}, { problem: "x", issues: [{}, {}] }), null, [], []);
+  assert.deepEqual([fam(list, "groups").status, fam(list, "groups").count], ["set", 2]);
+  assert.ok(list.filter((f) => f.id !== "posts" && f.id !== "groups").every((f) => f.status === "bad"));
+});
+
+test("a definition that reads but whose check was refused keeps its values and wears no pastille of set or default", () => {
+  const list = boardSettings(detail({}, { states: [{}, {}], routines: [{}], issues: [{}] }), null, [], []);
+  assert.deepEqual([fam(list, "states").status, fam(list, "states").count], ["unchecked", 2]);
+  assert.deepEqual([fam(list, "watch").status, fam(list, "targets").status], ["unchecked", "unchecked"]);
+  assert.equal(fam(list, "groups").status, "set");   // this machine's, not the file's
+});
+
+test("without places, a list is counted from the view", () => {
   const list = boardSettings(detail({}, { states: [{}, {}], routines: [{}] }), null, [], []);
-  assert.deepEqual([fam(list, "states").status, fam(list, "states").count, fam(list, "routines").count, fam(list, "watch").status], ["set", 2, 1, "default"]);
+  assert.deepEqual([fam(list, "states").count, fam(list, "routines").count], [2, 1]);
 });

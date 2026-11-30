@@ -25,6 +25,8 @@ const statusText = computed(() => {
         <span class="board-health__since num">{{ t("board.settings.health.since", { when: shortTime(updated) }) }}</span>
         <span v-if="tally" class="board-health__since num" data-test="board-health-tally">{{ t("board.settings.health.tally", { set: tally.set, default: tally.default }) }}</span>
       </p>
+      <p v-if="health.problem && health.status !== 'invalid' && health.tone === 'bad'" class="board-health__nolink" data-test="board-health-nolink">{{ t("board.settings.health.nolinkUnreadable") }}</p>
+      <p v-else-if="health.refused" class="board-health__nolink" data-test="board-health-nolink">{{ t("board.settings.health.nolinkRefused", { reason: health.refused }) }}</p>
       <div v-if="health.draft" class="board-health__draft" data-test="board-health-draft">
         <span>{{ t("board.settings.health.draft") }}</span>
         <UButton size="xs" :label="t('board.definition.save')" icon="i-lucide-save" :loading="busy" data-test="board-health-save" @click="$emit('save')" />

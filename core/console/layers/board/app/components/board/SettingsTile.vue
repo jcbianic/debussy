@@ -15,6 +15,6 @@ const status = computed(() => label(BOARD_STATUS_LABEL[props.family.status]));
     <UIcon :name="def.icon" class="icon-m" aria-hidden="true" />
     <span class="board-tile__label">{{ label(def.label) }}</span>
     <b class="board-tile__count num">{{ family.count }}</b>
-    <span class="board-tile__dot" role="img" :aria-label="status" :title="status" data-test="board-tile-status" />
+    <span v-if="family.status !== 'unchecked'" class="board-tile__dot" role="img" :aria-label="status" :title="status" data-test="board-tile-status" />
   </a>
 </template>

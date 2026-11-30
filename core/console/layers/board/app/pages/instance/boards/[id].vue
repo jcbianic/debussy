@@ -28,10 +28,10 @@ await Promise.all([c.ready, team.ready, routined.ready]);
 // Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
 useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
 const { t } = useI18n();
-const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value }) : null));
+const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value, refused: c.placesProblem.value }) : null));
 const modes = computed(() => [{ id: "view" as const, label: t("board.settings.mode.view") }, { id: "file" as const, label: t("board.settings.mode.file") }]);
 // What the view says: a family per table of the file (its status, its count, its lines), over the active definition's places; a routine held makes its family warn.
-const families = computed(() => (data.value && !boardIsPost(data.value.board) ? boardSettings(data.value, c.places.value, team.recruits.value, routined.routines.value) : []));
+const families = computed(() => (data.value ? boardSettings(data.value, c.places.value, team.recruits.value, routined.routines.value) : []));
 const tally = computed(() => ({ set: families.value.filter((f) => f.status === "set").length, default: families.value.filter((f) => f.status === "default").length }));
 const settings = useTemplateRef("settings");
 // From the banner: to a family's section, from the file's mode too.
@@ -58,13 +58,13 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
+    <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" :tally="boardIsPost(data.board) ? undefined : tally" @save="c.save" @reset="c.reset" @goto="gotoFamily" />
     <template v-if="!boardIsPost(data.board)">
-      <BoardSettingsHealth v-if="health" :health="health" :updated="data.board.updated_at" :busy="editing.busy.value" :tally="tally" @save="c.save" @reset="c.reset" @goto="gotoFamily" />
       <BaseSegmented v-if="file" :model-value="mode" :options="modes" :label="t('board.settings.mode.label')" data-test="board-mode" @update:model-value="c.setMode" />
     </template>
     <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
     <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
-    <BoardSettings v-if="!boardIsPost(data.board) && mode === 'view'" ref="settings" :detail="data" :families="families" :places="c.places.value" :recruits="team.recruits.value" :routines="routined.routines.value" :linked="c.linked.value" @reveal="c.reveal">
+    <BoardSettings v-if="boardIsPost(data.board) || mode === 'view'" ref="settings" :detail="data" :families="families" :places="c.places.value" :recruits="team.recruits.value" :routines="routined.routines.value" :linked="c.linked.value" @reveal="c.reveal">
       <template #workflow>
         <BoardWorkflow v-model:type="flowType" :flow="flow" :problem="flowProblem" :selected="selected" :folded="zonesFolded" @select="(key) => (selected = key)" @fold="c.foldZone" />
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />

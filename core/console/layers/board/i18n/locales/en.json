@@ -965,6 +965,8 @@
         "formerNow": "former form, to write: {now}",
         "formerRemove": "former form, to remove",
         "tally": "{set} set, {default} by default",
+        "nolinkUnreadable": "No link into the file: its definition does not read.",
+        "nolinkRefused": "The active definition's check is refused ({reason}): no link into the file, the values are the view's.",
         "goto": "Go to the section"
       },
       "family": {
@@ -1006,7 +1008,7 @@
         "default": "default",
         "warn": "to watch",
         "bad": "in error",
-        "locked": "locked"
+        "unchecked": "unchecked"
       },
       "toc": {
         "label": "Settings contents"

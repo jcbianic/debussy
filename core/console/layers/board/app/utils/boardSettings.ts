@@ -13,6 +13,8 @@ export type BoardHealth = {
   tone: BoardHealthTone;
   status: BoardFile["status"];
   problem: string;
+  /** Why the check of the active definition was refused though it reads (an agent no longer declared): the sections keep their values, with no link into the file. Empty otherwise. */
+  refused: string;
   /** An edit not saved yet: the sections show the active definition, not the draft. */
   draft: boolean;
   migration: string;
@@ -20,19 +22,20 @@ export type BoardHealth = {
 };
 
 /** The health of a board's file: read from the file's status, the board's own problem (its active definition no longer reads), a draft waiting, a migration and the former forms. */
-export function boardHealth({ file, board, dirty }: { file: BoardFile | null; board: Pick<BoardView, "problem" | "migration" | "former">; dirty: boolean }): BoardHealth {
+export function boardHealth({ file, board, dirty, refused = "" }: { file: BoardFile | null; board: Pick<BoardView, "problem" | "migration" | "former">; dirty: boolean; refused?: string }): BoardHealth {
   const status = file?.status ?? "same";
   const problem = status === "invalid" ? file!.problem : board.problem;
   const bad = status === "invalid" || !!board.problem;
-  const warn = status === "changed" || status === "missing" || dirty || !!board.migration || board.former.length > 0;
-  return { tone: bad ? "bad" : warn ? "warn" : "ok", status, problem, draft: dirty, migration: board.migration, former: board.former };
+  const unchecked = bad ? "" : refused;   // an unreadable definition has no check to refuse: its own problem says it
+  const warn = status === "changed" || status === "missing" || dirty || !!unchecked || !!board.migration || board.former.length > 0;
+  return { tone: bad ? "bad" : warn ? "warn" : "ok", status, problem, refused: unchecked, draft: dirty, migration: board.migration, former: board.former };
 }
 
 /** The families of settings the page shows: the file's, in the order of its grammar, then two read across (the posts held, this machine's groups of issues). */
 export type BoardFamilyId =
   | "board" | "repositories" | "recipes" | "states" | "columns" | "types" | "activity" | "watch" | "split" | "targets" | "routines" | "presets" | "test"
   | "posts" | "groups";
-export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "locked";
+export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "unchecked";   // unchecked: the file's check was refused, so what it declares is not known
 export type BoardAlert = { kind: "migration" | "former" | "clone" | "routine"; place: string };
 export type BoardFamily = {
   id: BoardFamilyId;
@@ -69,7 +72,7 @@ export const BOARD_FAMILIES = [
 /** What a pastille says, in words (the colour alone says nothing). */
 export const BOARD_STATUS_LABEL = {
   set: tk("board.settings.status.set"), default: tk("board.settings.status.default"), warn: tk("board.settings.status.warn"),
-  bad: tk("board.settings.status.bad"), locked: tk("board.settings.status.locked"),
+  bad: tk("board.settings.status.bad"), unchecked: tk("board.settings.status.unchecked"),
 } as const satisfies Record<BoardFamilyStatus, string>;
 
 const FILE_FAMILIES: ReadonlySet<string> = new Set(BOARD_FAMILIES.filter((f) => f.tables.length).map((f) => f.id));
@@ -92,7 +95,8 @@ const VIEWED: Record<string, (b: BoardView) => number> = {
 /** The families of the page, each with its status (locked, bad, warn, set, default), its count, its lines and its alerts; the values are read in the view, not here. */
 export function boardSettings(detail: BoardDetail, places: Record<string, number> | null, recruits: readonly Pick<BoardRecruit, "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): BoardFamily[] {
   const { board } = detail;
-  return BOARD_FAMILIES.map((def): BoardFamily => {
+  // A post's board shows its identity alone (its file says its look, the core's model says the rest).
+  return BOARD_FAMILIES.filter((def) => !board.post || def.id === "board").map((def): BoardFamily => {
     const id = def.id as BoardFamilyId;
     const inFile = FILE_FAMILIES.has(id);
     const entries = def.list ? Object.entries(places ?? {}).filter(([p]) => new RegExp(`^${id}\\[\\d+\\]$`).test(p)).map(([, line]) => line) : [];
@@ -110,9 +114,9 @@ export function boardSettings(detail: BoardDetail, places: Record<string, number
     else count = def.list ? entries.length : keys.length ? 1 : 0;
     const lines = keys.map((k) => places![k]!);
     const status: BoardFamilyStatus =
-      board.post && id !== "board" ? "locked"
-      : board.problem && inFile ? "bad"
+      board.problem && inFile ? "bad"
       : alerts.length ? "warn"
+      : places === null && inFile && id !== "board" ? "unchecked"
       : count > 0 ? "set"
       : "default";
     return { id, tables: [...def.tables], status, count, line: def.list ? (entries[0] ?? 0) : (lines.length ? Math.min(...lines) : 0), entries, alerts };
