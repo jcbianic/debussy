@@ -2,6 +2,9 @@
 // for now the health of the board's file, which the banner above both modes tells.
 import type { BoardFile, BoardView } from "./boards";
 
+/** The page's two modes: what the board is configured to do (`view`), and its file with the drawing over it (`file`). */
+export type BoardMode = "view" | "file";
+
 export type BoardHealthTone = "ok" | "warn" | "bad";
 
 /** The file's state, said once: `tone` (bad when nothing of it can be adopted, warn when something waits or is to be written anew), why, and what the banner lists. */

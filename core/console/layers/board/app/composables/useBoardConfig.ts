@@ -1,3 +1,5 @@
+import type { BoardMode } from "../utils/boardSettings";
+
 // A board's configuration: its read (light, read again and again, with the sessions it owns and its clone), its file (read when the
 // page opens, after a save, when the active definition changes and when the Director asks: never on every tick), the draft of its
 // definition, the form of an issue group, and its acts (save the definition, speak to its steward, designate the path of its clone,
@@ -69,7 +71,16 @@ export function useBoardConfig(id: Ref<string>) {
   }, { immediate: true });   // the draft may already be there: the first read takes it from the file at once
   onScopeDispose(() => clearTimeout(timer));
   /** The editor's cursor goes to a line of the draft (`at` tells two asks for one line apart). */
-  const reveal = (line: number) => { if (line) cursor.value = { line, at: Date.now() }; };
+  const reveal = (line: number) => { if (line) { cursor.value = { line, at: Date.now() }; void setMode("file"); } };
+
+  // The page's two modes, in the address (`?vue=fichier`): the view by default, the file (the drawing over the editor) when asked, and when a line is to be shown.
+  const route = useRoute();
+  const router = useRouter();
+  const mode = computed<BoardMode>(() => (route.query.vue === "fichier" ? "file" : "view"));
+  const setMode = async (to: BoardMode) => {
+    const { vue: _, ...rest } = route.query;
+    await router.replace({ query: to === "file" ? { ...rest, vue: "fichier" } : rest });
+  };
 
   const editing = useAct();
   const telling = useAct();
@@ -96,7 +107,7 @@ export function useBoardConfig(id: Ref<string>) {
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([detail.ready, filed, placed]).then(() => undefined);
-  return { places, placesProblem, linked, flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
+  return { mode, setMode, places, placesProblem, linked, flow, flowProblem: checking.failure, selected, flowType, zonesFolded, foldZone, cursor, reveal, ready, refresh: detail.refresh, data, error, file, reread, draft, dirty, reset, message, files, editing, telling, save, tell, paths, cloning, designate, grouping, groupForm, setGroup, removeGroup };
 }
 
 /** A short stamp of a text (FNV-1a), to key what is read of a definition by the definition itself without the text in the key. */

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, nuxt, tick, startEach } from "../../../../test/composable.ts";
 import { useBoardConfig } from "./useBoardConfig.ts";
 
 startEach(import.meta.url);
@@ -227,5 +227,39 @@ test("a refused check leaves no places and says why; no link", async () => {
   assert.equal(result.places.value, null);
   assert.notEqual(result.placesProblem.value, "");
   assert.equal(result.linked.value, false);
+  await unmount();
+});
+
+test("?vue=fichier is the file mode; any other value, or none, is the view", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  assert.equal(result.mode.value, "view");
+  nuxt.route.query = { vue: "fichier" };
+  assert.equal(result.mode.value, "file");
+  nuxt.route.query = { vue: "autre" };
+  assert.equal(result.mode.value, "view");
+  await unmount();
+});
+
+test("choosing a mode writes it in the address, keeping the rest of it; the view leaves none", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  nuxt.route.query = { x: "1" };
+  const { result, unmount } = await open();
+  await result.setMode("file");
+  assert.deepEqual(nuxt.route.query, { x: "1", vue: "fichier" });
+  await result.setMode("view");
+  assert.deepEqual(nuxt.route.query, { x: "1" });
+  await unmount();
+});
+
+test("revealing a line goes to the file mode, where the editor is, and sets the cursor", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const { result, unmount } = await open();
+  result.reveal(7);
+  assert.equal(result.cursor.value?.line, 7);
+  assert.equal(nuxt.route.query.vue, "fichier");
   await unmount();
 });
