@@ -1609,6 +1609,25 @@ test("a draft edited in the file mode shows on the view as a banner: the view ke
   await page.goto(`${BASE}/instance/boards`);
 });
 
+test("the view opens on a grid of tiles and its contents, a tile leads to its section, and on a phone nothing scrolls sideways", EACH, async () => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${BASE}/instance/boards/${SELF}`);
+  await hydrated();
+  await page.locator("[data-test=board-grid]").waitFor();
+  assert.equal(await page.locator("[data-test=board-grid] [data-test^=board-tile-]").count(), 15);   // a tile per family
+  assert.equal(await page.locator("[data-test=board-toc] a").count(), 15);
+  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /\d+ réglées, \d+ par défaut/);
+  assert.ok(await page.locator("[data-grammar='[[states]]'][data-declared=true]").count() > 0);   // the drawing is in the states
+  await page.click("[data-test=board-toc-targets]");
+  assert.equal(await page.locator("[data-test=board-settings-targets]").isVisible(), true);
+  await page.setViewportSize({ width: 375, height: 800 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("[data-test=board-grid]")).gridTemplateColumns.split(" ").length), 1);
+  assert.equal(await page.evaluate(() => { const toc = document.querySelector("[data-test=board-toc]"); return toc.scrollWidth > toc.clientWidth && getComputedStyle(toc).overflowX === "auto"; }), true);   // the contents scroll on their own
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${BASE}/instance/boards`);
+});
+
 test("asking for a board starts its Board Steward in the instance's repository, and the board is pending", EACH, async () => {
   await page.fill("[data-test=board-search]", "");
   await page.click("[data-test=new-board]");
