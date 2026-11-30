@@ -80,3 +80,13 @@ test("a board with no group says it arms no card from an issue yet", async () =>
   const { find } = await mount(IssueGroups, props({ groups: [] }));
   assert.match(find("[data-test=board-groups-none]")!.textContent!, /Aucun groupe/);
 });
+
+test("the form that adds a group is folded behind « Ajouter un groupe », and « Modifier » opens it on the group chosen", async () => {
+  const { find } = await mount(IssueGroups, props({ "onUpdate:form": () => {} }));
+  const fold = find("details[data-test=board-group-add-fold]") as HTMLDetailsElement;
+  assert.equal(fold.open, false);
+  assert.match(fold.querySelector("summary")!.textContent!, /Ajouter un groupe/);
+  (find("[data-test=board-group-edit]") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(fold.open, true);
+});

@@ -1564,39 +1564,27 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.goto(`${BASE}/instance/boards`);
 });
 
-test("a board's configuration draws its workflow in its section États, with its states' table; in Fichier, above the definition: a state says what it takes, a draft redraws it", EACH, async () => {
+test("a board's configuration draws its workflow in its section États, with its states' table; the file's mode holds the file alone, and says at once why a draft does not read", EACH, async () => {
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
+  assert.equal(await page.locator("[data-test=board-settings-states]").getAttribute("data-open"), null);   // every section is folded
+  await page.click("[data-test=board-tile-states]");   // a tile opens its section
   await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").waitFor();   // the drawing and its facts are in the section, not in the rail
   assert.equal(await page.locator("[data-test=page-rail] [data-test=board-flow-facts]").count(), 0);
-  assert.ok(await page.locator("[data-test=board-settings-states] tr[data-test=board-state-on-hold]").count());   // a row per state, with the capacity and the pause of this machine
-  assert.ok(await page.locator("[data-test=board-settings-states] [data-test=board-state-capacity]").count());
+  assert.ok(await page.locator("[data-test=board-settings-states] tr[data-test=board-state-on-hold]").count());   // a row per state
+  assert.equal(await page.locator("[data-test=board-settings-states] [data-test=board-state-capacity]").count(), 0);   // the capacity is this machine's: the board's page sets it
   await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-on-hold]").click();
   assert.match(await page.locator("[data-test=board-settings-states] [data-test=board-flow-facts]").innerText(), /On y vient de partout/);
   await page.goto(`${BASE}/instance/boards/${SELF}?vue=fichier`);
   await hydrated();
-  await page.locator("[data-test=board-flow-state-draft]").waitFor();
-  await page.locator("[data-test=board-flow-state-on-hold]").waitFor();
-  assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /Cliquez un état/);
-  await page.locator("[data-test=board-flow-state-on-hold]").click();
-  assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /On y vient de partout/);
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-1-state-selected.png") });   // for a demo, not a check
-  await page.locator("[data-test=board-flow-type] button", { hasText: "Carte" }).click();
-  await page.locator("[data-test=board-flow-state-draft][data-lit]").waitFor();
+  await page.locator("[data-test=board-editor]").waitFor();
+  assert.equal(await page.locator("[data-test=board-flow-state-on-hold]").count(), 0);   // no drawing over the file
+  assert.equal(await page.locator("[data-test=board-groups]").count(), 0);   // nor the groups, nor the clones: they are sections of the view
+  assert.equal(await page.locator("[data-test=board-clone-block]").count(), 0);
   const text = await page.inputValue("[data-test=board-editor]");
-  await page.fill("[data-test=board-editor]", text + '[[states]]\nid = "review"\nlabel = "Revue"\nfrom = ["on-hold", "done"]\n[[states]]\nid = "done"\nlabel = "Fini"\nfrom = ["review"]\nwhen = { artifact = "pr" }\nend = "success"\n'
-    + '[[states]]\nid = "dropped"\nlabel = "Abandonné"\nfrom = ["draft", "on-hold", "review"]\nend = "failure"\n');
-  await page.locator("[data-test=board-flow-state-done]").waitFor();   // redrawn once the typing pauses, nothing saved
-  await page.locator("[data-test=board-flow-state-done]").click();
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-0-draft-redrawn.png") });   // for a demo, not a check
-  assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /Il faut un artefact « La PR »/);
-  await page.click("[data-test=board-flow-reveal]");
-  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "TEXTAREA");
   await page.fill("[data-test=board-editor]", text + "[[states]]\n");
-  await page.locator("[data-test=board-flow-problem]").waitFor();   // a draft that does not read: why, over the last drawing
+  await page.locator("[data-test=board-flow-problem]").waitFor();   // a draft that does not read: why, over the editor
   await expected(422, "/api/boards/check");
-  await page.locator("[data-test=board-flow-state-done]").waitFor();
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "workflow-2-draft-that-does-not-read.png") });
   await page.goto(`${BASE}/instance/boards`);
 });
 
@@ -1621,17 +1609,22 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
-  await page.locator("[data-test=board-grid]").waitFor();
-  assert.equal(await page.locator("[data-test=board-grid] a[data-test^=board-tile-]").count(), 15);   // a tile per family
+  await page.locator("[data-test=board-grid-file]").waitFor();
+  assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 13);   // a tile per family of the file, under its intertitle
+  assert.equal(await page.locator("[data-test=board-grid-elsewhere] a[data-test^=board-tile-]").count(), 2);   // and two read across
   assert.equal(await page.locator("[data-test=board-toc] a").count(), 15);
-  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /\d+ réglées, \d+ par défaut/);
+  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /13 familles · \d+ réglées · \d+ par défaut/);
+  assert.equal(await page.locator("[data-test=board-toc]").evaluate((n) => getComputedStyle(n).opacity), "0");   // the dock waits while the grids are in view
   assert.ok(await page.locator("[data-grammar='[[states]]'][data-declared=true]").count() > 0);   // the drawing is in the states
-  await page.click("[data-test=board-toc-targets]");
+  await page.click("[data-test=board-tile-targets]");
   assert.equal(await page.locator("[data-test=board-settings-targets]").isVisible(), true);
+  await page.waitForFunction(() => document.querySelector("[data-test=board-toc]").hasAttribute("data-shown"));   // the grids have scrolled away: the dock shows,
+  await page.waitForFunction(() => document.querySelector("[data-test=board-toc-targets]").getAttribute("aria-current") === "true");   // the chip of the section on screen current
+  assert.ok((await page.locator("[data-test=board-toc]").boundingBox()).y >= (await page.locator(".page-head").boundingBox()).y);   // under the page's header, not over it
   await page.setViewportSize({ width: 375, height: 800 });
   // What this view draws holds in the width: the page's own header at 375 px (the topbar, the actions) is the mobile pass's (T9), not asserted here.
   await page.waitForFunction(() => { const box = document.querySelector("[data-test=board-settings]"); return box.scrollWidth <= box.clientWidth && box.getBoundingClientRect().right <= document.documentElement.clientWidth; });
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("[data-test=board-grid]")).gridTemplateColumns.split(" ").length), 1);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("[data-test=board-grid-file]")).gridTemplateColumns.split(" ").length), 1);
   assert.equal(await page.evaluate(() => { const toc = document.querySelector("[data-test=board-toc]"); return toc.scrollWidth > toc.clientWidth && getComputedStyle(toc).overflowX === "auto"; }), true);   // the contents scroll on their own
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(`${BASE}/instance/boards`);
@@ -1640,6 +1633,7 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
 test("the link of a setting on the view leads to its line in the file: the file's mode, the editor focused on `name =`", EACH, async () => {
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
+  await page.click("[data-test=board-tile-board]");
   await page.locator("[data-key='board.name'] [data-test=board-setting-reveal]").click();
   await page.waitForURL("**/instance/boards/**vue=fichier");
   await page.locator("[data-test=board-editor]").waitFor();
@@ -1652,16 +1646,23 @@ test("the rail of a board's configuration holds its steward alone; the repositor
   await hydrated();
   const rail = page.locator("[data-test=page-rail]");
   await rail.locator("[data-test=board-steward], [data-test=board-conversation-new]").first().waitFor();   // its steward and its conversations stay in the rail, which opens its panel
-  for (const gone of ["board-facts", "board-definition-link", "board-repository", "board-clone-block", "board-recipes", "board-agents"]) assert.equal(await rail.locator(`[data-test=${gone}]`).count(), 0, gone);
+  for (const gone of ["board-definition-link", "board-repository", "board-clone-block", "board-recipes"]) assert.equal(await rail.locator(`[data-test=${gone}]`).count(), 0, gone);
+  await rail.locator("[data-test=board-facts]").waitFor();   // its definition (the date of the active one, how its file stands) stays, with its posts held, folded
+  assert.match(await rail.locator("[data-test=board-facts]").innerText(), /Fichier/);
+  assert.equal(await rail.locator("[data-test=board-rail-posts]").getAttribute("data-open"), null);
+  await page.click("[data-test=board-tile-repositories]");
   const repositories = page.locator("[data-test=board-settings-repositories]");
   await repositories.locator("[data-key='repositories.repository']").first().waitFor();
   assert.ok(await repositories.locator("[data-test=board-clone-block] [data-test=board-clone-path]").count() > 0);   // the clone is designated from the section
+  await page.click("[data-test=board-tile-presets]");
   const pace = page.locator("[data-test=board-settings-presets]");
   for (const key of ["capacity", "paused", "preset"]) {   // this machine's pace, read only, each leading to the board's page
     const row = pace.locator(`[data-test=board-pace-${key}]`);
     assert.match(await row.innerText(), /cette machine/);
     assert.equal(await row.locator("a").getAttribute("href"), `/boards/${SELF}`);
   }
+  await page.click("[data-test=board-tile-groups]");
+  await page.locator("[data-test=board-settings-groups] [data-test=board-group-add-fold] summary").click();   // its form is folded behind « Ajouter un groupe »
   await page.locator("[data-test=board-settings-groups] [data-test=board-group-set]").waitFor();   // a group is set from its section
   await page.goto(`${BASE}/instance/boards`);
 });
@@ -3005,7 +3006,9 @@ test("a board's issue group is set on its configuration, not in its file", EACH,
   for (let i = 0; i < 100 && (await gateway(`/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/instance/boards/produit`);
   await hydrated();
+  await page.click("[data-test=board-tile-groups]");
   await page.locator("[data-test=board-settings-groups] [data-test=board-groups-none]").waitFor();   // the groups are a section of the view
+  await page.locator("[data-test=board-group-add-fold] summary").click();   // the form is folded behind « Ajouter un groupe »
   await page.fill("[data-test=board-group-label]", "À cadrer");
   await page.fill("[data-test=board-group-id]", "backlog");
   await page.fill("[data-test=board-group-milestone]", "v5");
@@ -4470,6 +4473,7 @@ test("a board's routine opens its card by itself; the rail says where it is, run
   // Its configuration says the same routine in the section Routines: its interval, the switch of this machine read only, and its link back to the board's page.
   await page.goto(`${BASE}/instance/boards/hygiene`);
   await hydrated();
+  await page.click("[data-test=board-tile-routines]");
   const section = page.locator("[data-test=board-settings-routines] [data-test=board-settings-routine-architecture]");
   await section.waitFor();
   assert.match(await section.locator("[data-key='routines.every']").innerText(), /30 min/);
@@ -6832,7 +6836,7 @@ const RICHE = (watcher) => [
   '[[test]]\nid = "pytest"\nrun = "uv run pytest --cov --cov-report=term-missing --maxfail=1 -p no:cacheprovider"\ncwd = "core"',
 ].join("\n") + "\n";
 
-test("on a phone, the configuration page draws nothing wider than the screen, in the view and in the file, every section open; pictures at 1280, 900 and 375 px", EACH, async () => {
+test("on a phone, the configuration page draws nothing wider than the screen, in the view and in the file, every section unfolded; pictures at 1280, 900 and 375 px", EACH, async () => {
   const gardien = agentNamed("Gardien");
   const riche = await boardNamed("Riche", () => RICHE(gardien));
   try {
@@ -6842,8 +6846,12 @@ test("on a phone, the configuration page draws nothing wider than the screen, in
         for (const vue of ["", "?vue=fichier"]) {
           await page.goto(`${BASE}/instance/boards/${board}${vue}`);
           await hydrated();
-          await page.locator(vue ? "[data-test=board-editor]" : "[data-test=board-grid]").waitFor();
-          if (!vue) for (const f of await page.locator("[data-grammar]").all()) assert.notEqual(await f.getAttribute("data-grammar"), null);   // the sections are all there, open by default
+          await page.locator(vue ? "[data-test=board-editor]" : "[data-test=board-grid-file]").waitFor();
+          if (!vue) {
+            for (const f of await page.locator("[data-grammar]").all()) assert.equal(await f.getAttribute("data-open"), null);   // the sections are all there, folded
+            await page.click("[data-test=board-settings-all]");   // « Tout déplier »: every section open
+            await page.waitForFunction(() => [...document.querySelectorAll("[data-grammar]")].every((f) => f.hasAttribute("data-open")));
+          }
           if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `configure-${board === SELF ? "self" : "riche"}-${width}-${vue ? "fichier" : "vue"}.png`), fullPage: true });   // for a demo, not a check
           if (width === 375) await noSideways(`${board}${vue} at ${width}px`);
         }
@@ -6862,6 +6870,7 @@ test("the table of the states reads at 1280, 900 and 375 px: no word broken lett
       await page.setViewportSize({ width, height });
       await page.goto(`${BASE}/instance/boards/${riche}`);
       await hydrated();
+      await page.click("[data-test=board-tile-states]");
       await page.locator("[data-test=board-state-build]").waitFor();
       const broken = await page.evaluate(() => {
         const table = document.querySelector("[data-test=board-settings-states] .board-t");
@@ -6895,7 +6904,7 @@ test("a post's board shows its banner, its lock and its section Identité, and n
   await page.locator("[data-test=board-health]").waitFor();   // the banner
   assert.deepEqual(await page.locator("[data-grammar]").evaluateAll((all) => all.map((x) => x.getAttribute("data-test"))), ["board-settings-board"]);
   assert.match(await page.locator("[data-key='board.name']").innerText(), /Un poste/);
-  for (const gone of ["board-grid", "board-toc", "board-mode", "board-editor", "board-health-tally"]) assert.equal(await page.locator(`[data-test=${gone}]`).count(), 0, gone);
+  for (const gone of ["board-grid-file", "board-toc", "board-mode", "board-editor", "board-health-tally"]) assert.equal(await page.locator(`[data-test=${gone}]`).count(), 0, gone);
   await page.goto(`${BASE}/instance/boards/${post}?vue=fichier`);   // the address does not give it the file either
   await hydrated();
   await page.locator("[data-test=board-post-model]").waitFor();
@@ -6915,16 +6924,22 @@ test("a board whose definition no longer reads says why and keeps what the ledge
   assert.equal(wrote.status, 0, wrote.stderr);
   await page.goto(`${BASE}/instance/boards/${broken}`);
   await hydrated();
-  await page.locator("[data-test=board-unreadable]").waitFor();   // the error
+  await page.locator("[data-test=board-health-status]", { hasText: "ne se lit plus" }).waitFor();   // the error, said once, by the banner
+  assert.equal(await page.locator("[data-test=board-unreadable]").count(), 0);   // not again under the view's selector
+  assert.doesNotMatch(await page.locator("[data-test=board-health]").innerText(), /plus haut/);
   await expected(422, "/api/boards/check");   // the browser asks the brick to draw the draft, which does not read: the refusal, which it said
   assert.match(await page.locator("[data-test=board-health-nolink]").innerText(), /aucun lien vers le fichier : sa définition ne se lit pas/i);
   assert.equal(await page.locator("[data-test=board-health]").getAttribute("data-tone"), "bad");
-  assert.equal(await page.locator("[data-test=board-tile-states]").getAttribute("data-status"), "bad");
+  assert.equal(await page.locator("[data-test=board-tile-types]").getAttribute("data-status"), "bad");   // the one family the problem names
+  assert.equal(await page.locator("[data-test=board-tile-states]").getAttribute("data-status"), "unchecked");   // the others are not read, not in error
+  assert.equal(await page.locator("[data-test=board-settings-states] [data-test=board-flow-state-todo], [data-test=board-flow-hint]").count(), 0);   // no drawing, no hint to click a state
+  await page.click("[data-test=board-tile-groups]");
   await page.locator("[data-test=board-settings-groups] [data-test=board-group-backlog]").waitFor();   // the group the ledger keeps, which the page used to say it had none of
   assert.equal(await page.locator("[data-test=board-settings-groups] [data-test=board-groups-none]").count(), 0);
   assert.equal(await page.locator("[data-test=board-tile-groups]").getAttribute("data-status"), "set");
+  await page.click("[data-test=board-tile-presets]");
   assert.match(await page.locator("[data-test=board-settings-presets] [data-test=board-pace-capacity]").innerText(), /2/);   // its pace
-  await page.locator("[data-test=board-settings-repositories] [data-test=board-clone-block]").waitFor();   // its clones
+  await page.locator("[data-test=board-settings-repositories] [data-test=board-clone-block]").waitFor({ state: "attached" });   // its clones
   assert.equal(await page.locator("[data-test=board-settings-reveal], [data-test=board-setting-reveal]").count(), 0);   // nothing leads into the file
   await page.goto(`${BASE}/instance/boards`);
 });

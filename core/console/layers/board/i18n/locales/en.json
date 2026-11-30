@@ -558,7 +558,8 @@
       "milestoneLabel": "Milestone",
       "statusPlaceholder": "status: Todo, In progress…",
       "statusLabel": "Status on the project",
-      "set": "Set"
+      "set": "Set",
+      "add": "Add a group"
     },
     "issue": {
       "states": {

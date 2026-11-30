@@ -72,7 +72,7 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-rail] { --sk-bleed-r: 0px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0; align-items: start; padding-top: 16px; padding-bottom: var(--sk-fab-clear); }
 .page__main { min-width: 0; }
 .page[data-rail] .page__main { padding-right: 24px; }   /* the gap the rail's column used to have: the rule is the rail's own, from the bar to the foot */
-.page__rail { position: sticky; top: var(--sk-bar-h); max-height: calc(100dvh - var(--sk-bar-h)); overflow-y: auto; padding: 0 14px var(--sk-fab-clear); border-left: var(--sk-stroke) solid var(--sk-line); background: var(--sk-ground); }
+.page__rail { position: sticky; top: var(--sk-bar-h); min-height: calc(100dvh - var(--sk-bar-h)); max-height: calc(100dvh - var(--sk-bar-h)); overflow-y: auto; padding: 0 14px var(--sk-fab-clear); border-left: var(--sk-stroke) solid var(--sk-line); background: var(--sk-ground); }
 .page__rail-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end; box-sizing: border-box; height: var(--sk-head-h); margin: 0 -14px 8px; padding: 0 8px; border-bottom: var(--sk-stroke) solid var(--sk-line); background: var(--sk-docked); }
 .page__close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
 .page__close:hover { background: var(--sk-sunk); }
