@@ -20,9 +20,9 @@ const statusText = computed(() => {
   <section class="board-health" :data-tone="health.tone" data-test="board-health">
     <UIcon :name="health.tone === 'ok' ? 'i-lucide-circle-check' : health.tone === 'warn' ? 'i-lucide-triangle-alert' : 'i-lucide-file-warning'" class="icon-m" aria-hidden="true" />
     <div class="board-health__body">
-      <p class="board-health__status" :role="health.tone === 'bad' ? 'alert' : undefined">
+      <p class="board-health__status" data-test="board-health-status" :role="health.tone === 'bad' ? 'alert' : undefined">
         {{ statusText }}<template v-if="health.problem && health.status === 'invalid'"> — {{ health.problem }}</template>{{ " " }}
-        <span class="board-health__since num">{{ t("board.settings.health.since", { when: shortTime(updated) }) }}</span>
+        <span class="board-health__since num">{{ t("board.settings.health.since", { when: shortTime(updated) }) }}</span>{{ " " }}
         <span v-if="tally" class="board-health__since num" data-test="board-health-tally">{{ t("board.settings.health.tally", { set: tally.set, default: tally.default }) }}</span>
       </p>
       <p v-if="health.problem && health.status !== 'invalid' && health.tone === 'bad'" class="board-health__nolink" data-test="board-health-nolink">{{ t("board.settings.health.nolinkUnreadable") }}</p>

@@ -39,3 +39,12 @@ test("the link to the board's page can say what is done there", async () => {
   const { find } = await mount(Setting, props({ source: "machine", line: 0, to: "/boards/flux", action: "se coupe sur la page du board" }));
   assert.match(text(find("[data-test=board-setting-machine]")!), /se coupe sur la page du board/);
 });
+test("a setting says its source, a space, a dot, a space, then « par défaut »: never « fichier· par défaut »", async () => {
+  const { find } = await mount(Setting, { label: "Nom", value: "x", source: "file", line: 0 });
+  assert.match(find("[data-test=board-setting]")!.textContent!, /fichier · par défaut/);
+});
+
+test("a setting written in the file says its source, a dot and its line, apart", async () => {
+  const { find } = await mount(Setting, { label: "Nom", value: "x", source: "file", line: 4 });
+  assert.match(find("[data-test=board-setting]")!.textContent!, /fichier · ligne 4/);
+});

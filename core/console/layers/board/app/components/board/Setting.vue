@@ -30,13 +30,13 @@ const { t } = useI18n();
         <span data-test="board-setting-source">{{ source === "file" ? t("board.settings.source.file") : source === "machine" ? t("board.settings.source.machine") : t("board.settings.source.instance") }}</span>
         <template v-if="source === 'file'">
           <template v-if="line">
-            · <button v-if="linked" type="button" class="board-link num" data-test="board-setting-reveal" @click="$emit('reveal', line!)">{{ t("board.settings.line", { line }) }}</button>
+            {{ " · " }}<button v-if="linked" type="button" class="board-link num" data-test="board-setting-reveal" @click="$emit('reveal', line!)">{{ t("board.settings.line", { line }) }}</button>
             <span v-else class="num">{{ t("board.settings.line", { line }) }}</span>
           </template>
-          <template v-else>· {{ t("board.settings.byDefault") }}<template v-if="fallback"> : {{ fallback }}</template></template>
+          <template v-else>{{ " · " }}{{ t("board.settings.byDefault") }}<template v-if="fallback"> : {{ fallback }}</template></template>
         </template>
         <template v-else-if="source === 'machine' && to">
-          · <NuxtLink :to="to" class="board-link" data-test="board-setting-machine">{{ action ?? t("board.settings.setOnBoard") }}</NuxtLink>
+          {{ " · " }}<NuxtLink :to="to" class="board-link" data-test="board-setting-machine">{{ action ?? t("board.settings.setOnBoard") }}</NuxtLink>
         </template>
       </small>
     </dd>

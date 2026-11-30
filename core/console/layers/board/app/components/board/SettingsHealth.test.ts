@@ -78,3 +78,8 @@ test("a former form leads to the section of its family", async () => {
   (find("[data-test=board-health-former] a") as HTMLElement).click();
   assert.deepEqual(emitted.goto, [["types"]]);
 });
+
+test("the date and the count are two words apart, not one run together", async () => {
+  const { find } = await mount(SettingsHealth, props({ tally: { set: 14, default: 0 } }));
+  assert.match(find("[data-test=board-health-status]")!.textContent!, /\d\d\/\d\d \d\d:\d\d\s+14 réglées/);
+});
