@@ -945,7 +945,63 @@
         "draft": "Brouillon non enregistré : la vue montre la définition active, pas le brouillon.",
         "migration": "Le fichier dit encore [board] repository : à écrire en [[repositories]].",
         "formerNow": "forme ancienne, à écrire : {now}",
-        "formerRemove": "forme ancienne, à retirer"
+        "formerRemove": "forme ancienne, à retirer",
+        "tally": "{set} réglées, {default} par défaut",
+        "goto": "Aller à la section"
+      },
+      "family": {
+        "board": "Identité",
+        "repositories": "Dépôts",
+        "recipes": "Recettes",
+        "states": "États",
+        "columns": "Colonnes",
+        "types": "Types de carte",
+        "activity": "Activité",
+        "watch": "Veille",
+        "split": "Découpe",
+        "targets": "Cibles",
+        "routines": "Routines",
+        "presets": "Presets",
+        "test": "Tests",
+        "posts": "Postes",
+        "groups": "Groupes d'issues"
+      },
+      "none": {
+        "board": "Le nom du board est la seule clé requise.",
+        "repositories": "Le dépôt Product de l'instance, seul.",
+        "recipes": "Aucune recette : aucun type d'artefact n'en cite.",
+        "states": "Un board déclare au moins un état.",
+        "columns": "Une colonne par état.",
+        "types": "Aucun type : le board ne prend aucune carte.",
+        "activity": "Le poids d'activité par défaut du moteur.",
+        "watch": "Aucune veille : personne n'est prévenu d'une carte arrêtée.",
+        "split": "Aucun type parent : une carte découpée n'en devient pas un.",
+        "targets": "Aucune cible : rien n'est attendu des séjours, du coût ni du délai.",
+        "routines": "Aucune routine : le board n'ouvre aucune carte de lui-même.",
+        "presets": "Aucun preset : l'allure se règle à la main, sur la page du board.",
+        "test": "Aucune étape : `debussy test` n'a rien à lancer pour les cartes de ce board.",
+        "posts": "Aucun poste n'est tenu.",
+        "groups": "Aucun groupe d'issues : aucune carte n'est armée d'une issue."
+      },
+      "status": {
+        "set": "réglé",
+        "default": "par défaut",
+        "warn": "à surveiller",
+        "bad": "en erreur",
+        "locked": "verrouillé"
+      },
+      "toc": {
+        "label": "Sommaire des réglages"
+      },
+      "grid": {
+        "label": "Les familles de réglages"
+      },
+      "undeclared": "non déclaré",
+      "entries": "{n} déclarée | {n} déclarées",
+      "line": "ligne {line}",
+      "inFile": "dans le fichier",
+      "tile": {
+        "label": "{family} : {status}, {count}"
       }
     }
   }

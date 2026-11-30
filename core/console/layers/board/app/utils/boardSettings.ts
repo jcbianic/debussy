@@ -47,24 +47,30 @@ export type BoardFamily = {
   alerts: BoardAlert[];
 };
 
-/** The families of the file, each with the tables of the grammar it holds, whether it is a list of tables, and its icon and label (keys held in data: `tk`). */
+/** The families of the file, each with the tables of the grammar it holds, whether it is a list of tables, and its icon, its label and the phrase of its default (keys held in data: `tk`). */
 export const BOARD_FAMILIES = [
-  { id: "board", tables: ["[board]"], list: false, icon: "i-lucide-id-card", label: tk("board.settings.family.board") },
-  { id: "repositories", tables: ["[[repositories]]"], list: true, icon: "i-lucide-git-branch", label: tk("board.settings.family.repositories") },
-  { id: "recipes", tables: ["[[recipes]]"], list: true, icon: "i-lucide-terminal", label: tk("board.settings.family.recipes") },
-  { id: "states", tables: ["[[states]]"], list: true, icon: "i-lucide-circle-dot", label: tk("board.settings.family.states") },
-  { id: "columns", tables: ["[[columns]]"], list: true, icon: "i-lucide-columns-3", label: tk("board.settings.family.columns") },
-  { id: "types", tables: ["[[types]]", "[[types.artifacts]]", "[[types.decisions]]", "[[types.journal]]"], list: true, icon: "i-lucide-layers", label: tk("board.settings.family.types") },
-  { id: "activity", tables: ["[activity]"], list: false, icon: "i-lucide-activity", label: tk("board.settings.family.activity") },
-  { id: "watch", tables: ["[watch]"], list: false, icon: "i-lucide-eye", label: tk("board.settings.family.watch") },
-  { id: "split", tables: ["[split]"], list: false, icon: "i-lucide-split", label: tk("board.settings.family.split") },
-  { id: "targets", tables: ["[targets]"], list: false, icon: "i-lucide-target", label: tk("board.settings.family.targets") },
-  { id: "routines", tables: ["[[routines]]", "[routines.when]"], list: true, icon: "i-lucide-repeat", label: tk("board.settings.family.routines") },
-  { id: "presets", tables: ["[[presets]]", "[presets.states]", "[presets.paused]"], list: true, icon: "i-lucide-gauge", label: tk("board.settings.family.presets") },
-  { id: "test", tables: ["[[test]]"], list: true, icon: "i-lucide-flask-conical", label: tk("board.settings.family.test") },
-  { id: "posts", tables: [], list: false, icon: "i-lucide-users", label: tk("board.settings.family.posts") },
-  { id: "groups", tables: [], list: false, icon: "i-lucide-inbox", label: tk("board.settings.family.groups") },
+  { id: "board", tables: ["[board]"], list: false, icon: "i-lucide-id-card", label: tk("board.settings.family.board"), none: tk("board.settings.none.board") },
+  { id: "repositories", tables: ["[[repositories]]"], list: true, icon: "i-lucide-git-branch", label: tk("board.settings.family.repositories"), none: tk("board.settings.none.repositories") },
+  { id: "recipes", tables: ["[[recipes]]"], list: true, icon: "i-lucide-terminal", label: tk("board.settings.family.recipes"), none: tk("board.settings.none.recipes") },
+  { id: "states", tables: ["[[states]]"], list: true, icon: "i-lucide-circle-dot", label: tk("board.settings.family.states"), none: tk("board.settings.none.states") },
+  { id: "columns", tables: ["[[columns]]"], list: true, icon: "i-lucide-columns-3", label: tk("board.settings.family.columns"), none: tk("board.settings.none.columns") },
+  { id: "types", tables: ["[[types]]", "[[types.artifacts]]", "[[types.decisions]]", "[[types.journal]]"], list: true, icon: "i-lucide-layers", label: tk("board.settings.family.types"), none: tk("board.settings.none.types") },
+  { id: "activity", tables: ["[activity]"], list: false, icon: "i-lucide-activity", label: tk("board.settings.family.activity"), none: tk("board.settings.none.activity") },
+  { id: "watch", tables: ["[watch]"], list: false, icon: "i-lucide-eye", label: tk("board.settings.family.watch"), none: tk("board.settings.none.watch") },
+  { id: "split", tables: ["[split]"], list: false, icon: "i-lucide-split", label: tk("board.settings.family.split"), none: tk("board.settings.none.split") },
+  { id: "targets", tables: ["[targets]"], list: false, icon: "i-lucide-target", label: tk("board.settings.family.targets"), none: tk("board.settings.none.targets") },
+  { id: "routines", tables: ["[[routines]]", "[routines.when]"], list: true, icon: "i-lucide-repeat", label: tk("board.settings.family.routines"), none: tk("board.settings.none.routines") },
+  { id: "presets", tables: ["[[presets]]", "[presets.states]", "[presets.paused]"], list: true, icon: "i-lucide-gauge", label: tk("board.settings.family.presets"), none: tk("board.settings.none.presets") },
+  { id: "test", tables: ["[[test]]"], list: true, icon: "i-lucide-flask-conical", label: tk("board.settings.family.test"), none: tk("board.settings.none.test") },
+  { id: "posts", tables: [], list: false, icon: "i-lucide-users", label: tk("board.settings.family.posts"), none: tk("board.settings.none.posts") },
+  { id: "groups", tables: [], list: false, icon: "i-lucide-inbox", label: tk("board.settings.family.groups"), none: tk("board.settings.none.groups") },
 ] as const;
+
+/** What a pastille says, in words (the colour alone says nothing). */
+export const BOARD_STATUS_LABEL = {
+  set: tk("board.settings.status.set"), default: tk("board.settings.status.default"), warn: tk("board.settings.status.warn"),
+  bad: tk("board.settings.status.bad"), locked: tk("board.settings.status.locked"),
+} as const satisfies Record<BoardFamilyStatus, string>;
 
 const FILE_FAMILIES: ReadonlySet<string> = new Set(BOARD_FAMILIES.filter((f) => f.tables.length).map((f) => f.id));
 

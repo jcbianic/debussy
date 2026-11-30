@@ -945,7 +945,63 @@
         "draft": "Draft not saved: the view shows the active definition, not the draft.",
         "migration": "The file still says [board] repository: write it as [[repositories]].",
         "formerNow": "former form, to write: {now}",
-        "formerRemove": "former form, to remove"
+        "formerRemove": "former form, to remove",
+        "tally": "{set} set, {default} by default",
+        "goto": "Go to the section"
+      },
+      "family": {
+        "board": "Identity",
+        "repositories": "Repositories",
+        "recipes": "Recipes",
+        "states": "States",
+        "columns": "Columns",
+        "types": "Card types",
+        "activity": "Activity",
+        "watch": "Watch",
+        "split": "Split",
+        "targets": "Targets",
+        "routines": "Routines",
+        "presets": "Presets",
+        "test": "Tests",
+        "posts": "Posts",
+        "groups": "Issue groups"
+      },
+      "none": {
+        "board": "The board's name is the only required key.",
+        "repositories": "The instance's Product repository, alone.",
+        "recipes": "No recipe: no artifact type cites one.",
+        "states": "A board declares at least one state.",
+        "columns": "One column per state.",
+        "types": "No type: the board takes no card.",
+        "activity": "The engine's default activity weighting.",
+        "watch": "No watch: nobody is told of a card that stopped.",
+        "split": "No parent type: a card that is split does not become one.",
+        "targets": "No target: nothing is expected of stays, cost or lead time.",
+        "routines": "No routine: the board opens no card by itself.",
+        "presets": "No preset: the pace is set by hand, on the board's page.",
+        "test": "No step: `debussy test` has nothing to run for this board's cards.",
+        "posts": "No post is held.",
+        "groups": "No issue group: no card is armed from an issue."
+      },
+      "status": {
+        "set": "set",
+        "default": "default",
+        "warn": "to watch",
+        "bad": "in error",
+        "locked": "locked"
+      },
+      "toc": {
+        "label": "Settings contents"
+      },
+      "grid": {
+        "label": "The families of settings"
+      },
+      "undeclared": "not declared",
+      "entries": "{n} declared | {n} declared",
+      "line": "line {line}",
+      "inFile": "in the file",
+      "tile": {
+        "label": "{family}: {status}, {count}"
       }
     }
   }

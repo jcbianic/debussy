@@ -1,0 +1,110 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import { grammar } from "../../test/grammar.ts";
+import { boardSettings } from "../../utils/boardSettings.ts";
+import Settings from "./Settings.vue";
+
+// The guard (card 242, criterion 1): a table the grammar gains and no section shows fails the first test below; a key the grammar gains and no section shows
+// fails the second, unless it is listed in PENDING. PENDING only shrinks: a key it lists that a section shows fails the third, and is to be removed from it.
+// Names in the grammar are those of the tables without their brackets (`types.artifacts`); a key's `data-key` is `<table>.<key>`.
+const PENDING: Record<string, string[]> = {
+  "board": ["name", "description", "icon", "color", "self", "steward", "recruits", "model"],
+  "states": ["id", "label", "start", "from", "when", "demandable", "end", "fold", "sort", "steward", "steward_after", "steward_relieve_after"],
+  "columns": ["id", "label", "states", "drain"],
+  "types": ["id", "label", "handler", "states", "from"],
+  "types.artifacts": ["id", "label", "group", "form", "description", "optional", "interactive", "recipe", "skill", "axes", "default"],
+  "recipes": ["id", "label", "run", "cwd", "repository", "ready", "skill"],
+  "types.decisions": ["id", "label", "on", "options"],
+  "types.journal": ["id", "label", "by", "answers"],
+  "activity": ["first", "late"],
+  "watch": ["steward", "stalled", "silent", "pool", "tries"],
+  "split": ["parent"],
+  "targets": ["cost", "lead", "stay"],
+  "routines": ["id", "label", "every", "type", "title", "brief"],
+  "routines.when": ["quota", "places"],
+  "repositories": ["id", "repository", "role", "default"],
+  "presets": ["id", "label", "capacity"],
+  "presets.states": ["build"],
+  "presets.paused": ["states"],
+  "test": ["id", "run", "cwd", "heavy"],
+};
+
+const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", migration: "", former: [], states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null, ...more });
+const detail = (board = {}) => ({ board: view(board), clones: [] }) as never;
+
+// A board with nothing but a name and a state, and a rich one (types with artifacts, repositories, recipes, routines, presets, tests: lines written by hand).
+const MINIMAL = { board: 1, "board.name": 2, "states[0]": 4 };
+const RICH = {
+  ...MINIMAL, "states[1]": 8, "columns[0]": 12, "types[0]": 16, "types[0].artifacts[0]": 20, "types[0].decisions[0]": 26, "types[0].journal[0]": 32, "types[1]": 36, "types[1].artifacts[0]": 40,
+  activity: 44, "activity.late": 45, watch: 47, "watch.pool": 48, split: 50, "split.parent": 51, targets: 53, "targets.stay": 54, "routines[0]": 56, "routines[0].when": 60,
+  "repositories[0]": 63, "repositories[1]": 68, "recipes[0]": 72, "presets[0]": 78, "presets[0].states": 82, "presets[0].paused": 85, "test[0]": 88, "test[1]": 93,
+};
+const sections = async (places: Record<string, number>, board = {}) => {
+  const families = boardSettings(detail(board), places, [], []);
+  const m = await mount(Settings, { families, linked: true });
+  return { ...m, sections: m.findAll("[data-grammar]") };
+};
+const tables = (el: Element) => (el.getAttribute("data-grammar") ?? "").split(" ").filter(Boolean).map((t) => t.replace(/[[\]]/g, ""));
+const named = [...grammar.keys()].map((t) => t.replace(/[[\]]/g, ""));
+
+test("every table of the grammar has its section, declared only where the file says so: on a board with a name and a state", async () => {
+  const { sections: found } = await sections(MINIMAL);
+  const shown = new Map(found.flatMap((s) => tables(s).map((t) => [t, s.getAttribute("data-declared")] as const)));
+  assert.deepEqual([...shown.keys()].sort(), [...named].sort());
+  assert.deepEqual([...shown].filter(([, declared]) => declared === "true").map(([t]) => t).sort(), ["board", "states"]);
+});
+
+test("no section claims a table the grammar does not have", async () => {
+  const { sections: found } = await sections(RICH);
+  assert.deepEqual(found.flatMap(tables).filter((t) => !named.includes(t)), []);
+});
+
+test("every key of the grammar is shown in its section on a rich board, but those still pending", async () => {
+  const { find } = await sections(RICH);
+  const missing = [...grammar].flatMap(([table, keys]) => {
+    const name = table.replace(/[[\]]/g, "");
+    return [...keys].filter((k) => !(PENDING[name] ?? []).includes(k) && !find(`[data-grammar~="${table}"] [data-key="${name}.${k}"], [data-grammar~="${name}"] [data-key="${name}.${k}"]`)).map((k) => `${name}.${k}`);
+  });
+  assert.deepEqual(missing, []);
+});
+
+test("a key still pending that a section shows is to be removed from PENDING: the list only shrinks", async () => {
+  const { find } = await sections(RICH);
+  const shown = Object.entries(PENDING).flatMap(([name, keys]) => keys.filter((k) => find(`[data-key="${name}.${k}"]`)).map((k) => `${name}.${k}`));
+  assert.deepEqual(shown, []);
+  assert.deepEqual(Object.keys(PENDING).filter((n) => !named.includes(n)), []);
+  for (const [name, keys] of Object.entries(PENDING)) {
+    const table = [...grammar].find(([t]) => t.replace(/[[\]]/g, "") === name)![1];
+    assert.deepEqual(keys.filter((k) => !table.has(k)), [], name);
+  }
+});
+
+test("a family the file does not declare says what its default does; a declared one gives the lines of its entries", async () => {
+  const { find, findAll } = await sections(RICH);
+  assert.match(find("[data-test=board-settings-targets]")!.textContent!, /Aucune cible|53|ligne 53/);
+  assert.deepEqual(findAll("[data-test=board-settings-test] [data-test=board-settings-reveal]").map((b) => b.textContent), ["ligne 88", "ligne 93"]);
+  const none = await sections(MINIMAL);
+  assert.match(none.find("[data-test=board-settings-watch] [data-test=board-settings-none]")!.textContent!, /non déclaré.*Aucune veille/);
+});
+
+test("a line is revealed only while the editor shows this file; a click on it says which", async () => {
+  const families = boardSettings(detail(), RICH, [], []);
+  const { find, set, emitted } = await mount(Settings, { families, linked: true });
+  (find("[data-test=board-settings-test] [data-test=board-settings-reveal]") as HTMLElement).click();
+  assert.deepEqual(emitted.reveal, [[88]]);
+  await set({ linked: false });
+  assert.equal(find("[data-test=board-settings-reveal]"), null);
+  assert.match(find("[data-test=board-settings-test]")!.textContent!, /ligne 88/);
+});
+
+test("a tile brings its section to the screen, even folded", async () => {
+  const { find, unmount } = await sections(RICH);
+  (find("[data-test=board-settings-watch] .fold__head") as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), null);
+  (find("[data-test=board-tile-watch]") as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(find("[data-test=board-settings-watch]")!.getAttribute("data-open"), "true");
+  unmount();
+});
