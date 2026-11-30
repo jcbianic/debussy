@@ -10,7 +10,7 @@ import pytest
 from debussy.board import grammar
 from debussy.instance.scaffold import entries, in_checkout, init
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import FILE, debussy_version, find, read
+from debussy.kernel.instance import FILE, debussy_version, find, read, read_local
 from debussy.kernel.settings import Settings
 from debussy.kernel.views import Former
 
@@ -523,3 +523,26 @@ def test_a_port_comes_from_the_environment_then_the_file_then_the_default(tmp_pa
     with pytest.raises(DomainError) as e:
         port({"DEBUSSY_GATEWAY_PORT": "http"}, "gateway", inst)
     assert e.value.code == "PORT" and "DEBUSSY_GATEWAY_PORT" in e.value.why
+
+
+def test_the_console_listens_on_loopback_unless_the_file_says_an_address(tmp_path):
+    assert (read(define(tmp_path)).listen, read(define(tmp_path)).listen_written) == ("127.0.0.1", False)
+    i = read(define(tmp_path, TOML + '[listen]\naddress = "192.168.1.20"\n'))
+    assert (i.listen, i.listen_written) == ("192.168.1.20", True)
+    assert "listen" not in i.model_dump()  # the console is not told
+
+
+@pytest.mark.parametrize(
+    "table",
+    ["listen = 3", "[listen]\nport = 1", "[listen]\naddress = 3", '[listen]\naddress = ""'],
+)
+def test_a_bad_listen_table_is_invalid_and_names_the_key(tmp_path, table):
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML + table + "\n" if table.startswith("[") else table + "\n" + TOML))
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "listen" in e.value.why
+
+
+def test_the_listen_address_is_read_in_the_instance_s_local_settings(tmp_path):
+    folder = define(tmp_path)
+    (folder / ".env.local").write_text("DEBUSSY_LISTEN_ADDRESS=10.0.0.5\n")
+    assert read_local(folder) == {"DEBUSSY_LISTEN_ADDRESS": "10.0.0.5"}

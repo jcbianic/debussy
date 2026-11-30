@@ -1,5 +1,5 @@
 // Debussy's console: Nuxt 4 + Nuxt UI, the palettes and styles of the V2 console. It only relays the gateway
-// (/api/** -> CONSOLE_CORE_URL, read at build), with no business rule.
+// (/api/** -> CONSOLE_CORE_URL, read at build, by server/api/[...path].ts), with no business rule.
 // app/ is the shell (layout, sidebar, header, the Director's door, the curtain, the page Observabilité, the keyboard, the language, base
 // components, ALL the CSS); each brick is a Nuxt layer in layers/<brick>/, registered on its own. A layer's page declares itself in its meta
 // (`observability`: a tab of that page; `library`: a kind of the Library), which the shell reads from the router.
@@ -46,7 +46,9 @@ export default defineNuxtConfig({
   css: ["~/assets/css/main.css"],
   // Dark for whoever has chosen nothing (color-mode remembers a choice, « Auto » included, in localStorage, and keeps it).
   colorMode: { preference: "dark", fallback: "dark", classSuffix: "" },
-  routeRules: { "/api/**": { proxy: `${core}/**` }, "/": { ssr: false } },
+  // /api/** is relayed by server/api/[...path].ts (after the Host and Origin check), not by a route rule: those run before the middleware.
+  runtimeConfig: { coreUrl: core },
+  routeRules: { "/": { ssr: false } },
   spaLoadingTemplate: curtainTemplate,
   experimental: { spaLoadingTemplateLocation: "body" },
   hooks: { "build:before": writeCurtainTemplate },
