@@ -6,7 +6,7 @@ import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
-from debussy.kernel.director import Credentials
+from debussy.kernel.director import Directors
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy_gateway import director
@@ -70,7 +70,7 @@ def test_without_a_session_the_extension_route_answers_401(served, tmp_path, mon
     (tmp_path / "director").mkdir()
     (tmp_path / "director" / "director.key").write_text("la-cle\n")
     monkeypatch.setattr(director, "PAUSE", 0)
-    client = served("[extensions.echo]\n", credentials=Credentials(tmp_path / "director"))
+    client = served("[extensions.echo]\n", directors=Directors(tmp_path / "director"))
     for path in ("/echo/hello", "/limits"):
         r = client.get(path)
         assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED", path

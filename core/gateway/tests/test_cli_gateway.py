@@ -16,7 +16,7 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
-from debussy.kernel.director import Credentials
+from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import Start, Tell
@@ -82,9 +82,7 @@ def test_without_a_token_or_with_the_director_s_session_cli_answers_401(served, 
     (tmp_path / "director").mkdir()
     (tmp_path / "director" / "director.key").write_text("la-cle\n")
     settings = Settings(home=None, runtime=tmp_path / "runtime", instance=None)
-    app = create_app(
-        world.debussy_for(settings), credentials=Credentials(tmp_path / "director"), sweep_every=0, update_every=0, watch_every=0
-    )
+    app = create_app(world.debussy_for(settings), directors=Directors(tmp_path / "director"), sweep_every=0, update_every=0, watch_every=0)
     with TestClient(app) as door:
         assert door.post("/director", json={"key": "la-cle"}).status_code == 204  # the Director's session, the cookie the client keeps
         assert door.get("/sessions").status_code == 200  # it opens every other route

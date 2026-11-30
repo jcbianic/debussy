@@ -1,79 +1,269 @@
-"""The Director's credentials in the runtime (ADR 0027): the key that signs a session, and the login that opens one once it is set."""
+"""The Directors' logins in the runtime (ADR 0107): the key that signs a badge, a login each, their invitations and their badges."""
 
 import json
+import re
 
 import pytest
 
-from debussy.kernel.director import Credentials
+from debussy.kernel import director as module
+from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, Kind
+
+PASSWORD = "un mot de passe assez long"
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1_000_000.0
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture(autouse=True)
+def cheap_scrypt(monkeypatch):
+    monkeypatch.setattr(module, "SCRYPT", (2**4, 8, 1))
+
+
+@pytest.fixture
+def clock():
+    return Clock()
+
+
+@pytest.fixture
+def d(tmp_path, clock):
+    return Directors(tmp_path / "state", clock)
+
+
+def refusal(kind, code, call, *args, **kw):
+    with pytest.raises(DomainError) as e:
+        call(*args, **kw)
+    assert e.value.kind == kind and e.value.code == code, e.value
+    return e.value
 
 
 def test_the_key_is_made_once_readable_by_its_user_alone(tmp_path):
-    c = Credentials(tmp_path / "state")
-    key = c.key()
-    assert len(key) >= 40 and c.key() == key  # made at first need, then read
+    d = Directors(tmp_path / "state")
+    key = d.key()
+    assert len(key) >= 40 and d.key() == key  # made at first need, then read
     path = tmp_path / "state" / "director.key"
     assert path.read_text().strip() == key and path.stat().st_mode & 0o777 == 0o600
     path.write_text("ma-cle-a-moi\n")  # the Director may choose it
-    assert c.key() == "ma-cle-a-moi"
+    assert d.key() == "ma-cle-a-moi"
     path.write_text("  \n")  # an empty key opens nothing: a new one is made
-    assert c.key().strip() and c.key() != "ma-cle-a-moi"
+    assert d.key().strip() and d.key() != "ma-cle-a-moi"
 
 
-def test_no_login_until_the_director_sets_one(tmp_path):
-    c = Credentials(tmp_path)
-    assert c.login() is None
-    login = c.set_login("jc", "un mot de passe", "  Jean-Claude ")
-    assert (login.login, login.name) == ("jc", "Jean-Claude") and c.login() == login
-    assert "un mot de passe" not in (tmp_path / "director.login").read_text()  # kept hashed
-    assert (tmp_path / "director.login").stat().st_mode & 0o777 == 0o600
-    assert json.loads((tmp_path / "director.login").read_text()).keys() == {"login", "name", "password"}
+def test_a_badge_opens_for_its_login_until_its_end(d, clock):
+    d.found("jc", "Jean-Claude", PASSWORD)
+    badge = d.opens("jc", PASSWORD)
+    assert d.reads(badge) == "jc"
+    clock.now += module.AGE - 1
+    assert d.reads(badge) == "jc"
+    clock.now += 1
+    assert d.reads(badge) is None
 
 
-def test_the_name_is_the_login_unless_it_is_given(tmp_path):
-    assert Credentials(tmp_path).set_login("jc", "un mot de passe").name == "jc"
+def test_a_forged_badge_opens_nothing(d, clock, tmp_path):
+    d.found("jc", "JC", PASSWORD)
+    d.invite("bob")
+    login, generation, end, signature = d.opens("jc", PASSWORD).split(".")
+    forged = [
+        f"bob.{generation}.{end}.{signature}",  # another login
+        f"{login}.{int(generation) + 1}.{end}.{signature}",  # another generation
+        f"{login}.{generation}.{int(end) + 3600}.{signature}",  # a longer life
+        f"{login}.{generation}.{end}.{'0' * len(signature)}",  # no signature
+        f"{login}.{generation}.{end}",
+        "",
+        "jc",
+        "....",
+    ]
+    assert all(d.reads(b) is None for b in forged)
+    other = Directors(tmp_path / "other", clock)  # signed with another key
+    other.found("jc", "JC", PASSWORD)
+    assert d.reads(other.opens("jc", PASSWORD)) is None
 
 
-def test_a_login_opens_with_its_identifier_and_its_password_alone(tmp_path):
-    login = Credentials(tmp_path).set_login("jc", "un mot de passe", "Jean-Claude")
-    assert login.opens("jc", "un mot de passe") and login.opens(" jc ", "un mot de passe")
-    assert not login.opens("jc", "un autre") and not login.opens("JC", "un mot de passe") and not login.opens("", "")
-    assert not login.opens("Jean-Claude", "un mot de passe")  # the name is shown, it opens nothing
-    again = Credentials(tmp_path).set_login("jc", "un nouveau mot")  # replaced: the former password opens nothing
-    assert again.opens("jc", "un nouveau mot") and not again.opens("jc", "un mot de passe")
+def test_revoking_a_login_closes_its_badges_at_once(d):
+    d.found("jc", "JC", PASSWORD)
+    badge = d.opens("jc", PASSWORD)
+    d.revoke("jc")
+    assert d.reads(badge) is None and d.opens("jc", PASSWORD) is None
+    refusal(Kind.NOT_FOUND, "LOGIN", d.revoke, "inconnu")
 
 
-def test_a_file_from_before_the_signed_login_is_read_with_no_login_and_opens_by_its_name(tmp_path):
-    made = Credentials(tmp_path).set_login("jc", "un mot de passe")
-    (tmp_path / "director.login").write_text(json.dumps({"name": "Jean-Claude", "password": made.hashed}))  # the former shape
-    old = Credentials(tmp_path).login()
-    assert old is not None and old.login == "" and old.name == "Jean-Claude"
-    assert old.opens("Jean-Claude", "un mot de passe") and not old.opens("jc", "un mot de passe") and not old.opens("", "un mot de passe")
+def test_a_revocation_made_by_another_process_closes_the_badge_at_the_next_read(tmp_path, clock):
+    gateway, terminal = Directors(tmp_path, clock), Directors(tmp_path, clock)
+    gateway.found("jc", "JC", PASSWORD)
+    badge = gateway.opens("jc", PASSWORD)
+    assert gateway.reads(badge) == "jc"
+    terminal.revoke("jc")
+    assert gateway.reads(badge) is None
+
+
+def test_a_password_set_again_closes_the_former_badges(d):
+    d.found("jc", "JC", PASSWORD)
+    former = d.opens("jc", PASSWORD)
+    secret = d.invite("jc")
+    again = d.welcome(secret, "un tout autre mot de passe")
+    assert d.reads(former) is None and d.reads(again) == "jc"
+
+
+def test_inviting_an_existing_login_resets_it_at_once(d):
+    d.found("jc", "JC", PASSWORD)
+    badge = d.opens("jc", PASSWORD)
+    d.invite("jc")
+    assert d.reads(badge) is None and d.opens("jc", PASSWORD) is None  # neither the badge nor the password open it
+    assert [(x.login, x.state) for x in d.logins()] == [("jc", "invited")]
+
+
+def test_an_invitation_serves_once_and_for_a_day(d, clock):
+    secret = d.invite("bob", "Bob")
+    assert re.fullmatch(r"[\w-]{40,}", secret)
+    assert secret not in (d.runtime / "directors.json").read_text()  # kept hashed
+    badge = d.welcome(secret, PASSWORD)
+    assert d.reads(badge) == "bob"
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, secret, PASSWORD)  # served
+    late = d.invite("alice")
+    clock.now += module.INVITATION_AGE + 1
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, late, PASSWORD)  # over
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, "pas-une-invitation", PASSWORD)
+    first, second = d.invite("carl"), d.invite("carl")  # one at a time per login
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, first, PASSWORD)
+    assert d.reads(d.welcome(second, PASSWORD)) == "carl"
+
+
+def test_a_revoked_login_is_never_given_again(d):
+    d.found("jc", "JC", PASSWORD)
+    d.revoke("jc")
+    refusal(Kind.REFUSED, "REVOKED", d.invite, "jc")
+    refusal(Kind.REFUSED, "REVOKED", d.found, "jc", "JC", PASSWORD)
+    assert [x.state for x in d.logins()] == ["revoked"]
+    secret = d.invite("bob")
+    d.revoke("bob")
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, secret, PASSWORD)  # its invitation fell with it
+
+
+def test_an_unreadable_file_is_refused_not_rewritten(d, tmp_path):
+    d.found("jc", "JC", PASSWORD)
+    d.revoke("jc")
+    path = tmp_path / "state" / module.FILE
+    path.write_text("{ not json")
+    refusal(Kind.REFUSED, "DIRECTORS_UNREADABLE", d.invite, "jc")
+    assert path.read_text() == "{ not json"  # the memory of the revoked is not erased
+
+
+def test_a_password_under_twelve_characters_will_not_do(d):
+    short = "x" * (module.PASSWORD_MIN - 1)
+    assert module.PASSWORD_MIN == 12
+    refusal(Kind.INVALID, "PASSWORD", d.found, "jc", "JC", short)
+    secret = d.invite("bob")
+    refusal(Kind.INVALID, "PASSWORD", d.welcome, secret, short)
+    assert d.reads(d.welcome(secret, "x" * 12)) == "bob"  # the invitation was not spent by the refusal
+
+
+def test_a_right_password_under_twelve_no_longer_opens(tmp_path, clock):
+    hashed = module.hashed("court")
+    (tmp_path / "directors.json").write_text(
+        json.dumps({"logins": {"jc": {"name": "JC", "password": hashed, "generation": 1, "state": "active"}}})
+    )
+    d = Directors(tmp_path, clock)
+    err = refusal(Kind.REFUSED, "PASSWORD_SHORT", d.opens, "jc", "court")
+    assert "invite jc" in err.why  # it says to reset
+
+
+@pytest.mark.parametrize("login", ["", "1abc", "-a", "A", "a b", "a_b", "é", "a" * 33, "a\n"])
+def test_a_login_is_a_letter_then_letters_digits_and_dashes(d, login):
+    refusal(Kind.INVALID, "LOGIN", d.invite, login)
+    refusal(Kind.INVALID, "LOGIN", d.found, login, "x", PASSWORD)
+    d.invite("a" + "b1-" * 10 + "z")  # a letter, then 31 at most
+
+
+def test_a_name_is_one_line_of_sixty_characters(d):
+    refusal(Kind.INVALID, "LOGIN", d.invite, "bob", "a\nb")
+    refusal(Kind.INVALID, "LOGIN", d.invite, "bob", "x" * 61)
+    d.invite("bob", "  Bob  ")
+    assert d.logins()[0].name == "Bob"
+    d.invite("alice")
+    assert {x.login: x.name for x in d.logins()} == {"bob": "Bob", "alice": "alice"}  # no name: the login shows
+
+
+def test_an_unknown_login_costs_one_scrypt_as_a_known_one(d, monkeypatch):
+    d.found("jc", "JC", PASSWORD)
+    d.invite("bob")  # invited: no password yet
+    calls: list[tuple[object, ...]] = []
+    real = module._scrypt
+
+    def spy(*a):
+        calls.append(a)
+        return real(*a)
+
+    monkeypatch.setattr(module, "_scrypt", spy)
+    assert d.opens("jc", "mauvais mot de passe") is None
+    assert d.opens("inconnu", "mauvais mot de passe") is None
+    assert d.opens("bob", "mauvais mot de passe") is None
+    assert len(calls) == 3
+
+
+def test_found_makes_the_first_login_and_no_other(d):
+    d.found("jc", "Jean-Claude", PASSWORD)
+    assert d.reads(d.opens("jc", PASSWORD)) == "jc" and d.opens("jc", "autre mot de passe") is None
+    refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)
+    d.revoke("jc")
+    refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)  # revoked ones count
+
+
+def test_directors_json_is_readable_by_its_user_alone(d):
+    d.found("jc", "JC", PASSWORD)
+    path = d.runtime / "directors.json"
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert PASSWORD not in path.read_text()
+
+
+def test_the_key_opens_while_no_login_exists_and_never_after(d):
+    assert d.asks() == "key"
+    d.invite("bob")
+    assert d.asks() == "login"  # an invited login counts
+    d2 = Directors(d.runtime / "elsewhere")
+    d2.found("jc", "JC", PASSWORD)
+    d2.revoke("jc")
+    assert d2.asks() == "login"  # revoked ones too
+
+
+def test_an_exposed_seat_never_asks_for_the_key(tmp_path):
+    exposed = Directors(tmp_path, exposed=True)
+    assert Directors(tmp_path).asks() == "key"
+    assert exposed.asks() == "login"  # no login yet, and still not the key
+    exposed.found("jc", "JC", PASSWORD)
+    assert exposed.asks() == "login"
+
+
+def test_the_former_login_becomes_the_first(tmp_path, clock):
+    hashed = module.hashed("un mot de passe")
+    (tmp_path / "director.login").write_text(json.dumps({"name": "Jean Bianic", "password": hashed}))
+    (tmp_path / "director.avatar.png").write_bytes(PNG)
+    d = Directors(tmp_path, clock)
+    [first] = d.logins()
+    assert (first.login, first.name, first.state, first.has_avatar) == ("jean-bianic", "Jean Bianic", "active", True)
+    assert d.avatar("jean-bianic") == (PNG, "image/png") and not list(tmp_path.glob("director.avatar.*"))
+    assert not (tmp_path / "director.login").exists() and (tmp_path / "director.login.old").exists()
+    assert d.asks() == "login" and d.migrated() == "jean-bianic" and d.migrated() is None  # told once
+    assert d.reads(d.opens("jean-bianic", "un mot de passe")) == "jean-bianic"  # the hash is kept: 14 characters, it opens
 
 
 @pytest.mark.parametrize(
-    ("login", "password", "name"),
-    [
-        ("Alice", "un mot de passe", ""),
-        ("a b", "un mot de passe", ""),
-        ("", "un mot de passe", ""),
-        ("1a", "un mot de passe", ""),
-        ("x" * 33, "un mot de passe", ""),
-        ("jc", "court", ""),
-        ("jc", "un mot de passe", "a\nb"),
-        ("jc", "un mot de passe", "x" * 61),
-    ],
+    ("name", "login"), [("jc", "jc"), ("Jean Bianic", "jean-bianic"), ("Éloïse D.", "eloise-d"), ("42", "d42"), ("---", "director")]
 )
-def test_a_login_a_name_or_a_password_that_will_not_do_is_refused(tmp_path, login, password, name):
-    with pytest.raises(DomainError) as e:
-        Credentials(tmp_path).set_login(login, password, name)
-    assert e.value.kind == Kind.INVALID and e.value.code == "LOGIN"
-    assert Credentials(tmp_path).login() is None
+def test_the_former_name_is_made_a_login(tmp_path, name, login):
+    (tmp_path / "director.login").write_text(json.dumps({"name": name, "password": module.hashed("un mot de passe")}))
+    assert [x.login for x in Directors(tmp_path).logins()] == [login]
 
 
-def test_a_login_file_that_does_not_read_is_no_login(tmp_path):
-    (tmp_path / "director.login").write_text("pas du json")
-    assert Credentials(tmp_path).login() is None
+def test_the_former_login_keeps_the_login_it_signed_with(tmp_path):
+    """A `director.login` written since ADR 0102 carries its login: it is the first login, whatever its name."""
+    former = {"login": "jc", "name": "Jean Bianic", "password": module.hashed("un mot de passe")}
+    (tmp_path / "director.login").write_text(json.dumps(former))
+    assert [(x.login, x.name) for x in Directors(tmp_path).logins()] == [("jc", "Jean Bianic")]
 
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
@@ -81,45 +271,35 @@ JPEG = b"\xff\xd8\xff\xe0" + b"0" * 20
 WEBP = b"RIFF\x00\x00\x00\x00WEBP" + b"0" * 20
 
 
-def test_the_avatar_is_kept_replaced_and_cleared_readable_by_its_user_alone(tmp_path):
-    c = Credentials(tmp_path / "state")
-    assert c.avatar() is None
-    c.set_avatar(PNG, "image/png")
-    assert c.avatar() == (PNG, "image/png")
-    assert all(p.stat().st_mode & 0o777 == 0o600 for p in (tmp_path / "state").glob("director.avatar.*"))
-    c.set_avatar(JPEG, "IMAGE/JPEG; charset=x")  # replaced, whatever the type: one image at a time
-    assert c.avatar() == (JPEG, "image/jpeg") and len(list((tmp_path / "state").glob("director.avatar.*"))) == 1
-    c.set_avatar(WEBP, "image/webp")
-    assert c.avatar() == (WEBP, "image/webp")
-    c.clear_avatar()
-    assert c.avatar() is None
-    c.clear_avatar()  # nothing to remove: no error
+def test_the_avatar_is_kept_per_login_replaced_and_cleared_readable_by_its_user_alone(d):
+    d.found("jc", "JC", PASSWORD)
+    d.invite("bob")
+    assert d.avatar("jc") is None
+    d.set_avatar("jc", PNG, "image/png")
+    assert d.avatar("jc") == (PNG, "image/png") and d.avatar("bob") is None
+    assert all(p.stat().st_mode & 0o777 == 0o600 for p in d.runtime.glob("directors.avatar.*"))
+    d.set_avatar("jc", JPEG, "IMAGE/JPEG; charset=x")  # replaced, whatever the type: one image at a time
+    assert d.avatar("jc") == (JPEG, "image/jpeg") and len(list(d.runtime.glob("directors.avatar.jc.*"))) == 1
+    d.set_avatar("jc", WEBP, "image/webp")
+    assert d.avatar("jc") == (WEBP, "image/webp") and [x.has_avatar for x in d.logins()] == [True, False]
+    d.clear_avatar("jc")
+    assert d.avatar("jc") is None
+    d.clear_avatar("jc")  # nothing to remove: no error
+    refusal(Kind.NOT_FOUND, "LOGIN", d.set_avatar, "inconnu", PNG, "image/png")
 
 
 @pytest.mark.parametrize(
     ("data", "content_type"),
-    [
-        (PNG, "image/gif"),
-        (PNG, "text/html"),
-        (b"", "image/png"),
-        (PNG + b"0" * 512 * 1024, "image/png"),
-        (JPEG, "image/png"),
-        (PNG, "image/jpeg"),
-        (PNG, "image/webp"),
-    ],
+    [(PNG, "image/gif"), (PNG, "text/html"), (b"", "image/png"), (PNG + b"0" * 512 * 1024, "image/png"), (JPEG, "image/png")],
 )
-def test_an_image_that_will_not_do_is_refused_and_keeps_the_former_one(tmp_path, data, content_type):
-    c = Credentials(tmp_path)
-    c.set_avatar(PNG, "image/png")
-    with pytest.raises(DomainError) as e:
-        c.set_avatar(data, content_type)
-    assert e.value.kind == Kind.INVALID and e.value.code == "AVATAR"
-    assert c.avatar() == (PNG, "image/png")
+def test_an_image_that_will_not_do_is_refused_and_the_former_kept(d, data, content_type):
+    d.found("jc", "JC", PASSWORD)
+    d.set_avatar("jc", PNG, "image/png")
+    refusal(Kind.INVALID, "AVATAR", d.set_avatar, "jc", data, content_type)
+    assert d.avatar("jc") == (PNG, "image/png")
 
 
-def test_a_login_set_without_a_name_keeps_the_name_the_former_file_gave(tmp_path):
-    made = Credentials(tmp_path).set_login("jc", "un mot de passe")
-    (tmp_path / "director.login").write_text(json.dumps({"name": "Jean-Claude", "password": made.hashed}))  # the former shape
-    assert Credentials(tmp_path).set_login("jc", "un mot de passe").name == "Jean-Claude"
-    assert Credentials(tmp_path).set_login("jc", "un autre mot de passe").name == "Jean-Claude"  # kept again
-    assert Credentials(tmp_path).set_login("jc", "un autre mot de passe", "JC").name == "JC"  # given: it wins
+def test_a_file_that_does_not_read_holds_no_login(tmp_path):
+    (tmp_path / "directors.json").write_text("pas du json")
+    d = Directors(tmp_path)
+    assert d.logins() == [] and d.asks() == "key" and d.reads("a.1.9999999999.b") is None

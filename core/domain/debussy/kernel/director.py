@@ -1,63 +1,78 @@
-"""director: the Director's credentials, in the instance's runtime, readable by their user alone (ADR 0027). The **key** signs the
-sessions of the console (the gateway checks them), and opens one while no login is set (the link `debussy start` prints). The
-**login** (a stable identifier, `kernel.caller.LOGIN`, which signs the Director's acts as `director:<login>`), a **name** to show and a
-password kept hashed, opens one once the Director has set it (`debussy director password`). A file from before the signed login
-(its name alone) reads with `login=""` and opens by its name until the Director sets a login (ADR 0102).
-Shared by the gateway, which checks them, and the CLI, which makes them; never a proof: a session runs as the same user (ADR 0018).
+"""director: the Directors' logins, in the instance's runtime, readable by their user alone (ADR 0027, replaced in part by ADR 0107).
+The **key** signs the **badges** the console's door hands out, and opens it only while no login exists (the link `debussy start`
+prints). A **login** is a Director's immutable identifier (the `<login>` of `director:<login>`), with a display name, a password kept
+hashed (12 characters at least) and a **generation** that rises when the password is set again and when the login is revoked: a badge
+carries the generation it was given at, so a reset or a revocation closes it at once. A login is never given again once revoked.
+The accounts are `<runtime>/directors.json`, apart from the ledger, read again when its `stat` changes (the CLI and the gateway both
+write it, under a lock). Shared by the gateway, which checks the badges, and the CLI, which makes the logins; never a proof against
+a session of the hub: it runs as the same user and reads the key (ADR 0018, ADR 0107).
 
-    c = Credentials(runtime)        (`Settings.director`)
-    c.key()                         the key, made at first need
-    c.login()                       the login set, or None
-    c.set_login(login, password, name="")  the login set, replacing the former one; a login, a name or a password that will not do: INVALID
-    login.opens(identifier, password)      whether they open it
-    c.avatar()                      the Director's image (bytes and content type), or None
-    c.set_avatar(data, type)        the image kept (PNG, JPEG or WebP, `AVATAR_MAX` bytes at most), replacing the former one; else INVALID
-    c.clear_avatar()                the image removed"""
+    d = Directors(runtime, clock, exposed)  (`Settings.directors`; `exposed`: the hub listens off 127.0.0.1, ADR 0107)
+    d.key()                             the key, made at first need: it signs
+    d.asks()                            "key" while no login exists, revoked ones included; else "login"; an exposed hub: always "login"
+    d.found(login, name, password)      the first login, with its password (the terminal's, at the first start); REFUSED once any exists
+    d.invite(login, name="")            a secret for a link good once and for a day; on an existing login it resets it (password gone,
+                                        generation + 1, badges closed); a revoked login: REFUSED
+    d.welcome(secret, password)         the password set from the invitation, which is spent: the badge
+    d.opens(login, password)            the badge, or None; costs one scrypt whether the login exists or not; a right password under
+                                        12 characters no longer opens (REFUSED, which says to reset)
+    d.reads(badge)                      the login a badge opens for, or None: forged, over, closed by a reset or a revocation
+    d.revoke(login)                     its badges closed; the login stays, revoked, never given again
+    d.logins()                          [Login]: login, name, state (invited, active, revoked), whether it has an image
+    d.avatar(login), set_avatar(login, data, type), clear_avatar(login)
+    d.migrated()                        the login made of the former `director.login`, once, for `debussy start` to say"""
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
-from dataclasses import dataclass
+import time
+import unicodedata
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Literal
 
 from debussy.kernel.caller import LOGIN
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import invalid, not_found, refused
 
 NAME_MAX = 60
-PASSWORD_MIN = 8
+PASSWORD_MIN = 12
+AGE = 24 * 3600  # a badge lasts a day
+INVITATION_AGE = 24 * 3600
 AVATAR_MAX = 512 * 1024
 AVATAR_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}  # content type -> the file's extension
 SCRYPT = (2**15, 8, 1)  # n, r, p: about a tenth of a second, 32 MiB
+FILE = "directors.json"
 
 
 @dataclass(frozen=True)
 class Login:
-    login: str  # the identifier that signs the Director's acts; "" for a file from before it (ADR 0102)
-    name: str  # what a person reads: the login unless the Director gave another
-    hashed: str  # scrypt$<n>$<r>$<p>$<salt>$<digest>, hex
-
-    def opens(self, identifier: str, password: str) -> bool:
-        """Whether this identifier and this password open the console: the login as it was set (around spaces aside), the name while there
-        is no login yet; the password exactly."""
-        try:
-            _, n, r, p, salt, digest = self.hashed.split("$")
-            given = _scrypt(password, bytes.fromhex(salt), (int(n), int(r), int(p)))
-        except ValueError:
-            return False
-        return hmac.compare_digest(given.hex(), digest) and identifier.strip() == (self.login or self.name)
+    login: str
+    name: str
+    state: str  # invited | active | revoked
+    has_avatar: bool
 
 
-@dataclass(frozen=True)
-class Credentials:
+@dataclass
+class Directors:
     runtime: Path
+    clock: Callable[[], float] = time.time
+    exposed: bool = False  # the hub listens on the local network: the key opens no door, whatever the logins say
+    _seen: tuple[int, int, int] | None = field(default=None, init=False, repr=False, compare=False)
+    _kept: dict[str, Any] = field(default_factory=dict, init=False, repr=False, compare=False)
+
+    # -- the key
 
     def key(self) -> str:
         """The key: read from the runtime, or made there if it is missing or empty (an empty key opens nothing). Deleted, a new one is
-        made, and every session it signed is over."""
+        made, and every badge it signed is over."""
         path = self.runtime / "director.key"
         if path.is_file() and (key := path.read_text().strip()):
             return key
@@ -65,46 +80,108 @@ class Credentials:
         self._write(path, key + "\n")
         return key
 
-    def login(self) -> Login | None:
-        """The login the Director set; None while there is none (or its file does not read)."""
-        try:
-            kept = json.loads((self.runtime / "director.login").read_text())
-            return Login(str(kept.get("login", "")), str(kept["name"]), str(kept["password"]))
-        except OSError, ValueError, KeyError, TypeError:
+    def asks(self) -> Literal["key", "login"]:
+        return "login" if self.exposed or self._read()["logins"] else "key"
+
+    # -- the logins
+
+    def found(self, login: str, name: str, password: str) -> None:
+        _check(login, name)
+        _long(password)
+        with self._edit() as kept:
+            if kept["logins"].get(login, {}).get("state") == "revoked":
+                raise refused("REVOKED", f"le login {login} est révoqué, et un login révoqué ne se réattribue jamais")
+            if kept["logins"]:
+                raise refused("EXISTS", "un login existe déjà : `debussy director invite <login>` en invite un autre")
+            kept["logins"][login] = {"name": name.strip() or login, "password": hashed(password), "generation": 1, "state": "active"}
+
+    def invite(self, login: str, name: str = "") -> str:
+        _check(login, name)
+        secret = secrets.token_urlsafe(32)
+        with self._edit() as kept:
+            account = kept["logins"].get(login)
+            if account and account["state"] == "revoked":
+                raise refused("REVOKED", f"le login {login} est révoqué, et un login révoqué ne se réattribue jamais")
+            if account is None:
+                account = kept["logins"][login] = {"name": name.strip() or login, "generation": 0}
+            elif name.strip():
+                account["name"] = name.strip()
+            account.update(
+                password="", state="invited", generation=account["generation"] + 1,
+                invitation={"hash": _digest(secret), "end": self.clock() + INVITATION_AGE},
+            )  # fmt: skip
+        return secret
+
+    def welcome(self, secret: str, password: str) -> str:
+        _long(password)
+        with self._edit() as kept:
+            for login, account in kept["logins"].items():
+                held = account.get("invitation")
+                if held and hmac.compare_digest(held["hash"], _digest(secret)) and held["end"] > self.clock():
+                    del account["invitation"]
+                    account.update(password=hashed(password), state="active", generation=account["generation"] + 1)
+                    return self._badge(login, account["generation"])
+        raise refused("INVITATION", "cette invitation ne sert plus : une invitation sert une fois, pendant une journée")
+
+    def opens(self, login: str, password: str) -> str | None:
+        account = self._read()["logins"].get(login)
+        stored = account.get("password") if account and account["state"] == "active" else ""
+        right = verifies(password, stored or _DUMMY)  # the same cost, whether the login exists or not
+        if not (stored and right):
             return None
-
-    def set_login(self, login: str, password: str, name: str = "") -> Login:
-        """The Director's login: an identifier (`LOGIN`), a name to show (one line, `NAME_MAX` characters at most; the login by default), a
-        password of `PASSWORD_MIN` characters at least, kept hashed. It replaces the former one."""
-        login, name = login.strip(), name.strip()
-        if not name and (former := self.login()) is not None and former.login in ("", login):
-            name = former.name  # a file from before the login, or the same login again: the name it was shown by is kept
-        name = name or login
-        if LOGIN.fullmatch(login) is None:
-            raise invalid(
-                "LOGIN", "identifiant invalide : une lettre minuscule, puis des lettres minuscules, chiffres ou tirets, 32 au plus"
-            )
-        if len(name) > NAME_MAX or "\n" in name or "\r" in name:
-            raise invalid("LOGIN", f"nom invalide : une ligne, {NAME_MAX} caractères au plus")
         if len(password) < PASSWORD_MIN:
-            raise invalid("LOGIN", f"mot de passe trop court : {PASSWORD_MIN} caractères au moins")
-        salt = os.urandom(16)
-        made = Login(login, name, "$".join(["scrypt", *map(str, SCRYPT), salt.hex(), _scrypt(password, salt, SCRYPT).hex()]))
-        self._write(self.runtime / "director.login", json.dumps({"login": made.login, "name": made.name, "password": made.hashed}) + "\n")
-        return made
+            raise refused("PASSWORD_SHORT", f"ce mot de passe fait moins de {PASSWORD_MIN} caractères : `debussy director invite {login}`")
+        return self._badge(login, account["generation"])
 
-    def avatar(self) -> tuple[bytes, str] | None:
-        """The Director's image and its content type; None while there is none."""
+    def reads(self, badge: str | None) -> str | None:
+        login, _, rest = (badge or "").partition(".")
+        generation, _, rest = rest.partition(".")
+        end, _, signature = rest.partition(".")
+        if not (generation.isdigit() and end.isdigit() and int(end) > self.clock()):
+            return None
+        if not hmac.compare_digest(signature.encode(), _signed(self.key(), login, generation, end).encode()):
+            return None
+        account = self._read()["logins"].get(login)
+        if account and account["state"] == "active" and account["generation"] == int(generation):
+            return str(login)
+        return None
+
+    def revoke(self, login: str) -> None:
+        with self._edit() as kept:
+            account = kept["logins"].get(login)
+            if account is None:
+                raise not_found("LOGIN", f"aucun login {login}")
+            account.pop("invitation", None)
+            account.update(password="", state="revoked", generation=account["generation"] + 1)
+
+    def logins(self) -> list[Login]:
+        return [Login(login, a["name"], a["state"], self.avatar(login) is not None) for login, a in self._read()["logins"].items()]
+
+    def migrated(self) -> str | None:
+        """The login made of the former `director.login`, the first time it is asked; None after."""
+        if not self._read().get("migrated"):
+            return None
+        with self._edit() as kept:
+            login, kept["migrated"] = kept.get("migrated"), None
+        return login
+
+    # -- the images
+
+    def avatar(self, login: str) -> tuple[bytes, str] | None:
+        """A login's image and its content type; None while there is none."""
+        if not LOGIN.fullmatch(login):
+            return None
         for content_type, extension in AVATAR_TYPES.items():
             try:
-                return (self.runtime / f"director.avatar.{extension}").read_bytes(), content_type
+                return (self.runtime / f"directors.avatar.{login}.{extension}").read_bytes(), content_type
             except OSError:
                 continue
         return None
 
-    def set_avatar(self, data: bytes, content_type: str) -> None:
-        """The Director's image: a PNG, a JPEG or a WebP (its content type is given, and its bytes must be of that kind) of
-        `AVATAR_MAX` bytes at most. It replaces the former one, whatever its type."""
+    def set_avatar(self, login: str, data: bytes, content_type: str) -> None:
+        """A login's image: a PNG, a JPEG or a WebP (its content type is given, and its bytes must be of that kind) of `AVATAR_MAX`
+        bytes at most. It replaces the former one, whatever its type."""
+        self._known(login)
         content_type = content_type.split(";")[0].strip().lower()
         if content_type not in AVATAR_TYPES:
             raise invalid("AVATAR", "image invalide : PNG, JPEG ou WebP")
@@ -112,13 +189,88 @@ class Credentials:
             raise invalid("AVATAR", f"image invalide : non vide, {AVATAR_MAX // 1024} Ko au plus")
         if not _is(content_type, data):
             raise invalid("AVATAR", f"image invalide : ce n'est pas un fichier {content_type}")
-        self.clear_avatar()
-        self._write(self.runtime / f"director.avatar.{AVATAR_TYPES[content_type]}", data)
+        self.clear_avatar(login)
+        self._write(self.runtime / f"directors.avatar.{login}.{AVATAR_TYPES[content_type]}", data)
 
-    def clear_avatar(self) -> None:
-        """The Director's image removed; nothing to do when there is none."""
+    def clear_avatar(self, login: str) -> None:
+        """A login's image removed; nothing to do when there is none."""
+        self._known(login)
         for extension in AVATAR_TYPES.values():
-            (self.runtime / f"director.avatar.{extension}").unlink(missing_ok=True)
+            (self.runtime / f"directors.avatar.{login}.{extension}").unlink(missing_ok=True)
+
+    # -- the file
+
+    def _known(self, login: str) -> None:
+        if login not in self._read()["logins"]:
+            raise not_found("LOGIN", f"aucun login {login}")
+
+    def _badge(self, login: str, generation: int) -> str:
+        end = str(int(self.clock()) + AGE)
+        return f"{login}.{generation}.{end}.{_signed(self.key(), login, str(generation), end)}"
+
+    def _read(self) -> dict[str, Any]:
+        """The accounts, read again only when the file's `stat` changed (one `stat` per request, and a revocation made by the CLI is
+        seen by the next one). The former `director.login` is taken over here, once."""
+        path = self.runtime / FILE
+        try:
+            st = path.stat()
+        except OSError:
+            if (self.runtime / "director.login").is_file():
+                with self._edit():
+                    pass
+                return self._read()
+            return {"logins": {}}
+        seen = (st.st_mtime_ns, st.st_size, st.st_ino)
+        if seen != self._seen:
+            try:
+                kept = json.loads(path.read_text())
+                if not isinstance(kept["logins"], dict):
+                    raise TypeError
+            except OSError, ValueError, KeyError, TypeError:
+                kept = {"logins": {}}
+            self._kept, self._seen = kept, seen
+        return self._kept
+
+    @contextmanager
+    def _edit(self) -> Iterator[dict[str, Any]]:
+        """A read-modify-write of the accounts, under a lock: the CLI and the gateway both write them."""
+        self.runtime.mkdir(parents=True, exist_ok=True)
+        with open(self.runtime / "directors.lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            path = self.runtime / FILE
+            try:
+                kept = json.loads(path.read_text())
+                if not isinstance(kept["logins"], dict):
+                    raise TypeError
+            except FileNotFoundError:
+                kept = {"logins": {}}
+                self._take_over(kept)
+            except OSError, ValueError, KeyError, TypeError:
+                raise refused(
+                    "DIRECTORS_UNREADABLE", f"{FILE} ne se lit plus : rétablis-le ou déplace-le, il garde la mémoire des logins révoqués"
+                ) from None
+            yield kept
+            self._write(path, json.dumps(kept, indent=1) + "\n")
+            self._seen = None
+
+    def _take_over(self, kept: dict[str, Any]) -> None:
+        """The former `director.login` becomes the first login (its login if it has one, else its name if that is a login, else its reduced form; the name kept to show),
+        its password's hash and its image kept; the file is renamed `director.login.old`, not deleted."""
+        former = self.runtime / "director.login"
+        try:
+            old = json.loads(former.read_text())
+            name, password = str(old["name"]), str(old["password"])
+        except OSError, ValueError, KeyError, TypeError:
+            return
+        named = str(old.get("login", ""))  # a file written since ADR 0102 carries the login it signed with
+        login = named if LOGIN.fullmatch(named) else name if LOGIN.fullmatch(name) else _reduced(name)
+        kept["logins"][login] = {"name": name, "password": password, "generation": 1, "state": "active"}
+        kept["migrated"] = login
+        for extension in AVATAR_TYPES.values():
+            image = self.runtime / f"director.avatar.{extension}"
+            if image.is_file():
+                os.replace(image, self.runtime / f"directors.avatar.{login}.{extension}")
+        os.replace(former, self.runtime / "director.login.old")
 
     def _write(self, path: Path, content: str | bytes) -> None:
         """Written aside then put in place, readable by its user alone: the gateway never reads half a file."""
@@ -127,6 +279,50 @@ class Credentials:
         with os.fdopen(os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
             f.write(content.encode() if isinstance(content, str) else content)
         os.replace(aside, path)
+
+
+def _check(login: str, name: str) -> None:
+    if not LOGIN.fullmatch(login):
+        raise invalid("LOGIN", "login invalide : une lettre, puis des lettres minuscules, chiffres et tirets, 32 caractères au plus")
+    name = name.strip()
+    if len(name) > NAME_MAX or "\n" in name or "\r" in name:
+        raise invalid("LOGIN", f"nom invalide : une ligne, {NAME_MAX} caractères au plus")
+
+
+def _long(password: str) -> None:
+    if len(password) < PASSWORD_MIN:
+        raise invalid("PASSWORD", f"mot de passe trop court : {PASSWORD_MIN} caractères au moins")
+
+
+def _reduced(name: str) -> str:
+    """A free name made a login: `Jean Bianic` gives `jean-bianic`, a leading digit gets a `d`, nothing left gives `director`."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    login = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
+    if login[:1].isdigit():
+        login = "d" + login
+    return login[:32].rstrip("-") or "director"
+
+
+def hashed(password: str) -> str:
+    salt = os.urandom(16)
+    return "$".join(["scrypt", *map(str, SCRYPT), salt.hex(), _scrypt(password, salt, SCRYPT).hex()])
+
+
+def verifies(password: str, stored: str) -> bool:
+    try:
+        _, n, r, p, salt, digest = stored.split("$")
+        given = _scrypt(password, bytes.fromhex(salt), (int(n), int(r), int(p)))
+    except ValueError:
+        return False
+    return hmac.compare_digest(given.hex(), digest)
+
+
+def _digest(secret: str) -> str:
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def _signed(key: str, login: str, generation: str, end: str) -> str:
+    return hmac.new(key.encode(), f"{login}|{generation}|{end}".encode(), hashlib.sha256).hexdigest()
 
 
 def _is(content_type: str, data: bytes) -> bool:
@@ -143,3 +339,6 @@ def _is(content_type: str, data: bytes) -> bool:
 def _scrypt(password: str, salt: bytes, cost: tuple[int, int, int]) -> bytes:
     n, r, p = cost
     return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, maxmem=2**26, dklen=32)
+
+
+_DUMMY = "$".join(["scrypt", *map(str, SCRYPT), "00" * 16, "00" * 32])  # what an unknown login is checked against

@@ -8,6 +8,7 @@ import typer
 
 from debussy.instance import Reloaded
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import debussy_version, released
 from debussy.kernel.settings import Settings
@@ -271,7 +272,7 @@ def test_help_lists_the_verbs(cli):
 # ---- start
 
 
-LOGIN = "directeur\n\nun mot de passe\nun mot de passe\n"  # what a person types when asked for the Director's login
+LOGIN = "directeur\nDirecteur\nun mot de passe\nun mot de passe\n"  # what a person types when asked for the first login
 
 
 def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(tmp_path, start_cmd, FakeStack):
@@ -354,6 +355,57 @@ def test_a_port_the_environment_gives_that_is_no_port_is_exit_2_and_nothing_star
 def test_an_empty_port_is_the_default_one(verb, FakeStack):
     r = verb(FakeStack(), "start", "--no-console", env={"DEBUSSY_GATEWAY_PORT": "", "DEBUSSY_CONSOLE_PORT": ""})
     assert r.exit_code == 0 and "ports: gateway :3151" in r.output
+
+
+PRIVATE = "192.168.1.20"
+
+
+def nothing_started(fake, tmp_path):
+    """No service, no step, and not even the ledger: the refusal came before anything was launched."""
+    return fake.calls == [] and not (tmp_path / "runtime" / "debussy.sqlite").exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "why"),
+    [
+        (("--listen", "0.0.0.0"), "every interface"),
+        (("--listen", "seat.local"), "not an IP address"),
+        (("--listen", "8.8.8.8"), "not a private address"),
+        (("--listen", PRIVATE, "--dev"), "--dev is refused off loopback"),
+    ],
+)
+def test_start_refuses_a_listen_address_it_must_not_serve_on_and_says_why(tmp_path, start_cmd, FakeStack, args, why):
+    fake = FakeStack()
+    r = start_cmd(fake, *args)
+    assert r.exit_code == 1 and "START: " in r.output and why in r.output and nothing_started(fake, tmp_path), r.output
+
+
+def test_start_refuses_to_listen_off_loopback_without_an_active_login(tmp_path, start_cmd, FakeStack):
+    Directors(tmp_path / "runtime").found("directeur", "Directeur", "un mot de passe")
+    Directors(tmp_path / "runtime").revoke("directeur")  # a login exists, none is active
+    fake = FakeStack()
+    r = start_cmd(fake, "--listen", PRIVATE)
+    assert r.exit_code == 1 and "no Director has an active login" in r.output and "debussy director invite" in r.output
+    assert nothing_started(fake, tmp_path), r.output
+
+
+def test_a_listen_address_the_environment_or_the_file_gives_is_judged_as_the_option_is(tmp_path, verb, FakeStack):
+    fake = FakeStack()
+    r = verb(fake, "start", env={"DEBUSSY_LISTEN_ADDRESS": "0.0.0.0"})
+    assert r.exit_code == 1 and "(from environment)" in r.output and nothing_started(fake, tmp_path)
+
+
+def test_start_serves_the_console_on_a_private_address_and_says_so(start_cmd, FakeStack):
+    r = start_cmd(FakeStack(), "--listen", PRIVATE)
+    assert r.exit_code == 0, r.output
+    assert f"open      http://{PRIVATE}:3150/login" in r.output and f"listen {PRIVATE} (option)" in r.output
+
+
+def test_a_restart_that_reads_an_address_it_must_not_serve_on_keeps_the_former_one(tmp_path, start_cmd, FakeStack):
+    fake = FakeStack(waits=[asked_restart(tmp_path, ported(tmp_path, '[listen]\naddress = "0.0.0.0"\n')), lambda until: None])
+    r = start_cmd(fake)
+    assert r.exit_code == 0, r.output
+    assert "RESTART: " in r.output and "every interface" in r.output and "http://0.0.0.0" not in r.output
 
 
 def test_start_failure_is_exit_1_and_nothing_waits(start_cmd, FakeStack):
@@ -1010,7 +1062,7 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
     r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "acme")
     folder = tmp_path / "work" / "acme"
     # made, then stopped short: the Director has no login, and nobody is there to set one
-    assert r.exit_code == 1 and "the Director has no login" in r.output, r.output
+    assert r.exit_code == 1 and "no Director has a login" in r.output, r.output
     assert (
         f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .gitignore; product acme/shop"
         in r.output
@@ -1037,7 +1089,7 @@ def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(bare):
     assert bare("instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
     r = bare("instance", "init", tty=True, input="\nacme/app\n\n" + LOGIN)
     assert (
-        r.exit_code == 0 and "instance work (work) created" in r.output and "the Director's login is set: directeur" in r.output
+        r.exit_code == 0 and "instance work (work) created" in r.output and "the login directeur is set" in r.output
     )  # the folder's name, by default
 
 
@@ -1053,7 +1105,7 @@ def test_start_without_an_instance_and_nobody_to_ask_does_not_start(tmp_path, ba
 
 
 def test_start_without_an_instance_offers_one_then_starts_for_it(tmp_path, bare):
-    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\ndirecteur\n\nun mot de passe\nun mot de passe\n")
+    r = bare("start", tty=True, input="y\nDémo\nacme/app\n\n" + LOGIN)
     assert r.exit_code == 0, r.output
     assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
     assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
@@ -1088,10 +1140,10 @@ def test_start_refuses_while_claude_is_out_of_the_shell_s_reach(verb, FakeStack)
 
 
 def test_start_refuses_without_a_login_when_nobody_can_set_one(tmp_path, verb, FakeStack):
-    (tmp_path / "runtime" / "director.login").unlink(missing_ok=True)
+    (tmp_path / "runtime" / "directors.json").unlink(missing_ok=True)
     fake = FakeStack()
     r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")})
-    assert r.exit_code == 1 and "no login" in r.output and "debussy director password" in r.output and fake.calls == []
+    assert r.exit_code == 1 and "no Director has a login" in r.output and fake.calls == []
 
 
 def test_start_asks_the_login_on_a_terminal_then_starts(monkeypatch, tmp_path, verb, FakeStack):
@@ -1099,18 +1151,18 @@ def test_start_asks_the_login_on_a_terminal_then_starts(monkeypatch, tmp_path, v
     other = tmp_path / "other"
     fake = FakeStack()
     r = verb(
-        fake, "start", env={"DEBUSSY_RUNTIME": str(other)}, input="jc\n\ncourt\ncourt\njc\n\nun bon mot de passe\nun bon mot de passe\n"
+        fake, "start", env={"DEBUSSY_RUNTIME": str(other)}, input="jc\nJc\ncourt\ncourt\njc\nJc\nun bon mot de passe\nun bon mot de passe\n"
     )
     assert r.exit_code == 0, r.output
     assert "too short" in r.output or "trop court" in r.output  # the first password is refused, the second kept
-    assert "the Director's login is set: jc" in r.output and "login     the Director, jc" in r.output
-    assert (other / "director.login").exists()
+    assert "the login jc is set" in r.output and "logins    jc" in r.output
+    assert (other / "directors.json").exists()
 
 
 def test_start_gives_up_after_three_logins_that_do_not_read(monkeypatch, tmp_path, verb, FakeStack):
     monkeypatch.setattr(wiring, "interactive", lambda: True)
     fake = FakeStack()
-    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")}, input="jc\n\ncourt\ncourt\n" * 3)
+    r = verb(fake, "start", env={"DEBUSSY_RUNTIME": str(tmp_path / "other")}, input="jc\nJc\ncourt\ncourt\n" * 3)
     assert r.exit_code == 1 and "no valid login set" in r.output and fake.calls == []
 
 
