@@ -8,8 +8,8 @@ import subprocess
 
 import pytest
 
-from debussy import git as debussy_git
-from debussy.card import Change, NewCard
+from conftest import tree_of
+from debussy.card import Change, Measure, NewCard
 from debussy.card import journal as j
 from debussy.journal import Journal
 
@@ -82,7 +82,7 @@ def finish(w, n, at, to="done"):
 
 def take(w, repo, n, report=None, *touching):
     touch(repo, *touching)
-    w.cards.measure(n, debussy_git.tree(repo), report=report)
+    w.cards.write(n, Measure(tree_of(repo), report=report))
 
 
 def last(w, n):
@@ -154,7 +154,7 @@ def test_the_reference_is_the_last_measure_of_a_card_and_never_the_card_measured
 def test_a_card_of_another_board_is_not_a_reference(board, repo):
     board.define("autre", BOARD.replace("Reference", "Autre"))
     other = board.cards.create(NewCard(title="Ailleurs", board="autre")).id
-    board.cards.measure(str(other), debussy_git.tree(repo), report=report(1))
+    board.cards.write(str(other), Measure(tree_of(repo), report=report(1)))
     finish(board, str(other), "2026-11-01T12:00:00Z")
     current = card(board)
     take(board, repo, current, report(2))

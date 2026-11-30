@@ -25,8 +25,9 @@ from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
-from debussy.git import Issue, Pull
+from debussy.git import Issue, Pull, Tree
 from debussy.git import committed as git_committed
+from debussy.git import tree as git_tree
 from debussy.host import Host, Reading
 from debussy.ids import Ids, is_issued
 from debussy.journal import Journal
@@ -235,6 +236,13 @@ def card_branch(world, card):
     (repo / "b.py").write_text("x\ny\n")
     git(repo, "add", "-A"), git(repo, "commit", "-qm", "work")
     return repo
+
+
+def tree_of(root: Path) -> Tree:
+    """The tree of a repository as the module Git reads it now: what a measure of a card is written from."""
+    found = git_tree(root)
+    assert found is not None
+    return found
 
 
 @contextlib.contextmanager
@@ -489,7 +497,7 @@ class World:
             clones_at=self.folder.parent / "runtime" / "clones",
             groups=lambda: self.groups,
             held=lambda id: self.cards.held(id),
-            purge=lambda id: self.cards.purge(id)[1],
+            purge=lambda id: self.cards.purge(id),
             served=lambda id: self.served(id),
             entered=lambda board, state, since: self.cards.entered(board, state, since),
             clock=clock,

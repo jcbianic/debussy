@@ -229,7 +229,6 @@ from debussy.cycle import (
     WaitingView,
 )
 from debussy.git import Gh, Issue, Pull, is_pull
-from debussy.git import Tree as GitTree
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, is_director, shown
 from debussy.kernel.clock import now, seconds, shifted
@@ -436,6 +435,7 @@ class Cards:
             Comments: (lambda key, line: {r.artifact: self._source(key, r.artifact) for r in line.comments if r.line}, self._commented),
             Review: (self._diff_of, self._reviewed),  # read first: the diff of the card's branch, and each comment's place in it
             Answers: (None, self._replied),
+            ln.Measure: (None, self._measured),
         }  # each kind of line `write` takes: what it reads first with the lock released, and its rule in the transaction
         self._births: dict[type, Callable[[Any, Caller], bi.Newborn]] = {
             NewCard: bi.plain,
@@ -803,12 +803,12 @@ class Cards:
         moves = self._journals.of_each(owners, ("state",)) if owners else {}
         return sum(e.state == state and e.at >= since for found in moves.values() for e in found)
 
-    def purge(self, board: str) -> tuple[int, list[str]]:
+    def purge(self, board: str) -> list[str]:
         """Every card of a board that is deleted removed, archived ones too, with its journal, its deposits' rows and files, and what
         Card kept of it; its sessions (and its assignments' and delegations') stopped if they run and archived first, never destroyed:
         one that cannot be stopped refuses and nothing is removed. The board's own act, handed down by the
-        composition root; a card of another board is not touched, and what the pass would have told is not told. How many cards went, and
-        the work folders kept because their work is not pushed (`Worksites.clear`)."""
+        composition root; a card of another board is not touched, and what the pass would have told is not told. Answers
+        the work folders kept because their work is not pushed (`Worksites.clear`); how many cards go is `held`'s to say, before."""
         if not board:
             raise invalid("BOARD", "pas de board nommé : aucune carte n'est supprimée")
         with self._lock:
@@ -823,7 +823,7 @@ class Cards:
         for i in ids:  # the files of the deposits and of the recap, once the rows that name them are gone; its worksite with them
             self._media.clear(i)
             kept += self._worksite.clear(str(i))
-        return len(ids), kept
+        return kept
 
     def _work_folder(self, c: CardEntry, a: ArtifactTypeView) -> tuple[str, Path | None]:
         """The home of card `c`'s worksite (empty: it has none) and, in it, the work folder of the repository of artifact type `a`, the
@@ -1188,10 +1188,10 @@ class Cards:
 
     def write[R](self, key: str, lines: Writes[R], caller: Caller = DIRECTOR) -> R:
         """A line written to the card's journal, each kind a type of its own (`lines.py`: `Write`, `Decide`, `Ask`, `Progress`,
-        `Branch`, and `Comment`, `ReviewComment`, `Answer`, one or a send of several) and every kind the same way: who may write it
+        `Branch`, `Measure`, and `Comment`, `ReviewComment`, `Answer`, one or a send of several) and every kind the same way: who may write it
         (`lines.permitted`: the Director's kinds refused first), the caller's own card (`_own`), the line as it is kept
         (`lines.checked`), what its kind reads first, the lock released (`_kinds`); in ONE transaction the card read, not archived,
-        the kind's own rule (`_written`, `_decided`, `_demanded`, `_progressed`, `_branched`, `_commented`, `_reviewed`, `_replied`:
+        the kind's own rule (`_written`, `_decided`, `_demanded`, `_progressed`, `_branched`, `_measured`, `_commented`, `_reviewed`, `_replied`:
         it refuses, or writes through the pen, which keeps its files too) all or none; then, the lock released, what
         follows, ONE message to whom the line is for (its handler, or whom it answers; a kind that says nothing tells no one), and the
         kind's own answer, with what the telling came to."""
@@ -1289,6 +1289,13 @@ class Cards:
         """Where the card is, in a few words on one line: a line of the core's kind `progress` (ADR 0023), the last one shown with
         its activity. Told to no one."""
         e = pen.put(Entry(d.owner(c.id), self._clock(), caller, "progress", line.text, state=c.state))
+        return _Penned(lambda told, why: self._line(c, e, caller))
+
+    def _measured(self, c: CardEntry, line: ln.Measure, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """The card's tree measured: one line `measured` of its journal (ADR 0070), compared with the final measures of its board's
+        cards that ended in success, read in the transaction that writes it. Told to no one."""
+        m = ms.measure(line.tree, line.report, line.timings, self._ended_measures(c))
+        e = pen.put(j.measured(c.id, self._clock(), caller, m, c.state))
         return _Penned(lambda told, why: self._line(c, e, caller))
 
     def _branched(self, c: CardEntry, line: Branch, caller: Caller, pen: _Pen, _: None) -> _Penned:
@@ -1549,28 +1556,6 @@ class Cards:
             c = self._need(key)
         o = self._pass.handler(c.id)
         return self._tell(key, d.relaunched(c) if o is not None and o.current is not None else "", caller)
-
-    def measure(
-        self,
-        key: str,
-        found: GitTree,
-        caller: Caller = DIRECTOR,
-        report: str | None = None,
-        timings: Mapping[str, float] | None = None,
-    ) -> JournalLine:
-        """The card's tree measured: one line `measured` of its journal (ADR 0070), written from `found`, the tree its caller read where the
-        tests ran (pure data, no path), and told to no one. A session measures its own card alone; refused on an archived card.
-        `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
-        that is no finite number ignored, a text that cannot be read noted on the line. `timings` are the seconds each step of the suite took,
-        by step, and `total`: kept as `time.<name>`, the one figure two measures of the same tree do not share."""
-        self._own(key, caller)
-        with self._lock:
-            self._live(key)
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            m = ms.measure(found, report, timings, self._ended_measures(c))
-            e = self._journals.write(j.measured(c.id, self._clock(), caller, m, c.state))
-        return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
 
     def _ended_measures(self, card: CardEntry) -> builtins.list[ms.Measure]:
         """The last measure of each card of the board, but this one, that ended in success (as its cycle says), the last to end first and

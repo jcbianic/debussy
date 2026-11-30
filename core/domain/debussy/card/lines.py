@@ -8,6 +8,8 @@
     Comment(artifact=8, text="…")               a comment on an artifact the card holds; `Comments`, a send of several
     ReviewComment(path="a.py", line=3, text="…")  a comment on lines of the card's diff; `Review`, several
     Answer(artifact=7, question="q", option="a")  an answer to a question of a questionnaire; `Answers`, several and a closing word
+    Measure(tree, report, timings)              the card's tree measured, the core's kind `measured` (the one line defined here: it
+                                                carries a tree of the module Git, which no route takes)
 
 What a line says of itself is held here, before the ledger is read: `permitted(line, caller)`, who may write it (`DIRECTORS`, the
 one table: a decision and a demand are the Director's alone, refused before the caller's own card is asked), `sent(line)`, one
@@ -27,8 +29,22 @@ from typing import Literal
 from debussy.artifact import Artifact, Zone, applicable
 from debussy.card import journal as j
 from debussy.card.model import COMMENT_MAX, LINE_MAX, REVIEW_MAX, TEXT_MAX, checked_progress, checked_ref
-from debussy.card.views import Answer, Answers, Ask, Branch, Comment, Comments, Decide, Progress, Review, ReviewComment, Write, Writes
-from debussy.git import FilePatch, locate
+from debussy.card.views import (
+    Answer,
+    Answers,
+    Ask,
+    Branch,
+    Comment,
+    Comments,
+    Decide,
+    JournalLine,
+    Progress,
+    Review,
+    ReviewComment,
+    Write,
+    Writes,
+)
+from debussy.git import FilePatch, Tree, locate
 from debussy.journal import Entry
 from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.errors import invalid, not_found, refused
@@ -38,6 +54,19 @@ DIRECTORS: Mapping[type, str] = {  # the kinds only the Director writes, and wha
     Decide: "une décision est prise par le Directeur seul : une session la demande",
     Ask: "une demande d'artefacts se pose par le Directeur seul",
 }
+
+
+@dataclass(frozen=True)
+class Measure(Writes[JournalLine]):
+    """The card's tree measured (ADR 0070): a line of the core's kind `measured`, written from `tree`, what its caller read where the
+    tests ran (pure data, no path), and told to no one. `report` is the text of the repository's report of named numbers: kept
+    without being interpreted, a value that is no finite number ignored, a text that cannot be read noted on the line. `timings`
+    are the seconds each step of the suite took, by step, and `total`: kept as `time.<name>`, the one figure two measures of the
+    same tree do not share."""
+
+    tree: Tree
+    report: str | None = None
+    timings: Mapping[str, float] | None = None
 
 
 def permitted(line: Writes[object], caller: Caller) -> None:

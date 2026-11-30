@@ -19,6 +19,7 @@ from debussy.card import (
     Comment,
     Comments,
     Decide,
+    Measure,
     NewCard,
     Progress,
     Review,
@@ -150,6 +151,7 @@ LINES = {
     "write": Write(kind="question", text="Et ?"),
     "progress": Progress(text="En route"),
     "branch": Branch(head="fix/x"),
+    "measure": Measure(debussy_git.Tree("abc1234", False, "", (), {})),
     "answer": Answer(artifact=1, question="q", option="a"),
     "answer batch": Answers(answers=[Answer(artifact=1, question="q", option="a")], closing="Merci"),
     "comment": Comment(artifact=1, text="Vu"),
@@ -178,7 +180,6 @@ WRITES = {
     **{name: writing(line) for name, line in LINES.items()},
     "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
     "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
-    "measure": lambda w, k, c: w.cards.measure(k, debussy_git.Tree("abc1234", False, "", (), {}), c),
     "recipe": lambda w, k, c: w.cards.recipe(k, "framing", c),
     "produce": lambda w, k, c: w.cards.produce(k, "framing", 1, c),
 }

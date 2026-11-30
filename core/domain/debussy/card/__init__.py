@@ -52,6 +52,7 @@ another brick, an extension):
     cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
     cards.create(RoutineRun("self", "hygiene"), caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
     cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`
+    cards.write("12", Measure(tree, report, timings), caller)    # its tree measured, a line of the core's kind `measured` (ADR 0070)
     cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
     cards.recap("12", "Ce qui a été fait…", caller)    # a finished card's recap: those words, then the figures Debussy computes, kept in the runtime
     cards.recap_of("12")                           # the last recap written, or None
@@ -96,6 +97,7 @@ from debussy.agent import Assignments
 from debussy.board import Boards
 from debussy.card.births import Learn, RoutineRun
 from debussy.card.change import Change
+from debussy.card.lines import Measure
 from debussy.card.model import DENIED, ENTRY_KINDS, Job
 from debussy.card.service import Cards, issues_by
 from debussy.card.store import (
@@ -300,6 +302,7 @@ __all__ = [
     "FoundCards",
     "Job",
     "Learn",
+    "Measure",
     "NewCard",
     "NewRequest",
     "Progress",
