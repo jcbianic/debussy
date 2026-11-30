@@ -29,13 +29,8 @@ def test_the_pass_goes_board_by_board_in_the_same_steps_and_the_archivist_budget
     for step, result in (("announce", None), ("stage", 2), ("wakes", None), ("watch", None)):
         monkeypatch.setattr(type(world.cards._pass), step, spy(step, result))
 
-    def opened(self, board, rules, cycles):
-        seen.append((board, "opened"))
-        return []
-
-    monkeypatch.setattr(type(world.cards._pass), "open_due", opened)
     world.cards.sweep()
-    steps = ["opened", "announce", "stage", "wakes", "watch"]
+    steps = ["announce", "stage", "wakes", "watch"]  # the routines are opened by Board's own pass (ADR 0065, D5)
     ours = [(b, s) for b, s in seen if b in ("alpha", "zeta")]
     assert ours == [(b, s) for b in ("alpha", "zeta") for s in steps]
     assert budgets[-2] == 3 and budgets[-1] == 1  # 3 for the first board, minus the 2 its stage told

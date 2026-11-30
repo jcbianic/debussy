@@ -13,7 +13,7 @@ from debussy.agent import AgentPreview, AssignmentView, Attachment, SessionView,
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
-from debussy.card import BOARD_ID_MAX, IssueGroupView, RoutineView
+from debussy.card import BOARD_ID_MAX, IssueGroupView
 from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
@@ -256,8 +256,23 @@ class WatchView(View):
         return cls(steward=PostView.of(w.steward), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
+class RoutineView(View):
+    """A routine a board declares (ADR 0041): a card it opens by itself, `every` minutes apart, of `type` (empty: the board's first),
+    with its `title` and `brief`, when the account's `quota` is at worst that level and at least `places` places are left (empty, 0:
+    no condition)."""
+
+    id: str
+    label: str
+    every: int
+    title: str
+    type: str = ""
+    brief: str = ""
+    quota: str = ""
+    places: int = 0
+
+
 def routine_view(r: definition.Routine) -> RoutineView:
-    """A routine the board's file declares, as it crosses the interface (the view is Card's, which opens its cards)."""
+    """A routine the board's file declares, as it crosses the interface."""
     return RoutineView(id=r.id, label=r.label, every=r.every, title=r.title, type=r.type, brief=r.brief, quota=r.quota, places=r.places)
 
 
@@ -748,6 +763,35 @@ class Checked(View):
     workflow: Workflow
     migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
     former: list[Former] = []  # where the file still says a former form (ADR 0073): to write anew
+
+
+class RoutineState(View):
+    """A routine of a board and where it is (ADR 0041): what it declares (`routine`), whether it is on (the switch of this machine), the
+    card it last opened (`card`, 0: none) and when (`last_at`), when it is due next (`next_at`, empty: now), and what holds it back now
+    (`held`: empty nothing, else `off`, `paused`, `running` its card is not done, `waiting` its interval, `quota`, `places`; `why`
+    says it in words)."""
+
+    routine: RoutineView
+    on: bool = True
+    card: int = 0
+    last_at: str = ""
+    next_at: str = ""
+    held: Literal["", "off", "paused", "running", "waiting", "quota", "places"] = ""
+    why: str = ""
+
+
+class Routines(View):
+    """The routines a board declares, each where it is: what the board's page shows of them. Read with the account's quota, so apart
+    from the cards the console polls (`CardsOnBoard`)."""
+
+    board: str
+    routines: list[RoutineState] = []
+
+
+class Opened(View):
+    """What the board's pass did for its routines (ADR 0041): the cards the due ones opened, by number."""
+
+    opened: list[int] = []
 
 
 class Synced(View):

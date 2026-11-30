@@ -320,7 +320,7 @@ def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_ro
     text = '[board]\nname = "B"\n[[types]]\nid = "w"\n[[states]]\nid = "todo"\n[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nquota = "ok"\n'
     with sqlite3.connect(s.ledger) as db:
         db.execute("INSERT INTO boards VALUES ('b', 'B', ?, 't', 't', 'director', '')", (text,))
-    assert d.cards.sweep().opened == [1]  # the quota is not known: it is within any level
+    assert d.boards.sweep().opened == [1]  # the quota is not known: it is within any level
     assert d.cards.get("1").card.routine == "r"
 
 
@@ -511,7 +511,7 @@ def test_the_instance_says_which_vibe_folder_it_runs_under(tmp_path):
 
 def test_the_pass_says_how_long_each_step_held_the_ledger(world):
     swept = world.debussy.sweep()
-    steps = ("quota", "sessions", "assignments", "boards", "cards", "host", "queue", "jobs")
+    steps = ("quota", "sessions", "assignments", "boards", "cards", "routines", "host", "queue", "jobs")
     assert set(swept) == {*steps, "lock"}
     assert set(swept["lock"]) == set(steps) and all(m.taken >= 0 for m in swept["lock"].values())
 

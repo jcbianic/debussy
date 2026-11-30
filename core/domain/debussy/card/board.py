@@ -8,7 +8,7 @@ it no more). Pure.
     checked_id, checked_state           a board's id and a card's state by their form: the words a card keeps without reading them
     steward_name, post_of               the one rule of the names and of the posts of a board's stewards, which Board reads from here
 
-What a card's views carry of a board (`RoutineView`, `IssueGroupView`) is in views.py: a view is no protocol."""
+What a card's views carry of a board (`IssueGroupView`) is in views.py: a view is no protocol."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from debussy.kernel.errors import invalid
 if TYPE_CHECKING:
     from debussy.agent import Told
     from debussy.card.model import Cloned, Declared
-    from debussy.card.views import IssueGroupView, RoutineView
+    from debussy.card.views import IssueGroupView
 
 BOARD_ID_MAX = 40
 BOARD_ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{BOARD_ID_MAX - 1}}}")  # a board: its file's name, `board:<id>` as an owner
@@ -89,6 +89,19 @@ class Posts(Protocol):
     def watch(self) -> Posting | None: ...
 
 
+class Routine(Protocol):
+    """A routine a board declares (ADR 0041), as the card it opens reads it: its id, and the type, title and brief of its card."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def type(self) -> str: ...
+    @property
+    def title(self) -> str: ...
+    @property
+    def brief(self) -> str: ...
+
+
 class Rules(Protocol):
     """What is a board's own on its active definition (`Boards.rules`): its name, its posts, its routines, its recipes' labels."""
 
@@ -99,7 +112,7 @@ class Rules(Protocol):
     @property
     def cards(self) -> Posts: ...
     @property
-    def routines(self) -> Sequence[RoutineView]: ...
+    def routines(self) -> Sequence[Routine]: ...
     @property
     def steward(self) -> bool: ...
     @property
@@ -147,7 +160,6 @@ class Board(Protocol):
     def own(self) -> str: ...
     def working(self) -> Sequence[Working]: ...
     def posts(self) -> Sequence[Held]: ...
-    def routined(self) -> Sequence[str]: ...
     def repositories(self, key: str) -> Sequence[Cloned]: ...
     def workdir(self, board: str) -> str: ...
     def issue_group(self, board: str, group: str = "") -> Source: ...

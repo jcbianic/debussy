@@ -1,15 +1,13 @@
 """The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who waits and what
-is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a routine's state and the cards
-the due ones open (`routine`, `open_due`), a card's handler started (`start`) and how it is addressed (`handler`,
-`address`, `repositories_brief`). `Cards` owns the verbs and the order of the pass (`Cards.sweep`) and asks this for each step; the
-card a routine opens is `Cards`' too, handed in as `open`. Not exported by the brick: `Cards` alone uses it."""
+is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a card's handler started (`start`) and how it is addressed (`handler`,
+`address`, `repositories_brief`). `Cards` owns the verbs and the order of the pass (`Cards.sweep`) and asks this for each step. Not exported by the brick: `Cards` alone uses it."""
 
 from __future__ import annotations
 
 import builtins
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Reach
 from debussy.card import journal as j
@@ -18,7 +16,7 @@ from debussy.card.board import Board as Boards
 from debussy.card.board import Posting, Rules, post_of
 from debussy.card.model import TARGET_PROOF, CardEntry, Lent, Proof, Summons, Wake, announced, reunited, staged, targeted, watched, woken
 from debussy.card.store import CardStore
-from debussy.card.views import CardView, Released, RoutineState, RoutineView
+from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller, engine
@@ -46,65 +44,19 @@ class Pass:
         wake: Callable[[str, str], Wake | None],
         stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool, str, str]]],
         gaps: Callable[[Sequence[CardEntry], Cycles], builtins.list[tuple[CardEntry, tuple[Gap, ...]]]],
-        open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
-        paused: Callable[[], bool],
-        quota: Callable[[str], bool],
         media: Path,
         worksite: Worksites,
     ):
-        """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
+        """`wake`: whom a card
         entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task steward may be
         told of, each with the stamp its signal is keyed by, the instant it is due and whether it is silent, not stalled (`Cards`', who
         reads their activity); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled, self._gaps = journals, cycle_for, wake, stalled, gaps
-        self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
+        self._clock = clock
         self._media = Media(media)  # where the files of a card's brief are (ADR 0080)
         self._worksite = worksite  # where each card works, its folder and its work folders (ADR 0075, 0083)
-
-    def open_due(self, board: str, rules: Rules, cycles: Cycles) -> builtins.list[int]:
-        """The cards the routines of the board that are due open, one at a time, each judged on the board as the one before left it
-        (two routines that ask the last place do not both open). Nothing while Debussy is paused. A routine that fails to open its
-        card (its board edited meanwhile) is left for the next pass, the others go on."""
-        opened: list[int] = []
-        for r in rules.routines:
-            if self._paused() or self.routine(board, r, cycles).held:
-                continue
-            try:
-                opened.append(self._open(board, r, engine("routine")).id)
-            except DomainError:
-                continue
-        return opened
-
-    def routine(self, board: str, r: RoutineView, cycles: Cycles) -> RoutineState:
-        """Where a routine is now: its last card, when it is due, and the first thing that holds it back, in the order the Director
-        would ask: the switch, the pause, its card in flight, its interval, the quota, the places. The quota, which is read outside the
-        ledger, is asked last, and only if nothing else holds the routine."""
-        with self._lock:
-            off = f"routine:{r.id}" in self._store.off(board)
-            last = self._store.last_routines(board).get(r.id)
-        turns, live = self.line(board, cycles)
-        due = d.due_at(last.created_at, r.every) if last else ""
-        held: Literal["", "off", "paused", "running", "waiting", "quota", "places"] = ""
-        why = ""
-        if off:
-            held, why = "off", "coupée sur cette machine"
-        elif self._paused():
-            held, why = "paused", "Debussy est en pause"
-        elif turns.paused:
-            held, why = "paused", "le board est en pause"
-        elif last is not None and last.id in live:
-            held, why = "running", f"la carte {last.id} de cette routine travaille encore"
-        elif due > self._clock():
-            held, why = "waiting", f"prochaine à {due}"
-        elif r.quota and not self._quota(r.quota):
-            held, why = "quota", f"le quota dépasse « {r.quota} »"
-        elif r.places and (spare := turns.spare) is not None and spare < r.places:
-            held, why = "places", f"il faut {r.places} {'place libre' if r.places == 1 else 'places libres'}, il en reste {spare}"
-        return RoutineState(
-            routine=r, on=not off, card=last.id if last else 0, last_at=last.created_at if last else "", next_at=due, held=held, why=why
-        )
 
     def start(self, c: CardEntry, rules: Rules, caller: Caller) -> bool:
         """The card's handler started on its brief, in its card's folder (`workplace`); whether it was (a refusal, the pause, is not)."""
@@ -260,24 +212,22 @@ class Pass:
         `reunions`, `watch`, `targets`). `archivable`: what the archivist may be told in this pass, across the boards. A board gone or unreadable is passed
         over: its cards wait for it. Idempotent."""
         started: builtins.list[int] = []
-        opened: builtins.list[int] = []
         with self._lock:
             boards = self._store.boards()
-        for board in sorted({*boards, *self._boards.routined()}):
+        for board in sorted(boards):
             try:
                 rules, cycles = self._boards.rules(board), self._cycle_for(board)
             except DomainError:
                 continue
             turns, cards = self.line(board, cycles)
             started += [id for id in turns.starts if self.start(cards[id], rules, engine("sweep"))]
-            opened += self.open_due(board, rules, cycles)
             self.announce(board, engine("sweep"))
             archivable -= self.stage(board, engine("sweep"), archivable)
             self.wakes(board, engine("sweep"))
             self.reunions(board, engine("sweep"))
             self.watch(board, engine("sweep"))
             self.targets(board, engine("sweep"))
-        return Released(started=started, opened=opened)
+        return Released(started=started)
 
     def announce(self, board: str, caller: Caller) -> None:
         """Each card in line at a state of the board is told once, by its handler's messages, its rank and who holds the place; one

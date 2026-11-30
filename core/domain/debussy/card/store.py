@@ -1,6 +1,6 @@
 """store: the Card brick's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`), rows in and out as the
 brick's dataclasses. It writes only its own tables: `cards`, and what Card keeps of each beside it (in line, told, watched, paused,
-its routines switched off). A card's journal is the module Journal's table (ADR 0062), written through it; `card_journal`, named by
+its stewards switched off; a routine's switch is Board's, ADR 0065 D5). A card's journal is the module Journal's table (ADR 0062), written through it; `card_journal`, named by
 the migrations below, is the table it was until SCHEMA_V14 handed its lines over. The file's machinery (WAL, migrations, transactions,
 `:memory:` for a test) is the kernel's `Ledger`.
 

@@ -489,6 +489,7 @@ class World:
         files = BoardFiles(self.folder)
         for verb in ("read", "write", "ids", "delete"):
             setattr(files, verb, outside(ledger, f"the boards' files ({verb})", getattr(files, verb)))
+        levels = ("neutral", "ok", "warn", "bad")
         self.boards = Boards(
             ledger,
             self.assignments,
@@ -499,6 +500,9 @@ class World:
             archive=lambda: self.archive,
             clones_at=self.folder.parent / "runtime" / "clones",
             groups=lambda: self.groups,
+            cards=lambda: self.cards,
+            paused=lambda: self.paused,
+            quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             held=lambda id: self.cards.held(id),
             purge=lambda id: self.cards.purge(id),
             served=lambda id: self.served(id),
@@ -507,7 +511,6 @@ class World:
             ids=self.registry,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
-        levels = ("neutral", "ok", "warn", "bad")
         self.cards = Cards(
             ledger,
             self.sessions,
@@ -516,8 +519,6 @@ class World:
             cycle_for=self.boards.cycles,
             media=self.media,
             clock=clock,
-            paused=lambda: self.paused,
-            quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),
             jobs=outside(
                 ledger, "the queue's jobs", lambda: card_jobs(self.queue)(), noted=False

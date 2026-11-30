@@ -11,8 +11,7 @@ from dataclasses import dataclass, field
 
 from debussy.board import definition, prompts
 from debussy.board.model import STAGE_STEWARD
-from debussy.board.views import Posting, routine_view
-from debussy.card import RoutineView
+from debussy.board.views import Posting, RoutineView, routine_view
 from debussy.cycle import Cycle, Cycles, Facts, Post, PostView
 from debussy.kernel.instance import Archive
 

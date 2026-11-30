@@ -310,11 +310,6 @@ def resumed(c: CardEntry, held: Sequence[str]) -> str:
     return f"Ta carte {c.id} « {c.title} » reprend après une pause. Ce qui t'a été dit pendant ce temps :\n" + "\n---\n".join(held)
 
 
-def due_at(last: str, every: int) -> str:
-    """When a routine that last opened a card at `last` (one of the ledger's stamps) is due again, `every` minutes later."""
-    return shifted(last, every * 60)
-
-
 def recipe_out(template: Sequence[str], command: str) -> str | None:
     """The value of `{out}` in the `command` a job ran, when that command is the recipe's `template` (its words, `{out}` in some of
     them) with one non-empty value in place of every `{out}`: the same number of words, each equal to the recipe's or reproducing it

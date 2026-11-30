@@ -72,6 +72,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from debussy.agent import (
     AgentPost,
@@ -114,6 +115,7 @@ from debussy.board.views import (
     NewIncident,
     NewRecruit,
     NewType,
+    Opened,
     PauseView,
     Pending,
     QueueShareView,
@@ -121,6 +123,9 @@ from debussy.board.views import (
     Recruitable,
     Removal,
     RepositoryClone,
+    Routines,
+    RoutineState,
+    RoutineView,
     SetCapacity,
     SetPause,
     SetQueueShare,
@@ -133,13 +138,13 @@ from debussy.board.views import (
     WorkingBoard,
     issue_group_view,
 )
-from debussy.card import BOARD_ID, checked_state, post_of
+from debussy.card import BOARD_ID, Cards, RoutineRun, checked_state, post_of
 from debussy.cycle import Cycles
 from debussy.ids import Ids, is_issued
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.caller import key as party_key
-from debussy.kernel.clock import now
+from debussy.kernel.clock import now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
@@ -194,6 +199,9 @@ class Boards:
         clones_at: Path | None = None,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
+        cards: Callable[[], Cards] | None = None,
+        paused: Callable[[], bool] = lambda: False,
+        quota: Callable[[str], bool] = lambda worst: True,
         held: Callable[[str], int] = lambda id: 0,
         purge: Callable[[str], Sequence[str]] = lambda id: (),
         served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
@@ -206,12 +214,16 @@ class Boards:
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
-        holds the stage steward's post at the final states (default: none); `held`: how many cards a board has, archived
+        holds the stage steward's post at the final states (default: none); `cards`: the Card brick, below
+        (ADR 0065, D1), asked when a routine is read or opens its card, handed late by the composition root, which wires Card after
+        Board; `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the
+        level it is asked (`Accounts.within`, the composition root's: Board names no Account); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
         (default: it has none); `entered`: how many cards of a board entered a state since an instant, handed likewise, what a stage steward's
         relief by the count reads (`steward_relieve_after`, default: none counted); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
         The files of the folder at the form of an emitted id are seeded into a registry that holds no board yet (ADR 0076, D7)."""
         self._held, self._purge, self._served, self._entered = held, purge, served, entered
+        self._cards_of, self._paused, self._quota = cards, paused, quota
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._groups, self._archive = groups, archive
@@ -805,19 +817,95 @@ class Boards:
         declared = {s.id for s in _parsed(b.definition).cards.states}
         return {state: n for state, n in kept.items() if state in declared}
 
-    def routined(self) -> builtins.list[str]:
-        """The boards whose active definition declares routines (ADR 0041), by id, from the ledger alone; one that no longer reads is
-        left out. Whose pass the Card brick asks for."""
+    def routines(self, key: str) -> Routines:
+        """The routines the board declares, each where it is (`RoutineState`), in its file's order: the account's quota is read, so
+        this is a read of its own, not the console's poll of the cards."""
+        b = self._need_read(key)
+        return Routines(board=b.id, routines=[self._routine(b.id, r) for r in self.rules(b.id).routines])
+
+    def switch_routine(self, key: str, id: str, on: bool, caller: Caller = DIRECTOR) -> RoutineState:
+        """The routine switched on or off on this machine: off, the pass opens none of its cards (the Director may still run it). The
+        board's file is not touched: a change of interval is a decision of design, this is for stopping one for a while."""
+        b = self._need_read(key)
+        r = self._declared_routine(b.id, id)
+        with self._lock, self._store.transaction():
+            self._store.set_routine_off(b.id, r.id, "" if on else self._clock())
+        return self._routine(b.id, r)
+
+    def sweep(self) -> Opened:
+        """The board's pass over its routines (ADR 0041; Board's since ADR 0065, D5): on each board that declares some, each one that is
+        due opens its card, one at a time, each judged on the board as the one before left it (two routines that ask the last place do
+        not both open). Nothing while Debussy is paused. A routine that fails to open its card (its board edited meanwhile) is left for
+        the next pass, the others go on. Idempotent."""
+        opened: builtins.list[int] = []
         with self._lock:
             found = self._store.listed()
-        boards: builtins.list[str] = []
-        for b in found:
+        for b in sorted(found, key=lambda b: b.id):
             try:
-                if _read(b).routines:
-                    boards.append(b.id)
+                declared = self.rules(b.id).routines
             except DomainError:
                 continue
-        return boards
+            for r in declared:
+                try:
+                    if self._paused() or self._routine(b.id, r).held:
+                        continue
+                    opened.append(self._open(b.id, r, engine("routine")))
+                except DomainError:
+                    continue
+        return Opened(opened=opened)
+
+    def _cards(self) -> Cards:
+        """The Card brick, or refused: a board wired with no cards (a test of Board alone) has no routine to run."""
+        if self._cards_of is None:
+            raise refused("NO_CARDS", "ce board est câblé sans cartes : ses routines ne tournent pas")
+        return self._cards_of()
+
+    def _need_read(self, key: str) -> BoardEntry:
+        with self._lock:
+            return self._need(key)
+
+    def _declared_routine(self, board: str, id: str) -> RoutineView:
+        """The routine the board declares under `id`, or refused."""
+        declared = self.rules(board).routines
+        if (r := next((x for x in declared if x.id == id), None)) is None:
+            known = ", ".join(x.id for x in declared) or "aucune"
+            raise not_found("ROUTINE", f"le board n'a pas de routine {id!r} : {known}")
+        return r
+
+    def _open(self, board: str, r: RoutineView, caller: Caller) -> int:
+        """A routine's card, born as any card of its board (Card's verb), of the routine's type, title and brief: its number."""
+        return self._cards().create(RoutineRun(board, r.id), caller).id
+
+    def _routine(self, board: str, r: RoutineView) -> RoutineState:
+        """Where a routine is now: its last card, when it is due, and the first thing that holds it back, in the order the Director
+        would ask: the switch, the pause, its card in flight, its interval, the quota, the places. The quota, which is read outside the
+        ledger, is asked last, and only if nothing else holds the routine. What its cards say is Card's to read (`Cards.routined`)."""
+        cards = self._cards().routined(board)
+        with self._lock:
+            off = r.id in self._store.routines_off(board)
+            halted, capacity = bool(self._store.board_paused(board)), self._store.capacity(board)
+        last = cards.last.get(r.id)
+        due = shifted(last.at, r.every * 60) if last else ""
+        spare = 0 if halted else max(0, capacity - cards.taken) if capacity else None
+        held: Literal["", "off", "paused", "running", "waiting", "quota", "places"] = ""
+        why = ""
+        if off:
+            held, why = "off", "coupée sur cette machine"
+        elif self._paused():
+            held, why = "paused", "Debussy est en pause"
+        elif halted:
+            held, why = "paused", "le board est en pause"
+        elif last is not None and last.live:
+            held, why = "running", f"la carte {last.card} de cette routine travaille encore"
+        elif due > self._clock():
+            held, why = "waiting", f"prochaine à {due}"
+        elif r.quota and not self._quota(r.quota):
+            held, why = "quota", f"le quota dépasse « {r.quota} »"
+        elif r.places and spare is not None and spare < r.places:
+            held, why = "places", f"il faut {r.places} {'place libre' if r.places == 1 else 'places libres'}, il en reste {spare}"
+        return RoutineState(
+            routine=r, on=not off, card=last.card if last else 0, last_at=last.at if last else "", next_at=due, held=held, why=why
+        )
 
     def posts(self) -> builtins.list[AgentPost]:
         """Every post the boards give and each agent that holds it, by board, then in the order its definition says them, from their
