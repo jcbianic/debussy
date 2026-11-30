@@ -26,6 +26,21 @@ const anyOpen = computed(() => props.families.some((f) => opened[f.id]));
 const toggleAll = () => { const to = !anyOpen.value; for (const f of props.families) opened[f.id] = to; };
 // A section's props: its family, whether it is open (folded by default).
 const fold = (id: BoardFamilyId) => ({ family: of(id), open: opened[id] ?? false, "onUpdate:open": (v: boolean) => (opened[id] = v) });
+// The dock shows once the heading of the detail has scrolled under it; its current chip is the last section whose top has passed it (`boardDockAt`, one reading per frame).
+const dock = reactive({ shown: false, current: "" });
+let frame = 0;
+const read = () => {
+  frame = 0;
+  const wrap = document.querySelector<HTMLElement>(".board-toc-wrap");
+  const heading = document.querySelector("[data-test=board-settings-detail]");
+  if (!wrap || !heading) return;
+  const line = parseFloat(getComputedStyle(wrap).top) + (wrap.querySelector("nav")?.offsetHeight ?? 0) + 16;   // under the dock, which docks at its own `top`
+  const tops = props.families.flatMap((f) => { const el = document.querySelector(`[data-test="board-settings-${f.id}"]`); return el ? [{ id: f.id, top: el.getBoundingClientRect().top }] : []; });
+  Object.assign(dock, boardDockAt(heading.getBoundingClientRect().top, tops, line));
+};
+const onScroll = () => { frame ||= requestAnimationFrame(read); };
+onMounted(() => { addEventListener("scroll", onScroll, { passive: true }); read(); });
+onBeforeUnmount(() => { removeEventListener("scroll", onScroll); cancelAnimationFrame(frame); });
 defineExpose({ goto });
 </script>
 
@@ -40,7 +55,7 @@ defineExpose({ goto });
       <div class="board-settings__grid" role="group" :aria-label="t('board.settings.grid.elsewhereLabel')" data-test="board-grid-elsewhere">
         <BoardSettingsTile v-for="f in elsewhere" :key="f.id" :family="f" @goto="goto" />
       </div>
-      <BoardSettingsToc :families="families" @goto="goto" />
+      <BoardSettingsToc :families="families" :current="dock.current" :shown="dock.shown" @goto="goto" />
       <div class="board-settings__detail">
         <h2 data-test="board-settings-detail">{{ t("board.settings.detail") }}</h2>
         <UButton size="xs" color="neutral" variant="ghost" :label="anyOpen ? t('board.settings.foldAll') : t('board.settings.unfoldAll')" data-test="board-settings-all" @click="toggleAll" />

@@ -140,6 +140,12 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
   }
 }
 
+/** The dock's state at a scroll: `detailTop` is where the heading of the detail stands, `tops` where each section's top stands, `line` the line under the page's header
+ * where the dock docks. It shows once the heading has passed the line; its current chip is the last section whose top has passed it (none before the first). */
+export function boardDockAt(detailTop: number, tops: readonly { id: string; top: number }[], line: number): { shown: boolean; current: string } {
+  return { shown: detailTop < line, current: tops.reduce((id, s) => (s.top <= line ? s.id : id), "") };
+}
+
 /** An alert of a family, with the family and the status it makes: what the banner lists, each leading to its section. */
 export type BoardFamilyAlert = BoardAlert & { family: BoardFamilyId; status: BoardFamilyStatus };
 

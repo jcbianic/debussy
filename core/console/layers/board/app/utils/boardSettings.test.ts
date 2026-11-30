@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardFile } from "./boards.ts";
-import { boardFamilyOf, boardHealth, boardLine, boardAlerts, boardSettings, boardTally } from "./boardSettings.ts";
+import { boardFamilyOf, boardHealth, boardLine, boardAlerts, boardDockAt, boardSettings, boardTally } from "./boardSettings.ts";
 
 const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "" });
 const board = (more = {}) => ({ problem: "", migration: "", former: [], ...more });
@@ -200,4 +200,20 @@ test("the alerts of every family are listed in the order of the families, each w
   const list = boardSettings(detail({ clones: [{ repository: "docs", path: "/x", present: false, designated: false }] }, { former }), { "types[0]": 3, "repositories[0]": 9 }, [], []);
   assert.deepEqual(boardAlerts(list), [{ family: "repositories", status: "warn", kind: "clone", place: "docs" }, { family: "types", status: "warn", kind: "former", place: "types[0].legacy" }]);
   assert.deepEqual(boardAlerts(boardSettings(detail(), {}, [], [])), []);
+});
+
+// The dock: shown once the heading of the detail has scrolled under the line, its current chip the last section whose top has passed the line.
+const tops = [{ id: "board", top: -300 }, { id: "repositories", top: -40 }, { id: "recipes", top: 90 }, { id: "states", top: 400 }];
+
+test("the dock stays hidden while the detail's heading is still below the line, and shows once it has passed", () => {
+  assert.deepEqual(boardDockAt(300, tops, 110), { shown: false, current: "recipes" });
+  assert.equal(boardDockAt(110, tops, 110).shown, false);
+  assert.equal(boardDockAt(109, tops, 110).shown, true);
+});
+
+test("the current chip is the last section whose top is at or above the line, none before the first", () => {
+  assert.equal(boardDockAt(0, tops, 110).current, "recipes");
+  assert.equal(boardDockAt(0, tops, 400).current, "states");
+  assert.equal(boardDockAt(0, tops, -500).current, "");
+  assert.equal(boardDockAt(0, [], 110).current, "");
 });
