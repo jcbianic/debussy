@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import tempfile
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from debussy.account.model import (
@@ -60,51 +60,51 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.session import Sessions
 
-CLAUDE = "claude"
 LIVE = ("starting", "running")  # the statuses of a session with a live run
-NAMES = {"claude": "Claude Code", "vibe": "Mistral Vibe"}  # the harnesses that have an account, and what a person calls their CLI
-NOT_FOUND = {"claude": "CLAUDE", "vibe": "VIBE"}
-LOGGED_OUT = {"claude": "Claude Code n'est pas connecté", "vibe": "aucune clé Mistral n'est enregistrée pour cette instance"}
 
 
 class Accounts:
-    def __init__(self, ledger: Ledger, providers: Mapping[str, Provider], sessions: Sessions, quotas: Quotas, *, clock: Callable[[], str]):
+    def __init__(self, ledger: Ledger, providers: Sequence[Provider], sessions: Sessions, quotas: Quotas, *, clock: Callable[[], str]):
+        """`providers`: one per harness that has an account, each saying whose it is (`about`). The first is the instance's main account:
+        the one of a verb that names no harness, the one the instance expects and whose quota `quotas` reads."""
         self._store, self._lock = AccountStore(ledger), ledger.lock
-        self._providers, self._sessions, self._quotas, self._clock = dict(providers), sessions, quotas, clock
-        self._claude = self._providers[CLAUDE]
+        self._providers = {p.about.harness: p for p in providers}
+        self._sessions, self._quotas, self._clock = sessions, quotas, clock
+        self._main = providers[0].about.harness
+        self._names = {h.harness: h.name for h in sessions.harnesses()}  # what a person calls each harness's CLI: Session's word
         self._logins = threading.Lock()  # one login under way per harness, handed its secret once
         self._pending: dict[str, tuple[Prompt, Login]] = {}
 
-    def show(self, harness: str = CLAUDE) -> Account:
-        provider = self._provider(harness)
+    def show(self, harness: str = "") -> Account:
+        harness, provider = self._provider(harness)
         with self._logins:
             login = self._settled(harness)
         status = provider.status()
-        expected = self._saw(status.email if status.logged_in else "") if harness == CLAUDE else Expected()
-        return account_of(harness, status, login, expected)
+        expected = self._saw(status.email if status.logged_in else "") if harness == self._main else Expected()
+        return account_of(provider, status, login, expected)
 
-    def check(self, harness: str = CLAUDE) -> AccountCheck:
+    def check(self, harness: str = "") -> AccountCheck:
         """The account, and the smallest run of its CLI, in an empty folder made for it and removed. Nothing is kept. A harness not
         logged in is not tried: it says so."""
-        provider = self._provider(harness)
+        harness, provider = self._provider(harness)
         account = self.show(harness)
         if not account.logged_in:
-            return AccountCheck(account=account, ok=False, why=LOGGED_OUT[harness], at=self._clock())
+            return AccountCheck(account=account, ok=False, why=provider.about.logged_out, at=self._clock())
         with tempfile.TemporaryDirectory(prefix="debussy-account-check-") as folder:
             tried = provider.probe(Path(folder))
         return AccountCheck(account=account, ok=tried.ok, why="" if tried.ok else tried.why, at=self._clock())
 
     def expect(self, email: str, caller: Caller = DIRECTOR) -> Account:
         """The account this instance expects Claude Code to be logged in to, by its email ("" none): the account as it now is."""
-        director_only(caller, "choisit le compte attendu par")
+        self._director_only(caller, "choisit le compte attendu par", self._main)
         expected = email_of(email)
         with self._lock:
             self._store.expect(expected)
         return self.show()
 
-    def login(self, caller: Caller = DIRECTOR, harness: str = CLAUDE) -> Login:
-        provider = self._provider(harness)
-        director_only(caller, "connecte", harness)
+    def login(self, caller: Caller = DIRECTOR, harness: str = "") -> Login:
+        harness, provider = self._provider(harness)
+        self._director_only(caller, "connecte", harness)
         with self._logins:
             self._drop(harness)
             prompt = provider.login()
@@ -112,11 +112,11 @@ class Accounts:
             self._pending[harness] = (prompt, login)
             return login
 
-    def setup(self, caller: Caller = DIRECTOR, harness: str = CLAUDE) -> Account:
-        provider = self._provider(harness)
-        director_only(caller, "connecte", harness)
+    def setup(self, caller: Caller = DIRECTOR, harness: str = "") -> Account:
+        harness, provider = self._provider(harness)
+        self._director_only(caller, "connecte", harness)
         if not isinstance(provider, Setup):
-            raise invalid("SETUP", f"{NAMES[harness]} n'a pas d'écran de connexion à lancer : utilisez `debussy account login`")
+            raise invalid("SETUP", f"{self._name(harness)} n'a pas d'écran de connexion à lancer : utilisez `debussy account login`")
         with self._logins:
             self._drop(harness)
         said = provider.setup()  # the person's terminal for as long as it takes: nothing held meanwhile
@@ -124,16 +124,16 @@ class Accounts:
         if said.code != 0 or not account.logged_in:
             raise invalid(
                 "NO_KEY",
-                f"{NAMES[harness]} n'a rangé aucune clé MISTRAL_API_KEY dans le dossier de l'instance (code {said.code}) : "
+                f"{self._name(harness)} n'a rangé aucune clé {provider.about.key} dans le dossier de l'instance (code {said.code}) : "
                 "relancez la connexion, ou collez une clé avec --key",
             )
         return account
 
-    def code(self, code: str, caller: Caller = DIRECTOR, harness: str = CLAUDE) -> Account:
+    def code(self, code: str, caller: Caller = DIRECTOR, harness: str = "") -> Account:
         """The login under way, ended with `code` (Mistral's: the key). An empty code is enough when the login has ended on its own (the
         browser of this machine finished the sign-in); one the CLI refuses ends the login: start another."""
-        self._provider(harness)
-        director_only(caller, "connecte", harness)
+        harness, _ = self._provider(harness)
+        self._director_only(caller, "connecte", harness)
         with self._logins:
             if harness not in self._pending:
                 raise not_found("NO_LOGIN", "aucune connexion en cours : lancez-en une")
@@ -154,21 +154,21 @@ class Accounts:
         if said.code != 0:
             if prompt.wants == "key":
                 raise invalid(
-                    "KEY_REFUSED", f"{NAMES[harness]} n'a pas pris la clé ({said.last}) : elle n'est pas gardée, relancez la connexion"
+                    "KEY_REFUSED", f"{self._name(harness)} n'a pas pris la clé ({said.last}) : elle n'est pas gardée, relancez la connexion"
                 )
-            raise invalid("CODE", f"{NAMES[harness]} n'a pas pris le code ({said.last}) : relancez la connexion")
+            raise invalid("CODE", f"{self._name(harness)} n'a pas pris le code ({said.last}) : relancez la connexion")
         return self.show(harness)
 
-    def logout(self, caller: Caller = DIRECTOR, harness: str = CLAUDE) -> Account:
-        provider = self._provider(harness)
-        director_only(caller, "déconnecte", harness)
+    def logout(self, caller: Caller = DIRECTOR, harness: str = "") -> Account:
+        harness, provider = self._provider(harness)
+        self._director_only(caller, "déconnecte", harness)
         if running := self._running(harness):
             raise refused("RUNNING", f"{running} session(s) tournent : leur prochain tour échouerait ; attendez-les ou arrêtez-les")
         with self._logins:
             self._drop(harness)
             said = provider.logout()
         if said.code != 0:
-            raise not_found(NOT_FOUND[harness], f"la déconnexion de {NAMES[harness]} a échoué : {said.last}")
+            raise not_found(provider.about.code, f"la déconnexion de {self._name(harness)} a échoué : {said.last}")
         return self.show(harness)
 
     def quota(self) -> Quota:
@@ -186,7 +186,7 @@ class Accounts:
 
     def set_pace(self, mode: str, kind: str, caller: Caller = DIRECTOR) -> Quota:
         """The pace asked of the quota: `mode` (burn, target) on the window `kind` (five_hour, seven_day): the quota as it now is."""
-        director_only(caller, "règle l'allure du quota de")
+        self._director_only(caller, "règle l'allure du quota de", self._main)
         if mode not in MODES or kind not in PACE_KINDS:
             raise invalid("PACING", f"l'allure va de {' à '.join(MODES)} sur {' ou '.join(PACE_KINDS)}, pas {mode!r} sur {kind!r}")
         with self._lock:
@@ -219,11 +219,21 @@ class Accounts:
 
     # ------------------------------------------------------------------------------------------------------------------ internals
 
-    def _provider(self, harness: str) -> Provider:
+    def _provider(self, harness: str) -> tuple[str, Provider]:
+        """The harness a verb names ("": the main one) and the provider of its account."""
+        harness = harness or self._main
         try:
-            return self._providers[harness]
+            return harness, self._providers[harness]
         except KeyError:
             raise invalid("HARNESS", f"{harness!r} n'a pas de compte : {'|'.join(self._providers)}") from None
+
+    def _name(self, harness: str) -> str:
+        """What a person calls the harness's CLI, as Session says it."""
+        return self._names.get(harness, harness)
+
+    def _director_only(self, caller: Caller, verb: str, harness: str) -> None:
+        if caller.kind == "session":
+            raise refused("DIRECTOR_ONLY", f"seul le Directeur {verb} {self._name(harness)}")
 
     def _running(self, harness: str) -> int:
         """The sessions of the harness with a live run: its next turn would fail without its login."""
@@ -251,7 +261,7 @@ class Accounts:
         if not look_due(e, self._clock()):
             return e
         try:
-            said = self._claude.status()
+            said = self._providers[self._main].status()
         except DomainError:
             return self._saw(e.seen)
         return self._saw(said.email if said.logged_in else "")
@@ -261,10 +271,12 @@ class Accounts:
             under_way[0].cancel()
 
 
-def account_of(harness: str, s: Status, login: Login | None, expected: Expected) -> Account:
-    if harness != CLAUDE:
+def account_of(provider: Provider, s: Status, login: Login | None, expected: Expected) -> Account:
+    """The account as its provider says it: a key's (`KeyAccount`: its hint, where it is read from) or an identity's, with its expected one."""
+    setup = isinstance(provider, Setup)
+    if provider.about.key:
         return KeyAccount(
-            harness=harness,
+            harness=provider.about.harness,
             logged_in=s.logged_in,
             method=s.method,
             provider=s.provider,
@@ -275,6 +287,7 @@ def account_of(harness: str, s: Status, login: Login | None, expected: Expected)
             hint=s.hint,
             source=s.source,
             login=login,
+            setup=setup,
         )
     return Account(
         logged_in=s.logged_in,
@@ -286,9 +299,5 @@ def account_of(harness: str, s: Status, login: Login | None, expected: Expected)
         expires_at=s.expires_at,
         login=login,
         expected=expected,
+        setup=setup,
     )
-
-
-def director_only(caller: Caller, verb: str, harness: str = CLAUDE) -> None:
-    if caller.kind == "session":
-        raise refused("DIRECTOR_ONLY", f"seul le Directeur {verb} {NAMES[harness]}")

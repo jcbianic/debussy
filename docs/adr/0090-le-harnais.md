@@ -168,6 +168,25 @@ fabriquées d'après ce code, non observées, et le lecteur `session/vibe_stream
   mission suivante du fichier tel qu'il est.
 - La preuve de bout en bout (une mission Vibe qui répond) reste à faire : elle se fait à la démo de la carte 196.
 
+## Amendé (2026-11-30) : un harnais se dit par ses adaptateurs, jamais par son nom
+
+D2 donnait un adaptateur par harnais, mais les règles autour comparaient encore des noms (`harness == "vibe"` dans Session, Agent, Compte, la
+CLI) : un troisième harnais aurait été une retouche de chacune.
+
+- **Chaque adaptateur dit ce qu'est son harnais, une fois.** Le port `AgentRunner` gagne `traits()` : la clé du harnais, le nom que lui donne
+  une personne, s'il donne son propre id (D6), si ses modèles sont ceux que Debussy nomme, s'il garde le prompt de la naissance, ce qu'il ne
+  tient pas d'un Kit (`pattern`, `connector`, `relief` ; D7). Le port `Provider` du compte gagne `about` : le harnais, le code de son
+  `NOT_FOUND`, la ligne « non connecté », la clé qu'est sa connexion s'il se connecte par une clé.
+- **Les règles demandent ces faits.** Session les lit de son runner, les briques au-dessus de `Sessions.harnesses()` (`HarnessView`). La liste
+  des harnais n'est écrite nulle part : ce sont les adaptateurs donnés à `wire`, le premier étant celui d'une session qui n'en nomme aucun
+  (D5), et, pour le compte, celui que l'instance attend et dont le quota est lu (D9).
+- **La grammaire d'un fichier d'agent ne connaît plus les harnais** : `harness` est un nom ; qu'il existe, Session le dit, et le fichier qui en
+  nomme un inconnu ne se lit pas (`BAD_AGENT`, comme avant).
+- **Le garde** : `test_a_harness_is_named_by_its_adapters_alone` (`HARNESS_NAMED`). Un harnais inventé par un test (`zed`) traverse Session.
+- **Reste dû** : le vocabulaire des outils est toujours celui de Claude Code (D4) ; `session/stream.py` et la table des fenêtres de contexte
+  parlent son flux ; le quota et le compte attendu restent ceux du compte principal ; `debussy start` ne vérifie que son CLI ; la console
+  compare encore des noms par endroits.
+
 ## Hors périmètre
 
 La traduction des hooks et des serveurs MCP d'un harnais à l'autre ; les sous-agents natifs (la délégation reste `debussy session

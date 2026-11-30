@@ -29,13 +29,14 @@ another brick, an extension):
     sessions.sent(ids)         # the messages these sessions told, each with the session it went to and its name (SentView): what a brick above shows of the contacts its sessions had outside its own
     sessions.servers_seen(role, days)  # what the runs that ended in the last `days` said of each MCP server, kept at the end of each run (`run_servers`, V20; ADR 0098); a read of the ledger alone
     sessions.skill_calls(role)   # the skills the runs of all sessions (or of a role) called, archived ones too, each read once after its run's end and kept (`run_skills`, V19); a live run read at each call
-    sessions.harnesses()       # the harnesses a session may run on, each with the model it gets when none is named (HarnessView): the instance's for claude, none for vibe
+    sessions.harnesses()       # the harnesses a session may run on, as its adapter says it (HarnessView): its name, the default one, the model it gets when none is named, what it does not hold, why it cannot launch
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
     sessions.names(["id-1"])   # the name of each session by id: a party shown by a brick above (`kernel.caller.shown`)
     rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
-    wire(ledger, settings, runners=…)    the brick on its real adapters (Claude Code and Mistral Vibe on this machine, routed by `Harnesses`), its variables read from `settings.env`
+    wire(ledger, settings, runners=…)    the brick on its real adapters (Claude Code and Mistral Vibe on this machine, routed by `Harnesses`), its variables read from `settings.env`;
+                              a new harness is a new adapter given here, and nothing else: each says what it is (`runner.Traits`), which the rules ask instead of its name
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
     SCHEMA_V1…SCHEMA_V25     its tables, entries of the one ledger's migrations (`debussy.schema`)
 

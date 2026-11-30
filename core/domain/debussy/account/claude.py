@@ -15,16 +15,17 @@ A command that cannot start or does not end in time is NOT_FOUND (`CLAUDE`): Cla
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
 import threading
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from debussy.account.model import parse
+from debussy.account.model import Account
+from debussy.account.provider import About, Probe, Status
 from debussy.account.provider import Answer as Answer  # re-exported: the Claude adapter's own words
-from debussy.account.provider import Probe, Status
 from debussy.kernel.errors import not_found
 
 TIMEOUT = 30.0
@@ -83,6 +84,8 @@ class Claude:
 
 class ClaudeAccount:
     """Claude Code as a `Provider` (provider.py): `Claude`'s commands, read as the port says them. Its `quota` reads the probe's lines."""
+
+    about = About("claude", "CLAUDE", "Claude Code n'est pas connecté")
 
     def __init__(self, claude: Claude):
         self.claude = claude
@@ -159,3 +162,27 @@ class Prompt:
         printed = "".join(self._printed)
         after = printed.split(self.url, 1)[-1] if self.url else printed
         return Answer(-1 if rc is None else rc, after.replace("Paste code here if prompted >", ""))
+
+
+def parse(code: int, out: str) -> Account:
+    """The account from what `claude auth status --json` printed and its exit code. A JSON object with `loggedIn` is an answer, whatever
+    the code (logged out, Claude Code exits 1); anything else is NOT_FOUND, without what it printed."""
+    try:
+        d: Any = json.loads(out)
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or "loggedIn" not in d:
+        raise not_found("CLAUDE", f"claude auth status ne dit pas qui est connecté (code {code}) : Claude Code est-il installé ?")
+    return Account(
+        logged_in=d["loggedIn"] is True,
+        method=text(d.get("authMethod"), 40),
+        provider=text(d.get("apiProvider"), 40),
+        email=text(d.get("email"), 200),
+        organization=text(d.get("orgName"), 200),
+        plan=text(d.get("subscriptionType"), 40),
+        expires_at=text(d.get("loginExpiresAt"), 40),
+    )
+
+
+def text(v: object, most: int) -> str:
+    return v.strip()[:most] if isinstance(v, str) else ""

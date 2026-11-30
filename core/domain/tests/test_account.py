@@ -7,8 +7,7 @@ import pytest
 
 from conftest import LOGGED_IN
 from debussy.account import Account, Expected, wire
-from debussy.account.claude import Answer, Claude
-from debussy.account.model import parse
+from debussy.account.claude import Answer, Claude, parse
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings

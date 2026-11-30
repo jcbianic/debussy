@@ -1674,6 +1674,54 @@ def test_the_instance_guard_bites():
     assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []
 
 
+# ADR 0090, D2: a harness is an adapter of each port that has to do with it (`session.runner.AgentRunner`, `account.provider.Provider`),
+# and what the rules need to know of it is what its adapter says (`Traits`, `About`). So a harness's key is written by its adapters and by
+# the `wire` that builds them, and nowhere else: a rule that compares a name (`harness == "vibe"`) is a rule another harness cannot have,
+# and a new harness would be an edit of every such place. The keys are those the brick is wired on.
+HARNESS_NAMED = {
+    "domain/debussy/session/claude.py": "the adapter of Claude Code on the runner's port",
+    "domain/debussy/session/vibe.py": "the adapter of Mistral Vibe on the runner's port",
+    "domain/debussy/session/__init__.py": "`wire`: the default name of each adapter's executable",
+    "domain/debussy/account/claude.py": "the adapter of Claude Code on the account's port",
+    "domain/debussy/account/vibe.py": "the adapter of Mistral Vibe on the account's port",
+    "domain/debussy/account/__init__.py": "`wire`: the default name of each adapter's executable",
+    "domain/debussy/artifact/model.py": "not a harness: the kind of a link to a conversation on claude.ai",
+    "cli/debussy_cli/preflight.py": "a debt: `debussy start` checks the CLI of Claude Code by its name, where it should ask each harness the instance uses whether it is ready",
+}
+
+
+def harness_keys() -> set[str]:
+    from debussy.session import FakeAgent
+
+    return {t.harness for t in FakeAgent().traits()}
+
+
+def harnesses_named_in(source: str, keys: set[str]) -> list[int]:
+    """The lines of `source` that write a harness's key as a text of its own (a docstring aside)."""
+    tree = ast.parse(source)
+    docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+    return sorted(n.lineno for n in ast.walk(tree) if isinstance(n, ast.Constant) and n.value in keys and id(n) not in docs)
+
+
+def test_a_harness_is_named_by_its_adapters_alone():
+    keys = harness_keys()
+    assert len(keys) >= 2, "one harness or none: the guard would hold nothing"
+    found = {}
+    for package in ("domain/debussy", "cli/debussy_cli", "gateway/debussy_gateway"):
+        for path in sorted((CORE / package).rglob("*.py")):
+            if lines := harnesses_named_in(path.read_text(), keys):
+                found[str(path.relative_to(CORE))] = lines
+    named = {f: lines for f, lines in found.items() if f not in HARNESS_NAMED}
+    assert not named, f"a harness is named outside its adapters (ask its traits, `Sessions.harnesses`, instead of its name): {named}"
+    assert set(HARNESS_NAMED) <= set(found), (
+        f"no longer names a harness, to remove from HARNESS_NAMED: {sorted(set(HARNESS_NAMED) - set(found))}"
+    )
+
+
+def test_the_harness_guard_bites():
+    assert harnesses_named_in('"""vibe"""\nif harness == "vibe":\n    x = {"claude": 1}\ny = "claude code"\n', {"claude", "vibe"}) == [2, 3]
+
+
 # ADR 0057: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
 # The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « schedule »
 # is also an everyday word, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),

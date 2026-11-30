@@ -85,7 +85,7 @@ def test_logout_takes_the_key_out_and_is_refused_while_a_vibe_session_runs(world
     world.sessions.stop("alpha")
     r = cli("account", "logout", "--harness", "vibe")
     assert r.exit_code == 0 and r.output.splitlines()[0] == "logged out"
-    assert "not revoked at Mistral" in r.output
+    assert "not revoked at its provider" in r.output
 
 
 def test_an_unknown_harness_is_2(cli):

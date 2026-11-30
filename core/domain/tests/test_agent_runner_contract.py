@@ -92,7 +92,9 @@ class Local:
         return "local:" + str(path).lstrip("/")
 
     def end(self, ref: Ref, result: str) -> None:
-        (self.gates / ref.run).write_text(result)
+        written = self.gates / f".{ref.run}"  # written apart, then renamed: the stand-in never reads a gate that is there and still empty
+        written.write_text(result)
+        written.rename(self.gates / ref.run)
 
     def until_ended(self, ref: Ref) -> Events:
         for _ in range(1000):
