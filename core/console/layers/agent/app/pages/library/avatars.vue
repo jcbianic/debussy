@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the view Avatars of the Library (ADR 0088; card 214): the images the sources offer and those the instance pulled, pulled one by one or by
+// Orchestrator: the page of the view Avatars of the Library (ADR 0088): the images the sources offer and those the instance pulled, pulled one by one or by
 // collection. Read when shown, never polled: useLibrary alone reads and acts; the agent/ components only show.
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewAvatars") }], library: { label: tk("agent.libraryPage.viewAvatars"), order: 20 } });
 const { t } = useI18n();

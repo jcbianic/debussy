@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the view Personas of the Library (ADR 0088; card 214): the characters the sources offer and those the instance pulled. Read when shown,
+// Orchestrator: the page of the view Personas of the Library (ADR 0088): the characters the sources offer and those the instance pulled. Read when shown,
 // never polled: useLibrary alone reads and acts; the agent/ components only show.
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewPersonas") }], library: { label: tk("agent.libraryPage.viewPersonas"), order: 40 } });
 const { t } = useI18n();

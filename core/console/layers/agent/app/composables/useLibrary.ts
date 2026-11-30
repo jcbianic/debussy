@@ -1,4 +1,4 @@
-// The Library's views as a page draws them (ADR 0077, ADR 0088; card 214): the lists are the layout's (the layout reads them, once on each arrival on a view of
+// The Library's views as a page draws them (ADR 0077, ADR 0088): the lists are the layout's (the layout reads them, once on each arrival on a view of
 // the Library) and taken here under their names, so a page reads nothing when it is shown; each act that went through tells `onChange`, which reads them again.
 // The sources' usage (« Utilisés »: it reads the sessions' streams) is read on demand, `readUsage`, by the view that shows it, and again after each act once it has been.
 // A refusal of the brick stays in `failure`.

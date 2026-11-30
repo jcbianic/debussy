@@ -54,7 +54,7 @@ const OWN = "skills/";
 const matches = (c: AgentSkill, text: string): boolean => libraryMatches(text, c.name, c.skill?.description);
 const fromSource = (c: AgentSkill, source: string): boolean => source === "all" || c.skill?.source === source;
 
-/** The tiles in two groups, those installed then those to install, narrowed by the words of the name or description (case and accents aside) and by a source:
+/** The skills in two groups, those installed then those to install, narrowed by the words of the name or description (case and accents aside) and by a source:
  *  `"all"`, `"skills/"` (the instance's) or a library. A tile no source holds passes with `"all"` alone. */
 export const agentSkillGroups = (tiles: readonly AgentSkill[], text = "", source = "all"): { installed: AgentSkill[]; available: AgentSkill[] } => {
   const kept = tiles.filter((c) => matches(c, text) && fromSource(c, source));

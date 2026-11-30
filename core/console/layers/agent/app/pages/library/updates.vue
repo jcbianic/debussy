@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the view Updates of the Library (ADR 0077, ADR 0088; card 214): what was pulled and moved in its source: the skills applied one by one or all
+// Orchestrator: the page of the view Updates of the Library (ADR 0077, ADR 0088): what was pulled and moved in its source: the skills applied one by one or all
 // at once; the avatars shown beside the instance's and the personas, replaced or kept. Read when shown, never polled: useLibrary alone reads and acts.
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewUpdates") }], library: { label: tk("agent.libraryPage.viewUpdates"), order: 210, apart: true } });
 const { t } = useI18n();

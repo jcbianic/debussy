@@ -1,5 +1,5 @@
 // The page Library in the console, without Vue or Nuxt (ADR 0077, ADR 0088): how a source is said (what it offers, by kind), what the Director typed to
-// plug one, and where the old addresses of the Library and of the page Skills lead; its views are pages (card 214).
+// plug one, and where the old addresses of the Library and of the page Skills lead; its views are pages.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { KindCounts } from "../../../../app/utils/libraryKinds.ts";
 import { libraryFits, tallyBy, type LibraryFilter, type Tally } from "../../../../app/utils/libraryFilter.ts";

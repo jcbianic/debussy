@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the view Skills of the Library (ADR 0077, ADR 0088; card 214: each view is a page, `/library/<kind>`): the skills of the instance and those
+// Orchestrator: the view Skills of the Library (ADR 0077, ADR 0088; each view is a page, `/library/<kind>`): the skills of the instance and those
 // its sources offer, one state each, pulled from here and installed on an agent. « Écrire un skill » makes one in skills/ and opens its page. Read when shown,
 // never polled (the brick reads git): useLibrary alone reads and acts; the agent/ components only show.
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title") }], library: { label: tk("agent.libraryPage.viewSkills"), order: 10 } });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the view Agents of the Library (ADR 0088; card 214): the agents the sources offer, each opening its screen of trust: read first (written
+// Orchestrator: the page of the view Agents of the Library (ADR 0088): the agents the sources offer, each opening its screen of trust: read first (written
 // nowhere), pulled at the version it shows; the avatar of its face is another act. Read when shown, never polled: useLibrary alone reads and acts.
 import type { AgentPreview } from "../../utils/library";
 
