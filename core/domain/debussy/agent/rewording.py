@@ -6,7 +6,7 @@ draft is written on (`reword:<surface>`, a kind Agent gives itself) and held for
     owner(surface)                 the owner of a rewording asked on `surface`
     brief(draft, surface, about)   what it is told first: the draft, the word of the surface and a pointer, never a command
     settle(status, result, …)      the proposal its session's last run makes: working, held, done or failed, its text and why
-    held_why(budget, pace, running, cap) why a gate holds the run that would start"""
+    held_why(budget, pace, running, cap) why a barrier holds the run that would start"""
 
 from __future__ import annotations
 

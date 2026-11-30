@@ -1,4 +1,4 @@
-"""The Queue's gate on the machine's level (ADR 0051, D4): a job waits while the machine is as loaded as the line holds at, never one that
+"""The Queue's barrier on the machine's level (ADR 0051, D4): a job waits while the machine is as loaded as the line holds at, never one that
 runs is touched, and at `warn` (the line holding at `bad`) one job starts per pass. The level is a callback `build.py` hands over."""
 
 from conftest import held

@@ -26,7 +26,7 @@ test("it posts the draft, then reads the proposal again while it works, and stop
   await unmount();
 });
 
-test("a request held by a gate starts as held, with its reason", async () => {
+test("a request held by a barrier starts as held, with its reason", async () => {
   gateway.on("POST /api/agents/rewordings", { ...told, outcome: "held", why: "le budget est atteint" });
   const { result, unmount } = await mountComposable(() => useReword());
   await result.ask(ask);

@@ -185,7 +185,7 @@ class Handing(NamedTuple):
 def hand(*, archived: bool, current: SessionView | None, working: bool, born_at: str) -> Handing:
     """Whose turn it is in a conversation, one word, the first of these that applies:
     `closed` (archived, since its current session was), `idle` (no session, since its birth), `failed` (its last run failed or was lost,
-    and no message waits), `queued` (a gate holds it: capacity, budget, pace, quota), `agent` (`working`, or a message waits),
+    and no message waits), `queued` (a barrier holds it: capacity, budget, pace, quota), `agent` (`working`, or a message waits),
     `director` (it spoke last, answering the Director: with what it said), else `idle` (at rest: it answered the engine or another
     session, so the Director owes it nothing). The one definition of « à qui la main »; `working` is `AssignmentView.working`."""
     if archived:

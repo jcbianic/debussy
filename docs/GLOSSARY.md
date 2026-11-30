@@ -235,7 +235,7 @@ context is. It is read apart, because it costs more. French: *trace*.
 _Avoid_: Log, history, telemetry
 
 **Tell**:
-The one act of speaking to a session: it starts it, resumes it, queues the message while a run goes, or holds it while a soft gate
+The one act of speaking to a session: it starts it, resumes it, queues the message while a run goes, or holds it while a soft barrier
 objects. French: *dire*.
 _Avoid_: Send, spawn, resume
 
@@ -248,10 +248,10 @@ Taking a session or a card out of the default lists, never deleting it: a messag
 its journal and may be **unarchived**. French: *archiver*, *désarchiver*.
 _Avoid_: Close, delete, remove, restore
 
-**Gate**:
-A check before a run starts: a **hard gate** refuses, and nothing starts; a **soft gate** holds the message, which the pass delivers
-once the gate opens. French: *barrière*.
-_Avoid_: Guard, lock
+**Barrier**:
+A check before a run starts: a **hard barrier** refuses, and nothing starts; a **soft barrier** holds the message, which the pass delivers
+once the barrier opens. French: *barrière*.
+_Avoid_: Gate (a board's), guard, lock
 
 **Pause**:
 A hold the Director sets and lifts, each on its own: a host's refuses every new run, a board's or a state's starts no new card there,
@@ -259,7 +259,7 @@ the queue's holds its line, and a card's puts it aside (*frozen*, in the console
 _Avoid_: Freeze (but for a card), maintenance mode
 
 **Capacity**:
-How much may work at once: the runs at a runner (the Hub's own by default), the cards on a board or at a state. A full capacity is a soft gate, and lowering it stops
+How much may work at once: the runs at a runner (the Hub's own by default), the cards on a board or at a state. A full capacity is a soft barrier, and lowering it stops
 nothing. French: *capacité*.
 _Avoid_: Pool, slots, WIP, limit, quota
 
@@ -283,7 +283,7 @@ _Avoid_: Plugin, tool
 
 **Account**:
 The account a harness's CLI runs under on a runner, which Debussy shows with its **quota** (the share used of each rate-limit window)
-and its history, and keeps no token of. The instance may name an **expected account**: another one logged in is a warning, never a gate
+and its history, and keeps no token of. The instance may name an **expected account**: another one logged in is a warning, never a barrier
 (ADR 0020). French: *compte*.
 _Avoid_: User, login, profile
 
@@ -368,7 +368,7 @@ carries nothing from one owner to another; its **current session** is its newest
 _Avoid_: Agent, session, job
 
 **Hand**:
-Whose turn it is in a conversation: the Director's, the agent's, held by a gate, failed, idle or closed. French: *la main*.
+Whose turn it is in a conversation: the Director's, the agent's, held by a barrier, failed, idle or closed. French: *la main*.
 _Avoid_: Turn, awaits
 
 **Delegation**:
@@ -445,12 +445,22 @@ _Avoid_: Invalid, blocked, lost
 **Condition**:
 What must hold for its board to admit a card at a state: an artifact deposited, a decision green and fresh, or what the Director
 demanded deposited. French: *condition*.
-_Avoid_: Guard, rule, gate (a session's)
+_Avoid_: Guard, rule, gate (the whole entry)
+
+**Gate**:
+The entry of a board's state: its conditions, read on a card's facts. It is **open** when all hold, else **held** by the handler (an
+artifact to deposit), the sub-cards (still at work) or the Director (a verdict, answers). French: *gate*.
+_Avoid_: Barrier (a session's), guard, transition
+
+**Verdict**:
+The decision a gate waits for from the Director, once its pieces are deposited after the last answer; the card then `awaits`.
+French: *verdict*.
+_Avoid_: Approval, go, vote
 
 **Decision**:
 What a Director chooses about a card among the options its card type declares; an agent asks for it, never takes it. It is **green**
 when its option opens a condition, and **fresh** when it comes after the last deposit of what it judges. French: *décision*.
-_Avoid_: Verdict, go, approval, vote
+_Avoid_: Go, approval, vote
 
 **Demand**:
 What the Director asks for a step ahead of a card: the artifacts they want deposited before it may enter that state, each required or
@@ -541,13 +551,13 @@ Who worked on a card, with whom, and what they said to each other: its parties (
 _Avoid_: Graph, network
 
 **Own card**:
-The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0105). French: *carte propre*.
+The card a session belongs to, through its chain of owners: a session writes on its own card alone (ADR 0047), but for `tell` between a parent card and its sub-cards (ADR 0109). French: *carte propre*.
 _Avoid_: Permission, scope, sandbox
 
 **Parent card**:
 A card **split** into 2 to 20 **sub-cards** on its board, in one act: the sub-cards name it, and its board says what it does once they
 have ended (ADR 0069). It may declare a branch its sub-cards take as their default base, and it and its sub-cards may `tell` each other,
-never sisters (ADR 0105). French: *carte mère*, *sous-carte*, *découpage*.
+never sisters (ADR 0109). French: *carte mère*, *sous-carte*, *découpage*.
 _Avoid_: Epic, family, child, subtask
 
 **Recap**:

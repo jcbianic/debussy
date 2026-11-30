@@ -109,7 +109,7 @@ class Rewording(BaseModel):
 
 
 class Reworded(View):
-    """The proposal of a rewording's session: `working` while its run goes, `held` while a gate holds it (`why` says which), `done` with
+    """The proposal of a rewording's session: `working` while its run goes, `held` while a barrier holds it (`why` says which), `done` with
     the proposed `text`, `failed` with `why`."""
 
     state: rewording.State

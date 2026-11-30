@@ -1,0 +1,197 @@
+"""The gates of a card (`CycleRules.gates`): for each state ahead of it, whether its entry is open or who holds it and what is missing."""
+
+import pytest
+
+from debussy.board import grammar
+from debussy.cycle import Cycles, Facts
+from debussy.kernel.errors import DomainError
+
+# A board with decisions: a card is framed, a decision on its framing lets it be built, a demo and its validation deliver it.
+GATED = """
+[board]
+name = "Auto"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+label = "Idée"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [
+  { id = "go", label = "Go", green = true },
+  { id = "revise", label = "Réviser le cadrage", note = true },
+]
+
+[[types.decisions]]
+id = "validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "build"
+from = ["framing", "review"]
+when = { decision = "framing" }
+
+[[states]]
+id = "review"
+from = ["build"]
+when = [{ artifact = "demo" }]
+
+[[states]]
+id = "delivered"
+from = ["review"]
+when = { decision = "validation" }
+
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse"
+by = "director"
+
+[[types.journal]]
+id = "phase"
+
+[[types]]
+id = "fix"
+label = "Correction"
+"""
+
+KIDS = GATED.replace('when = { decision = "validation" }', 'when = [{ decision = "validation" }, { children = "ended" }]')
+UNSAID = GATED.replace(
+    '[[types.artifacts]]\nid = "demo"\nlabel = "La démo"',
+    '[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\ndescription = "Ce que le Directeur verra."',
+)
+
+
+def rules(text=GATED):
+    return Cycles.of(grammar.parse(text).cards).cards
+
+
+def held(facts, text=GATED):
+    return {g.state: g for g in rules(text).gates(facts)}
+
+
+def test_a_gate_whose_conditions_all_hold_is_open_and_the_card_s_own_state_is_not_listed():
+    gates = held(Facts("framing", {"framing": 2}, {"framing": ("go", 3)}))
+    assert "framing" not in gates
+    assert gates["build"].open and gates["build"].holds == []
+    assert gates["build"].label == "build"
+
+
+def test_a_state_its_from_excludes_is_not_ahead():
+    assert [g.state for g in rules().gates(Facts("framing"))] == ["build"]  # review and delivered come from build and review only
+
+
+def test_a_missing_artifact_makes_the_handler_hold_the_gate_with_the_brief_of_its_type():
+    gates = held(Facts("build"), UNSAID)
+    (hold,) = gates["review"].holds
+    assert (hold.who, hold.what) == ("handler", "un artefact « La démo »")
+    assert hold.briefs == ["« La démo » : Ce que le Directeur verra."]
+
+
+def test_a_decision_awaited_makes_the_director_hold_the_gate_and_names_it():
+    gates = held(Facts("framing", {"framing": 2}))
+    (hold,) = gates["build"].holds
+    assert (hold.who, hold.what) == ("director", "verdict « Verdict de cadrage »")
+
+
+def test_pieces_older_than_the_answers_make_the_handler_hold_the_gate_again():
+    facts = Facts("framing", {"framing": 2}, interactive_at=5)
+    (hold,) = held(facts)["build"].holds
+    assert (hold.who, hold.what) == ("handler", "redéposer « Le cadrage » (antérieur aux réponses)")
+
+
+def test_a_decision_whose_pieces_are_absent_makes_the_handler_hold_the_gate():
+    (hold,) = held(Facts("framing"))["build"].holds
+    assert (hold.who, hold.what) == ("handler", "déposer « Le cadrage »")
+
+
+def test_an_interactive_deposit_without_answer_makes_the_director_hold_the_gate():
+    facts = Facts("framing", {"framing": 2}, unresolved=("framing",))
+    (hold,) = held(facts)["build"].holds
+    assert hold.who == "director" and hold.what.startswith("réponses")
+
+
+def test_a_verdict_taken_and_not_green_leaves_the_gate_to_the_director_with_the_option():
+    facts = Facts("framing", {"framing": 2}, {"framing": ("revise", 3)})
+    (hold,) = held(facts)["build"].holds
+    assert (hold.who, hold.what) == ("director", "verdict « Verdict de cadrage » : Réviser le cadrage")
+
+
+def test_sub_cards_at_work_hold_the_gate_and_are_numbered():
+    facts = Facts("review", {"demo": 4}, {"validation": ("ok", 5)}, children=((12, ""), (14, ""), (15, "success")))
+    (hold,) = held(facts, KIDS)["delivered"].holds
+    assert (hold.who, hold.what) == ("children", "sous-cartes en cours : 12, 14")
+
+
+def test_a_gate_may_be_held_by_two_hands():
+    facts = Facts("review", {"demo": 4}, children=((12, ""),))
+    assert [h.who for h in held(facts, KIDS)["delivered"].holds] == ["director", "children"]
+
+
+def test_a_demand_of_the_director_makes_the_handler_hold_the_gate_for_the_artifacts_still_missing():
+    from debussy.cycle import model as c
+
+    text = GATED.replace('from = ["build"]\nwhen = [{ artifact = "demo" }]', 'from = ["build"]\ndemandable = ["demo"]')
+    facts = Facts("build", {"demo": 4}, demands={"review": c.Demand(place=5, required=("demo",))})
+    (hold,) = held(facts, text)["review"].holds
+    assert (hold.who, hold.what) == ("handler", "les artefacts demandés : « La démo »")
+
+
+def test_a_stray_sees_the_gates_of_its_whole_path():
+    assert [g.state for g in rules().gates(Facts("gone"))] == ["framing", "build", "review", "delivered"]
+
+
+FACTS = [
+    Facts("framing"),
+    Facts("framing", {"framing": 2}),
+    Facts("framing", {"framing": 2}, {"framing": ("go", 3)}),
+    Facts("framing", {"framing": 2}, {"framing": ("revise", 3)}),
+    Facts("framing", {"framing": 2}, interactive_at=5),
+    Facts("build", {"framing": 2}, {"framing": ("go", 3)}),
+    Facts("build", {"framing": 2, "demo": 4}, {"framing": ("go", 3)}),
+    Facts("review", {"demo": 4}),
+    Facts("review", {"demo": 4}, {"validation": ("ok", 5)}),
+    Facts("review", {"demo": 4}, {"validation": ("fix", 5)}),
+    Facts("gone"),
+    Facts("delivered", {"demo": 4}),
+]
+
+
+@pytest.mark.parametrize("facts", FACTS)
+@pytest.mark.parametrize("text", [GATED, KIDS])
+def test_a_gate_is_open_exactly_when_the_board_admits_the_entry(facts, text):
+    cycle = grammar.parse(text).cards
+    gates = {g.state: g for g in Cycles.of(cycle).cards.gates(facts)}
+    for s in cycle.states:
+        if s.id == facts.state:
+            assert s.id not in gates
+            continue
+        try:
+            cycle.admit(facts, s.id)
+            admitted = True
+        except DomainError as e:
+            admitted = False
+            absent = e.code in ("PATH", "FROM")
+        if s.id in gates:
+            assert gates[s.id].open == admitted
+        else:
+            assert not admitted and absent

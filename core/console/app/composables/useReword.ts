@@ -1,5 +1,5 @@
 // The shell's reformulation (ADR 0081), provided to every composer by the layout: it posts a draft to the gateway, follows the
-// proposal of each session it asked for (read again every second while its run works or a gate holds it, in the browser, the page
+// proposal of each session it asked for (read again every second while its run works or a barrier holds it, in the browser, the page
 // shown: usePolling) and stops one on request. It holds no text of the field: the composer decides what to do with a proposal.
 export function useReword(): RewordService {
   const gateway = useGateway();   // with the Director's session (ADR 0027)

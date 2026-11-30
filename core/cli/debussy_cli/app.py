@@ -21,7 +21,7 @@
 The root is lazy (LazyGroup): TABLE names each command, its module and its short help, in the order `debussy -h` lists them, and a
 command's module is imported only when it is asked for. Importing this module loads no noun and no brick (test_cli_root.py); a new command is a line of TABLE.
 
-Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard gate, a right, a conflict with the state).
+Exit codes (common.py): 0 done (a held message too), 1 not found, 2 invalid, 3 refused (a hard barrier, a right, a conflict with the state).
 For an instance, the command first goes to the Debussy it runs on this machine: a dev instance's checkout, or the version it pins (relay.py)."""
 
 from __future__ import annotations

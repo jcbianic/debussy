@@ -15,7 +15,7 @@ the lines of its journal, and returns the brick's view (`CardRelations`).
     entered      the delegations, numbered by the order of their first exchange
     by           what set a run off: the sender of the first message it read, not the last one received before it
     off handler  `lateral`: a message of a mission to anyone but its parent and delegates; the steward of a board is not off the handler, nor
-                 the parent card's and the sub-cards' sessions (`kin`: a split's `tell`, ADR 0105)
+                 the parent card's and the sub-cards' sessions (`kin`: a split's `tell`, ADR 0109)
     states       a step function: `running` during a run; `idle` between two runs or while a delegation of its own runs; then, after
                  its last run, `done`, `failed` (that run failed or was lost) or `archived` (all its sessions are)"""
 
@@ -166,7 +166,7 @@ def relations(
     `stewards`: the stewards of the card's board that exchanged with it, one `Member` per assignment (owner `board:<id>`), what they
     received and sent read within the card's window. What a steward exchanged with anything but a session of the card only says whether
     its run is shared (`steward_runs`): it makes no party and no message. `kin`: the sessions of the missions of the card's parent card
-    and of its sub-cards, to which a message is no signal (ADR 0105)."""
+    and of its sub-cards, to which a message is no signal (ADR 0109)."""
     assignments = members
     members, missions, also = _group(assignments)
     inside = {s for m in members for s in m.sessions} | set(ignored)
@@ -250,7 +250,7 @@ def relations(
             and s.sender in owner
             and s.to != owner[s.sender]
             and owner.get(s.to) != s.sender
-            and s.to not in kin  # the parent card and the sub-cards of a split write to each other (ADR 0105)
+            and s.to not in kin  # the parent card and the sub-cards of a split write to each other (ADR 0109)
             and s.to not in steward  # a steward of the board is a party of the card, not the outside
         )
 

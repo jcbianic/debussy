@@ -11,7 +11,7 @@
 // the root is a div (no form in a form), no send button, Enter breaks the line, Ctrl/Cmd+Enter emits `submit`, which each form wires to its own validation. Choosing replaces the sign and what followed with the precise id: the sign only opened the list.
 // `surface` (required: the word of the place the text is written, `utils/reword.ts`) and `about` (what it points at, `card:12`) tell an agent where a draft comes from.
 // « Reformuler » (ADR 0081), when the shell provides REWORD and the text is not empty: an agent proposes, the Director decides. The area is frozen, with « Annuler », while it works
-// or a gate holds it; a proposal is shown under the original, to accept (the text is replaced, Ctrl/Cmd+Z puts the original back while the text is as accepted) or reject (Escape too);
+// or a barrier holds it; a proposal is shown under the original, to accept (the text is replaced, Ctrl/Cmd+Z puts the original back while the text is as accepted) or reject (Escape too);
 // nothing is sent meanwhile; the files do not move. A failure says why and leaves the draft as it was.
 // It tells an extension's console layer, if one listens (ADR 0086, `emitConsoleEvent`), where and how a draft ended: sent, rewording asked, rewording accepted, with the
 // surface (also on the root, `data-surface`) and the number of files waiting; never the text, nor its length.

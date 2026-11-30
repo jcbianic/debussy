@@ -1,5 +1,5 @@
-"""The PACE gate of the Session brick: a soft gate after CAPACITY and BUDGET, read through a callback the composition root hands
-(`Accounts.holds`): "" nothing to say, else the reason to hold what would start (ADR 0049 amended). Pure gates, then `Sessions`
+"""The PACE barrier of the Session brick: a soft barrier after CAPACITY and BUDGET, read through a callback the composition root hands
+(`Accounts.holds`): "" nothing to say, else the reason to hold what would start (ADR 0049 amended). Pure barriers, then `Sessions`
 on a callback of the test's, then the World's played Claude Code."""
 
 import pytest
@@ -8,7 +8,7 @@ from debussy.kernel.caller import DIRECTOR
 from debussy.schema import open_ledger
 from debussy.session import FakeAgent, RateWindowView, SetCeilings, Start, Tell
 from debussy.session import Sessions as Brick
-from debussy.session.gates import Facts, Go, Held, Refused, admit
+from debussy.session.barriers import Facts, Go, Held, Refused, admit
 
 START = Start(cwd="/w", model="sonnet")
 WHY = "rythme dépassé : 7 j à 62 % pour une cible de 48 % : en attente"
@@ -19,7 +19,7 @@ def tell(sessions, name, text="x", caller=DIRECTOR):
     return sessions.tell(Tell(name=name, text=text, start=START), caller)
 
 
-# ---------------------------------------------------------------------------------------------------------------- the pure gates
+# ---------------------------------------------------------------------------------------------------------------- the pure barriers
 
 
 def test_the_pace_holds_with_its_reason():

@@ -359,6 +359,7 @@ def test_a_decision_awaited_once_its_artifacts_are_there_opens_the_state_it_guar
         True,
         "director",
     )
+    assert auto.sessions.get("card-1").messages[-1].body == "Décision, Verdict de cadrage : Go (verte).\nElle ouvre la gate de build."
     d = auto.cards.get(c)
     assert d.awaited == [] and d.moves[0].refused == "" and [x.text for x in d.decisions] == ["Verdict de cadrage : Go"]
     assert auto.cards.set(c, Change.to_state("build"), HANDLER).state == "build"  # the handler moves the card, not the core
@@ -372,7 +373,9 @@ def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_han
     assert (decided.taken.green, decided.taken.note, decided.told) == (False, "Trop large : une page seulement.", "queued")
     assert auto.cards.get(c).card.state == "framing" and auto.cards.get(c).awaited == []  # the handler's turn
     told = auto.sessions.get("card-1").messages[-1].body
-    assert told == "Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Trop large : une page seulement."
+    assert told == (
+        "Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Trop large : une page seulement.\nElle n'ouvre aucune gate."
+    )
     deposit(auto, c, "framing", tmp_path)  # a new framing: the decision is awaited again
     assert [x.id for x in auto.cards.get(c).awaited] == ["framing"]
 
@@ -580,7 +583,7 @@ def test_a_green_decision_says_green_before_the_full_stop(auto, tmp_path):
     c = new(auto)
     deposit(auto, c, "framing", tmp_path)
     decide(auto, c, "framing", "go")
-    assert last(auto) == "Décision, Verdict de cadrage : Go (verte)."
+    assert last(auto) == "Décision, Verdict de cadrage : Go (verte).\nElle ouvre la gate de build."
 
 
 def test_a_decision_with_a_demand_carries_its_line_without_an_order(asking, tmp_path):
@@ -592,9 +595,20 @@ def test_a_decision_with_a_demand_carries_its_line_without_an_order(asking, tmp_
         c, Decide(seen=seen_of(asking.cards, c), decision="framing", option="revise", note="Encore.", ask=Ask(required=["demo"]))
     )
     body = last(asking)
-    assert body.startswith("Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Encore.\nDemande, pour « ")
+    assert body.startswith(
+        "Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Encore.\nElle n'ouvre aucune gate.\nDemande, pour « "
+    )
     assert body.endswith("« La démo » (obligatoire).")
     assert "dépose-les" not in body and "Relis-la" not in body
+
+
+def test_a_green_decision_whose_demand_holds_the_gate_it_would_open_opens_none(asking, tmp_path):
+    from debussy.card import Ask
+
+    c = new(asking)
+    deposit(asking, c, "framing", tmp_path)
+    asking.cards.write(c, Decide(seen=seen_of(asking.cards, c), decision="framing", option="go", ask=Ask(required=["demo"])))
+    assert last(asking).startswith("Décision, Verdict de cadrage : Go (verte).\nElle n'ouvre aucune gate.\nDemande, pour « ")
 
 
 def test_a_demand_alone_reaches_the_handler_as_its_line(asking):

@@ -1,5 +1,5 @@
 """The pace the Director asks of the quota (`Accounts.set_pace`, card 109): a mode (burn or target) on a window (five_hour or seven_day),
-one row of the account's tables, read back as `Quota.pacing`. Nothing gates a run yet."""
+one row of the account's tables, read back as `Quota.pacing`. Nothing barriers a run yet."""
 
 import pytest
 
@@ -54,7 +54,7 @@ def test_a_ledger_migrated_from_v89_stays_on_burn(tmp_path):
     assert accounts.quota().pacing == Pacing(mode="burn", kind="seven_day", set_at=None, held="")
 
 
-# -------------------------------------------------------------------------------------------------------------------- the gate's rule
+# -------------------------------------------------------------------------------------------------------------------- the barrier's rule
 
 NOW = "2026-11-05T15:00:00Z"  # 3 days into the window that resets at 2026-11-09T15:00:00Z (seven_day): its target is 43 %
 SEEN = "2026-11-05T14:50:00Z"
@@ -166,7 +166,7 @@ def test_the_pass_does_not_probe_when_nothing_waits(world, accounts):
     assert probes(world) == 0
 
 
-# ------------------------------------------------------------------------------------------- the quota's gate (card 129, ADR 0094)
+# ------------------------------------------------------------------------------------------- the quota's barrier (card 129, ADR 0094)
 
 CLOSED_SEEN = "2026-11-05T14:50:00Z"
 REOPENS = "2026-11-05T16:00:00Z"
@@ -241,7 +241,7 @@ def test_a_refused_reading_whose_reset_is_past_runs_nothing_in_a_loop_and_probes
     assert probes(world) == 1
     start = Start(cwd="/w", model="sonnet")
     assert world.sessions.tell(Tell(name="b", text="x", start=start)).outcome == "held"
-    for minute in range(0, 29):  # fresh: the gate holds, the pass does not probe
+    for minute in range(0, 29):  # fresh: the barrier holds, the pass does not probe
         world.at = f"2026-11-05T15:{minute:02d}:30Z"
         accounts.sample()
         world.sessions.sweep()

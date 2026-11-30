@@ -194,7 +194,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V14,  # 104. assignments_role: an agent's assignments found by its role, for the delegations counted by partner (card 194)
     session.SCHEMA_V21,  # 105. runs.instructions, runs.resumed and instructions: the text each run was given, kept once by fingerprint, and whether it resumed (card 199)
     card.SCHEMA_V23,  # 106. cards.asked_from: where a request for an evolution was asked from, fixed at birth; a learning card gets `agent:<id>` (ADR 0101, card 206)
-    session.SCHEMA_V22,  # 107. sessions.hold_code, hold_why, hold_at: the last verdict of the gates over a message that waits, kept to say why a card waits (card 227, T7a-1)
+    session.SCHEMA_V22,  # 107. sessions.hold_code, hold_why, hold_at: the last verdict of the barriers over a message that waits, kept to say why a card waits (card 227, T7a-1)
     session.SCHEMA_V23,  # 108. runs.token_hash: the SHA-256 of a run's token, kept for the one who will check it, never the token (card 221)
     card.SCHEMA_V24,  # 109. cards.director: the login of a card's Director, fixed at birth, empty for a shared card (ADR 0102, card 222)
     runners.SCHEMA_V1,  # 110. runners: the places where runs happen, the Hub's own first (shared work, ADR 0106, card 248)

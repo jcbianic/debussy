@@ -21,6 +21,7 @@ from debussy.cycle import (
     DecisionView,
     DemandedView,
     Gap,
+    GateView,
     JournalKindView,
     MoveView,
     PieceView,
@@ -739,7 +740,7 @@ class CardActivity(View):
     waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`, `stage`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
     waits_at: str = (
-        ""  # since when it waits for it, when that has a stamp of its own (the gate that holds its handler); empty: dated by `since`
+        ""  # since when it waits for it, when that has a stamp of its own (the barrier that holds its handler); empty: dated by `since`
     )
     handler: str = ""
     handler_name: str = ""
@@ -903,6 +904,7 @@ class CardDetail(View):
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
+    gates: list[GateView] = []  # the gate of each state ahead of it: open, or who holds it and what is missing (`cycle.rules.gates`)
     awaited: list[AwaitedView] = []
     ahead: list[
         AwaitedView
@@ -1160,13 +1162,13 @@ class AwaitingCards(View):
     ] = []  # the answers he gave that are not yet taken up, or only just (`PlacedCard.answered`), the latest first
 
 
-WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "gate"]
+WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "barrier"]
 
 
 class WaitingCard(View):
     """A card of a board that waits, and why (`reason`): `asks` it asks the Director an answer, `awaits` it awaits his verdict (and `late`
     when it has waited as long as its board's threshold: the card's `activity.late`), `capacity` its board is full, `start` its handler will be started by the
-    next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its handler
+    next pass, `state` its state is full, `paused` its board or its state is paused, `barrier` a barrier of Session holds its handler
     (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
 
     card: int

@@ -1,6 +1,6 @@
 """What waits on a board (`Cards.waiting`): every card not archived that waits, whatever the reason: first what waits for the Director
 (a question he may answer, a verdict only he gives), then what the machine holds (the board is full, the card is not started, its state
-is full or paused, a gate holds its handler), each with its reason, its place in line and since when;
+is full or paused, a barrier holds its handler), each with its reason, its place in line and since when;
 computed once in the brick, whatever the search of the board's page. Through the interface, on an in-memory ledger."""
 
 from conftest import seen_of
@@ -48,7 +48,7 @@ def test_a_board_without_limit_shows_what_waits_by_every_reason_a_search_changes
     for c in (placed, first, second):
         world.cards.set(str(c), Change.to_state("landing"))
     world.paused = False
-    for name in "abcd":  # Session's capacity is full: the next handler is held by a soft gate
+    for name in "abcd":  # Session's capacity is full: the next handler is held by a soft barrier
         world.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     held = new(world)
 
@@ -59,7 +59,7 @@ def test_a_board_without_limit_shows_what_waits_by_every_reason_a_search_changes
         **dict.fromkeys((*framing, placed), ("start", 0)),
         first: ("state", 1),
         second: ("state", 2),
-        held: ("gate", 0),
+        held: ("barrier", 0),
     }
     assert all(w.since for w in waits) and waits[0].title == "Une carte"
     world.cards.on_board("wait", "introuvable")  # a search narrows the board's page, never the line

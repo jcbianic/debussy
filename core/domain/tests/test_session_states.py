@@ -131,7 +131,7 @@ def test_a_message_that_waits_is_not_yet_heard(world):
     assert world.sessions.states([told.session])[told.session].heard == "director"
 
 
-# ---- why a session waits (T7a-1): the last verdict of the gates, kept on its row
+# ---- why a session waits (T7a-1): the last verdict of the barriers, kept on its row
 
 
 def waiting_behind_a_full_house(world):

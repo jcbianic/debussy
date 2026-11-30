@@ -32,7 +32,7 @@ def test_create_show_list_state_archive(world, cli):
     assert r.exit_code == 0 and r.output.strip() == "created 1 « Le tableau »"
     shown = cli("card", "show", "--id", "1").output
     assert "board self  type card  state draft  by director" in shown and "Une page." in shown and "created" in shown
-    assert "may move to on-hold" in shown
+    assert "gate on-hold" in shown and "open" in shown and "may move to" not in shown
     assert cli("card", "state", "--id", "1", "--to", "on-hold").output.strip() == "state 1 on-hold"
     listed = cli("card", "list").output
     assert "on-hold" in listed and "Le tableau" in listed and "-- 1 of 1 card(s)" in listed
@@ -73,12 +73,18 @@ def test_list_narrows_and_pages(world, cli):
     assert "Deux" in cli("card", "list", "-q", "deu").output
 
 
-def test_show_says_why_the_board_refuses_a_move(world, cli):
+def test_show_opens_on_the_gates_and_says_who_holds_each(world, cli):
     world.define(
-        "flux", '[board]\nname = "F"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = []\n[[types]]\nid = "c"\nstates = ["todo"]\n'
+        "flux",
+        '[board]\nname = "F"\n[[types]]\nid = "c"\n[[types.artifacts]]\nid = "plan"\nlabel = "Le plan"\ndescription = "Les étapes."\n'
+        '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nlabel = "Fini"\nwhen = { artifact = "plan" }\n',
     )
     cli("card", "create", "--title", "T", "--board", "flux")
-    assert "may not move to done: " in cli("card", "show", "--id", "1").output  # the board's reason is printed as it gives it
+    shown = cli("card", "show", "--id", "1")
+    assert shown.exit_code == 0 and "may not move to" not in shown.output
+    assert "gate done « Fini »: held by the handler: un artefact « Le plan »" in shown.output
+    assert "  « Le plan » : Les étapes." in shown.output  # the brief, indented under its gate
+    assert [x["state"] for x in json.loads(cli("card", "show", "--id", "1", "--json").output)["gates"]] == ["done"]
 
 
 def test_show_lists_the_sessions_a_card_owns(world, cli):

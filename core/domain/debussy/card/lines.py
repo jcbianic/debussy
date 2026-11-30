@@ -44,6 +44,7 @@ from debussy.card.views import (
     Write,
     Writes,
 )
+from debussy.cycle import GateView
 from debussy.git import FilePatch, Tree, locate
 from debussy.journal import Entry
 from debussy.kernel.caller import Caller, is_director
@@ -126,11 +127,25 @@ def demand_told(text: str) -> str:
     return f"Demande, {text}."
 
 
-def decision_told(taken: str, green: bool, note: str, asked: str = "") -> str:
-    """What the card's handler is told of a decision: the decision and its option in words, whether it is green, its note, and the
-    demand written with it (`asked`, its line; empty: none)."""
+def gates_opened(before: Sequence[GateView], after: Sequence[GateView]) -> str:
+    """The line that says which gates a write opened: those open after it that were not before. A fact, not an order."""
+    was = {g.state for g in before if g.open}
+    states = [g.state for g in after if g.open and g.state not in was]
+    if not states:
+        return "Elle n'ouvre aucune gate."
+    if len(states) == 1:
+        return f"Elle ouvre la gate de {states[0]}."
+    return f"Elle ouvre les gates de {', '.join(states[:-1])} et {states[-1]}."
+
+
+def decision_told(
+    taken: str, green: bool, note: str, asked: str = "", before: Sequence[GateView] = (), after: Sequence[GateView] = ()
+) -> str:
+    """What the card's handler is told of a decision: the decision and its option in words, whether it is green, its note, the gates it
+    opened (`gates_opened`, from the card's gates before and after it) and the demand written with it (`asked`, its line; empty: none)."""
     text = f"Décision, {taken}" + (" (verte)" if green else "") + "."
     text += f"\nNote : {note}" if note else ""
+    text += f"\n{gates_opened(before, after)}"
     return text + (f"\n{demand_told(asked)}" if asked else "")
 
 

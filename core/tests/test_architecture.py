@@ -654,9 +654,9 @@ INTERFACE = {
     # counted since the honest pins, a measurement corrected, not growth: + 84 (the module has no `service.py`, so it was pinned at zero): CycleRules 34, which Cycles holds as `cards` and Card calls, the exported Cycle 28, CardType 6, Watch 3, Cycles 2, Gap 2, Waiting 2, and one each for Activity, Decision, Facts, Sort, Targets, Works and Wanted
     # card 235 (T3): - Cycle.owed, Watch.stalls and the properties Facts.children_at_work, Waiting.directors: private, read inside the module alone. 84 -> 80 verbs
     "cycle": (
-        50,
-        80,
-    ),  # card 197: - HolderView, Draw, weighted: a post has one agent; + StageShape, DecisionShape, PieceView: the shape of a type's course (cycle/course.py), which `CycleRules.course` answers and Card fills for a card's page, so that no `Condition` leaves the module and Card does not redo the cycle's rule (card 105, T5; ADR 0025, D4 bis); + Gap: a figure read against its target, which Card shows in its views (ADR 0078, card 83, T2; Targets came with 45, Gap had no user before); + Targets: a board's indicative figures, which Board's grammar builds and Card will set a card's against (ADR 0078, card 83); + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
+        51,
+        82,
+    ),  # card 239 (T1): + GateView, gates (on Cycle and on CycleRules), Owed.words: the gate of each state ahead of a card, open or held by whom (ADR 0108, D4), the one reading of `admit` that `card show` and the console draw, so that the handler no longer guesses what holds its card from a flat list of refusals; `Owed.words` is how both `gates` and a card's `waits_on` say what the handler owes, one wording; card 197: - HolderView, Draw, weighted: a post has one agent; + StageShape, DecisionShape, PieceView: the shape of a type's course (cycle/course.py), which `CycleRules.course` answers and Card fills for a card's page, so that no `Condition` leaves the module and Card does not redo the cycle's rule (card 105, T5; ADR 0025, D4 bis); + Gap: a figure read against its target, which Card shows in its views (ADR 0078, card 83, T2; Targets came with 45, Gap had no user before); + Targets: a board's indicative figures, which Board's grammar builds and Card will set a card's against (ADR 0078, card 83); + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
     # card 187 (T4): + Tested, the condition `{ tested = true }` that Board's grammar reads and builds
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
     # card 84: + Sort, a state's sort, which Board's grammar reads and builds
@@ -899,7 +899,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
         "vibe",
         "vibe_stream",
         "harnesses",
-        "gates",
+        "barriers",
         "model",
         "store",
         "stream",
@@ -2215,3 +2215,17 @@ def test_the_runner_path_guard_bites():
         "_Inner.folder: named like a path, it is not a PlaceKey",
     ]
     assert path_leaks(_Made, False) == path_leaks(_Made, True)[:2]
+
+
+def test_the_barriers_speak_no_gate():
+    """ADR 0108: « gate » is a board's entry; what holds a run is a barrier. The word stays out of Session, Queue and the kernel's words."""
+    files = [
+        *sorted((DOMAIN / "session").glob("*.py")),
+        *sorted((DOMAIN / "queue").glob("*.py")),
+        DOMAIN / "kernel" / "errors.py",
+        DOMAIN / "kernel" / "settings.py",
+        CORE / "cli" / "debussy_cli" / "session.py",
+    ]
+    word = re.compile(r"\bgates?\b", re.IGNORECASE)
+    found = [f"{f.relative_to(CORE)}:{n}" for f in files for n, line in enumerate(f.read_text().splitlines(), 1) if word.search(line)]
+    assert not found, f"say barrier, not gate: {found}"

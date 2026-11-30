@@ -38,9 +38,9 @@ test("a card that waits for him is a whole link to its card, with how long, and 
 });
 
 test("what the machine holds is grouped by reason, each card a link with its place when it has one and since when, as a duration", async () => {
-  const { find, findAll } = await mount(Line, props(fold([wait(7, "Une garde", "gate"), wait(4, "Une carte", "capacity", 1), wait(5, "Une autre", "capacity", 2), wait(6, "Prête", "start")])));
+  const { find, findAll } = await mount(Line, props(fold([wait(7, "Une garde", "barrier"), wait(4, "Une carte", "capacity", 1), wait(5, "Une autre", "capacity", 2), wait(6, "Prête", "start")])));
   const groups = findAll("[data-test=board-line] section");
-  assert.deepEqual(groups.map((g) => g.querySelector("h4")!.textContent), ["Board plein", "Démarrage à venir", "Retenue par une gate"]);
+  assert.deepEqual(groups.map((g) => g.querySelector("h4")!.textContent), ["Board plein", "Démarrage à venir", "Retenue par une barrière"]);
   const items = groups[0]!.querySelectorAll("li");
   assert.deepEqual([...items].map((li) => li.querySelector(".num")?.textContent ?? ""), ["n° 1", "n° 2"]);
   assert.equal(items[0]!.querySelector("a")!.getAttribute("href"), "/cards/4");

@@ -466,7 +466,7 @@ class Doing:
     waits_on: str = field(default="", compare=False)  # what it waits for, in words
     waits_at: str = field(
         default="", compare=False
-    )  # since when, when what it waits for dates itself (a gate's verdict, a message in line); empty: it does not
+    )  # since when, when what it waits for dates itself (a barrier's verdict, a message in line); empty: it does not
 
 
 @dataclass(frozen=True)
@@ -545,7 +545,7 @@ def activity(
     put it aside (ADR 0059), whatever it awaits; then `asks` (a waiting line the
     Director may answer), `awaits` (a decision he alone takes) and `failed` (its handler failed or was lost): a
     card that asks is never said to await, and its board says whether `failed` comes before them both; `running` when one of its sessions or of their trees is in a run (`active`); `queued` when it waits its turn
-    (`turn`, its place in the line: its board is full, or its state), when a soft gate holds its handler, or when something
+    (`turn`, its place in the line: its board is full, or its state), when a soft barrier holds its handler, or when something
     waits a place (`waiting`: a message to a session below its own, to a delegation or to its handler); `running` too when
     something goes on outside its handler's run (`moving`: a delegation at work, card 50); `handed` when its state's stage steward
     has it in hand (`handed`), what comes before `unstarted`, `idle` and `manual`; `unstarted` when its type gives it a handler it does not have; `idle` when its

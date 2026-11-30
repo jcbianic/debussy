@@ -127,7 +127,7 @@ export function tileWait(a: PlacedActivity, { t }: Tongue): string {
 }
 
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };
-/** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the gate that holds
+/** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the barrier that holds
  * it, what it waits for (a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
 export function tileMessage(p: PlacedCard, now: number, tongue: Tongue, quota: { reset: string; zone: string; turn: number } = { reset: "", zone: localZone(), turn: 0 }): TileMessage | null {
   const { t } = tongue;

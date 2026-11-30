@@ -4,7 +4,7 @@
                          [--owner O] [--file F]…
                          (--prompt-file F | TEXT…)
         say TEXT to a session: it starts (a new name, with a start option or --create; no name: one is generated), resumes (at
-        rest, archived or not), is queued behind a running run, or is held by a soft gate. Prints `<outcome> <name> <run n>`; held
+        rest, archived or not), is queued behind a running run, or is held by a soft barrier. Prints `<outcome> <name> <run n>`; held
         is exit 0, the pass delivers it. --file attaches a file (repeat it): the session reads it at its path. The owner defaults to the calling session, or the Director.
     debussy session show [--name N] [--steps N] [--wait S] [--runs] [--json]
         a session: its owner, requester, role, thread, runs, how full its context was at its last run's end, messages, latest
@@ -97,7 +97,7 @@ def tell(
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Say something to a session: it starts, resumes, is queued (a run goes) or is held (a gate)."""
+    """Say something to a session: it starts, resumes, is queued (a run goes) or is held (a barrier)."""
     body = read_text(prompt_file) if prompt_file is not None else " ".join(text or [])
     fields = {"cwd": cwd, "model": model, "effort": effort, "role": role, "title": title, "thread": thread, "owner": owner}
     start = Start.model_validate(fields) if create or any(fields.values()) else None

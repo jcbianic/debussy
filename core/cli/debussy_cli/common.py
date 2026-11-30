@@ -1,7 +1,7 @@
 """common: what every noun of the CLI shares.
 
 Exit codes, from a `DomainError`'s kind, in one place (`EXIT`; the rule is in `kernel/errors.py`): 0 done (a held message too),
-1 not found, 2 invalid (a bad or missing option, a rejected request), 3 refused (a hard gate, a right, a conflict with the state).
+1 not found, 2 invalid (a bad or missing option, a rejected request), 3 refused (a hard barrier, a right, a conflict with the state).
 `--json` prints the view as JSON. The caller is derived, never claimed: inside a session (DEBUSSY_SESSION_ID) it is that session,
 else the director."""
 

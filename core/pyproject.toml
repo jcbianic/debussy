@@ -172,7 +172,7 @@ forbidden_modules = ["debussy.git", "debussy.session"]
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
 type = "forbidden"
-source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream", "debussy.session.vibe_stream",
+source_modules = ["debussy.session.model", "debussy.session.barriers", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream", "debussy.session.vibe_stream",
     "debussy.session.views", "debussy.session.places", "debussy.card.stats", "debussy.board.poste", "debussy.board.records",
     "debussy.host.model", "debussy.host.views", "debussy.queue.model", "debussy.queue.views", "debussy.account.model", "debussy.agent.conversation",
     "debussy.agent.rewording", "debussy.library.model", "debussy.instance.palette", "debussy.instance.style", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.journal.views", "debussy.journal.digest", "debussy.git.model", "debussy.git.patch", "debussy.git.reads", "debussy.ids.model", "debussy.runners.model", "debussy.runners.views"]

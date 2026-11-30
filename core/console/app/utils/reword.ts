@@ -25,5 +25,5 @@ export type RewordService = {
 };
 export const REWORD: InjectionKey<RewordService> = Symbol("reword");
 
-/** A rewording still goes while a run works or a gate holds it: the one case worth reading again. */
+/** A rewording still goes while a run works or a barrier holds it: the one case worth reading again. */
 export const rewordGoes = (r: Reworded | undefined) => r?.state === "working" || r?.state === "held";

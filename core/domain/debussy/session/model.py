@@ -74,7 +74,7 @@ def checked_cap(cap: int, what: str = "le plafond de sessions") -> int:
 
 
 def checked_budget(usd: float, period: str | None) -> tuple[float, str]:
-    """The budget a caller gave, rounded to the cent (the gate and its `why` speak in cents), over a sliding `period` (`day` when none
+    """The budget a caller gave, rounded to the cent (the barrier and its `why` speak in cents), over a sliding `period` (`day` when none
     is said), or an invalid request."""
     if math.isfinite(usd):
         usd = round(usd, 2)
@@ -348,7 +348,7 @@ class SessionEntry:
     cost_base_usd: float = (
         0.0  # the last cumulative cost Claude Code reported at the end of one of its runs (`run_cost`): what the next one subtracts
     )
-    hold_code: str = ""  # the gate that last held a message of it (`gates.Held`), empty once it launched: why it waits, kept so that a read does not weigh the gates again
+    hold_code: str = ""  # the barrier that last held a message of it (`barriers.Held`), empty once it launched: why it waits, kept so that a read does not weigh the barriers again
     hold_why: str = ""
     hold_at: str = ""
 
@@ -385,7 +385,7 @@ class Working(NamedTuple):
     cut_at: str
     said: str  # the last sentence of its last run, on one line (`kernel.text.clipped_title`); empty when that run failed for want of a tool
     heard: str = ""  # who sent the last message delivered to it, as `kernel.caller.key` says (empty: none was)
-    held: str = ""  # the code of the gate that holds it, from its row (`SessionEntry.hold_code`)
+    held: str = ""  # the code of the barrier that holds it, from its row (`SessionEntry.hold_code`)
     held_why: str = ""
     held_at: str = ""
 
@@ -443,7 +443,7 @@ def awaits(status: SessionStatus, pending: int, said: bool) -> bool:
 
 
 def busy(status: SessionStatus, tree_active: int, tree_pending: int) -> bool:
-    """Whether a session is at work for whoever it works for: it is going or about to (a gate holds its messages, it starts, it runs),
+    """Whether a session is at work for whoever it works for: it is going or about to (a barrier holds its messages, it starts, it runs),
     or a session below it, at any depth, runs or has a message waiting. Wider than a run going (`LIVE`): a held session has no run to
     cut and still holds its place."""
     return status in STATUS_GROUPS["ongoing"] or tree_active > 0 or tree_pending > 0

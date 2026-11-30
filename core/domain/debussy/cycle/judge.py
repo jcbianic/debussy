@@ -43,6 +43,29 @@ class Owed(NamedTuple):
     label: str
     stale: bool
 
+    @property
+    def words(self) -> str:
+        """What the handler is told to do about it: deposit it, or deposit it again."""
+        return f"redéposer « {self.label} » (antérieur aux réponses)" if self.stale else f"déposer « {self.label} »"
+
+
+@dataclass(frozen=True)
+class Hold:
+    """What keeps a gate shut in one hand: `who` holds it (`handler`, `children` or `director`), `what` it takes in words, and for a
+    deposit the `briefs` of what the artifacts must hold."""
+
+    who: str
+    what: str
+    briefs: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Gate:
+    """The entry into `state` for a card, judged: no `holds`, it is open; else one `Hold` per hand that keeps it shut."""
+
+    state: State
+    holds: tuple[Hold, ...] = ()
+
 
 @dataclass(frozen=True)
 class Edge:
@@ -203,6 +226,59 @@ class Cycle:
             briefs = [b for c in failed for b in self._briefs(t, c, f, to)]
             raise refused("CONDITION", "\n".join([why, *briefs]))
 
+    def gates(self, f: Facts) -> tuple[Gate, ...]:
+        """The gate of each state ahead of the card, in the board's order: a state on its type's path, other than its own, that its
+        `from` lets it enter (a stray sees its whole path). Each says who holds it shut and what is missing; `admit` refuses the same
+        entries, and for the same reasons."""
+        t = self.type_of(f)
+        found: list[Gate] = []
+        for s in self.states:
+            if s.id == f.state or not self.on_path(t, s.id) or self._whence(t, f.state, s):
+                continue
+            by: dict[str, Hold] = {}
+            for c in s.when:
+                if not holds(t, c, f, s.id):
+                    h = self._hold(t, c, f, s.id)
+                    o = by.get(h.who)
+                    by[h.who] = h if o is None else Hold(h.who, f"{o.what}, {h.what}", (*o.briefs, *h.briefs))
+            found.append(Gate(s, tuple(by.values())))
+        return tuple(found)
+
+    def _hold(self, t: CardType, c: Condition, f: Facts, to: str) -> Hold:
+        """Who keeps the condition `c`, which does not hold, from letting the card into `to`, and what it takes: the Director for a
+        verdict he awaits or has taken without it being green, and for the answers of a questionnaire; the handler for what it must
+        deposit, or deposit again; the sub-cards still at work. The one rule `gates` and `owed` read."""
+        briefs = tuple(self._briefs(t, c, f, to))
+        match c:
+            case ChildrenEnded():
+                at_work = ", ".join(str(n) for n in f._children_at_work)
+                return Hold("children", f"sous-cartes en cours : {at_work}")
+            case Decided(decision=name) if (x := t.decision(name)) is not None:
+                if self._taken(t, name, f):
+                    last = f.decisions[name][0]
+                    o = x.option(last)
+                    return Hold("director", f"verdict « {x.label} » : {o.label if o else last}")
+                if x in self.awaited(f):
+                    return Hold("director", f"verdict « {x.label} »")
+                if f.unresolved:
+                    asked = ", ".join(f"« {a.label} »" if (a := t.artifact(u)) is not None else u for u in f.unresolved)
+                    return Hold("director", f"réponses à {asked}")
+                due = [o.words for o in self._due(t, x, f)]
+                return Hold("handler", ", ".join(due), briefs)
+            case Tested():
+                return Hold("handler", self.describe(c))
+            case _:
+                return Hold("handler", self._lack(t, c, f, to), briefs)
+
+    def _due(self, t: CardType, x: Decision, f: Facts) -> list[Owed]:
+        """The pieces of a decision the handler must deposit (again) before the Director is asked: absent, or deposited before the
+        last answer."""
+        return [
+            Owed(a.label if (a := t.artifact(p)) is not None else p, p in f.deposits)
+            for p in pieces(t, x, f)
+            if p not in f.deposits or f.deposits[p] < f.interactive_at
+        ]
+
     def _whence(self, t: CardType, state: str, s: State) -> str:
         """Why a card of type `t` at `state` may not come to `s` by its `from` (empty: it may). A stray (at a state off its type's path,
         or that the board does not declare, or none) may enter any state of its path: `from` holds only for a card on its path."""
@@ -286,18 +362,14 @@ class Cycle:
         if s is None or self._whence(t, f.state, s):
             return ()
         failed = [c for c in s.when if not holds(t, c, f, s.id)]
-        awaited = {x.id for x in self.awaited(f)}
-        for c in failed:
-            if isinstance(c, Decided) and (c.decision in awaited or self._taken(t, c.decision, f)):
-                return ()
+        if any(isinstance(c, Decided) and self._hold(t, c, f, s.id).who == DIRECTOR_ONLY for c in failed):
+            return ()
         types = [c.type for c in failed if isinstance(c, Deposited)] + [
             a for c in failed if isinstance(c, Demanded) for a in lacking(t, f, s.id)
         ]
         found = [Owed(a.label if (a := t.artifact(x)) is not None else x, False) for x in types]
         for x in self.due(f):
-            for p in pieces(t, x, f):
-                if p not in f.deposits or f.deposits[p] < f.interactive_at:
-                    found.append(Owed(a.label if (a := t.artifact(p)) is not None else p, p in f.deposits))
+            found += self._due(t, x, f)
         first: dict[str, Owed] = {}
         for o in found:
             first.setdefault(o.label, o)

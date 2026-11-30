@@ -150,7 +150,7 @@ def test_capacity_holds_then_the_pass_delivers(world):
     b = tell(small, "b", "y", START)
     assert b.outcome == "held" and "en attente d'une place" in b.why and small.sessions.get("b").session.status == "held"
     assert small.sessions.list().capacity.waiting == 1
-    assert small.sessions.sweep().delivered == 0  # a still runs: the gate still holds b
+    assert small.sessions.sweep().delivered == 0  # a still runs: the barrier still holds b
     small.agent.finish(a.run)
     small.sessions.sweep()  # settles a, and wakes b in the same pass
     assert len(small.agent.launches) == 2 and small.sessions.get("b").session.status == "starting"

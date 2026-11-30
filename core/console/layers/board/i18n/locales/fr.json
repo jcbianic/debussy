@@ -86,7 +86,7 @@
         "start": "Démarrage à venir",
         "state": "État plein",
         "paused": "En pause",
-        "gate": "Retenue par une gate"
+        "barrier": "Retenue par une barrière"
       }
     },
     "about": {

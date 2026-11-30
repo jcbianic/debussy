@@ -213,7 +213,7 @@ def counts_for(director: str, caller: Caller) -> bool:
 def own_card(home: int, card: int, kin: tuple[int, int] | None = None) -> None:
     """A session whose home is the card `home` writes on that card alone (`home` 0: it belongs to no card, so nothing holds it); any other
     is refused. A message alone (`kin` given: the parent cards of `home` and of `card`, 0 for none) also passes between a parent card and
-    its sub-cards, either way, never between sisters: those go through their parent card (ADR 0105). Declared, never proven (ADR 0018):
+    its sub-cards, either way, never between sisters: those go through their parent card (ADR 0109). Declared, never proven (ADR 0018):
     it guards against a mistake, not against a session that means to leave its card."""
     if not home or home == card:
         return
@@ -383,7 +383,7 @@ def in_order(jobs: Iterable[Job]) -> list[Job]:
 @dataclass(frozen=True)
 class Turns:
     """A board's capacity held against its cards: how many may work at once (`capacity`, 0: no limit), the cards whose handler
-    works (`active`: a run, a gate, a sub-session or a message to read; a card whose handler rests holds no place, even awaiting the Director) and those that need theirs
+    works (`active`: a run, a barrier, a sub-session or a message to read; a card whose handler rests holds no place, even awaiting the Director) and those that need theirs
     started (`waiting`), both by card number, oldest first. A card waits its turn, in the order of their numbers: `starts` are the
     waiting ones a free place is left for, `queue` the others, whose place is their `rank`. A board `paused` (ADR 0048) leaves no
     place: the cards at work finish, those that wait queue, and its capacity, whatever it is, is untouched."""
@@ -751,7 +751,7 @@ def briefed(
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
     when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
     with it is its agent's instructions, never here (ADR 0017, A12). `heads`: what the parent card declared, repository by repository, that
-    the sub-card is told as data (ADR 0105). `files`: where the files of its brief are, said under it (ADR 0080)."""
+    the sub-card is told as data (ADR 0109). `files`: where the files of its brief are, said under it (ADR 0080)."""
     n = c.id
     return "\n".join(
         [
@@ -771,7 +771,7 @@ def briefed(
 
 def _mothered(m: CardEntry | None, heads: Mapping[str, tuple[str, str]]) -> list[str]:
     """The parent card of a sub-card, for its handler: what she is and where to read her, and the branch she declared in each repository
-    (ADR 0105), as data: what to do with it is the agent's."""
+    (ADR 0109), as data: what to do with it is the agent's."""
     if m is None:
         return []
     named = [(r, h) for r, (h, _) in heads.items() if h]

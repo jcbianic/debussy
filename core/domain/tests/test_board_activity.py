@@ -92,7 +92,7 @@ def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
     [
         (Works(handled=True, handler_status="running", active=1), "running"),
         (Works(handled=True, handler_status="idle", active=1), "running"),  # what its handler delegated works
-        (Works(handled=True, handler_status="held"), "queued"),  # a soft gate holds it
+        (Works(handled=True, handler_status="held"), "queued"),  # a soft barrier holds it
         (Works(handled=True, turn=2), "queued"),  # its board is full and it waits its turn
         (Works(handled=True), "unstarted"),  # its type gives it a handler it does not have
         (Works(handled=True, handler_status="idle"), "idle"),
@@ -339,7 +339,7 @@ def test_a_card_in_line_waits_for_the_queue_and_names_its_session(rules):
 
 
 def test_a_card_in_line_whose_message_waits_with_no_gate_known_says_the_message_and_not_its_session(rules):
-    """A message that waits for a relief or an owner put aside has no gate written: the queue's own words for it (the wait's fallback)
+    """A message that waits for a relief or an owner put aside has no barrier written: the queue's own words for it (the wait's fallback)
     are what the card says, even when it also has a turn (before card 227 it said `session card-7`)."""
     held = Works(handled=True, turn=2, waits=(MESSAGE,))
     d = rules.cards.doing(CALM, [], [], held, at=AT, entered=ENTERED, now=NOW, session="card-7")

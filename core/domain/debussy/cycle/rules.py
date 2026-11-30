@@ -21,6 +21,8 @@ from debussy.cycle.views import (
     ColumnView,
     DecisionView,
     DemandedView,
+    GateView,
+    HoldView,
     JournalKindView,
     MoveView,
     RetypeView,
@@ -90,6 +92,18 @@ class CycleRules:
         """Each state but the card's, with why it may not enter it now (`refused`; empty: it may): what the console offers is what
         `admit` then lets through."""
         return [MoveView(state=s.id, label=s.label, refused=why) for s, why in self._cycle.moves(facts)]
+
+    def gates(self, facts: d.Facts) -> list[GateView]:
+        """The gate of each state ahead of the card: open, or who holds it and what is missing (`judge.Cycle.gates`)."""
+        return [
+            GateView(
+                state=g.state.id,
+                label=g.state.label,
+                open=not g.holds,
+                holds=[HoldView(who=h.who, what=h.what, briefs=list(h.briefs)) for h in g.holds],  # type: ignore[arg-type]
+            )
+            for g in self._cycle.gates(facts)
+        ]
 
     def awaited(self, facts: d.Facts) -> list[DecisionView]:
         """The decisions the card awaits (`judge.Cycle.awaited`), each on its pieces: what it covers on this card (`model.pieces`)."""
@@ -194,7 +208,7 @@ class CycleRules:
         if word == "running":
             return (wait.who, wait.what, "") if wait else ("", "", "")
         if word == "queued":
-            if wait and wait.who == "queue":  # a wait that is known (the gate that holds it) comes before the session's name
+            if wait and wait.who == "queue":  # a wait that is known (the barrier that holds it) comes before the session's name
                 return "queue", wait.what, wait.since
             if works.turn or not (wait or works.sub_waiting):
                 return "queue", f"session {session}", ""
@@ -204,7 +218,7 @@ class CycleRules:
         if word == "idle" and (owed := self._cycle._owed(facts)):
             return (
                 "handler",
-                ", ".join(f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed),
+                ", ".join(x.words for x in owed),
                 "",
             )
         return "", "", ""
