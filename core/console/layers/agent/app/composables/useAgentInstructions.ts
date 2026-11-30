@@ -2,7 +2,7 @@
 // edit begins, the draft is written under that fingerprint, and a file that moved meanwhile is a conflict (409) that keeps the draft: the
 // Director sees the gap, then restarts from the new fingerprint; nothing is ever written over a file they have not seen. The leave guard
 // (`cancel` asks when the draft changed) is the page's too, through `dirty`. The commit is read from the file itself (`commit`: written, committing, committed, failed), every 2 s while it goes, and a retry is the same write again.
-import { lineDiff, type Instructions } from "../utils/agentInstructions";
+import { agentDiffLines, type Instructions } from "../utils/agentInstructions";
 
 /** `shown`: whether the tab is the page's (nothing is read otherwise). */
 export function useAgentInstructions(id: Ref<string>, refresh: () => Promise<unknown>, shown: () => boolean = () => true) {
@@ -25,7 +25,7 @@ export function useAgentInstructions(id: Ref<string>, refresh: () => Promise<unk
   usePolling(read.refresh, { key: () => `agent-instructions-${id.value}:commit`, ms: 2000, during: () => shown() && commit.value?.state === "committing", outside: true });
   const subject = () => `agent(${id.value}) : instructions`;
   const asking = ref(false);   // « Abandonner les modifications ? » is asked
-  const gap = computed(() => (conflict.value ? lineDiff(text.original.value, conflict.value.text) : []));
+  const gap = computed(() => (conflict.value ? agentDiffLines(text.original.value, conflict.value.text) : []));
 
   async function guarded<T>(fn: () => Promise<T>): Promise<T | undefined> {
     busy.value = true; failure.value = "";
