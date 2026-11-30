@@ -252,3 +252,8 @@ def test_the_brief_of_the_default_work_type_says_the_links_type_and_where_a_refe
     assert "- `pr` La PR (un lien)\n  La PR de livraison. Une autre référence (Notion, Claude…) se dépose sous `link`." in text
     link = next(a for a in work.artifacts if a.id == "link")
     assert not link.optional  # an optional type hides while empty: this one says its description
+
+
+def test_the_sizes_board_declares_the_figures_it_tracks():
+    usual = grammar.parse(TAILLES.read_text()).targets.usual
+    assert [(u.name, u.side, u.low, u.high) for u in usual] == [("coverage", "low", 80.0, None), ("debts", "high", None, None)]

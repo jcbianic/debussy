@@ -175,6 +175,11 @@ whose grammar is this module's:
     lead = { m = "2d" }                 # optional: the longest from a card's birth to its success, by type id (1m to 90d)
     stay = { landing = "15m" }          # optional: the longest a card stays in a state once taken in hand, by state id, never an end state
                                         # (1m to 7d); the wait for the Director and the card's pause do not count
+    [targets.usual]                     # optional: the figures the board tracks, one per name: cost, lead, stay, lines, concentration, hotspots,
+                                        # coverage, tests, complexity, debts, structure; no message to the steward, the board's page lists them
+    coverage = { side = "low", low = 80 }   # side, required: "high", "low" or "both", the side that worries; low, high: optional targets set by
+                                        # hand, on that side only, low < high, in the figure's unit: coverage of the patch in %, 80 and not 0.8
+    debts = { side = "high" }           # cost, lead and stay are tracked here but take no target: theirs stays in cost, lead and stay above
 
     [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0041)
     id = "architecture"                 # a word, unique among the routines
@@ -299,13 +304,14 @@ from debussy.board.model import (
     TEST_STEPS_MAX,
     TRIES_MAX,
 )
-from debussy.card import WORD
+from debussy.card import TRACKABLE, WORD
 from debussy.cycle import (
     AWAITS,
     DIRECTOR_ONLY,
     FAILED,
     OUTCOMES,
     SESSION_ONLY,
+    SIDES,
     WATCH_POOL,
     WATCH_TRIES,
     Activity,
@@ -326,6 +332,7 @@ from debussy.cycle import (
     State,
     Targets,
     Tested,
+    Usual,
     Watch,
 )
 from debussy.kernel.errors import DomainError, invalid
@@ -1139,7 +1146,7 @@ class _Reader:
         """The board's targets (ADR 0078): a cost and a lead by type, a stay by state, each one indicative. A type or a state the board
         does not declare is refused, and so is a stay at an end state, where a card is done."""
         t = self.table(value, "targets")
-        self.keys(t, "targets", {"cost", "lead", "stay"})
+        self.keys(t, "targets", {"cost", "lead", "stay", "usual"})
         types = {x.id for x in cards.types}
         states = {x.id: x for x in cards.states}
 
@@ -1160,7 +1167,46 @@ class _Reader:
             tuple(cost.items()),
             tuple(lead.items()),
             tuple((id, self.minutes(v, f"targets.stay.{id}", '"15m"') * 60) for id, v in stay.items()),
+            self.usual(t.get("usual", {})),
         )
+
+    def usual(self, value: Any) -> tuple[Usual, ...]:
+        """The figures the board tracks (ADR 0078, card 260): one table per name of the vocabulary (`TRACKABLE`), each with its side
+        (required) and at most two targets on that side, `low` < `high`, in the figure's unit. Returned in the vocabulary's order."""
+        found = self.table(value, "targets.usual")
+        for name in found:
+            if name not in TRACKABLE:
+                raise self.bad(f"targets.usual.{name}", f"{name!r} n'est pas une métrique suivie (connues : {', '.join(TRACKABLE)})")
+        out = []
+        for name in sorted(found, key=TRACKABLE.index):
+            at = f"targets.usual.{name}"
+            if not isinstance(found[name], dict):
+                raise self.bad(at, f'une table est attendue : {name} = {{ side = "low" }}')
+            e = found[name]
+            self.keys(e, at, {"side", "low", "high"})
+            side = e.get("side")
+            if side not in SIDES:
+                raise self.bad(f"{at}.side", f"le côté surveillé, requis : {' ou '.join(f'"{s}"' for s in SIDES)}, pas {side!r}")
+            targets = {k: self.number(e[k], f"{at}.{k}") for k in ("low", "high") if k in e}
+            for k in targets:
+                if name in ("cost", "lead", "stay"):
+                    raise self.bad(
+                        f"{at}.{k}", f"le coût, le délai et le séjour se suivent sans cible ici : elle se fixe dans `targets.{name}`"
+                    )
+                if side not in (k, "both"):
+                    raise self.bad(
+                        f"{at}.{k}", f'une cible `{k}` se lit du côté {k} : le côté surveillé est "{side}", écris side = "{k}" ou "both"'
+                    )
+            if len(targets) == 2 and targets["low"] >= targets["high"]:
+                raise self.bad(at, f"`low` doit être inférieur à `high`, pas {targets['low']} et {targets['high']}")
+            out.append(Usual(name, side, targets.get("low"), targets.get("high")))
+        return tuple(out)
+
+    def number(self, value: Any, at: str) -> float:
+        """A target set by hand: a finite number, in the unit of its figure."""
+        if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+            raise self.bad(at, f"un nombre fini, dans l'unité du chiffre (80 pour 80 %), pas {value!r}")
+        return float(value)
 
     def cost(self, value: Any, at: str) -> float:
         """A target cost: a number of dollars above 0."""

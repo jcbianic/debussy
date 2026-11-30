@@ -2,6 +2,8 @@
 told when the board has no steward) and the pass that delivers it (a message, a `told` line of the board's journal signed `engine`, nothing
 for a card put aside, nothing read on a board without targets). Through the interface, on an in-memory ledger."""
 
+import pytest
+
 from debussy.card import Change, NewCard
 from debussy.card import model as d
 from debussy.cycle import Gap
@@ -170,8 +172,9 @@ def test_a_card_that_enters_another_state_rearms_its_stay(world):
     assert [m.split("l'état `")[1].split("`")[0] for m in said(world)] == ["build", "review"]
 
 
-def test_a_board_without_targets_reads_nothing_more(world):
-    world.define("cibles", BOARD)
+@pytest.mark.parametrize("declared", ["", '\n[targets.usual]\ncoverage = { side = "low", low = 80 }\ncost = { side = "high" }\n'])
+def test_a_board_without_targets_reads_nothing_more(world, declared):
+    world.define("cibles", BOARD + declared)  # tracked figures alone ask nothing of the pass (ADR 0078, D5)
     n = born(world)
     world.cards.sweep()
     assert said(world) == [] and world.cards.get(str(n)).activity.missed == []
@@ -188,3 +191,12 @@ def test_the_activity_says_which_figures_the_pass_judged_over(world):
     assert world.cards.get(str(n)).activity.missed == ["cost", "stay"]
     world.cards.set(str(n), Change.to_state("done"))
     assert world.cards.get(str(n)).activity.missed == ["cost"]  # its stay was of a state it left; its cost still holds
+
+
+def test_usual_beside_a_cost_tells_what_the_cost_alone_tells(world):
+    world.define("cibles", BOARD + "\n[targets]\ncost = { work = 2.0 }\n")
+    n = born(world)
+    world.cards.sweep()
+    alone = said(world)
+    world.define("cibles", BOARD + '\n[targets]\ncost = { work = 2.0 }\n[targets.usual]\ncoverage = { side = "low", low = 80 }\n')
+    assert world.cards.get(str(n)).activity.missed == ["cost"] and said(world) == alone and len(alone) == 1

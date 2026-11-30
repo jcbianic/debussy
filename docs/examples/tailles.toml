@@ -62,6 +62,10 @@ cost = { s = 2, m = 8, l = 20 }  # en dollars, par taille
 lead = { s = "2h", m = "2d", l = "10d" }  # de la naissance à la livraison, par taille
 stay = { landing = "15m" }  # une fois prise en charge, par état : l'attente du Directeur et la pause ne comptent pas
 
+[targets.usual]  # les métriques que le board suit : aucun message, la page du board les liste
+coverage = { side = "low", low = 80 }  # couverture du patch, côté bas ; la cible est en % : 80, pas 0.8
+debts = { side = "high" }  # dettes déclarées, côté haut, sans cible
+
 [[columns]]
 id = "frame"
 label = "Cadrage"

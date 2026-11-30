@@ -48,7 +48,7 @@ class CycleRules:
         """`cycle`: the cycle judged; `activity`: how its board weighs a card's activity (`[activity]`, the board's, not the cycle's;
         None: the default weighing); `watch`: its board's watch (ADR 0046; None: none); `targets`: its board's (ADR 0078; None: none)."""
         self._cycle, self._activity, self._watch = cycle, activity or d.Activity(), watch
-        self._targets = targets or d.Targets()
+        self._targets = targets if targets is not None else d.Targets()  # not `or`: `usual` alone is a falsy `Targets` to keep
         self._courses: dict[str, list[StageShape]] = {}  # the shape of each type's course, drawn once
 
     @property
