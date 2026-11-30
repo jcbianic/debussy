@@ -12,7 +12,7 @@ const type = (repository: string, value: string | number) => { paths.value = { .
 </script>
 
 <template>
-  <div v-if="clones.length" class="form-stack" data-test="board-clones">
+  <div v-if="clones.length" class="form-stack board-clones" data-test="board-clones">
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-clone-error">{{ failure }}</BaseNotice>
     <div v-for="c in clones" :key="c.repository" class="form-stack" data-test="board-clone-block" :data-repository="c.repository">
       <p><b>{{ props.clones.length > 1 ? t("board.repository.cloneOf", { repository: c.repository }) : t("board.repository.clone") }}</b> <code v-if="c.path" class="mono" data-test="board-clone-path-shown">{{ c.path }}</code></p>

@@ -6812,7 +6812,10 @@ test("« + Demande » to a board's steward makes a new thread, marked in the lis
 const noSideways = (label) => page.waitForFunction(() => {
   const doc = document.documentElement;
   const wide = [...document.querySelectorAll("[data-grammar]")].filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.getAttribute("data-test"));
-  window.__wide = { doc: doc.scrollWidth - doc.clientWidth, sections: wide };
+  const past = [...document.querySelectorAll("body *")].filter((x) => x.getBoundingClientRect().right > doc.clientWidth + 0.5 && x.getBoundingClientRect().width > 0)
+    .map((x) => `${x.tagName.toLowerCase()}${x.getAttribute("data-test") ? `[${x.getAttribute("data-test")}]` : ""}.${String(x.className).slice(0, 40)} ${Math.round(x.getBoundingClientRect().right)}`).slice(0, 8);
+  const bar = [...document.querySelectorAll(".topbar, .topbar > *, .topbar__tools > *")].map((x) => `${x.className || x.tagName} ${Math.round(x.getBoundingClientRect().left)}-${Math.round(x.getBoundingClientRect().right)}`);
+  window.__wide = { doc: doc.scrollWidth - doc.clientWidth, sections: wide, past, bar };
   return doc.scrollWidth <= doc.clientWidth && wide.length === 0;
 }, null, { timeout: 5000 }).catch(async () => assert.fail(`${label} scrolls sideways: ${JSON.stringify(await page.evaluate(() => window.__wide))}`));
 const RICHE = (watcher) => [
