@@ -140,6 +140,13 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
   }
 }
 
+/** An alert of a family, with the family and the status it makes: what the banner lists, each leading to its section. */
+export type BoardFamilyAlert = BoardAlert & { family: BoardFamilyId; status: BoardFamilyStatus };
+
+/** Every family's alerts, in the order of the families. */
+export const boardAlerts = (families: readonly Pick<BoardFamily, "id" | "status" | "alerts">[]): BoardFamilyAlert[] =>
+  families.flatMap((f) => f.alerts.map((a) => ({ family: f.id, status: f.status, ...a })));
+
 /** The tally the banner says: the families of the file (not the two read across), how many are set (a family to look at is set too) and how many are by default. */
 export function boardTally(families: readonly Pick<BoardFamily, "id" | "status">[]): { families: number; set: number; default: number } {
   const file = families.filter((f) => FILE_FAMILIES.has(f.id));

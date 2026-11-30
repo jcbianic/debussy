@@ -42,11 +42,12 @@ test("a migration and the former forms are listed, each with what replaces it", 
   assert.match(former, /types\[1\]\.old/);
 });
 
-test("an active definition that no longer reads is not said to read; the board's own notice says why", async () => {
-  const { find } = await mount(SettingsHealth, props({ health: health({ tone: "bad", problem: "decisions : se déclare dans un type de carte" }) }));
+test("an active definition that no longer reads says why in the banner itself, once, and does not send to a notice above or below", async () => {
+  const { find, findAll } = await mount(SettingsHealth, props({ health: health({ tone: "bad", problem: "decisions : se déclare dans un type de carte" }) }));
   const text = find("[data-test=board-health]")!.textContent!;
-  assert.match(text, /ne se lit plus/);
-  assert.doesNotMatch(text, /decisions/);
+  assert.match(text, /ne se lit plus \(decisions : se déclare dans un type de carte\)/);
+  assert.doesNotMatch(text, /plus haut|plus bas/);
+  assert.equal(findAll("[data-test=board-health-status]").length, 1);
 });
 
 test("an unreadable definition says there is no link into the file, and why", async () => {
@@ -66,9 +67,9 @@ test("a definition that reads and checks has no such line", async () => {
   assert.equal(find("[data-test=board-health-nolink]"), null);
 });
 
-test("the banner counts the families set and those by default", async () => {
-  const { find } = await mount(SettingsHealth, props({ tally: { set: 4, default: 9 } }));
-  assert.match(find("[data-test=board-health-tally]")!.textContent!, /4 réglées, 9 par défaut/);
+test("the banner counts the families of the file, those set and those by default", async () => {
+  const { find } = await mount(SettingsHealth, props({ tally: { families: 13, set: 4, default: 9 } }));
+  assert.match(find("[data-test=board-health-tally]")!.textContent!, /13 familles · 4 réglées · 9 par défaut/);
 });
 
 test("a former form leads to the section of its family", async () => {
@@ -80,6 +81,23 @@ test("a former form leads to the section of its family", async () => {
 });
 
 test("the date and the count are two words apart, not one run together", async () => {
-  const { find } = await mount(SettingsHealth, props({ tally: { set: 14, default: 0 } }));
-  assert.match(find("[data-test=board-health-status]")!.textContent!, /\d\d\/\d\d \d\d:\d\d\s+14 réglées/);
+  const { find } = await mount(SettingsHealth, props({ tally: { families: 13, set: 13, default: 0 } }));
+  assert.match(find("[data-test=board-health-status]")!.textContent!, /\d\d\/\d\d \d\d:\d\d\s+13 familles/);
+});
+
+const alerts = [{ family: "repositories" as const, status: "warn" as const, kind: "clone" as const, place: "docs" }, { family: "routines" as const, status: "warn" as const, kind: "routine" as const, place: "routines" }];
+
+test("each alert of a family is a button of the banner that says it and leads to its section", async () => {
+  const { find, findAll, emitted } = await mount(SettingsHealth, props({ health: health({ tone: "warn" }), alerts }));
+  const buttons = findAll("[data-test=board-health-alert]");
+  assert.deepEqual(buttons.map((b) => b.textContent!.trim()), ["Dépôt docs : aucun clone sur cette machine", "Une routine est retenue"]);
+  assert.equal(buttons[0]!.getAttribute("data-status"), "warn");
+  (buttons[1] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.goto, [["routines"]]);
+  assert.ok(find("[data-test=board-health-alerts]"));
+});
+
+test("a banner with no alert has no list of them", async () => {
+  const { find } = await mount(SettingsHealth, props());
+  assert.equal(find("[data-test=board-health-alerts]"), null);
 });

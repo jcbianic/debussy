@@ -1,15 +1,15 @@
 <script setup lang="ts">
 // The banner above both modes: how the board's file stands (reads, edited by hand, invalid, missing), since when its active definition holds, what is to be written anew (the
 // migration, the former forms), and, while a draft waits, that the view shows the active definition, not it (the way to save it, or to go back to the file). Presenter.
-import type { BoardHealth } from "../../utils/boardSettings";
+import type { BoardFamilyAlert, BoardHealth } from "../../utils/boardSettings";
 
-const props = defineProps<{ health: BoardHealth; updated: string; busy: boolean; tally?: { set: number; default: number } }>();
+const props = defineProps<{ health: BoardHealth; updated: string; busy: boolean; tally?: { families: number; set: number; default: number }; alerts?: BoardFamilyAlert[] }>();
 defineEmits<{ save: []; reset: []; goto: [family: string] }>();
 const { t } = useI18n();
 const { shortTime } = useFormat();
 const statusText = computed(() => {
   const { status, problem } = props.health;
-  if (status === "same") return problem ? t("board.settings.health.sameProblem") : t("board.settings.health.same");
+  if (status === "same") return problem ? t("board.unreadable", { problem }) : t("board.settings.health.same");
   if (status === "changed") return t("board.settings.health.changed");
   if (status === "invalid") return t("board.settings.health.invalid");
   return t("board.settings.health.missing");
@@ -23,10 +23,17 @@ const statusText = computed(() => {
       <p class="board-health__status" data-test="board-health-status" :role="health.tone === 'bad' ? 'alert' : undefined">
         {{ statusText }}<template v-if="health.problem && health.status === 'invalid'"> — {{ health.problem }}</template>{{ " " }}
         <span class="board-health__since num">{{ t("board.settings.health.since", { when: shortTime(updated) }) }}</span>{{ " " }}
-        <span v-if="tally" class="board-health__since num" data-test="board-health-tally">{{ t("board.settings.health.tally", { set: tally.set, default: tally.default }) }}</span>
+        <span v-if="tally" class="board-health__since num" data-test="board-health-tally">{{ t("board.settings.health.tally", { families: tally.families, set: tally.set, default: tally.default }) }}</span>
       </p>
       <p v-if="health.problem && health.status !== 'invalid' && health.tone === 'bad'" class="board-health__nolink" data-test="board-health-nolink">{{ t("board.settings.health.nolinkUnreadable") }}</p>
       <p v-else-if="health.refused" class="board-health__nolink" data-test="board-health-nolink">{{ t("board.settings.health.nolinkRefused", { reason: health.refused }) }}</p>
+      <ul v-if="alerts?.length" class="board-health__alerts" data-test="board-health-alerts">
+        <li v-for="(a, i) in alerts" :key="i">
+          <button type="button" class="board-alert" :data-status="a.status" data-test="board-health-alert" :title="t('board.settings.health.goto')" @click="$emit('goto', a.family)">
+            <UIcon :name="a.status === 'bad' ? 'i-lucide-circle-alert' : 'i-lucide-triangle-alert'" class="icon-s" aria-hidden="true" /><span>{{ t(`board.settings.alert.${a.kind}`, { place: a.place }) }}</span>
+          </button>
+        </li>
+      </ul>
       <div v-if="health.draft" class="board-health__draft" data-test="board-health-draft">
         <span>{{ t("board.settings.health.draft") }}</span>
         <UButton size="xs" :label="t('board.definition.save')" icon="i-lucide-save" :loading="busy" data-test="board-health-save" @click="$emit('save')" />

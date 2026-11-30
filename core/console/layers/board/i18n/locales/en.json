@@ -955,7 +955,6 @@
       },
       "health": {
         "same": "The file reads: the active definition is its own.",
-        "sameProblem": "The active definition no longer reads: to repair (the board says why, above).",
         "changed": "The file was edited by hand: the engine's next pass adopts it.",
         "invalid": "The file does not read: the board stays on its last valid definition.",
         "missing": "The file is missing: the board keeps its last definition.",
@@ -964,7 +963,7 @@
         "migration": "The file still says [board] repository: write it as [[repositories]].",
         "formerNow": "former form, to write: {now}",
         "formerRemove": "former form, to remove",
-        "tally": "{set} set, {default} by default",
+        "tally": "{families} families · {set} set · {default} by default",
         "nolinkUnreadable": "No link into the file: its definition does not read.",
         "nolinkRefused": "The active definition's check is refused ({reason}): no link into the file, the values are the view's.",
         "goto": "Go to the section"
@@ -1165,6 +1164,12 @@
         "held": "{n} held back | {n} held back",
         "preset": "active: {name}",
         "heavy": "{n} heavy | {n} heavy"
+      },
+      "alert": {
+        "clone": "Repository {place}: no clone on this machine",
+        "routine": "A routine is held back",
+        "migration": "The file still says [board] repository",
+        "former": "Former form: {place}"
       }
     }
   }

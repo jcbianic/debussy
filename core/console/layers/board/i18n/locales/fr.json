@@ -955,7 +955,6 @@
       },
       "health": {
         "same": "Le fichier se lit : la définition active est la sienne.",
-        "sameProblem": "La définition active ne se lit plus : à réparer (le board dit pourquoi, plus haut).",
         "changed": "Le fichier a été modifié à la main : la prochaine passe du moteur l'adopte.",
         "invalid": "Le fichier ne se lit pas : le board reste sur sa dernière définition valide.",
         "missing": "Le fichier est absent : le board garde sa dernière définition.",
@@ -964,7 +963,7 @@
         "migration": "Le fichier dit encore [board] repository : à écrire en [[repositories]].",
         "formerNow": "forme ancienne, à écrire : {now}",
         "formerRemove": "forme ancienne, à retirer",
-        "tally": "{set} réglées, {default} par défaut",
+        "tally": "{families} familles · {set} réglées · {default} par défaut",
         "nolinkUnreadable": "Aucun lien vers le fichier : sa définition ne se lit pas.",
         "nolinkRefused": "Le contrôle de la définition active est refusé ({reason}) : aucun lien vers le fichier, les valeurs sont celles de la vue.",
         "goto": "Aller à la section"
@@ -1165,6 +1164,12 @@
         "held": "{n} retenue | {n} retenues",
         "preset": "actif : {name}",
         "heavy": "{n} lourde | {n} lourdes"
+      },
+      "alert": {
+        "clone": "Dépôt {place} : aucun clone sur cette machine",
+        "routine": "Une routine est retenue",
+        "migration": "Le fichier dit encore [board] repository",
+        "former": "Forme ancienne : {place}"
       }
     }
   }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardFile } from "./boards.ts";
-import { boardFamilyOf, boardHealth, boardLine, boardSettings, boardTally } from "./boardSettings.ts";
+import { boardFamilyOf, boardHealth, boardLine, boardAlerts, boardSettings, boardTally } from "./boardSettings.ts";
 
 const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "" });
 const board = (more = {}) => ({ problem: "", migration: "", former: [], ...more });
@@ -193,4 +193,11 @@ test("the types' facts count their artifacts, their decisions and their journal 
 test("the tally counts the families of the file alone: those set, those by default, those to look at", () => {
   const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { issues: [{}] }), { "states[0]": 4, "targets": 8, "repositories[0]": 9 }, [{ posts: ["handler"] }] as never, []);
   assert.deepEqual(boardTally(list), { families: 13, set: 4, default: 9 });   // board, repositories (warn: it is set), states, targets; the groups and the posts are not the file's
+});
+
+test("the alerts of every family are listed in the order of the families, each with its family and its status", () => {
+  const former = [{ place: "types[0].legacy", now: "handler" }];
+  const list = boardSettings(detail({ clones: [{ repository: "docs", path: "/x", present: false, designated: false }] }, { former }), { "types[0]": 3, "repositories[0]": 9 }, [], []);
+  assert.deepEqual(boardAlerts(list), [{ family: "repositories", status: "warn", kind: "clone", place: "docs" }, { family: "types", status: "warn", kind: "former", place: "types[0].legacy" }]);
+  assert.deepEqual(boardAlerts(boardSettings(detail(), {}, [], [])), []);
 });
