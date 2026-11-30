@@ -6,7 +6,8 @@
 // A questionnaire ask draws its steps in its bubble; « Autre… » there aims the field at the question (`other`) and the field's send writes that
 // question's draft, nothing leaves. Presenter: it reads and writes nothing; the page holds the drafts, the reads and the acts (`tell`, `reply`, `answer`).
 import type { CardTalkAsk as Ask } from "../../utils/cardTalk";
-import type { CardAnswerDraft, CardAnswerDrafts, CardAnswers, CardDetail, CardQuestion, CardReply } from "../../utils/cards";
+import type { CardAnswerDraft, CardAnswerDrafts } from "../../utils/cardDrafts";
+import type { CardAnswers, CardDetail, CardQuestion, CardReply } from "../../utils/cards";
 
 const { t } = useI18n();
 const { narrow } = useNav();

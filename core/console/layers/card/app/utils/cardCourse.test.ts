@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_TALK_TAB, CARD_JOURNAL_TAB } from "./cards.ts";
+import { CARD_TALK_TAB } from "./cards.ts";
 import { cardCourseRows, cardCourseStep, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext } from "./cardCourse.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, AWAITED, WAITING, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step, COURSE_TAKEN as taken } from "../../test/fixtures.ts";
 import type { CardCourseRow } from "./cardCourse.ts";

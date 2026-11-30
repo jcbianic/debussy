@@ -5,7 +5,8 @@
 // the free text of « Autre… »); the drafts and the contexts are the page's (`v-model:drafts`, those of this deposit, `v-model:contexts`). A line the Director may not answer says who does. Presenter: the asks and
 // the target are `cardTalkAsks` and `cardTalkTarget`'s.
 import type { CardTalkAsk as Ask } from "../../utils/cardTalk";
-import type { CardAnswerDraft, CardQuestion } from "../../utils/cards";
+import type { CardAnswerDraft } from "../../utils/cardDrafts";
+import type { CardQuestion } from "../../utils/cards";
 
 const { t } = useI18n();
 const { lasting } = useFormat();
