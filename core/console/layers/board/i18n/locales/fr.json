@@ -510,8 +510,6 @@
       "briefHelp": "son chemin parmi les états du board, quand le choisir ; le Steward du board l'écrit dans son fichier"
     },
     "repository": {
-      "cloneOf": "Clone {repository}",
-      "clone": "Clone",
       "designate": "Désigner un chemin",
       "designateHelp": "absolu ; vide : dans le runtime de l'instance",
       "pathPlaceholder": "/chemin/du/clone",
@@ -1031,7 +1029,6 @@
         "label": "{family} : {figure}, {status}"
       },
       "source": {
-        "file": "fichier",
         "machine": "cette machine",
         "instance": "instance"
       },
@@ -1105,14 +1102,7 @@
         "presetLabel": "Libellé"
       },
       "repositories": {
-        "id": "Identifiant",
-        "repository": "Dépôt",
         "role": "Rôle",
-        "default": "Dépôt par défaut",
-        "roleDefault": "aucun rôle",
-        "idDefault": "l'identifiant du dépôt",
-        "repositoryDefault": "le Product de l'instance",
-        "defaultDefault": "le premier dépôt",
         "label": "Les dépôts du board",
         "col": "Dépôt",
         "cloneCol": "Clone sur cette machine",
@@ -1201,8 +1191,7 @@
         "optional": "facultatif",
         "interactive": "interactif",
         "interactiveOptional": "interactif : au choix",
-        "on": "à {states}",
-        "none": "aucun"
+        "on": "à {states}"
       },
       "targets": {
         "label": "Les cibles du board",

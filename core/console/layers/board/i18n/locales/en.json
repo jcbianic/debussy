@@ -510,8 +510,6 @@
       "briefHelp": "its path among the board's states, when to choose it; the board's Steward writes it in its file"
     },
     "repository": {
-      "cloneOf": "Clone {repository}",
-      "clone": "Clone",
       "designate": "Designate a path",
       "designateHelp": "absolute; empty: in the instance's runtime",
       "pathPlaceholder": "/path/to/the/clone",
@@ -1031,7 +1029,6 @@
         "label": "{family}: {figure}, {status}"
       },
       "source": {
-        "file": "file",
         "machine": "this machine",
         "instance": "instance"
       },
@@ -1105,14 +1102,7 @@
         "presetLabel": "Label"
       },
       "repositories": {
-        "id": "Id",
-        "repository": "Repository",
         "role": "Role",
-        "default": "Default repository",
-        "roleDefault": "no role",
-        "idDefault": "the repository's id",
-        "repositoryDefault": "the instance's Product",
-        "defaultDefault": "the first repository",
         "label": "The board's repositories",
         "col": "Repository",
         "cloneCol": "Clone on this machine",
@@ -1201,8 +1191,7 @@
         "optional": "optional",
         "interactive": "interactive",
         "interactiveOptional": "interactive: optional",
-        "on": "at {states}",
-        "none": "none"
+        "on": "at {states}"
       },
       "targets": {
         "label": "The board's targets",
