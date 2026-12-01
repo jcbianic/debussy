@@ -139,13 +139,10 @@ from debussy.card.views import (
     AwaitingBoard,
     AwaitingCard,
     AwaitingCards,
+    BoardDelivered,
     BoardLine,
     BoardLines,
-    BoardDelivered,
     BoardStats,
-    DeliveredCard,
-    DeliveredParent,
-    DeliveredTheme,
     BoardStays,
     Born,
     Branch,
@@ -176,6 +173,9 @@ from debussy.card.views import (
     CostPhase,
     Decide,
     Decided,
+    DeliveredCard,
+    DeliveredParent,
+    DeliveredTheme,
     Deposited,
     DepositedFile,
     FoundCard,
@@ -2916,10 +2916,6 @@ class Cards:
             name = self._board_names([board])[board]
         won = dv.delivered(every, outcome)
         shown = [c for c in won if matching is None or c.id in matching]
-        words = self._words(shown, {board: cycles})
-
-        def label(c: CardEntry) -> str:
-            return words.get((c.board, c.type), Words()).states.get(c.state, c.state)
 
         types = {t.id: t.label for t in cycles.cards.types}
         known = {c.id: c for c in every}
@@ -2936,7 +2932,7 @@ class Cards:
                     type=c.type,
                     type_label=types.get(c.type, c.type),
                     state=c.state,
-                    state_label=label(c),
+                    state_label=self._state_label(cycles, c),
                     delivered_at=c.state_at,
                     archived=c.archived_at is not None,
                     parent=c.parent,
