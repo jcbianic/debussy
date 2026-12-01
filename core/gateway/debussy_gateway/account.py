@@ -20,12 +20,14 @@ POST /account/check        {account, ok, why, at}: the account tried by the smal
 PUT  /account/expected {email}
                            the account, the instance now expecting the account of that email ("" none); 422 for one that is not
                            an email
-GET  /account/quota        {reading: {seen_at, windows: [{kind, used, resets_at, status, reset}], source: run|probe, session_name} |
-                           null, fresh, probed_at, problem, expected}: the ledger and a small file, cheap: the console may read it on
+GET  /account/quota?harness=claude|vibe
+                           {reading: {seen_at, windows: [{kind, used, resets_at, status, reset, level, beyond}],
+                           source: run|probe|provider, session_name, blank} | null, fresh, probed_at, problem, expected, pacing}
+                           (Mistral Vibe: one `month` window, `pacing` null; `blank` billed|denied when it has none; 422 HARNESS): the ledger and a small file, cheap: the console may read it on
                            a tick (Claude Code is asked who is logged in at most once per 30 min, and only when an account is
                            expected)
-POST /account/quota/probe {force}
-                           a person looks: a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds) at most
+POST /account/quota/probe?harness= {force}
+                           a person looks (Mistral Vibe: a GET to Mistral, no run, nothing spent): a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds) at most
                            once per 30 min; `force`: now
 PUT  /account/pace {mode, kind}
                            the quota, with the pace now asked of it (`pacing`): mode burn|target, on the window five_hour|seven_day;
@@ -91,12 +93,12 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().account.expect(body.email, caller=who)
 
     @r.get("/quota", response_model=Quota)
-    def quota() -> Quota:
-        return bricks().account.quota()
+    def quota(harness: str = "") -> Quota:
+        return bricks().account.quota(harness)
 
     @r.post("/quota/probe", response_model=Quota)
-    def probe(body: Probe) -> Quota:
-        return bricks().account.probe(body.force)
+    def probe(body: Probe, harness: str = "") -> Quota:
+        return bricks().account.probe(body.force, harness)
 
     @r.put("/pace", response_model=Quota)
     def pace(body: Pace, who: Who) -> Quota:

@@ -17,9 +17,10 @@ debussy account expect --email E | --none
     the account this instance expects Claude Code to be logged in to (kept in the ledger): `show`, `quota` and the console warn
     when it is logged in to another; `--none`: expect none. 2 for an email that is not one, or both or neither option; 3 from a
     session
-debussy account quota [--fresh] [--json]
+debussy account quota [--harness vibe] [--fresh] [--json]
     the quota as Debussy last read it, a run's reading or the probe's, and its age; a stale one (30 min) is read again first by the
     probe, a tiny run of Claude Code, at most once per 30 min; `--fresh`: the probe reads it now
+    (Mistral Vibe: a GET to Mistral, no run, free)
 debussy account pace [--mode burn|target] [--kind five_hour|seven_day]
     the pace asked of the quota (kept in the ledger): without option, the setting; with one, it is set (the window stays when --kind is
     missing). 2 for a value out of the list, 3 from a session
@@ -129,12 +130,15 @@ def expect(
 @app.command()
 @guarded
 def quota(
-    fresh: Annotated[bool, typer.Option("--fresh", help="Have the probe read it now (it spends a little of the quota).")] = False,
+    fresh: Annotated[
+        bool, typer.Option("--fresh", help="Read it now (Claude Code: its probe spends a little of the quota; Mistral Vibe: free, a GET to Mistral).")
+    ] = False,
+    harness: Harness = "",
     as_json: Json = False,
 ) -> None:
     """The account's quota: each window's share used, the share an even pace would have used by now (its target) and whether it is
     above or below it, when it resets, and how old the reading is."""
-    output(wiring.debussy().account.probe(force=fresh), as_json, quota_said)
+    output(wiring.debussy().account.probe(force=fresh, harness=harness), as_json, quota_said)
 
 
 @app.command()
@@ -174,23 +178,27 @@ def history_said(h: QuotaHistory) -> str:
     return "\n".join(lines)
 
 
+BLANKS = {"billed": "billed by use: no allowance", "denied": "usage not readable: the key may not see it (see_org_inference_usage)"}
+
+
 def quota_said(q: Quota) -> str:
     r = q.reading
     if r is None:
         lines = ["quota - (never read: no run reported it, and the probe did not)"]
     else:
-        lines = [
+        lines = [BLANKS[r.blank]] if r.blank else []
+        lines += [
             f"{w.kind} {round(w.used * 100)}% {w.level} ({w.status or '-'})"
             + (f" target {round(w.target * 100)}% {w.pace}" if w.target is not None else "")
             + f" resets {w.resets_at or '-'}"
             + (" (reset since)" if w.reset else "")
             for w in r.windows
         ]
-        by = f"the session {r.session_name}" if r.source == "run" else "the probe"
+        by = {"run": f"the session {r.session_name}", "probe": "the probe", "provider": "Mistral"}[r.source]
         lines.append(f"level {q.level}")
         lines.append(f"read {r.seen_at} by {by}" + ("" if q.fresh else " (stale)"))
     lines += [f"probe failed {q.probed_at}: {q.problem}"] if q.problem else []
-    return "\n".join([*lines, pacing_said(q.pacing), *expected_said(q.expected)])
+    return "\n".join([*lines, *([pacing_said(q.pacing)] if q.pacing else []), *expected_said(q.expected)])
 
 
 def pacing_said(p: Pacing) -> str:
