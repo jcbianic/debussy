@@ -166,7 +166,7 @@ test("an open questionnaire is a bubble of the thread, filled there, its drafts 
   assert.ok(find("[data-test=card-ask-12] [data-test=card-question-mobile]"));
   assert.equal(find("[data-test=card-ask-12] [data-test=composer]"), null, "no field of its own in the bubble");
   await click(find("[data-test=card-answer-mobile-keep]"));
-  assert.deepEqual(emitted["update:answerDrafts"]?.at(-1), [{ "12": { mobile: { option: "keep", other: false, note: "" } } }]);
+  assert.deepEqual(emitted["update:answerDrafts"]?.at(-1), [{ "12": { mobile: { option: "keep", other: false, free: "", notes: {} } } }]);
 });
 
 test("« Autre… » aims the field at the question; sending writes the draft (no tell, no reply) and empties the field", async () => {
@@ -176,7 +176,7 @@ test("« Autre… » aims the field at the question; sending writes the draft (n
   assert.match(find("[data-test=card-talk-chip]")!.textContent!, /Garder la colonne \?.*Autre/);
   send(find);
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(emitted["update:answerDrafts"]?.at(-1), [{ "12": { mobile: { option: "", other: true, note: "Ni l'un ni l'autre." } } }]);
+  assert.deepEqual(emitted["update:answerDrafts"]?.at(-1), [{ "12": { mobile: { option: "", other: true, free: "Ni l'un ni l'autre.", notes: {} } } }]);
   assert.equal(emitted.tell, undefined);
   assert.equal(emitted.reply, undefined);
   assert.deepEqual(emitted["update:message"]?.at(-1), [""]);

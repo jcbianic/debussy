@@ -12,7 +12,10 @@ from debussy.kernel.errors import DomainError
 
 INLINE = {"states.sort", "post", "types.decisions.options"}  # sets of keys written in a line, in the text of the table that holds them
 HOST = {"states.sort": "states", "post": "board", "types.decisions.options": "types.decisions"}  # the table whose text names them
-EXEMPT = {"presets.states"}  # its keys are the ids of the board's states, not the grammar's
+EXEMPT = {
+    "presets.states",
+    "targets.usual",
+}  # their keys are the ids of the board's states, the names of the figures it tracks, not the grammar's
 
 
 def docstring() -> list[tuple[str, list[str], str]]:

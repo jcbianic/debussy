@@ -44,7 +44,7 @@ function send(answers: { question: string; option: string; note: string }[], clo
     <section v-else class="card-questions">
       <p class="card-questions__head">{{ current.name }} · {{ shortTime(current.at) }} · {{ current.actor_name }}</p>
       <CardQuestionSteps
-        :key="current.id" :questions="current.questions" :deposit="current" shortcut :busy="busy" :send-label="t('card.questionnaire.send')" :done-label="t('card.questionnaire.done')"
+        :key="current.id" :questions="current.questions" :deposit="current" shortcut column :busy="busy" :send-label="t('card.questionnaire.send')" :done-label="t('card.questionnaire.done')"
         :drafts="drafts()" :contexts="contexts" @update:drafts="keep" @update:contexts="(c) => (contexts = c)" @send="send"
       />
     </section>

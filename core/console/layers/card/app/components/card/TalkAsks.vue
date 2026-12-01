@@ -33,7 +33,7 @@ const keep = (ask: number, d: Record<string, CardAnswerDraft>) => { answerDrafts
 function note() {
   const o = other.value;
   if (!o || !message.value.trim()) return;
-  keep(o.ask, { ...answerDrafts.value[String(o.ask)], [o.question.id]: cardDraftTyped({ option: "", other: true, note: "" }, message.value.trim()) });
+  keep(o.ask, { ...answerDrafts.value[String(o.ask)], [o.question.id]: { ...(answerDrafts.value[String(o.ask)]?.[o.question.id] ?? cardDraftFrom()), other: true, free: message.value.trim() } });
   message.value = "";
   other.value = null;
 }

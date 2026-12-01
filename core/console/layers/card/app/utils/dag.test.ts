@@ -104,7 +104,7 @@ test("the status line says the last event: a send, or the version read, with wha
   assert.equal(cardDagStatus({ ready: [] }, ZONE, FR_TONGUE), "");
 });
 
-const entry = { drafts: { b1: { option: "x", other: false, note: "" }, b2: { option: "y", other: false, note: "" } }, prints: { b1: "p1", b2: "p2" } };
+const entry = { drafts: { b1: { option: "x", other: false, free: "", notes: {} }, b2: { option: "y", other: false, free: "", notes: {} } }, prints: { b1: "p1", b2: "p2" } };
 
 test("a draft is kept while its question is the same and lost when it was rewritten; the others stay", () => {
   const same = { "dag:b": entry };
@@ -148,7 +148,7 @@ test("a box that cannot be answered yet says what it waits for", () => {
 test("a box's bar has a mark per question, by the draft when there is one and by the answer kept else", () => {
   const kept = node("k", "reopened", 1, [], { questions: [q("k1", true), q("k2")] });
   assert.deepEqual(cardDagBar(kept), [true, false]);
-  const draft = { k1: { option: "", other: false, note: "" }, k2: { option: "", other: true, note: " un mot " } };
+  const draft = { k1: { option: "", other: false, free: "", notes: {} }, k2: { option: "", other: true, free: " un mot ", notes: {} } };
   assert.deepEqual(cardDagBar(kept, draft), [false, true]);
   assert.equal(cardDagDrafted(draft), 1);
 });

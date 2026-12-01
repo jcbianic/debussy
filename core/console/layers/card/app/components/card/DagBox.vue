@@ -54,7 +54,7 @@ function comment() {
       <BaseNotice v-if="waits" icon="i-lucide-lock" data-test="card-dag-waits">{{ waits }}</BaseNotice>
       <CardQuestionSteps
         v-if="node.questions.length && node.state !== 'dashed'" :key="node.id" v-model:drafts="drafts" v-model:contexts="contexts" :questions="node.questions" :deposit="deposit" :shortcut="shortcut" :busy="busy"
-        :locked="node.state === 'blocked'" list column compact :send-label="t('card.dag.send')" :done-label="t('card.dag.boxDone')" @send="(a, c, f) => emit('send', a, c, f)"
+        :locked="node.state === 'blocked'" column compact :send-label="t('card.dag.send')" :done-label="t('card.dag.boxDone')" @send="(a, c, f) => emit('send', a, c, f)"
       />
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="card-dag-failure">{{ failure }}</BaseNotice>
     </div>

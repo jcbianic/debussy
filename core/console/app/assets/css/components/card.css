@@ -373,7 +373,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-ask[data-open="true"] .card-decision__chevron { transform: rotate(180deg); }
 .card-decision__on { color: var(--sk-ink2); font-size: 12.5px; line-height: 16px; }
 .card-options { grid-area: opts; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; cursor: default; }
-.card-question > .card-options { flex-wrap: wrap; }   /* a question's options are no decision bar: they wrap rather than run past the screen */
 .card-options--quiet { grid-area: quiet; justify-self: end; padding-left: 12px; border-left: 1px solid var(--sk-line); }
 .card-options--quiet .card-options__btn { min-width: 0; }
 .card-options__btn { min-width: 6rem; justify-content: center; font-weight: 600; }

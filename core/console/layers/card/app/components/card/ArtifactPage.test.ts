@@ -71,10 +71,10 @@ test("a pruned file is named and nothing leads to it", async () => {
 });
 
 test("a questionnaire is read as in the tab, from the drafts it is given, and its answers leave through the page", async () => {
-  const drafts = { 12: { mobile: { option: "keep", other: false, note: "Plus étroite." }, tri: { option: "a", other: false, note: "" } } };
+  const drafts = { 12: { mobile: { option: "keep", other: false, free: "", notes: { "keep": "Plus étroite." } }, tri: { option: "a", other: false, free: "", notes: {} } } };
   const { find, emitted } = await mount(ArtifactPage, of(QUESTIONS, 1, { answerDrafts: drafts }));
   assert.ok(find("[data-test=card-questionnaire]") !== null);
-  assert.equal((find("[data-test=card-answer-note-mobile]") as HTMLTextAreaElement).value, "Plus étroite.");
+  assert.equal((find("[data-test=card-answer-note-mobile-keep]") as HTMLTextAreaElement).value, "Plus étroite.");
   assert.ok(find("[data-test=artifact-other]") === null);
   assert.ok(find("[data-test=artifact-files]") === null);
   (find("[data-test=card-next]") as HTMLButtonElement).click();

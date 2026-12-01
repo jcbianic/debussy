@@ -10,7 +10,7 @@ const store = new Map<string, string>();
 const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } };
 const keeping = (s: unknown) => Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: s });
 
-const ANSWER = { option: "keep", other: false, note: "Trop large." };
+const ANSWER = { option: "keep", other: false, free: "", notes: { "keep": "Trop large." } };
 const BOX = { drafts: { q1: ANSWER }, prints: { q1: "p1" } };
 
 test("a draft survives a remount", async () => {

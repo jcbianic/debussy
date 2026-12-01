@@ -46,7 +46,9 @@ test("in a box, the DAG shrinks to its trail, the box's questions are in the rai
 test("the box sent leaves with the dag's deposit named, and the Director is back at the DAG, which says what was sent", async () => {
   const { find, emitted, set } = await mount(Dag, props({ box: "canal" }));
   await click(find("[data-test=card-answer-canal1-x]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-canal2-x]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-send]"));
   assert.deepEqual(emitted.answer, [[{ answers: [{ artifact: 40, question: "canal1", option: "x", note: "" }, { artifact: 40, question: "canal2", option: "x", note: "" }] }]]);
   const sent = DAG_NODES.map((n) => (n.id === "canal" ? { ...n, state: "done", progress: "sent", questions: n.questions.map((q) => ({ ...q, answer: { option: "x", label: "X", note: "", at: "2026-11-20T09:20:00", actor: "d", actor_name: "d" } })) } : n));

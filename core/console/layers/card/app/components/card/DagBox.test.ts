@@ -21,7 +21,9 @@ test("the head says the box's state, its title and how many of its questions are
 test("the questions are the steps, the send names the box, and one send carries every answer of it", async () => {
   const { find, emitted } = await mount(DagBox, base("canal"));
   await click(find("[data-test=card-answer-canal1-x]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-canal2-y]"));
+  await click(find("[data-test=card-next]"));
   assert.equal(find("[data-test=card-send]")!.textContent, "Envoyer la boîte");
   await click(find("[data-test=card-send]"));
   const [answers, closing] = emitted.send![0]! as [{ question: string; option: string; note: string }[], string];
@@ -30,7 +32,7 @@ test("the questions are the steps, the send names the box, and one send carries 
 });
 
 test("the head counts a draft as « Brouillon a/N »", async () => {
-  const { find } = await mount(DagBox, base("donnees", { drafts: { donnees1: { option: "x", other: false, note: "" }, donnees2: { option: "", other: true, note: "   " } } }));
+  const { find } = await mount(DagBox, base("donnees", { drafts: { donnees1: { option: "x", other: false, free: "", notes: {} }, donnees2: { option: "", other: true, free: "   ", notes: {} } } }));
   assert.match(find("[data-test=card-dag-box-head]")!.textContent!, /Brouillon 1\/3/);
 });
 
@@ -38,9 +40,10 @@ test("a reopened box arrives filled with the answers kept on the questions that 
   const reopened = node("canal", { state: "reopened", questions: [{ ...node("canal").questions[0]!, answer: { option: "y", label: "Y", note: "Déjà dit.", at: "2026-11-20T09:12:00", actor: "director", actor_name: "Directeur" } }, node("canal").questions[1]!] });
   const { find, emitted } = await mount(DagBox, base("canal", { node: reopened }));
   assert.match(find("[data-test=card-dag-box-head]")!.textContent!, /Rouverte.*1\/2 répondues/s);
-  assert.equal((find("[data-test=card-answer-note-canal1]") as HTMLTextAreaElement).value, "Déjà dit.");
+  assert.equal((find("[data-test=card-answer-note-canal1-y]") as HTMLTextAreaElement).value, "Déjà dit.");
   await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-canal2-x]"));
+  await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-send]"));
   const [answers] = emitted.send![0]! as [{ question: string; option: string; note: string }[]];
   assert.deepEqual(answers[0], { question: "canal1", option: "y", note: "Déjà dit." });
@@ -108,7 +111,7 @@ test("a comment is cleared from the field as soon as it goes up: the buffer keep
 });
 
 test("a refusal is told and the draft stays", async () => {
-  const { find } = await mount(DagBox, base("canal", { failure: "Cette boîte a été réécrite.", drafts: { canal1: { option: "x", other: false, note: "" } } }));
+  const { find } = await mount(DagBox, base("canal", { failure: "Cette boîte a été réécrite.", drafts: { canal1: { option: "x", other: false, free: "", notes: {} } } }));
   assert.match(find("[data-test=card-dag-failure]")!.textContent!, /réécrite/);
   assert.match(find("[data-test=card-dag-box-head]")!.textContent!, /Brouillon 1\/2/);
 });

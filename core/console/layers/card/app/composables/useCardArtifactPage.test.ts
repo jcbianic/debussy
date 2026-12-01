@@ -57,8 +57,8 @@ test("a draft made here is the tab's, and a proposal of a prototype is put in wo
   gateway.on("GET /api/cards/1", card);
   const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
   await settle();
-  result.answerDrafts.value = { 12: { mobile: { option: "keep", other: false, note: "" } } };
-  assert.deepEqual(JSON.parse(globalThis.sessionStorage?.getItem("debussy:card:1:drafts") ?? "{}").answers, { 12: { mobile: { option: "keep", other: false, note: "" } } });
+  result.answerDrafts.value = { 12: { mobile: { option: "keep", other: false, free: "", notes: {} } } };
+  assert.deepEqual(JSON.parse(globalThis.sessionStorage?.getItem("debussy:card:1:drafts") ?? "{}").answers, { 12: { mobile: { option: "keep", other: false, free: "", notes: {} } } });
   assert.equal(result.proposal.value, "");
   await unmount();
   globalThis.sessionStorage?.removeItem("debussy:card:1:drafts");

@@ -2,6 +2,7 @@
 // words it says (the count, the line under a box, the follow-up of a send, the status line), the next box that is ready, and the drafts
 // kept by box. Tested by `pnpm test`. The domain says each box's state and level (`NodeView`); nothing here decides one.
 import type { Schemas } from "~/utils/gateway.gen";
+import { cardDraftState } from "./cardDrafts.ts";
 import type { CardAnswerDraft, CardBoxDraft, CardBoxDrafts } from "./cardDrafts";
 import { hour, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
@@ -173,7 +174,7 @@ export function cardDagKeep(kept: CardBoxDraft | undefined, drafts: Record<strin
 }
 
 /** Whether a draft is an answer: an option, or a free text. */
-const drafted = (d: CardAnswerDraft | undefined) => !!d && (d.other ? !!d.note.trim() : !!d.option);
+const drafted = (d: CardAnswerDraft | undefined) => !!d && cardDraftState(d) === "done";
 
 /** One mark per question of a box, answered or not: by the draft when there is one, else by the answer kept on it. */
 export const cardDagBar = (n: Pick<CardDagNode, "questions">, drafts: Readonly<Record<string, CardAnswerDraft>> = {}): boolean[] =>

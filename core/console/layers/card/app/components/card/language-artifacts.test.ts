@@ -66,7 +66,7 @@ test("a version's page, its questionnaire's answers and its steps are said in En
     assert.equal(text(steps.find, "[data-test=card-progress]"), "Question 1 / 2");
     assert.equal(steps.find("[data-test=card-prev]")!.textContent!.trim(), "Previous");
     assert.equal(steps.find("[data-test=card-next]")!.textContent!.trim(), "Next");
-    assert.equal(steps.find("[data-test=card-answer-other-mobile]")!.textContent!.trim(), "Other…");
+    assert.equal(steps.find("label:has([data-test=card-answer-other-mobile])")!.textContent!.trim(), "Other…");
     (steps.find("[data-test=card-next]") as HTMLElement).click();
     await tick();
     (steps.find("[data-test=card-next]") as HTMLElement).click();
@@ -96,4 +96,12 @@ test("the captures say their modes, their sides, what is missing and the queue i
     assert.match(text(find, "[data-test=card-shot-before]"), /This capture is not deposited yet\.$/);
     assert.equal(find("[data-test=card-shot-after] img")!.getAttribute("alt"), "Le board (desktop · light), after");
   });
+});
+
+test("no text of the questionnaire says « handler », in either language", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const lang of ["fr", "en"]) {
+    const steps = JSON.parse(readFileSync(new URL(`../../../i18n/locales/${lang}.json`, import.meta.url), "utf8")).card.steps as Record<string, string>;
+    for (const [key, value] of Object.entries(steps)) assert.doesNotMatch(value, /handler/i, `${lang} card.steps.${key}`);
+  }
 });
