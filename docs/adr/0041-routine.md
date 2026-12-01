@@ -59,3 +59,21 @@ Plusieurs actions (parler au master, déplacer une carte), des conditions d'hora
 déclenchements ratés ; que la routine ouvre sa carte dans un état autre que celui de naissance de son type. Deux passes qui tourneraient
 en même temps (deux processus) pourraient ouvrir chacune une carte : la passe est unique dans la passerelle (ADR 0018 : l'identité et
 l'exclusivité sont déclarées, non prouvées).
+
+## Amendement (2026-12-01, carte 290 « réveiller un agent quand le board est vide »)
+
+**D1 gagne une condition, `empty`.** `[routines.when] empty = true` : la routine n'ouvre sa carte que si le board est vide,
+aucune de ses cartes n'étant ni à un état de fin ni archivée. Le sens est strict : une carte qui attend un verdict, mise de côté,
+d'un type sans handler, ou une sous-carte rend le board non vide. `places` ne le dit pas (D4 : une carte au repos ne prend aucune
+place, un board sans limite en a toujours une). Un booléen ; absent ou `false` : pas de condition.
+
+**D3 : ce qui retient, dans l'ordre** : elle est coupée ; Debussy ou le board est en pause ; sa dernière carte n'est pas finie ;
+l'intervalle ; **le board n'est pas vide** (`held = "nonempty"`, « le board compte n cartes ni finies ni archivées ») ; le quota ;
+les places. Le board est jugé avant le quota, qui se lit hors du registre. Card dit combien de cartes vivent (`RoutineCards.live`),
+Board juge : Card ne sait pas ce qu'est « vide ».
+
+**L'usage qui l'a fait naître.** Une routine d'un type dont le handler est un agent de l'instance. Cet agent choisit une issue d'un
+groupe du board, l'arme, puis clôt sa carte. Le board reprend seul, une issue à la fois : la carte armée occupe le board, et la
+routine se tait jusqu'à ce que cette carte finisse. Le core ne livre que la condition ; l'agent, son brief et ses critères de choix
+sont à l'instance (ADR 0017 A12). Aucun verdict sur ce trajet : le premier contrôle est la première gate du type de la carte armée.
+Le Directeur garde l'interrupteur, les conditions et les filtres du groupe.
