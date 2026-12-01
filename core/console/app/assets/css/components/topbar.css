@@ -12,7 +12,7 @@
 .topbar__kbds { display: flex; gap: 2px; }
 @media (max-width: 900px) { .topbar__kbds { display: none; } }
 @media (max-width: 480px) { .topbar { gap: 8px; padding: 0 12px; } }   /* its seven items would run 11 px past a 390 px screen */
-@media (max-width: 380px) { .topbar { gap: 2px; padding: 0 6px; } .topbar__menu { margin-left: -6px; } .topbar__menu--end { margin: 0 -6px 0 0; } .topbar__tools { gap: 4px; } }   /* the buttons bleed into the padding, no further (at 6 px their 10 px ran past a 375 px screen), and the tools sit closer: with the panel's button the items ran 9 px past it */
+@media (max-width: 380px) { .topbar { gap: 2px; padding: 0 6px; } .topbar__menu { margin-left: -6px; } .topbar__menu--end { margin: 0 -6px 0 0; } .topbar__tools { gap: 4px; } .topbar .topbar__keys, .topbar .host-card, .topbar .quota-card, .topbar .instance-pill { padding-inline: 6px; } }   /* the buttons bleed into the padding, no further (at 6 px their 10 px ran past a 375 px screen), and the tools sit closer: with the panel's button the items ran 9 px past it */   /* and the four pills lose 4 px a side: with the Director's badge, the items ran 17 px past a 375 px screen */
 
 .crumbs { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); min-width: 0; white-space: nowrap; overflow: hidden; }
 .crumbs a { color: inherit; text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
