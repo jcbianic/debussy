@@ -1,0 +1,126 @@
+"""Arming an intake through the Plan brick: a ready intake is born as a card by Card's common creation (`NewCard` for an idea, `Arm` for an
+issue), once; the intake then reads the state of its card, computed and never written; and `arming` says the load of its board, from the
+ledger alone. Through the interface, on an in-memory ledger."""
+
+from __future__ import annotations
+
+import pytest
+
+from debussy.board import GroupIssues
+from debussy.card import Arm, Change, Split, SubCard
+from debussy.git import Issue
+from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.errors import DomainError, Kind
+from debussy.plan import Cut, NewIdea, PlanChange, TakeIssue
+
+BOARD = """
+[board]
+name = "Produit"
+
+[[types]]
+id = "idea"
+label = "Idée"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[states]]
+id = "closed"
+end = "failure"
+"""
+
+TABLEAU = Issue(12, "Le tableau", "https://github.com/acme/produit/issues/12", "Une page qui liste les cartes.")
+
+
+@pytest.fixture
+def w(world):
+    world.define("p", BOARD)
+    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer"))
+    world.on_github["acme/produit"] = [TABLEAU]
+    return world
+
+
+def ready_idea(w, title="Un tri des idées", brief="Pour ne pas les perdre") -> str:
+    key = w.plans.create(NewIdea(title=title, brief=brief), DIRECTOR).key
+    w.plans.set(key, PlanChange.triaged("ready", board="p", type="idea", brief=brief), DIRECTOR)
+    return key
+
+
+def ready_issue(w) -> str:
+    key = w.plans.take(TakeIssue(board="p", group="backlog", number=12), DIRECTOR).key
+    w.plans.set(key, PlanChange.triaged("ready", board="p", type="idea", brief="Une page qui liste les cartes."), DIRECTOR)
+    return key
+
+
+def seen(w, key):
+    return next(t.intake for c in w.plans.read(Cut()).columns for t in c.tiles if t.intake.key == key)
+
+
+def refused(w, key, kind, code):
+    with pytest.raises(DomainError) as e:
+        w.plans.arm(key, DIRECTOR)
+    assert (e.value.kind, e.value.code) == (kind, code)
+
+
+def test_a_ready_idea_is_born_as_a_card_with_its_title_its_brief_and_its_type(w):
+    key = ready_idea(w)
+    card = w.plans.arm(key, DIRECTOR)
+    got = w.cards.get(str(card.id)).card
+    assert (got.title, got.brief, got.board, got.type) == ("Un tri des idées", "Pour ne pas les perdre", "p", "idea")
+    assert seen(w, key).card == card.id
+
+
+def test_a_ready_issue_is_born_by_arm_and_keeps_its_issue(w):
+    key = ready_issue(w)
+    card = w.plans.arm(key, DIRECTOR)
+    assert w.cards.get(str(card.id)).card.issue == "acme/produit#12"
+    assert seen(w, key).card == card.id
+
+
+def test_an_intake_not_ready_is_refused_and_no_card_is_born(w):
+    raw = w.plans.create(NewIdea(title="Brute"), DIRECTOR).key
+    unclear = w.plans.create(NewIdea(title="Floue"), DIRECTOR).key
+    w.plans.set(unclear, PlanChange.triaged("unclear"), DIRECTOR)
+    for key in (raw, unclear):
+        refused(w, key, Kind.REFUSED, "NOT_READY")
+    assert w.cards.list().cards == []
+
+
+def test_an_unknown_intake_is_not_found(w):
+    refused(w, "intake:99", Kind.NOT_FOUND, "NOT_FOUND")
+
+
+def test_a_second_arming_is_refused_and_one_card_is_born(w):
+    key = ready_idea(w)
+    first = w.plans.arm(key, DIRECTOR)
+    refused(w, key, Kind.REFUSED, "ARMED")
+    assert [c.id for c in w.cards.list().cards] == [first.id]
+
+
+def test_two_armings_at_once_make_one_card(w):
+    from concurrent.futures import ThreadPoolExecutor
+
+    key = ready_idea(w)
+
+    def go(_):
+        try:
+            return w.plans.arm(key, DIRECTOR).id
+        except DomainError as e:
+            return e.code
+
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(go, range(8)))
+    assert sorted(map(str, got)).count("ARMED") == 7 and len([g for g in got if isinstance(g, int)]) == 1
+    assert len(w.cards.list().cards) == 1
+
+
+def test_an_issue_armed_twice_is_refused_by_card_once_armed_from_the_board(w):
+    key = ready_issue(w)
+    w.cards.create(Arm(board="p", issue=12))  # armed from the board, behind the plan's back
+    refused(w, key, Kind.REFUSED, "ARMED")
+    assert len(w.cards.list().cards) == 1
