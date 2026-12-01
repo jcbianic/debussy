@@ -5,11 +5,13 @@ import type { BoardFlow } from "../../utils/boards.ts";
 import Workflow from "./Workflow.vue";
 import WorkflowFacts from "./WorkflowFacts.vue";
 
-const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: 3 + rank * 2, anywhere: false, entry: [], types: ["work"], ...more });
+const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: 3 + rank * 2, anywhere: false, entry: [], types: ["work"], steward: "", recruits: [], ...more });
+const need = (kind: "artifact" | "decision" | "demanded" | "children", label: string, more = {}) => ({ kind, label, hand: kind === "decision" ? "director" as const : kind === "children" ? "children" as const : "handler" as const, demandable: [], form: "", forms: [], ...more });
 const flow: BoardFlow = {
-  states: [st("a", 0, { start: true }), st("b", 1, { entry: [{ kind: "artifact" as const, label: "X", hand: "handler" as const, demandable: [] }] }), st("c", 2, { types: [] })],
+  states: [st("a", 0, { start: true }), st("b", 1, { entry: [need("artifact", "X")] }), st("c", 2, { types: [] })],
   edges: [{ source: "a", target: "b", types: ["work"], back: false }, { source: "b", target: "c", types: [], back: false }],
-  types: [{ id: "work", label: "Travail", states: ["a", "b"] }],
+  types: [{ id: "work", label: "Travail", states: ["a", "b"], handler: "bach", verdicts: [] }],
+  steward: "", watch: null, unplaced: [], agents: [],
   flat: true,
   stages: ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase(), states: [id] })),
   stage_edges: [{ source: "a", target: "b", types: ["work"], back: false }, { source: "b", target: "c", types: [], back: false }],
@@ -22,7 +24,8 @@ const grouped: BoardFlow = {
   stages: [{ id: "one", label: "Un", states: ["a", "b"] }, { id: "two", label: "Deux", states: ["c"] }],
   stage_edges: [{ source: "one", target: "two", types: [], back: false }],
 };
-const props = (more = {}) => ({ flow, problem: "", selected: "", type: "", folded: [], ...more });
+const director = { name: "Jean", face: null };
+const props = (more = {}) => ({ flow, problem: "", selected: "", type: "", folded: [], lit: "", director, ...more });
 
 test("a box per state and a link per `from`; clicking a box selects it, clicking it again lets it go", async () => {
   const { find, findAll, emitted, set } = await mount(Workflow, props());
@@ -90,4 +93,93 @@ test("a zone folds and unfolds with its button; folded, it is a box of its steps
   assert.equal(find('[data-test="board-flow-link-stage:one>two"]')!.getAttribute("aria-label"), "Un vers Deux");
   find("[data-test=board-flow-fold-one]")!.dispatchEvent(new Event("click"));
   assert.deepEqual(emitted.fold!.at(-1), ["one"]);
+});
+
+// A board that says who stands where: the Director's verdicts open `plan` and, again, `implement`; `plan` may be asked a prototype; a Stage Steward stands on `landing`, recruits on the rest.
+const cast: BoardFlow = {
+  ...flow,
+  states: [
+    st("framing", 0, { start: true, recruits: ["chopin", "clara", "vivaldi", "lili"] }),
+    st("plan", 1, { entry: [need("decision", "Verdict de cadrage"), need("demanded", "", { demandable: ["Prototype"], forms: ["prototype"] })], recruits: ["farrenc"] }),
+    st("implement", 2, { entry: [need("decision", "Verdict de cadrage"), need("artifact", "Le plan", { form: "file" })] }),
+    st("landing", 3, { entry: [need("artifact", "La PR", { form: "link" })], steward: "schubert" }),
+  ],
+  edges: [], stage_edges: [],
+  types: [{ id: "work", label: "work", states: ["framing", "plan", "implement", "landing"], handler: "bach", verdicts: [{ state: "plan", decision: "framing", label: "Verdict de cadrage", same_as: "" }, { state: "implement", decision: "framing", label: "Verdict de cadrage", same_as: "plan" }] }],
+  steward: "beethoven",
+  agents: ["chopin", "clara", "vivaldi", "lili", "farrenc", "schubert", "bach", "beethoven"].map((agent) => ({ agent, agent_name: agent.toUpperCase(), has_face: agent !== "clara" })),
+};
+const cast$ = (more = {}) => props({ flow: cast, type: "work", ...more });
+
+test("the Director's mark sits on the gate his verdict opens, dimmed and naming the first on a gate that asks it again; none where there is no verdict", async () => {
+  const { find, findAll } = await mount(Workflow, cast$());
+  assert.deepEqual(findAll("[data-test^=board-flow-verdict-]").map((g) => [g.getAttribute("data-test"), g.hasAttribute("data-same")]), [["board-flow-verdict-plan", false], ["board-flow-verdict-implement", true]]);
+  assert.match(find("[data-test=board-flow-verdict-plan]")!.textContent!, /Verdict de cadrage/);
+  assert.match(find("[data-test=board-flow-verdict-implement]")!.textContent!, /même verdict qu'en PLAN/);
+  assert.match(find("[data-test=board-flow-verdict-implement] title")!.textContent!, /Même verdict qu'à l'entrée de PLAN/);
+  assert.equal(find("[data-test=board-flow-verdict-framing]"), null);
+});
+
+test("with every type, each gate that asks a verdict carries the full mark; the Director's initial stands in for an image he has none of", async () => {
+  const { find, findAll } = await mount(Workflow, cast$({ type: "" }));
+  assert.equal(findAll("[data-test^=board-flow-verdict-][data-same]").length, 0);
+  assert.equal(findAll("[data-test^=board-flow-verdict-]").length, 2);
+  assert.equal(find("[data-test=board-flow-verdict-plan] .board-flow__initial")!.textContent, "J");
+  const faced = await mount(Workflow, cast$({ director: { name: "Jean", face: "/api/director/avatar" } }));
+  assert.equal(faced.find("[data-test=board-flow-verdict-plan] image")!.getAttribute("href"), "/api/director/avatar");
+});
+
+test("each piece of a gate is a disc by its form, the ones the Director may demand dashed and said so, without a click", async () => {
+  const { find } = await mount(Workflow, cast$());
+  assert.equal(find("[data-test=board-flow-piece-plan-0]")!.getAttribute("data-k"), "demand");
+  assert.match(find("[data-test=board-flow-piece-plan-0] title")!.textContent!, /Prototype, exigeable par vous/);
+  assert.equal(find("[data-test=board-flow-piece-landing-0]")!.getAttribute("data-k"), "artifact");
+  assert.match(find("[data-test=board-flow-piece-landing-0] title")!.textContent!, /La PR, fournie par le handler/);
+  assert.match(find("[data-test=board-flow-state-plan]")!.getAttribute("aria-label")!, /Pour y entrer : .*Prototype, exigeable par vous/);
+});
+
+test("a Stage Steward is a face with its flag, a recruit a dashed one; three at most, else two and `+N` naming the others", async () => {
+  const { find, findAll } = await mount(Workflow, cast$());
+  assert.equal(find("[data-test=board-flow-face-landing-schubert]")!.getAttribute("data-kind"), "post");
+  assert.ok(find("[data-test=board-flow-face-landing-schubert] .fx__badge"));
+  assert.equal(find("[data-test=board-flow-face-plan-farrenc]")!.getAttribute("data-kind"), "recruit");
+  assert.equal(find("[data-test=board-flow-face-plan-farrenc] .fx__badge"), null);
+  assert.equal(findAll("[data-test^=board-flow-face-framing-]").length, 2);
+  assert.equal(find("[data-test=board-flow-more-framing] text")!.textContent!.trim(), "+2");
+  assert.match(find("[data-test=board-flow-more-framing] title")!.textContent!, /VIVALDI, LILI/);
+  assert.match(find("[data-test=board-flow-state-landing]")!.getAttribute("aria-label")!, /Qui intervient : SCHUBERT \(Stage Steward\)/);
+});
+
+test("lighting an agent keeps lit the states it stands on and dims the rest", async () => {
+  const { find, set } = await mount(Workflow, cast$({ lit: "farrenc" }));
+  assert.equal(find("[data-test=board-flow-state-plan]")!.hasAttribute("data-lit"), true);
+  assert.equal(find("[data-test=board-flow-state-landing]")!.hasAttribute("data-lit"), false);
+  assert.equal(find("[data-test=board-flow-face-plan-farrenc]")!.hasAttribute("data-lit"), true);
+  await set({ lit: "dir" });
+  assert.deepEqual(["plan", "implement", "landing"].map((id) => find(`[data-test=board-flow-state-${id}]`)!.hasAttribute("data-lit")), [true, true, false]);
+});
+
+test("the selector says each type with its handler's face; a type chosen names its handler and the states it leads through, `Tous` none", async () => {
+  const { find, findAll } = await mount(Workflow, cast$({ type: "" }));
+  assert.deepEqual(findAll("[data-test=board-flow-type] button").map((b) => b.textContent!.trim()), ["Tous", "work"]);
+  assert.match(find("[data-test=board-flow-type] button:nth-child(2)")!.getAttribute("title")!, /BACH/);
+  assert.equal(find("[data-test=board-flow-handler]"), null);
+  const chosen = await mount(Workflow, cast$({ type: "work", flow: { ...cast, types: [{ ...cast.types[0]!, states: ["framing", "plan"] }] } }));
+  assert.match(chosen.find("[data-test=board-flow-handler]")!.textContent!, /BACH/);
+  assert.equal(chosen.find("[data-test=board-flow-handler] b")!.textContent, "2");
+});
+
+test("the agent lit is named beside the selector, with the number of states it lights, and a cross gives the drawing back", async () => {
+  const { find, emitted } = await mount(Workflow, cast$({ lit: "farrenc" }));
+  assert.match(find("[data-test=board-flow-lit]")!.textContent!, /FARRENC/);
+  find("[data-test=board-flow-lit]")!.dispatchEvent(new Event("click"));
+  assert.deepEqual(emitted.light, [[""]]);
+  assert.equal((await mount(Workflow, cast$())).find("[data-test=board-flow-lit]"), null);
+});
+
+test("the band above the drawing lights through the page, and the legend under it says each mark", async () => {
+  const { find, emitted } = await mount(Workflow, cast$());
+  find("[data-test=board-who] [data-agent=farrenc]")!.dispatchEvent(new Event("click"));
+  assert.deepEqual(emitted.light, [["farrenc"]]);
+  assert.equal(find("[data-test=board-flow-legend]")!.getAttribute("aria-hidden"), "true");
 });

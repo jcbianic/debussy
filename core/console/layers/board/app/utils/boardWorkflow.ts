@@ -9,7 +9,7 @@ import type { BoardFlow, WorkflowEdge, WorkflowStage, WorkflowState } from "./bo
 
 export const FLOW_BOX = { w: 156, h: 48, gapX: 64, gapY: 28, pad: 16 };
 /** A zone: its side room (for the links inside it), its header (its name, its fold), the room under its boxes, the room between two. */
-export const FLOW_ZONE = { side: 36, head: 30, foot: 12, gap: 40 };
+export const FLOW_ZONE = { side: 36, head: 38, foot: 18, gap: 40 };
 
 export type FlowNode = { state: WorkflowState; x: number; y: number; lit: boolean };
 /** A link: `stage` when it is one of the aggregated links between zones, which no click selects. */

@@ -212,6 +212,26 @@ test("folding a zone lets go of what was selected inside it, a state or a link t
   await unmount();
 });
 
+test("the agent lit in the drawing is let go once the drawing read again no longer has a state it stands on", async () => {
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  const state = (recruits: string[]) => ({ id: "a", label: "A", stage: "a", start: true, end: "", rank: 0, line: 1, anywhere: false, entry: [], types: [], steward: "", recruits });
+  const drawn = (recruits: string[]) => ({ name: "b", start: "a", states: ["a"], workflow: { states: [state(recruits)], edges: [], types: [], flat: true, stage_edges: [], stages: [] } });
+  gateway.on("POST /api/boards/check", drawn(["chopin"]));
+  const { result, unmount } = await open();
+  await tick(0);
+  result.lit.value = "chopin";
+  gateway.on("POST /api/boards/check", drawn(["chopin"]));
+  result.draft.value = `${result.draft.value}\n# same recruit`;
+  await tick(450);
+  assert.equal(result.lit.value, "chopin");
+  gateway.on("POST /api/boards/check", drawn([]));
+  result.draft.value = `${result.draft.value}\n# no recruit`;
+  await tick(450);
+  assert.equal(result.lit.value, "");
+  await unmount();
+});
+
 const placed = (places: Record<string, number>) => ({ name: "b", start: "a", states: ["a"], workflow: { states: [], edges: [], types: [] }, places });
 
 test("places are those of the active definition, not of the draft: the draft's typing does not ask for them again", async () => {

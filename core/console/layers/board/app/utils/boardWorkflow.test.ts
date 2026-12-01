@@ -5,17 +5,17 @@ import type { BoardFlow } from "./boards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: rank + 3, anywhere: false, entry: [], types: ["work"], ...more });
+const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: rank + 3, anywhere: false, entry: [], types: ["work"], steward: "", recruits: [], ...more });
 const flow: BoardFlow = {
-  states: [st("a", 0, { start: true, anywhere: true }), st("b", 1, { entry: [{ kind: "artifact" as const, label: "X", hand: "handler" as const, demandable: [] }] }), st("c", 1, { types: [], end: "failure" }), st("d", 2)],
+  states: [st("a", 0, { start: true, anywhere: true }), st("b", 1, { entry: [{ kind: "artifact" as const, label: "X", hand: "handler" as const, demandable: [], form: "", forms: [] }] }), st("c", 1, { types: [], end: "failure" }), st("d", 2)],
   edges: [
     { source: "a", target: "b", types: ["work"], back: false },
     { source: "a", target: "c", types: [], back: false },
     { source: "b", target: "d", types: ["work"], back: false },
     { source: "d", target: "b", types: [], back: true },
   ],
-  types: [{ id: "work", label: "work", states: ["a", "b", "d"] }],
-  flat: true,
+  types: [{ id: "work", label: "work", states: ["a", "b", "d"], handler: "", verdicts: [] }],
+  flat: true, steward: "", watch: null, unplaced: [], agents: [],
   stages: ["a", "b", "c", "d"].map((id) => ({ id, label: id.toUpperCase(), states: [id] })),
   stage_edges: [
     { source: "a", target: "b", types: ["work"], back: false },
@@ -61,8 +61,8 @@ const grouped: BoardFlow = {
     { source: "d", target: "c", types: [], back: true },
     { source: "d", target: "b", types: [], back: true },
   ],
-  types: [{ id: "work", label: "work", states: ["a", "b", "c"] }],
-  flat: false,
+  types: [{ id: "work", label: "work", states: ["a", "b", "c"], handler: "", verdicts: [] }],
+  flat: false, steward: "", watch: null, unplaced: [], agents: [],
   stages: [{ id: "s1", label: "Un", states: ["a", "b"] }, { id: "s2", label: "Deux", states: ["c", "d"] }],
   stage_edges: [{ source: "s1", target: "s2", types: ["work"], back: false }, { source: "s2", target: "s1", types: [], back: true }],
 };
@@ -148,7 +148,7 @@ test("a board whose columns hold one state each stays flat: no zone, a box in th
 });
 
 test("an empty workflow is an empty page", () => {
-  const e = flowLayout({ states: [], edges: [], types: [], stages: [], stage_edges: [], flat: true });
+  const e = flowLayout({ states: [], edges: [], types: [], stages: [], stage_edges: [], flat: true, steward: "", watch: null, unplaced: [], agents: [] });
   assert.deepEqual([e.nodes, e.links], [[], []]);
 });
 
@@ -171,10 +171,10 @@ const gated: BoardFlow = {
     ...flow.states.slice(0, 1),
     st("p", 1, {
       entry: [
-        { kind: "decision" as const, label: "Verdict de cadrage", hand: "director" as const, demandable: [] },
-        { kind: "artifact" as const, label: "Le cadrage", hand: "handler" as const, demandable: [] },
+        { kind: "decision" as const, label: "Verdict de cadrage", hand: "director" as const, demandable: [], form: "", forms: [] },
+        { kind: "artifact" as const, label: "Le cadrage", hand: "handler" as const, demandable: [], form: "", forms: [] },
         { kind: "demanded" as const, label: "", hand: "handler" as const, demandable: ["Prototype"] },
-        { kind: "children" as const, label: "", hand: "children" as const, demandable: [] },
+        { kind: "children" as const, label: "", hand: "children" as const, demandable: [], form: "", forms: [] },
       ],
     }),
   ],
