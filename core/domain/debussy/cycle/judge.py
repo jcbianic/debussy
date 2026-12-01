@@ -269,11 +269,9 @@ class Cycle:
     def reunion(self, f: Facts) -> tuple[State, ...]:
         """The states ahead of the card whose gate is open and whose `when` reads the sub-cards (`ChildrenEnded`, `ChildrenDecided`): what
         a mother is told when her sub-cards open one (ADR 0069, D7 bis). Read on `gates`, the one reading (ADR 0108, D4)."""
-        return tuple(g.state for g in self.gates(f) if not g.holds and any(isinstance(c, ChildrenEnded | ChildrenDecided) for c in g.state.when))
-
-    def reads_children(self, s: State) -> str:
-        """What the state asks of the sub-cards, in words (`describe`), the conditions that read them joined."""
-        return " et ".join(self.describe(c) for c in s.when if isinstance(c, ChildrenEnded | ChildrenDecided))
+        return tuple(
+            g.state for g in self.gates(f) if not g.holds and any(isinstance(c, ChildrenEnded | ChildrenDecided) for c in g.state.when)
+        )
 
     def _hold(self, t: CardType, c: Condition, f: Facts, to: str) -> Hold:
         """Who keeps the condition `c`, which does not hold, from letting the card into `to`, and what it takes: the Director for a

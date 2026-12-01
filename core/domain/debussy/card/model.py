@@ -1046,8 +1046,8 @@ TARGET_PROOF: dict[str, TargetKind] = {"cost": "target-cost", "lead": "target-le
 @dataclass(frozen=True)
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
-    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch`, `children` (the stamp
-    at which its last sub-card ended) or `target-cost`, `target-lead`, `target-stay` (a figure over its target, ADR 0078: the card's type,
+    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch`, `children` (the mother's `state_at` and the
+    states of the gates open that read her sub-cards) or `target-cost`, `target-lead`, `target-stay` (a figure over its target, ADR 0078: the card's type,
     or its state and `state_at`). `keeper`: the task steward that keeps the card, for a `watch`."""
 
     kind: Literal["line", "stage", "wake", "watch", "children"] | TargetKind

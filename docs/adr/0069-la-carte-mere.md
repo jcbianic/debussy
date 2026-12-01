@@ -80,6 +80,17 @@ La clé n'admet que `"ended"` ou la table à une clé `decision` : `"framed"` et
   endroit (`_families` : un `sub_states`, un `of_each` des journaux des filles encore au travail). Sans cela, `decision_told` aurait
   annoncé comme ouverte, au Go de la mère, une gate dont les filles ne sont pas cadrées.
 
+**D7 bis (b).** Le réveil de la mère suit la gate, non plus la fin des filles. La mère reçoit, une fois, un message quand une gate **ouverte
+qui lit ses sous-cartes** (`ended` ou `decision`) se présente devant elle ; il la nomme, avec ce qu'elle demande des filles.
+- **Une seule lecture** : `Cycle.reunion` se calcule sur `gates(f)` (ADR 0108, D4), ce que la mère voit déjà ; aucune `Condition` ne sort du module.
+- **La clé** est `(state_at de la mère, *états des gates ouvertes triés)`, un seul message par mère et par passage, même si deux gates s'ouvrent
+  ensemble. Une gate qui se referme puis se rouvre dans la même entrée de la mère ne se redit pas ; une nouvelle entrée donne une nouvelle clé.
+- **Le déclencheur** est aussi la décision d'une sous-carte (`_decided`, le verrou relâché) : un Go ne déplace pas la fille, il ouvre pourtant la
+  gate de la mère. La mère reste où elle est : le message ne la déplace pas.
+- **Les risques acceptés.** Un message en double au basculement du déploiement (l'ancienne clé était l'instant de fin de la dernière fille, la
+  nouvelle ne lui ressemble pas). Un Go de la mère peut être annoncé deux fois (par `decision_told`, qui nomme les gates qu'il ouvre, puis par le
+  passage) : un message en trop, jamais un manquant.
+
 ## Les décisions
 
 1. **Un lien explicite, sur un seul niveau.** Une **carte mère** est découpée en 2 à 20 **sous-cartes**. Une sous-carte ne se découpe pas.

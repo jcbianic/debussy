@@ -289,7 +289,7 @@ def test_a_mother_is_told_once_when_a_gate_that_reads_her_sub_cards_opens_and_th
         "La gate « En cours » de ta carte 1 « Regrouper » est ouverte : toutes ses sous-cartes avec une décision verte "
         "« Verdict de cadrage ». Relis-la : `debussy card show --id 1`."
     )
-    assert d.reunited([(mother, [gate])], {1: out[0].proof.key}, []) == []  # told already: not again
+    assert d.reunited([(mother, [gate])], {1: out[0].proof.key or ()}, []) == []  # told already: not again
 
 
 def test_a_mother_is_told_again_for_the_next_gate_once_she_has_moved():
@@ -305,7 +305,7 @@ def test_two_gates_open_at_once_are_told_in_one_message_and_never_again():
     gates = [open_gate("ongoing", "En cours", "a"), open_gate("delivered", "Livrée", "b")]
     (one,) = d.reunited([(mother, gates)], {}, [])
     assert "« En cours »" in one.text and "« Livrée »" in one.text and one.proof.key == (mother.state_at, "delivered", "ongoing")
-    assert d.reunited([(mother, gates[::-1])], {1: one.proof.key}, []) == []  # whatever the order they come in
+    assert d.reunited([(mother, gates[::-1])], {1: one.proof.key or ()}, []) == []  # whatever the order they come in
 
 
 def test_a_mother_is_told_nothing_while_no_gate_is_open_or_she_is_aside():
@@ -318,5 +318,5 @@ def test_a_mother_is_told_nothing_while_no_gate_is_open_or_she_is_aside():
 def test_a_gate_that_shuts_and_opens_again_in_the_same_entry_is_not_told_twice():
     mother, gate = card(1, "go", "2026-11-10T10:00:00Z"), open_gate()
     (first,) = d.reunited([(mother, [gate])], {}, [])
-    assert d.reunited([(mother, [])], {1: first.proof.key}, []) == []  # shut
-    assert d.reunited([(mother, [gate])], {1: first.proof.key}, []) == []  # open again: the same entry, the same key
+    assert d.reunited([(mother, [])], {1: first.proof.key or ()}, []) == []  # shut
+    assert d.reunited([(mother, [gate])], {1: first.proof.key or ()}, []) == []  # open again: the same entry, the same key

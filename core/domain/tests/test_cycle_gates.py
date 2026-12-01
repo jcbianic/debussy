@@ -231,7 +231,8 @@ def test_a_gate_is_open_exactly_when_the_board_admits_the_entry(facts, text):
 
 
 BOTH = FRAMED.replace(
-    'from = ["review"]\nwhen = { decision = "validation" }', 'from = ["framing", "review"]\nwhen = [{ decision = "validation" }, { children = "ended" }]'
+    'from = ["review"]\nwhen = { decision = "validation" }',
+    'from = ["framing", "review"]\nwhen = [{ decision = "validation" }, { children = "ended" }]',
 )
 
 

@@ -149,7 +149,7 @@ SCHEMA_V14 = """
 
 # What the pass told about a card, once per entry, in one table whatever it told (ADR 0065, tranche 3): `kind` says what (`line`: it waits
 # in line at a state; `stage`: its entry told to the state's stage steward; `wake`: told to whom its state wakes; `watch`: the stop told to
-# a task steward; `children`: the parent card told a gate that reads its sub-cards opened, ADR 0069), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp). One row per card and kind:
+# a task steward; `children`: the parent card told a gate that reads its sub-cards opened, ADR 0069), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp; for `children`, the `state_at` then the states of the open gates). One row per card and kind:
 # a state that names a stage steward and wakes a post tells both. The rows of `card_in_line`, `card_stage_told` and `card_watch_told` are
 # copied (a stage row stands for a wake too: it could have been either, and neither is told again for an entry already told), and those
 # tables are left as they are, no longer read; a later migration drops them.
