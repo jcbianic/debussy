@@ -60,6 +60,18 @@ class Hold:
 
 
 @dataclass(frozen=True)
+class Need:
+    """One condition of a state's entry, read without a card (`Cycle.entry`): its `kind` (`artifact`, `decision`, `demanded`, `children`,
+    `tested`), its `label` as the file writes it (an artifact's or a decision's; empty for the other kinds), whose `hand` it is
+    (`director`, `handler`, `children`) and, for `demanded`, the labels of the types the Director may demand (`demandable`)."""
+
+    kind: str
+    label: str
+    hand: str
+    demandable: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Gate:
     """The entry into `state` for a card, judged: no `holds`, it is open; else one `Hold` per hand that keeps it shut."""
 
@@ -244,6 +256,44 @@ class Cycle:
             found.append(Gate(s, tuple(by.values())))
         return tuple(found)
 
+    def entry(self, state: str) -> tuple[Need, ...]:
+        """What it takes to enter `state`, one `Need` per condition, in the file's words and without a card (none for an unknown
+        state or one with no condition). The hand is `_hand`'s, the one rule `_hold` refines for a card."""
+        s = self.state(state)
+        if s is None:
+            return ()
+
+        def label(kind: str, id: str) -> str:
+            found = next((x for t in self.types if (x := t.artifact(id) if kind == "artifact" else t.decision(id))), None)
+            return found.label if found else id
+
+        def need(c: Condition) -> Need:
+            match c:
+                case Deposited(type=a):
+                    return Need("artifact", label("artifact", a), self._hand(c))
+                case Decided(decision=x):
+                    return Need("decision", label("decision", x), self._hand(c))
+                case Demanded():
+                    return Need("demanded", "", self._hand(c), tuple(label("artifact", a) for a in s.demandable))
+                case ChildrenEnded():
+                    return Need("children", "", self._hand(c))
+                case Tested():
+                    return Need("tested", "", self._hand(c))
+
+        return tuple(need(c) for c in s.when)
+
+    @staticmethod
+    def _hand(c: Condition) -> str:
+        """Whose hand a condition is by its nature, before any card: a verdict is the Director's, the sub-cards' ending theirs, all the
+        rest (a deposit, a demand, a test) the handler's. The one rule `entry` shows and `_hold` refines for a card."""
+        match c:
+            case Decided():
+                return "director"
+            case ChildrenEnded():
+                return "children"
+            case _:
+                return "handler"
+
     def _hold(self, t: CardType, c: Condition, f: Facts, to: str) -> Hold:
         """Who keeps the condition `c`, which does not hold, from letting the card into `to`, and what it takes: the Director for a
         verdict he awaits or has taken without it being green, and for the answers of a questionnaire; the handler for what it must
@@ -252,23 +302,23 @@ class Cycle:
         match c:
             case ChildrenEnded():
                 at_work = ", ".join(str(n) for n in f._children_at_work)
-                return Hold("children", f"sous-cartes en cours : {at_work}")
+                return Hold(self._hand(c), f"sous-cartes en cours : {at_work}")
             case Decided(decision=name) if (x := t.decision(name)) is not None:
                 if self._taken(t, name, f):
                     last = f.decisions[name][0]
                     o = x.option(last)
-                    return Hold("director", f"verdict « {x.label} » : {o.label if o else last}")
+                    return Hold(self._hand(c), f"verdict « {x.label} » : {o.label if o else last}")
                 if x in self.awaited(f):
-                    return Hold("director", f"verdict « {x.label} »")
+                    return Hold(self._hand(c), f"verdict « {x.label} »")
                 if f.unresolved:
                     asked = ", ".join(f"« {a.label} »" if (a := t.artifact(u)) is not None else u for u in f.unresolved)
-                    return Hold("director", f"réponses à {asked}")
+                    return Hold(self._hand(c), f"réponses à {asked}")
                 due = [o.words for o in self._due(t, x, f)]
-                return Hold("handler", ", ".join(due), briefs)
+                return Hold("handler", ", ".join(due), briefs)  # pieces still to deposit: the verdict is not yet asked, the handler's turn
             case Tested():
-                return Hold("handler", self.describe(c))
+                return Hold(self._hand(c), self.describe(c))
             case _:
-                return Hold("handler", self._lack(t, c, f, to), briefs)
+                return Hold(self._hand(c), self._lack(t, c, f, to), briefs)
 
     def _due(self, t: CardType, x: Decision, f: Facts) -> list[Owed]:
         """The pieces of a decision the handler must deposit (again) before the Director is asked: absent, or deposited before the

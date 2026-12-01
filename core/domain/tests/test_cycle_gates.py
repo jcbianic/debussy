@@ -195,3 +195,39 @@ def test_a_gate_is_open_exactly_when_the_board_admits_the_entry(facts, text):
             assert gates[s.id].open == admitted
         else:
             assert not admitted and absent
+
+
+# A gate read without a card (`Cycle.entry`): what each condition of a state's entry is, as the file writes it, and whose hand it is.
+def entry(state, text=GATED):
+    return [(n.kind, n.label, n.hand) for n in grammar.parse(text).cards.entry(state)]
+
+
+def test_a_gate_without_a_card_gives_each_condition_its_kind_label_and_hand():
+    assert entry("review") == [("artifact", "La démo", "handler")]
+    assert [n[0] for n in entry("delivered")] == ["decision"]
+    kids = [n.kind for n in grammar.parse(KIDS).cards.entry("delivered")]
+    assert kids == ["decision", "children"]
+    assert grammar.parse(KIDS).cards.entry("delivered")[1].hand == "children"
+    assert entry("framing") == []
+
+
+def test_a_verdict_without_a_card_is_the_director_s_even_with_no_piece_deposited():
+    # With no piece deposited, a card's gate is the handler's to open (`_hold`); with no card, the verdict is still the Director's.
+    assert entry("build") == [("decision", "Verdict de cadrage", "director")]
+    assert held(Facts("framing"))["build"].holds[0].who == "handler"
+
+
+def test_the_hand_of_a_gate_without_a_card_is_the_one_hold_gives_a_card_awaited():
+    awaited = held(Facts("framing", {"framing": 2}))["build"].holds[0].who
+    assert awaited == entry("build")[0][2] == "director"
+
+
+DEMANDING = GATED.replace(
+    '[[states]]\nid = "review"\nfrom = ["build"]\nwhen = [{ artifact = "demo" }]',
+    '[[states]]\nid = "review"\nfrom = ["build"]\ndemandable = ["demo"]\nwhen = [{ artifact = "demo" }, { demanded = true }]',
+)
+
+
+def test_a_demanded_condition_is_the_handler_s_and_names_the_types_the_director_may_demand():
+    (_, demanded) = grammar.parse(DEMANDING).cards.entry("review")
+    assert (demanded.kind, demanded.hand, demanded.demandable) == ("demanded", "handler", ("La démo",))
