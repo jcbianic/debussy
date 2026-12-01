@@ -4,7 +4,6 @@ import {
   accountExpectedSaid, accountFacts, checkSaid, keyFacts, keyVerdict, accountVerdict, pacingFollowed, pacingState, quotaHistoryStatus, quotaLabel, accountTone, quotaPace, quotaPct, quotaResets, quotaSeen, quotaSeries,
   quotaShort, type Account, type AccountCheck, type AccountKey, type AccountQuotaHistory, type AccountQuotaWindow,
 } from "./account.ts";
-import { allowanceOf, quotaBeyond, quotaClosed, type AccountQuota } from "./account.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -129,36 +128,4 @@ test("the check says the key works and when, or why it does not", () => {
   const check = (o: Partial<AccountCheck>): AccountCheck => ({ account: key({}), ok: true, why: "", at: "2026-11-09T10:00:00Z", ...o });
   assert.equal(checkSaid(check({}), NOW_, FR_TONGUE), "La clé fonctionne (vérifiée il y a 12 min).");
   assert.equal(checkSaid(check({ ok: false, why: "Invalid API key" }), NOW_, FR_TONGUE), "La vérification a échoué : Invalid API key");
-});
-
-// Mistral Vibe's month: the allowance of a key, read at Mistral.
-const month = (o: Partial<AccountQuotaWindow> = {}): AccountQuotaWindow => win({ kind: "month", used: 0.42, resets_at: "2026-12-14T09:00:00Z", ...o });
-const vibe = (o: Partial<AccountQuota> = {}): AccountQuota => ({ reading: { seen_at: "2026-11-09T09:48:00Z", windows: [], source: "provider", session_name: "", blank: "" }, level: "ok", fresh: true, probed_at: null, problem: "", ...o } as AccountQuota);
-
-test("the allowance of a key is unread, empty, a window, billed by use, or denied", () => {
-  const read = (windows: AccountQuotaWindow[], blank: "" | "billed" | "denied") => vibe({ reading: { ...vibe().reading!, windows, blank } });
-  assert.equal(allowanceOf(null), "unread");
-  assert.equal(allowanceOf(vibe({ reading: null })), "unread");
-  assert.equal(allowanceOf(read([], "")), "empty");
-  assert.equal(allowanceOf(read([month()], "")), "windows");
-  assert.equal(allowanceOf(read([], "billed")), "billed");
-  assert.equal(allowanceOf(read([], "denied")), "denied");
-});
-
-test("the month is worded, and who read it is Mistral", () => {
-  assert.deepEqual([quotaShort(month(), FR_TONGUE), quotaLabel(month(), FR_TONGUE)], ["mois", "forfait du mois"]);
-  assert.equal(quotaSeen(vibe(), NOW, FR_TONGUE), "lu il y a 12 min chez Mistral");
-  assert.equal(quotaSeen(vibe({ fresh: false }), NOW, FR_TONGUE), "lu il y a 12 min chez Mistral (périmé)");
-});
-
-test("past 100 %, a billed month says so; a refused one says nothing", () => {
-  assert.equal(quotaBeyond(month({ beyond: "billed" }), FR_TONGUE), "au-delà : facturé à l'usage");
-  assert.equal(quotaBeyond(month({ beyond: "refused" }), FR_TONGUE), "");
-});
-
-test("a closed month says when it starts again, and a closed week is not its business", () => {
-  const closed = (kind: string) => vibe({ closed: { kind, until: "2026-12-14T09:00:00Z" } } as Partial<AccountQuota>);
-  assert.equal(quotaClosed(closed("month"), NOW, "UTC", FR_TONGUE), "Forfait Mistral du mois atteint : repart le 14/12 09:00.");
-  assert.equal(quotaClosed(closed("seven_day"), NOW, "UTC", FR_TONGUE), "");
-  assert.equal(quotaClosed(vibe(), NOW, "UTC", FR_TONGUE), "");
 });

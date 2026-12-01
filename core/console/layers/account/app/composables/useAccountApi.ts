@@ -21,12 +21,12 @@ export const useAccountApi = (gateway = useGateway()) => ({   // with the Direct
   /** The account this instance expects, by its email ("" none): the account, with it. */
   expect: (email: string) => gateway<Account>("/api/account/expected", { method: "PUT", body: { email } }),
   /** The quota as Debussy last read it: the ledger and a small file, cheap. */
-  quota: () => gateway<AccountQuota>("/api/account/quota"),
+  quota: (harness = "") => gateway<AccountQuota>("/api/account/quota", harness ? { query: { harness } } : undefined),
   /** The pace asked of the quota (burn, or target on a window): the quota, with it. */
   pace: (mode: AccountPaceMode, kind: AccountPaceKind) => gateway<AccountQuota>("/api/account/pace", { method: "PUT", body: { mode, kind } }),
   /** A person looks: a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds), at most once per 30 min;
-   * `force`: now. */
-  probe: (force = false) => gateway<AccountQuota>("/api/account/quota/probe", { method: "POST", body: { force } }),
+   * `force`: now. `harness: "vibe"`: Mistral's month, asked of Mistral (no process, nothing spent: `force` only reads it again). */
+  probe: (force = false, harness = "") => gateway<AccountQuota>("/api/account/quota/probe", { method: "POST", body: { force }, ...(harness ? { query: { harness } } : {}) }),
   /** The quota over the period, as the engine's pass kept it: the ledger, cheap. */
   history: (period: AccountQuotaPeriod) => gateway<AccountQuotaHistory>("/api/account/quota/history", { query: { period } }),
 });

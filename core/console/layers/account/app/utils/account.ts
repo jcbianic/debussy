@@ -83,8 +83,11 @@ export function accountFacts(a: Account, { t }: Tongue): Fact[] {
 export interface AccountTried { at: string; ok: boolean; n: number }
 
 /** The account's quota as Debussy last read it (GET /account/quota): the newest reading, a run's or the probe's, and how fresh. */
-export type AccountQuota = Schemas["Quota"];
-export type AccountQuotaWindow = Schemas["QuotaWindow"];
+export type AccountQuotaWindow = Omit<Schemas["QuotaWindow"], "beyond"> & { beyond?: Schemas["QuotaWindow"]["beyond"] };
+// What a harness other than Claude Code added to the reading (`blank`, `beyond`) is optional here: Claude Code's reading has them at their
+// defaults, and its fixtures (and a gateway older than the console) do not say them.
+type AccountReading = Omit<NonNullable<Schemas["Quota"]["reading"]>, "windows" | "blank"> & { windows: AccountQuotaWindow[]; blank?: Schemas["Reading"]["blank"] };
+export type AccountQuota = Omit<Schemas["Quota"], "reading"> & { reading: AccountReading | null };
 
 const WINDOW_SHORT: Record<string, MessageKey> = { five_hour: tk("account.windowShort.five_hour"), seven_day: tk("account.windowShort.seven_day"), seven_day_opus: tk("account.windowShort.seven_day_opus"), seven_day_sonnet: tk("account.windowShort.seven_day_sonnet"), month: tk("account.windowShort.month") };
 const WINDOW_LABELS: Record<string, MessageKey> = { five_hour: tk("account.window.five_hour"), seven_day: tk("account.window.seven_day"), seven_day_opus: tk("account.window.seven_day_opus"), seven_day_sonnet: tk("account.window.seven_day_sonnet"), month: tk("account.window.month") };

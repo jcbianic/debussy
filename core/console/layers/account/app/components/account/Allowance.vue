@@ -10,6 +10,7 @@ defineEmits<{ measure: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
+const PERMISSION = "see_org_inference_usage";   // the one Mistral's usage needs, said as Mistral names it
 const shown = computed(() => allowanceOf(props.quota));
 </script>
 
@@ -28,7 +29,7 @@ const shown = computed(() => allowanceOf(props.quota));
     <template v-if="shown === 'denied'">
       <BaseNotice icon="i-lucide-eye-off" data-test="quota-denied">{{ t("account.allowance.denied") }}</BaseNotice>
       <i18n-t keypath="account.allowance.deniedHint" tag="p" class="account-hint" data-test="quota-denied-hint">
-        <template #permission><code>see_org_inference_usage</code></template>
+        <template #permission><code>{{ PERMISSION }}</code></template>
       </i18n-t>
     </template>
     <p v-else class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, undefined, tongue) : t("account.quotaUnread") }}</p>

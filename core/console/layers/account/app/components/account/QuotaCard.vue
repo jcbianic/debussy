@@ -85,7 +85,7 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
           <div v-if="target" class="quota-pop__choice" role="group" :aria-label="t('account.pacing.window')" data-test="quota-pace-window">
             <button v-for="k in kinds" :key="k.id" type="button" class="quota-pop__option" :aria-pressed="k.id === kind" :data-test="`quota-pace-kind-${k.id}`" @click="emit('pace', 'target', k.id)">{{ k.label }}</button>
           </div>
-          <p v-if="pacingState(quota, tongue)" class="quota-pop__pace-state" :data-held="!!quota.pacing.held || undefined" data-test="quota-pace-state">{{ pacingState(quota, tongue) }}</p>
+          <p v-if="pacingState(quota, tongue)" class="quota-pop__pace-state" :data-held="!!quota.pacing?.held || undefined" data-test="quota-pace-state">{{ pacingState(quota, tongue) }}</p>
           <p class="quota-pop__seen" data-test="quota-pace-outside">{{ t("account.pacing.outside") }}</p>
         </div>
         <p class="quota-pop__seen">{{ quotaSeen(quota, now, tongue) }}</p>
