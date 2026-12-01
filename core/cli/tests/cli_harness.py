@@ -31,6 +31,8 @@ def _the_cli_built_once():
     time. Built once for the suite: no test changes the commands, and what a test patches (`wiring`, `stack`) is read as one runs."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(typer.testing, "_get_command", functools.cache(typer.main.get_command))
+        # `commands()` builds it too, with every noun loaded, at each pull or check of an agent: 0.1 s, some seventy times in the suite
+        patch.setattr("debussy_cli.instance_agents.get_command", functools.cache(typer.main.get_command))
         yield
 
 
