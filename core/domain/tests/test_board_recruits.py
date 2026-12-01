@@ -4,7 +4,7 @@ and from the agents' files, through `Boards.recruits`."""
 
 import pytest
 
-from debussy.board import NewBoard, NewRecruit, grammar
+from debussy.board import NewBoard, NewRecruit, grammar, prompts
 from debussy.kernel.errors import DomainError, Kind
 
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
@@ -411,3 +411,14 @@ def test_an_edit_that_drops_a_declared_recruit_from_the_team_is_refused_naming_t
         world.boards.edit("b", with_recruits(on_state(STAFFED, "done", ["cage"]), []))
     assert e.value.kind is Kind.INVALID and "done" in e.value.why and "cage" in e.value.why
     assert file_of(world) == text
+
+
+def test_a_state_recruit_changes_neither_the_team_bound_nor_the_birth_brief(world):
+    roster(world, "cage")
+    bare = with_recruits(STAFFED, ["cage"])
+    world.define("b", bare)
+    team, workflow, brief = world.boards.team("b"), world.boards.workflow("b"), prompts.brief("b", grammar.parse(bare))
+    world.define("b", on_state(bare, "done", ["cage"]))
+    assert world.boards.team("b") == team
+    assert world.boards.workflow("b") == workflow
+    assert prompts.brief("b", grammar.parse(on_state(bare, "done", ["cage"]))) == brief

@@ -46,6 +46,9 @@ whose grammar is this module's:
     when = { decision = "framing" }     # optional: what must hold to enter (default: nothing); a list is all of them
     demandable = ["demo"]               # optional: the artifact types the Director may demand for entering it (default: none, nothing is asked there);
                                         # it applies the demands, as `{ demanded = true }` in its `when` would (added if missing)
+    recruits = ["farrenc"]              # optional: the recruits expected in this state (ADR 0079, amended), drawn on the workflow: an intention,
+                                        # no right, no one told when a card enters. Each is a holder or listed in `[board] recruits`, none twice,
+                                        # and not this state's own stage steward; dismissing one is refused while a state names it
 
     [[states]]
     id = "done"
