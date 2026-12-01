@@ -116,7 +116,8 @@ def test_ten_sessions_give_the_usual_range_of_hampel_computed_by_hand_and_its_ne
         lead(world, n, f"2026-11-{n:02d}", float(n))
     u = costs(world).sessions.usual
     # median 5.5, median absolute deviation 2.5, spread 3 * 1.4826 * 2.5 = 11.1195
-    assert (u.low, u.high, u.n, u.need) == (pytest.approx(-5.6195), pytest.approx(16.6195), 10, 8)
+    assert (u.n, u.need) == (10, 8)
+    assert u.low == pytest.approx(-5.6195) and u.high == pytest.approx(16.6195)
 
 
 def test_a_session_out_of_the_window_is_not_in_the_usual_range_and_a_version_counts_its_own(world):
