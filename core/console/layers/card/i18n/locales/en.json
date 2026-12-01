@@ -332,6 +332,7 @@
       "noPatch": "no patch line",
       "summary": "{total} metrics, none absent | {total} metrics, {n} absent | {total} metrics, {n} absent",
       "open": "Open the metrics",
+      "short": "not enough history ({n}/{need})",
       "out": "out of range",
       "usual": "usual range",
       "target": "target",

@@ -132,3 +132,24 @@ test("a value beyond the bound that the brick does not say is out shows no signa
   assert.deepEqual([m.out, m.outWord, m.bounds], [false, "", ""]);
   assert.equal(m.aria, "Lignes nettes : +99999");
 });
+
+// ---- the four states of a reading, explicit (card 263, T5a): the brick's word, the console never compares a value with a bound
+
+test("a module says its state: in its range, out of it, too little history (n of 8), or absent, and nothing for a figure the board does not track", () => {
+  const range = { low: 40, high: 2600, n: 12 };
+  const m = cardMeasureModules(full({
+    lines: { head: 100, reads: "value", side: "high", source: "usual", usual: range },
+    concentration: { head: 3, reads: "value", side: "high", source: "usual", usual: range, out: true, delta: 1 },
+    hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5 } },
+    coverage: { reads: "absent", why: "fast", side: "low", source: "usual" },
+    tests: { head: 4, reads: "value" },
+  }), FR);
+  assert.deepEqual(m.slice(0, 5).map((x) => x.state), ["in", "out", "short", "absent", "plain"]);
+  assert.equal(m[2]!.shortWord, "histoire insuffisante (5/8)");
+  assert.equal(cardMeasureModules(full({ hotspots: { head: 1, reads: "value", side: "high", source: "usual", usual: { low: null, high: null, n: 5 } } }), EN)[2]!.shortWord, "not enough history (5/8)");
+});
+
+test("a state is the brick's: a value beyond the bounds that the brick does not say out stays in", () => {
+  const [lines] = cardMeasureModules(full({ lines: { head: 99999, reads: "value", side: "low", source: "usual", usual: { low: 40, high: 2600, n: 12 }, out: false } }), FR);
+  assert.equal(lines!.state, "in");
+});

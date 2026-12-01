@@ -332,6 +332,7 @@
       "noPatch": "aucune ligne de patch",
       "summary": "{total} métriques, aucune absente | {total} métriques, dont {n} absente | {total} métriques, dont {n} absentes",
       "open": "Ouvrir les métriques",
+      "short": "histoire insuffisante ({n}/{need})",
       "out": "hors plage",
       "usual": "plage habituelle",
       "target": "cible",
