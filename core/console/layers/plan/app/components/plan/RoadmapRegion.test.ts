@@ -87,3 +87,32 @@ test("arming a ready tile asks for the board's load only then, arms it, and the 
   assert.equal(live.querySelectorAll("[data-test=plan-tile]").length, 1);
   assert.equal(live.querySelector("[data-test=plan-tile-horizon]"), null);
 });
+
+const FEATURE = { key: "feature:1", title: "Planifier", destination: "Où ça mène", horizon: "", intakes: [], progress: { total: 5, done: 3, failed: 0, working: 1, to_arm: 1 } };
+
+test("it offers the three groupings as links, reads the cut the address asks, and draws a band per row", async () => {
+  const by = { columns: "horizon", rows: "feature", scope: "all" };
+  gateway.on("GET /api/plan", () => ({
+    cut: by, problem: "", triage: [], rows: [{ key: "feature:1", name: "Planifier", feature: FEATURE }, { key: "" }],
+    columns: [{ key: "now", tiles: [{ kind: "intake", intake: { ...intake(1, "Dedans", "now"), feature: "feature:1" }, row: "feature:1" }] }, { key: "", tiles: [] }],
+  }));
+  const { find, findAll } = await mount(RoadmapRegion, { cut: by });
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/plan")[0]!.query, by);
+  assert.deepEqual(findAll("[data-test=plan-cut]").map((a) => [a.textContent?.trim(), a.getAttribute("aria-current")]), [["Libre", null], ["Par feature", "true"], ["Par board", null]]);
+  assert.equal(findAll("[data-test=plan-row]").length, 2);
+  assert.match(find("[data-test=plan-row-head]")!.textContent ?? "", /3\/5 finies, 1 en cours/);
+});
+
+test("dragging a feature to another horizon sends its placement, and what it holds goes with it", async () => {
+  let at = "";
+  gateway.on("GET /api/plan", () => ({ cut: CUT, problem: "", triage: [], columns: ["now", "next", "later", ""].map((key) => ({ key, tiles: key === at ? [{ kind: "feature", feature: { ...FEATURE, horizon: at } }] : [] })) }));
+  gateway.on("POST /api/plan/changes", (call: { body?: unknown }) => { at = (call.body as { change: { horizon: string } }).change.horizon; return { key: "feature:1", before: { kind: "placed", horizon: "", after: "" }, after: {} }; });
+  const { findAll } = await region();
+  const dropped = new Event("drop", { bubbles: true, cancelable: true });
+  Object.assign(dropped, { dataTransfer: { getData: () => "feature:1" } });
+  findAll("[data-test=plan-column]")[0]!.dispatchEvent(dropped);
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/plan/changes")[0]!.body, { key: "feature:1", change: { kind: "placed", horizon: "now", after: "" } });
+  assert.equal(findAll("[data-test=plan-column]")[0]!.querySelectorAll("[data-test=plan-feature]").length, 1);
+});
